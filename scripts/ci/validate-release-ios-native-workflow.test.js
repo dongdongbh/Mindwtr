@@ -156,3 +156,10 @@ test('a native build stops before archiving when an installed profile name diffe
   expect(steps.indexOf('Install Watch provisioning profiles')).toBeLessThan(steps.indexOf('Check native signing profile names'));
   expect(steps.indexOf('Check native signing profile names')).toBeLessThan(steps.indexOf('Archive iOS app'));
 });
+
+test('the shared native scheme builds the app for the archive action', () => {
+  const scheme = readFileSync('apps/ios-native/MindwtrNative.xcodeproj/xcshareddata/xcschemes/MindwtrNative.xcscheme', 'utf8');
+  const entry = scheme.match(/<BuildActionEntry ([^>]*)>\s*<BuildableReference [^>]*BlueprintName="MindwtrNative"/);
+  expect(entry?.[1]).toContain('buildForArchiving="YES"');
+  expect(scheme).toContain('<ArchiveAction buildConfiguration="Release"');
+});
