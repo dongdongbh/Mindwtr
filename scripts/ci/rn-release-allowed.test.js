@@ -20,7 +20,7 @@ test('React Native releases stop at 1.4.0, where native releases start', () => {
   for (const version of ['', 'x', '1.4', 'v1.x.0']) expect(allowed(version).status).not.toBe(0);
 });
 
-test('an RC at 1.4.0 or higher skips the React Native iOS TestFlight job and still publishes the prerelease', () => {
+test('an RC at 1.4.0 or higher builds the native iOS client instead of React Native and still publishes the prerelease', () => {
   const rc = workflow('release-rc');
   const base = rc.jobs.validate.steps.find((step) => step.id === 'base');
   expect(base.run).toContain('rn_ios=$(bash scripts/ci/rn-release-allowed.sh "$BASE_VERSION")');
@@ -28,8 +28,9 @@ test('an RC at 1.4.0 or higher skips the React Native iOS TestFlight job and sti
   const ios = condition(rc.jobs['ios-appstore'].if);
   const needs = (rnIos) => ({ validate: { result: 'success', outputs: { existing_release: 'false', rn_ios: rnIos } } });
   expect(ios({ event_name: 'push' }, {}, needs('true'))).toBe(true);
-  expect(ios({ event_name: 'push' }, {}, needs('false'))).toBe(false);
-  expect(ios({ event_name: 'workflow_dispatch' }, { run_ios_testflight: true }, needs('false'))).toBe(false);
+  expect(ios({ event_name: 'push' }, {}, needs('false'))).toBe(true);
+  expect(ios({ event_name: 'workflow_dispatch' }, { run_ios_testflight: false }, needs('false'))).toBe(false);
+  expect(rc.jobs['ios-appstore'].with.ios_client).toBe("${{ needs.validate.outputs.rn_ios == 'true' && 'rn' || 'native' }}");
   expect(rc.jobs.prerelease.if).toContain("needs.ios-appstore.result == 'skipped'");
 });
 

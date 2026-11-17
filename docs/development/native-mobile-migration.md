@@ -163,12 +163,22 @@ Until native iOS becomes stable, two release lines run in parallel:
 
 Only a manual step by the tester leads back to RN: the tester installs the App Store version, which replaces the TestFlight build and keeps its data. No release may do this for them. The tester announcement warns against this step, and section 5 covers what RN can read after native has written the data.
 
+**How an RC tag builds iOS.** `release-rc.yml` passes `ios_client` to `release-ios-appstore.yml`. Below `1.4.0` it is `rn` and the build goes to `external_testing`, as before. At `1.4.0` or higher it is `native`, and the iOS job does this:
+
+1. It refuses the run unless the build is TestFlight only and the group is not `external_testing`. The RC sends native builds to the group named `Native Beta`.
+2. It takes the version from the tag (`v1.4.0-rc.1` gives `1.4.0`) and refuses a version below `1.4.0`. It never reads `apps/mobile/app.json`. The build number is one above the highest build in App Store Connect.
+3. It installs the certificate and all five App Store profiles: app, widgets, share extension, Watch app and Watch widgets. It checks the App Group and CloudKit container of the app profile and the Watch App Group of both Watch profiles. It stops if a profile's name differs from the name the native project gives that target.
+4. It builds `core-host.js` and the whisper framework, then archives `apps/ios-native/MindwtrNative.xcodeproj` (scheme `MindwtrNative`, Release). The command line supplies the team, the signing identity, `CODE_SIGNING_ALLOWED=YES`, the version and the build number. The project names each target's profile.
+5. It checks that the archive holds exactly five bundles and that each one carries the tag's version and the build number. Then it exports the IPA with all five bundle IDs mapped to their profiles, uploads it to TestFlight and sends it to `Native Beta` for beta review.
+
+The native path skips the RN steps: Expo prebuild, CocoaPods, the RN `Info.plist` and project edits, and all App Store metadata and screenshots.
+
 **Open work before `1.4.0-rc.1`:**
 
-- `release-ios-appstore.yml` builds `apps/mobile` only, and reads its version from `apps/mobile/app.json`. It needs a native path that archives `apps/ios-native` for an RC tag and uploads it to TestFlight only.
-- The Native Beta TestFlight group must not pick up RN stable builds, and the normal RN beta audience must not get native builds without notice.
+- Create an external TestFlight group named exactly `Native Beta` in App Store Connect. The upload fails at the distribution step if the group does not exist. Never add an RN build to it.
+- The normal RN beta audience in `external_testing` must not get native builds without notice.
 - Prove one install of the RC build over the App Store RN app on a real iPhone. The check covers data, settings and Shortcuts saved under RN. The native Shortcuts actions keep RN's internal names, but only a build under `tech.dongdongbh.mindwtr` can prove saved Shortcuts still work.
-- The version checks above are in the release workflows. `scripts/ci/rn-release-allowed.sh` prints `false` for `1.4.0` and later. `release-rc.yml` skips the React Native iOS TestFlight job for any RC tag at `1.4.0` or higher, so a native Android `1.4.0-rc.1` tag still publishes its prerelease and uploads no React Native iOS build. Until the native TestFlight path exists, such an RC ships no iOS build. `release.yml` stops any stable tag at `1.4.0` or higher, because it builds only the React Native apps. Wire the native stable path (Android and iOS) into `release.yml` before the first native stable tag.
+- The version checks above are in the release workflows. `scripts/ci/rn-release-allowed.sh` prints `false` for `1.4.0` and later. `release-rc.yml` builds the native iOS client for any RC tag at `1.4.0` or higher, and `release-ios-appstore.yml` refuses an RN build at `1.4.0` or higher and a native build below it. `release.yml` stops any stable tag at `1.4.0` or higher, because it builds only the React Native apps. Wire the native stable path (Android and iOS) into `release.yml` before the first native stable tag.
 - Prove on a real iPhone that a TestFlight native `1.4.0` install is not replaced when an RN `1.3.x` release ships on the App Store. Write the result in the tester announcement.
 
 Proposed observation policy: two weekly-review cycles in opt-in beta, then at least seven days on an RC with no unresolved release blocker. These intervals do not replace coverage. Material fixes repeat affected checks and the affected RC observation period; sparse observations remain explicitly uncertain.
