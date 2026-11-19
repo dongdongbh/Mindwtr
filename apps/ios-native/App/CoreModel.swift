@@ -15594,7 +15594,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard host === currentHost, !appLock.concealed, session == diagnosticsSession else { return }
         archiveRetentionCard = card
         archiveRetentionGuide = Self.docsGuide(result.object("archiveRetentionGuide"))
-        archiveRetentionDaysDraft = String(days.intValue)
+        archiveRetentionDaysDraft = days.intValue > 0 ? String(days.intValue) : ""
         archiveRetentionReview = [:]
         archiveRetentionError = nil
         dataSettings = result

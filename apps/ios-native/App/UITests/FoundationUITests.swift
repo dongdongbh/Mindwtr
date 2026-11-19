@@ -15380,7 +15380,9 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "archive-retention-keyboard-done")
         }
         open()
-        XCTAssertEqual(app.textFields["archive-retention-days"].value as? String, "0")
+        XCTAssertNotEqual(app.textFields["archive-retention-days"].value as? String, "0", "Never shows an empty days field")
+        XCTAssertFalse(app.buttons["archive-retention-save"].isEnabled, "Save is dimmed with nothing to save")
+        XCTAssertFalse(app.buttons["archive-retention-never"].isEnabled, "Never is dimmed while Never is stored")
         draft("30"); tap("archive-retention-save")
         tap("archive-retention-cancel")
         XCTAssertTrue(app.buttons["archive-retention-disclosure"].label.contains("Never"))
@@ -15391,6 +15393,7 @@ final class FoundationUITests: XCTestCase {
         task337NoRestartGate(app, timeout: 1)
         app.terminate(); open()
         XCTAssertEqual(app.textFields["archive-retention-days"].value as? String, "30")
+        XCTAssertFalse(app.buttons["archive-retention-save"].isEnabled, "Save is dimmed when the draft equals the stored days")
         tap("archive-retention-never")
         let never = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Never'"),
             object: app.buttons["archive-retention-disclosure"])

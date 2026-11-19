@@ -4327,11 +4327,17 @@ struct DiagnosticsCard: View {
                 .accessibilityLabel(card.text("daysLabel"))
                 .accessibilityIdentifier("archive-retention-days")
                 .disabled(!model.diagnosticsToggleEnabled)
+            let storedDays = card.number("days")
+            let draftDays = Int(model.archiveRetentionDaysDraft.trimmingCharacters(in: .whitespaces))
+            let saveEnabled = !model.busy && draftDays.map { (1...36500).contains($0) && $0 != storedDays } == true
+            let neverEnabled = !model.busy && storedDays != 0
             HStack(spacing: 16) {
                 Button(card.text("save")) { retentionDaysFocused = false; Task { await model.saveArchiveRetention() } }
-                    .frame(minHeight: 44).accessibilityIdentifier("archive-retention-save")
+                    .frame(minHeight: 44).disabled(!saveEnabled).opacity(saveEnabled ? 1 : 0.45)
+                    .accessibilityIdentifier("archive-retention-save")
                 Button(card.object("never").text("label")) { retentionDaysFocused = false; Task { await model.saveArchiveRetention(never: true) } }
-                    .frame(minHeight: 44).accessibilityIdentifier("archive-retention-never")
+                    .frame(minHeight: 44).disabled(!neverEnabled).opacity(neverEnabled ? 1 : 0.45)
+                    .accessibilityIdentifier("archive-retention-never")
                 Spacer()
             }.disabled(!model.diagnosticsToggleEnabled)
             if let error = model.archiveRetentionError {
