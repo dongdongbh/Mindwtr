@@ -3823,8 +3823,15 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
     var focused: Binding<Bool>?
     let read: @MainActor (String, CoreObject) async -> CoreObject?
 
+    final class EditorTextView: UITextView {
+        override var accessibilityTraits: UIAccessibilityTraits {
+            get { isEditable ? super.accessibilityTraits : super.accessibilityTraits.union(.notEnabled) }
+            set { super.accessibilityTraits = newValue }
+        }
+    }
+
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = EditorTextView()
         view.backgroundColor = .clear
         view.isScrollEnabled = false
         view.adjustsFontForContentSizeCategory = true
@@ -3848,7 +3855,6 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         if view.isEditable != enabled {
             view.isEditable = enabled
             view.isUserInteractionEnabled = enabled
-            view.accessibilityTraits = enabled ? view.accessibilityTraits.subtracting(.notEnabled) : view.accessibilityTraits.union(.notEnabled)
         }
         let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: fontSize))
         if view.font != font { view.font = font }

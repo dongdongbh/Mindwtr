@@ -39045,6 +39045,27 @@ extension FoundationUITests {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row); waitForExpectations(timeout: 1.5)
     }
 
+    func testProjectNotesEditorReportsKeyboardFocusAndTakesTyping() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
+        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+        row.tap(); boardTap(app, "project-details-toggle")
+        let scroll = app.scrollViews["project-detail-scroll"]
+        revealPagedElement(app, app.buttons["project-notes-toggle"], in: scroll, outerEdge: true)
+        boardTap(app, "project-notes-toggle")
+        let notes = app.textViews["project-notes-input"]
+        revealPagedElement(app, notes, in: scroll, outerEdge: true)
+        notes.tap()
+        expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: notes)
+        waitForExpectations(timeout: 10)
+        notes.typeText("Focused notes")
+        XCTAssertEqual(notes.value as? String, "Focused notes")
+    }
+
     func testUITestSeedRestoresFreshLibraryOnce() {
         continueAfterFailure = false
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("seed-once-first", "Seed once first")]))
