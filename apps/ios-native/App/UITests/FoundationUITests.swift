@@ -5394,8 +5394,7 @@ final class FoundationUITests: XCTestCase {
 
     private func checkProjectAttachmentFlushesNotesBeforeOpen(fileOpen: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", fileOpen
-            ? "79f07b1f-1606-48e9-9a76-7ca85b29e412" : "3a91a3d2-ef71-46e0-9379-f3413b08f41e"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project121AttachmentSeed())]
         let notes = fileOpen ? "Task279 Notes before file refusal" : "Task121 Notes before browser"
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
