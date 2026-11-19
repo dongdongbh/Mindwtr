@@ -5060,8 +5060,21 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func openProject122(_ library: String) -> XCUIApplication {
+    private func seedAttachment(_ id: String, _ kind: String, _ title: String, _ uri: String) -> [String: Any] {
+        ["id": id, "kind": kind, "title": title, "uri": uri, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+    }
+
+    private func project122Seed() -> String {
+        let file = seedAttachment("task122-file", "file", "Task122 file", "file:///private/var/mobile/Task122/missing.pdf")
+        let web = seedAttachment("task122-web", "link", "Task122 web", "https://example.com/#task122-web")
+        return seedDocument(projects: [seedProject("task122-active", "Task122 Active", ["attachments": [file]]),
+                                       seedProject("task122-archived", "Task122 Archived", status: "archived",
+                                                   ["attachments": [web, file]])])
+    }
+
+    private func openProject122(_ library: String, seed: String? = nil) -> XCUIApplication {
         let app = uiApp()
+        if let seed { _ = seedLibrary(app, seed) }
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -5076,8 +5089,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectURLAttachmentsAddRemoveAndColdRead() {
-        let library = "62cc0029-8181-41cd-a488-2d59ee03b3de"
-        var app = openProject122(library)
+        let library = UUID().uuidString.lowercased()
+        var app = openProject122(library, seed: project122Seed())
         XCTAssertEqual(app.buttons["project-attachment-add-link"].label, "Add link")
         tapProject122(app, app.buttons["project-attachment-add-link"])
         XCTAssertGreaterThanOrEqual(app.buttons["project-attachment-link-save"].frame.height, 44)
@@ -5127,8 +5140,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectURLAttachmentAddFlushesNotes() {
-        let library = "062f21f2-8432-49ce-8ba2-e58e4069cbcc"
-        var app = openProject122(library)
+        let library = UUID().uuidString.lowercased()
+        var app = openProject122(library, seed: project122Seed())
         tapProject122(app, app.buttons["project-notes-toggle"])
         if app.buttons["project-notes-mode-edit"].isEnabled { tapProject122(app, app.buttons["project-notes-mode-edit"]) }
         let notes = app.textViews["project-notes-input"]
@@ -5200,9 +5213,20 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func project121AttachmentSeed() -> String {
+        let attachments = [seedAttachment("task121-web", "link", "Task121 web", "https://example.com/#task121-web"),
+                           seedAttachment("task121-desktop", "link", "Task121 desktop", "/Users/dd/Desktop/Task121-plan.pdf"),
+                           seedAttachment("task121-unsupported", "link", "Task121 unsupported", "mindwtr-task121-unsupported://open"),
+                           seedAttachment("task121-file", "file", "Task121 file", "file:///private/var/mobile/Task121/missing.pdf")]
+        return seedDocument(projects: [seedProject("task121-active", "Task121 Active", ["attachments": attachments]),
+                                       seedProject("task121-archived", "Task121 Archived", status: "archived",
+                                                   ["attachments": attachments]),
+                                       seedProject("task121-empty", "Task121 Empty")])
+    }
+
     func testProjectURLAttachmentsOpenAndColdRead() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "4668a052-8c0e-4dcd-a5d2-c1d97e27e7a2"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project121AttachmentSeed())]
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
