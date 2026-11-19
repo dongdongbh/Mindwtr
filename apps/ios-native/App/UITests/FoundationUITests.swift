@@ -4123,8 +4123,8 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testTaskSkipNormal() { taskSkipFlow(library: "c442d3e1-b93d-434c-be6a-e91f9006ad33") }
-    func testTaskSkipLargestText() { taskSkipFlow(library: "1624d369-4f98-41f5-b9c3-7c9cb3767079") }
+    func testTaskSkipNormal() { taskSkipFlow(seed: scheduledTaskSeed(138, recurring: true)) }
+    func testTaskSkipLargestText() { taskSkipFlow(seed: scheduledTaskSeed(138, recurring: true)) }
 
     private func beginTaskSkip(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
@@ -4151,8 +4151,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); boardEnabled(app.buttons[childID]); boardTap(app, "search-close")
     }
 
-    private func taskSkipFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func taskSkipFlow(seed: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); beginTaskSkip(app); assertTaskSkipChild(app)
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
@@ -4172,7 +4172,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskSkipRejectsIneligibleDraft() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "86a35009-6bb0-4e85-b5e1-841f432ffcd2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(138, recurring: true))]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task138 scheduled")
         boardTap(app, "search-task-task138-task"); boardTap(app, "task-mode-edit")
@@ -4196,9 +4196,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
     }
 
-    func testTaskDeleteNormal() { taskDeleteFlow(library: "d4ff80f3-2fa5-47d5-a683-33d3d2ddb39d") }
-    func testTaskDeleteLargestText() { taskDeleteFlow(library: "fb24537b-6beb-48ca-8bac-80025e184466") }
-    func testTaskDeleteUndoPreference() { taskDeleteFlow(library: "84adaee8-790f-428f-b821-396c7fd78ab0") }
+    func testTaskDeleteNormal() { taskDeleteFlow(seed: scheduledTaskSeed(135)) }
+    func testTaskDeleteLargestText() { taskDeleteFlow(seed: scheduledTaskSeed(135)) }
+    func testTaskDeleteUndoPreference() { taskDeleteFlow(seed: scheduledTaskSeed(135, settings: ["undoNotificationsEnabled": true])) }
 
     private func beginTaskDelete(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
@@ -4210,8 +4210,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-more"); boardTap(app, "task-delete")
     }
 
-    private func taskDeleteFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func taskDeleteFlow(seed: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); beginTaskDelete(app)
         let undo = app.buttons["task-delete-undo"]; boardEnabled(undo, timeout: 30)
         XCTAssertGreaterThanOrEqual(undo.frame.width, 43.99); XCTAssertGreaterThanOrEqual(undo.frame.height, 43.99)
@@ -4246,12 +4246,12 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
     }
 
-    func testSearchHeaderNormal() { searchHeaderFlow(library: "3552d424-c7ab-48c8-a660-e6e959cef74a", stacked: false) }
-    func testSearchHeaderLargest() { searchHeaderFlow(library: "d921e0e8-efeb-439a-b100-f058ff6138ec", stacked: true) }
-    func testSearchHeaderGerman() { searchHeaderFlow(library: "a4457b97-4354-4393-88af-2a492540bb6c", stacked: true) }
+    func testSearchHeaderNormal() { searchHeaderFlow(seed: scheduledTaskSeed(133), stacked: false) }
+    func testSearchHeaderLargest() { searchHeaderFlow(seed: scheduledTaskSeed(133), stacked: true) }
+    func testSearchHeaderGerman() { searchHeaderFlow(seed: scheduledTaskSeed(133, settings: ["language": "de"]), stacked: true) }
 
-    private func searchHeaderFlow(library: String, stacked: Bool) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func searchHeaderFlow(seed: String, stacked: Bool) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); boardTap(app, "search-open")
         let input = app.textFields["search-input"]; boardEnabled(input)
         input.tap(); input.typeText("Task133")
@@ -4275,8 +4275,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"]); app.terminate()
     }
 
-    func testTaskCancellationNormal() { taskCancellationFlow(library: "696f67f0-004f-4083-a7ff-69d51bb90b08") }
-    func testTaskCancellationLargestText() { taskCancellationFlow(library: "89b31166-aae3-470e-b645-77eebfd6c8eb") }
+    func testTaskCancellationNormal() { taskCancellationFlow(seed: scheduledTaskSeed(133)) }
+    func testTaskCancellationLargestText() { taskCancellationFlow(seed: scheduledTaskSeed(133)) }
 
     private func beginTaskCancellation(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
@@ -4288,8 +4288,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-more"); boardTap(app, "task-cancel")
     }
 
-    private func taskCancellationFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func taskCancellationFlow(seed: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); beginTaskCancellation(app)
         boardEnabled(app.buttons["task-cancel-undo"], timeout: 30)
         XCTAssertGreaterThanOrEqual(app.buttons["task-cancel-undo"].frame.width, 44)
@@ -4306,7 +4306,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskCancellationNoUndoPreference() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5eb2f3db-41b6-4dec-a637-3508b009d3c1"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(133, settings: ["undoNotificationsEnabled": false]))]
         app.launch(); beginTaskCancellation(app)
         XCTAssertTrue(app.staticTexts["task-cancel-notice"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["task-cancel-undo"].exists)
@@ -4334,8 +4335,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
     }
 
-    func testTaskDuplicateNormal() { taskDuplicateFlow(library: "a10dd636-e182-4b35-94d9-d8678f674bbe") }
-    func testTaskDuplicateLargestText() { taskDuplicateFlow(library: "778122ec-5c49-436d-8453-ebdbc454a6dd") }
+    func testTaskDuplicateNormal() { taskDuplicateFlow(seed: scheduledTaskSeed(132)) }
+    func testTaskDuplicateLargestText() { taskDuplicateFlow(seed: scheduledTaskSeed(132)) }
 
     private func startTaskDuplicate(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30)
@@ -4348,8 +4349,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-more"); boardTap(app, "task-duplicate")
     }
 
-    private func taskDuplicateFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func taskDuplicateFlow(seed: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); startTaskDuplicate(app)
         boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
@@ -4383,8 +4384,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-recovery-open"].exists); app.terminate()
     }
 
-    func testTaskShareNormal() { taskShareFlow(library: "3f8071b2-c76d-4eeb-a914-bd2a31f59bb8") }
-    func testTaskShareLargestText() { taskShareFlow(library: "d272fef2-b00d-428a-9e72-377ca731121c") }
+    func testTaskShareNormal() { taskShareFlow(seed: scheduledTaskSeed(131)) }
+    func testTaskShareLargestText() { taskShareFlow(seed: scheduledTaskSeed(131)) }
 
     private func openTaskShareSheet(_ app: XCUIApplication) {
         boardTap(app, "task-more"); boardTap(app, "task-share")
@@ -4393,8 +4394,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Share"; shot.lifetime = .keepAlways; add(shot)
     }
 
-    private func taskShareFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func taskShareFlow(seed: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task131 scheduled")
@@ -38837,6 +38838,14 @@ extension FoundationUITests {
     func seedArea(_ id: String, _ name: String, order: Int = 0) -> [String: Any] {
         ["id": id, "name": name, "color": "#3B82F6", "order": order,
          "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+    }
+
+    func scheduledTaskSeed(_ number: Int, recurring: Bool = false, settings: [String: Any] = [:]) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(86_400))
+        let tomorrow = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        var fields: [String: Any] = ["startTime": tomorrow]
+        if recurring { fields["recurrence"] = ["rule": "daily"]; fields["dueDate"] = tomorrow }
+        return seedDocument(tasks: [seedTask("task\(number)-task", "Task\(number) scheduled task", status: "next", fields)], settings: settings)
     }
 
     func seedDocument(tasks: [[String: Any]] = [], projects: [[String: Any]] = [], sections: [[String: Any]] = [],
