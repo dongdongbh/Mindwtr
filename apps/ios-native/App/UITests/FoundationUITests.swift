@@ -3915,8 +3915,14 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task140Flow(_ library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task140Flow() {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let today = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task140-due", "Task140 due today", status: "next", ["dueDate": today]),
+                    seedTask("task140-start", "Task140 starts today", status: "next", ["startTime": today])],
+            settings: ["gtd": ["focusIncludeStartDates": true]]))]
         app.launch(); task140Focus(app, includesStarts: true); task103Open(app)
         let toggle = task140Toggle(app); XCTAssertEqual(toggle.value as? String, "1"); toggle.tap()
         expectation(for: NSPredicate(format: "value == '0' AND enabled == true"), evaluatedWith: toggle)
@@ -3929,8 +3935,8 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30); task140Focus(app, includesStarts: true); app.terminate()
     }
 
-    func testFocusStartDatesNormal() { task140Flow("8b7f204c-9d14-4edc-9938-63ad8132f2b9") }
-    func testFocusStartDatesLargest() { task140Flow("e81da8e1-11b2-4b8f-9e01-baf76939b839") }
+    func testFocusStartDatesNormal() { task140Flow() }
+    func testFocusStartDatesLargest() { task140Flow() }
 
     func testFocusStartDatesFailedSave() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
