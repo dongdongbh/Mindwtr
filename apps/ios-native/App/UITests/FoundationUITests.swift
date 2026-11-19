@@ -15360,17 +15360,68 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func projectFamilySeed(area: String? = "170c1eab-65ec-4a38-931d-3f03399b7d17", tags: [String] = ["#focus", "#work"],
+                                   sections: [String] = [], previewNotes: Bool = false) -> String {
+        let target = "776dd5c5-1926-4da1-96ff-5d5096971050", archived = "98432619-81dd-480e-9c35-d4dfa1705ff1"
+        let metadataArea = "3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
+        let sectionIDs = ["d3918ccf-d6bf-4317-b93e-cf229334b0b4", "7ede4d8e-359b-4612-8d5f-f0f11e9218a9",
+                          "6eb78a42-e503-4098-a905-b703935fe657"]
+        let fillers: [String] = (1...30).map { "Notes filler paragraph \($0)." }
+        let pagedNotes = (["# Project notes heading", "**Bold** and *italic* and `code`.", "- [x] Notes checked item",
+                           "```\nlet copied = true\n```"] + fillers + ["Last notes page"]).joined(separator: "\n\n")
+        var targetFields: [String: Any] = ["tagIds": tags, "reviewAt": "2027-03-28T16:00:00.000Z"]
+        if let area { targetFields["areaId"] = area }
+        if previewNotes { targetFields["supportNotes"] = pagedNotes }
+        let checklist: [[String: Any]] = [["id": "ca84a4da-checklist-0", "title": "Task **checklist** item", "isCompleted": false]]
+        let section = { (id: String, project: String, title: String, order: Int) -> [String: Any] in
+            ["id": id, "projectId": project, "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let paintedArea = { (id: String, name: String, order: Int, color: String) -> [String: Any] in
+            self.seedArea(id, name, order: order).merging(["color": color]) { $1 }
+        }
+        let sectionRows: [[String: Any]] = sections.enumerated().map { section(sectionIDs[$0.offset], target, $0.element, $0.offset) }
+            + [section("4f1c9a7e-2b3d-4e5f-8a6b-7c8d9e0f1a2b", archived, "Archived metadata section", 0)]
+        return seedDocument(
+            tasks: [seedTask("ca84a4da-ed78-4860-8b63-1f6412ec93bd", "Metadata Markdown task", status: "next",
+                             ["projectId": target, "description": "# Task Markdown heading\n\n**Task bold** and *italic*.",
+                              "checklist": checklist]),
+                    seedTask("project-tag-suggestions", "Project tag suggestions", ["tags": (0..<40).map { "#Option-\($0)" }])],
+            projects: [seedProject(target, "Metadata parallel Project", targetFields),
+                       seedProject("86e22c70-2149-43b5-b30f-b037518f5309", "Metadata empty Notes Project",
+                                   ["order": 1, "tagIds": ["#later"]]),
+                       seedProject("120596fd-e02e-4187-8403-c70bcd0fb35a", "Metadata oversized Notes Project",
+                                   ["order": 2, "tagIds": [String](), "supportNotes": previewNotes ? String(repeating: "x", count: 2_000_001) : ""]),
+                       seedProject("53b2bd73-6240-4998-b0fc-4f3af333dc01", "Metadata errand Project", ["order": 3, "tagIds": ["#errand"]]),
+                       seedProject("60b46b37-77c2-40c0-b3ce-17faf3217f1e", "Metadata empty tag Project", ["order": 4, "tagIds": [""]]),
+                       seedProject("61181128-5b30-4622-95d0-601658a9d216", "Metadata review Project",
+                                   ["order": 5, "tagIds": [String](), "reviewAt": "2027-03-07T17:00:00.000Z"]),
+                       seedProject("7c299e65-4a02-410d-8e85-c01d0655ebda", "Metadata unreviewed Project", ["order": 6, "tagIds": [String]()]),
+                       seedProject("603a295c-f5cf-4704-8b31-ae73c7f31bea", "Metadata waiting Project", status: "waiting",
+                                   ["tagIds": ["#work"]]),
+                       seedProject(archived, "Metadata archived Project", status: "archived",
+                                   ["areaId": metadataArea, "tagIds": ["#work"], "supportNotes": "# ملاحظات المشروع\n\nمرحبا بالعالم"])],
+            sections: sectionRows,
+            areas: [paintedArea(metadataArea, "Metadata Area", 0, "#8b5cf6"),
+                    paintedArea("170c1eab-65ec-4a38-931d-3f03399b7d17", "Rename Source", 1, "#ef4444"),
+                    paintedArea("af884128-31d5-41eb-978c-2fd1a44b62e8", "HOME", 2, "#3b82f6"),
+                    paintedArea("446f1b63-d93c-4372-8b06-49f5db93d8d0", "Eligible Area", 3, "#f59e0b"),
+                    seedArea("5f6a5911-186b-4680-9e42-63c90f1c7c31", "Deleted Area", order: 4)
+                        .merging(["deletedAt": Self.seedTimestamp]) { $1 }],
+            settings: ["language": "en", "theme": "light", "features": ["projects": true]])
+    }
+
     func testProjectFlowControlsAndRelaunch() throws {
-        try projectFlowControls(library: "d69109d6-f924-47ba-9c02-e1394b1cf895")
+        try projectFlowControls(seed: projectFamilySeed())
     }
 
     func testProjectFlowControlsLargestTextAndRelaunch() throws {
-        try projectFlowControls(library: "05230751-96f3-4736-a883-917223d4c202")
+        try projectFlowControls(seed: projectFamilySeed())
     }
 
-    private func projectFlowControls(library: String) throws {
+    private func projectFlowControls(seed: String) throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let targetID = "776dd5c5-1926-4da1-96ff-5d5096971050"
         func projects() {
@@ -15475,16 +15526,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectNotesPreviewPagingAndTaskMarkdown() {
-        projectNotesPreview(library: "c0ca7600-ff4b-4048-8891-9873a28e2f7c")
+        projectNotesPreview(seed: projectFamilySeed(previewNotes: true))
     }
 
     func testProjectNotesPreviewLargestText() {
-        projectNotesPreview(library: "a48bb446-b1bc-45aa-9d2d-3f51d8b2acbe")
+        projectNotesPreview(seed: projectFamilySeed(previewNotes: true))
     }
 
-    private func projectNotesPreview(library: String) {
+    private func projectNotesPreview(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -15784,16 +15835,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectSectionCreateAndRelaunch() {
-        projectSectionCreation(library: "f2062175-b09a-4485-9f2b-98cf248274f1")
+        projectSectionCreation(seed: projectFamilySeed())
     }
 
     func testProjectSectionCreateLargestTextAndRelaunch() {
-        projectSectionCreation(library: "2b2a9d05-de6f-4cac-a983-f8680cc356fb")
+        projectSectionCreation(seed: projectFamilySeed())
     }
 
-    private func projectSectionCreation(library: String) {
+    private func projectSectionCreation(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let title = app.textFields["project-section-title"]
@@ -15884,16 +15935,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectSectionOrderAndRelaunch() {
-        projectSectionOrder(library: "d354d682-4947-4cb7-b435-0eb356ab6302")
+        projectSectionOrder(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section", "Third Section"]))
     }
 
     func testProjectSectionOrderLargestTextAndRelaunch() {
-        projectSectionOrder(library: "e27e7c0b-54bd-4200-b8d9-c61bf5f58c5c")
+        projectSectionOrder(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section", "Third Section"]))
     }
 
-    private func projectSectionOrder(library: String) {
+    private func projectSectionOrder(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
@@ -16017,16 +16068,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectSectionDeleteAndRelaunch() {
-        projectSectionDelete(library: "35d7ec08-3a52-439e-a708-8491a089675b")
+        projectSectionDelete(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section"]))
     }
 
     func testProjectSectionDeleteLargestTextAndRelaunch() {
-        projectSectionDelete(library: "3ba501ae-f34f-437b-8c81-9aa9503c38bf")
+        projectSectionDelete(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section"]))
     }
 
-    private func projectSectionDelete(library: String) {
+    private func projectSectionDelete(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
@@ -16154,16 +16205,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectSectionRenameAndRelaunch() {
-        projectSectionRename(library: "3d8d172f-e857-40a2-b3f9-ada98105e1a1")
+        projectSectionRename(seed: projectFamilySeed(sections: ["Native Section", "Native Section"]))
     }
 
     func testProjectSectionRenameLargestTextAndRelaunch() {
-        projectSectionRename(library: "4689f51e-c1c0-4e10-9495-f92d47dc3411")
+        projectSectionRename(seed: projectFamilySeed(sections: ["Native Section", "Native Section"]))
     }
 
-    private func projectSectionRename(library: String) {
+    private func projectSectionRename(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
@@ -16296,11 +16347,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTagsAndNotes() {
-        projectTagsFlow(library: "6ae40cb9-dffd-4ac2-b975-c8fb9541b8d3")
+        projectTagsFlow(seed: projectFamilySeed(area: nil, tags: ["#caf\u{00E9}", "#cafe\u{0301}", "bare", "#Keep"]))
     }
 
     func testProjectTagsLargestText() {
-        projectTagsFlow(library: "fc910ca9-85a8-4c65-8060-1f5ee079b4ce")
+        projectTagsFlow(seed: projectFamilySeed(area: nil, tags: ["#caf\u{00E9}", "#cafe\u{0301}", "bare", "#Keep"]))
     }
 
     private func revealProjectTagControl(_ app: XCUIApplication, _ element: XCUIElement, towardTop: Bool = false) {
@@ -16316,9 +16367,9 @@ final class FoundationUITests: XCTestCase {
         XCTFail("Tags control could not be scrolled into view")
     }
 
-    private func projectTagsFlow(library: String) {
+    private func projectTagsFlow(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         func scroll() -> XCUIElement {
@@ -16478,16 +16529,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectAddAreaAndNotes() {
-        projectAddAreaFlow(library: "e97d0d0a-14b4-46d8-82b7-c24cd0a8756b")
+        projectAddAreaFlow(seed: projectFamilySeed(area: nil))
     }
 
     func testProjectAddAreaLargestText() {
-        projectAddAreaFlow(library: "02add2f6-6904-4d51-82c5-7546a51fe06b")
+        projectAddAreaFlow(seed: projectFamilySeed(area: nil))
     }
 
-    private func projectAddAreaFlow(library: String) {
+    private func projectAddAreaFlow(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let title = "Added Project Area"
@@ -16677,16 +16728,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectAreaAndNotes() {
-        projectAreaSelection(library: "a7085484-e69d-4193-8041-bd496971e640")
+        projectAreaSelection(seed: projectFamilySeed(area: nil))
     }
 
     func testProjectAreaLargestText() {
-        projectAreaSelection(library: "2fb190cc-0959-4031-aaf0-267f1d9d3f32")
+        projectAreaSelection(seed: projectFamilySeed(area: nil))
     }
 
-    private func projectAreaSelection(library: String) {
+    private func projectAreaSelection(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let areaID = "3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
@@ -16826,16 +16877,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectReviewDateAndNotes() {
-        projectReviewDates(library: "db25c637-3853-46f5-9625-2f965304217a")
+        projectReviewDates(seed: projectFamilySeed())
     }
 
     func testProjectReviewDateLargestText() {
-        projectReviewDates(library: "540cc44b-e491-4816-a367-1cbf53d9f5ee")
+        projectReviewDates(seed: projectFamilySeed())
     }
 
-    private func projectReviewDates(library: String) {
+    private func projectReviewDates(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
         let picker = app.datePickers["project-date-picker"]
@@ -16970,16 +17021,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectDatesAndNotesFirstTap() {
-        projectDatesAndNotes(library: "3f4e958e-4a42-4207-9fb8-1a1b873af354")
+        projectDatesAndNotes(seed: projectFamilySeed())
     }
 
     func testProjectDatesAndNotesLargestText() {
-        projectDatesAndNotes(library: "a36d3670-2f2b-40b5-9ef2-af2ba88776e8")
+        projectDatesAndNotes(seed: projectFamilySeed())
     }
 
-    private func projectDatesAndNotes(library: String) {
+    private func projectDatesAndNotes(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let notes = app.textViews["project-notes-input"]
         let picker = app.datePickers["project-date-picker"]
@@ -17071,16 +17122,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectStatusAndNotesFirstTap() {
-        projectStatusAndNotes(library: "416f946c-6ad0-4adb-baf4-cd1a4e85a124")
+        projectStatusAndNotes(seed: projectFamilySeed())
     }
 
     func testProjectStatusAndNotesLargestText() {
-        projectStatusAndNotes(library: "7bbdba1a-e395-456a-92a4-ad32f68173fd")
+        projectStatusAndNotes(seed: projectFamilySeed())
     }
 
-    private func projectStatusAndNotes(library: String) {
+    private func projectStatusAndNotes(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let notes = app.textViews["project-notes-input"]
@@ -17162,11 +17213,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectNotesAutosaveAndRelaunch() {
-        projectNotesAutosave(library: "069a529e-c285-4800-b5ef-2f45ac6f73c3")
+        projectNotesAutosave(seed: projectFamilySeed())
     }
 
     func testProjectNotesAutosaveLargestTextAndRelaunch() {
-        projectNotesAutosave(library: "6e4aebc0-530c-438c-aa5d-b9e137cda191")
+        projectNotesAutosave(seed: projectFamilySeed())
     }
 
     private func deleteTextFromEitherEnd(_ input: XCUIElement) {
@@ -17202,9 +17253,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(input.value as? String == text || (text.isEmpty && input.value as? String == input.placeholderValue))
     }
 
-    private func projectNotesAutosave(library: String) {
+    private func projectNotesAutosave(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let input = app.textViews["project-notes-input"]
@@ -17692,16 +17743,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectManageAreasAndDrafts() {
-        projectManageAreas(library: "a0bd15a2-6f9f-49fa-b7c2-22a6fec99944")
+        projectManageAreas(seed: projectFamilySeed())
     }
 
     func testProjectManageAreasLargestText() {
-        projectManageAreas(library: "b1b59904-c83b-4f85-9c72-9992deec83fb")
+        projectManageAreas(seed: projectFamilySeed())
     }
 
-    private func projectManageAreas(library: String) {
+    private func projectManageAreas(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
         let managerName = app.textFields["area-create-name"]
@@ -17770,16 +17821,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectManageAreaControls() {
-        projectManageAreaControls(library: "0517b22c-ec66-49ce-aee7-ab512ff708eb")
+        projectManageAreaControls(seed: projectFamilySeed())
     }
 
     func testProjectManageAreaControlsLargestText() {
-        projectManageAreaControls(library: "044fc514-5bc6-45ee-a04a-db142539a8fe")
+        projectManageAreaControls(seed: projectFamilySeed())
     }
 
-    private func projectManageAreaControls(library: String) {
+    private func projectManageAreaControls(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let home = "af884128-31d5-41eb-978c-2fd1a44b62e8"
         let metadata = "3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
@@ -19445,11 +19496,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTagFiltersPreserveDraftsAndNavigation() {
-        projectTagFilters(library: "47c10eb8-9f1c-4971-b288-5fdf4e6fd3c9")
+        projectTagFilters(seed: projectFamilySeed())
     }
 
     func testProjectTagFiltersLargestText() {
-        projectTagFilters(library: "61471a3f-a953-4cac-b343-31e89f56a841")
+        projectTagFilters(seed: projectFamilySeed())
     }
 
 
@@ -19485,9 +19536,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func projectTagFilters(library: String) {
+    private func projectTagFilters(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let destination = "53b2bd73-6240-4998-b0fc-4f3af333dc01"
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
@@ -19695,16 +19746,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaRenameMergeAndDrafts() {
-        areaRenameFlow(library: "a5fce02c-72ca-4ff9-8380-efbcb868d496")
+        areaRenameFlow(seed: projectFamilySeed())
     }
 
     func testAreaRenameMergeLargestText() {
-        areaRenameFlow(library: "73a80a74-f4c2-4a93-b9c0-a28e934a688b")
+        areaRenameFlow(seed: projectFamilySeed())
     }
 
-    private func areaRenameFlow(library: String) {
+    private func areaRenameFlow(seed: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
