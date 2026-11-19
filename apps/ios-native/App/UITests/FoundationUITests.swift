@@ -13503,7 +13503,12 @@ final class FoundationUITests: XCTestCase {
             }
         }
         XCTAssertLessThanOrEqual((heights.max() ?? 0) - (heights.min() ?? 0), 1, "All shared weekday labels occupy one text row")
-        let first = app.buttons["calendar-day-2026-10-01"], second = app.buttons["calendar-day-2026-10-02"], third = app.buttons["calendar-day-2026-10-03"]
+        let calendar = Calendar(identifier: .gregorian)
+        let monthStart = calendar.date(from: calendar.dateComponents([.year, .month], from: Date()))!
+        let thursday = calendarDay((12 - calendar.component(.weekday, from: monthStart)) % 7, from: monthStart)
+        let first = app.buttons["calendar-day-" + calendarDayKey(thursday)]
+        let second = app.buttons["calendar-day-" + calendarDayKey(calendarDay(1, from: thursday))]
+        let third = app.buttons["calendar-day-" + calendarDayKey(calendarDay(2, from: thursday))]
         for (index, cell) in [(4, first), (5, second), (6, third)] {
             XCTAssertTrue(cell.exists)
             XCTAssertEqual(cell.frame.midX, app.staticTexts["calendar-weekday-" + String(index)].frame.midX, accuracy: 1)
@@ -13514,10 +13519,60 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func localCalendarFixture() throws -> String {
+        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_LOCAL_CALENDAR_FIXTURE"] else {
+            throw XCTSkip("Needs the run's local calendar feed fixture server in MINDWTR_LOCAL_CALENDAR_FIXTURE")
+        }
+        guard raw.hasPrefix("http://127.0.0.1:") else {
+            XCTFail("MINDWTR_LOCAL_CALENDAR_FIXTURE must be http://127.0.0.1:<port>")
+            throw CocoaError(.coderReadCorrupt)
+        }
+        return raw
+    }
+
+    private func calendarDay(_ offset: Int, from date: Date) -> Date {
+        Calendar(identifier: .gregorian).date(byAdding: .day, value: offset, to: date)!
+    }
+
+    private func calendarDayKey(_ date: Date) -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+
+    private func task465EventDay() -> Date {
+        let calendar = Calendar(identifier: .gregorian), today = calendar.startOfDay(for: Date())
+        let month = calendar.component(.month, from: today)
+        let candidates = (-9...2).reversed().map { calendarDay($0, from: today) }
+        return candidates.first(where: { event in
+            let spanEnd = calendarDay(2, from: event)
+            return calendar.component(.month, from: event) == month && calendar.component(.month, from: spanEnd) == month
+                && calendar.component(.weekday, from: spanEnd) != 2
+        }) ?? today
+    }
+
+    private func task465Feed(_ base: String, _ route: String, day: Date) -> String {
+        base + "/" + route + ".ics?day=" + calendarDayKey(day)
+    }
+
+    private func task465Subscription(_ id: String, _ url: String, enabled: Bool = true) -> [String: Any] {
+        ["id": id, "name": "Synthetic " + id, "url": url, "enabled": enabled]
+    }
+
+    private func task465Library(_ app: XCUIApplication, _ subscriptions: [[String: Any]], settings: [String: Any] = [:]) -> String {
+        seedLibrary(app, seedDocument(tasks: [seedTask("task465-schedulable", "Task465 schedulable", status: "next")],
+            settings: settings.merging(["externalCalendars": subscriptions]) { $1 }))
+    }
+
     private func task465CalendarFeed(_ suffix: String, largest: Bool, partial: Bool, eventCount: Int = 1) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_FEED_UI_")
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let feed = task465Feed(base, "feeds/events", day: eventDay)
+        let subscriptions: [[String: Any]] = suffix == "UNICODE"
+            ? [task465Subscription("task465-source-caf\u{E9}", feed + "&source=nfc"),
+               task465Subscription("task465-source-cafe\u{301}", feed + "&source=nfd")]
+            : [task465Subscription("task465-feed", feed)] + (partial ? [task465Subscription("task465-failing", base + "/feeds/fail.ics")] : [])
         continueAfterFailure = false
         let app = uiApp()
+        let library = task465Library(app, subscriptions)
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", largest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch(); defer { app.terminate() }
@@ -13529,7 +13584,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "menu-calendar")
         task465Tap(app, "calendar-mode-month")
         task467Weekdays(app, largest: largest)
-        task465Tap(app, "calendar-day-2026-10-09")
+        task465Tap(app, "calendar-day-" + calendarDayKey(eventDay))
         let events = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "calendar-item-", "Task465 timed event"))
         let event = events.firstMatch
@@ -13678,16 +13733,14 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeCalendarExternalFeedDelayed() throws {
-        let library = try task371Library("DELAYED", prefix: "MINDWTR_CALENDAR_FEED_UI_")
-        guard let value = ProcessInfo.processInfo.environment["MINDWTR_CALENDAR_FEED_UI_CONTROL_URL"],
-              let control = URL(string: value), control.scheme == "https" else {
-            throw XCTSkip("Requires the root-staged synthetic calendar fixture control")
-        }
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let control = try XCTUnwrap(URL(string: base + "/control"))
         continueAfterFailure = false
         _ = try task465Control(control, "reset", method: "POST")
         let initial = try task465Control(control, "status")
         var requests = (initial["requests"] as? NSNumber)?.intValue ?? 0
         let app = uiApp()
+        let library = task465Library(app, [task465Subscription("task465-held", task465Feed(base, "held/events", day: eventDay))])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate(); _ = try? task465Control(control, "release", method: "POST") }
@@ -13697,7 +13750,7 @@ final class FoundationUITests: XCTestCase {
             task442Reveal(app, calendar, in: app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch)
         }
         boardTap(app, "menu-calendar"); task465Tap(app, "calendar-mode-month")
-        task465Tap(app, "calendar-day-2026-10-09")
+        task465Tap(app, "calendar-day-" + calendarDayKey(eventDay))
         func responsive(_ name: String, action: () -> Void, result: XCUIElement, predicate: NSPredicate) {
             let start = Date()
             action()
@@ -13714,7 +13767,7 @@ final class FoundationUITests: XCTestCase {
         responsive("Previous range", action: { boardTap(app, "calendar-previous") }, result: heading,
             predicate: NSPredicate(format: "label == %@", month))
         boardEnabled(app.buttons["calendar-mode-month"], timeout: 8)
-        task465Tap(app, "calendar-day-2026-10-09")
+        task465Tap(app, "calendar-day-" + calendarDayKey(eventDay))
         requests = try task465HeldRead(app, control: control, after: requests)
         responsive("Mode preference", action: { boardTap(app, "calendar-mode-week") }, result: app.buttons["calendar-mode-week"],
             predicate: NSPredicate(format: "selected == true AND enabled == true"))
