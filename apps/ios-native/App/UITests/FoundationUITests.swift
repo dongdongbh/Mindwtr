@@ -6162,16 +6162,18 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskEditorAutomaticDirectionSaveAndRestart() {
-        taskEditorAutomaticDirection(library: "3f44cd1d-3f44-46aa-bb76-bd6d77b63034", save: true)
+        taskEditorAutomaticDirection(save: true)
     }
 
     func testTaskEditorAutomaticDirectionDiscard() {
-        taskEditorAutomaticDirection(library: "8706cd0a-2857-471a-87ee-b88f59881807", save: false)
+        taskEditorAutomaticDirection(save: false)
     }
 
-    private func taskEditorAutomaticDirection(library: String, save: Bool) {
+    private func taskEditorAutomaticDirection(save: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        let seed = seedDocument(tasks: [seedTask("task118-task", "Task118 Direction")],
+                                settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         boardEnabled(app.buttons["Task118 Direction"], timeout: 30)
         app.buttons["Task118 Direction"].tap()
