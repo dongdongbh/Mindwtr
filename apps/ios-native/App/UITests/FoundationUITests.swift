@@ -37202,14 +37202,15 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testTaskCardCompactCuesDetailsStatusPreferenceAndWaitingAssignee() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_TASK_CARD_CUES_UI_")
-        let environment = ProcessInfo.processInfo.environment
-        let cueID = try XCTUnwrap(environment["MINDWTR_TASK_CARD_CUES_UI_CUE_TASK_ID"])
-        let plainID = try XCTUnwrap(environment["MINDWTR_TASK_CARD_CUES_UI_PLAIN_TASK_ID"])
-        let waitingID = try XCTUnwrap(environment["MINDWTR_TASK_CARD_CUES_UI_WAITING_TASK_ID"])
+        let cueID = UUID().uuidString.lowercased(), plainID = UUID().uuidString.lowercased(), waitingID = UUID().uuidString.lowercased()
         let descriptionText = "UI20 compact description"
         let assigneeName = "UI20 Alex"
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(
+            tasks: [seedTask(cueID, "UI20 cue task", status: "next", ["isFocusedToday": true, "description": descriptionText, "recurrence": "daily"]),
+                    seedTask(plainID, "UI20 plain task", status: "next", ["isFocusedToday": true]),
+                    seedTask(waitingID, "UI20 waiting task", status: "waiting", ["assignedTo": assigneeName])],
+            settings: ["language": "en", "theme": "light", "gtd": ["focusTaskLimit": 9]]))
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         func element(_ id: String) -> XCUIElement {
