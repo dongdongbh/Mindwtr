@@ -11495,6 +11495,10 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func task83Seed() -> String {
+        somedaySeed([somedaySection("none", "Imported none", order: 0), somedaySection("task83-duplicate", "Duplicate", order: 1)])
+    }
+
     private func task83RenameInput(_ app: XCUIApplication, index: Int, title: String) -> XCUIElement {
         let pencil = app.buttons["manage-someday-rename-\(index)"]
         revealPagedElement(app, pencil, in: app.scrollViews["manage-someday-scroll"],
@@ -11578,7 +11582,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageRenameNormalAndRestart() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8dce5c1e-4ff3-4b0b-bf5f-5ee56aae0258"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task83Seed())]
         app.launch(); task83OpenManage(app, search: true)
         task83AssertRow(app, index: 0, title: "Imported none")
         let canceled = task83RenameInput(app, index: 0, title: "Imported none")
@@ -11620,7 +11624,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageRenameLargestTextReturn() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8df70843-090c-4b21-a4ea-d71ec332258d"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task83Seed())]
         app.launch(); task83OpenManage(app)
         let input = task83RenameInput(app, index: 0, title: "Imported none")
         replaceTextView(input, with: "  Task83 Large  ")
@@ -11638,7 +11642,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageRenameCancelBlankAndExactNoop() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "88ae830e-b3ec-4039-a804-f0200fe4d9b8"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task83Seed())]
         app.launch(); task83OpenManage(app)
         let canceled = task83RenameInput(app, index: 0, title: "Imported none")
         replaceTextView(canceled, with: "Canceled title")
@@ -11659,7 +11663,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageRenameLastPagedSection() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "7f992840-5b9f-4378-a6a5-53a168334329"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, somedaySeed(somedayPagedSections(last: "Task83 Last section")))]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task83 Last section")
         let input = task83RenameInput(app, index: 105, title: "Task83 Last section")
@@ -11674,8 +11678,8 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageRenamePostAckReadRetryOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "1058a408-0c77-4d6b-b302-05dd844db23d",
-                               "--native-someday-rename-read-failure"]
+        let library = seedLibrary(app, task83Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-rename-read-failure"]
         app.launch(); task83OpenManage(app)
         let input = task83RenameInput(app, index: 0, title: "Imported none")
         replaceTextView(input, with: "  Task83 Read retry  ")
@@ -11692,7 +11696,7 @@ final class FoundationUITests: XCTestCase {
         }
         task83AssertRow(app, index: 0, title: "Task83 Read retry")
         XCTAssertFalse(failure.exists)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "1058a408-0c77-4d6b-b302-05dd844db23d"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task83 Read retry")
         app.terminate()
@@ -11701,7 +11705,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageReadRetriesKeepTargetAndDisclosure() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e312f8f1-0f8c-4273-901f-48a7e327129c",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task83Seed()),
                                "--native-manage-toggle-read-failure", "--native-someday-rename-options-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task83ToggleSomeday(app, open: false, tap: true)
