@@ -4832,16 +4832,27 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskChecklistInternalReferencesAndToggle() {
-        taskChecklistInternalReferences(library: "77bb58c4-46f1-4c29-b8f2-4523178548b8")
+        taskChecklistInternalReferences()
     }
 
     func testTaskChecklistInternalReferencesLargestText() {
-        taskChecklistInternalReferences(library: "2d47e9a8-9453-4a5d-a0f3-8780bca856de")
+        taskChecklistInternalReferences()
     }
 
-    private func taskChecklistInternalReferences(library: String) {
+    private func taskChecklistReferenceSeed() -> String {
+        let checklist: [[String: Any]] = [
+            ["id": "task125-check-self", "title": "[[task:task125-task|Task125 self]]", "isCompleted": false],
+            ["id": "task125-check-task", "title": "[[task:task125-destination|Task125 linked task]]", "isCompleted": false],
+            ["id": "task125-check-project", "title": "[[project:task125-target|Task125 linked project]]", "isCompleted": false]]
+        return seedDocument(tasks: [seedTask("task125-task", "Task125 source task", status: "next",
+                                             ["projectId": "task125-source", "checklist": checklist]),
+                                    seedTask("task125-destination", "Task125 destination task", status: "next")],
+                            projects: [seedProject("task125-source", "Task125 Source"), seedProject("task125-target", "Task125 Target")])
+    }
+
+    private func taskChecklistInternalReferences() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskChecklistReferenceSeed())]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -4899,16 +4910,25 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskPreviewInternalReferencesAndDraftRefusal() {
-        taskPreviewInternalReferences(library: "04d81239-d25f-442c-928d-f542bcbbd2b0")
+        taskPreviewInternalReferences()
     }
 
     func testTaskPreviewInternalReferencesLargestText() {
-        taskPreviewInternalReferences(library: "339d1173-ff6e-46a2-ab43-5b82a17ac962")
+        taskPreviewInternalReferences()
     }
 
-    private func taskPreviewInternalReferences(library: String) {
+    private func taskPreviewReferenceSeed() -> String {
+        let description = ["[[task:task124-task|Task124 self]]", "[[task:task124-destination|Task124 linked task]]",
+                           "[[project:task124-target|Task124 linked project]]"].joined(separator: "\n\n")
+        return seedDocument(tasks: [seedTask("task124-task", "Task124 source task", status: "next",
+                                             ["projectId": "task124-source", "description": description]),
+                                    seedTask("task124-destination", "Task124 destination task", status: "next")],
+                            projects: [seedProject("task124-source", "Task124 Source"), seedProject("task124-target", "Task124 Target")])
+    }
+
+    private func taskPreviewInternalReferences() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskPreviewReferenceSeed())]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -4955,16 +4975,24 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectNotesInternalReferencesAndColdRead() {
-        projectNotesInternalReferences(library: "c28871f3-e65f-4bb4-8a92-456ec4d87019")
+        projectNotesInternalReferences()
     }
 
     func testProjectNotesInternalReferencesLargestText() {
-        projectNotesInternalReferences(library: "e2234a4f-e8f1-476d-bb5b-c2e175527f26")
+        projectNotesInternalReferences()
     }
 
-    private func projectNotesInternalReferences(library: String) {
+    private func projectNotesReferenceSeed() -> String {
+        let notes = ["## [[task:task123-heading-task|Task123 heading task]]", "[[project:task123-source|Task123 self]]",
+                     "[[project:task123-target|Task123 target project]]"].joined(separator: "\n\n")
+        return seedDocument(tasks: [seedTask("task123-heading-task", "Task123 target task", status: "next")],
+                            projects: [seedProject("task123-source", "Task123 Source", ["supportNotes": notes]),
+                                       seedProject("task123-target", "Task123 Target")])
+    }
+
+    private func projectNotesInternalReferences() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
         func projects() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
