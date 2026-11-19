@@ -13252,20 +13252,19 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarLocalFilePickerCancel() throws { try task473CalendarLocalFileAdd("CANCEL", cancel: true) }
 
     private func task471CalendarSettingsTest(_ suffix: String, largest: Bool = false) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_SETTINGS_TEST_UI_")
+        let base = try localCalendarFixture()
         let held = ["TIMEOUT", "CANCEL", "BACKGROUND"].contains(suffix)
         var control: URL?, requests = 0
         if held {
-            guard let raw = ProcessInfo.processInfo.environment["MINDWTR_CALENDAR_FEED_UI_CONTROL_URL"],
-                  let value = URL(string: raw), value.scheme == "https" else {
-                throw XCTSkip("Requires the root-staged synthetic calendar fixture control")
-            }
+            let value = try XCTUnwrap(URL(string: base + "/control"))
             control = value
             _ = try task465Control(value, "reset", method: "POST")
             requests = (try task465Control(value, "status")["requests"] as? NSNumber)?.intValue ?? 0
         }
+        let route = held ? "held/five" : suffix == "WARNING" ? "feeds/fail" : "feeds/five"
         continueAfterFailure = false
         let app = uiApp()
+        let library = task465Library(app, [task465Subscription("task471-feed", task465Feed(base, route, day: Date()))])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", largest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch()
