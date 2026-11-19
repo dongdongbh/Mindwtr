@@ -37536,7 +37536,7 @@ extension FoundationUITests {
 }
 
 
-private struct ReviewLaterUIFixture: Decodable {
+private struct ReviewLaterUIFixture {
     let projectID: String
     let sectionProjectID: String
     let waitingID: String
@@ -37550,9 +37550,34 @@ private struct ReviewLaterUIFixture: Decodable {
 }
 
 extension FoundationUITests {
-    private func reviewLaterFixture() throws -> ReviewLaterUIFixture {
-        let raw = try XCTUnwrap(ProcessInfo.processInfo.environment["MINDWTR_REVIEW_LATER_UI_IDS"])
-        return try JSONDecoder().decode(ReviewLaterUIFixture.self, from: Data(raw.utf8))
+    private func reviewLaterFixture() -> ReviewLaterUIFixture {
+        let id = { UUID().uuidString.lowercased() }
+        return ReviewLaterUIFixture(projectID: id(), sectionProjectID: id(), waitingID: id(), firstTailID: id(), dueTailID: id(),
+            sectionAHeadID: id(), sectionATailID: id(), sectionBHeadID: id(), sectionBTailID: id(), parallelID: id())
+    }
+
+    private func reviewLaterSeed(_ fixture: ReviewLaterUIFixture) -> String {
+        let old = seedRecent(30 * 86_400), first = UUID().uuidString.lowercased(), second = UUID().uuidString.lowercased()
+        let stamps: [String: Any] = ["createdAt": old, "updatedAt": old]
+        let task = { (id: String, title: String, project: String, order: Int, status: String, extra: [String: Any]) -> [String: Any] in
+            self.seedTask(id, title, status: status, ["projectId": project, "order": order, "orderNum": order].merging(stamps) { $1 }.merging(extra) { $1 })
+        }
+        let section = { (id: String, title: String, order: Int) -> [String: Any] in
+            ["id": id, "projectId": fixture.sectionProjectID, "title": title, "order": order, "isSequential": true].merging(stamps) { $1 }
+        }
+        return seedDocument(
+            tasks: [task(fixture.waitingID, "UI13 Waiting head", fixture.projectID, 0, "waiting", [:]),
+                    task(fixture.firstTailID, "UI13 Z first tail", fixture.projectID, 1, "next", [:]),
+                    task(fixture.dueTailID, "UI13 A due tail", fixture.projectID, 2, "next", ["reviewAt": "2026-01-01"]),
+                    task(fixture.sectionAHeadID, "UI13 Section A head", fixture.sectionProjectID, 0, "waiting", ["sectionId": first]),
+                    task(fixture.sectionATailID, "UI13 Section A tail", fixture.sectionProjectID, 1, "next", ["sectionId": first]),
+                    task(fixture.sectionBHeadID, "UI13 Section B head", fixture.sectionProjectID, 0, "next", ["sectionId": second]),
+                    task(fixture.sectionBTailID, "UI13 Section B tail", fixture.sectionProjectID, 1, "next", ["sectionId": second]),
+                    task(fixture.parallelID, "UI13 Sectionless parallel", fixture.sectionProjectID, 0, "next", [:])],
+            projects: [seedProject(fixture.projectID, "UI13 Sequence", ["isSequential": true, "sequentialScope": "project"].merging(stamps) { $1 }),
+                       seedProject(fixture.sectionProjectID, "UI13 Sections", ["order": 1, "isSequential": false, "perSectionFlow": true].merging(stamps) { $1 })],
+            sections: [section(first, "First chain", 0), section(second, "Second chain", 1)],
+            settings: ["language": "en", "theme": "light", "taskSortBy": "default", "ai": ["enabled": false], "features": ["projects": true]])
     }
 
     private func reviewLaterOpenOverview(_ app: XCUIApplication) {
@@ -37649,9 +37674,9 @@ extension FoundationUITests {
 
     func testReviewLaterDisclosureDueSectionsAndHiddenAddSaveEdit() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_REVIEW_LATER_UI_")
-        let fixture = try reviewLaterFixture()
+        let fixture = reviewLaterFixture()
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, reviewLaterSeed(fixture))
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         reviewLaterOpenOverview(app)
@@ -37755,12 +37780,12 @@ extension FoundationUITests {
 
     func testReviewLaterLargestDisclosureAndTaskReturnRemainReachable() throws {
         continueAfterFailure = false
-        let library = try task371Library("LARGEST", prefix: "MINDWTR_REVIEW_LATER_UI_")
-        let fixture = try reviewLaterFixture()
+        let fixture = reviewLaterFixture()
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, reviewLaterSeed(fixture))
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
         reviewLaterOpenOverview(app)
