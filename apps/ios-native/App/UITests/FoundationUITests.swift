@@ -1922,6 +1922,82 @@ final class FoundationUITests: XCTestCase {
         return try task371Library(suffix, prefix: prefix)
     }
 
+    private enum EncryptionStage { case off, on, locked }
+
+    private func localWebDAV() throws -> (base: String, user: String, password: String) {
+        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_LOCAL_WEBDAV"] else {
+            throw XCTSkip("Needs the run's local WebDAV fixture server in MINDWTR_LOCAL_WEBDAV")
+        }
+        let parts = raw.components(separatedBy: "|")
+        guard parts.count == 3, parts[0].hasPrefix("http://127.0.0.1:") else {
+            XCTFail("MINDWTR_LOCAL_WEBDAV must be http://127.0.0.1:<port>|user|password")
+            throw CocoaError(.coderReadCorrupt)
+        }
+        return (parts[0], parts[1], parts[2])
+    }
+
+    private func localWebDAVCollection() throws -> String {
+        let server = try localWebDAV()
+        let collection = server.base + "/" + UUID().uuidString.lowercased() + "/"
+        var request = URLRequest(url: try XCTUnwrap(URL(string: collection)), timeoutInterval: 10)
+        request.httpMethod = "MKCOL"
+        request.setValue("Basic " + Data((server.user + ":" + server.password).utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+        let box = Task465ControlResult(), done = expectation(description: "Local WebDAV collection")
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let created = error == nil && (response as? HTTPURLResponse)?.statusCode == 201
+            box.store(created ? .success(Data()) : .failure(NSError(domain: "LocalWebDAV", code: 1)))
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        _ = try XCTUnwrap(box.read()).get()
+        return collection
+    }
+
+    private func encryptionApp(_ library: String) -> XCUIApplication {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        return app
+    }
+
+    private func connectLocalWebDAV(_ library: String, collection: String) throws {
+        let server = try localWebDAV(), app = encryptionApp(library)
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app); task322WebDav(app)
+        task322Type(app, "sync-url", collection)
+        task322Type(app, "sync-username", server.user)
+        task322Type(app, "sync-password", server.password, secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+    }
+
+    private func enableEncryption(_ library: String, backend: String = "webdav") {
+        let app = encryptionApp(library)
+        app.launch(); defer { app.terminate() }
+        task371OpenSync(app, flow: "enable", backend: backend)
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "correct horse battery staple", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-enable")
+        XCTAssertTrue(app.staticTexts["Sync encryption is on"].waitForExistence(timeout: 60))
+    }
+
+    private func encryptionLibrary(_ stage: EncryptionStage) throws -> String {
+        let collection = try localWebDAVCollection(), owner = UUID().uuidString.lowercased()
+        try connectLocalWebDAV(owner, collection: collection)
+        if stage == .off { return owner }
+        enableEncryption(owner)
+        if stage == .on { return owner }
+        let reader = UUID().uuidString.lowercased()
+        try connectLocalWebDAV(reader, collection: collection)
+        return reader
+    }
+
+    private func localEncryptionLibrary() -> String {
+        let library = UUID().uuidString.lowercased()
+        enableEncryption(library, backend: "off")
+        return library
+    }
+
     private func task371Library(_ suffix: String, prefix: String = "MINDWTR_UNLOCK_UI_") throws -> String {
         guard let raw = ProcessInfo.processInfo.environment[prefix + suffix + "_LIBRARY"] else {
             throw XCTSkip("Needs a library staged outside the test in " + prefix + suffix + "_LIBRARY")
@@ -1984,7 +2060,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionUnlockCompletesAndColdReopensEnabled() throws {
-        let library = try task371Library("SUCCESS")
+        let library = try encryptionLibrary(.locked)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2000,7 +2076,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionEnableMismatchAndCancelRetireBothFields() throws {
-        let library = try task371Library("INPUT", prefix: "MINDWTR_ENABLE_UI_")
+        let library = try encryptionLibrary(.off)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2029,7 +2105,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionEnableUnknownFirstTypedRequiresColdRestart() throws {
-        let library = try task371Library("UNKNOWN", prefix: "MINDWTR_ENABLE_UI_")
+        let library = try encryptionLibrary(.off)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-encryption-typed-throw-once",
@@ -2046,7 +2122,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionEnableCompletesAndColdReopensEnabled() throws {
-        let library = try task371Library("SUCCESS", prefix: "MINDWTR_ENABLE_UI_")
+        let library = try encryptionLibrary(.off)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2071,7 +2147,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionChangeMismatchAndCancelRetireAllFields() throws {
-        let library = try task371Library("INPUT", prefix: "MINDWTR_CHANGE_UI_")
+        let library = try encryptionLibrary(.on)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2097,7 +2173,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionChangeCompletesAndColdReopensEnabled() throws {
-        let library = try task371Library("SUCCESS", prefix: "MINDWTR_CHANGE_UI_")
+        let library = try encryptionLibrary(.on)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2115,7 +2191,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionDisableCancelThenCompletesAndColdReopensOff() throws {
-        let library = try task371Library("SUCCESS", prefix: "MINDWTR_DISABLE_UI_")
+        let library = try encryptionLibrary(.on)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2230,7 +2306,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionLocalEnableSurvivesColdRestartWithoutBackend() throws {
-        let library = try task371Library("SUCCESS", prefix: "MINDWTR_LOCAL_ENCRYPTION_UI_")
+        let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2255,7 +2331,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionLocalDisableCancelAndColdOffWithoutBackend() throws {
-        let library = try task371Library("SUCCESS", prefix: "MINDWTR_LOCAL_ENCRYPTION_UI_")
+        let library = localEncryptionLibrary()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2349,7 +2425,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionLocalFieldBoundsDirtyFormAndCancelNeverSubmit() throws {
-        let library = try task371Library("MASK")
+        let library = try encryptionLibrary(.locked)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -2381,7 +2457,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionUnknownTypedCompletionRequiresColdRestart() throws {
-        let library = try task371Library("UNKNOWN")
+        let library = try encryptionLibrary(.locked)
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-encryption-typed-throw-once",
@@ -2396,15 +2472,15 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionBackgroundDuringTypedReplyDelayRetainsOwnerUntilClose() throws {
-        try encryptionBackgroundDuringTypedReply(flow: "unlock", library: task371Library("BACKGROUND"))
+        try encryptionBackgroundDuringTypedReply(flow: "unlock", library: encryptionLibrary(.locked))
     }
 
     func testNativeEncryptionEnableBackgroundBetweenTypedFieldsRetainsOwnerUntilClose() throws {
-        try encryptionBackgroundDuringTypedReply(flow: "enable", library: task371Library("BACKGROUND", prefix: "MINDWTR_ENABLE_UI_"))
+        try encryptionBackgroundDuringTypedReply(flow: "enable", library: encryptionLibrary(.off))
     }
 
     func testNativeEncryptionChangeBackgroundBetweenTypedFieldsRetainsOwnerUntilClose() throws {
-        try encryptionBackgroundDuringTypedReply(flow: "change", library: task371Library("BACKGROUND", prefix: "MINDWTR_CHANGE_UI_"))
+        try encryptionBackgroundDuringTypedReply(flow: "change", library: encryptionLibrary(.on))
     }
 
     private func encryptionBackgroundDuringTypedReply(flow: String, library: String) throws {
