@@ -37331,9 +37331,26 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func calendarAllDayIDs(_ suffix: String) throws -> [String] {
-        let raw = try XCTUnwrap(ProcessInfo.processInfo.environment["MINDWTR_CALENDAR_ALL_DAY_UI_" + suffix])
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String])
+    private func calendarAllDayFixture() -> (dayA: String, dayB: String, aIDs: [String], bIDs: [String],
+                                             completedID: String, timedID: String, seed: String) {
+        let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
+        let aDate = calendar.date(byAdding: .hour, value: 36, to: today)!, bDate = calendar.date(byAdding: .hour, value: 60, to: today)!
+        let key = { (date: Date) -> String in
+            let parts = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let id = { UUID().uuidString.lowercased() }
+        let aIDs = (0..<6).map { _ in id() }, bIDs = (0..<4).map { _ in id() }, completedID = id(), timedID = id()
+        let dayA = key(aDate), dayB = key(bDate)
+        let tasks = aIDs.enumerated().map { seedTask($1, "UI21 A \($0 + 1)", status: "next", ["startTime": dayA]) }
+            + bIDs.enumerated().map { seedTask($1, "UI21 B \($0 + 1)", status: "next", ["startTime": dayB]) }
+            + [seedTask(completedID, "UI21 completed", status: "done", ["completedAt": iso.string(from: bDate)]),
+               seedTask(timedID, "UI21 timed", status: "next", ["startTime": iso.string(from: aDate), "timeEstimate": "30min"])]
+        let seed = seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
+            "calendar": ["viewMode": "day", "showCompleted": false, "weekVisibleDays": 7]])
+        return (dayA, dayB, aIDs, bIDs, completedID, timedID, seed)
     }
 
     private func calendarAllDayOpen(_ app: XCUIApplication, day: String) {
@@ -37389,14 +37406,10 @@ extension FoundationUITests {
 
     func testCalendarAllDayFourWeekThreeExactDayAndCompletedAppearance() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_CALENDAR_ALL_DAY_UI_")
-        let environment = ProcessInfo.processInfo.environment
-        let dayA = try XCTUnwrap(environment["MINDWTR_CALENDAR_ALL_DAY_UI_DAY_A"])
-        let dayB = try XCTUnwrap(environment["MINDWTR_CALENDAR_ALL_DAY_UI_DAY_B"])
-        let aIDs = try calendarAllDayIDs("DAY_A_ITEM_IDS"), bIDs = try calendarAllDayIDs("DAY_B_ITEM_IDS")
-        let completedID = try XCTUnwrap(environment["MINDWTR_CALENDAR_ALL_DAY_UI_COMPLETED_ITEM_ID"])
-        XCTAssertEqual(aIDs.count, 6); XCTAssertEqual(bIDs.count, 4)
+        let fixture = calendarAllDayFixture()
+        let dayA = fixture.dayA, dayB = fixture.dayB, aIDs = fixture.aIDs, bIDs = fixture.bIDs, completedID = fixture.completedID
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, fixture.seed)
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         calendarAllDayOpen(app, day: dayA)
@@ -37476,17 +37489,14 @@ extension FoundationUITests {
 
     func testCalendarAllDayLargestLandscapeControlsAndTimelineRemainReachable() throws {
         continueAfterFailure = false
-        let library = try task371Library("LARGEST", prefix: "MINDWTR_CALENDAR_ALL_DAY_UI_")
-        let environment = ProcessInfo.processInfo.environment
-        let dayA = try XCTUnwrap(environment["MINDWTR_CALENDAR_ALL_DAY_UI_DAY_A"])
-        let aIDs = try calendarAllDayIDs("DAY_A_ITEM_IDS")
-        let timedID = try XCTUnwrap(environment["MINDWTR_CALENDAR_ALL_DAY_UI_TIMED_ITEM_ID"])
-        XCTAssertEqual(aIDs.count, 6)
+        let fixture = calendarAllDayFixture()
+        let dayA = fixture.dayA, aIDs = fixture.aIDs, timedID = fixture.timedID
         let lastID = try XCTUnwrap(aIDs.last)
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, fixture.seed)
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
         calendarAllDayOpen(app, day: dayA)
