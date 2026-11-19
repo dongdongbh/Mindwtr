@@ -37083,15 +37083,18 @@ extension FoundationUITests {
 
     func testStaleWeeklyProjectAddEditCancelOpenAndColdPersistence() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_STALE_REVIEW_UI_")
-        let projectID = try XCTUnwrap(ProcessInfo.processInfo.environment["MINDWTR_STALE_REVIEW_UI_PROJECT_ID"])
+        let projectID = UUID().uuidString.lowercased(), old = seedRecent(30 * 86_400)
         let original = "UI16 original next"
+        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(
+            tasks: [seedTask(UUID().uuidString.lowercased(), original, status: "next", ["projectId": projectID, "updatedAt": seedRecent(0)])],
+            projects: [seedProject(projectID, "UI16 stale project", ["color": "#94a3b8", "createdAt": old, "updatedAt": old])],
+            settings: ["language": "en", "theme": "light", "features": ["projects": true]]))
         let run = String(library.prefix(8))
         let canceled = "UI16 canceled " + run
         let saved = "UI16 saved " + run
         let createdForEdit = "UI16 editor " + run
         let edited = "UI16 edited " + run
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         print("Stale Weekly Review UI library=\(library) project=\(projectID)")
         app.launch(); defer { app.terminate() }
