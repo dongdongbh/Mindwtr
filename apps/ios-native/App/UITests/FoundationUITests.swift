@@ -20422,7 +20422,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskReminderPolicyAndAdvanceRemindersSaveOnOneTask() throws {
-        let library = try task371Library("TASK", prefix: "MINDWTR_REMINDER_UI_")
+        let library = UUID().uuidString.lowercased()
         let app = uiApp()
         app.launchArguments = task192Arguments(library)
         app.launch()
