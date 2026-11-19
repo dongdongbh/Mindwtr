@@ -10962,13 +10962,11 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["someday-overflow-button"])
     }
 
-    func testSomedayProjectsSitInTheirSectionAndMoveFromALongPress() throws {
+    func testSomedayProjectsSitInTheirSectionAndMoveFromALongPress() {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_SOMEDAY_PROJECTS_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("A staged library with parked project parked-1319 (no section) and Someday section later is required")
-        }
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let seed = somedaySeed([somedaySection("later", "Later", order: 0)], tasks: [somedayIdea("task1319-idea", "Idea 1319")],
+                               projects: [seedProject("parked-1319", "Parked 1319", status: "someday")])
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         defer { app.terminate() }
         task79OpenSomeday(app)
         let row = app.buttons["someday-project-parked-1319"]
