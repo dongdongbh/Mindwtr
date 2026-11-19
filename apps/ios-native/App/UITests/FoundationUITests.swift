@@ -38831,6 +38831,23 @@ extension FoundationUITests {
         return (app, library)
     }
 
+    func testInboxRowLeavesAfterEditorCompletionAndHistoryRoundTrip() {
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("kept-tab-probe", "Kept tab probe")]))
+        defer { app.terminate() }
+        app.launch()
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-kept-tab-probe"]
+        boardEnabled(row, timeout: 40); row.tap()
+        if !app.buttons["task-editor-status-done"].exists { boardTap(app, "task-mode-edit") }
+        let done = app.buttons["task-editor-status-done"]
+        revealPagedElement(app, done, in: app.scrollViews["task-editor-scroll"]); done.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: done); waitForExpectations(timeout: 10)
+        boardTap(app, "task-editor-save")
+        boardTap(app, "tab-menu"); boardTap(app, "menu-history")
+        boardEnabled(app.buttons["history-back"], timeout: 15); boardTap(app, "history-back")
+        if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row); waitForExpectations(timeout: 1.5)
+    }
+
     func testUITestSeedRestoresFreshLibraryOnce() {
         continueAfterFailure = false
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("seed-once-first", "Seed once first")]))
