@@ -11443,7 +11443,9 @@ final class FoundationUITests: XCTestCase {
     func testSomedayImportedNoneHeadingAddsToExactSection() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "9a40c2b8-ad18-4e34-8c49-4cb1c93e5b6a"]
+        let seed = somedaySeed([somedaySection("none", "Imported none", order: 0)],
+                               tasks: [somedayIdea("task82-unsectioned", "Task82 Existing idea")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); task79OpenSomeday(app)
         let named = "view-section:someday:none"
         let unsectioned = "view-section:someday:"
