@@ -5756,9 +5756,16 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func openTask120(_ library: String) -> XCUIApplication {
+    private func task120Seed() -> String {
+        let attachments = [seedAttachment("task120-web", "link", "Task120 web", "https://example.com/#task120-web"),
+                           seedAttachment("task120-desktop", "link", "Task120 desktop", "/Users/dd/Desktop/Task120-plan.pdf"),
+                           seedAttachment("task120-unsupported", "link", "Task120 unsupported", "mindwtr-task120-unsupported://open")]
+        return seedDocument(tasks: [seedTask("task120-task", "Task120 Links", ["attachments": attachments])])
+    }
+
+    private func openTask120() -> XCUIApplication {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task120Seed())]
         app.launch()
         boardEnabled(app.buttons["Task120 Links"], timeout: 30)
         app.buttons["Task120 Links"].tap(); boardTap(app, "task-mode-edit")
@@ -5787,7 +5794,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskURLAttachmentOpenSavedAndRefused() {
-        let app = openTask120("d3456d57-d707-4da8-8a01-758e5e10f3ed")
+        let app = openTask120()
         let open = app.buttons["task-attachment-open-task120-web"]
         revealTask119(app, open); open.tap()
         task120Browser(app, returnToApp: true)
@@ -5809,7 +5816,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskURLAttachmentDraftOpenColdRecovery() {
-        let app = openTask120("d7352605-b114-4248-bb76-ed45e5bb802b")
+        let app = openTask120()
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Task120 Draft")
         addTask119Links(app, "Draft public | https://example.com/#task120-draft")
         let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
