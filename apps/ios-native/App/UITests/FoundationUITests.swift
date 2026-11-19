@@ -11174,6 +11174,11 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task82Seed() -> String {
+        somedaySeed([somedaySection("task82-books", "Books", order: 0), somedaySection("no-section", "Imported ideas", order: 1)],
+                    tasks: [somedayIdea("task82-move", "Task82 Move", section: "task82-books")])
+    }
+
     private func task82OpenMove(_ app: XCUIApplication) {
         let status = app.buttons["task-status-task82-move"]
         revealPagedElement(app, status, in: app.scrollViews["someday-scroll"], more: "someday-more",
@@ -11223,12 +11228,12 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayNestedCreateMoveNormal() {
-        task82NestedCreateMoveFlow(library: "ca8c8d3c-5179-4e53-9b73-9b8baba6c7e3", largest: false)
+        task82NestedCreateMoveFlow(largest: false)
     }
 
     func testSomedayStatusMenuSurvivesTimedRefresh() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5ccfa368-ee16-4f06-8fe1-af7edaa8511b"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task82Seed())]
         app.launch(); task79OpenSomeday(app)
         let status = app.buttons["task-status-task82-move"]
         revealPagedElement(app, status, in: app.scrollViews["someday-scroll"],
@@ -11249,12 +11254,12 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayNestedCreateMoveLargestText() {
-        task82NestedCreateMoveFlow(library: "3b7ff576-64a7-45f9-9666-cf8d0f200cfa", largest: true)
+        task82NestedCreateMoveFlow(largest: true)
     }
 
-    private func task82NestedCreateMoveFlow(library: String, largest: Bool) {
+    private func task82NestedCreateMoveFlow(largest: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task82Seed())]; app.launch()
         task79OpenSomeday(app); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
         let draft = task82OpenNestedCreate(app)
@@ -11298,7 +11303,9 @@ final class FoundationUITests: XCTestCase {
     func testSomedayNestedCreateMovePaged() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0432c489-8039-45c2-b024-b2aa656b751c"]
+        let seed = somedaySeed(somedayPagedSections(last: "Task82 Last section"),
+                               tasks: [somedayIdea("task82-move", "Task82 Move", section: "section-0")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Paged")
         boardEnabled(app.buttons["someday-section-move-undo"], timeout: 30)
@@ -11313,8 +11320,8 @@ final class FoundationUITests: XCTestCase {
     func testSomedayNestedCreateReadFailureRetriesReadOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "05283a09-ba31-486c-9aab-877855dd8af4",
-                               "--native-someday-create-move-read-failure"]
+        let library = seedLibrary(app, task82Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-create-move-read-failure"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Read retry")
         XCTAssertTrue(app.staticTexts["someday-section-create-error"].waitForExistence(timeout: 20))
@@ -11323,7 +11330,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "someday-section-create-retry")
         boardEnabled(app.buttons["someday-section-move-undo"], timeout: 30)
         task81NoticeGone(app)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "05283a09-ba31-486c-9aab-877855dd8af4"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Task82 Read retry").isSelected)
         boardTap(app, "someday-section-move-cancel")
@@ -11407,8 +11414,8 @@ final class FoundationUITests: XCTestCase {
     func testSomedayNestedCreateLookupFailureRequiresExplicitCancelOrRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "bd94271f-07c4-40b9-92a9-a32aa81ee545",
-                               "--native-someday-create-move-lookup-failure"]
+        let library = seedLibrary(app, task82Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-create-move-lookup-failure"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Lookup retry")
         XCTAssertTrue(app.staticTexts["someday-section-move-error"].waitForExistence(timeout: 20))
@@ -11426,7 +11433,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "someday-section-move-retry")
         boardEnabled(app.buttons["someday-section-move-undo"], timeout: 30)
         task81NoticeGone(app)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "bd94271f-07c4-40b9-92a9-a32aa81ee545"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Task82 Lookup retry").isSelected)
         boardTap(app, "someday-section-move-cancel")
