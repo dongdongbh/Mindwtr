@@ -2591,7 +2591,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeSelfHostedTokenValidationDiscardAndColdPrivacy() throws {
-        let library = try task371Library("INPUT", prefix: "MINDWTR_SELFHOSTED_UI_")
+        let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp(), typed = "synthetic-selfhosted-ui-399"
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
