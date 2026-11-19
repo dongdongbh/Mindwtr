@@ -37800,7 +37800,7 @@ extension FoundationUITests {
     }
 }
 
-private struct ContextsFiltersUIFixture: Decodable {
+private struct ContextsFiltersUIFixture {
     let keepProjectID: String
     let excludedProjectID: String
     let firstID: String
@@ -37813,9 +37813,32 @@ private struct ContextsFiltersUIFixture: Decodable {
 }
 
 extension FoundationUITests {
-    private func contextsFiltersFixture() throws -> ContextsFiltersUIFixture {
-        let raw = try XCTUnwrap(ProcessInfo.processInfo.environment["MINDWTR_CONTEXTS_FILTERS_UI_IDS"])
-        return try JSONDecoder().decode(ContextsFiltersUIFixture.self, from: Data(raw.utf8))
+    private func contextsFiltersFixture() -> ContextsFiltersUIFixture {
+        let id = { UUID().uuidString.lowercased() }
+        return ContextsFiltersUIFixture(keepProjectID: id(), excludedProjectID: id(), firstID: id(), secondID: id(),
+            excludedID: id(), nextID: id(), waitingID: id(), otherID: id(), tailFilterID: id())
+    }
+
+    private func contextsFiltersSeed(_ fixture: ContextsFiltersUIFixture) -> String {
+        let criteria: [String: Any] = ["statuses": ["someday"], "excludedProjects": [fixture.excludedProjectID],
+                                       "contexts": ["@ui10-home"], "contextMatchMode": "all"]
+        let filters = (0...100).map { index -> [String: Any] in
+            ["id": index == 100 ? fixture.tailFilterID : UUID().uuidString.lowercased(), "name": index == 100 ? "Tail" : "F",
+             "view": "contexts", "criteria": criteria, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let task = { (id: String, title: String, order: Int, status: String, project: String, token: String) -> [String: Any] in
+            self.seedTask(id, title, status: status, ["projectId": project, "order": order, "contexts": [token], "tags": ["#ui10-tag"]])
+        }
+        return seedDocument(
+            tasks: [task(fixture.secondID, "UI10 Z planned", 0, "someday", fixture.keepProjectID, "@ui10-home"),
+                    task(fixture.firstID, "UI10 A planned", 1, "someday", fixture.keepProjectID, "@ui10-home"),
+                    task(fixture.excludedID, "UI10 B excluded", 0, "someday", fixture.excludedProjectID, "@ui10-home"),
+                    task(fixture.nextID, "UI10 Next control", 2, "next", fixture.keepProjectID, "@ui10-home"),
+                    task(fixture.waitingID, "UI10 Waiting control", 3, "waiting", fixture.keepProjectID, "@ui10-home"),
+                    task(fixture.otherID, "UI10 Other context", 4, "someday", fixture.keepProjectID, "@ui10-other")],
+            projects: [seedProject(fixture.keepProjectID, "UI10 Keep"), seedProject(fixture.excludedProjectID, "UI10 Exclude", ["order": 1])],
+            settings: ["language": "en", "theme": "light", "taskSortBy": "default", "ai": ["enabled": false],
+                       "features": ["projects": true], "savedFilters": filters])
     }
 
     private func contextsFiltersOpen(_ app: XCUIApplication) {
@@ -37915,9 +37938,9 @@ extension FoundationUITests {
 
     func testContextsFiltersProjectExclusionSaveCancelAndColdApply() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_CONTEXTS_FILTERS_UI_")
-        let fixture = try contextsFiltersFixture()
+        let fixture = contextsFiltersFixture()
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, contextsFiltersSeed(fixture))
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         contextsFiltersOpen(app)
@@ -37976,12 +37999,12 @@ extension FoundationUITests {
 
     func testContextsFiltersLargestSheetPickerAndSaveCancelRemainReachable() throws {
         continueAfterFailure = false
-        let library = try task371Library("LARGEST", prefix: "MINDWTR_CONTEXTS_FILTERS_UI_")
-        let fixture = try contextsFiltersFixture()
+        let fixture = contextsFiltersFixture()
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, contextsFiltersSeed(fixture))
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
         contextsFiltersOpen(app)
