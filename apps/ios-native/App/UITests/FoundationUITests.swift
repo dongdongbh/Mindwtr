@@ -12955,9 +12955,13 @@ final class FoundationUITests: XCTestCase {
 
 
     private func task470CalendarSubscriptions(_ suffix: String, largest: Bool, recovery: Bool = false) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_SUBSCRIPTION_UI_")
         continueAfterFailure = false
         let app = uiApp()
+        let subscriptions = ["first", "second"].map {
+            task465Subscription("task470-" + $0, "https://calendar.invalid/task470-" + $0 + ".ics?token=synthetic-secret")
+        }
+        let library = seedLibrary(app, seedDocument(areas: [seedArea("task470-area-a", "Task470 Area A"),
+            seedArea("task470-area-b", "Task470 Area B", order: 1)], settings: ["externalCalendars": subscriptions]))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if recovery { app.launchArguments += ["--native-calendar-subscription-commit-reply-failure-once"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -13052,9 +13056,10 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarSubscriptionsRecovery() throws { try task470CalendarSubscriptions("RECOVERY", largest: false, recovery: true) }
 
     private func task472CalendarSubscriptionAdd(_ suffix: String, largest: Bool = false, recovery: Bool = false) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_ADD_UI_")
         continueAfterFailure = false
         let app = uiApp()
+        let library = seedLibrary(app, seedDocument(settings: ["externalCalendars": [task465Subscription("task472-existing",
+            "https://calendar.invalid/task472-existing.ics?token=synthetic-secret", enabled: false)]]))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if recovery { app.launchArguments += ["--native-calendar-subscription-commit-reply-failure-once"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
