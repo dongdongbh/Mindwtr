@@ -1088,7 +1088,7 @@ final class FoundationUITests: XCTestCase {
     private func task578App(_ suffix: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_REMINDERS_UI_"),
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(),
             "--native-apple-reminders-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
         app.launch(); task578Open(app); return app
