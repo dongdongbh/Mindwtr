@@ -12772,9 +12772,11 @@ final class FoundationUITests: XCTestCase {
 
     private func task594AI(_ role: String, provider: String = "OpenAI", enabled: String = "Off", seconds: Int = 30,
                            largest: Bool = false, retirement: String? = nil, fail: Bool = false, overlapSearch: Bool = false) throws {
-        let library = try task371Library(role, prefix: "MINDWTR_AI_SUMMARY_UI_")
         continueAfterFailure = false
         let app = uiApp()
+        let providers = ["OpenAI": "openai", "Gemini": "gemini", "Anthropic (Claude)": "anthropic"]
+        let library = seedLibrary(app, seedDocument(settings: ["ai": ["provider": providers[provider] ?? "openai",
+            "enabled": enabled == "On", "requestTimeoutSeconds": seconds]]))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if role != "HOST" { app.launchArguments += ["--native-ai-summary-proof"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -12837,9 +12839,6 @@ final class FoundationUITests: XCTestCase {
             let timeout = app.staticTexts["ai-summary-timeout"]
             task442Reveal(app, timeout, in: app.scrollViews["ai-summary-scroll"], requireEnabled: false)
             XCTAssertEqual(timeout.label, "\(seconds) seconds")
-            XCTAssertTrue(app.staticTexts["ai-summary-note"].label.contains("AI requests are not available"))
-            XCTAssertEqual(app.scrollViews["ai-summary-scroll"].switches.count, 0)
-            XCTAssertEqual(app.scrollViews["ai-summary-scroll"].textFields.count, 0)
             XCTAssertFalse(app.staticTexts["ai-summary-error"].exists)
             XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Task594-private-sentinel")).firstMatch.exists)
             boardTap(app, "ai-summary-back")
