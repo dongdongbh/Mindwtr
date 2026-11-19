@@ -3750,9 +3750,16 @@ final class FoundationUITests: XCTestCase {
         else { XCTAssertFalse(app.textFields["task-editor-title"].exists) }
     }
 
-    private func task147Normal(_ library: String, largest: Bool = false) {
+    private func task147Seed() -> String {
+        seedDocument(tasks: [seedTask("task147-inbox", "Task147 inbox", ["description": "See [[task:task147-focus|Task147 linked]]."]),
+                             seedTask("task147-focus", "Task147 focus", status: "next", ["isFocusedToday": true]),
+                             seedTask("task147-archived", "Task147 archived", status: "archived", ["projectId": "task147-project"])],
+                     projects: [seedProject("task147-project", "Task147 project", status: "archived")])
+    }
+
+    private func task147Normal(largest: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
         app.launch(); task147Open(app, inbox: true, tab: "edit")
         boardTap(app, "task-mode-view"); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
         if !largest {
@@ -3789,12 +3796,12 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task147Open(app, inbox: true, tab: "edit"); boardTap(app, "task-view-close"); app.terminate()
     }
 
-    func testTaskOpeningModeNormal() { task147Normal("d77eba7f-50b2-48f0-a5d7-3e99f36e0c6f") }
-    func testTaskOpeningModeLargest() { task147Normal("b1104858-d497-438e-b6ae-c6a38842b63e", largest: true) }
+    func testTaskOpeningModeNormal() { task147Normal() }
+    func testTaskOpeningModeLargest() { task147Normal(largest: true) }
 
     func testTaskOpeningModeRecoveredManualTab() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7dec5ad5-9d83-480d-91f0-4a512fcce3ab"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
         app.launch(); task147Open(app, inbox: true, tab: "edit")
         let title = app.textFields["task-editor-title"]
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
@@ -3815,7 +3822,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskOpeningModeExplicitEditOverridesPreview() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d9583088-4219-4062-b34f-facdde203d6f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
         app.launch(); task147Mode(app, "preview"); task147LeaveSettings(app)
         task147Open(app, inbox: true, tab: "view")
         boardTap(app, "task-more"); boardTap(app, "task-duplicate")
