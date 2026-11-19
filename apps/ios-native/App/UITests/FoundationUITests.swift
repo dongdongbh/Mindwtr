@@ -30557,7 +30557,7 @@ extension FoundationUITests {
     }
 
     private func task497App(_ suffix: String, mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CAPTURE_SAVE_EDIT_UI_")
+        let library = try freshOrStagedLibrary(suffix, prefix: "MINDWTR_CAPTURE_SAVE_EDIT_UI_", fresh: ["DRAFT", "HOST", "READ", "RETRY", "SAVE", "SHEET"])
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-capture-save-edit-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
