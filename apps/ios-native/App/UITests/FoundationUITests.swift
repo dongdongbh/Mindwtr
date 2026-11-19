@@ -6244,24 +6244,27 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskAssignedPersonCreateThenDiscardRetainsPerson() {
-        createAssignedPerson(library: "9dbb1998-07ba-450a-ada0-d7d63fa692f7", save: false, restart: false)
+        createAssignedPerson(save: false, restart: false)
     }
 
     func testTaskAssignedPersonCreateThenSave() {
-        createAssignedPerson(library: "e9a269e6-5bad-483f-84f8-777cc5237c7e", save: true, restart: false)
+        createAssignedPerson(save: true, restart: false)
     }
 
     func testTaskAssignedPersonCreateColdDraftDiscardRetainsPerson() {
-        createAssignedPerson(library: "00d9599e-8ead-4977-96de-392351d8e08d", save: false, restart: true)
+        createAssignedPerson(save: false, restart: true)
     }
 
     func testTaskAssignedPersonCreateReadRetryBlocksSave() {
-        createAssignedPerson(library: "b2909fdd-b8f6-417c-975e-741372fea13a", save: false, restart: false, readRetry: true)
+        createAssignedPerson(save: false, restart: false, readRetry: true)
     }
 
-    private func createAssignedPerson(library: String, save: Bool, restart: Bool, readRetry: Bool = false) {
+    private func createAssignedPerson(save: Bool, restart: Bool, readRetry: Bool = false) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        let taskEditor: [String: Any] = ["hidden": ["section", "priority", "energyLevel", "timeEstimate", "location"],
+                                         "sectionOpen": ["organization": true]]
+        let seed = seedDocument(tasks: [seedTask("task117-task", "Task117 Person")], settings: ["gtd": ["taskEditor": taskEditor]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         if readRetry { app.launchArguments.append("--native-manage-person-create-read-failure") }
         app.launch()
         boardEnabled(app.buttons["Task117 Person"], timeout: 30)
