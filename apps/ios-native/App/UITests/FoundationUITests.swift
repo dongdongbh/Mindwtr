@@ -3,7 +3,7 @@ import XCTest
 final class FoundationUITests: XCTestCase {
     private func previewCompletionFlow(largest: Bool, rtl: Bool) throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en-US)"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
@@ -41,7 +41,7 @@ final class FoundationUITests: XCTestCase {
               let run = environment["MINDWTR_SHARE_UI_RUN"], run.range(of: "^[a-z0-9-]{8,40}$", options: .regularExpression) != nil else {
             throw XCTSkip("Root-owned fresh native.dev App/group and synthetic run binding are required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = ["--native-no-startup-prompts", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         return (app, run)
@@ -223,7 +223,7 @@ final class FoundationUITests: XCTestCase {
               UUID(uuidString: run)?.uuidString.lowercased() == run else {
             throw XCTSkip("A fresh root-owned shortcut library and run UUID are required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = ["--native-ui-test-library", library, "--native-quick-capture-intent-ui-fixture",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -708,7 +708,7 @@ final class FoundationUITests: XCTestCase {
 
     private func reminderHandoverApp(_ suffix: String) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_REMINDER_HANDOVER_UI_"),
             "--native-reminder-handover-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
@@ -883,7 +883,7 @@ final class FoundationUITests: XCTestCase {
 
     func testReminderHandoverColdPersonalReplayWaitsForUnlockAndProcessesFreshCallback() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library("COLD_PERSONAL_REPLAY", prefix: "MINDWTR_REMINDER_HANDOVER_UI_"),
             "--native-reminder-handover-fixture", "--native-app-lock-auth", "success,cancel,success,success",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
@@ -995,7 +995,7 @@ final class FoundationUITests: XCTestCase {
             throw XCTSkip("Only a fresh task-owned simulator may exercise its standard empty App container")
         }
         continueAfterFailure = false
-        let app = XCUIApplication(); defer { app.terminate() }
+        let app = uiApp(); defer { app.terminate() }
         let library = try task371Library("GATES", prefix: "MINDWTR_REMINDER_HANDOVER_UI_")
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-inbox"], timeout: 60)
@@ -1015,7 +1015,7 @@ final class FoundationUITests: XCTestCase {
 
     private func workspaceRetirementApp(_ suffix: String) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_SANDBOX_RETIRE_UI_"),
             "--native-workspace-retirement-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
@@ -1087,7 +1087,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task578App(_ suffix: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_REMINDERS_UI_"),
             "--native-apple-reminders-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
@@ -1201,7 +1201,7 @@ final class FoundationUITests: XCTestCase {
     private func task496App(_ suffix: String, largest: Bool = false) throws -> XCUIApplication {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_PUSH_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-calendar-push-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
@@ -1407,7 +1407,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task456App(_ suffix: String, delivery: String = "") throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task454Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-search-fake-index", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if !delivery.isEmpty { app.launchEnvironment["MINDWTR_SEARCH_TEST_DELIVERY"] = delivery }
@@ -1534,7 +1534,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task454App(_ suffix: String, delivery: String = "") throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task454Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if !delivery.isEmpty { app.launchEnvironment["MINDWTR_ENTITY_TEST_DELIVERY"] = delivery }
@@ -1621,7 +1621,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeCaptureLinkTagsSurviveTitleEditAndSave() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -1800,7 +1800,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeReminderResponseContextReadFailureWaitsForFreshWake() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task452Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-response-context-read-failure",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
@@ -1828,7 +1828,7 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         for suffix in ["LONGTASK", "LONGPROJECT", "LONGCONTEXT"] {
             let library = try task371Library(suffix, prefix: "MINDWTR_RESPONSE_UI_")
-            let app = XCUIApplication()
+            let app = uiApp()
             app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
             app.launch(); defer { app.terminate() }
             let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
@@ -1843,7 +1843,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeReminderResponseWaitsForMoreToClose() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task452Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launchEnvironment["MINDWTR_RESPONSE_TEST_MORE"] = "1"
@@ -1865,7 +1865,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeReminderResponseCompleteSurvivesRestart() throws {
         let library = try task371Library("COMPLETE", prefix: "MINDWTR_RESPONSE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-focus"], timeout: 40)
@@ -1883,7 +1883,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeReminderResponseColdOpenUsesPreviewAndDoesNotReplayFinishedOpen() throws {
         let library = try task371Library("TASK", prefix: "MINDWTR_RESPONSE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
@@ -1908,7 +1908,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeReminderResponseReviewKindTakesPrecedenceOverTask() throws {
         let library = try task371Library("REVIEW", prefix: "MINDWTR_RESPONSE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["review-start"], timeout: 40)
@@ -1981,7 +1981,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionUnlockCompletesAndColdReopensEnabled() throws {
         let library = try task371Library("SUCCESS")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app)
@@ -1997,7 +1997,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionEnableMismatchAndCancelRetireBothFields() throws {
         let library = try task371Library("INPUT", prefix: "MINDWTR_ENABLE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable")
@@ -2026,7 +2026,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionEnableUnknownFirstTypedRequiresColdRestart() throws {
         let library = try task371Library("UNKNOWN", prefix: "MINDWTR_ENABLE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-encryption-typed-throw-once",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -2043,7 +2043,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionEnableCompletesAndColdReopensEnabled() throws {
         let library = try task371Library("SUCCESS", prefix: "MINDWTR_ENABLE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable")
@@ -2068,7 +2068,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionChangeMismatchAndCancelRetireAllFields() throws {
         let library = try task371Library("INPUT", prefix: "MINDWTR_CHANGE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "change")
@@ -2094,7 +2094,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionChangeCompletesAndColdReopensEnabled() throws {
         let library = try task371Library("SUCCESS", prefix: "MINDWTR_CHANGE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "change")
@@ -2112,7 +2112,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionDisableCancelThenCompletesAndColdReopensOff() throws {
         let library = try task371Library("SUCCESS", prefix: "MINDWTR_DISABLE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "disable")
@@ -2133,7 +2133,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionInterruptedEnableRetainsRecoveryAfterColdRestart() throws {
         let library = try task371Library("PARTIAL", prefix: "MINDWTR_RECOVERY_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable")
@@ -2164,7 +2164,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionAbandonCancelAndMixedRecheckKeepLocationPaused() throws {
         let library = try task371Library("PARTIAL", prefix: "MINDWTR_RECOVERY_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "abandon")
@@ -2202,7 +2202,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionWholeRecheckColdDiscoveryOffersUnlock() throws {
         let library = try task371Library("PARTIAL", prefix: "MINDWTR_RECOVERY_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
 
@@ -2227,7 +2227,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionLocalEnableSurvivesColdRestartWithoutBackend() throws {
         let library = try task371Library("SUCCESS", prefix: "MINDWTR_LOCAL_ENCRYPTION_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable", backend: "off")
@@ -2252,7 +2252,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionLocalDisableCancelAndColdOffWithoutBackend() throws {
         let library = try task371Library("SUCCESS", prefix: "MINDWTR_LOCAL_ENCRYPTION_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "disable", backend: "off")
@@ -2289,7 +2289,7 @@ final class FoundationUITests: XCTestCase {
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task322OpenSync(app); task322WebDav(app)
@@ -2308,7 +2308,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionProviderWithoutSafeVersionsRefusesEnableAndColdRemainsOff() throws {
         let library = try task371Library("INCOMPATIBLE", prefix: "MINDWTR_PROVIDER_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable")
@@ -2346,7 +2346,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionLocalFieldBoundsDirtyFormAndCancelNeverSubmit() throws {
         let library = try task371Library("MASK")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app)
@@ -2378,7 +2378,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeEncryptionUnknownTypedCompletionRequiresColdRestart() throws {
         let library = try task371Library("UNKNOWN")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-encryption-typed-throw-once",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -2404,7 +2404,7 @@ final class FoundationUITests: XCTestCase {
 
     private func encryptionBackgroundDuringTypedReply(flow: String, library: String) throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-encryption-typed-delay-once",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -2512,7 +2512,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeSelfHostedTokenValidationDiscardAndColdPrivacy() throws {
         let library = try task371Library("INPUT", prefix: "MINDWTR_SELFHOSTED_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication(), typed = "synthetic-selfhosted-ui-399"
+        let app = uiApp(), typed = "synthetic-selfhosted-ui-399"
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task322OpenSync(app)
@@ -2590,7 +2590,7 @@ final class FoundationUITests: XCTestCase {
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
-        let app = XCUIApplication(), title = "Native self-hosted round trip 402"
+        let app = uiApp(), title = "Native self-hosted round trip 402"
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 
         app.launchEnvironment = [:]
@@ -2693,7 +2693,7 @@ final class FoundationUITests: XCTestCase {
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment = [:]
         app.launch(); defer { app.terminate() }
@@ -2830,7 +2830,7 @@ final class FoundationUITests: XCTestCase {
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchEnvironment = [:]
         defer { app.terminate() }
         let fileID = "40600000-1111-4111-8111-111111111111"
@@ -2988,7 +2988,7 @@ final class FoundationUITests: XCTestCase {
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchEnvironment = [:]
+        let app = uiApp(); app.launchEnvironment = [:]
         defer { app.terminate() }
 
 
@@ -3025,7 +3025,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeWebDAVProject404ColdRetryAcknowledgesTerminalResult() throws {
         let library = try task371Library("COLD", prefix: "MINDWTR_PROJECT_404_PHONE_")
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchEnvironment = [:]
+        let app = uiApp(); app.launchEnvironment = [:]
         app.launchArguments = task350Arguments(library)
         app.launch(); defer { app.terminate() }
         let panel = app.descendants(matching: .any).matching(identifier: "project-file-download-recovery").firstMatch
@@ -3055,7 +3055,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeSyncInvalidDraftDiscardsToOffAndColdReopenHasNoPlaintext() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task322OpenSync(app); task322WebDav(app)
@@ -3079,7 +3079,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeSyncBackgroundClearsPasswordWithAppLockOffAndReloadKeepsSavedOff() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task97Open(app); XCTAssertEqual(task102LockToggle(app).value as? String, "0")
@@ -3123,7 +3123,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeSyncUnknownCompletionBlocksEditingUntilColdRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "--native-sync-command-throw-once", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         #if targetEnvironment(simulator)
 
@@ -3166,7 +3166,7 @@ final class FoundationUITests: XCTestCase {
 
     func testColdStartupSyncUnknownCompletionBlocksEditingWithoutOpeningSettings() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         print("Task337 cold startup gate isolated library: " + library)
         app.launchArguments = arguments + ["--native-startup-sync-command-throw-once"]
@@ -3200,7 +3200,7 @@ final class FoundationUITests: XCTestCase {
 
     func testColdStartupSyncPreservesRecoveredAndKeptTaskDraftAcrossRestarts() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         let original = "Task337 protected", draft = original + " retained draft"
         print("Task337 retained startup draft isolated library: " + library)
@@ -3265,7 +3265,7 @@ final class FoundationUITests: XCTestCase {
 
     func testForegroundResumeSyncUnknownCompletionBlocksEditingUntilColdRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         print("Task344 foreground resume gate isolated library: " + library)
         app.launchArguments = arguments + ["--native-resume-sync-command-throw-once"]
@@ -3302,7 +3302,7 @@ final class FoundationUITests: XCTestCase {
 
     func testForegroundResumeSyncPreservesVisibleAndKeptTaskDraftAcrossBackgroundAndColdRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         let original = "Task344 protected", draft = original + " retained draft"
         print("Task344 retained resume draft isolated library: " + library)
@@ -3429,7 +3429,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDownloadKnownOffRefusalFlushesNotesAndArchivedRemainsEligible() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = "474dc5da-dc25-476a-a08b-2a151facc3b1"
+        let app = uiApp(), library = "474dc5da-dc25-476a-a08b-2a151facc3b1"
         let first = "Task350 Notes before known Off refusal", final = first + " and still editable"
 
 
@@ -3464,7 +3464,7 @@ final class FoundationUITests: XCTestCase {
             ("4c1d59d0-a06e-40cf-967a-7a815aa1d919", "--native-project-download-command-throw-once", "Task350 Notes before unknown throw"),
             ("8b777ea5-9f9a-49e0-8c19-4bb46e03fe63", "--native-project-download-malformed-reply-once", "Task350 Notes before malformed reply")
         ] {
-            let app = XCUIApplication()
+            let app = uiApp()
             app.launchArguments = task350Arguments(library, hook: hook)
             app.launch(); defer { app.terminate() }
             task350OpenProject(app); task350EditNotes(app, notes)
@@ -3489,7 +3489,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDownloadDelayedOffReplyRetainsBusyThroughBackgroundAndDropsStaleError() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = "bec4af4a-9f68-43cc-b09a-de629e00b0d8"
+        let app = uiApp(), library = "bec4af4a-9f68-43cc-b09a-de629e00b0d8"
         let first = "Task350 Notes before delayed Off reply", final = first + " and after drainage"
         app.launchArguments = task350Arguments(library, hook: "--native-project-download-delay-reply-once")
         app.launch(); defer { app.terminate() }
@@ -3625,7 +3625,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDownloadKnownOffRefusalPreservesDirtyDraftThroughKeepColdResumeAndSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = "bfa04966-0c33-4c1a-bd13-6f29f47e79a7"
+        let app = uiApp(), library = "bfa04966-0c33-4c1a-bd13-6f29f47e79a7"
         let title = "Task364 Off draft saved", notes = "Task364 Notes before Off refusal", checklist = "Task364 checklist before Download"
 
 
@@ -3662,7 +3662,7 @@ final class FoundationUITests: XCTestCase {
             ("de10cc6a-2119-4b93-a967-38b0a7d297bd", "--native-task-download-command-throw-once", "Task364 unknown throw draft"),
             ("82674b1c-b846-4256-beda-201d3447e3b7", "--native-task-download-malformed-reply-once", "Task364 malformed reply draft")
         ] {
-            let app = XCUIApplication(), notes = title + " exact Notes", checklist = title + " checklist"
+            let app = uiApp(), notes = title + " exact Notes", checklist = title + " checklist"
             app.launchArguments = task350Arguments(library, hook: hook); app.launch()
             task364OpenEditor(app)
             task364EditDraft(app, title: title, notes: notes, checklist: checklist)
@@ -3691,7 +3691,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDownloadDelayedOffReplyRetainsBusyThroughObservedBackgroundUntilRecoveryGate() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = "523421f1-03da-4018-8276-02f4853ad656"
+        let app = uiApp(), library = "523421f1-03da-4018-8276-02f4853ad656"
         let title = "Task364 delayed reply draft", notes = title + " exact Notes", checklist = title + " checklist"
         app.launchArguments = task350Arguments(library, hook: "--native-task-download-delay-reply-once")
         app.launch(); defer { app.terminate() }
@@ -3747,7 +3747,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task147Normal(_ library: String, largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task147Open(app, inbox: true, tab: "edit")
         boardTap(app, "task-mode-view"); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
         if !largest {
@@ -3789,7 +3789,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskOpeningModeRecoveredManualTab() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "7dec5ad5-9d83-480d-91f0-4a512fcce3ab"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7dec5ad5-9d83-480d-91f0-4a512fcce3ab"]
         app.launch(); task147Open(app, inbox: true, tab: "edit")
         let title = app.textFields["task-editor-title"]
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
@@ -3810,7 +3810,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskOpeningModeExplicitEditOverridesPreview() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "d9583088-4219-4062-b34f-facdde203d6f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d9583088-4219-4062-b34f-facdde203d6f"]
         app.launch(); task147Mode(app, "preview"); task147LeaveSettings(app)
         task147Open(app, inbox: true, tab: "view")
         boardTap(app, "task-more"); boardTap(app, "task-duplicate")
@@ -3841,7 +3841,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task141Flow(_ library: String, legacy: Bool = false) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task141Open(app)
         if legacy {
             for days in [0, 1, 3, 7, 14, 30, 60] { XCTAssertFalse(app.buttons["gtd-autoArchiveDays-" + String(days)].isSelected) }
@@ -3859,7 +3859,7 @@ final class FoundationUITests: XCTestCase {
     func testAutoArchiveLargest() { task141Flow("54228a48-7c4d-4769-b0f5-9a3d86173c65") }
 
     func testAutoArchiveFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
         app.launch(); task141Open(app); task141Option(app, 7).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -3870,7 +3870,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAutoArchiveColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
         app.launch(); boardEnabled(app.buttons["gtd-archive-back"], timeout: 30)
         XCTAssertTrue(task141Option(app, 7).isSelected)
         app.terminate(); app.launch(); task141Open(app); XCTAssertTrue(task141Option(app, 7).isSelected)
@@ -3902,7 +3902,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task140Flow(_ library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task140Focus(app, includesStarts: true); task103Open(app)
         let toggle = task140Toggle(app); XCTAssertEqual(toggle.value as? String, "1"); toggle.tap()
         expectation(for: NSPredicate(format: "value == '0' AND enabled == true"), evaluatedWith: toggle)
@@ -3919,7 +3919,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusStartDatesLargest() { task140Flow("e81da8e1-11b2-4b8f-9e01-baf76939b839") }
 
     func testFocusStartDatesFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
         app.launch(); task103Open(app); task140Toggle(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -3930,7 +3930,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusStartDatesColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
         app.launch(); boardEnabled(app.buttons["gtd-back"], timeout: 30)
         XCTAssertEqual(task140Toggle(app).value as? String, "0")
         task140Focus(app, includesStarts: false)
@@ -3943,7 +3943,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskPromotionApp(_ role: String, largest: Bool = false) throws -> XCUIApplication {
         let library = try task371Library(role, prefix: "MINDWTR_TASK_PROMOTION_UI_")
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library, largest: largest)
+        let app = uiApp(); app.launchArguments = task192Arguments(library, largest: largest)
         return app
     }
 
@@ -4089,7 +4089,7 @@ final class FoundationUITests: XCTestCase {
 
     override func tearDownWithError() throws {
         if (testRun?.failureCount ?? 0) > 0 {
-            let attachment = XCTAttachment(screenshot: XCUIApplication().screenshot())
+            let attachment = XCTAttachment(screenshot: uiApp().screenshot())
             attachment.name = "Failure UI"
             attachment.lifetime = .keepAlways
             add(attachment)
@@ -4132,7 +4132,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskSkipFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); beginTaskSkip(app); assertTaskSkipChild(app)
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
@@ -4141,7 +4141,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskSkipFailureRetainsDraft() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
         app.launch(); beginTaskSkip(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task138 scheduled task draft")
         for _ in 0..<2 {
@@ -4152,7 +4152,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskSkipRejectsIneligibleDraft() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "86a35009-6bb0-4e85-b5e1-841f432ffcd2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "86a35009-6bb0-4e85-b5e1-841f432ffcd2"]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task138 scheduled")
         boardTap(app, "search-task-task138-task"); boardTap(app, "task-mode-edit")
@@ -4168,7 +4168,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskSkipColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         boardTap(app, "search-open"); let query = app.textFields["search-input"]; boardEnabled(query)
@@ -4191,7 +4191,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskDeleteFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); beginTaskDelete(app)
         let undo = app.buttons["task-delete-undo"]; boardEnabled(undo, timeout: 30)
         XCTAssertGreaterThanOrEqual(undo.frame.width, 43.99); XCTAssertGreaterThanOrEqual(undo.frame.height, 43.99)
@@ -4207,7 +4207,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDeleteFailureRetainsDraft() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
         app.launch(); beginTaskDelete(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task135 scheduled task unsaved")
@@ -4219,7 +4219,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDeleteColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "trash-", "task135-task")).firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
@@ -4231,7 +4231,7 @@ final class FoundationUITests: XCTestCase {
     func testSearchHeaderGerman() { searchHeaderFlow(library: "a4457b97-4354-4393-88af-2a492540bb6c", stacked: true) }
 
     private func searchHeaderFlow(library: String, stacked: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardTap(app, "search-open")
         let input = app.textFields["search-input"]; boardEnabled(input)
         input.tap(); input.typeText("Task133")
@@ -4269,7 +4269,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskCancellationFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); beginTaskCancellation(app)
         boardEnabled(app.buttons["task-cancel-undo"], timeout: 30)
         XCTAssertGreaterThanOrEqual(app.buttons["task-cancel-undo"].frame.width, 44)
@@ -4286,7 +4286,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskCancellationNoUndoPreference() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5eb2f3db-41b6-4dec-a637-3508b009d3c1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5eb2f3db-41b6-4dec-a637-3508b009d3c1"]
         app.launch(); beginTaskCancellation(app)
         XCTAssertTrue(app.staticTexts["task-cancel-notice"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["task-cancel-undo"].exists)
@@ -4294,7 +4294,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskCancellationFailureRetainsDraft() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
         app.launch(); beginTaskCancellation(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task133 scheduled task draft")
@@ -4306,7 +4306,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskCancellationColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
         app.launch(); boardEnabled(app.buttons["history-tab-archived"], timeout: 30)
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task133-task")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
@@ -4329,7 +4329,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskDuplicateFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); startTaskDuplicate(app)
         boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
@@ -4342,7 +4342,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDuplicateFailureRetainsDraft() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
         app.launch(); startTaskDuplicate(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task132 scheduled task draft")
@@ -4354,7 +4354,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDuplicateColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
         app.launch(); boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task132 scheduled task")
@@ -4374,7 +4374,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskShareFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task131 scheduled")
@@ -4418,7 +4418,7 @@ final class FoundationUITests: XCTestCase {
     func testCalendarUnscheduleLargestText() { calendarUnscheduleFlow(library: "7c3b2db7-60fb-478c-b5ac-8109c8952615") }
 
     private func calendarUnscheduleFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openUnscheduleCalendar(app)
         let item = unscheduleItem(app); boardEnabled(item); item.tap()
         boardEnabled(app.buttons["calendar-action-unschedule"])
@@ -4434,7 +4434,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarUnscheduleFailureRetainsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
         app.launch(); openUnscheduleCalendar(app)
         let item = unscheduleItem(app); boardEnabled(item); item.tap(); boardTap(app, "calendar-action-unschedule")
         XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 20))
@@ -4447,7 +4447,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarUnscheduleColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
         for _ in 0..<2 {
             app.launch(); openUnscheduleCalendar(app); XCTAssertFalse(unscheduleItem(app).exists)
             boardTap(app, "search-open")
@@ -4465,7 +4465,7 @@ final class FoundationUITests: XCTestCase {
     func testCalendarDeleteLargestText() { calendarDeleteFlow(library: "948625f3-bf33-4ad1-82af-6678c6ba6944") }
 
     private func calendarDeleteFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openUnscheduleCalendar(app)
         let item = deleteCalendarItem(app); boardEnabled(item); item.tap()
         boardEnabled(app.buttons["calendar-action-delete"])
@@ -4479,7 +4479,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarDeleteFailureRetainsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
         app.launch(); openUnscheduleCalendar(app)
         let item = deleteCalendarItem(app); boardEnabled(item); item.tap(); boardTap(app, "calendar-action-delete")
         XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 20))
@@ -4492,7 +4492,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarDeleteColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
         for _ in 0..<2 {
             app.launch(); openUnscheduleCalendar(app); XCTAssertFalse(deleteCalendarItem(app).exists)
             assertCalendarDeletedTaskInTrash(app); app.terminate()
@@ -4511,7 +4511,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchSortPickerNormal() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         boardTap(app, "search-open")
@@ -4556,7 +4556,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func savedSearchWriteFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         beginSavedSearchWrite(app, name: "Task128 Saved")
         boardEnabled(app.buttons["saved-search-back"])
@@ -4613,7 +4613,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchWriteFailureRetainsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         beginSavedSearchWrite(app, name: "Task128 Recovered")
         XCTAssertTrue(app.staticTexts["saved-search-write-error"].waitForExistence(timeout: 20))
@@ -4628,7 +4628,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchWriteColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
         for _ in 0..<2 {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
             let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "menu-", "Task128 Recovered")).firstMatch
@@ -4647,7 +4647,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func savedSearchNavigation(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -4681,7 +4681,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchPagingAndMenuPaging() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "1dc6830c-a245-4c79-8ee5-1b58f81a19f1"]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
@@ -4729,7 +4729,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskPreviewMetadataNavigation(library: String, roundTrip: Bool = false, contextsFirst: Bool = false) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -4817,7 +4817,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskChecklistInternalReferences(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -4884,7 +4884,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskPreviewInternalReferences(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -4940,7 +4940,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesInternalReferences(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func projects() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -4986,7 +4986,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func openProject122(_ library: String) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -5111,7 +5111,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectURLAttachmentColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "1dbeec29-287c-4089-876c-c0d8f72f59b5"]
         app.launch()
         boardEnabled(app.textFields["projects-create-title"], timeout: 30)
@@ -5126,7 +5126,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectURLAttachmentsOpenAndColdRead() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "4668a052-8c0e-4dcd-a5d2-c1d97e27e7a2"]
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -5188,7 +5188,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask285ArchivedProjectFilesOpenInSystemViewersAndReleaseClaims() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
 
 
         app.launchArguments = ["--native-ui-test-library", "fd3b763c-9eca-4018-ba4f-753e58d7ad04"]
@@ -5294,7 +5294,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func checkProjectAttachmentFlushesNotesBeforeOpen(fileOpen: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", fileOpen
             ? "79f07b1f-1606-48e9-9a76-7ca85b29e412" : "3a91a3d2-ef71-46e0-9379-f3413b08f41e"]
         let notes = fileOpen ? "Task279 Notes before file refusal" : "Task121 Notes before browser"
@@ -5346,7 +5346,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectFileRemoveFlushesNotesAndPersistsAcrossColdRead() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "1f2c5a73-350e-402b-b1fd-ada347b0dc79"]
         let notes = "Task281 Notes before file Remove"
         func projects() {
@@ -5414,7 +5414,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectFilePickerFlushesNotesBeforePresentationAndCancellationCreatesNoAttachment() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5752ba30-4d8b-4a59-ba28-a748aaf067da"]
         let notes = "Task282 Notes saved before picker"
         func projects() {
@@ -5487,7 +5487,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task284Open(readonly: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "a1855f22-c1d1-43e3-9cda-5f211f3c8075"]
         app.launch()
         if readonly {
@@ -5658,7 +5658,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func openTask120(_ library: String) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["Task120 Links"], timeout: 30)
@@ -5734,7 +5734,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskFilePickerCancellationPreservesEditedTitleThroughSaveAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Attachment picker cancellation isolated library: " + library)
@@ -5772,7 +5772,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskPhotoPickerCancellationPreservesEditedTitleThroughSaveAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Photo picker cancellation isolated library: " + library)
@@ -5816,7 +5816,7 @@ final class FoundationUITests: XCTestCase {
 
     func testOwnedEmptyDiscardCleanupRetryReleasesRecoveryGateThroughRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Owned empty discard retry isolated library: " + library)
@@ -5872,7 +5872,7 @@ final class FoundationUITests: XCTestCase {
 
     func testOwnedCheckpointRetryPreservesNewerTitleThroughColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "--native-owned-checkpoint-failure"]
         print("Owned checkpoint retry isolated library: " + library)
@@ -5935,7 +5935,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func openTask119(_ library: String) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
@@ -6056,7 +6056,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func taskEditorAutomaticDirection(library: String, save: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["Task118 Direction"], timeout: 30)
@@ -6144,7 +6144,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func createAssignedPerson(library: String, save: Bool, restart: Bool, readRetry: Bool = false) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         if readRetry { app.launchArguments.append("--native-manage-person-create-read-failure") }
         app.launch()
@@ -6223,7 +6223,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func seedTaskDraftRecoveryExternal(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["Task116 Recovery"], timeout: 30)
@@ -6239,7 +6239,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryExternalUnrelatedFinish() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0b2ea631-a75b-4864-b90b-00e06635a082"]
         app.launch()
         let title = app.textFields["task-editor-title"]
@@ -6255,7 +6255,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryExternalOwnedFinish() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "3d02f94b-58f4-48b8-ba86-d9a61a7b080f"]
         app.launch()
         let conflict = app.staticTexts["task-recovery-conflict"]
@@ -6286,7 +6286,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryRawTitleColdSave() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "5d4d005a-317f-4878-a94e-833775727cfb"
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
@@ -6314,7 +6314,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryColdDiscardDoesNotResurrect() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "1af2c777-a865-4b09-a59a-9d793479ec0a"
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
@@ -6343,7 +6343,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryCompoundRawInputsAndScheduleColdSave() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "4c66e479-265b-443b-a14a-e2b6da9e068e"
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
@@ -6406,7 +6406,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryResolverFailureUnfreezesCorrection() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "a2d5e959-01ca-4da3-8001-ae3277992250"
         app.launchArguments = ["--native-ui-test-library", library,
                                "--native-task116-resolver-failure-once"]
@@ -6450,7 +6450,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDraftRecoveryCorruptTerminalStartupDiscard() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "fecebd76-181e-43a5-ba61-2c8051d8d3df"
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
@@ -6473,7 +6473,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testPagedChecklistGlobalIndexesSaveAndRestart() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "df4c1bdd-13ca-44e7-b660-e510bb5d0732"
         app.launchArguments = ["--native-ui-test-library", library]
         print("Paged checklist isolated library: " + library)
@@ -6519,7 +6519,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceChecklistTogglesResetsAndPersists() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         print("Reference checklist isolated library: " + library)
@@ -6620,7 +6620,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testChecklistFormViewSaveResetAndDiscard() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Checklist isolated library: " + library)
@@ -6753,7 +6753,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testChecklistResetWithUnsavedDraftRecoversAfterCrashBeforeRebase() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "--native-checklist-reset-skip-rebase"]
         print("Checklist reset crash isolated library: " + library)
@@ -6836,7 +6836,7 @@ final class FoundationUITests: XCTestCase {
 
     private func processInboxUndoPublicDecisions(largest: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(),
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest {
@@ -6897,7 +6897,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProcessInboxEditsSkipConversionAndReviewReturn() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Process Inbox isolated library: " + library)
@@ -6995,7 +6995,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testWeeklyReviewMindSweepReturnsToCheckpoint() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardSelectAllAreas(app)
@@ -7092,7 +7092,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testMindSweepLiteralAddDoneNavigationAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardSelectAllAreas(app)
@@ -7196,7 +7196,7 @@ final class FoundationUITests: XCTestCase {
     func testDeferredActivationBoardSwipeRegression() { boardSwipeDuplicateTrashAndReturn(library: "9221ff3b-2fd3-4bb7-af02-1fa55c28efc8") }
 
     private func boardSwipeDuplicateTrashAndReturn(library: String? = nil) {
-        let app = XCUIApplication()
+        let app = uiApp()
         if let library { app.launchArguments = ["--native-ui-test-library", library] }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -7407,7 +7407,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(); defer { app.terminate() }
+        let app = uiApp(); defer { app.terminate() }
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -7436,7 +7436,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(); defer { app.terminate() }
+        let app = uiApp(); defer { app.terminate() }
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -7470,7 +7470,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board drag library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest {
@@ -7701,7 +7701,7 @@ final class FoundationUITests: XCTestCase {
     func testBoardDragFilteredPagedVisibleAnchorsAndColdRead() throws {
         continueAfterFailure = false
         let library = try task371Library("FILTERED", prefix: "MINDWTR_BOARD_DRAG_UI_")
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
@@ -7797,7 +7797,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board order library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -7860,7 +7860,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board Complete library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -7902,7 +7902,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board Reactivate library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -7960,7 +7960,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
         if largest {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
@@ -7979,7 +7979,7 @@ final class FoundationUITests: XCTestCase {
             XCTFail("The Board search library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
         app.launch(); defer { app.terminate() }
@@ -8108,7 +8108,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardSearchFiltersEditorDiscardAndReturn() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -8236,7 +8236,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testBoardExistingContextsFixturePagesAndReturn() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -8415,7 +8415,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarPopulatedDayRemainsHittableAfterClosingDetails() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func tap(_ id: String) {
@@ -8450,7 +8450,7 @@ final class FoundationUITests: XCTestCase {
         let originalOrientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -8502,7 +8502,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarExistingTaskComposerValidationSaveAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -8607,7 +8607,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarBlankDayAndWeekEntryPreserveScroll() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-calendar")
@@ -8678,7 +8678,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarNewTaskComposerProjectModeSwitchSaveAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -8801,7 +8801,7 @@ final class FoundationUITests: XCTestCase {
         let originalOrientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -9066,7 +9066,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarPreferencesPersistCompletedVisibilityDensityAndMode() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -9193,7 +9193,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReviewFoldedContextsScheduledGroupsAndFocusStatus() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -9390,7 +9390,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task159ReviewRowActions(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
 
@@ -9463,7 +9463,7 @@ final class FoundationUITests: XCTestCase {
 
     func testReviewRowActionFailedSaveRetainsRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
         app.launch()
         task159OpenReview(app)
@@ -9496,7 +9496,7 @@ final class FoundationUITests: XCTestCase {
 
     func testReviewRowActionColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
         app.launch()
         task159OpenReview(app)
@@ -9516,7 +9516,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReviewOverviewEditSearchAndGuideCheckpointRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -9690,7 +9690,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusSectionFoldsLargestText() { focusFoldFlow(library: "306952c5-378a-45ce-bcbd-f3ad3ad0c6bb") }
 
     private func focusFoldFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         func focus() {
             boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
             boardEnabled(app.buttons["focus-view-options"])
@@ -9724,7 +9724,7 @@ final class FoundationUITests: XCTestCase {
 
     func testRNCandidateFailedAdmissionKeepsReadyControlsUnavailable() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         for _ in 0..<2 {
             app.launch()
             XCTAssertTrue(app.staticTexts["app-lock-read-error"].waitForExistence(timeout: 30))
@@ -9739,7 +9739,7 @@ final class FoundationUITests: XCTestCase {
 
     func testRNCandidateMalformedNativeAddAnotherOverridesLegacyAcrossColdLaunch() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         for _ in 0..<2 {
             app.launch()
             boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
@@ -9760,7 +9760,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusLegacyMalformedFoldsDefaultExpanded() { focusLegacyFolds(focusOpen: true, nextOpen: true, details: false) }
 
     private func focusLegacyFolds(focusOpen: Bool, nextOpen: Bool, details: Bool = true) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         func focus() {
             boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
             boardEnabled(app.buttons["focus-view-options"])
@@ -9789,7 +9789,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusDetailsTextOpensTask() { focusDetailsFlow(library: "d1980ea3-24b9-4292-bb1e-8ca84db7f4ba", checkTextTaps: true) }
 
     func testFocusDescriptionReferencesOpenLinkedTargets() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "69f11d50-6500-4170-a3bc-3371ecbaa399"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "69f11d50-6500-4170-a3bc-3371ecbaa399"]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["focus-view-options"]); boardTap(app, "focus-view-options")
         let toggle = app.buttons["focus-details"]
@@ -9815,7 +9815,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testWaitingAndSomedayDescriptionLinksOpenTargets() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "3e588702-b6d0-4dd0-9a87-32a6b4061248"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3e588702-b6d0-4dd0-9a87-32a6b4061248"]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         for (surface, taskSource, projectSource) in [
             ("waiting", "8d0bb037-7dc5-4c67-b001-dabb5546aa51", "bd999c43-7c51-4634-9a0a-b731176a404b"),
@@ -9851,7 +9851,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusLegacyDetailsInvalidDefaultsFalse() { focusLegacyDetails(expected: false) }
 
     private func focusLegacyDetails(expected: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         func view() {
             boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
             boardTap(app, "focus-view-options")
@@ -9872,7 +9872,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func focusDetailsFlow(library: String, checkTextTaps: Bool = false) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         let taskID = "9f16a906-178b-411f-a2a3-e57a7d00047a"
         let description = app.descendants(matching: .any).matching(identifier: "task-description-" + taskID).firstMatch
         let age = app.descendants(matching: .any).matching(identifier: "task-age-" + taskID).firstMatch
@@ -9933,7 +9933,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusControlsTokensSortEditSearchAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -10051,7 +10051,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusInitialReadFailureRetryAndModalContainment() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments.append("--native-focus-initial-read-failure")
         app.launch()
         func tap(_ id: String) {
@@ -10082,7 +10082,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusRefusedLocationCorrectionAndClear() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement) {
             XCTAssertTrue(element.waitForExistence(timeout: 30))
@@ -10159,7 +10159,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testContextsTokensEditSearchCompleteAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -10264,7 +10264,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTrashMenuSearchReturnAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func tap(_ id: String, timeout: TimeInterval = 10) {
             let element = app.buttons.matching(identifier: id).firstMatch
@@ -10294,7 +10294,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testHistoryDoneFilterEditSearchArchiveAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -10387,7 +10387,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceFilterEditSearchAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -10457,7 +10457,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayGroupFilterEditSearchCompleteAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -10565,7 +10565,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func somedaySectionCreateFlow(library: String, saveWithReturn: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task79OpenSomeday(app)
         let cancelled = task79OpenSectionPrompt(app)
         XCTAssertFalse(app.buttons["someday-section-create-save"].isEnabled)
@@ -10602,7 +10602,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testSomedaySectionCreateSaveFailureKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "bef50510-7440-4897-8be6-6056fddf6182"]
         app.launch(); task79OpenSomeday(app)
         let input = task79OpenSectionPrompt(app)
@@ -10629,7 +10629,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testSomedaySectionCreateColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "bef50510-7440-4897-8be6-6056fddf6182"]
         app.launch(); task79OpenSomeday(app, recovered: true)
         XCTAssertTrue(task79SectionHeadings(app).firstMatch.waitForExistence(timeout: 20))
@@ -10679,7 +10679,7 @@ final class FoundationUITests: XCTestCase {
 
     private func somedaySectionTaskFlow(library: String, saveWithReturn: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task79OpenSomeday(app)
         let books = "view-section:someday:task80-books"
         let imported = "view-section:someday:no-section"
@@ -10729,7 +10729,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testSomedaySectionTaskSaveFailureKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8db707bb-ee0b-4e46-92d0-f74f3fe90e83"]
         app.launch(); task79OpenSomeday(app)
         let input = task80OpenTaskPrompt(app, headingID: "view-section:someday:task80-books")
@@ -10756,7 +10756,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedaySectionTaskColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8db707bb-ee0b-4e46-92d0-f74f3fe90e83"]
         app.launch(); task79OpenSomeday(app, recovered: true)
         task80AssertTask(app, title: "Task80 Retry")
@@ -10811,7 +10811,7 @@ final class FoundationUITests: XCTestCase {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("A staged library with parked project parked-1319 (no section) and Someday section later is required")
         }
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         defer { app.terminate() }
         task79OpenSomeday(app)
         let row = app.buttons["someday-project-parked-1319"]
@@ -10867,7 +10867,7 @@ final class FoundationUITests: XCTestCase {
 
     private func somedaySectionMoveFlow(library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task79OpenSomeday(app)
         task81OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
@@ -10906,7 +10906,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedaySectionUndoReadFailureRetainsRecoveryAfterRefresh() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d1bcfaec-16c8-4d87-9f23-e32d177d5e71",
                                "--native-someday-undo-read-failure"]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
@@ -10943,7 +10943,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedaySectionMovePagedChoices() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "539d1607-3362-4516-956c-aea7f95f4d4a"]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
         let target = task81Choice(app, title: "Task81 Last section")
@@ -10967,7 +10967,7 @@ final class FoundationUITests: XCTestCase {
 
     private func somedaySectionMoveFailure(undo: Bool, library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
         task81Choose(app, title: "Imported ideas")
         if undo {
@@ -11006,7 +11006,7 @@ final class FoundationUITests: XCTestCase {
 
     private func somedaySectionMoveColdRecovery(library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task79OpenSomeday(app, recovered: true)
         XCTAssertFalse(app.staticTexts["someday-section-move-error"].exists)
         XCTAssertFalse(app.staticTexts["someday-section-undo-error"].exists)
@@ -11070,7 +11070,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayStatusMenuSurvivesTimedRefresh() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5ccfa368-ee16-4f06-8fe1-af7edaa8511b"]
         app.launch(); task79OpenSomeday(app)
         let status = app.buttons["task-status-task82-move"]
@@ -11097,7 +11097,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task82NestedCreateMoveFlow(library: String, largest: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task79OpenSomeday(app); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
         let draft = task82OpenNestedCreate(app)
@@ -11140,7 +11140,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedCreateMovePaged() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0432c489-8039-45c2-b024-b2aa656b751c"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Paged")
@@ -11155,7 +11155,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedCreateReadFailureRetriesReadOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "05283a09-ba31-486c-9aab-877855dd8af4",
                                "--native-someday-create-move-read-failure"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
@@ -11176,7 +11176,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedCreateSaveFailureKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "69902e2e-21ec-4a05-b7b3-5475befe5f4a"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "  Task82 Create retry  ")
@@ -11198,7 +11198,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedCreateColdRecoveryLeavesTaskUnmoved() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "69902e2e-21ec-4a05-b7b3-5475befe5f4a"]
         app.launch(); task79OpenSomeday(app, recovered: true); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
@@ -11214,7 +11214,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedMoveSaveFailureKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b850a6e5-f9c3-417c-abb3-f6a3942779cc"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Move retry")
@@ -11235,7 +11235,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedMoveColdRecoveryDoesNotRepeatCreate() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b850a6e5-f9c3-417c-abb3-f6a3942779cc"]
         app.launch(); task79OpenSomeday(app, recovered: true); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Task82 Move retry").isSelected)
@@ -11249,7 +11249,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayNestedCreateLookupFailureRequiresExplicitCancelOrRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "bd94271f-07c4-40b9-92a9-a32aa81ee545",
                                "--native-someday-create-move-lookup-failure"]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
@@ -11278,7 +11278,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayImportedNoneHeadingAddsToExactSection() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "9a40c2b8-ad18-4e34-8c49-4cb1c93e5b6a"]
         app.launch(); task79OpenSomeday(app)
         let named = "view-section:someday:none"
@@ -11411,7 +11411,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameNormalAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8dce5c1e-4ff3-4b0b-bf5f-5ee56aae0258"]
         app.launch(); task83OpenManage(app, search: true)
         task83AssertRow(app, index: 0, title: "Imported none")
@@ -11453,7 +11453,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameLargestTextReturn() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8df70843-090c-4b21-a4ea-d71ec332258d"]
         app.launch(); task83OpenManage(app)
         let input = task83RenameInput(app, index: 0, title: "Imported none")
@@ -11471,7 +11471,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameCancelBlankAndExactNoop() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "88ae830e-b3ec-4039-a804-f0200fe4d9b8"]
         app.launch(); task83OpenManage(app)
         let canceled = task83RenameInput(app, index: 0, title: "Imported none")
@@ -11492,7 +11492,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameLastPagedSection() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "7f992840-5b9f-4378-a6a5-53a168334329"]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task83 Last section")
@@ -11507,7 +11507,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenamePostAckReadRetryOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "1058a408-0c77-4d6b-b302-05dd844db23d",
                                "--native-someday-rename-read-failure"]
         app.launch(); task83OpenManage(app)
@@ -11534,7 +11534,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageReadRetriesKeepTargetAndDisclosure() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e312f8f1-0f8c-4273-901f-48a7e327129c",
                                "--native-manage-toggle-read-failure", "--native-someday-rename-options-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
@@ -11571,7 +11571,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d89ccaf6-8589-4a17-a1d1-dc6504dcd2dc"]
         app.launch(); task83OpenManage(app)
         let input = task83RenameInput(app, index: 0, title: "Imported none")
@@ -11595,7 +11595,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageRenameColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d89ccaf6-8589-4a17-a1d1-dc6504dcd2dc"]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task83 Save retry")
@@ -11608,7 +11608,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteNormalAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "9012ed64-44f4-4649-b386-e3bf02b669fe"]
         app.launch(); task83OpenManage(app, search: true)
         task83AssertRow(app, index: 0, title: "Task84 Delete section")
@@ -11636,7 +11636,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8087ee1b-8e8f-4b8d-bf64-a4515798a02d"]
         app.launch(); task83OpenManage(app)
         let alert = task84OpenDelete(app, index: 0, title: "Task84 Delete section")
@@ -11656,7 +11656,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteLastPagedSection() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "1daacfef-eed1-43b1-b473-80ebaad93112"]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task84 Last section")
@@ -11677,7 +11677,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "da6d64ca-e956-4f25-a8b0-5e70cbd8a717",
                                "--native-someday-delete-read-failure"]
         app.launch(); task83OpenManage(app)
@@ -11705,7 +11705,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b31f929d-f3c2-477f-8e22-5ca6e52e2648"]
         app.launch(); task83OpenManage(app)
         task84ConfirmDelete(task84OpenDelete(app, index: 0, title: "Task84 Delete section"))
@@ -11727,7 +11727,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b31f929d-f3c2-477f-8e22-5ca6e52e2648"]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task84 Keep section")
@@ -11739,7 +11739,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "bc30bd67-2f58-4318-89ea-2b2e40feaa30",
                                "--native-someday-delete-options-failure"]
         app.launch(); task83OpenManage(app)
@@ -11763,7 +11763,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageDeleteDefiniteRefusalNeedsFreshConfirmation() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "00ad9209-6305-4508-8ef0-2ae8efb3ec78",
                                "--native-someday-delete-refusal"]
         app.launch(); task83OpenManage(app)
@@ -11825,7 +11825,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteCancelAndCommit() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "28824621-db32-440f-bc7b-4c45548e3433"]
         app.launch(); task89OpenManageAreas(app, search: true)
         task89Cancel(task89Alert(app, index: 0, title: "Task89 Delete normal"))
@@ -11840,7 +11840,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "04bb5e1d-96d4-4ada-9369-4d04fccc986c"]
         app.launch(); task89OpenManageAreas(app)
         let alert = task89Alert(app, index: 0, title: "Task89 Delete largest")
@@ -11863,7 +11863,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteLastPagedArea() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f9ca7344-6a2a-46e2-b404-ff27faaf6eac"]
         app.launch(); task89OpenManageAreas(app)
         task89Confirm(task89Alert(app, index: 105, title: "Task89 Delete paging"))
@@ -11876,7 +11876,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "82135806-45e4-48fc-84b2-26359945b680",
                                "--native-manage-area-delete-read-failure"]
         app.launch(); task89OpenManageAreas(app)
@@ -11903,7 +11903,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "eebcb659-97f5-48e5-89e6-5117387c5a32"]
         app.launch(); task89OpenManageAreas(app)
         task89Confirm(task89Alert(app, index: 0, title: "Task89 Delete savefailure"))
@@ -11923,7 +11923,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "eebcb659-97f5-48e5-89e6-5117387c5a32"]
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
@@ -11937,7 +11937,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "31a508b7-641f-4d34-99aa-8d22ae254aa3",
                                "--native-manage-area-delete-options-failure"]
         app.launch(); task89OpenManageAreas(app)
@@ -11966,7 +11966,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaDeleteDefiniteRefusalFreshConfirmation() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5bbb4ffd-fdef-4b2e-ab4c-5c27a39f6263",
                                "--native-manage-area-delete-refusal"]
         app.launch(); task89OpenManageAreas(app)
@@ -12019,7 +12019,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteCancelAndCommit() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "cb39e0a0-185a-43c8-8e64-d993ea5ef824"]
         app.launch(); task92OpenPeople(app, search: true)
         task93Cancel(task93Alert(app, index: 0, title: "Task93 Delete normal"))
@@ -12034,7 +12034,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ade7e4ad-ea5c-41cc-8328-e29af88447e7"]
         app.launch(); task92OpenPeople(app)
         let alert = task93Alert(app, index: 0, title: "Task93 Delete largest")
@@ -12056,7 +12056,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteLastPagedPerson() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e2aec463-196a-4e28-88de-03cb463f796f"]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 105, title: "Task93 Delete paging"))
@@ -12069,7 +12069,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8ec704f8-8d0c-4dff-9977-64069bcc541d",
                                "--native-manage-person-delete-read-failure"]
         app.launch(); task92OpenPeople(app)
@@ -12095,7 +12095,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeletePostAckRestorationSettlesReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e34a62f7-7779-4227-9045-05eaf070d61e",
                                "--native-manage-person-delete-read-failure", "--native-manage-person-delete-restore-after-ack"]
         app.launch(); task92OpenPeople(app)
@@ -12123,7 +12123,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8192d1e1-bf65-4d58-b500-ed0e3134fb11"]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete savefailure"))
@@ -12143,7 +12143,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8192d1e1-bf65-4d58-b500-ed0e3134fb11"]
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
@@ -12157,7 +12157,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ad572103-9e61-492b-9e28-78edcde21719",
                                "--native-manage-person-delete-options-read-failure"]
         app.launch(); task92OpenPeople(app)
@@ -12186,7 +12186,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonDeleteDefiniteRefusalFreshConfirmation() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "85f665a4-081f-4e28-81d9-95d907b7d854",
                                "--native-manage-person-delete-refusal"]
         app.launch(); task92OpenPeople(app)
@@ -12247,7 +12247,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageInventoryNormal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "488df458-0586-487a-b13e-15d7a105a628"]
         app.launch(); task83OpenManage(app, search: true, ensureOpen: false)
         task91Section(app, "people", open: true)
@@ -12274,7 +12274,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageInventoryLargest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f8a0ffa2-e2a5-47a7-85b1-5f3b1b7847b8"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
@@ -12291,7 +12291,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageInventoryPaging() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e85794f8-4427-4de0-9447-8fead6d10dfb"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
@@ -12313,7 +12313,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageInventoryReadFailure() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "c0dd17ee-0584-4519-9c0a-4dcb02a2a756", "--native-manage-inventory-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         let people = app.buttons["manage-section-toggle-people"]
@@ -12333,7 +12333,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageInventoryEmpty() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "09010796-6f5f-4f7f-95e6-d46b03949ce7"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         for section in ["people", "contexts", "tags"] {
@@ -12432,7 +12432,7 @@ final class FoundationUITests: XCTestCase {
     private func task442Notifications(_ suffix: String, largest: Bool) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_NOTIFICATIONS_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
         app.launch(); defer { app.terminate() }
@@ -12497,7 +12497,7 @@ final class FoundationUITests: XCTestCase {
     private func task464CalendarSettings(_ suffix: String, largest: Bool) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_SETTINGS_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -12595,7 +12595,7 @@ final class FoundationUITests: XCTestCase {
                            largest: Bool = false, retirement: String? = nil, fail: Bool = false, overlapSearch: Bool = false) throws {
         let library = try task371Library(role, prefix: "MINDWTR_AI_SUMMARY_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if role != "HOST" { app.launchArguments += ["--native-ai-summary-proof"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -12703,7 +12703,7 @@ final class FoundationUITests: XCTestCase {
     private func task470CalendarSubscriptions(_ suffix: String, largest: Bool, recovery: Bool = false) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_SUBSCRIPTION_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if recovery { app.launchArguments += ["--native-calendar-subscription-commit-reply-failure-once"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -12800,7 +12800,7 @@ final class FoundationUITests: XCTestCase {
     private func task472CalendarSubscriptionAdd(_ suffix: String, largest: Bool = false, recovery: Bool = false) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_ADD_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if recovery { app.launchArguments += ["--native-calendar-subscription-commit-reply-failure-once"] }
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -12888,7 +12888,7 @@ final class FoundationUITests: XCTestCase {
                                             largest: Bool = false, recovery: Bool = false, cancel: Bool = false) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_LOCAL_FILE_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
 
         app.launchArguments = ["--native-ui-test-library", library, "--native-calendar-local-file-picker-fixture",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -13006,7 +13006,7 @@ final class FoundationUITests: XCTestCase {
             requests = (try task465Control(value, "status")["requests"] as? NSNumber)?.intValue ?? 0
         }
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", largest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch()
@@ -13084,7 +13084,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarSettingsStartupRecoveryPassiveOpen() throws {
         let library = try task371Library("RECOVERY", prefix: "MINDWTR_CALENDAR_SETTINGS_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         let enabled = app.switches["calendar-device-enabled"]
@@ -13263,7 +13263,7 @@ final class FoundationUITests: XCTestCase {
     private func task465CalendarFeed(_ suffix: String, largest: Bool, partial: Bool, eventCount: Int = 1) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_FEED_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", largest ? "UICTContentSizeCategoryAccessibilityXXXL" : "UICTContentSizeCategoryL"]
         app.launch(); defer { app.terminate() }
@@ -13433,7 +13433,7 @@ final class FoundationUITests: XCTestCase {
         _ = try task465Control(control, "reset", method: "POST")
         let initial = try task465Control(control, "status")
         var requests = (initial["requests"] as? NSNumber)?.intValue ?? 0
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate(); _ = try? task465Control(control, "release", method: "POST") }
@@ -13647,7 +13647,7 @@ final class FoundationUITests: XCTestCase {
     private func task468Copy(_ suffix: String, mode: String, allDay: Bool, repeatedWeek: Bool = false, duplicate: Bool = false) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_EVENT_TASK_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launch(); defer { app.terminate() }
@@ -13701,7 +13701,7 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let restored = try task465Control(control, "recovery-restore", method: "POST")
         XCTAssertEqual(restored["withdrawn"] as? Bool, false)
-        let app = XCUIApplication()
+        let app = uiApp()
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchArguments = arguments + ["--native-calendar-event-task-terminal-failure-once"]
@@ -13733,7 +13733,7 @@ final class FoundationUITests: XCTestCase {
     private func task468RetiredOperation(_ suffix: String, predispatch: Bool) throws {
         let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_EVENT_TASK_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             predispatch ? "--native-calendar-event-task-predispatch-hold-once" : "--native-calendar-event-task-terminal-failure-once"]
@@ -13785,7 +13785,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarEventTaskPredispatchCancel() throws { try task468RetiredOperation("PREDISPATCH_CANCEL", predispatch: true) }
 
     private func task97Normal(_ library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task97Open(app)
         let age = app.switches["general-show-task-age"]
         revealPagedElement(app, age, in: app.scrollViews["general-scroll"])
@@ -13839,7 +13839,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralPreferencesLargest() { task97Normal("617c40e0-4b86-4998-869d-c623784297dc") }
 
     func testGeneralPreferencesOptionsFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c5000c31-c95b-47dc-b974-03ad56cd997d", "--native-general-preference-options-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c5000c31-c95b-47dc-b974-03ad56cd997d", "--native-general-preference-options-failure"]
         app.launch(); task97Open(app)
         let retry = app.buttons["general-retry"]
         revealPagedElement(app, retry, in: app.scrollViews["general-scroll"])
@@ -13849,7 +13849,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesRefusal() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "dcd7f927-e996-4071-acdb-7c9cf44d1d82", "--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dcd7f927-e996-4071-acdb-7c9cf44d1d82", "--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-ymd"])
@@ -13857,7 +13857,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesReadFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ece98d25-c75a-49c9-807b-28a2091076f2", "--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ece98d25-c75a-49c9-807b-28a2091076f2", "--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -13872,7 +13872,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -13886,14 +13886,14 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         XCTAssertTrue(app.buttons["general-option-ymd"].isSelected)
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
     private func task98Normal(_ library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task97Open(app)
         for value in ["review", "projects", "calendar", "contexts"] {
             task97Picker(app, "quickAccessView"); boardTap(app, "general-picker-cancel")
@@ -13930,7 +13930,7 @@ final class FoundationUITests: XCTestCase {
     func testQuickAccessLargest() { task98Normal("af9e1c95-7249-4e9c-bcf5-f70b8bd7124a") }
 
     private func task98ReadFailure(_ library: String, flag: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library, flag]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library, flag]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -13948,7 +13948,7 @@ final class FoundationUITests: XCTestCase {
     func testQuickAccessMenuReadFailure() { task98ReadFailure("9a17e147-3b5b-4d0f-a461-9ddbf3e995b7", flag: "--native-general-preference-menu-read-failure") }
 
     func testQuickAccessRefusal() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1726f385-31d4-4669-86fd-cc062a7ab5ff", "--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1726f385-31d4-4669-86fd-cc062a7ab5ff", "--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-contexts"])
@@ -13956,7 +13956,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testQuickAccessFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -13970,14 +13970,14 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testQuickAccessColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView")
         XCTAssertTrue(app.buttons["general-option-contexts"].isSelected)
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
     func testQuickAccessLegacyJournalRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "85beed22-0a8f-4ac0-b326-f1a35998238b"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "85beed22-0a8f-4ac0-b326-f1a35998238b"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         XCTAssertTrue(app.buttons["general-option-ymd"].isSelected)
         boardTap(app, "general-picker-cancel"); app.terminate()
@@ -13988,7 +13988,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task99Normal(_ library: String) {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments(library)
+        let app = uiApp(); app.launchArguments = task99Arguments(library)
         app.launch(); boardTap(app, "tab-calendar")
         let heading = app.staticTexts["calendar-period-title"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
@@ -14020,7 +14020,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralCalendarSystemLargest() { task99Normal("b0bda884-b0c3-4346-9f5a-45bd701c3bd9") }
 
     func testGeneralCalendarSystemPersianPreferredLanguage() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("9d6a141b-c209-4311-80db-6eb1b0aa73fd", language: "fa", locale: "en_US")
+        let app = uiApp(); app.launchArguments = task99Arguments("9d6a141b-c209-4311-80db-6eb1b0aa73fd", language: "fa", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem")
         XCTAssertTrue(app.buttons["general-option-gregorian"].isSelected)
         XCTAssertTrue(app.buttons["general-option-jalali"].exists)
@@ -14028,7 +14028,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemHidden() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("26745e41-f3de-40ca-9d20-c47b7ca2ba2e", language: "en", locale: "en_US")
+        let app = uiApp(); app.launchArguments = task99Arguments("26745e41-f3de-40ca-9d20-c47b7ca2ba2e", language: "en", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         boardTap(app, "general-picker-cancel")
         XCTAssertFalse(app.buttons["general-calendarSystem"].exists)
@@ -14036,7 +14036,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemReadFailure() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("c49cceff-f37b-4afa-8568-3b87d8895f99") + ["--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = task99Arguments("c49cceff-f37b-4afa-8568-3b87d8895f99") + ["--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14051,7 +14051,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemRefusal() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("55e5cf8b-ad8f-4b84-a12b-b8b5a7c27563") + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = task99Arguments("55e5cf8b-ad8f-4b84-a12b-b8b5a7c27563") + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-jalali"])
@@ -14059,7 +14059,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30")
+        let app = uiApp(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30")
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14073,7 +14073,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemColdRecoveryAfterLocaleChange() {
-        let app = XCUIApplication(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30", language: "en", locale: "en_US")
+        let app = uiApp(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30", language: "en", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         boardTap(app, "general-picker-cancel")
         XCTAssertFalse(app.buttons["general-calendarSystem"].exists)
@@ -14082,7 +14082,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task100Normal(_ library: String, allChoices: Bool = true, initial: String? = "system") {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task97Open(app); task97Picker(app, "theme")
         if let initial {
             let option = app.buttons["general-option-" + initial]
@@ -14115,7 +14115,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralThemeUnknown() { task100Normal("609cfdc9-5692-461a-8e14-612900c817a1", allChoices: false, initial: nil) }
 
     func testGeneralThemeReadFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "acd0d32b-78b1-4d1f-8b52-616cc3c619dc"] + ["--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "acd0d32b-78b1-4d1f-8b52-616cc3c619dc"] + ["--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14130,7 +14130,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralThemeRefusal() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "26088286-6d10-416c-a980-c58a7cf17424"] + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "26088286-6d10-416c-a980-c58a7cf17424"] + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-material3-dark"])
@@ -14138,7 +14138,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralThemeFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14152,7 +14152,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralThemeThemeReadFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1a67de63-ff3b-4d25-a61c-af7aee4a979e"] + ["--native-general-preference-theme-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a67de63-ff3b-4d25-a61c-af7aee4a979e"] + ["--native-general-preference-theme-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14168,7 +14168,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testGeneralThemeColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
         app.launch(); task97Open(app); task97Picker(app, "theme")
         let option = app.buttons["general-option-material3-dark"]
         revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-material3-dark").firstMatch)
@@ -14178,7 +14178,7 @@ final class FoundationUITests: XCTestCase {
 
 
     private func task101Normal(_ library: String, initial: String = "en", rtl: Bool = false, values: [String] = ["es", "fa", "ar", "en"]) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en)", "-AppleLocale", rtl ? "ar_SA" : "en_US"]
         app.launch(); task97Open(app); task97Picker(app, "language")
         let initialOption = app.buttons["general-option-" + initial]
@@ -14214,7 +14214,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralLanguageRTLDevice() { task101Normal("82c479ed-2c72-4c07-a599-985153456e6a", rtl: true, values: ["fa", "ar", "en"]) }
 
     func testGeneralLanguageReadFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "56582d31-c5c3-42b8-8b77-dfef26cc5cae"] + ["--native-general-preference-language-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "56582d31-c5c3-42b8-8b77-dfef26cc5cae"] + ["--native-general-preference-language-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14229,7 +14229,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralLanguageRefusal() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "6ca44a22-bda8-462e-bbdd-947dcab24478"] + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6ca44a22-bda8-462e-bbdd-947dcab24478"] + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-es"])
@@ -14237,7 +14237,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralLanguageFailedSave() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14251,7 +14251,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralLanguageColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
         app.launch(); task97Open(app); task97Picker(app, "language")
         let option = app.buttons["general-option-es"]
         revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-es").firstMatch)
@@ -14260,7 +14260,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task100SystemAppearance(_ library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task97Open(app)
         for value in ["system", "system-oled"] {
             task97Picker(app, "theme"); task97Choose(app, value)
@@ -14310,7 +14310,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task96Normal(library: String, kind: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         let original = kind == "context" ? "@A96" : "#A96"
@@ -14346,7 +14346,7 @@ final class FoundationUITests: XCTestCase {
     func testManageTaxonomyLargestNormal() { task96Normal(library: "7deb0da9-3494-4b60-8d30-c1899d73077d", kind: "tag") }
 
     func testManageTaxonomyOptions() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ce8fc4ba-9fc2-498e-90f7-ac6fbdb645bb", "--native-manage-taxonomy-options-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "context")
@@ -14359,7 +14359,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManageTaxonomyRefusal() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "3c4ddb5e-aa05-42a9-b176-21854fbbc7f8", "--native-manage-taxonomy-refusal"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
@@ -14373,7 +14373,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManageTaxonomyRead() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d88fec11-45d7-488d-af8b-436b61cebe4f", "--native-manage-taxonomy-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "context")
@@ -14389,7 +14389,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManageTaxonomyFailed() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "41ec0644-dca9-418c-8757-aa7f9a69d13c"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
@@ -14405,7 +14405,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManageTaxonomyColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "41ec0644-dca9-418c-8757-aa7f9a69d13c"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
@@ -14469,7 +14469,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditCancelNoOpAndCombined() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "2ec6cf66-bb09-4fa3-8e39-ff42897ab2cf"]
         app.launch(); task89OpenManageAreas(app, search: true)
         let original = "Task90 Area normal"
@@ -14497,7 +14497,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditColorOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8a4d5daa-6265-477f-9e0a-ed43a4fb24f9"]
         app.launch(); task89OpenManageAreas(app)
         let initial = "Task90 Area color"
@@ -14512,7 +14512,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditCollision() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0401e440-5ade-4bad-a5f5-b3072b2a62a8"]
         app.launch(); task89OpenManageAreas(app)
         let initial = "Task90 Area collision"
@@ -14526,7 +14526,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditLargestText() {
         continueAfterFailure = false
-        let largest = XCUIApplication()
+        let largest = uiApp()
         largest.launchArguments = ["--native-ui-test-library", "24038cf3-b905-4427-bbfa-a26bd5ee39c9"]
         largest.launch(); task89OpenManageAreas(largest)
         let input = task90OpenEdit(largest, index: 0, name: "Task90 Area largest")
@@ -14543,7 +14543,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditPaging() {
         continueAfterFailure = false
-        let paging = XCUIApplication()
+        let paging = uiApp()
         paging.launchArguments = ["--native-ui-test-library", "1337c033-e84b-4924-90ab-961ca5e1b5b9"]
         paging.launch(); task89OpenManageAreas(paging)
         let paged = task90OpenEdit(paging, index: 105, name: "Task90 Area paging")
@@ -14557,7 +14557,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditOptionsFailureCancelRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "52b77cb2-a34c-4ac2-b0b9-0c76159ce2a4",
                                "--native-manage-area-edit-options-failure"]
         app.launch(); task89OpenManageAreas(app)
@@ -14578,7 +14578,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditPostAckReadRetryOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "cc48887a-e628-460f-98fe-863ec094f3a9",
                                "--native-manage-area-edit-read-failure"]
         app.launch(); task89OpenManageAreas(app)
@@ -14604,7 +14604,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "92a14b7c-2b8e-4c94-9799-dcf4874b7f4b"]
         app.launch(); task89OpenManageAreas(app)
         let input = task90OpenEdit(app, index: 0, name: "Task90 Area savefailure")
@@ -14625,7 +14625,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "92a14b7c-2b8e-4c94-9799-dcf4874b7f4b"]
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
@@ -14639,7 +14639,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaEditDefiniteRefusalFreshSave() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "762bf650-713b-4435-864e-443e0741d943",
                                "--native-manage-area-edit-refusal"]
         app.launch(); task89OpenManageAreas(app)
@@ -14681,7 +14681,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderNormalAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "bc3bb075-e4b2-4bab-80c3-4d6d3d3dabac"]
         app.launch(); task83OpenManage(app, search: true)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
@@ -14700,7 +14700,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderLargestText() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0569bcb6-1172-44b0-a2ea-8f23647396e5"]
         app.launch(); task83OpenManage(app)
         func assertFullTitle(_ index: Int, _ expected: String) {
@@ -14729,7 +14729,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderAcrossPageAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "abc52dfd-8952-4fd5-a736-cadd6ad4f9b1"]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task85 Last section")
@@ -14743,7 +14743,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderPostAckReadRetryOnly() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "db2ec7a4-1afa-480a-8cfe-e83e6ad1c8a1",
                                "--native-someday-order-read-failure"]
         app.launch(); task83OpenManage(app)
@@ -14766,7 +14766,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testSomedayManageOrderFailedSaveKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "fcf4a43e-02c8-41fd-9766-279c9a4c197d"]
         app.launch(); task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
@@ -14784,7 +14784,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "fcf4a43e-02c8-41fd-9766-279c9a4c197d"]
         app.launch(); task83OpenManage(app)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
@@ -14795,7 +14795,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderOptionsReadNeedsFreshArrow() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "9fd32e61-fd7e-41ff-baf1-a0d22269879a",
                                "--native-someday-order-options-failure"]
         app.launch(); task83OpenManage(app)
@@ -14812,7 +14812,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedayManageOrderDefiniteRefusalNeedsFreshArrow() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "6f4fd215-6ce4-4353-99a2-0f882bafd440",
                                "--native-someday-order-refusal"]
         app.launch(); task83OpenManage(app)
@@ -14832,7 +14832,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task83LegacyDisclosure(open: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-rn-rehearsal"]
         for _ in 0..<2 {
             app.launch(); task83OpenManage(app, ensureOpen: false)
@@ -14845,7 +14845,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testWaitingPersonSearchEditCompleteAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -14914,7 +14914,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectRowsApp(_ name: String) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print(name + " isolated library: " + library)
@@ -15021,7 +15021,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaCreateDuplicateCancelColorAndProjectRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Area creation isolated library: " + library)
@@ -15090,7 +15090,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaColorNonePresetProjectPropagationAndRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Area color isolated library: " + library)
@@ -15167,7 +15167,7 @@ final class FoundationUITests: XCTestCase {
 
     func testArchiveRetentionReviewCancelSaveNeverAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -15220,7 +15220,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectFlowThreeChoicesAndColdRelaunch() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -15268,7 +15268,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectSectionFlowAndColdRelaunch() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
         let sectionTitle = "Section flow UI " + UUID().uuidString.lowercased()
         let rowPrefix = "project-section-row-"
@@ -15420,7 +15420,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectFlowControls(seed: String) throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let targetID = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -15534,7 +15534,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesPreview(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         func projects() {
@@ -15637,7 +15637,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testMarkdownCodeCopyLargestText() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "39a7bb97-a880-4480-861b-3b58b8527a3b"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -15715,7 +15715,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectDateRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "7f249d6d-f39a-435b-984a-9b7f2ff28a45"]
         app.launch()
         if expectFailure {
@@ -15777,7 +15777,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionFailure(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b489f62a-41b6-44af-8582-b5af0045fc96"]
         app.launch()
         if !expectFailure {
@@ -15843,7 +15843,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionCreation(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -15943,7 +15943,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionOrder(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
@@ -16019,7 +16019,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionOrderRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e0b4ab84-f022-4568-9fa8-274c04b72ffb"]
         app.launch()
         if expectFailure {
@@ -16076,7 +16076,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionDelete(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
@@ -16155,7 +16155,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionDeleteRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8281bd09-1e45-48ee-9fca-8cf8b0dc53a2"]
         app.launch()
         if expectFailure {
@@ -16213,7 +16213,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionRename(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
@@ -16296,7 +16296,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectSectionRenameRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5433200b-f0f1-467f-977c-c5333c1de27b"]
         app.launch()
         if expectFailure {
@@ -16368,7 +16368,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectTagsFlow(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -16481,7 +16481,7 @@ final class FoundationUITests: XCTestCase {
     func testProjectTagsColdRecovery() { projectTagsRecovery(expectFailure: false) }
 
     private func projectTagsRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "003e2d6e-741f-4f42-ab3b-8cc0b19bc823"]
         app.launch()
         if expectFailure {
@@ -16537,7 +16537,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectAddAreaFlow(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -16665,7 +16665,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectAddAreaRecovery(createPhase: Bool, expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = createPhase ? "1c42be0d-eb75-4e5e-b6c9-6f773e9208a8" : "05f235e0-3a86-4105-aa49-f0e48280210f"
         let title = createPhase ? "Recover Created Area" : "Recover Assigned Area"
         app.launchArguments = ["--native-ui-test-library", library]
@@ -16736,7 +16736,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectAreaSelection(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -16833,7 +16833,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectAreaRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b41b1a6b-cb7b-4720-9e03-032b458e96fb"]
         app.launch()
         if expectFailure {
@@ -16885,7 +16885,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectReviewDates(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
@@ -16972,7 +16972,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectReviewDateRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8d1aaf12-81b3-43e0-9b4b-fbdd1ea87b26"]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
@@ -17029,7 +17029,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectDatesAndNotes(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let notes = app.textViews["project-notes-input"]
@@ -17130,7 +17130,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectStatusAndNotes(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -17232,7 +17232,7 @@ final class FoundationUITests: XCTestCase {
         input.tap()
         if let value = input.value as? String, !value.isEmpty, value != input.placeholderValue {
             input.press(forDuration: 1)
-            let app = XCUIApplication()
+            let app = uiApp()
             let selectAll = app.descendants(matching: .any)["Select All"].firstMatch
             for _ in 0..<3 {
                 if selectAll.waitForExistence(timeout: 1), selectAll.isHittable { break }
@@ -17254,7 +17254,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesAutosave(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
@@ -17339,7 +17339,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectNotesDraftDirection() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "2911871e-082c-4c77-b36b-ef9405c77bd1"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -17379,7 +17379,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesWriteRecovery(expectPendingFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ffde5ad8-9d51-49d5-8a59-a09725929926"]
         app.launch()
         if expectPendingFailure {
@@ -17426,7 +17426,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectClosedSectionExpansion() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "520b1d3f-f28d-4a2b-90f9-796cc1669c7c"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -17443,7 +17443,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectDetailsMetadataReadOnlyAndRelaunch() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "520b1d3f-f28d-4a2b-90f9-796cc1669c7c"
         app.launchArguments = ["--native-ui-test-library", library]
         print("Project metadata isolated library: " + library)
@@ -17510,7 +17510,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testDeferredProjectRenameOpensOnFirstTap() throws {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = "83bae1d1-a6d7-450f-ae93-3f3bd398338d"
         app.launchArguments = ["--native-ui-test-library", library]
         print("Deferred Project rename isolated library: " + library)
@@ -17538,7 +17538,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectRenameCancelTrimDuplicateDraftAndRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Project rename isolated library: " + library)
@@ -17619,7 +17619,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectFocusLimitDraftAndRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Project Focus isolated library: " + library)
@@ -17751,7 +17751,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectManageAreas(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
@@ -17829,7 +17829,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectManageAreaControls(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let home = "af884128-31d5-41eb-978c-2fd1a44b62e8"
@@ -17966,7 +17966,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectTaskFilterFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
         func filters() { tap("project-task-view-options-button"); tap("project-view-filters-option") }
@@ -18023,7 +18023,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskFilterReadFailureRetriesOneTokenEdit() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "afd15f4c-55f2-4b80-b757-4205054628b1", "--native-project-filter-read-failure"]
         app.launch(); openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
@@ -18043,7 +18043,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskFilterCorrectedLocationRecoversFailedRead() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5e87538e-e1e5-4f7c-9a5c-bb75de6e6f9e"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5e87538e-e1e5-4f7c-9a5c-bb75de6e6f9e"]
         app.launch(); openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
         tap("project-task-view-options-button"); tap("project-view-filters-option"); tap("project-filter-more")
@@ -18063,7 +18063,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskFiltersFlushNotesAndRetainCompleted() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8c6011c9-d626-40ad-81c1-065f8fb15f09"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8c6011c9-d626-40ad-81c1-065f8fb15f09"]
         app.launch(); openProjectTaskSortTest(app)
         projectManagerTap(app, "project-details-toggle"); projectManagerTap(app, "project-notes-toggle")
         let notes = app.textViews["project-notes-input"]
@@ -18092,7 +18092,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardPickerReadFailureRetainsPendingSelection() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e03b0d55-4423-4023-ab9e-a044d79934ee", "--native-board-picker-read-failure"]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e03b0d55-4423-4023-ab9e-a044d79934ee", "--native-board-picker-read-failure"]; app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
         boardTap(app, "board-filter-open"); boardTap(app, "board-picker-tokens")
         let input = app.textFields["board-picker-search"]; boardEnabled(input); input.tap(); input.typeText("task78-102\n")
@@ -18111,7 +18111,7 @@ final class FoundationUITests: XCTestCase {
     func testBoardPickerSearchLargestText() { boardPickerSearch(library: "ed788ee8-1487-4130-ad4e-827d3cae93ca") }
 
     private func boardPickerSearch(paging: Bool = false, library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
         boardTap(app, "board-filter-open"); boardTap(app, "board-picker-tokens")
         let query = app.textFields["board-picker-search"]
@@ -18223,7 +18223,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func deferredProjectActivation(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         for view in ["waiting", "someday"] {
             deferredProjectOpen(app, view)
             let row = deferredProjectRow(app, view, "a")
@@ -18251,7 +18251,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testDeferredProjectActivationSaveFailure() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
         deferredProjectOpen(app, "waiting"); deferredProjectSwipe(deferredProjectRow(app, "waiting", "a"))
         let failure = app.staticTexts["persistence-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 15)); boardEnabled(app.buttons["persistence-retry"])
@@ -18265,7 +18265,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testDeferredProjectActivationColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
         deferredProjectOpen(app, "waiting"); _ = deferredProjectRow(app, "waiting", "b")
         XCTAssertFalse(app.buttons["waiting-project-task77-waiting-a"].exists)
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
@@ -18326,7 +18326,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func historyViewRestoration(library: String, largest: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); historyViewOpen(app)
         for tab in ["done", "archived"] {
             historyViewTab(app, tab)
@@ -18364,7 +18364,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testHistoryViewReadFailureAndColdRestart() {
-        let app = XCUIApplication(); let args = ["--native-ui-test-library", "13bf5201-5cc8-44dc-8cc1-9c90377cd876"]
+        let app = uiApp(); let args = ["--native-ui-test-library", "13bf5201-5cc8-44dc-8cc1-9c90377cd876"]
         for tab in ["done", "archived"] {
             app.launchArguments = args; app.launch(); historyViewOpen(app, tab: tab)
             historyViewChoice(app, tab, "group", "area"); historyViewFold(app, tab, "task76-area-a", open: true, toggle: true)
@@ -18389,7 +18389,7 @@ final class FoundationUITests: XCTestCase {
     func testHistoryLegacyDisabledSortRetained() { historyLegacyView(mode: "disabled") }
 
     private func historyLegacyView(mode: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         app.launch(); historyViewOpen(app)
         for tab in ["done", "archived"] {
             historyViewTab(app, tab)
@@ -18426,7 +18426,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func referenceViewRestoration(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         func restart() { app.terminate(); app.launch(); openReferenceSortTest(app) }
         app.launch(); openReferenceSortTest(app)
         referenceFold(app, "task75-area-a", open: true, toggle: true)
@@ -18451,7 +18451,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceViewReadFailureAndColdRestart() {
-        let app = XCUIApplication(); let args = ["--native-ui-test-library", "6ecf362c-da6c-4d5a-89ea-183d8d8a2075"]
+        let app = uiApp(); let args = ["--native-ui-test-library", "6ecf362c-da6c-4d5a-89ea-183d8d8a2075"]
         app.launchArguments = args; app.launch(); openReferenceSortTest(app)
         referenceFold(app, "task75-area-a", open: true, toggle: true); app.terminate()
         app.launchArguments = args + ["--native-reference-view-read-failure"]; app.launch(); openReferenceSortTest(app)
@@ -18473,7 +18473,7 @@ final class FoundationUITests: XCTestCase {
     func testReferenceLegacyMalformedViewFallback() { referenceLegacyView(group: "area", open: true) }
 
     private func referenceLegacyView(group: String, open: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-rn-rehearsal"]
+        let app = uiApp(); app.launchArguments = ["--native-rn-rehearsal"]
         let id = group == "tag" ? "tag:Task75 B" : "task75-area-a"
         app.launch(); openReferenceSortTest(app); referenceFold(app, id, open: open)
         referenceFold(app, id, open: open, toggle: true)
@@ -18513,7 +18513,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func referenceSortFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library, "--native-reference-sort-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library, "--native-reference-sort-read-failure"]
         app.launch(); openReferenceSortTest(app)
         boardTap(app, "reference-overflow-button"); boardTap(app, "reference-sort-action")
         XCTAssertTrue(app.staticTexts["reference-sort-error"].waitForExistence(timeout: 10))
@@ -18544,7 +18544,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceSortFailureKeepsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
         app.launch(); openReferenceSortTest(app); openReferenceSortChoices(app)
         referenceSortTap(app, "reference-sort-title")
         XCTAssertTrue(app.staticTexts["reference-sort-error"].waitForExistence(timeout: 15))
@@ -18559,7 +18559,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceSortColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
         app.launch(); openReferenceSortTest(app, recovered: true); openReferenceSortChoices(app)
         XCTAssertTrue(app.buttons["reference-sort-title"].isSelected)
         referenceSortTap(app, "reference-menu-close"); app.terminate()
@@ -18598,7 +18598,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func focusSavedFilterFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openFocusSavedFilterTest(app)
         beginFocusFilterSave(app, name: "Native saved filter")
         let name = app.textFields["focus-saved-name"]
@@ -18636,7 +18636,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusSavedFilterFailureKeepsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
         app.launch(); openFocusSavedFilterTest(app); beginFocusFilterSave(app, name: "Native recovered filter")
         boardTap(app, "focus-saved-confirm")
         XCTAssertTrue(app.staticTexts["focus-saved-error"].waitForExistence(timeout: 15))
@@ -18653,7 +18653,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusSavedFilterColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
         app.launch(); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "focus-saved-", "Native recovered filter")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 15)); XCTAssertTrue(saved.isSelected)
@@ -18685,7 +18685,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func focusOrderFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openFocusOrderTest(app)
         let a = "acc031d9-9cac-4296-8420-840bcd17a562"
         let b = "dd5c836f-26ad-47a6-8d1e-d22f178db1c4"
@@ -18709,7 +18709,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusOrderFailureKeepsExactRequest() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
         app.launch(); openFocusOrderTest(app)
         dragFocusOrder(app, "acc031d9-9cac-4296-8420-840bcd17a562", below: "e6b85a73-6e89-4a98-826d-f8d109805591")
         XCTAssertTrue(app.staticTexts["focus-reorder-error"].waitForExistence(timeout: 15))
@@ -18725,7 +18725,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusOrderColdRecovery() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
         app.launch(); openFocusOrderTest(app)
         XCTAssertTrue(focusOrderRow(app, "acc031d9-9cac-4296-8420-840bcd17a562").label.contains("Position 3 of 3"))
         XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
@@ -18733,7 +18733,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testPullToSyncKeepsFocusScreen() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
@@ -18762,7 +18762,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func focusGroupingFlow(library: String, largest: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
@@ -18819,7 +18819,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusGroupingFailureKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5f53038f-21b9-4b7a-98e5-ff571b1fad91"]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardTap(app, "focus-view-options")
@@ -18842,7 +18842,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusGroupingColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5f53038f-21b9-4b7a-98e5-ff571b1fad91"]
         app.launch(); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
         boardTap(app, "focus-view-options")
@@ -18855,7 +18855,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusCompactLabelsLargestText() { compactFocusLabels(library: "9248813b-29bc-4015-b2d1-8468b3cd8276", largest: true) }
 
     private func compactFocusLabels(library: String, largest: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
@@ -18904,7 +18904,7 @@ final class FoundationUITests: XCTestCase {
     func testTaskFocusStarLargestText() { taskFocusStarFlow(library: "9c637945-abf8-407b-8153-b10f63d805d9") }
 
     private func taskFocusStarFlow(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openTaskFocusTest(app)
         let aID = "acc031d9-9cac-4296-8420-840bcd17a562"
@@ -18947,7 +18947,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskEditorFocusStarSavesAndRefusesPastTheLimit() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "163d398f-1da1-4310-aa97-17ef3f25ce5e"]
         app.launch(); openTaskFocusTest(app)
         let aID = "acc031d9-9cac-4296-8420-840bcd17a562"
@@ -18992,7 +18992,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testDailyReviewTaskFocusStar() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e331ca00-fa05-40cc-8ef0-be82a1bd4d41"]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
@@ -19028,7 +19028,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskFocusStarFailureKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "53675bda-dd8f-4c63-88e0-0e44de40eb52"]
         app.launch(); openTaskFocusTest(app)
         let star = app.buttons["task-focus-acc031d9-9cac-4296-8420-840bcd17a562"]
@@ -19047,7 +19047,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskFocusStarColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "53675bda-dd8f-4c63-88e0-0e44de40eb52"]
         app.launch()
         let star = app.buttons["task-focus-acc031d9-9cac-4296-8420-840bcd17a562"].firstMatch
@@ -19065,7 +19065,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectTaskOrderFlow(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); openProjectTaskSortTest(app)
         projectFilterTap(app, "project-task-view-options-button")
@@ -19120,7 +19120,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectSelectionReorderOpensTaskOrderAndClearsSelection() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ead8d6f2-f4c3-4cef-abdc-56e6ec2fb5a5"]
         app.launch(); defer { app.terminate() }
         openProjectTaskSortTest(app)
@@ -19141,7 +19141,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectDetailsExpansionWithTaskOrder() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ead8d6f2-f4c3-4cef-abdc-56e6ec2fb5a5"]
         app.launch(); openProjectTaskSortTest(app)
         for _ in 0..<2 {
@@ -19157,7 +19157,7 @@ final class FoundationUITests: XCTestCase {
     func testProjectTaskOrderColdRecovery() { projectTaskOrderRecovery(failed: false) }
 
     private func projectTaskOrderRecovery(failed: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8e2a95e9-6e94-4050-b346-e9e61b8a37b0"]
         app.launch(); openProjectTaskSortTest(app, recovered: !failed)
         projectSortTap(app, "project-task-view-options-button")
@@ -19218,7 +19218,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectTaskSortFlow(library: String) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         openProjectTaskSortTest(app)
         func tap(_ id: String) { projectSortTap(app, id) }
         func sort(_ selected: String, choose: String? = nil) {
@@ -19284,7 +19284,7 @@ final class FoundationUITests: XCTestCase {
     func testProjectTaskSortFailureRetainsChoice() { projectTaskSortRecovery(failed: true) }
     func testProjectTaskSortColdRecovery() { projectTaskSortRecovery(failed: false) }
     private func projectTaskSortRecovery(failed: Bool) {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "962b774b-b259-45cd-839a-66bd22371154"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "962b774b-b259-45cd-839a-66bd22371154"]
         app.launch(); openProjectTaskSortTest(app, recovered: !failed)
         projectSortTap(app, "project-task-view-options-button"); projectSortTap(app, "project-view-sort-option")
         if failed {
@@ -19304,7 +19304,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskSortHiddenLegacyEstimateClearsDefault() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "3a9f2190-c9e8-4fd4-9390-2ba2a7a41fce"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3a9f2190-c9e8-4fd4-9390-2ba2a7a41fce"]
         app.launch(); openProjectTaskSortTest(app)
         projectSortTap(app, "project-task-view-options-button"); projectSortTap(app, "project-view-sort-option")
         XCTAssertFalse(app.buttons["project-sort-option-timeEstimate"].exists)
@@ -19318,7 +19318,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectCompletedViewFlushesNotesAndResetsAfterTypeChange() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "36654896-3803-4740-a74b-87899cdb5dd8"]
         app.launch()
         func open() {
@@ -19368,7 +19368,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectCompletedView(library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         func projects() {
@@ -19459,7 +19459,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectCompletedFailure(library: String, cold: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-project-view-read-failure"]
         app.launch()
         func open() {
@@ -19505,7 +19505,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testProjectTagFilterReadFailureRetainsViewAndRetriesIntendedSelection() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "17df0f4e-5eb2-42fe-8c94-5776070fc071",
                                "--native-project-tag-read-failure"]
         app.launch()
@@ -19537,7 +19537,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectTagFilters(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let destination = "53b2bd73-6240-4998-b0fc-4f3af333dc01"
@@ -19653,7 +19653,7 @@ final class FoundationUITests: XCTestCase {
 
     private func projectManagerCreatedAreaCorrection(blocked: Bool) {
         let library = blocked ? "6960ec5e-6fd7-4585-a0bf-545cf572e71f" : "18fd02e5-6f4c-45dd-8730-e464416028ca"
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library,
             blocked ? "--native-project-area-blocked-write" : "--native-project-area-read-failure"]
         app.launch()
@@ -19701,7 +19701,7 @@ final class FoundationUITests: XCTestCase {
         let libraries = ["rename": "1ea636a9-a4db-4fbe-bc53-792602d89d25",
                          "create": "ae81cf6a-fb14-48b7-8966-77a7ebbfff6e",
                          "assignment": "e88e8d77-780c-4151-a148-ec4c68e82305"]
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", libraries[phase]!]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let rawName = phase == "rename" ? "  HOME  " : "  Recover Managed Area  "
@@ -19754,7 +19754,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func areaRenameFlow(seed: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
@@ -19828,7 +19828,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func areaRenameRecovery(expectFailure: Bool) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0c4675cf-9a62-4a03-bd1e-c5ce2d64e6dd"]
         app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
@@ -19879,7 +19879,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaDeleteProtectsProjectsRetainsTaskAndDraftAcrossRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Area deletion isolated library: " + library)
@@ -19981,7 +19981,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaOrderingColorFreshnessDraftAndRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Area ordering isolated library: " + library)
@@ -20083,7 +20083,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectsQuickAddDonePlusDuplicateAndRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Projects quick-add isolated library: " + library)
@@ -20157,7 +20157,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectsMenuTaskEditSearchAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -20225,7 +20225,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSearchEditCompleteFilterAndReturnToFocus() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -20285,7 +20285,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDatesRelativeFocusedSavePreviewDiscardAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -20418,7 +20418,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskReminderPolicyAndAdvanceRemindersSaveOnOneTask() throws {
         let library = try task371Library("TASK", prefix: "MINDWTR_REMINDER_UI_")
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library)
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -20512,7 +20512,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskRecurrenceFocusedSaveWeeklyCustomUntilDiscardAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "52c00e42-3c56-4a2b-a843-234072fef280"]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
@@ -20710,7 +20710,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskTokensFocusedSaveSuggestionsPreviewDiscardAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -20820,7 +20820,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDestinationSelectDiscardClearAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -20913,7 +20913,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskTimeSpentEditor(library: String, hiddenLibrary: String? = nil) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         func launch(_ library: String) { app.launchArguments = ["--native-ui-test-library", library]; app.launch() }
         func open() {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
@@ -20986,7 +20986,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskTransientModalCancelPreservesFocusedTokenRawInput() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "40213e3e-7c7e-4b82-998e-e08bd6fb61be"]
         app.launch()
         func open() {
@@ -21041,7 +21041,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskBackdatedCompletionEditor(library: String, hiddenLibrary: String? = nil, checkDone: Bool = true) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         func launch(_ fixture: String) {
             app.launchArguments = ["--native-ui-test-library", fixture]
             app.launch()
@@ -21221,7 +21221,7 @@ final class FoundationUITests: XCTestCase {
 
     private func referenceActionMenu(library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         func open() {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task137 reference task")
@@ -21260,7 +21260,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskStatusEditor(library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         func open(_ suffix: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task113 " + suffix)
@@ -21346,7 +21346,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskAssignedToEditor(library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         func openTask(_ id: String, title: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText(title)
@@ -21438,7 +21438,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskLocationPresetEditDiscardAndRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Location editor isolated library: " + library)
@@ -21537,7 +21537,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskMetadataEditPreviewDiscardAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Durable editor isolated library: " + library)
@@ -21620,7 +21620,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskTextEditPreviewDiscardAndRestart() {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Durable editor isolated library: " + library)
@@ -21691,7 +21691,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskViewShowsSavedNoteWithoutCompletingTask() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         let capture = app.buttons["capture-open"]
@@ -21734,7 +21734,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testQuickCaptureShowsDescriptionUnderTitleWithoutMore() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         let capture = app.buttons["capture-open"]
         XCTAssertTrue(capture.waitForExistence(timeout: 30))
@@ -21769,7 +21769,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAreaScopeCycleAndPersistence() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         let capture = app.buttons["capture-open"]
@@ -21882,7 +21882,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusCaptureAndCompleteSurviveRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launch()
         let capture = app.buttons["capture-open"]
         XCTAssertTrue(capture.waitForExistence(timeout: 30))
@@ -21946,7 +21946,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCaptureNoteAndContextPreserveDraftAndSave() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         let capture = app.buttons["capture-open"]
@@ -22033,7 +22033,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCaptureAndCompleteSurviveRelaunch() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         let capture = app.buttons["capture-open"]
@@ -22113,7 +22113,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorNormal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d77218ed-c41a-4b3e-aebe-335fea914193"]
         app.launch(); task86OpenAreas(app)
         task86OpenColorEditor(app)
@@ -22136,7 +22136,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "cc40b285-b861-4b05-a8e3-499f43bcf0bf"]
         app.launch(); task86OpenAreas(app)
         task86OpenColorEditor(app)
@@ -22154,7 +22154,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreasPaging() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f004e4a2-0aea-4f2e-9bcc-700b5326b678"]
         app.launch(); task86OpenAreas(app)
         let last = app.staticTexts["manage-area-name-105"]
@@ -22169,7 +22169,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorReadFailureRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "970a99c7-6746-4d7a-ba36-e3d4844b4050",
                                "--native-unassigned-color-read-failure"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
@@ -22191,7 +22191,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorSaveFailure() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "aafd125a-deec-4d44-bf1e-183dc187c6e6"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
         boardTap(app, "manage-unassigned-color-save")
@@ -22211,7 +22211,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "aafd125a-deec-4d44-bf1e-183dc187c6e6"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app)
         XCTAssertTrue(app.buttons["manage-unassigned-color-option-1"].isSelected)
@@ -22221,7 +22221,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b8b50a5a-1457-4e2d-85f5-cb08ed82898d",
                                "--native-unassigned-color-options-failure"]
         app.launch(); task86OpenAreas(app)
@@ -22238,7 +22238,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageUnassignedAreaColorDefiniteRefusal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ea5fd3d0-4e32-4c5a-a2a6-cdfd950fb4bf",
                                "--native-unassigned-color-refusal"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
@@ -22296,7 +22296,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateNormal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "d9df4646-04ca-430c-acb0-31c051e5acec"]
         app.launch(); task87OpenAreas(app, search: true)
         task86OpenColorEditor(app); task86SelectGreen(app)
@@ -22332,7 +22332,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b7cb1f65-29b8-4018-8bd9-06702f7cc7c0"]
         app.launch(); task87OpenAreas(app)
         task87OpenEditor(app)
@@ -22355,7 +22355,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreatePaging() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "83f7b612-cce9-4946-ae58-8af8088214cb"]
         app.launch(); task87OpenAreas(app)
         let last = app.staticTexts["manage-area-name-105"]
@@ -22371,7 +22371,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateReadFailureRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "f4bdff59-40b5-49ed-87e6-75882705b5cd",
                                "--native-manage-area-read-failure"]
         app.launch(); task87OpenAreas(app)
@@ -22394,7 +22394,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateSaveFailure() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "7c52e350-6dec-4e3a-95f6-914cb48e5e83"]
         app.launch(); task87OpenAreas(app)
         task87Save(app, name: "Native Manage Retry 87")
@@ -22415,7 +22415,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "7c52e350-6dec-4e3a-95f6-914cb48e5e83"]
         app.launch(); task87OpenAreas(app)
         XCTAssertTrue(app.staticTexts["Native Manage Retry 87"].waitForExistence(timeout: 20))
@@ -22425,7 +22425,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "c6ea0dae-257a-4cd5-894d-59ace7487693",
                                "--native-manage-area-options-failure"]
         app.launch(); task87OpenAreas(app); task87OpenEditor(app)
@@ -22447,7 +22447,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageAreaCreateDefiniteRefusal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "70157719-d82e-4b74-8974-08d38bc720b1",
                                "--native-manage-area-refusal"]
         app.launch(); task87OpenAreas(app)
@@ -22529,7 +22529,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManagePersonCreateNormal() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5a8ebac1-a7b1-471b-90c2-ed8eb94c6a0f"]
         app.launch(); task92OpenPeople(app, search: true)
         task92OpenPersonEditor(app)
@@ -22565,7 +22565,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManagePersonCreateLargestText() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0ea9d301-2362-4635-971f-c641b981ede0"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         let scroll = app.scrollViews.containing(.textField, identifier: "manage-person-create-name").firstMatch
@@ -22591,7 +22591,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testManagePersonCreateRestore() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "399138de-da0a-465d-a619-aafe4fa200b5"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Task92 Restore")
@@ -22603,7 +22603,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManagePersonCreateReadFailureRetry() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ee66f858-0500-47e3-bc85-2ae6376f103f",
                                "--native-manage-person-create-read-failure"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
@@ -22627,7 +22627,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManagePersonCreateOptionsReadRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "fa10b77a-7934-43b7-955a-0c9f6d8734f2",
                                "--native-manage-person-create-options-read-failure"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
@@ -22649,7 +22649,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testManagePersonCreateSaveFailure() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "fd51b5a3-23f3-4d7b-8805-ecb79d8f183b"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Retry Person 92")
@@ -22672,7 +22672,7 @@ final class FoundationUITests: XCTestCase {
 
 
     func testManagePersonCreateColdRecovery() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "fd51b5a3-23f3-4d7b-8805-ecb79d8f183b"]
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
@@ -22686,7 +22686,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testManagePersonCreateDefiniteRefusal() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "b442bc25-703f-4437-bd36-7f724fb6fe3b",
                                "--native-manage-person-create-refusal"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
@@ -22747,7 +22747,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditNormal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "a9ea9848-c6fb-4a02-939b-acf5735e7084"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         let input = app.textFields["manage-person-edit-name"]
@@ -22769,7 +22769,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditLargestText() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "5d33bd4f-03e1-41fe-af36-8bdc1ba6e6d8"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         let scroll = app.scrollViews.containing(.textField, identifier: "manage-person-edit-name").firstMatch
@@ -22790,7 +22790,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditCollision() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "726b8923-47e1-49e2-826b-04a348f93c92"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         task94Fill(app, name: "z task94 destination")
@@ -22804,7 +22804,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditReadFailureRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "7887e010-e05b-450a-9cba-43aae02cd6a7", "--native-manage-person-edit-read-failure"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         task94Fill(app); task94Tap(app, "save")
@@ -22822,7 +22822,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditOptionsReadRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "8f7f570b-75cf-42be-a314-56c9640b9862", "--native-manage-person-edit-options-read-failure"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         XCTAssertTrue(app.staticTexts["manage-person-edit-error"].waitForExistence(timeout: 20))
@@ -22836,7 +22836,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditSaveFailure() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "6c5322b0-2620-4053-8887-7245d60b5515"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         task94Fill(app); task94Tap(app, "save")
@@ -22856,7 +22856,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "6c5322b0-2620-4053-8887-7245d60b5515"]
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
@@ -22869,7 +22869,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditDefiniteRefusal() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ee5b99d8-b380-4e82-96de-7173efedc100", "--native-manage-person-edit-refusal"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         task94Fill(app); task94Tap(app, "save")
@@ -22884,7 +22884,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonEditCreateRegression() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "375474f6-1f70-4964-80e1-17c231529c03"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Create Regression 94", note: "Task94 edited note", reference: "obsidian://task94/reference")
@@ -22912,7 +22912,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task102Lifecycle(_ library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "cancel,unavailable,failed,success,cancel,success", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); task97Open(app)
         for message in ["Mindwtr is still locked.", "Set up a device passcode or biometrics to use app lock.", "Authentication failed. Try again."] {
@@ -22960,7 +22960,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["general-back"])
         }
         let library = "200e5e94-1e41-4b90-a43f-190ae4d55bdc"
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "success,cancel"]
         app.launch(); openGeneral(app)
         if task102LockToggle(app).value as? String == "0" { task102LockToggle(app).tap() }
@@ -22991,7 +22991,7 @@ final class FoundationUITests: XCTestCase {
     func testAppLockLargest() { task102Lifecycle("b55fb2f2-da0d-4fd6-a528-6ad6a7da682f") }
 
     func testAppLockMalformedSavedFlagConcealsContent() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "18f1c2d3-516c-4b42-b132-ee7b021c3d5f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "18f1c2d3-516c-4b42-b132-ee7b021c3d5f"]
         app.launch(); boardEnabled(app.buttons["app-lock-read-retry"], timeout: 30)
         XCTAssertFalse(app.buttons["tab-menu"].exists); XCTAssertFalse(app.buttons["capture-open"].exists)
         XCTAssertFalse(app.buttons["app-lock-unlock"].exists)
@@ -23000,7 +23000,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockAcknowledgedReadRetryDoesNotWriteAgain() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "ceb49c5e-43e5-446b-98dd-2ee658dd39ab", "--native-app-lock-auth", "success,cancel,success", "--native-app-lock-read-failure"]
         app.launch(); task97Open(app); task102LockToggle(app).tap()
         for _ in 0..<2 {
@@ -23014,7 +23014,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockConcealsSheetAndPreservesUnsavedDraft() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "39dfc853-54b8-4e7d-a0dd-2101c548621e", "--native-app-lock-auth", "success,cancel,success"]
         app.launch(); task97Open(app); task102LockToggle(app).tap()
         XCTAssertEqual(task102LockToggle(app).value as? String, "1")
@@ -23034,7 +23034,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockFailedSaveKeepsExactRequest() {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "6c9b20e6-7de4-4b2b-aab8-e6b2f4b098b4", "--native-app-lock-auth", "success"]
         app.launch(); task97Open(app); task102LockToggle(app).tap()
         for _ in 0..<2 {
@@ -23054,7 +23054,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockColdUnknownCancellationKeepsSavedFlag() {
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "6c9b20e6-7de4-4b2b-aab8-e6b2f4b098b4"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6c9b20e6-7de4-4b2b-aab8-e6b2f4b098b4"]
         app.launch(); boardEnabled(app.buttons["app-lock-recovery-cancel"], timeout: 30)
         XCTAssertFalse(app.buttons["tab-menu"].exists); XCTAssertFalse(app.buttons["app-lock-unlock"].exists)
         boardTap(app, "app-lock-recovery-cancel"); task97Open(app)
@@ -23103,7 +23103,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task103Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         task103Time(app, "25:99", expected: "")
         XCTAssertTrue(app.staticTexts["gtd-error"].exists)
@@ -23130,7 +23130,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "65a3f9df-36ec-4994-9e6c-8a67a9551ddb", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "65a3f9df-36ec-4994-9e6c-8a67a9551ddb", "--native-gtd-workflow-read-failure"]
         app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23144,7 +23144,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "4cf68dd6-b7fe-4316-a433-71b4b31dd546", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "4cf68dd6-b7fe-4316-a433-71b4b31dd546", "--native-gtd-workflow-refusal"]
         app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "5").isSelected)
@@ -23155,7 +23155,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
         app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23167,7 +23167,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
         app.launch(); boardEnabled(app.buttons["gtd-back"], timeout: 30)
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "3").isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -23175,7 +23175,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowDirtyDraftActions() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "252e9f65-4c21-45a8-98d7-c204f0111dcb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "252e9f65-4c21-45a8-98d7-c204f0111dcb"]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23214,7 +23214,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task104Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23245,7 +23245,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "2ff04f2a-3be2-4b8e-a390-0eaea5f73de4", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2ff04f2a-3be2-4b8e-a390-0eaea5f73de4", "--native-gtd-workflow-read-failure"]
         app.launch(); task104Open(app)
         app.switches["gtd-dailyReviewFocusStep"].tap()
         for _ in 0..<2 {
@@ -23260,7 +23260,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "2885dfca-014e-424a-b820-993396c1287a", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2885dfca-014e-424a-b820-993396c1287a", "--native-gtd-workflow-refusal"]
         app.launch(); task104Open(app); app.switches["gtd-dailyReviewFocusStep"].tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-dailyReviewFocusStep"].value as? String, "1")
@@ -23270,7 +23270,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
         app.launch(); task104Open(app); app.switches["gtd-dailyReviewFocusStep"].tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23282,7 +23282,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
         app.launch(); boardEnabled(app.buttons["gtd-review-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-dailyReviewFocusStep"].value as? String, "0")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -23290,7 +23290,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewGuideCheckpoint() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "967d0967-f14b-4b27-a2ba-d0a6a8d48ccd"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "967d0967-f14b-4b27-a2ba-d0a6a8d48ccd"]
         func guide(_ kind: String) {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
@@ -23341,7 +23341,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task105Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23372,7 +23372,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "3529fb7c-5173-4f39-98e7-708d5d00f479", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3529fb7c-5173-4f39-98e7-708d5d00f479", "--native-gtd-workflow-read-failure"]
         app.launch(); task105Open(app)
         task105RevealSchedule(app).tap()
         for _ in 0..<2 {
@@ -23393,7 +23393,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "d40ccf5d-7760-4888-9d6a-cb3a0e8fe3ac", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d40ccf5d-7760-4888-9d6a-cb3a0e8fe3ac", "--native-gtd-workflow-refusal"]
         app.launch(); task105Open(app); task105RevealSchedule(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-inboxSchedule"].value as? String, "0")
@@ -23403,7 +23403,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
         app.launch(); task105Open(app); task105RevealSchedule(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23415,7 +23415,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
         app.launch(); boardEnabled(app.buttons["gtd-inbox-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-inboxSchedule"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -23423,7 +23423,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxConsumerAfterRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         func process(_ changed: Bool) {
             boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
             boardTap(app, "inbox-process-primary"); boardEnabled(app.buttons["process-inbox-close"])
@@ -23499,7 +23499,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task106Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23528,7 +23528,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a5816c8c-03f7-4782-80d5-dd375f2b4cba", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a5816c8c-03f7-4782-80d5-dd375f2b4cba", "--native-gtd-workflow-read-failure"]
         app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23541,7 +23541,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "ed0e5a60-2da9-4012-913f-dd54fc9b536c", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ed0e5a60-2da9-4012-913f-dd54fc9b536c", "--native-gtd-workflow-refusal"]
         app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["gtd-area-option-capture106-area-a"]); boardTap(app, "gtd-area-option-capture106-area-a")
@@ -23552,7 +23552,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
         app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23564,7 +23564,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
         app.launch(); boardEnabled(app.buttons["gtd-capture-back"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-default-area"].label.contains("Capture area A"))
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -23572,7 +23572,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaPaging() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "cec846cb-b1f6-48b8-a099-fc4386b1c260"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cec846cb-b1f6-48b8-a099-fc4386b1c260"]
         app.launch(); task106Open(app); task106Pick(app, "capture106-extra-102")
         XCTAssertTrue(app.buttons["gtd-default-area"].label.contains("Capture extra 102"))
         app.terminate(); app.launch(); task106Capture(app, area: "Capture extra 102"); app.terminate()
@@ -23593,7 +23593,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task109Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23624,7 +23624,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5d171291-87a6-44be-83e9-760caa8601b4", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5d171291-87a6-44be-83e9-760caa8601b4", "--native-gtd-workflow-read-failure"]
         app.launch(); task108Open(app)
         task109RevealSimple(app).tap()
         for _ in 0..<2 {
@@ -23665,7 +23665,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task146Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task144Open(app)
         for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
         task146Reset(app); task146VerifyReset(app)
@@ -23682,7 +23682,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorResetFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
         app.launch(); task144Open(app)
         for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
         let reset = app.buttons["gtd-taskEditorReset"]
@@ -23697,7 +23697,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorResetColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertFalse(app.buttons["gtd-field-done"].exists); XCTAssertFalse(app.buttons["gtd-retry"].exists)
         task146VerifyReset(app)
@@ -23722,7 +23722,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task145Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task144Open(app); task144Group(app, "basic", expanded: false)
         task145OpenField(app, "description", group: "details")
         let up = app.buttons["gtd-field-moveUp"]
@@ -23749,7 +23749,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldOrderFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
         app.launch(); task144Open(app); task145OpenField(app, "description", group: "details")
         let down = app.buttons["gtd-field-moveDown"]
         revealPagedElement(app, down, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(down); down.tap()
@@ -23764,7 +23764,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldOrderColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
         let up = app.buttons["gtd-field-moveUp"]
@@ -23802,7 +23802,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task144Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task144Open(app); task144Defaults(app)
         task144Group(app, "basic", expanded: false); task144Group(app, "details", expanded: true)
         let eye = app.buttons["gtd-taskEditorFieldVisible-description"]
@@ -23837,7 +23837,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorLayoutParityFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
         app.launch(); task144Open(app); task144Group(app, "details", expanded: true)
         let row = app.buttons["gtd-taskEditorField-description"]
         revealPagedElement(app, row, in: app.scrollViews["gtd-taskEditor-scroll"]); row.tap(); boardEnabled(app.buttons["gtd-field-done"])
@@ -23852,7 +23852,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorLayoutParityColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Scheduling")
         XCTAssertTrue(app.buttons["gtd-field-section-scheduling"].isSelected)
@@ -23904,7 +23904,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task143Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task143OpenField(app, "status")
         XCTAssertFalse(app.buttons["gtd-field-section-basic"].exists); boardTap(app, "gtd-field-done")
         for section in ["scheduling", "basic", "details"] {
@@ -23923,7 +23923,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldSectionFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
         app.launch(); task143OpenField(app)
         let option = app.buttons["gtd-field-section-scheduling"]
         revealPagedElement(app, option, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(option); option.tap()
@@ -23937,7 +23937,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldSectionColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-field-section-scheduling"].isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists)
@@ -23974,7 +23974,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task142Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task108Open(app)
         task142Visibility(app, shown: false)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Editor field hidden"; shot.lifetime = .keepAlways; add(shot)
@@ -23992,7 +23992,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldVisibilityFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
         app.launch(); task108Open(app)
         let control = app.buttons["gtd-taskEditorFieldVisible-description"]
         revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(control); control.tap()
@@ -24006,7 +24006,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldVisibilityColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         task144Group(app, "details", expanded: true)
         let control = app.buttons["gtd-taskEditorFieldVisible-description"]
@@ -24027,7 +24027,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "fd0f32f5-ca2b-4a46-be0f-8775c14eb2ac", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fd0f32f5-ca2b-4a46-be0f-8775c14eb2ac", "--native-gtd-workflow-refusal"]
         app.launch(); task108Open(app); task109RevealSimple(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
@@ -24037,7 +24037,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
         app.launch(); task108Open(app); task109RevealSimple(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -24049,7 +24049,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -24057,7 +24057,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetConsumer() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "0edd49e6-9007-4288-b36c-1d4f9f80aad1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "0edd49e6-9007-4288-b36c-1d4f9f80aad1"]
         app.launch()
         for preset in ["simple", "standard", "full"] {
             task108Open(app); task109Pick(app, preset)
@@ -24091,7 +24091,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetUnsupportedLayoutKeepsSections() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "7a5055cd-6b83-4efe-94cf-c56c604d70b4"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7a5055cd-6b83-4efe-94cf-c56c604d70b4"]
         app.launch(); task108Open(app)
         XCTAssertTrue(app.staticTexts["gtd-taskEditorPreset-error"].exists)
         XCTAssertFalse(app.buttons["gtd-taskEditorPreset-simple"].exists)
@@ -24128,7 +24128,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task108Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24160,7 +24160,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5b5e6d60-e569-402c-bfac-104c28e9b9ff", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b5e6d60-e569-402c-bfac-104c28e9b9ff", "--native-gtd-workflow-read-failure"]
         app.launch(); task108Open(app)
         task108RevealClean(app).tap()
         for _ in 0..<2 {
@@ -24181,7 +24181,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "648a6df2-4a89-424f-aae6-fda2d4486b5a", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "648a6df2-4a89-424f-aae6-fda2d4486b5a", "--native-gtd-workflow-refusal"]
         app.launch(); task108Open(app); task108RevealClean(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-scheduling"].value as? String, "0")
@@ -24191,7 +24191,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
         app.launch(); task108Open(app); task108RevealClean(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -24203,7 +24203,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-scheduling"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -24211,7 +24211,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenConsumer() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "64d00c30-a038-4b23-9234-f70bc406bfd3"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "64d00c30-a038-4b23-9234-f70bc406bfd3"]
         func inspect(_ title: String, open: Bool) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText(title)
@@ -24248,7 +24248,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task107Normal(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24279,7 +24279,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a5bf31d4-45f3-442c-a14c-95637652e973", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a5bf31d4-45f3-442c-a14c-95637652e973", "--native-gtd-workflow-read-failure"]
         app.launch(); task106Open(app)
         task107RevealClean(app).tap()
         for _ in 0..<2 {
@@ -24300,7 +24300,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseRefusalCorrection() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "368f0277-27e8-4285-8837-c212045c3977", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "368f0277-27e8-4285-8837-c212045c3977", "--native-gtd-workflow-refusal"]
         app.launch(); task106Open(app); task107RevealClean(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-quickAddAutoClean"].value as? String, "0")
@@ -24310,7 +24310,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
         app.launch(); task106Open(app); task107RevealClean(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -24322,7 +24322,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
         app.launch(); boardEnabled(app.buttons["gtd-capture-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-quickAddAutoClean"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -24330,7 +24330,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseConsumerAfterRestart() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "79191343-0fe8-42a2-b37c-4519542f088e"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "79191343-0fe8-42a2-b37c-4519542f088e"]
         func capture(due: Bool, fill: Bool) {
             task106Root(app); boardTap(app, "capture-open")
             let input = app.textViews["capture-input"]; boardEnabled(input)
@@ -24397,7 +24397,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task148MigratedDefaults(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task148Open(app, "unassigned")
         let section = app.buttons["task-editor-project-section"]
         boardEnabled(section, timeout: 30)
@@ -24448,7 +24448,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask148CustomHiddenEmptyAndPopulated() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a743ae6f-7656-4261-bc3b-cb32773bd502"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a743ae6f-7656-4261-bc3b-cb32773bd502"]
         app.launch(); task148Open(app, "unassigned")
         task148ExpectDestination(app, "Task148 sectioned")
         XCTAssertFalse(app.buttons["task-editor-project-section"].exists, "Explicit custom hide wins for empty Section")
@@ -24473,7 +24473,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task148FeatureFlags(_ library: String, enabled: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task148Open(app, "features"); task148Expand(app, "organization")
         boardEnabled(app.textFields["task-editor-tags"], timeout: 30)
         let priority = app.buttons["task-editor-priority-high"]
@@ -24559,7 +24559,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashTaskRestoreSwipeOnly() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
         app.launch(); task149OpenTrash(app); _ = task149RevealRestore(app)
         XCTAssertFalse(app.buttons["task-view-close"].exists, "A Trash row does not open the editor")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Trash Restore requires a tap"; shot.lifetime = .keepAlways; add(shot)
@@ -24568,7 +24568,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task149RestoreFlow(largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task149OpenTrash(app); task149RevealRestore(app).tap()
         let row = app.descendants(matching: .any).matching(identifier: "trash-task-task149-task").firstMatch
@@ -24582,7 +24582,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashTaskRestoreFailedSave() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
         app.launch(); task149OpenTrash(app); task149RevealRestore(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["trash-retry"]; boardEnabled(retry, timeout: 30)
@@ -24595,7 +24595,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashTaskRestoreColdRecovery() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30)); task149Restored(app)
         app.terminate(); app.launch(); task149OpenTrash(app); task149Restored(app); app.terminate()
     }
@@ -24654,7 +24654,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashProjectRestoreSwipeOnly() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
         app.launch(); task149OpenTrash(app); _ = task150RevealRestore(app)
         XCTAssertFalse(app.buttons["task-view-close"].exists, "A Trash row does not open the editor")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Trash Restore requires a tap"; shot.lifetime = .keepAlways; add(shot)
@@ -24663,7 +24663,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task150RestoreFlow(largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task149OpenTrash(app); task150RevealRestore(app).tap()
         let row = app.descendants(matching: .any).matching(identifier: "trash-project-task150-project").firstMatch
@@ -24677,7 +24677,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashProjectRestoreFailedSave() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
         app.launch(); task149OpenTrash(app); task150RevealRestore(app).tap()
         for _ in 0..<2 {
             let retry = app.buttons["trash-retry"]; boardEnabled(retry, timeout: 30)
@@ -24690,7 +24690,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashProjectRestoreColdRecovery() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30)); task150Restored(app)
         app.terminate(); app.launch(); task149OpenTrash(app); task150Restored(app); app.terminate()
     }
@@ -24724,7 +24724,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteCancelLeavesProjectOpen() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "6988d8e8-a268-4fd9-901a-3c9675c2460d"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6988d8e8-a268-4fd9-901a-3c9675c2460d"]
         app.launch(); task151OpenProject(app)
         let alert = task151DeleteConfirmation(app)
         alert.buttons["Cancel"].tap()
@@ -24735,7 +24735,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteDetachesTasks() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e4d3c86b-e18b-4312-b4c5-76340db3c2ef"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e4d3c86b-e18b-4312-b4c5-76340db3c2ef"]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["project-open-task151-project"].exists)
@@ -24746,7 +24746,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task151UndoFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         boardEnabled(app.buttons["project-delete-undo"], timeout: 20)
         app.buttons["project-delete-undo"].tap()
@@ -24767,7 +24767,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         for _ in 0..<2 {
             let retry = app.buttons["project-delete-retry"]; boardEnabled(retry, timeout: 30)
@@ -24780,7 +24780,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
         app.launch(); XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["project-open-task151-project"].exists)
         app.terminate()
@@ -24788,7 +24788,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteUndoFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         boardEnabled(app.buttons["project-delete-undo"], timeout: 20)
         app.buttons["project-delete-undo"].tap()
@@ -24801,7 +24801,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteUndoColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
         app.launch(); XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["project-open-task151-project"].waitForExistence(timeout: 30))
         app.terminate()
@@ -24838,7 +24838,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task152NormalFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task152OpenSource(app); task152TapDuplicate(app)
         XCTAssertTrue(app.staticTexts["project-duplicate-notice"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["project-duplicate-notice"].label, "Project duplicated")
@@ -24860,7 +24860,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask152ProjectDuplicateFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
         app.launch(); task152OpenSource(app); task152TapDuplicate(app)
         for _ in 0..<2 {
             let retry = app.buttons.matching(identifier: "project-duplicate-retry").firstMatch
@@ -24875,7 +24875,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask152ProjectDuplicateColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
         app.launch()
         XCTAssertTrue(app.staticTexts["project-duplicate-notice"].waitForExistence(timeout: 30))
         task152AssertCopy(app)
@@ -24942,7 +24942,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task153NormalFlow(_ library: String, action: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task153OpenProject(app, archived: action == "reactivate")
         task153TapLifecycle(app, action: action)
         if action == "reactivate" {
@@ -24965,7 +24965,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task153FailedSave(_ library: String, action: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task153OpenProject(app, archived: action == "reactivate")
         task153TapLifecycle(app, action: action)
         for _ in 0..<2 {
@@ -24981,7 +24981,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task153ColdRecovery(_ library: String, archived: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task153 project")
@@ -25003,7 +25003,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task154FocusPriorityRegroup(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         let scroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
         let next = app.buttons["focus-section-next"]
@@ -25171,7 +25171,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask155ProjectCancelDismiss() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "01abc447-cf5c-449f-b623-727109044180"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "01abc447-cf5c-449f-b623-727109044180"]
         app.launch(); task155OpenProject(app, archived: false)
         let alert = task155CancelConfirmation(app)
         alert.buttons["Cancel"].tap()
@@ -25185,7 +25185,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task155CancelFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
         task155AssertCancelled(app, screenshot: "Cancelled Project detail")
         app.terminate()
@@ -25193,7 +25193,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task155ReactivateFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task155OpenProject(app, archived: true)
         task155AssertCancelled(app, screenshot: "Cancelled Project before Reactivate")
         let reactivate = app.buttons.matching(identifier: "project-reactivate-button").firstMatch
@@ -25216,7 +25216,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask155ProjectFailedCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
         app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
         for _ in 0..<2 {
             let retry = app.buttons.matching(identifier: "project-lifecycle-retry").firstMatch
@@ -25231,7 +25231,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask155ProjectColdCancelRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
         app.launch()
         XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task155 project")
@@ -25247,7 +25247,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task157InboxCompletionIdentity(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
         let scroll = app.scrollViews.firstMatch
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
@@ -25305,7 +25305,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task158ReviewOverviewIdentity(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -25396,7 +25396,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task161ReviewControlsScroll(_ library: String, largestText: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         task159OpenReview(app)
@@ -25450,7 +25450,7 @@ final class FoundationUITests: XCTestCase {
 
     func testReviewScopeChipMenuChoosesScopeAndOpensDoneTasks() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(UUID().uuidString.lowercased())
         app.launch(); defer { app.terminate() }
         task159OpenReview(app)
@@ -25497,7 +25497,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task162ContextsRowIdentity(_ library: String) throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
         revealPagedElement(app, app.buttons["menu-contexts"], in: app.scrollViews.firstMatch)
@@ -25590,7 +25590,7 @@ final class FoundationUITests: XCTestCase {
     func testTask162ContextsRowIdentityLargest() throws { try task162ContextsRowIdentity("8657b665-8b99-400e-8953-5ed128cba548") }
     private func task164SavedSearchRowIdentity(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
 
         func openSearch() {
@@ -25689,7 +25689,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task166DeferredRowIdentity(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
 
         func open(_ surface: String) {
@@ -25816,7 +25816,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task167MonthlyCustomSelection(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         let title = "Task167 Monthly"
 
@@ -25958,7 +25958,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task169CompletionUndo(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
 
         func search(_ title: String) {
@@ -26011,7 +26011,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task170CompletionSurfaces(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         func undo() {
             boardEnabled(app.buttons["task-completion-undo"], timeout: 5)
@@ -26118,7 +26118,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task172RestoreFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app)
         for suffix in ["completed", "cancelled", "parent"] {
             task172RevealRestore(app, suffix).tap()
@@ -26138,7 +26138,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask172ArchiveRestoreSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "2399e81e-0f3d-419d-b12a-7d484489c23c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2399e81e-0f3d-419d-b12a-7d484489c23c"]
         app.launch(); task172OpenArchive(app); _ = task172RevealRestore(app, "completed")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task172 Archive Restore requires explicit tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
@@ -26146,7 +26146,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask172ArchiveRestoreFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
         app.launch(); task172OpenArchive(app); task172RevealRestore(app, "completed").tap()
         for _ in 0..<2 {
             let retry = app.buttons["archive-retry"]; boardEnabled(retry, timeout: 30)
@@ -26159,7 +26159,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask172ArchiveRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
         app.launch(); boardEnabled(app.buttons["history-tab-archived"], timeout: 30)
         XCTAssertTrue(app.buttons["history-tab-archived"].isSelected)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task172-completed")).firstMatch.exists)
@@ -26209,7 +26209,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task173RestoreFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task173OpenArchive(app)
         for suffix in ["completed", "cancelled"] {
             task173RevealRestore(app, suffix).tap()
@@ -26230,7 +26230,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask173ArchiveProjectRestoreSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "753610e0-99c2-4517-a275-aa00ac1c4cde"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "753610e0-99c2-4517-a275-aa00ac1c4cde"]
         app.launch(); task173OpenArchive(app); _ = task173RevealRestore(app, "completed")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task173 Project Restore requires explicit tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
@@ -26238,7 +26238,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask173ArchiveProjectRestoreFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
         app.launch(); task173OpenArchive(app); task173RevealRestore(app, "completed").tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["archive-retry"], timeout: 30)
@@ -26251,7 +26251,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask173ArchiveProjectRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
         app.launch(); task173CheckProjects(app, suffixes: ["completed"])
         app.terminate(); app.launch(); task173CheckProjects(app, suffixes: ["completed"]); app.terminate()
     }
@@ -26300,7 +26300,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task174TrashFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         let ids = ["task174-completed-archived", "task174-cancelled-next", "task174-other"]
         app.launch(); task172OpenArchive(app)
         for id in ids {
@@ -26319,7 +26319,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask174ArchiveTaskTrashSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "50d480b9-2fc7-48ba-9b45-9ed9ac92c22c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "50d480b9-2fc7-48ba-9b45-9ed9ac92c22c"]
         app.launch(); task172OpenArchive(app)
         let action = task174RevealDelete(app, "task174-completed-archived")
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -26331,7 +26331,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask174ArchiveTaskTrashFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
         app.launch(); task172OpenArchive(app); task174ConfirmDelete(app, "task174-completed-archived")
         let list = app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch
         for _ in 0..<2 {
@@ -26346,7 +26346,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask174ArchiveTaskTrashColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
         app.launch(); task174CheckTrash(app, ids: ["task174-completed-archived"])
         app.terminate(); app.launch(); task174OpenTrash(app); task174CheckTrash(app, ids: ["task174-completed-archived"]); app.terminate()
     }
@@ -26393,7 +26393,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task175TrashFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         let ids = ["task175-completed", "task175-cancelled"]
         app.launch(); task173OpenArchive(app)
         for id in ids {
@@ -26412,7 +26412,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask175ArchiveProjectTrashSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "b8be8300-310f-425d-8b03-0acbc43c47b4"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b8be8300-310f-425d-8b03-0acbc43c47b4"]
         app.launch(); task173OpenArchive(app)
         let action = task175RevealDelete(app, "task175-completed")
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -26424,7 +26424,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask175ArchiveProjectTrashFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
         app.launch(); task173OpenArchive(app); task175ConfirmDelete(app, "task175-completed")
         let list = app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch
         for _ in 0..<2 {
@@ -26439,7 +26439,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask175ArchiveProjectTrashColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
         app.launch(); task175OpenTrash(app); task175CheckTrash(app, ids: ["task175-completed"])
         app.terminate(); app.launch(); task175OpenTrash(app); task175CheckTrash(app, ids: ["task175-completed"]); app.terminate()
     }
@@ -26484,7 +26484,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task176Flow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app)
         task176Delete(app, "task176-plain", undo: true)
         task176Delete(app, "task176-parented", undo: false)
@@ -26503,7 +26503,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask176DoneDeleteSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "8ebe03c1-71e6-4174-9ee6-8855d33b0194"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8ebe03c1-71e6-4174-9ee6-8855d33b0194"]
         app.launch(); task176OpenDone(app); _ = task176RevealDelete(app, "task176-plain")
         XCTAssertFalse(app.alerts.firstMatch.exists); XCTAssertFalse(app.buttons["task-delete-undo"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task176 explicit Delete action"; shot.lifetime = .keepAlways; add(shot)
@@ -26512,7 +26512,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task176Fail(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task176RevealDelete(app, "task176-plain").tap()
         if undo { let button = app.buttons["task-delete-undo"]; boardEnabled(button, timeout: 5); button.tap() }
         for _ in 0..<2 {
@@ -26527,7 +26527,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task176Recovered(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "task-title-task176-plain").firstMatch.exists, undo)
@@ -26556,7 +26556,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task177StatusFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app)
         for status in ["inbox", "next", "waiting", "someday", "reference"] {
             task177OpenStatus(app, status); app.buttons["done-status-" + status].firstMatch.tap()
@@ -26579,7 +26579,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask177DoneStatusNoopAndCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "34036132-5350-4c43-8126-a6cdb1be92d1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34036132-5350-4c43-8126-a6cdb1be92d1"]
         app.launch(); task176OpenDone(app); task177OpenStatus(app, "noop")
         app.buttons["done-status-done"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.waitForExistence(timeout: 30))
@@ -26593,7 +26593,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask177DoneStatusFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
         app.launch(); task176OpenDone(app); task177OpenStatus(app, "inbox"); app.buttons["done-status-inbox"].firstMatch.tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -26605,7 +26605,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask177DoneStatusColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task177-inbox").firstMatch.exists)
@@ -26663,7 +26663,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task178DateFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app)
         task178OpenDate(app, "same"); task178DateButton(app, "save")
         for suffix in ["change", "recurring"] {
@@ -26686,7 +26686,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask178DoneCompletedAtCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a260260d-637c-4765-bbab-fd827ba2c462"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a260260d-637c-4765-bbab-fd827ba2c462"]
         app.launch(); task176OpenDone(app)
         task178OpenDate(app, "cancel"); task178ChangeMinute(app); task178DateButton(app, "cancel")
         task178OpenDate(app, "cancel")
@@ -26697,7 +26697,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask178DoneCompletedAtFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
         app.launch(); task176OpenDone(app); task178OpenDate(app, "same"); task178DateButton(app, "save")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -26709,7 +26709,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask178DoneCompletedAtColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertTrue(app.buttons["task-completed-at-task178-same"].exists)
@@ -26767,7 +26767,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task179DateFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app)
         task179OpenDate(app, "same"); task179DateButton(app, "save")
         for suffix in ["change", "recurring"] {
@@ -26789,7 +26789,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask179ArchiveCompletedAtCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e0aa3e1a-5911-47d1-a533-28d0322aee87"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e0aa3e1a-5911-47d1-a533-28d0322aee87"]
         app.launch(); task172OpenArchive(app)
         task179OpenDate(app, "cancel"); task179ChangeMinute(app); task179DateButton(app, "cancel")
         task179OpenDate(app, "cancel")
@@ -26800,7 +26800,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask179ArchiveCompletedAtFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "0185b43d-069a-44c5-a986-ef03e93bf34c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "0185b43d-069a-44c5-a986-ef03e93bf34c"]
         app.launch(); task172OpenArchive(app); task179OpenDate(app, "same"); task179DateButton(app, "save")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -26812,7 +26812,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask179ArchiveCompletedAtColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "85f4681c-9e89-4985-aa67-3d7e84ccfd4f"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "85f4681c-9e89-4985-aa67-3d7e84ccfd4f"]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -26842,7 +26842,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task180BulkRestoreFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task180 Archive selection"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertGreaterThanOrEqual(app.buttons["archive-bulk-select-all"].frame.height, 44 - 0.001)
@@ -26861,7 +26861,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask180ArchiveSelectionCancelAndPrune() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5f43f3fe-61c8-46c8-8b18-35cc632eaad7"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f43f3fe-61c8-46c8-8b18-35cc632eaad7"]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let search = app.textFields["archive-search"]; search.tap(); search.typeText("Task180 Page 129\n")
         let count = app.staticTexts["archive-bulk-count"]
@@ -26879,7 +26879,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask180ArchiveBulkRestoreFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "3faee4e2-2b39-4547-946e-cddd039132f9"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3faee4e2-2b39-4547-946e-cddd039132f9"]
         app.launch(); task172OpenArchive(app); task180SelectAll(app); boardTap(app, "archive-bulk-restore")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -26891,7 +26891,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask180ArchiveBulkRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "041cfe28-a4f9-4397-bb6b-b5aa51037b6a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "041cfe28-a4f9-4397-bb6b-b5aa51037b6a"]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -26913,7 +26913,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task181ArchiveBulkDelete(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let button = app.buttons["archive-bulk-delete"]
         boardEnabled(button, timeout: 10)
@@ -26941,7 +26941,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask181ArchiveBulkDeleteCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c7c50d45-39bb-40e6-aca6-f86cf0d7d15b"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c7c50d45-39bb-40e6-aca6-f86cf0d7d15b"]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         boardTap(app, "archive-bulk-delete")
         let cancel = app.alerts.buttons.matching(identifier: "archive-bulk-delete-cancel").firstMatch
@@ -26955,7 +26955,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task181ArchiveBulkFailure(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app); task180SelectAll(app); task181ConfirmBulkDelete(app)
         if undo {
             boardEnabled(app.buttons["task-archiveBulkDelete-undo"], timeout: 30)
@@ -26973,7 +26973,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task181ArchiveBulkColdRecovery(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -26990,7 +26990,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask181ArchiveSelectAllAcrossMinute() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "5d8711a5-4be1-45c9-a3c2-5bb650d32bf4"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5d8711a5-4be1-45c9-a3c2-5bb650d32bf4"]
         app.launch(); task172OpenArchive(app); boardTap(app, "archive-select-toggle")
         boardEnabled(app.buttons["archive-bulk-select-all"], timeout: 15)
 
@@ -27083,7 +27083,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task182Flow(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task182SelectRange(app); task182Confirm(app)
         boardEnabled(app.buttons["task-doneBulkDelete-undo"], timeout: 30)
         if undo { boardTap(app, "task-doneBulkDelete-undo") }
@@ -27095,7 +27095,7 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoLargest() { task182Flow("060e2336-dae3-41c1-8a40-86c9629566fe", undo: true) }
     func testTask182DoneSelectionAcrossMinuteBoundary() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "9847c5aa-7bad-4c97-9cdd-0a45ea769b2a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "9847c5aa-7bad-4c97-9cdd-0a45ea769b2a"]
         app.launch(); task176OpenDone(app)
         historyViewChoice(app, "done", "group", "none")
         historyViewChoice(app, "done", "sort", "title")
@@ -27121,7 +27121,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask182DoneBulkDeleteCancel() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "109765d8-c251-44d3-811d-be1dfe70536a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "109765d8-c251-44d3-811d-be1dfe70536a"]
         app.launch(); task176OpenDone(app); task182SelectRange(app); boardTap(app, "done-bulk-delete")
         let cancel = app.alerts.buttons.matching(identifier: "done-bulk-delete-cancel").firstMatch
         boardEnabled(cancel, timeout: 10); cancel.tap()
@@ -27130,7 +27130,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask182DoneSelectionPrunesFilter() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "68ac043c-bb3e-4ad3-8aa7-8268c43a8740"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "68ac043c-bb3e-4ad3-8aa7-8268c43a8740"]
         app.launch(); task176OpenDone(app); task182SelectRange(app)
         task182Filter(app, "Task182 batch 01")
         let count = app.staticTexts["done-bulk-count"]
@@ -27142,7 +27142,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task182Failure(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task182SelectRange(app); task182Confirm(app)
         if undo { boardEnabled(app.buttons["task-doneBulkDelete-undo"], timeout: 30); boardTap(app, "task-doneBulkDelete-undo") }
         for _ in 0..<2 {
@@ -27156,7 +27156,7 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoFailedSave() { task182Failure("628b0fbd-ebf1-48e5-86eb-67cdce0a9a8d", undo: true) }
     private func task182Cold(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -27207,7 +27207,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task183Flow(_ library: String, status: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task183SelectRange(app); task183Move(app, status: status)
         XCTAssertTrue(app.staticTexts["done-bulk-count"].waitForNonExistence(timeout: 30))
         task183CheckMoved(app); app.terminate()
@@ -27222,7 +27222,7 @@ final class FoundationUITests: XCTestCase {
     func testTask183DoneBulkMoveLargest() { task183Flow("96aebe7a-f183-4c9a-8412-62829f00e922", status: "archived") }
     func testTask183DoneBulkMoveFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "35cb4714-f136-4066-b508-8bbfc3ee04be"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "35cb4714-f136-4066-b508-8bbfc3ee04be"]
         app.launch(); task176OpenDone(app); task183SelectRange(app); task183Move(app, status: "next")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -27233,7 +27233,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask183DoneBulkMoveColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "b689c603-3ce2-4fd1-9cd4-1c0019797c7a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b689c603-3ce2-4fd1-9cd4-1c0019797c7a"]
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
@@ -27294,7 +27294,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task184Flow(_ library: String, noop: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task184SelectRange(app)
         task184Noops(app)
         if !noop {
@@ -27311,7 +27311,7 @@ final class FoundationUITests: XCTestCase {
     func testTask184DoneBulkAddTagLargest() { task184Flow("067c7258-3a4a-4865-b8a9-962464373b72") }
     func testTask184DoneBulkAddTagFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "a1b13140-d075-496f-a8cc-39082d632a6c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a1b13140-d075-496f-a8cc-39082d632a6c"]
         app.launch(); task176OpenDone(app); task184SelectRange(app)
         task184OpenTag(app, "@@ blue sky,review"); task184SaveTag(app)
         for _ in 0..<2 {
@@ -27324,7 +27324,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask184DoneBulkAddTagColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "104afb99-a9f6-48eb-b880-f68de828c3a9"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "104afb99-a9f6-48eb-b880-f68de828c3a9"]
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
@@ -27443,7 +27443,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task185Flow(_ library: String, cancelOnly: Bool = false, paging: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task185SelectRange(app); task185Cancel(app)
         if cancelOnly { boardTap(app, "done-bulk-exit") }
         else {
@@ -27460,7 +27460,7 @@ final class FoundationUITests: XCTestCase {
     func testTask185DoneBulkRemoveTagLargest() { task185Flow("acda33c3-c853-4d60-8249-0606188f4b66") }
     func testTask185DoneBulkRemoveTagFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e16f511b-79ce-4d50-b530-06b75e935d4c"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e16f511b-79ce-4d50-b530-06b75e935d4c"]
         app.launch(); task176OpenDone(app); task185SelectRange(app)
         task185Choose(app, paging: false); task185Save(app)
         for _ in 0..<2 {
@@ -27473,7 +27473,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask185DoneBulkRemoveTagColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "f04ee35d-ff0a-4cd3-8b72-45735edde3b0"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f04ee35d-ff0a-4cd3-8b72-45735edde3b0"]
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
@@ -27601,7 +27601,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task186Flow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task186 action")
         referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task186 B", open: true, toggle: true)
@@ -27617,7 +27617,7 @@ final class FoundationUITests: XCTestCase {
     func testTask186ReferenceDeleteLargest() { task186Flow("60fe5a51-ac9c-4a8d-bd09-0e5f46151f44") }
     func testTask186ReferenceSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "7c70441a-079b-41ea-87f5-25789fe8ae17"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7c70441a-079b-41ea-87f5-25789fe8ae17"]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let more = app.buttons["reference-more"]
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
@@ -27640,7 +27640,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task186Fail(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task186 action"); referenceGroup(app, "none")
         task186DeleteAction(app, "task186-plain").tap()
         if undo { let button = app.buttons["task-delete-undo"]; boardEnabled(button, timeout: 5); button.tap() }
@@ -27657,7 +27657,7 @@ final class FoundationUITests: XCTestCase {
     func testTask186ReferenceUndoFailedSave() { task186Fail("940aec31-1c5f-471c-8166-820b791b3ca3", undo: true) }
     private func task186Recovered(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -27672,7 +27672,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask186ReferenceExactUnicodeIdentity() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "f4c60ce1-4363-487f-a0e1-df1587e3b066"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f4c60ce1-4363-487f-a0e1-df1587e3b066"]
         app.launch(); task186Open(app); task186Filter(app, "Task186 Unicode")
         referenceGroup(app, "none")
         task186DeleteAction(app, "task186-e\u{0301}").tap()
@@ -27718,7 +27718,7 @@ final class FoundationUITests: XCTestCase {
     }
     private func task187Flow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task187 action")
         referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task187 B", open: true, toggle: true)
@@ -27737,7 +27737,7 @@ final class FoundationUITests: XCTestCase {
     func testTask187ReferenceNextLargest() { task187Flow("355f7cb9-33bc-48be-a8f3-64857c691da2") }
     func testTask187ReferenceNextSwipeOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "12c5026c-4d3f-4973-9c58-d476029ff1da"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "12c5026c-4d3f-4973-9c58-d476029ff1da"]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
         let last = app.descendants(matching: .any).matching(identifier: "task-title-task187-page-129").firstMatch
@@ -27758,7 +27758,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask187ReferenceNextFailedSave() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "665864e6-74e8-4c0c-a1ca-b943d801ae70"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "665864e6-74e8-4c0c-a1ca-b943d801ae70"]
         app.launch(); task186Open(app); task186Filter(app, "Task187 action"); referenceGroup(app, "none")
         task187NextAction(app, "task187-plain").tap()
         for attempt in 0..<2 {
@@ -27772,7 +27772,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask187ReferenceNextColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "e6de1786-d5f5-4ef3-aef4-041f05886282"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e6de1786-d5f5-4ef3-aef4-041f05886282"]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -27781,7 +27781,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask187ReferenceNextExactUnicodeIdentity() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "c4cfa6ae-cf6b-4c11-8e84-ab0be00ee691"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c4cfa6ae-cf6b-4c11-8e84-ab0be00ee691"]
         app.launch(); task186Open(app); task186Filter(app, "Task187 Unicode"); referenceGroup(app, "none")
         task187NextAction(app, "task187-e\u{0301}").tap()
         boardEnabled(app.buttons["reference-overflow-button"], timeout: 30)
@@ -27828,7 +27828,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task188StatusFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action")
         referenceGroup(app, "tag")
@@ -27869,7 +27869,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task188CompletionUndo(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action")
         referenceGroup(app, "none")
@@ -27909,7 +27909,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask188ReferenceStatusArabicLayout() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "eb06454e-1a6a-4cfe-96f6-ef9c620ad265",
                                "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action", rtl: true); referenceGroup(app, "none")
@@ -27934,7 +27934,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask188ReferenceStatusCancelAndReadOnly() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "e6d121df-a7cb-4236-b7aa-747c29047689"]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
@@ -27971,7 +27971,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task188RetryFailure(_ library: String, status: String, undo: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action failed")
         referenceGroup(app, "none")
@@ -28005,7 +28005,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task188ColdStatus(_ library: String, restored: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library]
         for launch in 0..<2 {
             app.launch()
@@ -28032,7 +28032,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask188ReferenceStatusExactUnicodeIdentity() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", "0cca6899-03ea-4d8f-9d6d-b46d957ae04a"]
         app.launch(); task186Open(app); task186Filter(app, "Task188 Unicode"); referenceGroup(app, "none")
         task188StatusAction(app, "task188-e\u{0301}")
@@ -28148,7 +28148,7 @@ extension FoundationUITests {
 
     private func task189VisibleFlow(_ library: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action"); referenceGroup(app, "none")
         for (suffix, minutes) in [("clear", ""), ("minutes", "100001"), ("recurring", "45 minutes")] {
             task189Open(app, suffix, showMinutes: true); task189ChangeMinute(app, suffix)
@@ -28164,7 +28164,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateHidden() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "53a5a9d9-c484-43be-bf86-58eaed9ee049"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "53a5a9d9-c484-43be-bf86-58eaed9ee049"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action"); referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task189 A", open: true)
         referenceFold(app, "tag:#Task189 B", open: true, toggle: true)
@@ -28181,7 +28181,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateArabicLayout() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "d4efd3ab-c5c4-4efb-9cf0-ea417aec98d4", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d4efd3ab-c5c4-4efb-9cf0-ea417aec98d4", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action", rtl: true); referenceGroup(app, "none")
         task189Open(app, "focused", showMinutes: true, rtl: true)
         XCTAssertNotEqual(app.datePickers["reference-backdate-picker"].label, "Completion time")
@@ -28195,7 +28195,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateCancelReadOnlyAndPaging() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "428b5725-26e4-42fc-8c7c-3276a07485da"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "428b5725-26e4-42fc-8c7c-3276a07485da"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 Page"); referenceGroup(app, "none")
         let more = app.buttons["reference-more"]
         if more.exists { task186Reveal(app, more); boardEnabled(more); more.tap() }
@@ -28216,7 +28216,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateFailedSaveRetainsPickerAndExactInput() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "af6a8e7e-5e15-4474-ac31-428f817910c8"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "af6a8e7e-5e15-4474-ac31-428f817910c8"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action failed"); referenceGroup(app, "none")
         task189Open(app, "failed", showMinutes: true); task189ChangeMinute(app, "failed"); task189Minutes(app, "45")
         task189RecordPicker(app, "failed", phase: "before-save")
@@ -28238,7 +28238,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "fe61915b-de50-4e12-ab44-f81989020121"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fe61915b-de50-4e12-ab44-f81989020121"]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -28373,7 +28373,7 @@ extension FoundationUITests {
 
     private func task190Flow(_ fixture: String, isolateRows: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", fixture]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", fixture]
         app.launch(); task186Open(app); task186Filter(app, isolateRows ? "Task190 action none" : "Task190 action"); referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task190 B", open: true, toggle: true)
         for (suffix, query, destination, label) in [
@@ -28407,7 +28407,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationArabicLayout() {
         continueAfterFailure = false
-        let fixture = "69f3c3dd-7676-42f4-9606-e512e9b8dfbf", app = XCUIApplication()
+        let fixture = "69f3c3dd-7676-42f4-9606-e512e9b8dfbf", app = uiApp()
         app.launchArguments = ["--native-ui-test-library", fixture, "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action area", rtl: true); referenceGroup(app, "none")
         task190Open(app, "area", rtl: true)
@@ -28419,7 +28419,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationCancelReadOnlyAndMoreThan100Choices() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "de85126e-45e2-492e-8d2d-8ce68df38427"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "de85126e-45e2-492e-8d2d-8ce68df38427"]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action"); referenceGroup(app, "none")
         let readonly = app.descendants(matching: .any).matching(identifier: "task-title-task190-readonly").firstMatch
         task186Reveal(app, readonly); readonly.swipeLeft()
@@ -28444,7 +28444,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationFailedSaveKeepsExactChoiceAndQuery() {
         continueAfterFailure = false
-        let fixture = "aa78dfe8-1073-421e-9fd0-238216488658", app = XCUIApplication()
+        let fixture = "aa78dfe8-1073-421e-9fd0-238216488658", app = uiApp()
         app.launchArguments = ["--native-ui-test-library", fixture]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
@@ -28465,7 +28465,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", "bc1dbbf3-6fcc-4bb2-9f6d-86247e8d5826"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "bc1dbbf3-6fcc-4bb2-9f6d-86247e8d5826"]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -28639,7 +28639,7 @@ extension FoundationUITests {
 
     private func task191ActionsFlow(_ fixture: String) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         for action in ["choose", "add", "edit", "complete"] {
             let prompt = task191OpenPrompt(app, suffix: action)
@@ -28657,7 +28657,7 @@ extension FoundationUITests {
 
     func testTask191ReferenceProjectNextActionArabicLayout() {
         continueAfterFailure = false
-        let fixture = "3b8810b0-26cf-4b28-aaab-3a32c839af82", app = XCUIApplication()
+        let fixture = "3b8810b0-26cf-4b28-aaab-3a32c839af82", app = uiApp()
         app.launchArguments = task191LaunchArguments(fixture, rtl: true)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let prompt = task191OpenPrompt(app, suffix: "choose", rtl: true)
@@ -28667,7 +28667,7 @@ extension FoundationUITests {
 
     func testTask191ReferencePromptPagingKeepsDraftAndChoosesExactLaterCandidate() {
         continueAfterFailure = false
-        let fixture = "c145b6fe-7cc6-4398-bc45-b46b70d571c6", app = XCUIApplication(); app.launchArguments = task191LaunchArguments(fixture)
+        let fixture = "c145b6fe-7cc6-4398-bc45-b46b70d571c6", app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none"); let prompt = task191OpenPrompt(app, suffix: "paging")
         task191Input(app, "Retained Task191 draft")
         let more = app.buttons[task191Prefix + "-more"]; task191Tap(app, more)
@@ -28680,7 +28680,7 @@ extension FoundationUITests {
 
     func testTask191ReferencePromptSkipUndoBackdateAndSectionSuppression() {
         continueAfterFailure = false
-        let fixture = "6029169e-c300-4f39-be09-a499f4273c42", app = XCUIApplication(); app.launchArguments = task191LaunchArguments(fixture)
+        let fixture = "6029169e-c300-4f39-be09-a499f4273c42", app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task191OpenPrompt(app, suffix: "skip")
         let undo = app.buttons.matching(identifier: "task-completion-undo").firstMatch; boardEnabled(undo, timeout: 5)
@@ -28711,7 +28711,7 @@ extension FoundationUITests {
 
     private func task191FailedFollowUp(_ fixture: String, source: String, action: String, edit: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none"); let prompt = task191OpenPrompt(app, suffix: source)
         let text = "Task191 failed retained edit @home #review"
         if action == "add" { task191Input(app, text) }
@@ -28737,7 +28737,7 @@ extension FoundationUITests {
 
     private func task191ColdFollowUp(_ fixture: String, edit: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 && edit {
@@ -28763,7 +28763,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testTask194ArchivedReferenceTaskSavedPreviewAndPaging() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
 
         app.launchArguments = task192Arguments("3a67825a-e2b8-45c3-accf-02c3c6fecd70")
         app.launch()
@@ -28998,7 +28998,7 @@ extension FoundationUITests {
 
     private func task192Flow(_ library: String, largest: Bool = false, rtl: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task186Filter(app, "Task192 batch", rtl: rtl)
         let readonly = task192Reveal(app, "task-title-task192-batch-05")
@@ -29034,7 +29034,7 @@ extension FoundationUITests {
 
     func testTask192ReferencePagedRangeFilterFoldAndDuplicatePruning() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments("200a34b0-8a30-4a01-bc43-bea17fa1a769")
+        let app = uiApp(); app.launchArguments = task192Arguments("200a34b0-8a30-4a01-bc43-bea17fa1a769")
         app.launch(); task186Open(app); referenceGroup(app, "none"); task186Filter(app, "Task192 Page")
         task192Start(app, "task192-page-000"); task192Tap(app, "reference-bulk-range")
         for _ in 0..<2 {
@@ -29067,7 +29067,7 @@ extension FoundationUITests {
     func testTask192ReferenceNFDSelectionLeavesNFCReadonlyTwin() {
         continueAfterFailure = false
         let library = "05347e85-f0b4-40f8-b03d-6c5c4a00943e", nfc = "task192-café", nfd = "task192-cafe\u{301}"
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(); app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task186Filter(app, "Task192 Unicode")
         task192Start(app, nfd)
         let readonlySelector = "reference-select-none-" + nfc
@@ -29083,7 +29083,7 @@ extension FoundationUITests {
 
     private func task192Failure(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(); app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task192Range(app); task192Confirm(app, fixture: library, ids: task192Batch)
         if undo {
             let button = app.buttons.matching(identifier: "task-referenceBulkDelete-undo").firstMatch
@@ -29109,7 +29109,7 @@ extension FoundationUITests {
 
     private func task192Cold(_ library: String, undo: Bool) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(); app.launchArguments = task192Arguments(library)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -29165,7 +29165,7 @@ extension FoundationUITests {
 
     private func task195Flow(_ library: String, rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task193Range(app, status: "inbox", rtl: rtl)
@@ -29229,7 +29229,7 @@ extension FoundationUITests {
 
     func testTask195ReferenceBulkAddTagTwoFailedSaveRetries() {
         continueAfterFailure = false
-        let library = "c4032bee-cc81-4d95-8334-5dfefad0a142", app = XCUIApplication()
+        let library = "c4032bee-cc81-4d95-8334-5dfefad0a142", app = uiApp()
         app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox")
         task195SelectedRows(app, phase: "before Save")
@@ -29261,7 +29261,7 @@ extension FoundationUITests {
 
     func testTask195ReferenceBulkAddTagOriginalJournalColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments("a6a0c147-cae4-4525-a4bc-4a3f94adad90")
+        let app = uiApp(); app.launchArguments = task192Arguments("a6a0c147-cae4-4525-a4bc-4a3f94adad90")
 
 
         for launch in 0..<2 {
@@ -29402,7 +29402,7 @@ extension FoundationUITests {
     private func task193Flow(_ library: String, largest: Bool = false, rtl: Bool = false, movedStatuses: [String]? = nil, holdSelectionAcrossMinute: Bool = false) {
         continueAfterFailure = false
         let statuses = movedStatuses ?? task193Statuses
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         for status in statuses {
             task193Filter(app, task193Query(status), rtl: rtl)
@@ -29446,7 +29446,7 @@ extension FoundationUITests {
 
     func testTask193ReferenceBulkMovePagedRangeAndPruning() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments("cd30ebca-0514-4120-ad94-1c2406432d53")
+        let app = uiApp(); app.launchArguments = task192Arguments("cd30ebca-0514-4120-ad94-1c2406432d53")
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Filter(app, "Task193 Page")
         task192Start(app, "task193-page-000"); task192Tap(app, "reference-bulk-range")
         for _ in 0..<2 {
@@ -29481,7 +29481,7 @@ extension FoundationUITests {
     func testTask193ReferenceBulkMoveNFDLeavesNFCReadonlyTwin() {
         continueAfterFailure = false
         let library = "1ca9e00d-d674-49bb-a59b-e8970fa1c62a", nfd = "task193-cafe\u{301}", nfc = "task193-café"
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(); app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Filter(app, "Task193 Unicode")
         task192Start(app, nfd)
         let readonlySelector = "reference-select-none-" + nfc
@@ -29499,7 +29499,7 @@ extension FoundationUITests {
 
     func testTask193ReferenceBulkMoveTwoFailedSaveRetries() {
         continueAfterFailure = false
-        let library = "5dc25c45-104b-45e6-92a4-c267638f6dcd", app = XCUIApplication()
+        let library = "5dc25c45-104b-45e6-92a4-c267638f6dcd", app = uiApp()
         app.launchArguments = task192Arguments(library); app.launch(); task186Open(app); referenceGroup(app, "none")
         task193Range(app, status: "waiting")
         task193Observe(app, library: library, operation: "move", status: "waiting", ids: task193IDs("waiting"), query: task193Query("waiting"))
@@ -29520,7 +29520,7 @@ extension FoundationUITests {
 
     func testTask193ReferenceBulkMoveOriginalJournalColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments("c7b8c930-fa79-41b3-bacb-598e4a43606a")
+        let app = uiApp(); app.launchArguments = task192Arguments("c7b8c930-fa79-41b3-bacb-598e4a43606a")
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -29732,7 +29732,7 @@ extension FoundationUITests {
 
     private func task196Flow(_ library: String, rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: rtl)
         task196OpenRemove(app)
         if largest {
@@ -29836,7 +29836,7 @@ extension FoundationUITests {
     func testTask196ReferenceBulkRemoveTagReadRetryAndLateResponsesStayInSession() {
         continueAfterFailure = false
         let library = "dde9e7e6-e5e1-4aa3-8856-effa38b0e336"
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library) + ["--native-reference-remove-read-tests"]
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox")
         task196OpenRemove(app)
@@ -29912,7 +29912,7 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagTwoFailedSaveRetries() {
         continueAfterFailure = false
-        let library = "5de03d54-c9e6-4916-a0ec-b42851df74a8", app = XCUIApplication()
+        let library = "5de03d54-c9e6-4916-a0ec-b42851df74a8", app = uiApp()
         app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox")
         task196SelectedRows(app, phase: "before Save")
@@ -29940,7 +29940,7 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagOriginalJournalColdRecovery() {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments("bcd47dde-a273-4e68-b705-c8b61933b7ae")
+        let app = uiApp(); app.launchArguments = task192Arguments("bcd47dde-a273-4e68-b705-c8b61933b7ae")
 
         for launch in 0..<2 {
             app.launch()
@@ -30065,7 +30065,7 @@ extension FoundationUITests {
 
     private func task202RecoveryFlow(_ library: String, largest: Bool = false, rtl: Bool = false, csvPicker: Bool = false, replacePicker: Bool = false, todoistPicker: Bool = false, ticktickPicker: Bool = false, dgtPicker: Bool = false, omnifocusPicker: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch()
         if rtl {
             task97Open(app); task97Picker(app, "language"); task97Choose(app, "ar")
@@ -30133,7 +30133,7 @@ extension FoundationUITests {
 
     func testTask198BackupCloseDiscardsLateFile() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments("739d2345-4101-4354-8c6f-1d41b4880292") + ["--native-backup-export-hold-once"]
         app.launch(); task197Data(app); boardTap(app, "backup-disclosure"); boardTap(app, "data-transfer-export")
         let state = app.staticTexts["backup-export-test-state"]
@@ -30151,7 +30151,7 @@ extension FoundationUITests {
     private func task198BackupFlow(_ library: String, rtl: Bool = false, largest: Bool = false, csv: Bool = false, tasknotes: Bool = false) {
         let exportID = tasknotes ? "data-transfer-export-tasknotes" : (csv ? "data-transfer-export-csv" : "data-transfer-export")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch()
         if rtl {
@@ -30200,7 +30200,7 @@ extension FoundationUITests {
     }
     private func task197NormalFlow(_ library: String, rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch()
         if rtl {
@@ -30242,7 +30242,7 @@ extension FoundationUITests {
 
     func testTask197CachedDiagnosticsPreservesPendingTaskRetry() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments("57bfbb37-04e6-4881-a6e7-0281e812e54b")
         app.launch(); task197Data(app)
         app.switches["diagnostics-debug-logging"].tap()
@@ -30282,7 +30282,7 @@ extension FoundationUITests {
 
     func testTask197DiagnosticsCloseRejectsLateShareReply() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments("6d7af833-ce13-4bc8-ac2f-2c580c6296ba") + ["--native-diagnostics-share-hold-once"]
         app.launch(); task197Data(app)
         app.switches["diagnostics-debug-logging"].tap()
@@ -30359,7 +30359,7 @@ extension FoundationUITests {
 
     private func task423Flow(_ library: String, largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(library, largest: largest) + ["--native-about-lookup-unavailable"]
         app.launch(); task423Settings(app)
         let search = app.textFields["settings-search"]
@@ -30396,7 +30396,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testTask427AboutManualUpdateAndRatingUnavailableLargestAndCold() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments("5ed653f3-c955-45de-9710-7954e9c48f63", largest: true)
             + ["--native-about-lookup-unavailable"]
         app.launch(); task423Settings(app)
@@ -30482,7 +30482,7 @@ extension FoundationUITests {
 
     func testTask433FeedbackOfflineFormLargestDraftAndCold() {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments("f0b23309-ff5b-4695-8c30-4a62118ec91a", largest: true)
             + ["--native-about-lookup-unavailable", "--native-feedback-unavailable"]
         app.launch(); task423Settings(app); task433OpenFeedback(app)
@@ -30554,7 +30554,7 @@ extension FoundationUITests {
     private func task497App(_ suffix: String, mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
         let library = try task371Library(suffix, prefix: "MINDWTR_CAPTURE_SAVE_EDIT_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-capture-save-edit-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if retry { app.launchArguments.append("--native-capture-terminal-failure-once") }
@@ -30739,7 +30739,7 @@ extension FoundationUITests {
     private func task500App(_ suffix: String, paste: String = "basic", mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
         let library = try task371Library(suffix, prefix: "MINDWTR_CAPTURE_LINES_UI_")
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-capture-lines-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if retry { app.launchArguments.append("--native-capture-terminal-failure-once") }
@@ -31014,7 +31014,7 @@ extension FoundationUITests {
     private func task503App(_ suffix: String, mode: String = "", largest: Bool = false,
                             terminal: Bool = false, language: String = "en-US") throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task503Seed(suffix))
         app.launchArguments = ["--native-ui-test-library", library, "--native-trash-bulk-fixture",
             "-AppleLanguages", "(" + language + ")", "-AppleLocale", language.replacingOccurrences(of: "-", with: "_")]
@@ -31279,7 +31279,7 @@ extension FoundationUITests {
     private func task508App(_ suffix: String, mode: String = "", largest: Bool = false,
                             terminal: Bool = false, language: String = "en-US") throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, task503Seed(suffix, extraTasks: suffix == "ARRIVAL"
             ? [seedTask("task508-arrival", "Task508 arrival", status: "reference")] : []))
         app.launchArguments = ["--native-ui-test-library", library, "--native-trash-purge-fixture",
@@ -31621,7 +31621,7 @@ extension FoundationUITests {
 
     private func task551App(_ suffix: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_SETTINGS_UI_")] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"] }
         app.launch(); task103Open(app); boardTap(app, "gtd-pomodoroSettings")
@@ -31762,7 +31762,7 @@ extension FoundationUITests {
 
     private func task583App(_ suffix: String, largest: Bool = false, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_PANEL_UI_")] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
@@ -31862,7 +31862,7 @@ extension FoundationUITests {
 
     private func task586App(_ suffix: String, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_ALARMS_UI_"),
             "--native-pomodoro-alarm-fixture"] + flags
         task586Application = app
@@ -31992,7 +31992,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     private func task601App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication(); task601Application = app
+        let app = uiApp(); task601Application = app
         app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_TIMEOUT_UI_"),
             "--native-ai-timeout-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32143,7 +32143,7 @@ extension FoundationUITests {
 
     private func task680App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication(); task680Application = app
+        let app = uiApp(); task680Application = app
         app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_EFFORT_UI_"),
             "--native-ai-reasoning-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32278,7 +32278,7 @@ extension FoundationUITests {
 
     private func task701App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication(); task701Application = app
+        let app = uiApp(); task701Application = app
         let language = role == "CUSTOM" ? "ar" : "en"
         app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_GEMINI_UI_"),
             "--native-ai-gemini-fixture", "-AppleLanguages", "(" + language + ")", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"] + flags
@@ -32441,7 +32441,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Inbox sort library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32512,7 +32512,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Inbox grouping library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32610,7 +32610,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh externally seeded legacy-token library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)",
             "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32715,7 +32715,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged fresh canonical Inbox filter probe library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -32846,7 +32846,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Inbox filter library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -33062,7 +33062,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -33115,7 +33115,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-text-input-busy-hold-once",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
@@ -33148,7 +33148,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -33205,7 +33205,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33258,7 +33258,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Review and Contexts bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33352,7 +33352,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Review and Contexts bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -33414,7 +33414,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged canonical Inbox bulk library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33560,7 +33560,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged fresh canonical Task740 Inbox status library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33662,7 +33662,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged fresh canonical Task741 Inbox tag library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33762,7 +33762,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged fresh canonical Task742 Inbox Remove tag library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -33924,7 +33924,7 @@ extension FoundationUITests {
     }
     func testInboxBulkOrganizeQuickStartDateStaysEditableAndApplies() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -33954,7 +33954,7 @@ extension FoundationUITests {
               let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
             throw XCTSkip("An externally staged fresh canonical Task743 Organize library is required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -34064,7 +34064,7 @@ extension FoundationUITests {
         guard let library = ProcessInfo.processInfo.environment[environment], library == reserved else {
             throw XCTSkip("The selected reserved synthetic AI library must be staged externally")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library,
             restore ? "--native-capture-ai-restore-fixture" : "--native-capture-ai-fixture",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
@@ -34566,7 +34566,7 @@ extension FoundationUITests {
     func testNativeVoiceFixtureCleanup() throws {
         continueAfterFailure = false
         if ProcessInfo.processInfo.environment["MINDWTR_VOICE_UI_OWNED_CREDENTIAL"] == "1" {
-            let app = XCUIApplication()
+            let app = uiApp()
             app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
             app.launch(); voiceFixtureReady(app)
             voiceSettingsOpen(app)
@@ -34893,7 +34893,7 @@ extension FoundationUITests {
         guard ProcessInfo.processInfo.environment["MINDWTR_INBOX_AI_UI_LIBRARY"] == library else {
             throw XCTSkip("The retained Inbox AI library must be selected externally")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library,
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -35038,7 +35038,7 @@ extension FoundationUITests {
             let runButton = tile.buttons["tray.and.arrow.down"]
             XCTAssertTrue(runButton.isHittable)
             runButton.tap()
-            let native = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+            let native = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
             let input = native.textViews["capture-input"]
             XCTAssertTrue(input.waitForExistence(timeout: 40)); XCTAssertEqual(native.state, .runningForeground)
             XCTAssertTrue((input.value as? String ?? "").isEmpty || input.value as? String == input.placeholderValue)
@@ -35054,7 +35054,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     private func cloudKitFixtureApp(library: String, available: Bool) throws -> XCUIApplication {
         #if targetEnvironment(simulator)
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = ["--native-ui-test-library", library,
             available ? "--native-cloudkit-fixture" : "--native-cloudkit-no-account",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
@@ -35208,7 +35208,7 @@ extension FoundationUITests {
               let personalTitle = environment["MINDWTR_SANDBOX_UI_PERSONAL_TITLE"], !personalTitle.isEmpty else {
             throw XCTSkip("Root-owned isolated personal library and synthetic preserved-task title are required")
         }
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "success,cancel,success,success",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -35293,7 +35293,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh root-owned native.dev isolated library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         let readyText = "Getting Started is ready in Projects."
@@ -35394,7 +35394,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh root-owned native.dev isolated Whisper library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         let provider = app.buttons["voice-settings-provider"]
@@ -35497,7 +35497,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh root-owned native.dev isolated advanced AI settings library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         let thinking = app.switches["ai-text-anthropic-thinking-enabled"]
@@ -35610,7 +35610,7 @@ extension FoundationUITests {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         app.launch(); defer { app.terminate() }
         task186Open(app); referenceGroup(app, "none")
@@ -35662,7 +35662,7 @@ extension FoundationUITests {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         let taskID = "task191-candidate-choose"
         let chip = app.buttons["task-inline-checklist-" + taskID]
@@ -35722,7 +35722,7 @@ extension FoundationUITests {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         let status = app.buttons["task-status-task191-candidate-choose"]
         func openMenu(_ surface: String) {
@@ -35762,7 +35762,7 @@ extension FoundationUITests {
             XCTFail("The isolated library must be a canonical lowercase UUID")
             throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         let ids = ["project-bulk-ui-01", "project-bulk-ui-02", "project-bulk-ui-03"]
         func openProject() {
@@ -35858,7 +35858,7 @@ extension FoundationUITests {
         guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
             XCTFail("The isolated library must be a canonical lowercase UUID"); throw CocoaError(.coderReadCorrupt)
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         let ids = ["project-bulk-ui-01", "project-bulk-ui-02", "project-bulk-ui-03"]
         func openProject() {
@@ -35948,7 +35948,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev Project Organize role library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library); app.launch(); return app
     }
     private func projectOrganizeOpenSource(_ app: XCUIApplication) {
@@ -36069,7 +36069,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev Project Delete role library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library); app.launch(); return app
     }
     private func projectDeleteOpenConfirmation(_ app: XCUIApplication) {
@@ -36157,7 +36157,7 @@ extension FoundationUITests {
               let day = environment["MINDWTR_ROW_BACKDATE_UI_PAST_DAY_WHEEL"], !day.isEmpty, day.utf16.count <= 80 else {
             throw XCTSkip("A fresh owned native.dev row backdate role library and fixed past-day wheel value are required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library); app.launch(); return app
     }
     private func rowBackdateOpen(_ app: XCUIApplication, showMinutes: Bool) {
@@ -36269,7 +36269,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev checklist Move/Undo library is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library); app.launch(); return app
     }
     private func checklistMoveOpen(_ app: XCUIApplication, _ id: String, eligible: Bool) {
@@ -36359,7 +36359,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev ordinary destination fixture is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         func openSource() {
             boardEnabled(app.buttons["tab-menu"], timeout: 40); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -36418,7 +36418,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev ordinary Dates fixture is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         func openDates() {
             let status = task192Reveal(app, "task-status-row-dates-ui-source", buttons: true, scrollID: "inbox-scroll", scans: 80)
@@ -36470,7 +36470,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev shared-row swipe fixture is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library)
         func reveal(_ id: String, left: Bool, action: String, scroll: String) -> XCUIElement {
             let row = task192Reveal(app, "task-title-" + id, buttons: true, scrollID: scroll, scans: 60)
@@ -36546,7 +36546,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh isolated native.dev Dropbox fixture is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-authorization-fixture"]
         app.launch(); defer { app.terminate() }
         task736OpenInbox(app)
@@ -36584,7 +36584,7 @@ extension FoundationUITests {
               UUID(uuidString: library)?.uuidString.lowercased() == library else {
             throw XCTSkip("A fresh owned native.dev largest-text swipe role fixture is required")
         }
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: true)
         let labels = rtl
             ? ["done": "منتهي", "focus": "ركز", "organize": "تنظم", "dates": "التواريخ…", "delete": "يمسح"]
@@ -36684,7 +36684,7 @@ extension FoundationUITests {
     private func processEditorApp(_ role: String, largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let library = try task371Library(role, prefix: "MINDWTR_PROCESS_EDITOR_UI_")
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library, largest: largest)
         print("Process Inbox editor library \(role)=\(library)")
         app.launch()
@@ -36945,7 +36945,7 @@ extension FoundationUITests {
     func testContextsSortTitleSelectionCancelAndColdPersistence() throws {
         continueAfterFailure = false
         let library = try task371Library("NORMAL", prefix: "MINDWTR_CONTEXTS_SORT_UI_")
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         print("Contexts Sort UI library=\(library)")
         app.launch(); defer { app.terminate() }
@@ -37030,7 +37030,7 @@ extension FoundationUITests {
     func testEditorSectionHelpPreservesUnsavedDraftAndExpansion() throws {
         continueAfterFailure = false
         let library = try task371Library("NORMAL", prefix: "MINDWTR_EDITOR_SECTION_HELP_UI_")
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         print("Editor section help UI library=\(library)")
         app.launch(); defer { app.terminate() }
@@ -37141,7 +37141,7 @@ extension FoundationUITests {
         continueAfterFailure = false
         let projectID = UUID().uuidString.lowercased(), old = seedRecent(30 * 86_400)
         let original = "UI16 original next"
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, seedDocument(
             tasks: [seedTask(UUID().uuidString.lowercased(), original, status: "next", ["projectId": projectID, "updatedAt": seedRecent(0)])],
             projects: [seedProject(projectID, "UI16 stale project", ["color": "#94a3b8", "createdAt": old, "updatedAt": old])],
@@ -37261,7 +37261,7 @@ extension FoundationUITests {
         let cueID = UUID().uuidString.lowercased(), plainID = UUID().uuidString.lowercased(), waitingID = UUID().uuidString.lowercased()
         let descriptionText = "UI20 compact description"
         let assigneeName = "UI20 Alex"
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, seedDocument(
             tasks: [seedTask(cueID, "UI20 cue task", status: "next", ["isFocusedToday": true, "description": descriptionText, "recurrence": "daily"]),
                     seedTask(plainID, "UI20 plain task", status: "next", ["isFocusedToday": true]),
@@ -37464,7 +37464,7 @@ extension FoundationUITests {
         continueAfterFailure = false
         let fixture = calendarAllDayFixture()
         let dayA = fixture.dayA, dayB = fixture.dayB, aIDs = fixture.aIDs, bIDs = fixture.bIDs, completedID = fixture.completedID
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, fixture.seed)
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
@@ -37551,7 +37551,7 @@ extension FoundationUITests {
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, fixture.seed)
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
@@ -37745,7 +37745,7 @@ extension FoundationUITests {
     func testReviewLaterDisclosureDueSectionsAndHiddenAddSaveEdit() throws {
         continueAfterFailure = false
         let fixture = reviewLaterFixture()
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, reviewLaterSeed(fixture))
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
@@ -37854,7 +37854,7 @@ extension FoundationUITests {
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, reviewLaterSeed(fixture))
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
@@ -38034,7 +38034,7 @@ extension FoundationUITests {
     func testContextsFiltersProjectExclusionSaveCancelAndColdApply() throws {
         continueAfterFailure = false
         let fixture = contextsFiltersFixture()
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, contextsFiltersSeed(fixture))
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
@@ -38098,7 +38098,7 @@ extension FoundationUITests {
         let orientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = orientation }
         XCUIDevice.shared.orientation = .portrait
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, contextsFiltersSeed(fixture))
         app.launchArguments = task192Arguments(library, largest: true)
         app.launch(); defer { app.terminate() }
@@ -38122,7 +38122,7 @@ extension FoundationUITests {
     func testContextsSavedFilterSortOrdersRowsAndSessionSortLeavesTheListSortAlone() throws {
         continueAfterFailure = false
         let library = try task371Library("NORMAL", prefix: "MINDWTR_CONTEXTS_SAVED_SORT_UI_")
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -38195,7 +38195,7 @@ extension FoundationUITests {
 
 extension FoundationUITests {
     private func startupPromptApp(_ library: String, _ extra: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library] + extra + ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         return app
     }
@@ -38280,7 +38280,7 @@ extension FoundationUITests {
 
     func testTabTapDuringHiddenWorkOpensWhenTheWorkEnds() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "--native-held-tap-busy-hold-once",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -38296,7 +38296,7 @@ extension FoundationUITests {
 
     func testKeptTabsKeepCoveredTabsOutOfVoiceOverReach() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-kept-tab-accessibility",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -38323,7 +38323,7 @@ extension FoundationUITests {
 
     func testTaskNoteMarkdownToolbarPairingAndListContinuationMatchRN() {
         continueAfterFailure = false
-        let app = XCUIApplication(), library = UUID().uuidString.lowercased()
+        let app = uiApp(), library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -38371,7 +38371,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testTaskEditorSwipeDownWithUnsavedChangesAsksBeforeClosing() throws {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = task192Arguments(UUID().uuidString.lowercased())
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -38399,7 +38399,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     private func uiBatchApp(language: String = "(en-US)", locale: String = "en_US") -> XCUIApplication {
         continueAfterFailure = false
-        let app = XCUIApplication()
+        let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", language, "-AppleLocale", locale]
         return app
     }
@@ -38586,7 +38586,7 @@ extension FoundationUITests {
 
     func testRNWidgetSeedNextTask() throws {
         let (run, environment) = try rnWidgetRun()
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -38654,7 +38654,7 @@ extension FoundationUITests {
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
         rnWidgetEvidence(home, "rn-widget-pending-complete-" + run)
         Thread.sleep(forTimeInterval: 4)
-        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40)
@@ -38763,7 +38763,7 @@ extension FoundationUITests {
         let (run, environment) = try rnWidgetRun()
         let task = try XCTUnwrap(environment["MINDWTR_RN_WIDGET_TASK_URL"].flatMap(URL.init(string:)))
         let capture = try XCTUnwrap(URL(string: "mindwtr-native-dev:///capture-quick?mode=text"))
-        let native = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let native = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let rn = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr")
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         defer { native.terminate(); XCUIDevice.shared.press(.home) }
@@ -38825,7 +38825,7 @@ extension FoundationUITests {
     }
 
     func seededApp(_ seed: String, arguments: [String] = []) -> (app: XCUIApplication, library: String) {
-        let app = XCUIApplication()
+        let app = uiApp()
         let library = seedLibrary(app, seed)
         app.launchArguments = ["--native-ui-test-library", library] + arguments
         return (app, library)
@@ -38843,5 +38843,24 @@ extension FoundationUITests {
         app.launch()
         boardEnabled(inbox.buttons["task-title-seed-once-first"], timeout: 40)
         XCTAssertFalse(inbox.buttons["task-title-seed-once-second"].exists)
+    }
+}
+
+final class TextSizedApplication: XCUIApplication {
+    var largestText = false
+
+    override func launch() {
+        if largestText, !launchArguments.contains("-UIPreferredContentSizeCategoryName") {
+            launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        super.launch()
+    }
+}
+
+extension FoundationUITests {
+    func uiApp(bundleIdentifier: String? = nil) -> XCUIApplication {
+        let app = bundleIdentifier.map { TextSizedApplication(bundleIdentifier: $0) } ?? TextSizedApplication()
+        app.largestText = name.contains("Largest")
+        return app
     }
 }
