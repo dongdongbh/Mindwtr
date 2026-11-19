@@ -32144,7 +32144,7 @@ extension FoundationUITests {
     private func task680App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(); task680Application = app
-        app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_EFFORT_UI_"),
+        app.launchArguments = ["--native-ui-test-library", try ["CHOICES", "OPTIONS_FAILURE"].contains(role) ? UUID().uuidString.lowercased() : task371Library(role, prefix: "MINDWTR_AI_EFFORT_UI_"),
             "--native-ai-reasoning-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task594OpenAI(app)
