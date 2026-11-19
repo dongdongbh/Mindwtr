@@ -7745,6 +7745,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    private func seedIsolatedLibraryOnce(_ seed: String, in directory: URL, host currentHost: CoreHost) async throws {
+        let marker = directory.appendingPathComponent("ui-test-seed.done")
+        guard !FileManager.default.fileExists(atPath: marker.path) else { return }
+        guard let packed = Data(base64Encoded: seed) else { throw CocoaError(.coderReadCorrupt) }
+        let source = directory.appendingPathComponent("ui-test-seed.json")
+        try ((packed as NSData).decompressed(using: .zlib) as Data).write(to: source, options: .atomic)
+        let prepared = try await currentHost.prepareBackupImport(source, action: .replace)
+        guard try decode(prepared.json).flag("valid") else {
+            await currentHost.discardBackupImport(prepared.id)
+            throw CocoaError(.coderReadCorrupt)
+        }
+        _ = try await currentHost.mergeBackupImport(prepared.id)
+        try FileManager.default.removeItem(at: source)
+        try Data().write(to: marker, options: .atomic)
+    }
+    #endif
+
     func start() async {
         guard workspaceAdmissionsOpen, reminderCaptureHandoverOwner == nil else { return }
         if let replay = navigationReplayOwner {
@@ -8065,6 +8083,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
             stageTaskStartupSaveReceipt(startup)
             guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
+            #if DEBUG && targetEnvironment(simulator)
+            if case let .isolated(_, directory, _, _) = selection,
+               let seed = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SEED"] {
+                do { try await seedIsolatedLibraryOnce(seed, in: directory, host: currentHost) }
+                catch is CancellationError { throw CancellationError() }
+                catch { fatalError("UI test seed was not restored: \(error)") }
+                guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
+            }
+            #endif
             switch selection {
             case .production, .rehearsal:
                 try loadRNPreferences(selection: selection)

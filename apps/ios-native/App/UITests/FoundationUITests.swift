@@ -38606,3 +38606,47 @@ extension FoundationUITests {
         boardTap(native, "task-view-close")
     }
 }
+
+extension FoundationUITests {
+    static let seedTimestamp = "2026-01-05T09:00:00.000Z"
+
+    func seedTask(_ id: String, _ title: String, status: String = "inbox", _ fields: [String: Any] = [:]) -> [String: Any] {
+        ["id": id, "title": title, "status": status, "tags": [String](), "contexts": [String](),
+         "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp].merging(fields) { $1 }
+    }
+
+    func seedProject(_ id: String, _ title: String, status: String = "active", _ fields: [String: Any] = [:]) -> [String: Any] {
+        ["id": id, "title": title, "status": status, "color": "#6B7280", "order": 0,
+         "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp].merging(fields) { $1 }
+    }
+
+    func seedDocument(tasks: [[String: Any]] = [], projects: [[String: Any]] = [], sections: [[String: Any]] = [],
+                      areas: [[String: Any]] = [], people: [[String: Any]] = [], settings: [String: Any] = [:]) -> String {
+        let document: [String: Any] = ["tasks": tasks, "projects": projects, "sections": sections, "areas": areas,
+                                       "people": people, "settings": settings]
+        let data = try! JSONSerialization.data(withJSONObject: document, options: [.sortedKeys])
+        return try! (data as NSData).compressed(using: .zlib).base64EncodedString()
+    }
+
+    func seededApp(_ seed: String, arguments: [String] = []) -> (app: XCUIApplication, library: String) {
+        let library = UUID().uuidString.lowercased()
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-ui-test-library", library] + arguments
+        app.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seed
+        return (app, library)
+    }
+
+    func testUITestSeedRestoresFreshLibraryOnce() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("seed-once-first", "Seed once first")]))
+        defer { app.terminate() }
+        app.launch()
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        boardEnabled(inbox.buttons["task-title-seed-once-first"], timeout: 40)
+        app.terminate()
+        app.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seedDocument(tasks: [seedTask("seed-once-second", "Seed once second")])
+        app.launch()
+        boardEnabled(inbox.buttons["task-title-seed-once-first"], timeout: 40)
+        XCTAssertFalse(inbox.buttons["task-title-seed-once-second"].exists)
+    }
+}
