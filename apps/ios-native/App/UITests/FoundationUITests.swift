@@ -4736,24 +4736,30 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskPreviewMetadataNavigation() {
-        taskPreviewMetadataNavigation(library: "44a14eb4-a035-4354-b8f6-56e9444669e0")
+        taskPreviewMetadataNavigation()
     }
 
     func testTaskPreviewMetadataNavigationLargestText() {
-        taskPreviewMetadataNavigation(library: "6a77dd4c-6b60-4d26-9484-0d1c12e2b194")
+        taskPreviewMetadataNavigation()
     }
 
     func testTaskPreviewMetadataReturnDoesNotCycle() {
-        taskPreviewMetadataNavigation(library: "2d2682b9-85a8-47a6-8454-e26e3a8a1030", roundTrip: true)
+        taskPreviewMetadataNavigation(roundTrip: true)
     }
 
     func testTaskPreviewMetadataInverseReturnDoesNotCycle() {
-        taskPreviewMetadataNavigation(library: "b84dff23-7a90-460a-9b34-f03fba24ac97", roundTrip: true, contextsFirst: true)
+        taskPreviewMetadataNavigation(roundTrip: true, contextsFirst: true)
     }
 
-    private func taskPreviewMetadataNavigation(library: String, roundTrip: Bool = false, contextsFirst: Bool = false) {
+    private func taskPreviewMetadataSeed() -> String {
+        seedDocument(tasks: [seedTask("task126-task", "Task126 source task", status: "next",
+                                      ["projectId": "task126-source", "contexts": ["@a"], "tags": ["#b"]])],
+                     projects: [seedProject("task126-source", "Task126 Source")])
+    }
+
+    private func taskPreviewMetadataNavigation(roundTrip: Bool = false, contextsFirst: Bool = false) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskPreviewMetadataSeed())]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
