@@ -1793,10 +1793,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
     }
 
+    private func task452Seed() -> String {
+        seedDocument(tasks: [seedTask("task452-preview", "Task452 response preview", status: "next",
+                                      ["isFocusedToday": true, "contexts": ["@office"]])])
+    }
+
     func testNativeReminderResponseContextReadFailureWaitsForFreshWake() throws {
-        let library = try task371Library("CONTEXTFAIL", prefix: "MINDWTR_RESPONSE_UI_")
         continueAfterFailure = false
         let app = XCUIApplication()
+        let library = seedLibrary(app, task452Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-response-context-read-failure",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launchEnvironment["MINDWTR_RESPONSE_TEST_MORE"] = "context"
@@ -1837,9 +1842,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeReminderResponseWaitsForMoreToClose() throws {
-        let library = try task371Library("MORE", prefix: "MINDWTR_RESPONSE_UI_")
         continueAfterFailure = false
         let app = XCUIApplication()
+        let library = seedLibrary(app, task452Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launchEnvironment["MINDWTR_RESPONSE_TEST_MORE"] = "1"
         app.launch(); defer { app.terminate() }
