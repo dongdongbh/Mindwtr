@@ -13955,14 +13955,20 @@ final class FoundationUITests: XCTestCase {
         shot.name = "Calendar event copy acknowledged in " + mode; shot.lifetime = .keepAlways; add(shot)
     }
 
+    private func task468Library(_ app: XCUIApplication, _ base: String, route: String = "feeds/events", eventDay: Date) -> String {
+        task465Library(app, [task465Subscription("task465-feed", task465Feed(base, route, day: eventDay))], settings: ["weekStart": "monday"])
+    }
+
     private func task468Copy(_ suffix: String, mode: String, allDay: Bool, repeatedWeek: Bool = false, duplicate: Bool = false) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_EVENT_TASK_UI_")
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let spanStart = calendarDay(1, from: eventDay), shownDay = calendarDay(allDay ? 2 : 0, from: eventDay)
         continueAfterFailure = false
         let app = uiApp()
+        let library = task468Library(app, base, eventDay: eventDay)
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launch(); defer { app.terminate() }
-        task468OpenCalendar(app, day: allDay ? "2026-10-11" : "2026-10-09", mode: mode)
+        task468OpenCalendar(app, day: calendarDayKey(shownDay), mode: mode)
         task468Ready(app)
         let title = allDay ? "Task465 spanning event" : "Task465 timed event"
         let events = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
@@ -13972,7 +13978,9 @@ final class FoundationUITests: XCTestCase {
         if repeatedWeek {
             XCTAssertEqual(events.element(boundBy: 0).identifier, events.element(boundBy: 1).identifier,
                 "Two Week columns render the same immutable event tuple")
-            XCTAssertTrue(app.buttons["calendar-week-day-2026-10-05"].exists, "The canonical Monday week start is used")
+            let weekday = Calendar(identifier: .gregorian).component(.weekday, from: shownDay)
+            let monday = calendarDay(-((weekday + 5) % 7), from: shownDay)
+            XCTAssertTrue(app.buttons["calendar-week-day-" + calendarDayKey(monday)].exists, "The canonical Monday week start is used")
         }
 
         let event = repeatedWeek ? events.element(boundBy: 1) : events.firstMatch
@@ -13983,11 +13991,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-mode-" + mode].isSelected)
         XCTAssertFalse(app.staticTexts["calendar-notice"].exists)
         task468CopiedRows(app, title: title, count: 0)
+        let periodBeforeCopy = app.staticTexts["calendar-period-title"].label
         task468OpenEventSheet(app, event: event, title: title)
         task468EventAction(app, "createTask", doubleTap: duplicate)
         task468Created(app, title: title, mode: mode, count: 1)
         if allDay && mode == "day" {
-            XCTAssertTrue(app.staticTexts["calendar-period-title"].label.contains("10"), "The copied event's original local day is selected")
+            let period = app.staticTexts["calendar-period-title"].label
+            XCTAssertNotEqual(period, periodBeforeCopy, "The copied event's original local day is selected")
+            XCTAssertTrue(period.contains(String(Calendar(identifier: .gregorian).component(.day, from: spanStart))),
+                "The copied event's original local day is selected")
         }
         if duplicate {
             let retainedEvent = app.buttons.matching(identifier: eventID).firstMatch
@@ -14004,20 +14016,18 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarEventTaskDoubleIntentSchedule() throws { try task468Copy("DOUBLE_SCHEDULE", mode: "schedule", allDay: false, duplicate: true) }
 
     func testNativeCalendarEventTaskColdInventoryRetry() throws {
-        let library = try task371Library("RECOVERY", prefix: "MINDWTR_CALENDAR_EVENT_TASK_UI_")
-        guard let value = ProcessInfo.processInfo.environment["MINDWTR_CALENDAR_FEED_UI_CONTROL_URL"],
-              let control = URL(string: value), control.scheme == "https" else {
-            throw XCTSkip("Requires the root-staged synthetic calendar fixture control")
-        }
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let control = try XCTUnwrap(URL(string: base + "/control"))
         continueAfterFailure = false
         let restored = try task465Control(control, "recovery-restore", method: "POST")
         XCTAssertEqual(restored["withdrawn"] as? Bool, false)
         let app = uiApp()
+        let library = task468Library(app, base, route: "recovery/events", eventDay: eventDay)
         let arguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
         app.launchArguments = arguments + ["--native-calendar-event-task-terminal-failure-once"]
         app.launch(); defer { app.terminate(); _ = try? task465Control(control, "recovery-restore", method: "POST") }
-        task468OpenCalendar(app, day: "2026-10-09", mode: "schedule"); task468Ready(app)
+        task468OpenCalendar(app, day: calendarDayKey(eventDay), mode: "schedule"); task468Ready(app)
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "calendar-item-", "Task465 timed event")).firstMatch
         XCTAssertTrue(event.waitForExistence(timeout: 30))
@@ -14042,14 +14052,15 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task468RetiredOperation(_ suffix: String, predispatch: Bool) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_EVENT_TASK_UI_")
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
         continueAfterFailure = false
         let app = uiApp()
+        let library = task468Library(app, base, eventDay: eventDay)
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             predispatch ? "--native-calendar-event-task-predispatch-hold-once" : "--native-calendar-event-task-terminal-failure-once"]
         app.launch(); defer { app.terminate() }
-        task468OpenCalendar(app, day: "2026-10-11", mode: "day"); task468Ready(app)
+        task468OpenCalendar(app, day: calendarDayKey(calendarDay(2, from: eventDay)), mode: "day"); task468Ready(app)
         let heading = app.staticTexts["calendar-period-title"], originalDay = heading.label
         let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "calendar-item-", "Task465 spanning event")).firstMatch
@@ -14078,7 +14089,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 20)
         boardEnabled(app.buttons["calendar-mode-day"], timeout: 30)
         XCTAssertTrue(app.buttons["calendar-mode-day"].isSelected)
-        XCTAssertEqual(heading.label, originalDay, "A retired operation must not select the copied event's original Oct10 day")
+        XCTAssertEqual(heading.label, originalDay, "A retired operation must not select the copied event's original start day")
         XCTAssertFalse(app.staticTexts["calendar-notice"].exists)
         XCTAssertFalse(app.staticTexts["calendar-item-title"].exists)
         XCTAssertFalse(app.buttons["calendar-action-createTask"].exists)
