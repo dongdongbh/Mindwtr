@@ -4533,7 +4533,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSavedSearchSortPickerNormal() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("status:next")
@@ -4557,8 +4557,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testSavedSearchWriteNormal() { savedSearchWriteFlow(library: "0178bb87-1319-49f1-afec-40c38368d28d") }
-    func testSavedSearchWriteLargestText() { savedSearchWriteFlow(library: "b43325de-3d8f-432f-bb65-607ae71f5f7e") }
+    func testSavedSearchWriteNormal() { savedSearchWriteFlow() }
+    func testSavedSearchWriteLargestText() { savedSearchWriteFlow() }
 
     private func replaceSavedSearchName(_ field: XCUIElement, with name: String) {
 
@@ -4576,8 +4576,10 @@ final class FoundationUITests: XCTestCase {
         field.typeText("\n")
     }
 
-    private func savedSearchWriteFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func savedSearchWriteFlow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library",
+            seedLibrary(app, seedDocument(tasks: [seedTask("task128-task", "Task128 saved search task", status: "next")]))]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         beginSavedSearchWrite(app, name: "Task128 Saved")
         boardEnabled(app.buttons["saved-search-back"])
