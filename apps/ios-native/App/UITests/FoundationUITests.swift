@@ -31993,7 +31993,7 @@ extension FoundationUITests {
     private func task601App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(); task601Application = app
-        app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_TIMEOUT_UI_"),
+        app.launchArguments = ["--native-ui-test-library", try ["CHOICES", "EXPLICIT_DEFAULT", "NOOP"].contains(role) ? UUID().uuidString.lowercased() : task371Library(role, prefix: "MINDWTR_AI_TIMEOUT_UI_"),
             "--native-ai-timeout-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task594OpenAI(app)
