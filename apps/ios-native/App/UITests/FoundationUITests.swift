@@ -1016,7 +1016,7 @@ final class FoundationUITests: XCTestCase {
     private func workspaceRetirementApp(_ suffix: String) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_SANDBOX_RETIRE_UI_"),
+        app.launchArguments = ["--native-ui-test-library", try freshOrStagedLibrary(suffix, prefix: "MINDWTR_SANDBOX_RETIRE_UI_", fresh: ["CLOSED", "DIRTY", "READ_TAIL"]),
             "--native-workspace-retirement-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
         boardEnabled(app.buttons["workspace-retirement-hold"], timeout: 60)
