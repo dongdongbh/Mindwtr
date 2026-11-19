@@ -37029,7 +37029,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testEditorSectionHelpPreservesUnsavedDraftAndExpansion() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_EDITOR_SECTION_HELP_UI_")
+        let library = UUID().uuidString.lowercased()
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         print("Editor section help UI library=\(library)")
