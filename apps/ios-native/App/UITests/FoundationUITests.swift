@@ -1919,7 +1919,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task371Library(_ suffix: String, prefix: String = "MINDWTR_UNLOCK_UI_") throws -> String {
         guard let raw = ProcessInfo.processInfo.environment[prefix + suffix + "_LIBRARY"] else {
-            throw XCTSkip("An externally staged WebDAV library in the requested state is required")
+            throw XCTSkip("Needs a library staged outside the test in " + prefix + suffix + "_LIBRARY")
         }
         guard let id = UUID(uuidString: raw), id.uuidString.lowercased() == raw else {
             XCTFail("The isolated library must be a canonical lowercase UUID")
