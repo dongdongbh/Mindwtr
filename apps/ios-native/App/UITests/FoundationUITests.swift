@@ -10922,11 +10922,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedaySectionMoveNormal() {
-        somedaySectionMoveFlow(library: "f2d2eb36-2153-4033-a94e-0930365cc748")
+        somedaySectionMoveFlow()
     }
 
     func testSomedaySectionMoveLargestText() {
-        somedaySectionMoveFlow(library: "b8a5eb4b-1a86-4850-b958-161f02a549a4")
+        somedaySectionMoveFlow()
+    }
+
+    private func task81Seed() -> String {
+        somedaySeed([somedaySection("task81-books", "Books", order: 0), somedaySection("no-section", "Imported ideas", order: 1)],
+                    tasks: [somedayIdea("task81-move", "Task81 Move", section: "task81-books")])
     }
 
     private func task81OpenMove(_ app: XCUIApplication) {
@@ -11017,9 +11022,9 @@ final class FoundationUITests: XCTestCase {
         processEditorObserve(app, "G5 parked project moved into a section created from its move dialog")
     }
 
-    private func somedaySectionMoveFlow(library: String) {
+    private func somedaySectionMoveFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task81Seed())]; app.launch()
         task79OpenSomeday(app)
         task81OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
@@ -11059,7 +11064,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedaySectionUndoReadFailureRetainsRecoveryAfterRefresh() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d1bcfaec-16c8-4d87-9f23-e32d177d5e71",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task81Seed()),
                                "--native-someday-undo-read-failure"]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
         task81Choose(app, title: "Imported ideas")
@@ -11096,7 +11101,9 @@ final class FoundationUITests: XCTestCase {
     func testSomedaySectionMovePagedChoices() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "539d1607-3362-4516-956c-aea7f95f4d4a"]
+        let seed = somedaySeed(somedayPagedSections(last: "Task81 Last section"),
+                               tasks: [somedayIdea("task81-move", "Task81 Move", section: "section-0")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
         let target = task81Choice(app, title: "Task81 Last section")
         revealPagedElement(app, target, in: app.scrollViews["someday-section-move-scroll"],
