@@ -4662,16 +4662,24 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchNavigationAndDiscard() {
-        savedSearchNavigation(library: "2eadc8a3-4717-4e05-a4c0-ece40b254027")
+        savedSearchNavigation()
     }
 
     func testSavedSearchNavigationLargestText() {
-        savedSearchNavigation(library: "1ce606d2-0429-4784-9c3b-fecafe704c4d")
+        savedSearchNavigation()
     }
 
-    private func savedSearchNavigation(library: String) {
+    private func savedSearchNavigationSeed() -> String {
+        let searches: [[String: Any]] = [["id": "task127-search", "name": "Task127 search", "query": "Task127"],
+                                         ["id": "task127-empty", "name": "Task127 empty", "query": "task127zzzempty"]]
+        return seedDocument(tasks: [seedTask("task127-task", "Task127 saved search task", status: "next",
+                                             ["projectId": "task127-source", "contexts": ["@a"]])],
+                            projects: [seedProject("task127-source", "Task127 Source")], settings: ["savedSearches": searches])
+    }
+
+    private func savedSearchNavigation() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, savedSearchNavigationSeed())]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-task127-search")
@@ -4703,9 +4711,19 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func savedSearchPagingSeed() -> String {
+        let searches = (1...102).map { number -> [String: Any] in
+            ["id": "task127-search-\(number)", "name": "Task127 search \(number)", "query": "Task127"]
+        }
+        let tasks = (1...102).map { number -> [String: Any] in
+            seedTask("task127-page-\(number)", "Task127 page \(number)", status: "next")
+        }
+        return seedDocument(tasks: tasks, settings: ["savedSearches": searches])
+    }
+
     func testSavedSearchPagingAndMenuPaging() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "1dc6830c-a245-4c79-8ee5-1b58f81a19f1"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, savedSearchPagingSeed())]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
         let strip = app.scrollViews["menu-saved-search-scroll"]
