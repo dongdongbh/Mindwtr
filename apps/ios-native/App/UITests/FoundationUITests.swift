@@ -10692,6 +10692,25 @@ final class FoundationUITests: XCTestCase {
             "someday-heading-", "Task79 Books"))
     }
 
+    private func somedaySection(_ id: String, _ title: String, order: Int) -> [String: Any] {
+        ["id": id, "title": title, "order": order]
+    }
+
+    private func somedayIdea(_ id: String, _ title: String, section: String? = nil) -> [String: Any] {
+        var fields: [String: Any] = [:]
+        if let section { fields["viewSectionIds"] = ["someday": section] }
+        return seedTask(id, title, status: "someday", fields)
+    }
+
+    private func somedaySeed(_ sections: [[String: Any]], tasks: [[String: Any]] = [], projects: [[String: Any]] = []) -> String {
+        seedDocument(tasks: tasks, projects: projects, settings: ["gtd": ["viewSections": ["someday": sections]]])
+    }
+
+    private func somedayPagedSections(last: String) -> [[String: Any]] {
+        let filler: [[String: Any]] = (0..<105).map { somedaySection("section-\($0)", "Section \($0)", order: $0) }
+        return filler + [somedaySection("last-section", last, order: 105)]
+    }
+
     private func somedaySectionCreateFlow(library: String, saveWithReturn: Bool) {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
         task79OpenSomeday(app)
@@ -10770,11 +10789,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedaySectionTaskNormal() {
-        somedaySectionTaskFlow(library: "87b236a7-57ca-44bd-8335-169d577e5af5", saveWithReturn: false)
+        somedaySectionTaskFlow(saveWithReturn: false)
     }
 
     func testSomedaySectionTaskLargestText() {
-        somedaySectionTaskFlow(library: "2a751e43-04c2-4507-ac8d-61880bcfc292", saveWithReturn: true)
+        somedaySectionTaskFlow(saveWithReturn: true)
     }
 
     private func task80OpenTaskPrompt(_ app: XCUIApplication, headingID: String) -> XCUIElement {
@@ -10805,9 +10824,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(task.exists, title)
     }
 
-    private func somedaySectionTaskFlow(library: String, saveWithReturn: Bool) {
+    private func task80Seed() -> String {
+        somedaySeed([somedaySection("task80-books", "Books", order: 0), somedaySection("no-section", "Imported ideas", order: 1)],
+                    tasks: [somedayIdea("task80-unsectioned", "Task80 Existing idea")])
+    }
+
+    private func somedaySectionTaskFlow(saveWithReturn: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task80Seed())]; app.launch()
         task79OpenSomeday(app)
         let books = "view-section:someday:task80-books"
         let imported = "view-section:someday:no-section"
