@@ -709,7 +709,7 @@ final class FoundationUITests: XCTestCase {
     private func reminderHandoverApp(_ suffix: String) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_REMINDER_HANDOVER_UI_"),
+        app.launchArguments = ["--native-ui-test-library", try freshOrStagedLibrary(suffix, prefix: "MINDWTR_REMINDER_HANDOVER_UI_", fresh: ["ADMISSION", "CANCEL", "COLD", "COLD_ACK", "REFUSAL", "WRAPPER"]),
             "--native-reminder-handover-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
         boardEnabled(app.buttons["reminder-handover-wrapper"], timeout: 60)
@@ -884,7 +884,7 @@ final class FoundationUITests: XCTestCase {
     func testReminderHandoverColdPersonalReplayWaitsForUnlockAndProcessesFreshCallback() throws {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library("COLD_PERSONAL_REPLAY", prefix: "MINDWTR_REMINDER_HANDOVER_UI_"),
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(),
             "--native-reminder-handover-fixture", "--native-app-lock-auth", "success,cancel,success,success",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
@@ -1916,6 +1916,11 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["review-guide-close"].exists)
     }
 
+
+    private func freshOrStagedLibrary(_ suffix: String, prefix: String, fresh: Set<String>) throws -> String {
+        if fresh.contains(suffix) { return UUID().uuidString.lowercased() }
+        return try task371Library(suffix, prefix: prefix)
+    }
 
     private func task371Library(_ suffix: String, prefix: String = "MINDWTR_UNLOCK_UI_") throws -> String {
         guard let raw = ProcessInfo.processInfo.environment[prefix + suffix + "_LIBRARY"] else {
