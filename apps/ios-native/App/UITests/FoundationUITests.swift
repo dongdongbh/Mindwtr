@@ -36696,7 +36696,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     private func processEditorApp(_ role: String, largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        let library = try task371Library(role, prefix: "MINDWTR_PROCESS_EDITOR_UI_")
+        let library = UUID().uuidString.lowercased()
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library, largest: largest)
         print("Process Inbox editor library \(role)=\(library)")
