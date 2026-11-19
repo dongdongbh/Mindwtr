@@ -30903,7 +30903,7 @@ extension FoundationUITests {
     }
 
 
-    private func task503Seed(_ suffix: String) -> String {
+    private func task503Seed(_ suffix: String, extraTasks: [[String: Any]] = []) -> String {
         let projectDeleted = seedRecent(60), areaA = "task503-area-a", areaB = "task503-area-b"
         var settings: [String: Any] = [:]
         if suffix == "LOCALIZED" { settings = ["language": "zh-Hans", "theme": "dark"] }
@@ -30926,6 +30926,7 @@ extension FoundationUITests {
                      ["areaId": index < 66 ? areaA : areaB, "deletedAt": seedRecent(300 + index)])
         }
         tasks.append(seedTask("task503-live", "Task503 live unrelated"))
+        tasks += extraTasks
         let projects = [
             seedProject("task503-project", "Task503 project", ["areaId": areaA, "deletedAt": projectDeleted]),
             seedProject("task503-other-project", "Task503 other project", ["areaId": areaB, "deletedAt": seedRecent(90), "order": 1]),
@@ -31201,9 +31202,10 @@ extension FoundationUITests {
 
     private func task508App(_ suffix: String, mode: String = "", largest: Bool = false,
                             terminal: Bool = false, language: String = "en-US") throws -> XCUIApplication {
-        let library = try task371Library(suffix, prefix: "MINDWTR_TRASH_PURGE_UI_")
         continueAfterFailure = false
         let app = XCUIApplication()
+        let library = seedLibrary(app, task503Seed(suffix, extraTasks: suffix == "ARRIVAL"
+            ? [seedTask("task508-arrival", "Task508 arrival", status: "reference")] : []))
         app.launchArguments = ["--native-ui-test-library", library, "--native-trash-purge-fixture",
             "-AppleLanguages", "(" + language + ")", "-AppleLocale", language.replacingOccurrences(of: "-", with: "_")]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
