@@ -6033,9 +6033,17 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(title.exists && title.isHittable)
     }
 
-    private func openTask119(_ library: String) -> XCUIApplication {
+    private func task119Seed() -> String {
+        let attachments = [seedAttachment("task119-file", "file", "Task119 file", "file:///private/var/mobile/Task119/missing.pdf"),
+                           seedAttachment("task119-edit", "link", "Existing guide", "https://example.com/original"),
+                           seedAttachment("task119-remove", "link", "Removed guide", "https://example.com/removed")]
+        let checklist: [[String: Any]] = [["id": "task119-check", "title": "Task119 step", "isCompleted": false]]
+        return seedDocument(tasks: [seedTask("task119-task", "Task119 Links", ["attachments": attachments, "checklist": checklist])])
+    }
+
+    private func openTask119() -> XCUIApplication {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task119Seed())]
         app.launch()
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
         app.buttons["Task119 Links"].tap(); boardTap(app, "task-mode-edit")
@@ -6057,7 +6065,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskAttachmentLinksCombinedSaveAndRestart() {
-        let app = openTask119("84d24b9e-5f9c-4a7c-9883-38c2972b4235")
+        let app = openTask119()
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Task119 Saved")
         let checklist = app.textFields["task-checklist-input-0"]
         revealTask119(app, checklist)
@@ -6093,7 +6101,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskAttachmentLinksEditRemoveSave() {
-        let app = openTask119("feef4d85-2ba5-404b-83f4-b23876529464")
+        let app = openTask119()
         revealTask119(app, app.buttons["task-attachment-add-link"])
         let edit = app.buttons["task-attachment-edit-task119-edit"]
         revealTask119(app, edit); edit.tap()
@@ -6124,7 +6132,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskAttachmentRawSheetColdRecoveryAndDiscard() {
-        let app = openTask119("7d2d5c29-6548-4a62-9d68-4271b2904222")
+        let app = openTask119()
         addTask119Links(app, "Guide | https://example.com/guide")
         revealTask119(app, app.buttons["task-attachment-add-link"])
         boardTap(app, "task-attachment-add-link")
