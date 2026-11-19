@@ -5758,7 +5758,8 @@ final class FoundationUITests: XCTestCase {
     private func task120Seed() -> String {
         let attachments = [seedAttachment("task120-web", "link", "Task120 web", "https://example.com/#task120-web"),
                            seedAttachment("task120-desktop", "link", "Task120 desktop", "/Users/dd/Desktop/Task120-plan.pdf"),
-                           seedAttachment("task120-unsupported", "link", "Task120 unsupported", "mindwtr-task120-unsupported://open")]
+                           seedAttachment("task120-unsupported", "link", "Task120 unsupported", "mindwtr-task120-unsupported://open"),
+                           seedAttachment("task120-file", "file", "Task120 file", "")]
         return seedDocument(tasks: [seedTask("task120-task", "Task120 Links", ["attachments": attachments])])
     }
 
@@ -5800,7 +5801,8 @@ final class FoundationUITests: XCTestCase {
         let unavailable = app.buttons["task-attachment-open-task120-unsupported"]
         revealTask119(app, unavailable); unavailable.tap()
         task120DismissAlert(app, containing: "Could not open")
-        XCTAssertFalse(app.buttons["task-attachment-open-task120-file"].exists)
+        let file = app.buttons["task-attachment-open-task120-file"]
+        revealTask119(app, file); XCTAssertTrue(file.exists)
         boardTap(app, "task-mode-view")
         let desktop = app.buttons["task-view-attachment-open-task120-desktop"]
         revealTask119(app, desktop); desktop.tap()
@@ -5808,7 +5810,8 @@ final class FoundationUITests: XCTestCase {
         let preview = app.buttons["task-view-attachment-open-task120-web"]
         revealTask119(app, preview); preview.tap()
         task120Browser(app, returnToApp: true)
-        XCTAssertFalse(app.buttons["task-view-attachment-open-task120-file"].exists)
+        let viewFile = app.buttons["task-view-attachment-open-task120-file"]
+        revealTask119(app, viewFile); XCTAssertTrue(viewFile.exists)
         boardTap(app, "task-view-close")
         XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         app.terminate()
