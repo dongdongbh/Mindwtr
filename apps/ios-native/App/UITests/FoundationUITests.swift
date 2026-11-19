@@ -4435,11 +4435,11 @@ final class FoundationUITests: XCTestCase {
             "calendar-item-", "Task129 scheduled task")).firstMatch
     }
 
-    func testCalendarUnscheduleNormal() { calendarUnscheduleFlow(library: "52de3127-c771-4c63-95e9-4a4655c4811f") }
-    func testCalendarUnscheduleLargestText() { calendarUnscheduleFlow(library: "7c3b2db7-60fb-478c-b5ac-8109c8952615") }
+    func testCalendarUnscheduleNormal() { calendarUnscheduleFlow() }
+    func testCalendarUnscheduleLargestText() { calendarUnscheduleFlow() }
 
-    private func calendarUnscheduleFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func calendarUnscheduleFlow() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(129, today: true))]
         app.launch(); openUnscheduleCalendar(app)
         let item = unscheduleItem(app); boardEnabled(item); item.tap()
         boardEnabled(app.buttons["calendar-action-unschedule"])
@@ -4482,11 +4482,11 @@ final class FoundationUITests: XCTestCase {
             "calendar-item-", "Task130 scheduled task")).firstMatch
     }
 
-    func testCalendarDeleteNormal() { calendarDeleteFlow(library: "6d41bd63-676b-4506-a6ec-01aad008a123") }
-    func testCalendarDeleteLargestText() { calendarDeleteFlow(library: "948625f3-bf33-4ad1-82af-6678c6ba6944") }
+    func testCalendarDeleteNormal() { calendarDeleteFlow() }
+    func testCalendarDeleteLargestText() { calendarDeleteFlow() }
 
-    private func calendarDeleteFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func calendarDeleteFlow() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(130, today: true))]
         app.launch(); openUnscheduleCalendar(app)
         let item = deleteCalendarItem(app); boardEnabled(item); item.tap()
         boardEnabled(app.buttons["calendar-action-delete"])
@@ -38840,8 +38840,8 @@ extension FoundationUITests {
          "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
     }
 
-    func scheduledTaskSeed(_ number: Int, recurring: Bool = false, settings: [String: Any] = [:]) -> String {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(86_400))
+    func scheduledTaskSeed(_ number: Int, recurring: Bool = false, today: Bool = false, settings: [String: Any] = [:]) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date().addingTimeInterval(today ? 0 : 86_400))
         let tomorrow = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
         var fields: [String: Any] = ["startTime": tomorrow]
         if recurring { fields["recurrence"] = ["rule": "daily"]; fields["dueDate"] = tomorrow }
