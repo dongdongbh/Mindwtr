@@ -12495,7 +12495,7 @@ final class FoundationUITests: XCTestCase {
 
 
     private func task464CalendarSettings(_ suffix: String, largest: Bool) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_CALENDAR_SETTINGS_UI_")
+        let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
