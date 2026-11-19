@@ -36944,7 +36944,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testContextsSortTitleSelectionCancelAndColdPersistence() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_CONTEXTS_SORT_UI_")
+        let library = UUID().uuidString.lowercased()
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         print("Contexts Sort UI library=\(library)")
@@ -38121,7 +38121,7 @@ extension FoundationUITests {
 
     func testContextsSavedFilterSortOrdersRowsAndSessionSortLeavesTheListSortAlone() throws {
         continueAfterFailure = false
-        let library = try task371Library("NORMAL", prefix: "MINDWTR_CONTEXTS_SAVED_SORT_UI_")
+        let library = UUID().uuidString.lowercased()
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
