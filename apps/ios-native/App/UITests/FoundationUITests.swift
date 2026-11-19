@@ -1406,9 +1406,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task456App(_ suffix: String, delivery: String = "") throws -> XCUIApplication {
-        let library = try task371Library(suffix, prefix: "MINDWTR_SEARCH_UI_")
         continueAfterFailure = false
         let app = XCUIApplication()
+        let library = seedLibrary(app, task454Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-search-fake-index", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if !delivery.isEmpty { app.launchEnvironment["MINDWTR_SEARCH_TEST_DELIVERY"] = delivery }
         return app
@@ -1486,6 +1486,7 @@ final class FoundationUITests: XCTestCase {
     func testNativeSearchRouteUsesExistingQueueAndForcesView() throws {
         let app = try task456App("ROUTE", delivery: "more")
         app.launch(); defer { app.terminate() }
+        task147Mode(app, "edit"); task147LeaveSettings(app)
         task456Enable(app); task456CloseGeneral(app)
         boardTap(app, "tab-menu")
         XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
@@ -1524,10 +1525,17 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func task454Seed() -> String {
+        seedDocument(tasks: [seedTask("task454-a", "Task454 first preview", status: "next", ["isFocusedToday": true]),
+                             seedTask("task454-b", "Task454 second preview", status: "next", ["isFocusedToday": true]),
+                             seedTask("task454-deleted", "Task454 deleted", status: "next", ["deletedAt": Self.seedTimestamp])],
+                     projects: [seedProject("project454", "Task454 project")], settings: ["gtd": ["focusTaskLimit": 9]])
+    }
+
     private func task454App(_ suffix: String, delivery: String = "") throws -> XCUIApplication {
-        let library = try task371Library(suffix, prefix: "MINDWTR_ENTITY_UI_")
         continueAfterFailure = false
         let app = XCUIApplication()
+        let library = seedLibrary(app, task454Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if !delivery.isEmpty { app.launchEnvironment["MINDWTR_ENTITY_TEST_DELIVERY"] = delivery }
         return app
@@ -1554,6 +1562,7 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeEntityLinkColdTaskUsesViewAndPreservesSavedEditPreference() throws {
         let app = try task454App("TASK")
+        app.launch(); task147Mode(app, "edit"); task147LeaveSettings(app); app.terminate()
         try task454Open(app, "mindwtr-native-dev://open?task=task454-a"); defer { app.terminate() }
         task454Preview(app, title: "Task454 first preview")
         boardTap(app, "task-view-close")
@@ -38628,11 +38637,15 @@ extension FoundationUITests {
         return try! (data as NSData).compressed(using: .zlib).base64EncodedString()
     }
 
-    func seededApp(_ seed: String, arguments: [String] = []) -> (app: XCUIApplication, library: String) {
-        let library = UUID().uuidString.lowercased()
-        let app = XCUIApplication()
-        app.launchArguments = ["--native-ui-test-library", library] + arguments
+    func seedLibrary(_ app: XCUIApplication, _ seed: String) -> String {
         app.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seed
+        return UUID().uuidString.lowercased()
+    }
+
+    func seededApp(_ seed: String, arguments: [String] = []) -> (app: XCUIApplication, library: String) {
+        let app = XCUIApplication()
+        let library = seedLibrary(app, seed)
+        app.launchArguments = ["--native-ui-test-library", library] + arguments
         return (app, library)
     }
 
