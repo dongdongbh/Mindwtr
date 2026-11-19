@@ -24491,18 +24491,28 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); boardTap(app, "search-close")
     }
 
+    private func task149Library(_ app: XCUIApplication) -> String {
+        let deleted = seedRecent(60)
+        return seedLibrary(app, seedDocument(
+            tasks: [seedTask("task149-task", "Task149 restore task", status: "next", ["projectId": "task149-project",
+                    "sectionId": "task149-section", "description": "Retained149 body", "deletedAt": deleted])],
+            projects: [seedProject("task149-project", "Task149 live project")],
+            sections: [["id": "task149-section", "projectId": "task149-project", "title": "Task149 section", "order": 0,
+                        "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]]))
+    }
+
     func testTrashTaskRestoreSwipeOnly() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("SWIPE", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
+        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
         app.launch(); task149OpenTrash(app); _ = task149RevealRestore(app)
         XCTAssertFalse(app.buttons["task-view-close"].exists, "A Trash row does not open the editor")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Trash Restore requires a tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
     }
 
-    private func task149RestoreFlow(_ library: String, largest: Bool = false) {
+    private func task149RestoreFlow(largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task149Library(app)]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task149OpenTrash(app); task149RevealRestore(app).tap()
         let row = app.descendants(matching: .any).matching(identifier: "trash-task-task149-task").firstMatch
@@ -24511,8 +24521,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task149OpenTrash(app); task149Restored(app); app.terminate()
     }
 
-    func testTrashTaskRestoreNormal() throws { task149RestoreFlow(try task371Library("NORMAL", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")) }
-    func testTrashTaskRestoreLargest() throws { task149RestoreFlow(try task371Library("LARGEST", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_"), largest: true) }
+    func testTrashTaskRestoreNormal() throws { task149RestoreFlow() }
+    func testTrashTaskRestoreLargest() throws { task149RestoreFlow(largest: true) }
 
     func testTrashTaskRestoreFailedSave() throws {
         continueAfterFailure = false
@@ -24576,18 +24586,28 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); boardTap(app, "search-close")
     }
 
+    private func task150Library(_ app: XCUIApplication) -> String {
+        let deleted = seedRecent(60)
+        return seedLibrary(app, seedDocument(
+            tasks: [seedTask("task150-task", "Task150 cascade task", status: "next", ["projectId": "task150-project",
+                    "sectionId": "task150-section", "description": "Retained150 body", "deletedAt": deleted])],
+            projects: [seedProject("task150-project", "Task150 restored project", ["deletedAt": deleted])],
+            sections: [["id": "task150-section", "projectId": "task150-project", "title": "Task150 section", "order": 0,
+                        "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp, "deletedAt": deleted]]))
+    }
+
     func testTrashProjectRestoreSwipeOnly() throws {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", try task371Library("SWIPE", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
+        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
         app.launch(); task149OpenTrash(app); _ = task150RevealRestore(app)
         XCTAssertFalse(app.buttons["task-view-close"].exists, "A Trash row does not open the editor")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Trash Restore requires a tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
     }
 
-    private func task150RestoreFlow(_ library: String, largest: Bool = false) {
+    private func task150RestoreFlow(largest: Bool = false) {
         continueAfterFailure = false
-        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = XCUIApplication(); app.launchArguments = ["--native-ui-test-library", task150Library(app)]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task149OpenTrash(app); task150RevealRestore(app).tap()
         let row = app.descendants(matching: .any).matching(identifier: "trash-project-task150-project").firstMatch
@@ -24596,8 +24616,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task149OpenTrash(app); task150Restored(app); app.terminate()
     }
 
-    func testTrashProjectRestoreNormal() throws { task150RestoreFlow(try task371Library("NORMAL", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")) }
-    func testTrashProjectRestoreLargest() throws { task150RestoreFlow(try task371Library("LARGEST", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_"), largest: true) }
+    func testTrashProjectRestoreNormal() throws { task150RestoreFlow() }
+    func testTrashProjectRestoreLargest() throws { task150RestoreFlow(largest: true) }
 
     func testTrashProjectRestoreFailedSave() throws {
         continueAfterFailure = false
