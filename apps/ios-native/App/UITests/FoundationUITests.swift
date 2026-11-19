@@ -3825,7 +3825,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
         app.launch(); task147Mode(app, "preview"); task147LeaveSettings(app)
         task147Open(app, inbox: true, tab: "view")
-        boardTap(app, "task-more"); boardTap(app, "task-duplicate")
+        taskMoreTap(app, "task-duplicate")
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: app.buttons["task-mode-edit"])
         waitForExpectations(timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task147 inbox")
@@ -4005,7 +4005,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-task-task139-task"); boardTap(app, "task-mode-edit")
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
-        boardTap(app, "task-more"); boardTap(app, "task-promote")
+        taskMoreTap(app, "task-promote")
         boardEnabled(app.textFields["task-promote-name"])
         XCTAssertTrue(app.staticTexts["task-promote-description"].exists)
         let expand = app.switches["task-promote-expand"]
@@ -4179,7 +4179,7 @@ final class FoundationUITests: XCTestCase {
         let reference = app.buttons["task-editor-status-reference"]; boardEnabled(reference)
         revealPagedElement(app, reference, in: app.scrollViews["task-editor-scroll"]); reference.tap()
         boardEnabled(app.buttons["task-reference-convert-to-action"])
-        boardTap(app, "task-more"); boardTap(app, "task-skip-occurrence")
+        taskMoreTap(app, "task-skip-occurrence")
         let error = app.staticTexts["task-view-error"]; XCTAssertTrue(error.waitForExistence(timeout: 30))
         XCTAssertTrue(error.label.contains("Save or discard"))
         boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
@@ -4207,7 +4207,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" unsaved")
         XCTAssertEqual(title.value as? String, "Task135 scheduled task unsaved")
-        boardTap(app, "task-more"); boardTap(app, "task-delete")
+        taskMoreTap(app, "task-delete")
     }
 
     private func taskDeleteFlow(seed: String) {
@@ -4285,7 +4285,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task133 scheduled task draft")
-        boardTap(app, "task-more"); boardTap(app, "task-cancel")
+        taskMoreTap(app, "task-cancel")
     }
 
     private func taskCancellationFlow(seed: String) {
@@ -4346,7 +4346,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task132 scheduled task draft")
-        boardTap(app, "task-more"); boardTap(app, "task-duplicate")
+        taskMoreTap(app, "task-duplicate")
     }
 
     private func taskDuplicateFlow(seed: String) {
@@ -4388,7 +4388,7 @@ final class FoundationUITests: XCTestCase {
     func testTaskShareLargestText() { taskShareFlow(seed: scheduledTaskSeed(131)) }
 
     private func openTaskShareSheet(_ app: XCUIApplication) {
-        boardTap(app, "task-more"); boardTap(app, "task-share")
+        taskMoreTap(app, "task-share")
         let close = app.buttons.matching(NSPredicate(format: "identifier == %@", "header.closeButton")).firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 20), app.debugDescription)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Share"; shot.lifetime = .keepAlways; add(shot)
@@ -8423,6 +8423,16 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["review-scope-done"].label, "Done tasks")
         boardTap(app, "review-scope-cancel")
         XCTAssertTrue(app.buttons["review-scope-done"].waitForNonExistence(timeout: 10))
+    }
+
+    private func taskMoreTap(_ app: XCUIApplication, _ id: String) {
+        boardTap(app, "task-more")
+        let item = app.buttons[id]
+        for _ in 0..<4 where !(item.waitForExistence(timeout: 2) && item.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        }
+        boardTap(app, id)
     }
 
     private func boardTap(_ app: XCUIApplication, _ id: String) {
