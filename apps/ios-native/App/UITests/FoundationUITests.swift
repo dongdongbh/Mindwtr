@@ -11537,6 +11537,12 @@ final class FoundationUITests: XCTestCase {
         if tap { toggle.tap() }
     }
 
+    private func task84Seed() -> String {
+        somedaySeed([somedaySection("task84-delete", "Task84 Delete section", order: 0),
+                     somedaySection("task84-keep", "Task84 Keep section", order: 1)],
+                    tasks: [somedayIdea("task84-assigned", "Task84 Assigned", section: "task84-delete")])
+    }
+
     private func task84AlertButton(_ alert: XCUIElement, id: String, label: String) -> XCUIElement {
 
         let identified = alert.buttons.matching(identifier: id).firstMatch
@@ -11779,7 +11785,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeleteNormalAndRestart() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "9012ed64-44f4-4649-b386-e3bf02b669fe"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task84Seed())]
         app.launch(); task83OpenManage(app, search: true)
         task83AssertRow(app, index: 0, title: "Task84 Delete section")
         task83AssertRow(app, index: 1, title: "Task84 Keep section")
@@ -11807,7 +11813,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeleteLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8087ee1b-8e8f-4b8d-bf64-a4515798a02d"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task84Seed())]
         app.launch(); task83OpenManage(app)
         let alert = task84OpenDelete(app, index: 0, title: "Task84 Delete section")
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -11827,7 +11833,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeleteLastPagedSection() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "1daacfef-eed1-43b1-b473-80ebaad93112"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, somedaySeed(somedayPagedSections(last: "Task84 Last section")))]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task84 Last section")
         task84ConfirmDelete(task84OpenDelete(app, index: 105, title: "Task84 Last section"))
@@ -11848,8 +11854,8 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "da6d64ca-e956-4f25-a8b0-5e70cbd8a717",
-                               "--native-someday-delete-read-failure"]
+        let library = seedLibrary(app, task84Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-delete-read-failure"]
         app.launch(); task83OpenManage(app)
         task84ConfirmDelete(task84OpenDelete(app, index: 0, title: "Task84 Delete section"))
         let failure = app.staticTexts["manage-someday-delete-error"]
@@ -11866,7 +11872,7 @@ final class FoundationUITests: XCTestCase {
         }
         task83AssertRow(app, index: 0, title: "Task84 Keep section")
         XCTAssertFalse(failure.exists)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "da6d64ca-e956-4f25-a8b0-5e70cbd8a717"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task84 Keep section")
         app.terminate()
@@ -11910,7 +11916,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeleteOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "bc30bd67-2f58-4318-89ea-2b2e40feaa30",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task84Seed()),
                                "--native-someday-delete-options-failure"]
         app.launch(); task83OpenManage(app)
         boardTap(app, "manage-someday-delete-0")
@@ -11934,7 +11940,7 @@ final class FoundationUITests: XCTestCase {
     func testSomedayManageDeleteDefiniteRefusalNeedsFreshConfirmation() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "00ad9209-6305-4508-8ef0-2ae8efb3ec78",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task84Seed()),
                                "--native-someday-delete-refusal"]
         app.launch(); task83OpenManage(app)
         task84ConfirmDelete(task84OpenDelete(app, index: 0, title: "Task84 Delete section"))
