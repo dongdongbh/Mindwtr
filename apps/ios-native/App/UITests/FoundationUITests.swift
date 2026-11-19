@@ -31659,7 +31659,7 @@ extension FoundationUITests {
     }
 
     func testTask551ExistingGtdScheduleDraftStillSavesAndRecovers() throws {
-        task103Normal(try task371Library("SCHEDULE", prefix: "MINDWTR_POMODORO_SETTINGS_UI_"))
+        task103Normal(UUID().uuidString.lowercased())
     }
 
     func testTask551PomodoroSettingsPersistAndNoticeAppearsOncePerVisit() throws {
