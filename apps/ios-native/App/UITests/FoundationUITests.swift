@@ -1863,7 +1863,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeReminderResponseCompleteSurvivesRestart() throws {
-        let library = try task371Library("COMPLETE", prefix: "MINDWTR_RESPONSE_UI_")
+        let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
