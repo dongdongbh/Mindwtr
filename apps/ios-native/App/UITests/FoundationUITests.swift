@@ -3852,8 +3852,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["gtd-error"].exists)
     }
 
-    private func task141Flow(_ library: String, legacy: Bool = false) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task141Flow(legacy: Bool = false) {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library",
+            seedLibrary(app, seedDocument(settings: ["gtd": ["autoArchiveDays": legacy ? 45 : 30]]))]
         app.launch(); task141Open(app)
         if legacy {
             for days in [0, 1, 3, 7, 14, 30, 60] { XCTAssertFalse(app.buttons["gtd-autoArchiveDays-" + String(days)].isSelected) }
@@ -3866,9 +3868,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testAutoArchiveLegacyInterval() { task141Flow("7d0ac683-d696-4736-b7cc-5580b663dd3b", legacy: true) }
-    func testAutoArchiveNormal() { task141Flow("9ef6c710-dd5f-46f5-bc0a-bb525440bdaa") }
-    func testAutoArchiveLargest() { task141Flow("54228a48-7c4d-4769-b0f5-9a3d86173c65") }
+    func testAutoArchiveLegacyInterval() { task141Flow(legacy: true) }
+    func testAutoArchiveNormal() { task141Flow() }
+    func testAutoArchiveLargest() { task141Flow() }
 
     func testAutoArchiveFailedSave() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
