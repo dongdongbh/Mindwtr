@@ -14832,6 +14832,11 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task85Seed() -> String {
+        somedaySeed([somedaySection("task85-alpha", "Task85 Alpha", order: 0), somedaySection("task85-bravo", "Task85 Bravo", order: 1),
+                     somedaySection("task85-charlie", "Task85 Charlie", order: 2)])
+    }
+
     private func task85Arrow(_ app: XCUIApplication, index: Int, up: Bool) -> XCUIElement {
         let arrow = app.buttons.matching(identifier: "manage-someday-\(up ? "up" : "down")-\(index)").firstMatch
 
@@ -14858,7 +14863,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderNormalAndRestart() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "bc3bb075-e4b2-4bab-80c3-4d6d3d3dabac"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed())]
         app.launch(); task83OpenManage(app, search: true)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         XCTAssertFalse(task85Arrow(app, index: 0, up: true).isEnabled)
@@ -14877,7 +14882,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderLargestText() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0569bcb6-1172-44b0-a2ea-8f23647396e5"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed())]
         app.launch(); task83OpenManage(app)
         func assertFullTitle(_ index: Int, _ expected: String) {
             let row = app.descendants(matching: .any).matching(identifier: "manage-someday-row-\(index)").firstMatch
@@ -14906,7 +14911,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderAcrossPageAndRestart() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "abc52dfd-8952-4fd5-a736-cadd6ad4f9b1"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, somedaySeed(somedayPagedSections(last: "Task85 Last section")))]
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 105, title: "Task85 Last section")
         task85Move(app, index: 105, up: true)
@@ -14920,8 +14925,8 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderPostAckReadRetryOnly() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "db2ec7a4-1afa-480a-8cfe-e83e6ad1c8a1",
-                               "--native-someday-order-read-failure"]
+        let library = seedLibrary(app, task85Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-order-read-failure"]
         app.launch(); task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
@@ -14934,7 +14939,7 @@ final class FoundationUITests: XCTestCase {
         }
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
         XCTAssertFalse(failure.exists)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "db2ec7a4-1afa-480a-8cfe-e83e6ad1c8a1"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
         app.terminate()
@@ -14972,7 +14977,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderOptionsReadNeedsFreshArrow() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "9fd32e61-fd7e-41ff-baf1-a0d22269879a",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed()),
                                "--native-someday-order-options-failure"]
         app.launch(); task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
@@ -14989,7 +14994,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderDefiniteRefusalNeedsFreshArrow() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "6f4fd215-6ce4-4353-99a2-0f882bafd440",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed()),
                                "--native-someday-order-refusal"]
         app.launch(); task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
