@@ -8716,6 +8716,10 @@ final class FoundationUITests: XCTestCase {
             if keyboard.exists && keyboard.frame.intersects(frame) {
                 frame.size.height = max(0, keyboard.frame.minY - frame.minY)
             }
+            let toolbar = app.descendants(matching: .any).matching(identifier: "markdown-toolbar").firstMatch
+            if toolbar.exists && toolbar.frame.intersects(frame) {
+                frame.size.height = max(0, toolbar.frame.minY - frame.minY)
+            }
             if scroll.identifier == "process-inbox-scroll" {
                 frame.size.height = max(0, frame.height - 20)
             }
@@ -8751,7 +8755,7 @@ final class FoundationUITests: XCTestCase {
             let endY = startY + (above ? distance : -distance)
             let origin = app.coordinate(withNormalizedOffset: .zero)
 
-            let x = outerEdge ? frame.minX + 4 : frame.midX
+            let x = outerEdge || app.keyboards.firstMatch.exists ? frame.minX + 4 : frame.midX
             origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: x, dy: endY)),
                 withVelocity: .slow, thenHoldForDuration: 0.2)
