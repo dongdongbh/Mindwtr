@@ -14803,9 +14803,13 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["manage-back"])
     }
 
-    private func task96Normal(library: String, kind: String) {
+    private func task96Seed() -> String {
+        seedDocument(tasks: [seedTask("task96-task", "Task96 taxonomy", ["contexts": ["@A96"], "tags": ["#A96"]])])
+    }
+
+    private func task96Normal(kind: String) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task96Seed())]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         let original = kind == "context" ? "@A96" : "#A96"
         let edited = kind == "context" ? "@B96" : "#B96"
@@ -14834,14 +14838,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testManageTaxonomyContextFinal() { task96Normal(library: "9a5126f0-9e99-4428-a759-cba0c238b1f5", kind: "context") }
-    func testManageTaxonomyContextNormal() { task96Normal(library: "76d85c9d-85fb-44c9-859a-5c6b690deb09", kind: "context") }
-    func testManageTaxonomyTagNormal() { task96Normal(library: "c4b0d6d9-af9f-426e-91e9-2d525bf7b4bb", kind: "tag") }
-    func testManageTaxonomyLargestNormal() { task96Normal(library: "7deb0da9-3494-4b60-8d30-c1899d73077d", kind: "tag") }
+    func testManageTaxonomyContextFinal() { task96Normal(kind: "context") }
+    func testManageTaxonomyContextNormal() { task96Normal(kind: "context") }
+    func testManageTaxonomyTagNormal() { task96Normal(kind: "tag") }
+    func testManageTaxonomyLargestNormal() { task96Normal(kind: "tag") }
 
     func testManageTaxonomyOptions() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ce8fc4ba-9fc2-498e-90f7-ac6fbdb645bb", "--native-manage-taxonomy-options-read-failure"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task96Seed()), "--native-manage-taxonomy-options-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "context")
         XCTAssertTrue(app.staticTexts["manage-taxonomy-error"].waitForExistence(timeout: 10))
@@ -14868,7 +14872,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageTaxonomyRead() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d88fec11-45d7-488d-af8b-436b61cebe4f", "--native-manage-taxonomy-read-failure"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task96Seed()), "--native-manage-taxonomy-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "context")
         task96Name(app, "@B96"); task96Save(app)
