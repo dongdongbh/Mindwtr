@@ -30233,6 +30233,19 @@ extension FoundationUITests {
         ["#Task196 café 🧭", "#Task196 cafe\u{301} 🧭", "#Task196 CASE", "#Task196 imported " + String(repeating: "x", count: 2_001)]
     }
 
+    private func task196Seed() -> String {
+        let picks = task196Picks
+        let pool: [String] = (0...204).map { (index: Int) -> String in String(format: "#Task196 pool %03d", index) }
+        let tags: [[String]] = [[picks[0]], [picks[1], picks[3]], [picks[2]], pool + ["#task196 case"]]
+        let selectable: [[String: Any]] = (1...4).map { (index: Int) -> [String: Any] in
+            self.seedTask(String(format: "task193-inbox-%02d", index), String(format: "Task193 inbox batch %02d", index),
+                          status: "reference", ["tags": tags[index - 1]])
+        }
+        let readonly = seedTask("task193-inbox-05", "Task193 inbox batch 05", status: "reference", ["projectId": "task196-archived"])
+        return seedDocument(tasks: selectable + [readonly],
+                            projects: [seedProject("task196-archived", "Task196 archived", status: "archived", ["archivedAt": seedRecent(3_600)])])
+    }
+
     private func task196OpenRemove(_ app: XCUIApplication) {
         task192Tap(app, "reference-bulk-remove-tag", scrollID: "reference-bulk-actions-scroll")
         XCTAssertTrue(app.descendants(matching: .any)["reference-bulk-remove-tag-dialog"].waitForExistence(timeout: 15))
@@ -30529,8 +30542,8 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagReadRetryAndLateResponsesStayInSession() {
         continueAfterFailure = false
-        let library = "dde9e7e6-e5e1-4aa3-8856-effa38b0e336"
         let app = uiApp()
+        let library = seedLibrary(app, task196Seed())
         app.launchArguments = task192Arguments(library) + ["--native-reference-remove-read-tests"]
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox")
         task196OpenRemove(app)
