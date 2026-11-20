@@ -1992,6 +1992,38 @@ final class FoundationUITests: XCTestCase {
         return reader
     }
 
+    func testSyncPassphraseDraftSurvivesSyncCompletion() throws {
+        let server = try localWebDAV(), collection = try localWebDAVCollection()
+        let load = (0..<1500).map { seedTask("sync-load-\($0)", "Sync load \($0)") }
+        let (app, _) = seededApp(seedDocument(tasks: load), arguments: ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app); task322WebDav(app)
+        task322Type(app, "sync-url", collection)
+        task322Type(app, "sync-username", server.user)
+        task322Type(app, "sync-password", server.password, secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save")
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 90)
+        let stamp = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}, .*")).firstMatch
+        XCTAssertTrue(stamp.waitForExistence(timeout: 60))
+        let before = stamp.label
+        revealPagedElement(app, open, in: app.scrollViews["sync-screen"]); boardTap(app, "sync-encryption-open-enable")
+        task322Type(app, "sync-encryption-next", "abc", secure: true)
+        let next = app.secureTextFields["sync-encryption-next"]
+        func focused() -> Bool { (next.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+        XCTAssertTrue(focused(), "Typing leaves the passphrase field focused")
+        let syncNow = app.buttons["sync-now"]
+        revealPagedElement(app, syncNow, in: app.scrollViews["sync-screen"]); boardEnabled(syncNow, timeout: 30); syncNow.tap()
+        next.tap()
+        let refocusedDuringSync = stamp.label == before
+        print("passphrase refocused during sync: \(refocusedDuringSync)")
+        let synced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in stamp.exists && stamp.label != before }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [synced], timeout: 90), .completed, "A sync must complete while the passphrase draft is open")
+        XCTAssertEqual((next.value as? String ?? "").count, 3, "A finished sync must keep the typed passphrase draft")
+        XCTAssertTrue(focused(), "A finished sync must not move focus out of the passphrase field")
+    }
+
     private func localEncryptionLibrary() -> String {
         let library = UUID().uuidString.lowercased()
         enableEncryption(library, backend: "off")
