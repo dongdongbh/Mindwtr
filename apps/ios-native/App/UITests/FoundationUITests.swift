@@ -2560,6 +2560,11 @@ final class FoundationUITests: XCTestCase {
         let field = secure ? app.secureTextFields[id] : app.textFields[id]
         boardEnabled(field, timeout: 30)
         revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
+        let keyboard = app.keyboards.firstMatch, screen = app.scrollViews["sync-screen"]
+        if keyboard.exists, field.frame.maxY > keyboard.frame.minY - 64 {
+            screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        }
         XCTAssertGreaterThanOrEqual(field.frame.height, 44 - 0.01)
         field.tap(); field.typeText(text)
         if secure {
