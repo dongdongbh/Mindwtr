@@ -21095,7 +21095,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskRecurrenceFocusedSaveWeeklyCustomUntilDiscardAndRestart() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "52c00e42-3c56-4a2b-a843-234072fef280"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
