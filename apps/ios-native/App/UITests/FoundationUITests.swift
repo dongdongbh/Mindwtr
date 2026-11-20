@@ -28126,6 +28126,22 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func task186ReferenceSeed(_ number: Int, actions: [String], fields: [String: [String: Any]] = [:],
+                                      projects: [[String: Any]] = [], settings: [String: Any] = [:]) -> String {
+        let id = "task\(number)", title = "Task\(number)"
+        let pages: [[String: Any]] = (0...129).map { (page: Int) -> [String: Any] in
+            self.seedTask(id + String(format: "-page-%03d", page), title + String(format: " Page %03d", page), status: "reference")
+        }
+        let rows: [[String: Any]] = actions.map { (action: String) -> [String: Any] in
+            self.seedTask(id + "-" + action, title + " action " + action, status: "reference", fields[action] ?? [:])
+        }
+        let readonly = seedTask(id + "-readonly", title + " action readonly", status: "reference", ["projectId": id + "-archived"])
+        let unicode: [[String: Any]] = [seedTask(id + "-\u{00E9}", title + " Unicode NFC", status: "reference"),
+                                        seedTask(id + "-e\u{0301}", title + " Unicode NFD", status: "reference")]
+        let archived = seedProject(id + "-archived", title + " archived", status: "archived", ["archivedAt": seedRecent(3_600)])
+        return seedDocument(tasks: pages + rows + [readonly] + unicode, projects: projects + [archived], settings: settings)
+    }
+
     private func task186Open(_ app: XCUIApplication) {
         let ready = NSPredicate { _, _ in app.buttons["tab-menu"].exists || app.buttons["trash-back"].exists || app.buttons["reference-overflow-button"].exists }
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 30) == .completed)
@@ -28259,7 +28275,7 @@ final class FoundationUITests: XCTestCase {
     func testTask186ReferenceDeleteLargest() { task186Flow("60fe5a51-ac9c-4a8d-bd09-0e5f46151f44") }
     func testTask186ReferenceSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7c70441a-079b-41ea-87f5-25789fe8ae17"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(186, actions: ["plain"]))]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let more = app.buttons["reference-more"]
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
@@ -28314,7 +28330,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask186ReferenceExactUnicodeIdentity() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f4c60ce1-4363-487f-a0e1-df1587e3b066"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(186, actions: ["plain"]))]
         app.launch(); task186Open(app); task186Filter(app, "Task186 Unicode")
         referenceGroup(app, "none")
         task186DeleteAction(app, "task186-e\u{0301}").tap()
@@ -28379,7 +28395,7 @@ final class FoundationUITests: XCTestCase {
     func testTask187ReferenceNextLargest() { task187Flow("355f7cb9-33bc-48be-a8f3-64857c691da2") }
     func testTask187ReferenceNextSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "12c5026c-4d3f-4973-9c58-d476029ff1da"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(187, actions: ["plain"]))]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
         let last = app.descendants(matching: .any).matching(identifier: "task-title-task187-page-129").firstMatch
@@ -28423,7 +28439,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask187ReferenceNextExactUnicodeIdentity() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c4cfa6ae-cf6b-4c11-8e84-ab0be00ee691"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(187, actions: ["plain"]))]
         app.launch(); task186Open(app); task186Filter(app, "Task187 Unicode"); referenceGroup(app, "none")
         task187NextAction(app, "task187-e\u{0301}").tap()
         boardEnabled(app.buttons["reference-overflow-button"], timeout: 30)
@@ -28434,6 +28450,10 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(rows.allElementsBoundByIndex.contains { $0.identifier.utf8.elementsEqual("task-title-task187-e\u{0301}".utf8) })
             XCTAssertFalse(app.buttons["persistence-retry"].exists); app.terminate()
         }
+    }
+
+    private func task188Seed() -> String {
+        task186ReferenceSeed(188, actions: ["current", "waiting", "focused"], fields: ["focused": ["isFocusedToday": true]])
     }
 
     private func task188CancelStatus(_ app: XCUIApplication) {
@@ -28552,7 +28572,7 @@ final class FoundationUITests: XCTestCase {
     func testTask188ReferenceStatusArabicLayout() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "eb06454e-1a6a-4cfe-96f6-ef9c620ad265",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task188Seed()),
                                "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action", rtl: true); referenceGroup(app, "none")
         task188StatusAction(app, "task188-waiting", rtl: true)
@@ -28577,7 +28597,7 @@ final class FoundationUITests: XCTestCase {
     func testTask188ReferenceStatusCancelAndReadOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e6d121df-a7cb-4236-b7aa-747c29047689"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task188Seed())]
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
         let last = app.descendants(matching: .any).matching(identifier: "task-title-task188-page-129").firstMatch
@@ -28675,7 +28695,7 @@ final class FoundationUITests: XCTestCase {
     func testTask188ReferenceStatusExactUnicodeIdentity() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0cca6899-03ea-4d8f-9d6d-b46d957ae04a"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task188Seed())]
         app.launch(); task186Open(app); task186Filter(app, "Task188 Unicode"); referenceGroup(app, "none")
         task188StatusAction(app, "task188-e\u{0301}")
         boardTap(app, "reference-status-inbox")
@@ -28694,6 +28714,23 @@ final class FoundationUITests: XCTestCase {
 
 
 extension FoundationUITests {
+    private func task189Seed(timeSpent: Bool) -> String {
+        let tags: [String] = ["#Task189 A", "#Task189 B"]
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        let fields: [String: [String: Any]] = [
+            "plain": ["projectId": "task189-active", "tags": tags],
+            "strict": ["tags": tags, "recurrence": recurrence],
+            "focused": ["isFocusedToday": true, "timeSpentMinutes": 17],
+            "cancel": ["timeSpentMinutes": 17]]
+        let pomodoro: [String: Any] = ["linkTask": true]
+        let gtd: [String: Any] = ["pomodoro": pomodoro]
+        let features: [String: Any] = ["pomodoro": true]
+        var settings: [String: Any] = [:]
+        if timeSpent { settings = ["features": features, "gtd": gtd] }
+        return task186ReferenceSeed(189, actions: ["plain", "strict", "focused", "cancel"], fields: fields,
+                                    projects: [seedProject("task189-active", "Task189 Active Project")], settings: settings)
+    }
+
     private func task189Open(_ app: XCUIApplication, _ suffix: String, showMinutes: Bool, rtl: Bool = false) {
         task188StatusAction(app, "task189-" + suffix, rtl: rtl)
         let action = app.buttons.matching(identifier: "reference-status-completion-time").firstMatch
@@ -28806,7 +28843,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateHidden() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "53a5a9d9-c484-43be-bf86-58eaed9ee049"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189Seed(timeSpent: false))]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action"); referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task189 A", open: true)
         referenceFold(app, "tag:#Task189 B", open: true, toggle: true)
@@ -28823,7 +28860,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateArabicLayout() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d4efd3ab-c5c4-4efb-9cf0-ea417aec98d4", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189Seed(timeSpent: true)), "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action", rtl: true); referenceGroup(app, "none")
         task189Open(app, "focused", showMinutes: true, rtl: true)
         XCTAssertNotEqual(app.datePickers["reference-backdate-picker"].label, "Completion time")
@@ -28837,7 +28874,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateCancelReadOnlyAndPaging() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "428b5725-26e4-42fc-8c7c-3276a07485da"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189Seed(timeSpent: true))]
         app.launch(); task186Open(app); task186Filter(app, "Task189 Page"); referenceGroup(app, "none")
         let more = app.buttons["reference-more"]
         if more.exists { task186Reveal(app, more); boardEnabled(more); more.tap() }
@@ -28895,6 +28932,13 @@ extension FoundationUITests {
 
 
 extension FoundationUITests {
+    private func task190Seed() -> String {
+        let choices: [[String: Any]] = (1...120).map { (choice: Int) -> [String: Any] in
+            self.seedProject("task190-choice-\(choice)", "Task190 Choice \(choice)", ["order": choice])
+        }
+        return task186ReferenceSeed(190, actions: ["cancel"], projects: choices)
+    }
+
     private func task190Reveal(_ app: XCUIApplication, _ row: XCUIElement) {
         let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 10))
@@ -29061,7 +29105,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationCancelReadOnlyAndMoreThan100Choices() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "de85126e-45e2-492e-8d2d-8ce68df38427"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task190Seed())]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action"); referenceGroup(app, "none")
         let readonly = app.descendants(matching: .any).matching(identifier: "task-title-task190-readonly").firstMatch
         task186Reveal(app, readonly); readonly.swipeLeft()
