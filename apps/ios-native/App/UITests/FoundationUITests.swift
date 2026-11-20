@@ -18823,7 +18823,7 @@ final class FoundationUITests: XCTestCase {
         let identifier = prefix + "-section-" + id
         let matches = app.buttons.matching(identifier: identifier)
         let button = matches.allElementsBoundByIndex.first { $0.identifier.utf8.elementsEqual(identifier.utf8) } ?? matches.firstMatch
-        revealPagedElement(app, button, in: app.scrollViews[prefix + "-scroll"])
+        revealPagedElement(app, button, in: app.descendants(matching: .any).matching(identifier: prefix + "-scroll").firstMatch)
         boardEnabled(button); XCTAssertEqual(button.value as? String, open ? "Collapse" : "Expand")
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001)
         if toggle { button.tap(); boardEnabled(app.buttons[tab + "-overflow-button"]) }
@@ -18845,7 +18845,7 @@ final class FoundationUITests: XCTestCase {
         historyViewTab(app, "done"); boardTap(app, "search-open"); boardEnabled(app.textFields["search-input"])
         boardTap(app, "search-close"); historyViewFold(app, "done", "task76-area-a", open: false)
         let task = app.buttons["task-title-task76-done-b"]
-        revealPagedElement(app, task, in: app.scrollViews["done-scroll"]); task.tap()
+        revealPagedElement(app, task, in: app.collectionViews["done-scroll"]); task.tap()
         boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
         historyViewFold(app, "done", "task76-area-a", open: false)
         app.terminate(); app.launch(); historyViewOpen(app)
