@@ -7560,11 +7560,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardSwipeDuplicateTrashAndReturn() { boardSwipeDuplicateTrashAndReturn() }
-    func testDeferredActivationBoardSwipeRegression() { boardSwipeDuplicateTrashAndReturn(library: "9221ff3b-2fd3-4bb7-af02-1fa55c28efc8") }
+    func testDeferredActivationBoardSwipeRegression() { boardSwipeDuplicateTrashAndReturn(seed: deferredProjectSeed()) }
 
-    private func boardSwipeDuplicateTrashAndReturn(library: String? = nil) {
+    private func boardSwipeDuplicateTrashAndReturn(seed: String? = nil) {
         let app = uiApp()
-        if let library { app.launchArguments = ["--native-ui-test-library", library] }
+        if let seed { app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)] }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -18772,14 +18772,18 @@ final class FoundationUITests: XCTestCase {
             thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
     }
 
-    private func deferredProjectActivation() {
-        let app = uiApp()
+    private func deferredProjectSeed() -> String {
         let projects: [[String: Any]] = ["waiting", "someday"].flatMap { status in
             ["a", "b"].enumerated().map { order, suffix in
                 self.seedProject("task77-\(status)-\(suffix)", "Task77 \(status) \(suffix.uppercased())", status: status, ["order": order])
             }
         }
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: projects))]; app.launch()
+        return seedDocument(projects: projects)
+    }
+
+    private func deferredProjectActivation() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, deferredProjectSeed())]; app.launch()
         for view in ["waiting", "someday"] {
             deferredProjectOpen(app, view)
             let row = deferredProjectRow(app, view, "a")
