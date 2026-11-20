@@ -12394,6 +12394,10 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func managePerson(_ id: String, _ name: String, _ fields: [String: Any] = [:]) -> [String: Any] {
+        ["id": id, "name": name, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp].merging(fields) { $1 }
+    }
+
     private func task93Person(_ app: XCUIApplication, index: Int, title: String) -> XCUIElement {
         let trash = app.buttons["manage-person-delete-\(index)"]
         revealPagedElement(app, trash, in: app.scrollViews["manage-someday-scroll"],
@@ -12428,7 +12432,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteCancelAndCommit() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "cb39e0a0-185a-43c8-8e64-d993ea5ef824"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task93-normal", "Task93 Delete normal")]))]
         app.launch(); task92OpenPeople(app, search: true)
         task93Cancel(task93Alert(app, index: 0, title: "Task93 Delete normal"))
         task93Person(app, index: 0, title: "Task93 Delete normal")
@@ -12443,7 +12447,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ade7e4ad-ea5c-41cc-8328-e29af88447e7"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task93-largest", "Task93 Delete largest")]))]
         app.launch(); task92OpenPeople(app)
         let alert = task93Alert(app, index: 0, title: "Task93 Delete largest")
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -12465,7 +12469,9 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteLastPagedPerson() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e2aec463-196a-4e28-88de-03cb463f796f"]
+        let people = (0..<105).map { managePerson(String(format: "task93-person-%03d", $0), String(format: "Task93 Delete %03d", $0)) }
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(people: people + [managePerson("task93-paging", "Task93 Delete paging")]))]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 105, title: "Task93 Delete paging"))
         boardEnabled(app.buttons["manage-back"], timeout: 20)
@@ -12478,8 +12484,8 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8ec704f8-8d0c-4dff-9977-64069bcc541d",
-                               "--native-manage-person-delete-read-failure"]
+        let library = seedLibrary(app, seedDocument(people: [managePerson("task93-readfailure", "Task93 Delete readfailure")]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-manage-person-delete-read-failure"]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete readfailure"))
         let failure = app.staticTexts["manage-person-delete-error"]
@@ -12495,7 +12501,7 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["manage-back"], timeout: 20)
         XCTAssertFalse(failure.exists)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "8ec704f8-8d0c-4dff-9977-64069bcc541d"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task92OpenPeople(app)
         XCTAssertFalse(app.staticTexts["manage-person-name-0"].exists && app.staticTexts["manage-person-name-0"].label == "Task93 Delete readfailure")
         app.terminate()
@@ -12504,7 +12510,8 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeletePostAckRestorationSettlesReadRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e34a62f7-7779-4227-9045-05eaf070d61e",
+        let library = seedLibrary(app, seedDocument(people: [managePerson("task93-restored", "Task93 Delete restored-after-ack")]))
+        app.launchArguments = ["--native-ui-test-library", library,
                                "--native-manage-person-delete-read-failure", "--native-manage-person-delete-restore-after-ack"]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete restored-after-ack"))
@@ -12522,7 +12529,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["manage-back"], timeout: 20)
         XCTAssertFalse(failure.exists)
         task93Person(app, index: 0, title: "Task93 Delete restored-after-ack")
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "e34a62f7-7779-4227-9045-05eaf070d61e"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task92OpenPeople(app)
         task93Person(app, index: 0, title: "Task93 Delete restored-after-ack")
         app.terminate()
@@ -12566,7 +12573,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ad572103-9e61-492b-9e28-78edcde21719",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task93-options", "Task93 Delete optionsfailure")])),
                                "--native-manage-person-delete-options-read-failure"]
         app.launch(); task92OpenPeople(app)
         boardTap(app, "manage-person-delete-0")
@@ -12653,10 +12660,20 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
     }
 
+    private func task91Seed() -> String {
+        let suffixes = (0...105).map { String(format: "%03d", $0) }
+        let people = suffixes.map { managePerson("task91-person-" + $0, "Task91 Person " + $0,
+                                                 $0 == "000" ? ["referenceLink": "https://example.com/task91"] : [:]) }
+        let tasks = suffixes.map { seedTask("task91-task-" + $0, "Task91 task " + $0, ["contexts": ["@Task91 Person " + $0], "tags": ["#task91-" + $0]]) }
+        let completed = seedTask("task91-completed", "Task91 completed", status: "done",
+                                 ["contexts": ["@Task91 Person 000"], "completedAt": Self.seedTimestamp])
+        return seedDocument(tasks: tasks + [completed], people: people)
+    }
+
     func testManageInventoryNormal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "488df458-0586-487a-b13e-15d7a105a628"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task91Seed())]
         app.launch(); task83OpenManage(app, search: true, ensureOpen: false)
         task91Section(app, "people", open: true)
         XCTAssertEqual(app.staticTexts["manage-person-name-0"].label, "Task91 Person 000")
@@ -12683,7 +12700,7 @@ final class FoundationUITests: XCTestCase {
     func testManageInventoryLargest() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f8a0ffa2-e2a5-47a7-85b1-5f3b1b7847b8"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task91Seed())]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
         let review = app.buttons["manage-person-review-0"]
@@ -12700,7 +12717,7 @@ final class FoundationUITests: XCTestCase {
     func testManageInventoryPaging() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e85794f8-4427-4de0-9447-8fead6d10dfb"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task91Seed())]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task91Section(app, "people", open: true)
         task91PersonSearch(app, index: 105, completed: false)
@@ -12742,7 +12759,7 @@ final class FoundationUITests: XCTestCase {
     func testManageInventoryEmpty() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "09010796-6f5f-4f7f-95e6-d46b03949ce7"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         for section in ["people", "contexts", "tags"] {
             task91Section(app, section, open: true)
@@ -23067,7 +23084,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateNormal() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5a8ebac1-a7b1-471b-90c2-ed8eb94c6a0f"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task92-existing", "Task92 Existing")]))]
         app.launch(); task92OpenPeople(app, search: true)
         task92OpenPersonEditor(app)
         let input = app.textFields["manage-person-create-name"]
@@ -23103,7 +23120,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateLargestText() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0ea9d301-2362-4635-971f-c641b981ede0"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         let scroll = app.scrollViews.containing(.textField, identifier: "manage-person-create-name").firstMatch
         for control in [app.textFields["manage-person-create-name"], app.textViews["manage-person-create-note"],
@@ -23129,7 +23146,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateRestore() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "399138de-da0a-465d-a619-aafe4fa200b5"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Task92 Restore")
         task92PersonTap(app, "save"); task92PersonClosed(app)
@@ -23165,7 +23182,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateOptionsReadRecovery() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "fa10b77a-7934-43b7-955a-0c9f6d8734f2",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-person-create-options-read-failure"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         let failure = app.staticTexts["manage-person-create-error"]
@@ -23285,7 +23302,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonEditNormal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "a9ea9848-c6fb-4a02-939b-acf5735e7084"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task94-original", "A Task94 Original")]))]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         let input = app.textFields["manage-person-edit-name"]
         boardEnabled(input)
@@ -23307,7 +23324,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonEditLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5d33bd4f-03e1-41fe-af36-8bdc1ba6e6d8"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task94-original", "A Task94 Original")]))]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         let scroll = app.scrollViews.containing(.textField, identifier: "manage-person-edit-name").firstMatch
         for control in [app.textFields["manage-person-edit-name"], app.textViews["manage-person-edit-note"],
@@ -23328,7 +23345,8 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonEditCollision() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "726b8923-47e1-49e2-826b-04a348f93c92"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task94-original", "A Task94 Original"),
+                                                                                     managePerson("task94-destination", "Z Task94 Destination")]))]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         task94Fill(app, name: "z task94 destination")
         task94Tap(app, "save"); task94Closed(app)
@@ -23360,7 +23378,8 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonEditOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8f7f570b-75cf-42be-a314-56c9640b9862", "--native-manage-person-edit-options-read-failure"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task94-original", "A Task94 Original")])),
+                               "--native-manage-person-edit-options-read-failure"]
         app.launch(); task92OpenPeople(app); task94OpenEditor(app)
         XCTAssertTrue(app.staticTexts["manage-person-edit-error"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["manage-person-edit-save"].isEnabled)
@@ -23422,7 +23441,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonEditCreateRegression() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "375474f6-1f70-4964-80e1-17c231529c03"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task94-original", "A Task94 Original")]))]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Create Regression 94", note: "Task94 edited note", reference: "obsidian://task94/reference")
         task92PersonTap(app, "save"); task92PersonClosed(app)
