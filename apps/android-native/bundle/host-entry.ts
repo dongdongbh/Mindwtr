@@ -180,6 +180,7 @@ import { createIOSStartupPromptHost, createNativeAbout } from './host-about';
 import { readShareCard } from './host-share-card';
 import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
 import { readMarkdownReferences } from './host-markdown-references';
+import { createIOSSiriReminders } from './host-ios-siri-reminders';
 import { createNativeAI } from './host-ai';
 import { createIOSTaskAI } from './host-ios-task-ai';
 import { createIOSInboxAI } from './host-ios-inbox-ai';
@@ -1916,6 +1917,12 @@ const iosWatchReadiness = () => {
         || !bootAdapter.concurrentWritesGuarded || isSandboxMode() || isWorkspaceTransitionActive())
         throw new Error('NOT_READY: Watch intake requires current personal storage');
 };
+const iosSiriReminders = createIOSSiriReminders({ current: iosWatchReadiness, requireSaved, acknowledged: (context) => {
+    try {
+        logInfo('Native iOS Siri Reminder request acknowledged', { scope: 'native-ios', force: true,
+            context: { releaseCheck: 'v1.3.10/ios-native-siri-reminder', ...context } });
+    } catch {}
+} });
 const iosShareCaptureMethods = createNativeShareCaptureMethods({ contract, current: () => {
     if (globalThis.__mindwtrHostPlatform !== 'ios' || isSandboxMode() || isWorkspaceTransitionActive())
         throw new Error('ACTION_FAILED: Native share waits for its original workspace');
@@ -7264,6 +7271,20 @@ globalThis.MindwtrHost = {
                     context: { releaseCheck: 'v1.3.9/ios-shortcut-capture-ingest', operation: 'ingest', outcome: 'saved', count: String(result.ingested) } });
             } catch {}
             return result;
+        });
+    },
+    iosSiriReminderSnapshot(preferredId: string): string {
+        const argumentCount = arguments.length;
+        return submit(async () => {
+            if (argumentCount !== 1) throw new Error('INVALID_INPUT: Native iOS Siri Reminder snapshot takes one task ID');
+            return iosSiriReminders.snapshot(preferredId);
+        });
+    },
+    iosSiriReminderApply(requestJSON: string, claimedJSON: string): string {
+        const argumentCount = arguments.length;
+        return submit(async () => {
+            if (argumentCount !== 2) throw new Error('INVALID_INPUT: Native iOS Siri Reminder apply takes a request and its claims');
+            return iosSiriReminders.apply(requestJSON, claimedJSON);
         });
     },
     iosShortcutsSnapshot(): string {
