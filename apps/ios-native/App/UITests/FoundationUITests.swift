@@ -21483,16 +21483,29 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskTimeSpentGateSaveDiscardAndRestart() {
-        taskTimeSpentEditor(library: "f803885d-131e-4ae0-a55e-550e5e526d62", hiddenLibrary: "f1fffeb7-61f1-4891-9f25-8f0f767d19f5")
+        taskTimeSpentEditor(hidden: true)
     }
 
     func testTaskTimeSpentLargestTextAndRestart() {
-        taskTimeSpentEditor(library: "dcb0f3a9-a1c0-472e-8e7d-6216d19a66c9")
+        taskTimeSpentEditor()
     }
 
-    private func taskTimeSpentEditor(library: String, hiddenLibrary: String? = nil) {
+    private func taskTimeSpentSettings(_ enabled: Bool) -> [String: Any] {
+        let pomodoro: [String: Any] = ["linkTask": true]
+        let gtd: [String: Any] = ["pomodoro": pomodoro]
+        let features: [String: Any] = ["pomodoro": enabled]
+        return ["features": features, "gtd": gtd]
+    }
+
+    private func taskTimeSpentSeed(enabled: Bool) -> String {
+        seedDocument(tasks: [seedTask("task114-minutes", "Task114 Minutes", status: "next", ["timeEstimate": "30min"])],
+                     settings: taskTimeSpentSettings(enabled))
+    }
+
+    private func taskTimeSpentEditor(hidden: Bool = false) {
         continueAfterFailure = false
         let app = uiApp()
+        var library = ""
         func launch(_ library: String) { app.launchArguments = ["--native-ui-test-library", library]; app.launch() }
         func open() {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
@@ -21527,12 +21540,13 @@ final class FoundationUITests: XCTestCase {
             if !value.isEmpty { field.typeText(value); XCTAssertEqual(field.value as? String, value) }
         }
         func restart() { app.terminate(); launch(library); open() }
-        if let hiddenLibrary {
-            launch(hiddenLibrary); open()
+        if hidden {
+            launch(seedLibrary(app, taskTimeSpentSeed(enabled: false))); open()
             XCTAssertFalse(app.textFields["task-editor-timeSpent-input"].exists)
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
             app.terminate()
         }
+        library = seedLibrary(app, taskTimeSpentSeed(enabled: true))
         launch(library); open(); replace("37"); boardTap(app, "task-editor-save")
         boardEnabled(app.textFields["search-input"]); restart(); XCTAssertEqual(minutes().value as? String, "37")
         replace("52"); boardTap(app, "task-mode-view"); boardTap(app, "task-mode-edit")
