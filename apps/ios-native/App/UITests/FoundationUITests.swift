@@ -18753,8 +18753,21 @@ final class FoundationUITests: XCTestCase {
         _ = deferredProjectRow(app, "someday", "b"); XCTAssertFalse(row.exists); app.terminate()
     }
 
-    func testHistoryViewRestorationNormal() { historyViewRestoration(library: "a575dfe8-784f-48df-87a9-73428aa65776", largest: false) }
-    func testHistoryViewRestorationLargestText() { historyViewRestoration(library: "39061af8-bbc8-4667-9b93-014fcedbf476", largest: true) }
+    func testHistoryViewRestorationNormal() { historyViewRestoration(largest: false) }
+    func testHistoryViewRestorationLargestText() { historyViewRestoration(largest: true) }
+
+    private func historyViewSeed() -> String {
+        let completed = seedRecent(3_600)
+        let task = { (id: String, title: String, status: String, area: String, tag: String) -> [String: Any] in
+            self.seedTask(id, title, status: status, ["areaId": area, "tags": [tag], "completedAt": completed])
+        }
+        return seedDocument(
+            tasks: [task("task76-done-a", "Task76 done A", "done", "task76-area-a", "Task76 A"),
+                    task("task76-done-b", "Task76 done B", "done", "task76-area-b", "Task76 B"),
+                    task("task76-archived-a", "Task76 archived A", "archived", "task76-area-a", "Task76 A"),
+                    task("task76-archived-b", "Task76 archived B", "archived", "task76-area-b", "Task76 B")],
+            areas: [seedArea("task76-area-a", "Task76 Area A"), seedArea("task76-area-b", "Task76 Area B", order: 1)])
+    }
 
     private func historyViewOpen(_ app: XCUIApplication, tab: String = "done") {
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
@@ -18802,8 +18815,8 @@ final class FoundationUITests: XCTestCase {
         if toggle { button.tap(); boardEnabled(app.buttons[tab + "-overflow-button"]) }
     }
 
-    private func historyViewRestoration(library: String, largest: Bool) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func historyViewRestoration(largest: Bool) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, historyViewSeed())]
         app.launch(); historyViewOpen(app)
         for tab in ["done", "archived"] {
             historyViewTab(app, tab)
@@ -18841,7 +18854,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testHistoryViewReadFailureAndColdRestart() {
-        let app = uiApp(); let args = ["--native-ui-test-library", "13bf5201-5cc8-44dc-8cc1-9c90377cd876"]
+        let app = uiApp(); let args = ["--native-ui-test-library", seedLibrary(app, historyViewSeed())]
         for tab in ["done", "archived"] {
             app.launchArguments = args; app.launch(); historyViewOpen(app, tab: tab)
             historyViewChoice(app, tab, "group", "area"); historyViewFold(app, tab, "task76-area-a", open: true, toggle: true)
