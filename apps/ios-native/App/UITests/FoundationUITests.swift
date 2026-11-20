@@ -5663,7 +5663,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectFileRemoveFlushesNotesAndPersistsAcrossColdRead() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "1f2c5a73-350e-402b-b1fd-ada347b0dc79"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project121AttachmentSeed())]
         let notes = "Task281 Notes before file Remove"
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -5731,7 +5731,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectFilePickerFlushesNotesBeforePresentationAndCancellationCreatesNoAttachment() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5752ba30-4d8b-4a59-ba28-a748aaf067da"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project121AttachmentSeed())]
         let notes = "Task282 Notes saved before picker"
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
