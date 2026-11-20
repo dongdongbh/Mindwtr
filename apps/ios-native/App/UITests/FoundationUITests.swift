@@ -35687,7 +35687,7 @@ extension FoundationUITests {
 
     func testNativeCloudKitAvailableSyncAndColdSelection() throws {
         continueAfterFailure = false
-        let app = try cloudKitFixtureApp(library: "c53e6579-0bcd-414c-8a5c-816b429dabf3", available: true)
+        let app = try cloudKitFixtureApp(library: UUID().uuidString.lowercased(), available: true)
         app.launch(); defer { app.terminate() }
         task322OpenSync(app)
         let option = app.buttons["sync-option-cloudkit"]
@@ -35753,7 +35753,7 @@ extension FoundationUITests {
 
     func testNativeCloudKitNoAccountDisablesSync() throws {
         continueAfterFailure = false
-        let app = try cloudKitFixtureApp(library: "c4bd842f-d7d6-4447-abf0-81ba6d4a64c2", available: false)
+        let app = try cloudKitFixtureApp(library: UUID().uuidString.lowercased(), available: false)
         app.launch(); defer { app.terminate() }
         task322OpenSync(app)
         let option = app.buttons["sync-option-cloudkit"]
@@ -35768,7 +35768,7 @@ extension FoundationUITests {
 
     func testNativeCloudKitColdOpenRunsTheStoredSync() throws {
         continueAfterFailure = false
-        let library = "82daa6a1-9798-4935-a0de-a41db47f27e1"
+        let library = UUID().uuidString.lowercased()
         let app = try cloudKitFixtureApp(library: library, available: true)
         app.launch(); defer { app.terminate() }
         task322OpenSync(app)
