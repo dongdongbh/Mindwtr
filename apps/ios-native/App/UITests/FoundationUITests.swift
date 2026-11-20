@@ -5488,15 +5488,30 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "project-back"); app.terminate()
     }
 
+    private func task285Seed(_ app: XCUIApplication, audio: String, image: String, document: String) -> String {
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")!
+        let files: [String: Data] = [audio + ".wav": seedWAV(seconds: 2), image + ".png": png,
+                                     document + ".txt": Data("Task285 archived Project document".utf8)]
+        let file = { (id: String, ext: String, mime: String, title: String) -> [String: Any] in
+            ["id": id, "kind": "file", "title": title, "uri": "mindwtr-ui-test-file:" + id + "." + ext, "mimeType": mime,
+             "size": files[id + "." + ext]?.count ?? 0, "localStatus": "available",
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        seedFiles(app, files)
+        let attachments: [[String: Any]] = [file(audio, "wav", "audio/wav", "Task285 audio.wav"),
+                                            file(image, "png", "image/png", "Task285 image.png"),
+                                            file(document, "txt", "text/plain", "Task285 document.txt")]
+        return seedDocument(projects: [seedProject("task285-archived", "Task285 archived", status: "archived",
+                                                   ["archivedAt": seedRecent(3_600), "attachments": attachments])])
+    }
+
     func testTask285ArchivedProjectFilesOpenInSystemViewersAndReleaseClaims() {
         continueAfterFailure = false
         let app = uiApp()
-
-
-        app.launchArguments = ["--native-ui-test-library", "fd3b763c-9eca-4018-ba4f-753e58d7ad04"]
         let audio = "812b5574-f88a-412e-90d1-f53e0cc51f5e"
         let image = "5084fe92-57aa-4a08-a3c7-9224f1d20f1d"
         let document = "c364a4bb-cf53-45ee-a779-2d0945a6da25"
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task285Seed(app, audio: audio, image: image, document: document))]
         let scroll = app.scrollViews["project-detail-scroll"]
         func file(_ id: String) -> XCUIElement {
             let button = app.buttons["project-attachment-open-" + id]
