@@ -26730,9 +26730,18 @@ final class FoundationUITests: XCTestCase {
     func testTask172ArchiveRestoreNormal() { task172RestoreFlow("201de2ed-1d28-4fc8-8d42-0b47589ad76b") }
     func testTask172ArchiveRestoreLargest() { task172RestoreFlow("926df5ee-74fe-42b1-ac93-1fa467b9fb17") }
 
+    private func task172Completed(_ id: String, _ title: String, status: String = "archived") -> [String: Any] {
+        seedTask(id, title, status: status, ["completedAt": seedRecent(3_600)])
+    }
+
+    private func task172ArchivedProject(_ id: String, _ title: String) -> [String: Any] {
+        seedProject(id, title, status: "archived", ["archivedAt": seedRecent(3_600)])
+    }
+
     func testTask172ArchiveRestoreSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2399e81e-0f3d-419d-b12a-7d484489c23c"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task172-completed", "Task172 Completed")]))]
         app.launch(); task172OpenArchive(app); _ = task172RevealRestore(app, "completed")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task172 Archive Restore requires explicit tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
@@ -26824,7 +26833,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask173ArchiveProjectRestoreSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "753610e0-99c2-4517-a275-aa00ac1c4cde"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: [task172ArchivedProject("task173-completed", "Task173 Completed")]))]
         app.launch(); task173OpenArchive(app); _ = task173RevealRestore(app, "completed")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task173 Project Restore requires explicit tap"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
@@ -26913,7 +26923,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask174ArchiveTaskTrashSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "50d480b9-2fc7-48ba-9b45-9ed9ac92c22c"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task174-completed-archived", "Task174 Completed archived")]))]
         app.launch(); task172OpenArchive(app)
         let action = task174RevealDelete(app, "task174-completed-archived")
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -27006,7 +27017,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask175ArchiveProjectTrashSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b8be8300-310f-425d-8b03-0acbc43c47b4"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: [task172ArchivedProject("task175-completed", "Task175 Completed")]))]
         app.launch(); task173OpenArchive(app)
         let action = task175RevealDelete(app, "task175-completed")
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -27097,7 +27109,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask176DoneDeleteSwipeOnly() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8ebe03c1-71e6-4174-9ee6-8855d33b0194"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task176-plain", "Task176 Plain", status: "done")]))]
         app.launch(); task176OpenDone(app); _ = task176RevealDelete(app, "task176-plain")
         XCTAssertFalse(app.alerts.firstMatch.exists); XCTAssertFalse(app.buttons["task-delete-undo"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task176 explicit Delete action"; shot.lifetime = .keepAlways; add(shot)
@@ -27173,7 +27186,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask177DoneStatusNoopAndCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34036132-5350-4c43-8126-a6cdb1be92d1"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task177-noop", "Task177 Noop", status: "done")]))]
         app.launch(); task176OpenDone(app); task177OpenStatus(app, "noop")
         app.buttons["done-status-done"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.waitForExistence(timeout: 30))
@@ -27280,7 +27294,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask178DoneCompletedAtCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a260260d-637c-4765-bbab-fd827ba2c462"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task178-cancel", "Task178 Cancel", status: "done")]))]
         app.launch(); task176OpenDone(app)
         task178OpenDate(app, "cancel"); task178ChangeMinute(app); task178DateButton(app, "cancel")
         task178OpenDate(app, "cancel")
@@ -27383,7 +27398,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask179ArchiveCompletedAtCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e0aa3e1a-5911-47d1-a533-28d0322aee87"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task179-cancel", "Task179 Cancel")]))]
         app.launch(); task172OpenArchive(app)
         task179OpenDate(app, "cancel"); task179ChangeMinute(app); task179DateButton(app, "cancel")
         task179OpenDate(app, "cancel")
