@@ -25306,9 +25306,14 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(confirm); confirm.tap()
     }
 
+    private func task151Seed() -> String {
+        seedDocument(tasks: [seedTask("task151-task", "Task151 task", status: "next", ["projectId": "task151-project"])],
+                     projects: [seedProject("task151-project", "Task151 project")])
+    }
+
     func testTask151ProjectDeleteCancelLeavesProjectOpen() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6988d8e8-a268-4fd9-901a-3c9675c2460d"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task151Seed())]
         app.launch(); task151OpenProject(app)
         let alert = task151DeleteConfirmation(app)
         alert.buttons["Cancel"].tap()
@@ -25319,7 +25324,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteDetachesTasks() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e4d3c86b-e18b-4312-b4c5-76340db3c2ef"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task151Seed())]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["project-open-task151-project"].exists)
