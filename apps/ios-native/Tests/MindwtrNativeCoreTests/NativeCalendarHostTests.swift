@@ -329,61 +329,17 @@ final class NativeCalendarHostTests: XCTestCase {
         XCTAssertEqual(retry["status"] as? String, "granted"); try await drained()
     }
 
-    func testActualSharedTestTimeoutDrainsHeldPermissionBeforeReturningWarningAndRetryWorks() async throws {
+    func testActualSharedTestReadsNoDeviceCalendarsWhileTheCalendarFeedStillDoes() async throws {
         let (value, manifest, bytes) = try await actualTestHost()
         let before = try logicalRows(), operations = state.reader.operations
-        let entered = expectation(description: "Test permission read entered"), release = DispatchSemaphore(value: 0)
-        defer { release.signal() }
-        state.reader.beforeRead = { operation in
-            if operation == "permissions" { entered.fulfill(); _ = release.wait(timeout: .now() + 25) }
-        }
-        let state = self.state!
-        let pending = Task { defer { state.markSettled() }; return try await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}") }
-        await fulfillment(of: [entered], timeout: 3)
-        try await Task.sleep(nanoseconds: 15_300_000_000)
-        XCTAssertFalse(state.hasSettled, "The logical timeout warning must retain the accepted native worker")
-        XCTAssertEqual(state.counters?.running, 1); XCTAssertFalse(canAcquireLibraryLock())
-        release.signal()
-        _ = try testToast(await pending.value, tone: "warning"); try await drained()
-        XCTAssertEqual(Array(state.reader.operations.dropFirst(operations.count)), ["permissions"],
-            "A late permission result cannot start enumeration after the whole Test deadline")
-        state.reader.beforeRead = nil
         _ = try testToast(await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}"), tone: "success")
-        _ = try await value.calendarRead(requestJSON: "{\"op\":\"closeSettings\"}")
-        _ = try await value.calendarRead(requestJSON: "{\"op\":\"openSettings\"}")
-        _ = try testToast(await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}"), tone: "success")
-        try unchangedTestStorage(before, manifest: manifest, bytes: bytes)
-        await value.close(); XCTAssertTrue(canAcquireLibraryLock())
-    }
-
-    func testActualSharedTestCancellationDrainsHeldEventsBeforeReopenAndFreshFeed() async throws {
-        let (value, manifest, bytes) = try await actualTestHost()
-        let before = try logicalRows()
-        let entered = expectation(description: "Test events read entered"), release = DispatchSemaphore(value: 0)
-        defer { release.signal() }
-        state.reader.beforeRead = { operation in
-            if operation == "events" { entered.fulfill(); _ = release.wait(timeout: .now() + 25) }
-        }
-        let state = self.state!
-        let pending = Task { defer { state.markSettled() }; return try await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}") }
-        await fulfillment(of: [entered], timeout: 3); pending.cancel()
-        let retiring = Task {
-            _ = try await value.calendarRead(requestJSON: "{\"op\":\"closeSettings\"}"); state.markClosed()
-        }
-        try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertFalse(state.hasSettled); XCTAssertFalse(state.hasClosed)
-        XCTAssertEqual(state.counters?.running, 1); XCTAssertFalse(canAcquireLibraryLock())
-        release.signal()
-        do { _ = try await pending.value; XCTFail("Canceled Test cannot publish its late event result") }
-        catch is CancellationError {} catch { XCTFail("Expected caller cancellation, got \(error)") }
-        try await retiring.value; try await drained(); state.reader.beforeRead = nil
-        _ = try await value.calendarRead(requestJSON: "{\"op\":\"openSettings\"}")
-        _ = try testToast(await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}"), tone: "success")
+        XCTAssertEqual(state.reader.operations, operations, "Settings Test checks only the subscriptions, as mobile does (#1578)")
         let now = Date(), formatter = ISO8601DateFormatter()
         let feed = try object(await value.calendarRead(requestJSON: json(["op": "feed", "slot": "calendar",
             "start": formatter.string(from: now.addingTimeInterval(-86_400)), "end": formatter.string(from: now.addingTimeInterval(86_400))])))
         XCTAssertEqual(feed["status"] as? String, "ready")
         XCTAssertEqual((feed["events"] as? [[String: Any]])?.count, 1)
+        XCTAssertTrue(state.reader.operations.dropFirst(operations.count).contains("events"))
         try unchangedTestStorage(before, manifest: manifest, bytes: bytes)
     }
 
