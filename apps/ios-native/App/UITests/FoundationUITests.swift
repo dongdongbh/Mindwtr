@@ -27436,6 +27436,14 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func task180Seed() -> String {
+        let completed = seedRecent(3_600)
+        let pages: [[String: Any]] = (1...138).map { (page: Int) -> [String: Any] in
+            self.seedTask("task180-page-\(page)", "Task180 Page \(page)", status: "archived", ["completedAt": completed])
+        }
+        return seedDocument(tasks: pages)
+    }
+
     private func task180SelectAll(_ app: XCUIApplication) {
         boardTap(app, "archive-select-toggle")
         XCTAssertFalse(app.buttons["archive-bulk-restore"].isEnabled)
@@ -27471,7 +27479,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask180ArchiveSelectionCancelAndPrune() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f43f3fe-61c8-46c8-8b18-35cc632eaad7"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task180Seed())]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let search = app.textFields["archive-search"]; search.tap(); search.typeText("Task180 Page 129\n")
         let count = app.staticTexts["archive-bulk-count"]
@@ -27551,7 +27559,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask181ArchiveBulkDeleteCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c7c50d45-39bb-40e6-aca6-f86cf0d7d15b"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task180Seed())]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         boardTap(app, "archive-bulk-delete")
         let cancel = app.alerts.buttons.matching(identifier: "archive-bulk-delete-cancel").firstMatch
@@ -27600,7 +27608,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTask181ArchiveSelectAllAcrossMinute() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5d8711a5-4be1-45c9-a3c2-5bb650d32bf4"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task180Seed())]
         app.launch(); task172OpenArchive(app); boardTap(app, "archive-select-toggle")
         boardEnabled(app.buttons["archive-bulk-select-all"], timeout: 15)
 
@@ -27616,6 +27624,17 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "archive-select-toggle"); app.terminate()
     }
 
+
+    private func task182Seed() -> String {
+        let completed = seedRecent(3_600)
+        let batch: [[String: Any]] = ["01", "02", "03", "05"].map { (number: String) -> [String: Any] in
+            self.seedTask("task182-batch-" + number, "Task182 batch " + number, status: "done", ["completedAt": completed])
+        }
+        let readonly = seedTask("task182-readonly", "Task182 batch 04", status: "done",
+                                ["completedAt": completed, "projectId": "task182-archived"])
+        return seedDocument(tasks: batch + [readonly],
+                            projects: [seedProject("task182-archived", "Task182 archived", status: "archived", ["archivedAt": completed])])
+    }
 
     private func task182Filter(_ app: XCUIApplication, _ query: String = "Task182 batch") {
         boardTap(app, "done-overflow-button"); boardTap(app, "done-filter-action")
@@ -27705,7 +27724,7 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoLargest() { task182Flow("060e2336-dae3-41c1-8a40-86c9629566fe", undo: true) }
     func testTask182DoneSelectionAcrossMinuteBoundary() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "9847c5aa-7bad-4c97-9cdd-0a45ea769b2a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task182Seed())]
         app.launch(); task176OpenDone(app)
         historyViewChoice(app, "done", "group", "none")
         historyViewChoice(app, "done", "sort", "title")
@@ -27731,7 +27750,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask182DoneBulkDeleteCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "109765d8-c251-44d3-811d-be1dfe70536a"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task182Seed())]
         app.launch(); task176OpenDone(app); task182SelectRange(app); boardTap(app, "done-bulk-delete")
         let cancel = app.alerts.buttons.matching(identifier: "done-bulk-delete-cancel").firstMatch
         boardEnabled(cancel, timeout: 10); cancel.tap()
@@ -27740,7 +27759,7 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask182DoneSelectionPrunesFilter() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "68ac043c-bb3e-4ad3-8aa7-8268c43a8740"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task182Seed())]
         app.launch(); task176OpenDone(app); task182SelectRange(app)
         task182Filter(app, "Task182 batch 01")
         let count = app.staticTexts["done-bulk-count"]
