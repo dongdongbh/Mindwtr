@@ -18166,9 +18166,9 @@ final class FoundationUITests: XCTestCase {
             if keyboard.exists && keyboard.frame.intersects(scroll.frame) {
 
                 let top = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                    CGVector(dx: viewport.midX, dy: viewport.minY + viewport.height * 0.2))
+                    CGVector(dx: viewport.minX + 6, dy: viewport.minY + viewport.height * 0.4))
                 let bottom = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                    CGVector(dx: viewport.midX, dy: viewport.minY + viewport.height * 0.8))
+                    CGVector(dx: viewport.minX + 6, dy: viewport.minY + viewport.height * 0.6))
                 (downward ? top : bottom).press(forDuration: 0.01, thenDragTo: downward ? bottom : top)
             } else if downward { scroll.swipeDown() }
             else { scroll.swipeUp() }
