@@ -12863,8 +12863,9 @@ final class FoundationUITests: XCTestCase {
             search.typeText(XCUIKeyboardKey.delete.rawValue)
             search.typeText("b")
             search.typeText(XCUIKeyboardKey.delete.rawValue)
-            let returnKey = app.keyboards.buttons["Return"]
-            if returnKey.exists && returnKey.isHittable { returnKey.tap() }
+            let returnKey = app.keyboards.buttons.matching(NSPredicate(format: "label ==[c] %@", "return")).firstMatch
+            boardEnabled(returnKey); returnKey.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
         }
         let advanced = app.buttons["settings-advanced"]
         task442Reveal(app, advanced, in: app.scrollViews["settings-scroll"])
