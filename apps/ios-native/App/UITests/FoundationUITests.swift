@@ -16149,7 +16149,11 @@ final class FoundationUITests: XCTestCase {
 
     func testMarkdownCodeCopyLargestText() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "39a7bb97-a880-4480-861b-3b58b8527a3b"]
+        let projectID = "776dd5c5-1926-4da1-96ff-5d5096971050"
+        let codeTask = seedTask("ca84a4da-ed78-4860-8b63-1f6412ec93bd", "Markdown copy task", status: "next",
+                                ["projectId": projectID, "description": "# Task code\n\n```\nlet taskCopied = true\n```"])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [codeTask], projects: [
+            seedProject(projectID, "Markdown copy Project", ["supportNotes": "# Project code\n\n```\nlet copied = true\n```"])]))]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
