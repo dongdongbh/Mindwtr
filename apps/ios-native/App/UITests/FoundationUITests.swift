@@ -6641,9 +6641,13 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func taskDraftRecoverySeed() -> String {
+        seedDocument(tasks: [seedTask("task116-recovery", "Task116 Recovery")])
+    }
+
     func testTaskDraftRecoveryRawTitleColdSave() throws {
         let app = uiApp()
-        let library = "5d4d005a-317f-4878-a94e-833775727cfb"
+        let library = seedLibrary(app, taskDraftRecoverySeed())
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -6671,7 +6675,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDraftRecoveryColdDiscardDoesNotResurrect() throws {
         let app = uiApp()
-        let library = "1af2c777-a865-4b09-a59a-9d793479ec0a"
+        let library = seedLibrary(app, taskDraftRecoverySeed())
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -6700,7 +6704,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDraftRecoveryCompoundRawInputsAndScheduleColdSave() throws {
         let app = uiApp()
-        let library = "4c66e479-265b-443b-a14a-e2b6da9e068e"
+        let checklistSeed: [[String: Any]] = [["id": "task116-checklist-0", "title": "Task116 checklist", "isCompleted": false]]
+        let library = seedLibrary(app, seedDocument(
+            tasks: [seedTask("task116-compound", "Task116 Compound", ["timeEstimate": "30min", "checklist": checklistSeed])],
+            settings: taskTimeSpentSettings(true)))
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
