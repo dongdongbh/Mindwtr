@@ -21859,12 +21859,15 @@ final class FoundationUITests: XCTestCase {
         close(); app.terminate()
     }
 
-    func testReferenceActionMenuNormal() { referenceActionMenu(library: "47d5d0f3-d69e-4d8b-a379-e0372e6f43b9") }
-    func testReferenceActionMenuLargest() { referenceActionMenu(library: "66ca893f-7c87-4446-88cf-5625c61705d0") }
+    func testReferenceActionMenuNormal() { referenceActionMenu() }
+    func testReferenceActionMenuLargest() { referenceActionMenu() }
 
-    private func referenceActionMenu(library: String) {
+    private func referenceActionMenu() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task137-task", "Task137 reference task", status: "reference")]))]
+        app.launch()
         func open() {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task137 reference task")
