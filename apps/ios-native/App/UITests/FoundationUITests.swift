@@ -17914,7 +17914,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectNotesDraftDirection() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "2911871e-082c-4c77-b36b-ef9405c77bd1"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -17999,9 +17999,28 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func projectMetadataSeed() -> String {
+        let active = "metadata-active-project", archived = "98432619-81dd-480e-9c35-d4dfa1705ff1", area = "metadata-area"
+        let section = { (id: String, project: String, title: String, order: Int) -> [String: Any] in
+            ["id": id, "projectId": project, "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        return seedDocument(
+            projects: [seedProject(active, "Metadata active Project",
+                                   ["areaId": area, "isSequential": true, "sequentialScope": "section",
+                                    "tagIds": ["#home", "#project-details-long-tag"], "startDate": "2026-03-01T09:00:00.000Z",
+                                    "dueDate": "2026-04-01T09:00:00.000Z", "reviewAt": "2026-05-01T09:00:00.000Z"]),
+                       seedProject("metadata-parallel-project", "Metadata parallel Project", ["order": 1]),
+                       seedProject(archived, "Metadata archived Project", status: "archived", ["cancelledAt": Self.seedTimestamp])],
+            sections: [section("metadata-section-first", active, "First metadata section", 0),
+                       section("metadata-section-second", active, "Second metadata section", 1),
+                       section("metadata-section-archived", archived, "Archived metadata section", 0)],
+            areas: [seedArea(area, "Metadata Area")])
+    }
+
     func testProjectClosedSectionExpansion() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "520b1d3f-f28d-4a2b-90f9-796cc1669c7c"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectMetadataSeed())]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -18018,7 +18037,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDetailsMetadataReadOnlyAndRelaunch() throws {
         let app = uiApp()
-        let library = "520b1d3f-f28d-4a2b-90f9-796cc1669c7c"
+        let library = seedLibrary(app, projectMetadataSeed())
         app.launchArguments = ["--native-ui-test-library", library]
         print("Project metadata isolated library: " + library)
         app.launch()
@@ -18085,7 +18104,9 @@ final class FoundationUITests: XCTestCase {
 
     func testDeferredProjectRenameOpensOnFirstTap() throws {
         let app = uiApp()
-        let library = "83bae1d1-a6d7-450f-ae93-3f3bd398338d"
+        let library = seedLibrary(app, seedDocument(projects: [
+            seedProject("deferred-rename-waiting", "Deferred rename Waiting", status: "waiting"),
+            seedProject("deferred-rename-someday", "Deferred rename Someday", status: "someday", ["order": 1])]))
         app.launchArguments = ["--native-ui-test-library", library]
         print("Deferred Project rename isolated library: " + library)
         app.launch()
