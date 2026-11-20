@@ -10067,11 +10067,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons[title + " changed"].exists)
     }
 
-    func testFocusSectionFoldsSurviveRestart() { focusFoldFlow(library: "12882f08-9ccf-4f12-aa89-509367d413b8") }
-    func testFocusSectionFoldsLargestText() { focusFoldFlow(library: "306952c5-378a-45ce-bcbd-f3ad3ad0c6bb") }
+    func testFocusSectionFoldsSurviveRestart() { focusFoldFlow() }
+    func testFocusSectionFoldsLargestText() { focusFoldFlow() }
 
-    private func focusFoldFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func focusFoldFlow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("focus-fold-today", "Focus fold today", status: "next", ["isFocusedToday": true]),
+            seedTask("focus-fold-next", "Focus fold next", status: "next")]))]
         func focus() {
             boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
             boardEnabled(app.buttons["focus-view-options"])
@@ -10164,13 +10167,25 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-controls-close"); app.terminate()
     }
 
-    func testFocusShowDetailsAndRestart() { focusDetailsFlow(library: "102a6841-a77e-456e-8fa6-2db0e1e38fb0") }
-    func testFocusShowDetailsLargestTextAndRestart() { focusDetailsFlow(library: "ddd588d0-4618-4628-83ee-9d682b487b78") }
+    func testFocusShowDetailsAndRestart() { focusDetailsFlow() }
+    func testFocusShowDetailsLargestTextAndRestart() { focusDetailsFlow() }
 
-    func testFocusDetailsTextOpensTask() { focusDetailsFlow(library: "d1980ea3-24b9-4292-bb1e-8ca84db7f4ba", checkTextTaps: true) }
+    func testFocusDetailsTextOpensTask() { focusDetailsFlow(checkTextTaps: true) }
+
+    private func linkedPreviewSeed(_ sources: [(id: String, status: String, task: Bool)]) -> String {
+        let task = "linked-preview-task", project = "linked-preview-project"
+        let rows: [[String: Any]] = sources.map { source in
+            let link = source.task ? "[[task:" + task + "|Open linked task]]" : "[[project:" + project + "|Open linked Project]]"
+            return self.seedTask(source.id, "Linked preview source " + source.id, status: source.status, ["description": link])
+        }
+        return seedDocument(tasks: rows + [seedTask(task, "Linked preview reference", status: "reference")],
+                            projects: [seedProject(project, "Linked preview Project")])
+    }
 
     func testFocusDescriptionReferencesOpenLinkedTargets() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "69f11d50-6500-4170-a3bc-3371ecbaa399"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, linkedPreviewSeed([
+            ("b2468ac9-a2e9-46f4-978b-71d00b19b88d", "next", true), ("c65e201b-6868-411a-80aa-5cc6a8f8ec63", "next", false)]))]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["focus-view-options"]); boardTap(app, "focus-view-options")
         let toggle = app.buttons["focus-details"]
@@ -10196,7 +10211,10 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testWaitingAndSomedayDescriptionLinksOpenTargets() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3e588702-b6d0-4dd0-9a87-32a6b4061248"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, linkedPreviewSeed([
+            ("8d0bb037-7dc5-4c67-b001-dabb5546aa51", "waiting", true), ("bd999c43-7c51-4634-9a0a-b731176a404b", "waiting", false),
+            ("7eb15219-68b4-433c-8156-12e383629acf", "someday", true), ("fcc02a38-1e34-4d44-86d4-2f9b15586c0d", "someday", false)]))]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         for (surface, taskSource, projectSource) in [
             ("waiting", "8d0bb037-7dc5-4c67-b001-dabb5546aa51", "bd999c43-7c51-4634-9a0a-b731176a404b"),
@@ -10252,9 +10270,12 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-controls-close"); app.terminate()
     }
 
-    private func focusDetailsFlow(library: String, checkTextTaps: Bool = false) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func focusDetailsFlow(checkTextTaps: Bool = false) {
+        let app = uiApp()
         let taskID = "9f16a906-178b-411f-a2a3-e57a7d00047a"
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask(taskID, "Focus details task", status: "next", ["description": "Detail preview for Focus"])],
+            settings: ["appearance": ["showTaskAge": true]]))]
         let description = app.descendants(matching: .any).matching(identifier: "task-description-" + taskID).firstMatch
         let age = app.descendants(matching: .any).matching(identifier: "task-age-" + taskID).firstMatch
         func focus() {
