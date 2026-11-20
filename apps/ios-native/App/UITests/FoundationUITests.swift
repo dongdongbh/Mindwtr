@@ -29534,6 +29534,14 @@ extension FoundationUITests {
 extension FoundationUITests {
     private var task192Batch: [String] { (1...4).map { String(format: "task192-batch-%02d", $0) } }
 
+    private func task192UnicodeSeed(_ number: Int) -> String {
+        let archived = "task\(number)-archived"
+        return seedDocument(
+            tasks: [seedTask("task\(number)-caf\u{00E9}", "Task\(number) Unicode NFC", status: "reference", ["projectId": archived]),
+                    seedTask("task\(number)-cafe\u{0301}", "Task\(number) Unicode NFD", status: "reference")],
+            projects: [seedProject(archived, "Task\(number) archived", status: "archived", ["archivedAt": seedRecent(3_600)])])
+    }
+
     private func task192Arguments(_ library: String, rtl: Bool = false, largest: Bool = false) -> [String] {
         var args = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en-US)", "-AppleLocale", rtl ? "ar_SA" : "en_US"]
         if largest { args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
@@ -29752,8 +29760,8 @@ extension FoundationUITests {
 
     func testTask192ReferenceNFDSelectionLeavesNFCReadonlyTwin() {
         continueAfterFailure = false
-        let library = "05347e85-f0b4-40f8-b03d-6c5c4a00943e", nfc = "task192-café", nfd = "task192-cafe\u{301}"
-        let app = uiApp(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(), nfc = "task192-café", nfd = "task192-cafe\u{301}"
+        let library = seedLibrary(app, task192UnicodeSeed(192)); app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task186Filter(app, "Task192 Unicode")
         task192Start(app, nfd)
         let readonlySelector = "reference-select-none-" + nfc
@@ -30166,8 +30174,8 @@ extension FoundationUITests {
 
     func testTask193ReferenceBulkMoveNFDLeavesNFCReadonlyTwin() {
         continueAfterFailure = false
-        let library = "1ca9e00d-d674-49bb-a59b-e8970fa1c62a", nfd = "task193-cafe\u{301}", nfc = "task193-café"
-        let app = uiApp(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(), nfd = "task193-cafe\u{301}", nfc = "task193-café"
+        let library = seedLibrary(app, task192UnicodeSeed(193)); app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Filter(app, "Task193 Unicode")
         task192Start(app, nfd)
         let readonlySelector = "reference-select-none-" + nfc
