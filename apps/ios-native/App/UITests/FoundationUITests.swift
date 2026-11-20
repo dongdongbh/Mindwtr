@@ -21578,7 +21578,8 @@ final class FoundationUITests: XCTestCase {
     func testTaskTransientModalCancelPreservesFocusedTokenRawInput() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "40213e3e-7c7e-4b82-998e-e08bd6fb61be"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task115-token-blur", "Task115 Token Blur", status: "next")]))]
         app.launch()
         func open() {
             boardEnabled(app.buttons["search-open"], timeout: 30)
