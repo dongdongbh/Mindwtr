@@ -19960,9 +19960,26 @@ final class FoundationUITests: XCTestCase {
         projectSortTap(app, "project-sort-close"); app.terminate()
     }
 
+    private func projectCompletedSeed() -> String {
+        let parallel = "8fd27048-fa48-432a-9b21-c2f210be3f88", sequential = "7b208aac-9534-4433-b301-ffbd036a6c66"
+        let archived = "89b11efe-3801-4a20-9ff5-dc096795a045", done: [String: Any] = ["completedAt": Self.seedTimestamp]
+        return seedDocument(
+            tasks: [seedTask("completed-view-active", "Completed view active task", status: "next", ["projectId": parallel]),
+                    seedTask("bf985bef-aab5-4a64-8ccb-72695daa4f0f", "Completed view done task", status: "done",
+                             done.merging(["projectId": parallel]) { $1 }),
+                    seedTask("completed-view-sequential-active", "Completed view sequential task", status: "next", ["projectId": sequential]),
+                    seedTask("774d586d-7ea6-46de-930a-e8ecfd33a34c", "Completed view sequential done task", status: "done",
+                             done.merging(["projectId": sequential]) { $1 }),
+                    seedTask("df02dc4c-dc78-4dda-b53f-dd1f8f147bbf", "Completed view archived task", status: "next", ["projectId": archived])],
+            projects: [seedProject(parallel, "Completed view parallel Project"),
+                       seedProject(sequential, "Completed view sequential Project", ["order": 1, "isSequential": true]),
+                       seedProject(archived, "Completed view archived Project", status: "archived")],
+            areas: [seedArea("af884128-31d5-41eb-978c-2fd1a44b62e8", "HOME")])
+    }
+
     func testProjectCompletedViewFlushesNotesAndResetsAfterTypeChange() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "36654896-3803-4740-a74b-87899cdb5dd8"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectCompletedSeed())]
         app.launch()
         func open() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -20003,16 +20020,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectCompletedViewPersistsAndCollapsesLikeRN() {
-        projectCompletedView(library: "0777753b-1f9b-4923-9d3d-4b8504d77161")
+        projectCompletedView()
     }
 
     func testProjectCompletedViewLargestText() {
-        projectCompletedView(library: "335af245-0318-4746-8e95-780fa9bb0334")
+        projectCompletedView()
     }
 
-    private func projectCompletedView(library: String) {
+    private func projectCompletedView() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectCompletedSeed())]
         app.launch()
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
