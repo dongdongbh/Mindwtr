@@ -83,4 +83,28 @@ describe('native iOS Siri Reminder host methods', () => {
         expect(await adapter.getData()).toEqual(before);
         expect(acknowledged).toEqual([]);
     });
+
+    it('refuses a replay whose words differ from the saved receipt and never writes it twice', async () => {
+        const host = reminders(), body = request({ title: 'Call Lee' });
+        expect((await host.apply(body, JSON.stringify([createId]))).outcome).toBe('persisted');
+        const changed = JSON.stringify({ ...JSON.parse(body), fields: { title: 'Call Kim' }, replayOnly: true });
+        expect(await host.apply(changed, JSON.stringify([createId]))).toEqual({ outcome: 'rejected', reason: 'invalid' });
+        const tasks = (await adapter.getData()).tasks.filter((row) => row.id === createId);
+        expect(tasks.map((row) => row.title)).toEqual(['Call Lee']);
+    });
+
+    it('changes and clears the due date of an Inbox task shown in the snapshot', async () => {
+        const host = reminders(), shown = (await host.snapshot('')).items.find((item) => item.id === otherId)!;
+        const now = Date.now();
+        const update = (id: string, fields: object, clearFields: string[], token: string) => JSON.stringify({ version: 1, id, replayOnly: false,
+            operation: 'update', targetId: otherId, expectedToken: token, createdAt: now, expiresAt: now + 12_000, fields, clearFields });
+        const set = await host.apply(update(createId, { dueDate: '2030-03-01' }, [], shown.token), JSON.stringify([createId]));
+        expect(set.outcome).toBe('persisted');
+        const token = JSON.parse((set as { task: string }).task).token;
+        expect((await adapter.getData()).tasks.find((row) => row.id === otherId)?.dueDate).toBe('2030-03-01');
+        expect(await host.apply(update(updateId, { dueDate: '2030-04-01' }, [], shown.token), JSON.stringify([updateId])))
+            .toEqual({ outcome: 'rejected', reason: 'stale' });
+        expect((await host.apply(update(updateId, {}, ['dueDate'], token), JSON.stringify([updateId]))).outcome).toBe('persisted');
+        expect((await adapter.getData()).tasks.find((row) => row.id === otherId)?.dueDate).toBeUndefined();
+    });
 });

@@ -1919,8 +1919,8 @@ const iosWatchReadiness = () => {
 };
 const iosSiriReminders = createIOSSiriReminders({ current: iosWatchReadiness, requireSaved, acknowledged: (context) => {
     try {
-        logInfo('Native iOS Siri Reminder request acknowledged', { scope: 'native-ios', force: true,
-            context: { releaseCheck: 'v1.3.10/ios-native-siri-reminder', ...context } });
+        logInfo('Siri Reminder request acknowledged', { scope: 'native-ios', force: true,
+            context: { releaseCheck: 'v1.3.10/ios-siri-reminder-action', ...context } });
     } catch {}
 } });
 const iosShareCaptureMethods = createNativeShareCaptureMethods({ contract, current: () => {
