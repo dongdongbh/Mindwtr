@@ -18674,8 +18674,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "board-filter-close"); app.terminate()
     }
 
-    func testDeferredProjectActivationNormal() { deferredProjectActivation(library: "a54438a9-d7f7-4931-b30b-7b8c61a4be93") }
-    func testDeferredProjectActivationLargestText() { deferredProjectActivation(library: "2381a180-a4ed-4e48-8d73-4fbb22e2995f") }
+    func testDeferredProjectActivationNormal() { deferredProjectActivation() }
+    func testDeferredProjectActivationLargestText() { deferredProjectActivation() }
 
     private func deferredProjectOpen(_ app: XCUIApplication, _ view: String) {
         for surface in ["waiting", "someday"] where app.buttons[surface + "-back"].exists {
@@ -18699,8 +18699,14 @@ final class FoundationUITests: XCTestCase {
             thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
     }
 
-    private func deferredProjectActivation(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+    private func deferredProjectActivation() {
+        let app = uiApp()
+        let projects: [[String: Any]] = ["waiting", "someday"].flatMap { status in
+            ["a", "b"].enumerated().map { order, suffix in
+                self.seedProject("task77-\(status)-\(suffix)", "Task77 \(status) \(suffix.uppercased())", status: status, ["order": order])
+            }
+        }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: projects))]; app.launch()
         for view in ["waiting", "someday"] {
             deferredProjectOpen(app, view)
             let row = deferredProjectRow(app, view, "a")
