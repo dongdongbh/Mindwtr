@@ -18543,8 +18543,8 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testProjectTaskFiltersNormalText() { projectTaskFilterFlow(library: "f2f2a252-5f4e-44d0-a89d-bfb60c90e500") }
-    func testProjectTaskFiltersLargestText() { projectTaskFilterFlow(library: "fc77542c-170f-447f-812d-0e0b2bd38d56") }
+    func testProjectTaskFiltersNormalText() { projectTaskFilterFlow() }
+    func testProjectTaskFiltersLargestText() { projectTaskFilterFlow() }
 
     private func projectFilterTap(_ app: XCUIApplication, _ id: String) {
         let button = app.buttons[id]
@@ -18565,8 +18565,9 @@ final class FoundationUITests: XCTestCase {
             .withOffset(CGVector(dx: button.frame.width - 4, dy: button.frame.height / 2)).tap()
     }
 
-    private func projectTaskFilterFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+    private func projectTaskFilterFlow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed(estimates: false))]; app.launch()
         openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
         func filters() { tap("project-task-view-options-button"); tap("project-view-filters-option") }
@@ -18663,7 +18664,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskFiltersFlushNotesAndRetainCompleted() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8c6011c9-d626-40ad-81c1-065f8fb15f09"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
         app.launch(); openProjectTaskSortTest(app)
         projectManagerTap(app, "project-details-toggle"); projectManagerTap(app, "project-notes-toggle")
         let notes = app.textViews["project-notes-input"]
@@ -19712,16 +19713,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskOrderPreservesHiddenRowsAndRelaunches() {
-        projectTaskOrderFlow(library: "ead8d6f2-f4c3-4cef-abdc-56e6ec2fb5a5")
+        projectTaskOrderFlow()
     }
 
     func testProjectTaskOrderLargestText() {
-        projectTaskOrderFlow(library: "6a3cfb27-3fb6-4f24-b32c-af97cd9e1d61")
+        projectTaskOrderFlow()
     }
 
-    private func projectTaskOrderFlow(library: String) {
+    private func projectTaskOrderFlow() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
         app.launch(); openProjectTaskSortTest(app)
         projectFilterTap(app, "project-task-view-options-button")
         projectFilterTap(app, "project-view-filters-option")
@@ -19776,7 +19777,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectSelectionReorderOpensTaskOrderAndClearsSelection() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ead8d6f2-f4c3-4cef-abdc-56e6ec2fb5a5"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
         app.launch(); defer { app.terminate() }
         openProjectTaskSortTest(app)
         let row = task192Reveal(app, "task-title-acc031d9-9cac-4296-8420-840bcd17a562", buttons: true,
@@ -19797,7 +19798,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDetailsExpansionWithTaskOrder() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ead8d6f2-f4c3-4cef-abdc-56e6ec2fb5a5"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
         app.launch(); openProjectTaskSortTest(app)
         for _ in 0..<2 {
             projectSortTap(app, "project-details-toggle")
@@ -19849,8 +19850,38 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testProjectTaskSortAndNotes() { projectTaskSortFlow(library: "13d4bc99-20dd-49b5-a395-835b78de7ebb") }
-    func testProjectTaskSortLargestText() { projectTaskSortFlow(library: "43017675-b987-4402-b220-f097fea28b70") }
+    func testProjectTaskSortAndNotes() { projectTaskSortFlow() }
+    func testProjectTaskSortLargestText() { projectTaskSortFlow() }
+
+    private func projectTaskSortSeed(estimates: Bool = true, sortBy: String? = nil) -> String {
+        let project = "b6b325b0-c0d7-411d-9114-f5b816ec6286", archived = "35361330-8e78-4a4c-8197-aaca63070b98"
+        let section = { (id: String, title: String, order: Int) -> [String: Any] in
+            ["id": id, "projectId": project, "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let task = { (id: String, title: String, order: Int, fields: [String: Any]) -> [String: Any] in
+            self.seedTask(id, title, status: "next", ["projectId": project, "sectionId": "order-section", "order": order].merging(fields) { $1 })
+        }
+        var projectFields: [String: Any] = [:]
+        if let sortBy { projectFields["taskSortBy"] = sortBy }
+        return seedDocument(
+            tasks: [task("acc031d9-9cac-4296-8420-840bcd17a562", "Zulu Order action", 0,
+                         ["createdAt": "2026-01-01T09:00:00.000Z", "dueDate": "2026-03-01", "startTime": "2026-01-20",
+                          "reviewAt": "2026-02-10", "timeEstimate": "30min"]),
+                    task("a007e3b4-2789-43b0-8e79-86617f91c5c5", "Charlie Order action", 1,
+                         ["createdAt": "2026-01-03T09:00:00.000Z", "dueDate": "2026-02-01", "startTime": "2026-01-30",
+                          "reviewAt": "2026-02-20", "timeEstimate": "2hr"]),
+                    task("d55f6859-cf8e-4643-a1ad-eff6db59262e", "Alpha action", 2,
+                         ["createdAt": "2026-01-02T09:00:00.000Z", "dueDate": "2026-04-01", "startTime": "2026-01-10",
+                          "reviewAt": "2026-02-28", "timeEstimate": "5min", "contexts": ["@token-124"]]),
+                    seedTask("8da3e93c-4ddc-4092-9713-54ba386b6873", "Done action", status: "done",
+                             ["projectId": project, "sectionId": "order-section", "order": 3, "completedAt": Self.seedTimestamp]),
+                    seedTask("task-sort-archived-task", "Archived-task action", status: "next", ["projectId": archived])],
+            projects: [seedProject(project, "Task sort Project", projectFields),
+                       seedProject(archived, "Task sort archived Project", status: "archived", ["order": 1])],
+            sections: [section("order-section", "Order section", 0), section("order-empty-section", "Order empty section", 1)],
+            settings: ["features": ["timeEstimates": estimates]])
+    }
 
     private func openProjectTaskSortTest(_ app: XCUIApplication, recovered: Bool = false) {
         if recovered { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
@@ -19872,8 +19903,8 @@ final class FoundationUITests: XCTestCase {
             .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
     }
 
-    private func projectTaskSortFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+    private func projectTaskSortFlow() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]; app.launch()
         openProjectTaskSortTest(app)
         func tap(_ id: String) { projectSortTap(app, id) }
         func sort(_ selected: String, choose: String? = nil) {
@@ -19959,7 +19990,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskSortHiddenLegacyEstimateClearsDefault() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3a9f2190-c9e8-4fd4-9390-2ba2a7a41fce"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed(estimates: false, sortBy: "timeEstimate"))]
         app.launch(); openProjectTaskSortTest(app)
         projectSortTap(app, "project-task-view-options-button"); projectSortTap(app, "project-view-sort-option")
         XCTAssertFalse(app.buttons["project-sort-option-timeEstimate"].exists)
