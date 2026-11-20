@@ -3729,6 +3729,13 @@ final class FoundationUITests: XCTestCase {
 
     private let task364AttachmentID = "9592d24c-d0f6-4281-8d2f-386bc9de9988"
 
+    private func task364Library(_ app: XCUIApplication) -> String {
+        let checklist: [[String: Any]] = [["id": "task364-checklist-0", "title": "Task364 checklist", "isCompleted": false]]
+        let file = task406File(task364AttachmentID, "Task364 remote.txt", task406Blob().merging(["localStatus": "missing"]) { $1 })
+        return seedLibrary(app, seedDocument(tasks: [seedTask("task364-remote", "Task364 Remote file",
+            ["description": "Task364 Notes", "checklist": checklist, "attachments": [file]])]))
+    }
+
     private func task364Title(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
     }
@@ -3826,7 +3833,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDownloadKnownOffRefusalPreservesDirtyDraftThroughKeepColdResumeAndSave() {
         continueAfterFailure = false
-        let app = uiApp(), library = "bfa04966-0c33-4c1a-bd13-6f29f47e79a7"
+        let app = uiApp(), library = task364Library(app)
         let title = "Task364 Off draft saved", notes = "Task364 Notes before Off refusal", checklist = "Task364 checklist before Download"
 
 
@@ -3859,11 +3866,11 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDownloadUnknownThrowAndMalformedReplyRequireColdRestartWithExactDraft() {
         continueAfterFailure = false
-        for (library, hook, title) in [
-            ("de10cc6a-2119-4b93-a967-38b0a7d297bd", "--native-task-download-command-throw-once", "Task364 unknown throw draft"),
-            ("82674b1c-b846-4256-beda-201d3447e3b7", "--native-task-download-malformed-reply-once", "Task364 malformed reply draft")
+        for (hook, title) in [
+            ("--native-task-download-command-throw-once", "Task364 unknown throw draft"),
+            ("--native-task-download-malformed-reply-once", "Task364 malformed reply draft")
         ] {
-            let app = uiApp(), notes = title + " exact Notes", checklist = title + " checklist"
+            let app = uiApp(), library = task364Library(app), notes = title + " exact Notes", checklist = title + " checklist"
             app.launchArguments = task350Arguments(library, hook: hook); app.launch()
             task364OpenEditor(app)
             task364EditDraft(app, title: title, notes: notes, checklist: checklist)
@@ -3892,7 +3899,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDownloadDelayedOffReplyRetainsBusyThroughObservedBackgroundUntilRecoveryGate() {
         continueAfterFailure = false
-        let app = uiApp(), library = "523421f1-03da-4018-8276-02f4853ad656"
+        let app = uiApp(), library = task364Library(app)
         let title = "Task364 delayed reply draft", notes = title + " exact Notes", checklist = title + " checklist"
         app.launchArguments = task350Arguments(library, hook: "--native-task-download-delay-reply-once")
         app.launch(); defer { app.terminate() }
