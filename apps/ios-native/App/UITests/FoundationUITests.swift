@@ -18958,8 +18958,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testReferenceSortNormal() { referenceSortFlow(library: "92022107-8ca9-4b05-b6b4-b1d10f405b54") }
-    func testReferenceSortLargestText() { referenceSortFlow(library: "c25483f6-39b2-44d3-9e38-cb5af4cc7e78") }
+    func testReferenceSortNormal() { referenceSortFlow() }
+    func testReferenceSortLargestText() { referenceSortFlow() }
 
     private func openReferenceSortTest(_ app: XCUIApplication, recovered: Bool = false) {
         if !recovered {
@@ -18989,8 +18989,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["reference-back"].isHittable)
     }
 
-    private func referenceSortFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library, "--native-reference-sort-read-failure"]
+    private func referenceSortFlow() {
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [
+            seedTask("reference-sort-b", "Reference sort B", status: "reference"),
+            seedTask("reference-sort-a", "Reference sort A", status: "reference", ["createdAt": "2026-01-06T09:00:00.000Z", "updatedAt": "2026-01-06T09:00:00.000Z"])]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-reference-sort-read-failure"]
         app.launch(); openReferenceSortTest(app)
         boardTap(app, "reference-overflow-button"); boardTap(app, "reference-sort-action")
         XCTAssertTrue(app.staticTexts["reference-sort-error"].waitForExistence(timeout: 10))
