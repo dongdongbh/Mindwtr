@@ -18707,11 +18707,23 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testBoardPickerSearchNormal() { boardPickerSearch(paging: true, library: "91c4c2c2-5336-49ea-a239-d61598f0607e") }
-    func testBoardPickerSearchLargestText() { boardPickerSearch(library: "ed788ee8-1487-4130-ad4e-827d3cae93ca") }
+    func testBoardPickerSearchNormal() { boardPickerSearch(paging: true) }
+    func testBoardPickerSearchLargestText() { boardPickerSearch() }
 
-    private func boardPickerSearch(paging: Bool = false, library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+    private func task78BoardSeed() -> String {
+        let numbers = (0...102).map { String(format: "%03d", $0) }
+        return seedDocument(
+            tasks: numbers.map { number in
+                self.seedTask("task78-task-" + number, "Task78 task " + number, status: "next",
+                              ["contexts": ["@task78-" + number], "projectId": "task78-project-" + number])
+            },
+            projects: numbers.enumerated().map { order, number in
+                self.seedProject("task78-project-" + number, "Task78 Project " + number, ["order": order])
+            })
+    }
+
+    private func boardPickerSearch(paging: Bool = false) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task78BoardSeed())]; app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
         boardTap(app, "board-filter-open"); boardTap(app, "board-picker-tokens")
         let query = app.textFields["board-picker-search"]
