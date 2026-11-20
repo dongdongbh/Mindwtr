@@ -25758,9 +25758,14 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func task155Seed() -> String {
+        seedDocument(tasks: [seedTask("task155-task", "Task155 task", status: "next", ["projectId": "task155-project"])],
+                     projects: [seedProject("task155-project", "Task155 project")])
+    }
+
     func testTask155ProjectCancelDismiss() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "01abc447-cf5c-449f-b623-727109044180"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task155Seed())]
         app.launch(); task155OpenProject(app, archived: false)
         let alert = task155CancelConfirmation(app)
         alert.buttons["Cancel"].tap()
