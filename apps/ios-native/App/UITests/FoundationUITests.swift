@@ -4361,7 +4361,7 @@ final class FoundationUITests: XCTestCase {
 
     func testSearchHeaderNormal() { searchHeaderFlow(seed: scheduledTaskSeed(133), stacked: false) }
     func testSearchHeaderLargest() { searchHeaderFlow(seed: scheduledTaskSeed(133), stacked: true) }
-    func testSearchHeaderGerman() { searchHeaderFlow(seed: scheduledTaskSeed(133, settings: ["language": "de"]), stacked: true) }
+    func testSearchHeaderGerman() { searchHeaderFlow(seed: scheduledTaskSeed(133, settings: ["language": "de"]), stacked: false) }
 
     private func searchHeaderFlow(seed: String, stacked: Bool) {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
