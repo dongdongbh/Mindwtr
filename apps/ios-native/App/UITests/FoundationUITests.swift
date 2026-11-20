@@ -16252,7 +16252,7 @@ final class FoundationUITests: XCTestCase {
         }
         func tap(_ id: String) {
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+            revealPagedElement(app, button, in: projectPageScroll(app))
             boardEnabled(button)
             XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             button.coordinate(withNormalizedOffset: .zero)
@@ -16266,7 +16266,7 @@ final class FoundationUITests: XCTestCase {
         let rows = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-section-row-"))
         if expectFailure {
             tap("project-section-add")
-            revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+            revealPagedElement(app, title, in: projectPageScroll(app))
             title.tap(); title.typeText("Retry Section")
             tap("project-section-save")
             let failure = app.staticTexts["project-section-error"]
@@ -16319,7 +16319,7 @@ final class FoundationUITests: XCTestCase {
         }
         func tap(_ id: String) {
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+            revealPagedElement(app, button, in: projectPageScroll(app))
             boardEnabled(button)
             XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             button.coordinate(withNormalizedOffset: .zero)
@@ -16343,24 +16343,24 @@ final class FoundationUITests: XCTestCase {
         open()
         tap("project-notes-toggle")
         let notes = app.textViews["project-notes-input"]
-        revealPagedElement(app, notes, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+        revealPagedElement(app, notes, in: projectPageScroll(app))
         replaceProjectNotesText(notes, with: "Notes before Sections\n")
         tap("project-sections-open")
         boardEnabled(app.buttons["project-section-add"])
         XCTAssertFalse(app.buttons["project-back"].isHittable)
         XCTAssertEqual(rows.count, 0)
         tap("project-section-add")
-        revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+        revealPagedElement(app, title, in: projectPageScroll(app))
         XCTAssertFalse(app.buttons["project-section-save"].isEnabled)
         title.tap(); title.typeText("Discarded Section")
         tap("project-section-cancel")
         XCTAssertFalse(title.exists); XCTAssertEqual(rows.count, 0)
         tap("project-section-add")
-        revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+        revealPagedElement(app, title, in: projectPageScroll(app))
         title.tap(); title.typeText("  Native Section  \n")
         saved(1)
         tap("project-section-add")
-        revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+        revealPagedElement(app, title, in: projectPageScroll(app))
         title.tap(); title.typeText("Native Section")
         tap("project-section-save")
         saved(2)
@@ -16392,7 +16392,7 @@ final class FoundationUITests: XCTestCase {
         tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Sections\n")
         let task = app.buttons["task-title-ca84a4da-ed78-4860-8b63-1f6412ec93bd"]
-        revealPagedElement(app, task, in: app.scrollViews["project-sections-scroll"].exists ? app.scrollViews["project-sections-scroll"] : app.scrollViews.firstMatch)
+        revealPagedElement(app, task, in: projectPageScroll(app))
         task.tap(); boardEnabled(app.buttons["task-view-close"]); boardTap(app, "task-view-close")
         boardTap(app, "project-back")
         app.terminate()
@@ -16415,7 +16415,7 @@ final class FoundationUITests: XCTestCase {
         let third = "6eb78a42-e503-4098-a905-b703935fe657"
         func scroll() -> XCUIElement {
             let sheet = app.scrollViews["project-sections-scroll"]
-            return sheet.exists ? sheet : app.scrollViews.firstMatch
+            return sheet.exists ? sheet : projectPageScroll(app)
         }
         func tap(_ id: String) {
             let button = app.buttons[id]
@@ -16495,7 +16495,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app))
             boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
@@ -16547,7 +16547,7 @@ final class FoundationUITests: XCTestCase {
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
         func scroll() -> XCUIElement {
             let sheet = app.scrollViews["project-sections-scroll"]
-            return sheet.exists ? sheet : app.scrollViews.firstMatch
+            return sheet.exists ? sheet : projectPageScroll(app)
         }
         func tap(_ id: String) {
             let button = app.buttons[id]
@@ -16631,7 +16631,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app))
             boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
@@ -16686,7 +16686,7 @@ final class FoundationUITests: XCTestCase {
         let rows = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-section-row-"))
         func scroll() -> XCUIElement {
             let sheet = app.scrollViews["project-sections-scroll"]
-            return sheet.exists ? sheet : app.scrollViews.firstMatch
+            return sheet.exists ? sheet : projectPageScroll(app)
         }
         func tap(_ id: String) {
             let button = app.buttons[id]
@@ -16772,7 +16772,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app))
             boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
@@ -16838,7 +16838,7 @@ final class FoundationUITests: XCTestCase {
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         func scroll() -> XCUIElement {
             let sheet = app.scrollViews["project-tags-sheet"]
-            return sheet.exists ? sheet : app.scrollViews.firstMatch
+            return sheet.exists ? sheet : projectPageScroll(app)
         }
         func tapButton(_ button: XCUIElement, towardTop: Bool = false) {
             if app.scrollViews["project-tags-sheet"].exists { revealProjectTagControl(app, button, towardTop: towardTop) }
@@ -17144,7 +17144,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String, minimum: CGFloat = 48) {
             let button = app.buttons[id]
             let sheet = app.scrollViews["project-area-sheet"]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch, outerEdge: true)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app), outerEdge: true)
             boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, minimum)
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
@@ -17210,7 +17210,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String) {
             let button = app.buttons[id]
             let sheet = app.scrollViews["project-area-sheet"]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch, outerEdge: true)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app), outerEdge: true)
             boardEnabled(button)
             XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 48)
             button.coordinate(withNormalizedOffset: .zero)
@@ -17310,7 +17310,7 @@ final class FoundationUITests: XCTestCase {
         func tap(_ id: String) {
             let button = app.buttons[id]
             let sheet = app.scrollViews["project-area-sheet"]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch, outerEdge: true)
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app), outerEdge: true)
             boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 48)
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
@@ -18186,6 +18186,11 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.textFields["area-create-name"])
     }
 
+    private func projectPageScroll(_ app: XCUIApplication) -> XCUIElement {
+        for id in ["project-sections-scroll", "project-detail-scroll"] where app.scrollViews[id].exists { return app.scrollViews[id] }
+        return app.scrollViews.firstMatch
+    }
+
     private func projectManagerTap(_ app: XCUIApplication, _ id: String) {
         let button = app.buttons[id]
         if id == "area-manager-close" {
@@ -18195,7 +18200,7 @@ final class FoundationUITests: XCTestCase {
             revealAreaRenameControl(app, button)
         } else {
             let sheet = app.scrollViews["project-area-sheet"]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : app.scrollViews.firstMatch,
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app),
                                outerEdge: !app.scrollViews["projects-scroll"].exists)
         }
         boardEnabled(button)
