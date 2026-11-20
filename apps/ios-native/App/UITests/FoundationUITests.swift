@@ -19479,15 +19479,18 @@ final class FoundationUITests: XCTestCase {
         if next.value as? String == "Expand" { next.tap() }
     }
 
-    func testTaskFocusStarAndLimit() { taskFocusStarFlow(library: "163d398f-1da1-4310-aa97-17ef3f25ce5e") }
-    func testTaskFocusStarLargestText() { taskFocusStarFlow(library: "9c637945-abf8-407b-8153-b10f63d805d9") }
+    func testTaskFocusStarAndLimit() { taskFocusStarFlow() }
+    func testTaskFocusStarLargestText() { taskFocusStarFlow() }
 
-    private func taskFocusStarFlow(library: String) {
+    private func taskFocusStarFlow() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
-        app.launch(); openTaskFocusTest(app)
         let aID = "acc031d9-9cac-4296-8420-840bcd17a562"
         let bID = "d55f6859-cf8e-4643-a1ad-eff6db59262e"
+        let gtd: [String: Any] = ["focusTaskLimit": 1]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask(aID, "Task focus star A", status: "next"), seedTask(bID, "Task focus star B", status: "next")],
+            settings: ["gtd": gtd]))]
+        app.launch(); openTaskFocusTest(app)
         let star = app.buttons["task-focus-" + aID].firstMatch
         let focusScroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
         func expectStar(_ label: String) {
