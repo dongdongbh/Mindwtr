@@ -17015,9 +17015,13 @@ final class FoundationUITests: XCTestCase {
             if app.scrollViews["area-manager-scroll"].exists { return app.scrollViews["area-manager-scroll"] }
             return pageScroll(app)
         }
+        func reveal(_ element: XCUIElement) {
+            if app.scrollViews["area-manager-scroll"].exists { revealAreaRenameControl(app, element) }
+            else { revealPagedElement(app, element, in: scroll(), outerEdge: true) }
+        }
         func tap(_ id: String, minimum: CGFloat = 48) {
             let button = app.buttons[id]
-            revealPagedElement(app, button, in: scroll(), outerEdge: true)
+            reveal(button)
             boardEnabled(button)
             XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, minimum)
             button.coordinate(withNormalizedOffset: .zero)
@@ -17025,7 +17029,7 @@ final class FoundationUITests: XCTestCase {
         }
         func fill(_ id: String, _ text: String) {
             let field = app.textFields[id]
-            revealPagedElement(app, field, in: scroll(), outerEdge: true)
+            reveal(field)
             boardEnabled(field); field.tap()
             field.typeKey("a", modifierFlags: .command)
             field.typeText(text)
@@ -17048,7 +17052,7 @@ final class FoundationUITests: XCTestCase {
         fill("projects-create-title", "Retained Add Area project draft")
         boardTap(app, "projects-manage-areas")
         fill("area-create-name", "Retained manager Area draft")
-        revealPagedElement(app, app.buttons["area-create-color-#ef4444"], in: scroll(), outerEdge: true)
+        reveal(app.buttons["area-create-color-#ef4444"])
         boardTap(app, "area-create-color-#ef4444")
         boardTap(app, "area-manager-close")
         boardTap(app, "area-open")
@@ -17102,7 +17106,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "projects-manage-areas")
         XCTAssertEqual(app.textFields["area-create-name"].value as? String, "Retained manager Area draft")
         let red = app.buttons["area-create-color-#ef4444"]
-        revealPagedElement(app, red, in: scroll(), outerEdge: true)
+        reveal(red)
         XCTAssertTrue(red.isSelected)
         boardTap(app, "area-manager-close")
         app.terminate(); app.launch(); projects(); open()
