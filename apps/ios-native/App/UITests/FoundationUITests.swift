@@ -21954,16 +21954,26 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskAssignedToSuggestionsSaveDiscardAndRestart() {
-        taskAssignedToEditor(library: "ebe5ade8-cfae-4615-a8c0-015975ebe90d")
+        taskAssignedToEditor()
     }
 
     func testTaskAssignedToSuggestionsLargestTextAndRestart() {
-        taskAssignedToEditor(library: "4bcc858f-5793-4a19-b15e-7df203d0e896")
+        taskAssignedToEditor()
     }
 
-    private func taskAssignedToEditor(library: String) {
+    private func taskAssignedToSeed() -> String {
+        let taskEditor: [String: Any] = ["hidden": ["section", "priority", "energyLevel", "timeEstimate", "location"]]
+        let gtd: [String: Any] = ["taskEditor": taskEditor]
+        let person: [String: Any] = ["id": "person112-ada", "name": "Person112 Ada",
+                                     "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        return seedDocument(tasks: [seedTask("task112-waiting", "Task112 Waiting", status: "waiting"),
+                                    seedTask("task112-next", "Task112 Next", status: "next")],
+                            people: [person], settings: ["gtd": gtd])
+    }
+
+    private func taskAssignedToEditor() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskAssignedToSeed())]; app.launch()
         func openTask(_ id: String, title: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText(title)
