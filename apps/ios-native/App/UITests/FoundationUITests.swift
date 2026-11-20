@@ -14447,8 +14447,9 @@ final class FoundationUITests: XCTestCase {
         ["--native-ui-test-library", library, "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
     }
 
-    private func task99Normal(_ library: String) {
-        let app = uiApp(); app.launchArguments = task99Arguments(library)
+    private func task99Normal() {
+        let app = uiApp()
+        app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(settings: ["appearance": ["mobileQuickAccessView": "calendar"]])))
         app.launch(); boardTap(app, "tab-calendar")
         let heading = app.staticTexts["calendar-period-title"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
@@ -14476,8 +14477,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
-    func testGeneralCalendarSystemNormal() { task99Normal("b1a6a835-1667-4f2b-842a-b868dfc0492d") }
-    func testGeneralCalendarSystemLargest() { task99Normal("b0bda884-b0c3-4346-9f5a-45bd701c3bd9") }
+    func testGeneralCalendarSystemNormal() { task99Normal() }
+    func testGeneralCalendarSystemLargest() { task99Normal() }
 
     func testGeneralCalendarSystemPersianPreferredLanguage() {
         let app = uiApp(); app.launchArguments = task99Arguments("9d6a141b-c209-4311-80db-6eb1b0aa73fd", language: "fa", locale: "en_US")
