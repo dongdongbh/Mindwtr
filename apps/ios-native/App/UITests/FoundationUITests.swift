@@ -18895,8 +18895,19 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testReferenceViewRestorationNormal() { referenceViewRestoration(library: "f45c2e81-bddd-43db-9c44-e283995fae77") }
-    func testReferenceViewRestorationLargestText() { referenceViewRestoration(library: "e29a5610-c098-4687-8f87-c3fa1093dc75") }
+    func testReferenceViewRestorationNormal() { referenceViewRestoration() }
+    func testReferenceViewRestorationLargestText() { referenceViewRestoration() }
+
+    private func referenceViewSeed() -> String {
+        let reference = { (id: String, title: String, area: String, tag: String) -> [String: Any] in
+            self.seedTask(id, title, status: "reference", ["areaId": area, "tags": [tag]])
+        }
+        return seedDocument(
+            tasks: [reference("task75-reference-a", "Task75 reference A", "task75-area-a", "\u{00E9}"),
+                    reference("task75-reference-b", "Task75 reference B", "task75-area-b", "Task75 B"),
+                    reference("task75-reference-c", "Task75 reference C", "task75-area-b", "e\u{0301}")],
+            areas: [seedArea("task75-area-a", "Task75 Area A"), seedArea("task75-area-b", "Task75 Area B", order: 1)])
+    }
 
     private func referenceGroup(_ app: XCUIApplication, _ group: String, failed: Bool = false) {
         boardTap(app, "reference-overflow-button"); boardTap(app, "reference-group-action")
@@ -18915,8 +18926,8 @@ final class FoundationUITests: XCTestCase {
         if toggle { button.tap(); boardEnabled(app.buttons["reference-overflow-button"]) }
     }
 
-    private func referenceViewRestoration(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func referenceViewRestoration() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, referenceViewSeed())]
         func restart() { app.terminate(); app.launch(); openReferenceSortTest(app) }
         app.launch(); openReferenceSortTest(app)
         referenceFold(app, "task75-area-a", open: true, toggle: true)
@@ -18941,7 +18952,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testReferenceViewReadFailureAndColdRestart() {
-        let app = uiApp(); let args = ["--native-ui-test-library", "6ecf362c-da6c-4d5a-89ea-183d8d8a2075"]
+        let app = uiApp(); let args = ["--native-ui-test-library", seedLibrary(app, referenceViewSeed())]
         app.launchArguments = args; app.launch(); openReferenceSortTest(app)
         referenceFold(app, "task75-area-a", open: true, toggle: true); app.terminate()
         app.launchArguments = args + ["--native-reference-view-read-failure"]; app.launch(); openReferenceSortTest(app)
