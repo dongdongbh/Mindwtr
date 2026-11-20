@@ -19296,7 +19296,9 @@ final class FoundationUITests: XCTestCase {
 
     func testPullToSyncKeepsFocusScreen() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("pull-sync-first", "Pull sync first action", status: "next"),
+            seedTask("pull-sync-second", "Pull sync second action", status: "next")]))]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
         let scroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
