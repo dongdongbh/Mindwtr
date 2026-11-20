@@ -2688,12 +2688,35 @@ final class FoundationUITests: XCTestCase {
 
     }
 
-    func testNativeSelfHostedMaintainedServerTestSaveAndColdTokenReuse() throws {
-        let library = try task371Library("INPUT", prefix: "MINDWTR_SELFHOSTED_PHONE_")
-        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_SELFHOSTED_PHONE_CONFIG"] else {
-            throw XCTSkip("Private Task402 maintained-server configuration is required")
+    private func task406File(_ id: String, _ title: String, _ fields: [String: Any] = [:]) -> [String: Any] {
+        ["id": id, "kind": "file", "title": title, "uri": "", "mimeType": "text/plain", "cloudKey": "attachments/" + id + ".txt",
+         "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp].merging(fields) { $1 }
+    }
+
+    private func task406Seed(_ fields: [String: Any] = [:]) -> String {
+        var local = fields
+        local["localStatus"] = "missing"
+        let file = task406File("40600000-1111-4111-8111-111111111111", "Native project file406.txt", local)
+        return seedDocument(projects: [seedProject("project-download-406-active", "Native project download406", ["attachments": [file]])])
+    }
+
+    private func localCloud(_ prefix: String) throws -> (url: String, token: String)? {
+        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_LOCAL_CLOUD"] else { return nil }
+        let parts = raw.components(separatedBy: "|")
+        guard parts.count == 2, parts[0].range(of: #"^http://127\.0\.0\.1:[1-9][0-9]{0,4}\z"#, options: .regularExpression) != nil,
+              let secret = UUID(uuidString: parts[1]), secret.uuidString.lowercased() == parts[1] else {
+            XCTFail("MINDWTR_LOCAL_CLOUD must be http://127.0.0.1:<port>|<lowercase UUID>")
+            throw CocoaError(.coderReadCorrupt)
         }
-        let prefix = "native-selfhosted-402-"
+        return (parts[0] + "/v1/data", prefix + parts[1])
+    }
+
+    private func selfHostedTarget(_ prefix: String, phone: String, task: String) throws -> (library: String, url: String, token: String, local: Bool) {
+        if let local = try localCloud(prefix) { return (UUID().uuidString.lowercased(), local.url, local.token, true) }
+        let library = try task371Library("INPUT", prefix: phone)
+        guard let raw = ProcessInfo.processInfo.environment[phone + "CONFIG"] else {
+            throw XCTSkip("Private " + task + " maintained-server configuration is required")
+        }
         guard raw.utf8.count <= 2048,
               let config = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: String],
               Set(config.keys) == Set(["url", "token"]), let url = config["url"], let token = config["token"],
@@ -2704,11 +2727,66 @@ final class FoundationUITests: XCTestCase {
               (20...512).contains(token.utf8.count), token.hasPrefix(prefix),
               let namespace = UUID(uuidString: String(token.dropFirst(prefix.count))),
               namespace.uuidString.lowercased() == String(token.dropFirst(prefix.count)) else {
-            XCTFail("Task402 requires only its exact temporary HTTPS tunnel route and generated synthetic token")
+            XCTFail(task + " requires only its exact temporary HTTPS tunnel route and generated synthetic token")
             throw CocoaError(.coderReadCorrupt)
         }
+        return (library, url, token, false)
+    }
+
+    private func localCloudPut(_ target: String, token: String, body: Data, type: String) throws {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: target)), timeoutInterval: 10)
+        request.httpMethod = "PUT"
+        request.httpBody = body
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let box = Task465ControlResult(), done = expectation(description: "Local self-hosted fixture")
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let stored = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+            box.store(stored ? .success(Data()) : .failure(NSError(domain: "LocalCloud", code: 1)))
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        _ = try XCTUnwrap(box.read()).get()
+    }
+
+    private func localCloudData(_ url: String, token: String, tasks: [[String: Any]] = [], projects: [[String: Any]] = []) throws {
+        let document: [String: Any] = ["tasks": tasks, "projects": projects, "sections": [Any](), "areas": [Any](),
+                                       "people": [Any](), "settings": [String: Any]()]
+        let body = try JSONSerialization.data(withJSONObject: document)
+        try localCloudPut(url, token: token, body: body, type: "application/json")
+    }
+
+    private func task406Upload(_ url: String, token: String, id: String) throws {
+        try localCloudPut(String(url.dropLast("data".count)) + "attachments/" + id + ".txt", token: token,
+                          body: Data("Native project file406 bytes\n".utf8), type: "text/plain")
+    }
+
+    private func task406Blob() -> [String: Any] {
+        ["size": 29, "fileHash": "12dff9add1e7868c14dbfb005b9be93b7a4b7e70b0b86b92faef926ad686686d"]
+    }
+
+    private func connectLocalCloud(_ library: String, url: String, token: String) {
+        let app = encryptionApp(library)
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app)
+        let option = app.buttons["sync-option-selfhosted"]
+        boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-option-selfhosted")
+        task322Type(app, "sync-url", url)
+        task322Type(app, "sync-token", token, secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save")
+        expectation(for: NSPredicate(format: "exists == true AND label == %@", "Success\nSync completed!"),
+                    evaluatedWith: app.staticTexts["sync-status"])
+        waitForExpectations(timeout: 60)
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+    }
+
+    func testNativeSelfHostedMaintainedServerTestSaveAndColdTokenReuse() throws {
+        let (library, url, token, local) = try selfHostedTarget("native-selfhosted-402-", phone: "MINDWTR_SELFHOSTED_PHONE_", task: "Task402")
         continueAfterFailure = false
         let app = uiApp(), title = "Native self-hosted round trip 402"
+        if local { try localCloudData(url, token: token, tasks: [seedTask("native-selfhosted-402-task", title)]) }
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 
         app.launchEnvironment = [:]
@@ -2725,8 +2803,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(address, timeout: 30); revealPagedElement(app, address, in: app.scrollViews["sync-screen"])
             address.tap(); address.typeText(url)
             XCTAssertTrue((address.value as? String) == url, "The validated private location must reach its form")
-            revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
-            field.tap(); field.typeText(token)
+            task322Type(app, "sync-token", token, secure: true)
             XCTAssertFalse((field.value as? String ?? "").isEmpty)
             XCTAssertNotEqual(field.value as? String, field.placeholderValue)
             XCTAssertFalse((field.value as? String ?? "").contains(token))
@@ -2792,23 +2869,16 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeSelfHostedProjectDownloadOpenColdAndArchived() throws {
-        let library = try task371Library("INPUT", prefix: "MINDWTR_PROJECT_DOWNLOAD_PHONE_")
-        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_PROJECT_DOWNLOAD_PHONE_CONFIG"] else {
-            throw XCTSkip("Private Task406 maintained-server configuration is required")
-        }
-        let prefix = "native-project-download-406-"
-        guard raw.utf8.count <= 2048,
-              let config = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: String],
-              Set(config.keys) == Set(["url", "token"]), let url = config["url"], let token = config["token"],
-              let target = URLComponents(string: url), target.scheme == "https", let hostname = target.host,
-              hostname.range(of: #"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com\z"#, options: .regularExpression) != nil,
-              target.user == nil, target.password == nil, target.query == nil, target.fragment == nil, target.port == nil,
-              target.percentEncodedPath == "/v1/data", url == "https://" + hostname + "/v1/data",
-              (20...512).contains(token.utf8.count), token.hasPrefix(prefix),
-              let namespace = UUID(uuidString: String(token.dropFirst(prefix.count))),
-              namespace.uuidString.lowercased() == String(token.dropFirst(prefix.count)) else {
-            XCTFail("Task406 requires only its exact temporary HTTPS tunnel route and generated synthetic token")
-            throw CocoaError(.coderReadCorrupt)
+        let (library, url, token, local) = try selfHostedTarget("native-project-download-406-", phone: "MINDWTR_PROJECT_DOWNLOAD_PHONE_", task: "Task406")
+        let active = "40600000-1111-4111-8111-111111111111"
+        let archived = "40600000-2222-4222-8222-222222222222"
+        if local {
+            try localCloudData(url, token: token, projects: [
+                seedProject("project-download-406-active", "Native project download406",
+                            ["attachments": [task406File(active, "Native project file406.txt", task406Blob())]]),
+                seedProject("project-download-406-archived", "Archived native project download406", status: "archived",
+                            ["attachments": [task406File(archived, "Archived native project file406.txt", task406Blob())]])])
+            for id in [active, archived] { try task406Upload(url, token: token, id: id) }
         }
         continueAfterFailure = false
         let app = uiApp()
@@ -2825,8 +2895,7 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, address, in: app.scrollViews["sync-screen"])
         address.tap(); address.typeText(url)
         XCTAssertTrue((address.value as? String) == url, "The validated private location must reach its form")
-        revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
-        field.tap(); field.typeText(token)
+        task322Type(app, "sync-token", token, secure: true)
         XCTAssertFalse((field.value as? String ?? "").isEmpty)
         XCTAssertNotEqual(field.value as? String, field.placeholderValue)
         XCTAssertFalse((field.value as? String ?? "").contains(token))
@@ -2843,8 +2912,6 @@ final class FoundationUITests: XCTestCase {
         }, "No static text may expose the synthetic authority")
         boardTap(app, "sync-back"); boardTap(app, "settings-back")
 
-        let active = "40600000-1111-4111-8111-111111111111"
-        let archived = "40600000-2222-4222-8222-222222222222"
         let scroll = app.scrollViews["project-detail-scroll"]
         func projects() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -2941,17 +3008,29 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeSelfHostedProjectDownloadColdRetryAndStop() throws {
-        let retryLibrary = try task371Library("RETRY", prefix: "MINDWTR_PROJECT_DOWNLOAD_RECOVERY_PHONE_")
-        let stopLibrary = try task371Library("STOP", prefix: "MINDWTR_PROJECT_DOWNLOAD_RECOVERY_PHONE_")
+        let fileID = "40600000-1111-4111-8111-111111111111"
+        let retryCloud = try localCloud("native-project-download-408-retry-")
+        let stopCloud = try localCloud("native-project-download-408-stop-")
+        let retryLibrary: String, stopLibrary: String
+        if let retryCloud, let stopCloud {
+            retryLibrary = UUID().uuidString.lowercased()
+            stopLibrary = UUID().uuidString.lowercased()
+            for (library, cloud) in [(retryLibrary, retryCloud), (stopLibrary, stopCloud)] {
+                connectLocalCloud(library, url: cloud.url, token: cloud.token)
+                try task406Upload(cloud.url, token: cloud.token, id: fileID)
+            }
+        } else {
+            retryLibrary = try task371Library("RETRY", prefix: "MINDWTR_PROJECT_DOWNLOAD_RECOVERY_PHONE_")
+            stopLibrary = try task371Library("STOP", prefix: "MINDWTR_PROJECT_DOWNLOAD_RECOVERY_PHONE_")
+        }
         guard retryLibrary != stopLibrary else {
             XCTFail("Task408 requires two distinct fresh isolated libraries")
             throw CocoaError(.coderReadCorrupt)
         }
         continueAfterFailure = false
         let app = uiApp()
-        app.launchEnvironment = [:]
+        app.launchEnvironment = retryCloud == nil ? [:] : ["MINDWTR_UI_TEST_SEED": task406Seed(task406Blob())]
         defer { app.terminate() }
-        let fileID = "40600000-1111-4111-8111-111111111111"
         let scroll = app.scrollViews["project-detail-scroll"]
         let panel = app.descendants(matching: .any).matching(identifier: "project-file-download-recovery").firstMatch
         let gate = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch
