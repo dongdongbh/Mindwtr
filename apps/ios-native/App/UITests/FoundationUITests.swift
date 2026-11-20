@@ -15778,10 +15778,15 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task71ProjectSeed() -> String {
+        seedDocument(tasks: [seedTask("task71-next-task", "Task71 next task", status: "next", ["projectId": "task71-project-next"])],
+                     projects: [seedProject("task71-project-next", "Task71 Project next")])
+    }
+
     func testProjectFlowThreeChoicesAndColdRelaunch() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task71ProjectSeed())]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu")
@@ -15829,7 +15834,8 @@ final class FoundationUITests: XCTestCase {
     func testProjectSectionFlowAndColdRelaunch() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
+        let library = seedLibrary(app, task71ProjectSeed())
+        app.launchArguments = ["--native-ui-test-library", library]
         let sectionTitle = "Section flow UI " + UUID().uuidString.lowercased()
         let rowPrefix = "project-section-row-"
         let rows = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", rowPrefix))
@@ -15895,7 +15901,7 @@ final class FoundationUITests: XCTestCase {
         sectionID = String(ownedRow.identifier.dropFirst(rowPrefix.count))
         XCTAssertFalse(sectionID.isEmpty)
         XCTAssertFalse(existingRows.contains(rowPrefix + sectionID))
-        let ownership = XCTAttachment(string: "library=200e5e94-1e41-4b90-a43f-190ae4d55bdc\nproject=task71-project-next\nsection=\(sectionID)\ntitle=\(sectionTitle)\noriginalParent=\(original)")
+        let ownership = XCTAttachment(string: "library=\(library)\nproject=task71-project-next\nsection=\(sectionID)\ntitle=\(sectionTitle)\noriginalParent=\(original)")
         ownership.name = "Section flow UI owned fixture"; ownership.lifetime = .keepAlways; add(ownership)
         sectionChoice("Parallel", change: false)
         sectionChoice("Sequential")
