@@ -15676,7 +15676,7 @@ final class FoundationUITests: XCTestCase {
     func testArchiveRetentionReviewCancelSaveNeverAndRestart() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "200e5e94-1e41-4b90-a43f-190ae4d55bdc"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         func open() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu")
