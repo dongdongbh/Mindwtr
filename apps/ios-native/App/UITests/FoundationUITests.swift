@@ -10175,7 +10175,7 @@ final class FoundationUITests: XCTestCase {
     private func linkedPreviewSeed(_ sources: [(id: String, status: String, task: Bool)]) -> String {
         let task = "linked-preview-task", project = "linked-preview-project"
         let rows: [[String: Any]] = sources.map { source in
-            let link = source.task ? "[[task:" + task + "|Open linked task]]" : "[[project:" + project + "|Open linked Project]]"
+            let link = source.task ? "[[task:\(task)|Open linked task]]" : "[[project:\(project)|Open linked Project]]"
             return self.seedTask(source.id, "Linked preview source " + source.id, status: source.status, ["description": link])
         }
         return seedDocument(tasks: rows + [seedTask(task, "Linked preview reference", status: "reference")],
