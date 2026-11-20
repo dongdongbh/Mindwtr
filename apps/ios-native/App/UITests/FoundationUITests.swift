@@ -12229,7 +12229,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteCancelAndCommit() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "28824621-db32-440f-bc7b-4c45548e3433"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task89-normal", "Task89 Delete normal"),
+                                                                                            seedArea("task89-keep", "Task89 Keep area", order: 1)]))]
         app.launch(); task89OpenManageAreas(app, search: true)
         task89Cancel(task89Alert(app, index: 0, title: "Task89 Delete normal"))
         task89Area(app, index: 0, title: "Task89 Delete normal")
@@ -12244,7 +12245,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "04bb5e1d-96d4-4ada-9369-4d04fccc986c"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task89-largest", "Task89 Delete largest")]))]
         app.launch(); task89OpenManageAreas(app)
         let alert = task89Alert(app, index: 0, title: "Task89 Delete largest")
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -12267,7 +12268,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteLastPagedArea() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f9ca7344-6a2a-46e2-b404-ff27faaf6eac"]
+        let areas = (0..<105).map { seedArea(String(format: "task89-area-%03d", $0), String(format: "Task89 Area %03d", $0), order: $0) }
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(areas: areas + [seedArea("task89-paging", "Task89 Delete paging", order: 105)]))]
         app.launch(); task89OpenManageAreas(app)
         task89Confirm(task89Alert(app, index: 105, title: "Task89 Delete paging"))
         boardEnabled(app.buttons["manage-back"], timeout: 20)
@@ -12280,8 +12283,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeletePostAckReadRetryOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "82135806-45e4-48fc-84b2-26359945b680",
-                               "--native-manage-area-delete-read-failure"]
+        let library = seedLibrary(app, seedDocument(areas: [seedArea("task89-readfailure", "Task89 Delete readfailure"),
+                                                              seedArea("task89-keep", "Task89 Keep area", order: 1)]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-manage-area-delete-read-failure"]
         app.launch(); task89OpenManageAreas(app)
         task89Confirm(task89Alert(app, index: 0, title: "Task89 Delete readfailure"))
         let failure = app.staticTexts["manage-area-delete-error"]
@@ -12297,7 +12301,7 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["manage-back"], timeout: 20)
         XCTAssertFalse(failure.exists)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "82135806-45e4-48fc-84b2-26359945b680"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task89OpenManageAreas(app)
         XCTAssertFalse(app.staticTexts["manage-area-name-0"].label == "Task89 Delete readfailure")
         app.terminate()
@@ -12341,7 +12345,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "31a508b7-641f-4d34-99aa-8d22ae254aa3",
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(areas: [seedArea("task89-options", "Task89 Delete optionsfailure")])),
                                "--native-manage-area-delete-options-failure"]
         app.launch(); task89OpenManageAreas(app)
         boardTap(app, "manage-area-delete-0")
@@ -14942,7 +14947,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditCancelNoOpAndCombined() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "2ec6cf66-bb09-4fa3-8e39-ff42897ab2cf"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task90-normal", "Task90 Area normal").merging(["color": "#10b981"]) { $1 }]))]
         app.launch(); task89OpenManageAreas(app, search: true)
         let original = "Task90 Area normal"
         let input = task90OpenEdit(app, index: 0, name: original)
@@ -14970,7 +14975,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditColorOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8a4d5daa-6265-477f-9e0a-ed43a4fb24f9"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task90-color", "Task90 Area color").merging(["color": "#10b981"]) { $1 }]))]
         app.launch(); task89OpenManageAreas(app)
         let initial = "Task90 Area color"
         _ = task90OpenEdit(app, index: 0, name: initial)
@@ -14985,7 +14990,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditCollision() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0401e440-5ade-4bad-a5f5-b3072b2a62a8"]
+        let areas = [seedArea("task90-collision", "Task90 Area collision"),
+                     seedArea("task90-destination", "Task90 Destination collision", order: 1)].map { $0.merging(["color": "#10b981"]) { $1 } }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: areas))]
         app.launch(); task89OpenManageAreas(app)
         let initial = "Task90 Area collision"
         let input = task90OpenEdit(app, index: 0, name: initial)
@@ -14999,7 +15006,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditLargestText() {
         continueAfterFailure = false
         let largest = uiApp()
-        largest.launchArguments = ["--native-ui-test-library", "24038cf3-b905-4427-bbfa-a26bd5ee39c9"]
+        largest.launchArguments = ["--native-ui-test-library",
+                                   seedLibrary(largest, seedDocument(areas: [seedArea("task90-largest", "Task90 Area largest").merging(["color": "#10b981"]) { $1 }]))]
         largest.launch(); task89OpenManageAreas(largest)
         let input = task90OpenEdit(largest, index: 0, name: "Task90 Area largest")
         task90ReplaceName(largest, input, with: "Task90 Edited largest", selectAll: true)
@@ -15016,7 +15024,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditPaging() {
         continueAfterFailure = false
         let paging = uiApp()
-        paging.launchArguments = ["--native-ui-test-library", "1337c033-e84b-4924-90ab-961ca5e1b5b9"]
+        let areas = (0..<105).map { seedArea(String(format: "task90-area-%03d", $0), String(format: "Task90 Area %03d", $0), order: $0) }
+        paging.launchArguments = ["--native-ui-test-library", seedLibrary(paging, seedDocument(
+            areas: areas + [seedArea("task90-paging", "Task90 Area paging", order: 105).merging(["color": "#10b981"]) { $1 }]))]
         paging.launch(); task89OpenManageAreas(paging)
         let paged = task90OpenEdit(paging, index: 105, name: "Task90 Area paging")
         task90ReplaceName(paging, paged, with: "Task90 Edited paging")
@@ -15051,8 +15061,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditPostAckReadRetryOnly() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "cc48887a-e628-460f-98fe-863ec094f3a9",
-                               "--native-manage-area-edit-read-failure"]
+        let library = seedLibrary(app, seedDocument(areas: [seedArea("task90-readfailure", "Task90 Area readfailure").merging(["color": "#10b981"]) { $1 }]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-manage-area-edit-read-failure"]
         app.launch(); task89OpenManageAreas(app)
         let input = task90OpenEdit(app, index: 0, name: "Task90 Area readfailure")
         task90ReplaceName(app, input, with: "Task90 Edited readfailure")
@@ -15067,7 +15077,7 @@ final class FoundationUITests: XCTestCase {
         }
         task90WaitClosed(app)
         task89Area(app, index: 0, title: "Task90 Edited readfailure")
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "cc48887a-e628-460f-98fe-863ec094f3a9"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task89OpenManageAreas(app)
         task89Area(app, index: 0, title: "Task90 Edited readfailure")
         app.terminate()
@@ -22637,7 +22647,7 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorNormal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d77218ed-c41a-4b3e-aebe-335fea914193"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task86OpenAreas(app)
         task86OpenColorEditor(app)
         task86SelectGreen(app)
@@ -22660,7 +22670,7 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "cc40b285-b861-4b05-a8e3-499f43bcf0bf"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task86OpenAreas(app)
         task86OpenColorEditor(app)
         task86SelectGreen(app)
@@ -22678,7 +22688,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreasPaging() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f004e4a2-0aea-4f2e-9bcc-700b5326b678"]
+        let areas = (0..<105).map { seedArea(String(format: "task86-area-%03d", $0), String(format: "Task86 Area %03d", $0), order: $0) }
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(areas: areas + [seedArea("task86-last", "Task86 Last area", order: 105)]))]
         app.launch(); task86OpenAreas(app)
         let last = app.staticTexts["manage-area-name-105"]
         revealPagedElement(app, last, in: app.scrollViews["manage-someday-scroll"],
@@ -22745,7 +22757,7 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b8b50a5a-1457-4e2d-85f5-cb08ed82898d",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-unassigned-color-options-failure"]
         app.launch(); task86OpenAreas(app)
         boardTap(app, "manage-unassigned-color")
@@ -22820,7 +22832,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateNormal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d9df4646-04ca-430c-acb0-31c051e5acec"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task87-metadata", "Metadata Area")]))]
         app.launch(); task87OpenAreas(app, search: true)
         task86OpenColorEditor(app); task86SelectGreen(app)
         boardTap(app, "manage-unassigned-color-cancel")
@@ -22856,7 +22868,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateLargestText() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b7cb1f65-29b8-4018-8bd9-06702f7cc7c0"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task87OpenAreas(app)
         task87OpenEditor(app)
         for id in ["manage-area-create-cancel", "manage-area-create-save"] {
@@ -22879,7 +22891,9 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreatePaging() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "83f7b612-cce9-4946-ae58-8af8088214cb"]
+        let areas = (0..<105).map { seedArea(String(format: "task87-area-%03d", $0), String(format: "Task87 Area %03d", $0), order: $0) }
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(areas: areas + [seedArea("task87-last", "Task87 Last area", order: 105)]))]
         app.launch(); task87OpenAreas(app)
         let last = app.staticTexts["manage-area-name-105"]
         revealPagedElement(app, last, in: app.scrollViews["manage-someday-scroll"],
@@ -22949,7 +22963,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateOptionsReadRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "c6ea0dae-257a-4cd5-894d-59ace7487693",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-area-options-failure"]
         app.launch(); task87OpenAreas(app); task87OpenEditor(app)
         XCTAssertTrue(app.staticTexts["manage-area-create-error"].waitForExistence(timeout: 20))
