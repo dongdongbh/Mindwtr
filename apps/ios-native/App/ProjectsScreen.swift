@@ -501,7 +501,7 @@ private struct AreaManagerSheet: View {
                                         Button {
                                             model.openAreaRename(area.text("id"))
                                         } label: {
-                                            Text(area.text("name")).rnFont(15)
+                                            Text(area.text("name")).rnFont(15).lineLimit(1)
                                                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                                                 .contentShape(Rectangle())
                                         }

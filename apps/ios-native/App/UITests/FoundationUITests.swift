@@ -39287,6 +39287,21 @@ extension FoundationUITests {
         XCTAssertEqual(notes.value as? String, "Focused notes")
     }
 
+    func testAreaManagerNamesStayOnOneLineAtLargestText() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            areas: [seedArea("area-line-home", "HOME"), seedArea("area-line-eligible", "Eligible Area", order: 1)]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "projects-manage-areas")
+        for id in ["area-line-home", "area-line-eligible"] {
+            let name = app.buttons["area-rename-open-" + id]
+            boardEnabled(name, timeout: 30)
+            XCTAssertLessThan(name.frame.height, 90, "An Area name stays on one line like RN")
+        }
+    }
+
     func testUITestSeedRestoresFreshLibraryOnce() {
         continueAfterFailure = false
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("seed-once-first", "Seed once first")]))
