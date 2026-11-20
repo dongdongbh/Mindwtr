@@ -25030,9 +25030,22 @@ final class FoundationUITests: XCTestCase {
         task148MigratedDefaults("44e943da-6211-457e-8c48-59ee0c02b0ad")
     }
 
+    private func task148CustomHiddenSeed() -> String {
+        let taskEditor: [String: Any] = ["hidden": ["section", "assignedTo", "location"]]
+        let gtd: [String: Any] = ["taskEditor": taskEditor]
+        let section: [String: Any] = ["id": "task148-section", "projectId": "task148-sectioned", "title": "Task148 section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        return seedDocument(
+            tasks: [seedTask("task148-unassigned", "Task148 unassigned", status: "next", ["projectId": "task148-sectioned"]),
+                    seedTask("task148-waiting", "Task148 waiting", status: "waiting"),
+                    seedTask("task148-populated", "Task148 populated", status: "waiting",
+                             ["projectId": "task148-sectioned", "sectionId": "task148-section", "assignedTo": "Sam", "location": "Lab"])],
+            projects: [seedProject("task148-sectioned", "Task148 sectioned")], sections: [section], settings: ["gtd": gtd])
+    }
+
     func testTask148CustomHiddenEmptyAndPopulated() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a743ae6f-7656-4261-bc3b-cb32773bd502"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task148CustomHiddenSeed())]
         app.launch(); task148Open(app, "unassigned")
         task148ExpectDestination(app, "Task148 sectioned")
         XCTAssertFalse(app.buttons["task-editor-project-section"].exists, "Explicit custom hide wins for empty Section")
