@@ -23693,7 +23693,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "65a3f9df-36ec-4994-9e6c-8a67a9551ddb", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["focusTaskLimit": 5]])), "--native-gtd-workflow-read-failure"]
         app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -23738,7 +23738,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowDirtyDraftActions() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "252e9f65-4c21-45a8-98d7-c204f0111dcb"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -23808,7 +23808,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2ff04f2a-3be2-4b8e-a390-0eaea5f73de4", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-read-failure"]
         app.launch(); task104Open(app)
         app.switches["gtd-dailyReviewFocusStep"].tap()
         for _ in 0..<2 {
@@ -23853,7 +23853,9 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewGuideCheckpoint() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "967d0967-f14b-4b27-a2ba-d0a6a8d48ccd"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("task104-guide", "Task104 guide action", status: "next", ["contexts": ["@task104"]])]))]
         func guide(_ kind: String) {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
@@ -23935,7 +23937,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3529fb7c-5173-4f39-98e7-708d5d00f479", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-read-failure"]
         app.launch(); task105Open(app)
         task105RevealSchedule(app).tap()
         for _ in 0..<2 {
@@ -24091,7 +24093,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a5816c8c-03f7-4782-80d5-dd375f2b4cba", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("capture106-area-a", "Capture area A")])), "--native-gtd-workflow-read-failure"]
         app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
@@ -24135,7 +24137,10 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaPaging() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cec846cb-b1f6-48b8-a099-fc4386b1c260"]
+        let extras = (1...105).map { seedArea(String(format: "capture106-extra-%03d", $0), String(format: "Capture extra %03d", $0), order: $0) }
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(areas: [seedArea("capture106-area-a", "Capture area A")] + extras))]
         app.launch(); task106Open(app); task106Pick(app, "capture106-extra-102")
         XCTAssertTrue(app.buttons["gtd-default-area"].label.contains("Capture extra 102"))
         app.terminate(); app.launch(); task106Capture(app, area: "Capture extra 102"); app.terminate()
@@ -24187,7 +24192,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5d171291-87a6-44be-83e9-760caa8601b4", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-read-failure"]
         app.launch(); task108Open(app)
         task109RevealSimple(app).tap()
         for _ in 0..<2 {
@@ -24620,7 +24625,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetConsumer() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "0edd49e6-9007-4288-b36c-1d4f9f80aad1"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task109-empty", "Task109 empty editor")]))]
         app.launch()
         for preset in ["simple", "standard", "full"] {
             task108Open(app); task109Pick(app, preset)
@@ -24654,7 +24659,9 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetUnsupportedLayoutKeepsSections() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "7a5055cd-6b83-4efe-94cf-c56c604d70b4"]
+        let layout: [String: Any] = ["defaultsVersion": 5, "hidden": [String](), "sectionOpen": ["future109": true]]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["taskEditor": layout]]))]
         app.launch(); task108Open(app)
         XCTAssertTrue(app.staticTexts["gtd-taskEditorPreset-error"].exists)
         XCTAssertFalse(app.buttons["gtd-taskEditorPreset-simple"].exists)
@@ -24723,7 +24730,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b5e6d60-e569-402c-bfac-104c28e9b9ff", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-read-failure"]
         app.launch(); task108Open(app)
         task108RevealClean(app).tap()
         for _ in 0..<2 {
@@ -24774,7 +24781,11 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenConsumer() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "64d00c30-a038-4b23-9234-f70bc406bfd3"]
+        let filled = seedTask("task108-filled", "Task108 filled editor",
+                              ["startTime": "2026-01-05", "tags": ["#task108"], "description": "Task108 note"])
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(tasks: [seedTask("task108-empty", "Task108 empty editor"), filled]))]
         func inspect(_ title: String, open: Bool) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText(title)
@@ -24842,7 +24853,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseAcknowledgedReadRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a5bf31d4-45f3-442c-a14c-95637652e973", "--native-gtd-workflow-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-read-failure"]
         app.launch(); task106Open(app)
         task107RevealClean(app).tap()
         for _ in 0..<2 {
@@ -24893,7 +24904,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseConsumerAfterRestart() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "79191343-0fe8-42a2-b37c-4519542f088e"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         func capture(due: Bool, fill: Bool) {
             task106Root(app); boardTap(app, "capture-open")
             let input = app.textViews["capture-input"]; boardEnabled(input)
