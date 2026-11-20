@@ -21568,13 +21568,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskBackdatedCompletionDraftSaveDiscardAndRestart() {
-        taskBackdatedCompletionEditor(
-            library: "fb7f8d24-7bbc-4280-9975-a4398510fa2b",
-            hiddenLibrary: "86738a5a-6748-476c-bfba-f10b7071e291")
+        taskBackdatedCompletionEditor(hidden: true)
     }
 
     func testTaskBackdatedCompletionLargestTextAndRestart() {
-        taskBackdatedCompletionEditor(library: "677f0ed5-c775-4cee-9a9f-c0e4d51b06f7")
+        taskBackdatedCompletionEditor()
     }
 
     func testTaskTransientModalCancelPreservesFocusedTokenRawInput() {
@@ -21629,12 +21627,25 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskBackdatedCompletionNextSaveDiscardAndRestart() {
-        taskBackdatedCompletionEditor(library: "ecf0f373-4105-4ddc-974c-25df1cd296c0", checkDone: false)
+        taskBackdatedCompletionEditor(checkDone: false)
     }
 
-    private func taskBackdatedCompletionEditor(library: String, hiddenLibrary: String? = nil, checkDone: Bool = true) {
+    private func taskBackdatedCompletionSeed(timeSpent: Bool) -> String {
+        let completed = seedRecent(3_600)
+        return seedDocument(
+            tasks: [seedTask("task115-readonly", "Task115 Readonly", status: "done",
+                             ["completedAt": completed, "projectId": "task115-archived"]),
+                    seedTask("task115-done", "Task115 Done", status: "done",
+                             ["completedAt": completed, "timeSpentMinutes": 17, "timeEstimate": "30min"]),
+                    seedTask("task115-next", "Task115 Next", status: "next", ["timeEstimate": "30min"])],
+            projects: [seedProject("task115-archived", "Task115 archived", status: "archived", ["archivedAt": completed])],
+            settings: taskTimeSpentSettings(timeSpent))
+    }
+
+    private func taskBackdatedCompletionEditor(hidden: Bool = false, checkDone: Bool = true) {
         continueAfterFailure = false
         let app = uiApp()
+        var library = ""
         func launch(_ fixture: String) {
             app.launchArguments = ["--native-ui-test-library", fixture]
             app.launch()
@@ -21725,14 +21736,15 @@ final class FoundationUITests: XCTestCase {
             waitForExpectations(timeout: 10)
         }
 
-        if let hiddenLibrary {
-            launch(hiddenLibrary)
+        if hidden {
+            launch(seedLibrary(app, taskBackdatedCompletionSeed(timeSpent: false)))
             open("task115-done", title: "Task115 Done")
             _ = openBackdate(showMinutes: false)
             finishBackdate(confirm: false)
             close(); app.terminate()
         }
 
+        library = seedLibrary(app, taskBackdatedCompletionSeed(timeSpent: true))
         launch(library)
         if checkDone {
             open("task115-readonly", title: "Task115 Readonly")
