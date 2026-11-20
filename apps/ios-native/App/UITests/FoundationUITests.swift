@@ -10923,11 +10923,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSomedaySectionCreateNormal() {
-        somedaySectionCreateFlow(library: "0ae00aed-64c7-4c6b-a8d7-7f2026a389da", saveWithReturn: false)
+        somedaySectionCreateFlow(saveWithReturn: false)
     }
 
     func testSomedaySectionCreateLargestText() {
-        somedaySectionCreateFlow(library: "c9255e70-6056-4b40-a0b6-071c7df966cd", saveWithReturn: true)
+        somedaySectionCreateFlow(saveWithReturn: true)
     }
 
     private func task79OpenSomeday(_ app: XCUIApplication, recovered: Bool = false) {
@@ -10985,8 +10985,10 @@ final class FoundationUITests: XCTestCase {
         return filler + [somedaySection("last-section", last, order: 105)]
     }
 
-    private func somedaySectionCreateFlow(library: String, saveWithReturn: Bool) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+    private func somedaySectionCreateFlow(saveWithReturn: Bool) {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, somedaySeed([], tasks: [somedayIdea("task79-idea", "Task79 Existing idea")]))]
+        app.launch()
         task79OpenSomeday(app)
         let cancelled = task79OpenSectionPrompt(app)
         XCTAssertFalse(app.buttons["someday-section-create-save"].isEnabled)
