@@ -19547,7 +19547,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
         let heading = app.buttons["focus-section-focus"]
         boardEnabled(heading)
-        XCTAssertEqual(heading.label, "Today's Focus · 1")
+        XCTAssertEqual(heading.label, "Today's Focus · 1/3")
         XCTAssertGreaterThanOrEqual(heading.frame.height, 44)
         XCTAssertLessThanOrEqual(heading.frame.height, 60)
         let reorder = app.buttons["focus-reorder-toggle"]
@@ -19574,7 +19574,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(heading.value as? String, "Collapse")
         app.terminate(); app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(heading)
-        XCTAssertEqual(heading.label, "Today's Focus · 1")
+        XCTAssertEqual(heading.label, "Today's Focus · 1/3")
         app.terminate()
     }
 
