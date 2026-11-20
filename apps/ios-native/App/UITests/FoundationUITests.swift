@@ -21857,16 +21857,27 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskStatusWaitingCancelCascadesAndRestart() {
-        taskStatusEditor(library: "ce387a12-ec26-41a4-81c7-e7e5c75f5bb4")
+        taskStatusEditor()
     }
 
     func testTaskStatusWaitingLargestTextAndRestart() {
-        taskStatusEditor(library: "a9ad9f01-c7d4-4325-9bf4-ad92394691a1")
+        taskStatusEditor()
     }
 
-    private func taskStatusEditor(library: String) {
+    private func taskStatusSeed() -> String {
+        let recurrence: [String: Any] = ["rule": "daily"]
+        let person: [String: Any] = ["id": "person113-ada", "name": "Person113 Ada",
+                                     "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        return seedDocument(
+            tasks: [seedTask("task113-focus", "Task113 Focus", status: "next", ["isFocusedToday": true]),
+                    seedTask("task113-done", "Task113 Done", status: "done", ["completedAt": seedRecent(3_600)]),
+                    seedTask("task113-recurring", "Task113 Recurring", status: "next", ["recurrence": recurrence])],
+            people: [person])
+    }
+
+    private func taskStatusEditor() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskStatusSeed())]; app.launch()
         func open(_ suffix: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task113 " + suffix)
