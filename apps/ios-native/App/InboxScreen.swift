@@ -3753,6 +3753,7 @@ private struct InboxBulkOrganizeDialog: View {
                     .accessibilityIdentifier(prefix + "-status-" + item.text("value"))
                 }
             }
+            if view["estimate"] is CoreObject { estimate(view.object("estimate")) }
             destination("project"); destination("area")
             if view["waitingFor"] is CoreObject {
                 input("delegateWho", part: view.object("waitingFor"))
@@ -3760,7 +3761,6 @@ private struct InboxBulkOrganizeDialog: View {
             ForEach(Array(view.objects("dates").enumerated()), id: \.offset) { _, dateField in
                 AnyView(date(dateField))
             }
-            if view["estimate"] is CoreObject { estimate(view.object("estimate")) }
             input("contexts", part: view.object("contexts"))
             input("tags", part: view.object("tags"))
             if !view.isEmpty && !view.flag("canApply") {
