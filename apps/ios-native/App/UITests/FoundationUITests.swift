@@ -19219,8 +19219,15 @@ final class FoundationUITests: XCTestCase {
         referenceSortTap(app, "reference-menu-close"); app.terminate()
     }
 
-    func testFocusSavedFiltersNormal() { focusSavedFilterFlow(library: "0d96fc3d-f11b-4d95-b97d-ba470755e7f6") }
-    func testFocusSavedFiltersLargestText() { focusSavedFilterFlow(library: "7483ade0-876f-4f71-9452-e686cdf4fe56") }
+    func testFocusSavedFiltersNormal() { focusSavedFilterFlow() }
+    func testFocusSavedFiltersLargestText() { focusSavedFilterFlow() }
+
+    private func focusSavedFilter(_ id: String, _ name: String, _ criteria: [String: Any], sortBy: String? = nil) -> [String: Any] {
+        var filter: [String: Any] = ["id": id, "name": name, "view": "focus", "criteria": criteria,
+                                     "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        if let sortBy { filter["sortBy"] = sortBy }
+        return filter
+    }
 
     private func openFocusSavedFilterTest(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
@@ -19248,8 +19255,13 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(target); XCTAssertTrue(target.isHittable); target.tap()
     }
 
-    private func focusSavedFilterFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func focusSavedFilterFlow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task73-high", "Task73 high priority", status: "next", ["priority": "high"]),
+                    seedTask("task73-low", "Task73 low priority", status: "next", ["priority": "low"])],
+            settings: ["savedFilters": [focusSavedFilter("task73-advanced", "Task73 advanced",
+                                                         ["dueDateRange": ["preset": "this_week"], "priority": ["high"]])]]))]
         app.launch(); openFocusSavedFilterTest(app)
         beginFocusFilterSave(app, name: "Native saved filter")
         let name = app.textFields["focus-saved-name"]
@@ -19312,8 +19324,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); openFocusSavedFilterTest(app); XCTAssertTrue(saved.exists); app.terminate()
     }
 
-    func testFocusOrderNormal() { focusOrderFlow(library: "d617ac56-809d-4509-b8a6-e0bcc3f403d7") }
-    func testFocusOrderLargestText() { focusOrderFlow(library: "6d5cd93a-7fad-4ecb-b9fe-b7cf84406e24") }
+    func testFocusOrderNormal() { focusOrderFlow() }
+    func testFocusOrderLargestText() { focusOrderFlow() }
 
     private func openFocusOrderTest(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
@@ -19335,12 +19347,17 @@ final class FoundationUITests: XCTestCase {
             .press(forDuration: 0.8, thenDragTo: origin.withOffset(CGVector(dx: list.frame.maxX - 24, dy: b.frame.maxY - 5)))
     }
 
-    private func focusOrderFlow(library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
-        app.launch(); openFocusOrderTest(app)
+    private func focusOrderFlow() {
+        let app = uiApp()
         let a = "acc031d9-9cac-4296-8420-840bcd17a562"
         let b = "dd5c836f-26ad-47a6-8d1e-d22f178db1c4"
         let c = "e6b85a73-6e89-4a98-826d-f8d109805591"
+        let focused = [a, b, c].enumerated().map { order, id in
+            self.seedTask(id, "Focus order \(order + 1)", status: "next", ["isFocusedToday": true, "focusOrder": order])
+        }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: focused + [seedTask("a007e3b4-2789-43b0-8e79-86617f91c5c5", "Focus order unfocused", status: "next")]))]
+        app.launch(); openFocusOrderTest(app)
         XCTAssertFalse(focusOrderRow(app, "a007e3b4-2789-43b0-8e79-86617f91c5c5").exists)
         func position(_ id: String, _ number: Int) {
             let row = focusOrderRow(app, id)
@@ -19402,8 +19419,23 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testFocusGroupingNormal() { focusGroupingFlow(library: "200e5e94-1e41-4b90-a43f-190ae4d55bdc", largest: false) }
-    func testFocusGroupingLargestText() { focusGroupingFlow(library: "b7dc20b6-14a0-4240-b9cb-bee8dbf63c10", largest: true) }
+    func testFocusGroupingNormal() { focusGroupingFlow(largest: false) }
+    func testFocusGroupingLargestText() { focusGroupingFlow(largest: true) }
+
+    private func focusGroupingSeed() -> String {
+        let task = { (id: String, title: String, project: String, fields: [String: Any]) -> [String: Any] in
+            self.seedTask(id, title, status: "next", ["projectId": project, "contexts": ["@task71"]].merging(fields) { $1 })
+        }
+        return seedDocument(
+            tasks: [task("task71-group-home", "Task71 group home", "task71-group-home-project",
+                         ["tags": ["#task71-home"], "energyLevel": "low", "priority": "high"]),
+                    task("task71-group-work", "Task71 group work", "task71-group-work-project",
+                         ["tags": ["#task71-work"], "energyLevel": "high", "priority": "low"])],
+            projects: [seedProject("task71-group-home-project", "Task71 Home Project", ["areaId": "task71-home-area"]),
+                       seedProject("task71-group-work-project", "Task71 Work Project", ["order": 1, "areaId": "task71-work-area"])],
+            areas: [seedArea("task71-home-area", "Task71 Home"), seedArea("task71-work-area", "Task71 Work", order: 1)],
+            settings: ["savedFilters": [focusSavedFilter("task71-filter", "Task71 filter", ["contexts": ["@task71"]], sortBy: "due")]])
+    }
 
     private func focusGroupChoice(_ app: XCUIApplication, _ value: String) {
         let choice = app.buttons["focus-group-" + value]
@@ -19414,9 +19446,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["focus-group-error"].exists)
     }
 
-    private func focusGroupingFlow(library: String, largest: Bool) {
+    private func focusGroupingFlow(largest: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusGroupingSeed())]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
         if !largest { boardTap(app, "focus-saved-task71-filter") }
@@ -19504,12 +19536,13 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-controls-close"); app.terminate()
     }
 
-    func testFocusCompactLabelsNormal() { compactFocusLabels(library: "3f93f362-9eb7-4a5c-87f4-aee622376c17", largest: false) }
-    func testFocusCompactLabelsLargestText() { compactFocusLabels(library: "9248813b-29bc-4015-b2d1-8468b3cd8276", largest: true) }
+    func testFocusCompactLabelsNormal() { compactFocusLabels(largest: false) }
+    func testFocusCompactLabelsLargestText() { compactFocusLabels(largest: true) }
 
-    private func compactFocusLabels(library: String, largest: Bool) {
+    private func compactFocusLabels(largest: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("acc031d9-9cac-4296-8420-840bcd17a562", "Compact Focus task", status: "next", ["isFocusedToday": true])]))]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
         let heading = app.buttons["focus-section-focus"]
@@ -19649,7 +19682,10 @@ final class FoundationUITests: XCTestCase {
 
     func testDailyReviewTaskFocusStar() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e331ca00-fa05-40cc-8ef0-be82a1bd4d41"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("acc031d9-9cac-4296-8420-840bcd17a562", "Daily Review star task", status: "next"),
+                    seedTask("d55f6859-cf8e-4643-a1ad-eff6db59262e", "Daily Review blocked task", status: "next")],
+            settings: ["gtd": ["focusTaskLimit": 1]]))]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
