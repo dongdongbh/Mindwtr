@@ -23519,8 +23519,8 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "settings-general")
             boardEnabled(app.buttons["general-back"])
         }
-        let library = "200e5e94-1e41-4b90-a43f-190ae4d55bdc"
         let app = uiApp()
+        let library = seedLibrary(app, seedDocument())
         app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "success,cancel"]
         app.launch(); openGeneral(app)
         if task102LockToggle(app).value as? String == "0" { task102LockToggle(app).tap() }
@@ -23561,7 +23561,8 @@ final class FoundationUITests: XCTestCase {
 
     func testAppLockAcknowledgedReadRetryDoesNotWriteAgain() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ceb49c5e-43e5-446b-98dd-2ee658dd39ab", "--native-app-lock-auth", "success,cancel,success", "--native-app-lock-read-failure"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
+                               "--native-app-lock-auth", "success,cancel,success", "--native-app-lock-read-failure"]
         app.launch(); task97Open(app); task102LockToggle(app).tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["app-lock-read-retry"], timeout: 20)
@@ -23575,7 +23576,9 @@ final class FoundationUITests: XCTestCase {
 
     func testAppLockConcealsSheetAndPreservesUnsavedDraft() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "39dfc853-54b8-4e7d-a0dd-2101c548621e", "--native-app-lock-auth", "success,cancel,success"]
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(tasks: [seedTask("app-lock-sheet-fixture", "App lock sheet fixture")])),
+                               "--native-app-lock-auth", "success,cancel,success"]
         app.launch(); task97Open(app); task102LockToggle(app).tap()
         XCTAssertEqual(task102LockToggle(app).value as? String, "1")
         boardTap(app, "general-back"); boardTap(app, "settings-back")
