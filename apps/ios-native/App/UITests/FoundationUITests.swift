@@ -5699,7 +5699,24 @@ final class FoundationUITests: XCTestCase {
 
     private func task284Open(readonly: Bool = false) -> XCUIApplication {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "a1855f22-c1d1-43e3-9cda-5f211f3c8075"]
+        let tone = seedWAV(seconds: 12), corrupt = Data("RIFF corrupt audio".utf8)
+        let toneID = "11b005fb-a1b6-4df1-a1f0-5d62f4600bb4", corruptID = "117e2469-ffab-44f4-ae47-e782bb734c3d"
+        let readonlyID = "75be01f4-c435-44f5-9cc4-bc1ace6a830c"
+        let files = [toneID + ".wav": tone, readonlyID + ".wav": tone, corruptID + ".wav": corrupt]
+        let audio = { (id: String, title: String) -> [String: Any] in
+            ["id": id, "kind": "file", "title": title, "uri": "mindwtr-ui-test-file:" + id + ".wav", "mimeType": "audio/wav",
+             "size": files[id + ".wav"]?.count ?? 0, "localStatus": "available",
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        seedFiles(app, files)
+        let seed = seedDocument(
+            tasks: [seedTask("task284-audio", "Task284 audio", ["attachments": [
+                        audio(toneID, "Task284 tone.wav"),
+                        audio(corruptID, "Task284 corrupt.wav")]]),
+                    seedTask("task284-readonly", "Task284 readonly", status: "next", ["projectId": "task284-archived", "attachments": [
+                        audio(readonlyID, "Task284 tone.wav")]])],
+            projects: [seedProject("task284-archived", "Task284 archived", status: "archived")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         if readonly {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -39192,6 +39209,23 @@ extension FoundationUITests {
         var fields: [String: Any] = ["startTime": tomorrow]
         if recurring { fields["recurrence"] = ["rule": "daily"]; fields["dueDate"] = tomorrow }
         return seedDocument(tasks: [seedTask("task\(number)-task", "Task\(number) scheduled task", status: "next", fields)], settings: settings)
+    }
+
+    func seedFiles(_ app: XCUIApplication, _ files: [String: Data]) {
+        let data = try! JSONSerialization.data(withJSONObject: files.mapValues { $0.base64EncodedString() }, options: [.sortedKeys])
+        app.launchEnvironment["MINDWTR_UI_TEST_SEED_FILES"] = try! (data as NSData).compressed(using: .zlib).base64EncodedString()
+    }
+
+    func seedWAV(seconds: Int) -> Data {
+        let rate = 8_000, count = rate * seconds
+        var data = Data("RIFF".utf8)
+        func append(_ value: UInt32) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func append(_ value: UInt16) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        append(UInt32(36 + count)); data.append(contentsOf: Array("WAVEfmt ".utf8))
+        append(UInt32(16)); append(UInt16(1)); append(UInt16(1)); append(UInt32(rate)); append(UInt32(rate)); append(UInt16(1)); append(UInt16(8))
+        data.append(contentsOf: Array("data".utf8)); append(UInt32(count))
+        data.append(contentsOf: (0..<count).map { UInt8(128 + Int(40 * sin(Double($0) * 2 * .pi * 440 / Double(rate)))) })
+        return data
     }
 
     func seedDocument(tasks: [[String: Any]] = [], projects: [[String: Any]] = [], sections: [[String: Any]] = [],

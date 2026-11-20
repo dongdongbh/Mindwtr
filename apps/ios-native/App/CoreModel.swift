@@ -7750,8 +7750,27 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let marker = directory.appendingPathComponent("ui-test-seed.done")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
         guard let packed = Data(base64Encoded: seed) else { throw CocoaError(.coderReadCorrupt) }
+        var document = String(decoding: try (packed as NSData).decompressed(using: .zlib) as Data, as: UTF8.self)
+        if let files = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SEED_FILES"] {
+            guard let packedFiles = Data(base64Encoded: files),
+                  let named = try JSONSerialization.jsonObject(
+                      with: try (packedFiles as NSData).decompressed(using: .zlib) as Data) as? [String: String] else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            let documents = directory.appendingPathComponent("attachment-files", isDirectory: true)
+                .appendingPathComponent("documents", isDirectory: true).appendingPathComponent("attachments", isDirectory: true)
+            try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+            for (name, encoded) in named {
+                guard !name.isEmpty, !name.contains("/"), name != "..", let bytes = Data(base64Encoded: encoded) else {
+                    throw CocoaError(.coderReadCorrupt)
+                }
+                let target = documents.appendingPathComponent(name)
+                try bytes.write(to: target, options: .atomic)
+                document = document.replacingOccurrences(of: "mindwtr-ui-test-file:" + name, with: target.absoluteString)
+            }
+        }
         let source = directory.appendingPathComponent("ui-test-seed.json")
-        try ((packed as NSData).decompressed(using: .zlib) as Data).write(to: source, options: .atomic)
+        try Data(document.utf8).write(to: source, options: .atomic)
         let prepared = try await currentHost.prepareBackupImport(source, action: .replace)
         guard try decode(prepared.json).flag("valid") else {
             await currentHost.discardBackupImport(prepared.id)
