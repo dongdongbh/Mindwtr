@@ -4013,6 +4013,7 @@ final class NativeMarkdownToolbar: UIView {
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8))
         autoresizingMask = [.flexibleWidth]
         accessibilityIdentifier = "markdown-toolbar"
+        scroll.accessibilityIdentifier = "markdown-toolbar-scroll"
         scroll.showsHorizontalScrollIndicator = false
         scroll.delaysContentTouches = true
         addSubview(scroll); addSubview(hairline); addSubview(divider); addSubview(undoButton)
