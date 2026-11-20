@@ -165,4 +165,82 @@ export async function applySiriReminderAction(raw: SiriReminderAction, canWrite:
     }));
 }
 
+const MAX_SNAPSHOT_ITEMS = 100;
+const MAX_SNAPSHOT_CODE_UNITS = 300_000;
+
+export function projectSiriReminders(tasks: readonly Task[], preferredId?: string) {
+    const preferredTask = preferredId && tasks.find((task) => task.id === preferredId);
+    const preferred = preferredTask ? getSiriReminderItem(preferredTask) : null;
+    const items: SiriReminderItem[] = preferred ? [preferred] : [];
+    let omittedCount = 0;
+    let itemCodeUnits = preferred ? JSON.stringify(preferred).length + 1 : 0;
+    for (const task of tasks) {
+        if (task === preferredTask) continue;
+        const item = getSiriReminderItem(task);
+        if (!item) continue;
+        if (items.length === MAX_SNAPSHOT_ITEMS) {
+            omittedCount += 1;
+            continue;
+        }
+        const nextCodeUnits = itemCodeUnits + JSON.stringify(item).length + 1;
+        if (nextCodeUnits > MAX_SNAPSHOT_CODE_UNITS) {
+            omittedCount += 1;
+            continue;
+        }
+        itemCodeUnits = nextCodeUnits;
+        items.push(item);
+    }
+    return { items, omittedCount };
+}
+
+export type SiriReminderRequest = {
+    version: number;
+    id: string;
+    replayOnly?: boolean;
+    operation: string;
+    targetId?: string;
+    expectedToken?: string;
+    createdAt: number;
+    expiresAt: number;
+    fields: object;
+    clearFields: readonly string[];
+};
+export type SiriReminderResponse = { outcome: 'persisted'; task: SiriReminderItem }
+    | { outcome: 'rejected'; reason: SiriReminderRejection['reason'] | 'unsupported' };
+
+const optionalText = (value: unknown): value is string | undefined => value === undefined || typeof value === 'string';
+
+export async function applySiriReminderRequest(request: SiriReminderRequest, canWrite: () => boolean,
+    claimedIds: readonly string[]): Promise<SiriReminderResponse> {
+    const { id, version, createdAt, expiresAt, operation, clearFields, targetId, expectedToken } = request;
+    const fields = request.fields as Record<string, unknown>;
+    if (version !== 1) return { outcome: 'rejected', reason: 'unsupported' };
+    const identity = { id, createdAt, expiresAt };
+    const options = { replayOnly: request.replayOnly !== false };
+    switch (operation) {
+        case 'create': {
+            if (targetId !== undefined || expectedToken !== undefined
+                || clearFields.length !== 0 || Object.keys(fields).some((field) => field !== 'title' && field !== 'dueDate')) {
+                return { outcome: 'rejected', reason: 'unsupported' };
+            }
+            if (typeof fields.title !== 'string' || !optionalText(fields.dueDate)) return { outcome: 'rejected', reason: 'invalid' };
+            return applySiriReminderAction({ ...identity, operation, title: fields.title, dueDate: fields.dueDate }, canWrite, claimedIds, options);
+        }
+        case 'update': {
+            if (Object.keys(fields).some((field) => field !== 'dueDate')
+                || clearFields.some((field) => field !== 'dueDate')) {
+                return { outcome: 'rejected', reason: 'unsupported' };
+            }
+            if (!optionalText(fields.dueDate)) return { outcome: 'rejected', reason: 'invalid' };
+            const dueDate = clearFields.length === 1 && fields.dueDate === undefined ? null : fields.dueDate;
+            if (!targetId || !expectedToken || (clearFields.length !== 0 && dueDate !== null) || dueDate === undefined) {
+                return { outcome: 'rejected', reason: 'invalid' };
+            }
+            return applySiriReminderAction({ ...identity, operation, targetId, expectedToken, dueDate }, canWrite, claimedIds, options);
+        }
+        default:
+            return { outcome: 'rejected', reason: 'unsupported' };
+    }
+}
+
 export type { SiriReminderItem, SiriReminderReceipt } from './siri-reminder-receipts';

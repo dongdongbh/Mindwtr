@@ -1,7 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { serializeBackupData } from './backup-transfer';
-import { applySiriReminderAction, getSiriReminderItem, type SiriReminderAction } from './siri-reminder-actions';
+import { applySiriReminderAction, applySiriReminderRequest, getSiriReminderItem, projectSiriReminders,
+    type SiriReminderAction, type SiriReminderRequest } from './siri-reminder-actions';
 import { SqliteAdapter, type SqliteClient } from './sqlite-adapter';
 import { resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { sanitizeAppDataForRemote } from './sync-helpers';
@@ -154,5 +155,38 @@ describe('durable Siri reminders', () => {
         expect(await applySiriReminderAction({ operation: 'update', ...timing(updateId), targetId: taskId,
             expectedToken: '1::' + at, dueDate }, allow)).toEqual({ outcome: 'rejected', reason: 'stale' });
         expect((await adapter.getData()).tasks[0].dueDate).toBeUndefined();
+    });
+
+    it('maps a queued intent request for the React Native and native iOS drains', async () => {
+        const now = Date.now();
+        const request = (fields: object, extra: Partial<SiriReminderRequest> = {}): SiriReminderRequest => ({
+            version: 1, id: createId, replayOnly: false, operation: 'create', createdAt: now, expiresAt: now + 12_000,
+            fields, clearFields: [], ...extra,
+        });
+        expect(await applySiriReminderRequest(request({ title: 'Call Lee', tags: ['a'] }), allow, [createId]))
+            .toEqual({ outcome: 'rejected', reason: 'unsupported' });
+        expect(await applySiriReminderRequest(request({ title: 'Call Lee' }, { version: 2 }), allow, [createId]))
+            .toEqual({ outcome: 'rejected', reason: 'unsupported' });
+        expect(await applySiriReminderRequest(request({ title: 'Call Lee' }, { operation: 'delete' }), allow, [createId]))
+            .toEqual({ outcome: 'rejected', reason: 'unsupported' });
+        expect(await applySiriReminderRequest(request({ title: 'Call Lee' }, { replayOnly: true }), allow, [createId]))
+            .toEqual({ outcome: 'rejected', reason: 'cancelled' });
+        const created = await applySiriReminderRequest(request({ title: 'Call Lee', dueDate }), allow, [createId]);
+        if (created.outcome !== 'persisted') throw new Error('not persisted');
+        expect(created.task).toMatchObject({ id: createId, dueDate });
+        const cleared = await applySiriReminderRequest(request({}, { id: updateId, operation: 'update', targetId: createId,
+            expectedToken: created.task.token, clearFields: ['dueDate'] }), allow, [updateId]);
+        expect(cleared).toMatchObject({ outcome: 'persisted', task: { id: createId } });
+        expect((await adapter.getData()).tasks[0].dueDate).toBeUndefined();
+    });
+
+    it('projects the preferred task first and caps the snapshot at 100 items', () => {
+        const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+        const tasks = Array.from({ length: 105 }, (_, index) => task(id(index + 10)));
+        const projected = projectSiriReminders(tasks, id(114));
+        expect(projected.items).toHaveLength(100);
+        expect(projected.items[0].id).toBe(id(114));
+        expect(projected.omittedCount).toBe(5);
+        expect(projectSiriReminders([{ ...task(), status: 'next' }])).toEqual({ items: [], omittedCount: 0 });
     });
 });
