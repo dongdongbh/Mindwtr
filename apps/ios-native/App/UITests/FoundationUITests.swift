@@ -6815,10 +6815,14 @@ final class FoundationUITests: XCTestCase {
 
     func testPagedChecklistGlobalIndexesSaveAndRestart() throws {
         let app = uiApp()
-        let library = "df4c1bdd-13ca-44e7-b660-e510bb5d0732"
+        let checklist: [[String: Any]] = (0...102).map {
+            ["id": String(format: "paged-legacy-%03d", $0 % 51), "title": String(format: "Paged action %03d", $0), "isCompleted": false]
+        }
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("paged-checklist", "Paged checklist fixture", ["checklist": checklist])]))
         app.launchArguments = ["--native-ui-test-library", library]
         print("Paged checklist isolated library: " + library)
         app.launch()
+        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         let task = app.buttons["Paged checklist fixture"]
         guard task.waitForExistence(timeout: 5) else {
