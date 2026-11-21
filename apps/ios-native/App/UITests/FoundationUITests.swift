@@ -29993,9 +29993,26 @@ extension FoundationUITests {
         task186Filter(app, query)
     }
 
-    private func task190Flow(_ fixture: String, isolateRows: Bool = false) {
+    private func task190FlowSeed(language: String? = nil) -> String {
+        let tags: [String] = ["#Task190 A", "#Task190 B"]
+        let parents: [String: String] = ["none": "task190-active", "same": "task190-active"]
+        let rows: [[String: Any]] = ["none", "area", "project", "same", "unicode"].map { (suffix: String) -> [String: Any] in
+            var fields: [String: Any] = ["tags": tags]
+            if let parent = parents[suffix] { fields["projectId"] = parent }
+            return self.seedTask("task190-" + suffix, "Task190 action " + suffix, status: "reference", fields)
+        }
+        let projects: [[String: Any]] = [seedProject("task190-active", "Task190 Active Project"),
+                                         seedProject("task190-target", "Task190 Destination Project", ["order": 1]),
+                                         seedProject("task190-cafe\u{0301}", "Task190 Cafe\u{0301} NFD", ["order": 2]),
+                                         seedProject("task190-caf\u{00E9}", "Task190 Caf\u{00E9} NFC", ["order": 3])]
+        let areas: [[String: Any]] = [seedArea("task190-area-a", "Task190 Area A"), seedArea("task190-area-b", "Task190 Area B", order: 1)]
+        let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
+        return seedDocument(tasks: rows, projects: projects, areas: areas, settings: settings)
+    }
+
+    private func task190Flow(isolateRows: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", fixture]
+        let app = uiApp(), fixture = seedLibrary(app, task190FlowSeed()); app.launchArguments = ["--native-ui-test-library", fixture]
         app.launch(); task186Open(app); task186Filter(app, isolateRows ? "Task190 action none" : "Task190 action"); referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task190 B", open: true, toggle: true)
         for (suffix, query, destination, label) in [
@@ -30024,12 +30041,12 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists); app.terminate()
     }
 
-    func testTask190ReferenceDestinationNormal() { task190Flow("e424a018-dec1-45d1-b953-bfd28d09e2d0") }
-    func testTask190ReferenceDestinationLargest() { task190Flow("87a20a24-4ff5-4f96-b2a1-7026790b0fc2", isolateRows: true) }
+    func testTask190ReferenceDestinationNormal() { task190Flow() }
+    func testTask190ReferenceDestinationLargest() { task190Flow(isolateRows: true) }
 
     func testTask190ReferenceDestinationArabicLayout() {
         continueAfterFailure = false
-        let fixture = "69f3c3dd-7676-42f4-9606-e512e9b8dfbf", app = uiApp()
+        let app = uiApp(), fixture = seedLibrary(app, task190FlowSeed(language: "ar"))
         app.launchArguments = ["--native-ui-test-library", fixture, "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action area", rtl: true); referenceGroup(app, "none")
         task190Open(app, "area", rtl: true)
@@ -30066,8 +30083,7 @@ extension FoundationUITests {
 
     func testTask190ReferenceDestinationFailedSaveKeepsExactChoiceAndQuery() {
         continueAfterFailure = false
-        let fixture = "aa78dfe8-1073-421e-9fd0-238216488658", app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", fixture]
+        let app = task190FailureApp(failures: 3), fixture = app.launchArguments[1]
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
         let choice = task190Choice(app, label: "Task190 Destination Project")
