@@ -9915,10 +9915,16 @@ final class FoundationUITests: XCTestCase {
     func testReviewRowActionsNormal() { task159ReviewRowActions("7a2abbb9-a9d5-42a9-bb3a-e213ddb93d37") }
     func testReviewRowActionsLargest() { task159ReviewRowActions("68838acc-c0b4-4748-90b8-892acb49a54a") }
 
-    func testReviewRowActionFailedSaveRetainsRetry() {
+    func testReviewRowActionFailedSaveRetainsRetry() { reviewRowActionFailure(cold: false) }
+
+    func testReviewRowActionColdRecovery() { reviewRowActionFailure(cold: true) }
+
+    private func reviewRowActionFailure(cold: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
+        failCommit(app, "draftCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("task159-date", "Task159 Date", status: "next", ["reviewAt": "2026-01-01"])]))]
         app.launch()
         task159OpenReview(app)
         XCTAssertTrue(reviewScopeIs(app, "due"))
@@ -9946,12 +9952,8 @@ final class FoundationUITests: XCTestCase {
             assertBlocked()
         }
         app.terminate()
-    }
-
-    func testReviewRowActionColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch()
         task159OpenReview(app)
         XCTAssertTrue(reviewScopeIs(app, "due"))
