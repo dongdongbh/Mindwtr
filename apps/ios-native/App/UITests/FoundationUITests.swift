@@ -27550,9 +27550,15 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task173RestoreFlow(_ library: String) {
+    private func task173Seed() -> String {
+        seedDocument(projects: [task172ArchivedProject("task173-completed", "Task173 Completed"),
+                                seedProject("task173-cancelled", "Task173 Cancelled", status: "archived",
+                                            ["archivedAt": seedRecent(3_600), "cancelledAt": seedRecent(3_600)])])
+    }
+
+    private func task173RestoreFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task173Seed())]
         app.launch(); task173OpenArchive(app)
         for suffix in ["completed", "cancelled"] {
             task173RevealRestore(app, suffix).tap()
@@ -27568,8 +27574,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task173CheckProjects(app, suffixes: ["completed", "cancelled"]); app.terminate()
     }
 
-    func testTask173ArchiveProjectRestoreNormal() { task173RestoreFlow("96f7f821-6b6c-4f79-9958-17910d2e3bad") }
-    func testTask173ArchiveProjectRestoreLargest() { task173RestoreFlow("4101f379-e21f-4ae0-bbe3-43b1af62d175") }
+    func testTask173ArchiveProjectRestoreNormal() { task173RestoreFlow() }
+    func testTask173ArchiveProjectRestoreLargest() { task173RestoreFlow() }
 
     func testTask173ArchiveProjectRestoreSwipeOnly() {
         continueAfterFailure = false
