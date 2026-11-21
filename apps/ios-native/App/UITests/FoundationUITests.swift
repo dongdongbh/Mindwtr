@@ -22954,9 +22954,13 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, last, in: app.scrollViews["manage-someday-scroll"],
                            more: "manage-areas-more", ready: app.buttons["manage-back"])
         XCTAssertEqual(last.label, "Task86 Last area")
-        XCTAssertFalse(app.buttons["manage-area-edit-105"].isEnabled)
-        XCTAssertFalse(app.buttons["manage-area-delete-105"].isEnabled)
-        XCTAssertFalse(app.buttons["manage-area-add"].isEnabled)
+        XCTAssertTrue(app.buttons["manage-area-edit-105"].isEnabled)
+        XCTAssertTrue(app.buttons["manage-area-delete-105"].isEnabled)
+        XCTAssertTrue(app.buttons["manage-area-add"].isEnabled)
+        boardTap(app, "manage-area-edit-105")
+        let name = app.textFields["manage-area-edit-name"]
+        boardEnabled(name, timeout: 20)
+        XCTAssertEqual(name.value as? String, "Task86 Last area")
         app.terminate()
     }
 
@@ -23160,7 +23164,7 @@ final class FoundationUITests: XCTestCase {
         task87Save(app, name: "Native Manage Paged 87")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["manage-area-create-name"])
         waitForExpectations(timeout: 20)
-        XCTAssertFalse(app.buttons["manage-area-edit-105"].isEnabled)
+        XCTAssertTrue(app.buttons["manage-area-edit-105"].isEnabled)
         app.terminate()
     }
 
