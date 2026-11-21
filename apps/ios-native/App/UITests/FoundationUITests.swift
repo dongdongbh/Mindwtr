@@ -26199,9 +26199,29 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task153NormalFlow(_ library: String, action: String) {
+    private func task153Seed() -> String {
+        let section: [String: Any] = ["id": "task153-section", "projectId": "task153-project", "title": "Task153 section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let owned: [String: Any] = ["projectId": "task153-project"]
+        return seedDocument(
+            tasks: [seedTask("task153-task", "Task153 task", status: "next", owned),
+                    seedTask("task153-waiting", "Task153 waiting", status: "waiting", owned),
+                    seedTask("task153-someday", "Task153 someday", status: "someday", owned),
+                    seedTask("task153-inbox", "Task153 inbox", status: "inbox", owned),
+                    seedTask("task153-recurring", "Task153 recurring", status: "next",
+                             ["projectId": "task153-project", "recurrence": ["rule": "daily", "strategy": "strict"]]),
+                    seedTask("task153-section-only", "Task153 section only", status: "next", ["sectionId": "task153-section"])],
+            projects: [seedProject("task153-project", "Task153 project")], sections: [section])
+    }
+
+    private func task153NormalFlow(action: String) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task153Seed())]
+        if action == "reactivate" {
+            app.launch(); task153OpenProject(app, archived: false); task153TapLifecycle(app, action: "complete")
+            task153AssertDetail(app, archived: true, screenshot: "Completed Project before Reactivate")
+            app.terminate()
+        }
         app.launch(); task153OpenProject(app, archived: action == "reactivate")
         task153TapLifecycle(app, action: action)
         if action == "reactivate" {
@@ -26217,10 +26237,10 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask153ProjectCompleteNormal() { task153NormalFlow("e0df1e8d-6902-4802-9d4e-2a8c239d1231", action: "complete") }
-    func testTask153ProjectReactivateNormal() { task153NormalFlow("e0df1e8d-6902-4802-9d4e-2a8c239d1231", action: "reactivate") }
-    func testTask153ProjectCompleteLargest() { task153NormalFlow("e1f28182-7fa0-45fb-97b5-07fa565bc21b", action: "complete") }
-    func testTask153ProjectReactivateLargest() { task153NormalFlow("e1f28182-7fa0-45fb-97b5-07fa565bc21b", action: "reactivate") }
+    func testTask153ProjectCompleteNormal() { task153NormalFlow(action: "complete") }
+    func testTask153ProjectReactivateNormal() { task153NormalFlow(action: "reactivate") }
+    func testTask153ProjectCompleteLargest() { task153NormalFlow(action: "complete") }
+    func testTask153ProjectReactivateLargest() { task153NormalFlow(action: "reactivate") }
 
     private func task153FailedSave(_ library: String, action: String) {
         continueAfterFailure = false
