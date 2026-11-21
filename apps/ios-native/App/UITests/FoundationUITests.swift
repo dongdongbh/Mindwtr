@@ -26467,17 +26467,20 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task155CancelFlow(_ library: String) {
+    private func task155CancelFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task155OwnedSeed())]
         app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
         task155AssertCancelled(app, screenshot: "Cancelled Project detail")
         app.terminate()
     }
 
-    private func task155ReactivateFlow(_ library: String) {
+    private func task155ReactivateFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task155OwnedSeed())]
+        app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
+        task155AssertCancelled(app, screenshot: "Cancelled Project before relaunch")
+        app.terminate()
         app.launch(); task155OpenProject(app, archived: true)
         task155AssertCancelled(app, screenshot: "Cancelled Project before Reactivate")
         let reactivate = app.buttons.matching(identifier: "project-reactivate-button").firstMatch
@@ -26493,16 +26496,16 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask155ProjectCancelNormal() { task155CancelFlow("01abc447-cf5c-449f-b623-727109044180") }
-    func testTask155ProjectReactivateNormal() { task155ReactivateFlow("01abc447-cf5c-449f-b623-727109044180") }
-    func testTask155ProjectCancelLargest() { task155CancelFlow("87159377-5f95-440d-b385-0aedad805e78") }
-    func testTask155ProjectReactivateLargest() { task155ReactivateFlow("87159377-5f95-440d-b385-0aedad805e78") }
+    func testTask155ProjectCancelNormal() { task155CancelFlow() }
+    func testTask155ProjectReactivateNormal() { task155ReactivateFlow() }
+    func testTask155ProjectCancelLargest() { task155CancelFlow() }
+    func testTask155ProjectReactivateLargest() { task155ReactivateFlow() }
 
-    private func task155CancelFailureApp(failures: Int) -> XCUIApplication {
+    private func task155OwnedSeed() -> String {
         let section: [String: Any] = ["id": "task155-section", "projectId": "task155-project", "title": "Task155 section", "order": 0,
                                       "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
         let owned: [String: Any] = ["projectId": "task155-project"]
-        let seed = seedDocument(
+        return seedDocument(
             tasks: [seedTask("task155-task", "Task155 task", status: "next", owned),
                     seedTask("task155-waiting", "Task155 waiting", status: "waiting", owned),
                     seedTask("task155-someday", "Task155 someday", status: "someday", owned),
@@ -26511,7 +26514,10 @@ final class FoundationUITests: XCTestCase {
                              ["projectId": "task155-project", "recurrence": ["rule": "daily", "strategy": "strict"]]),
                     seedTask("task155-section-only", "Task155 section only", status: "next", ["sectionId": "task155-section"])],
             projects: [seedProject("task155-project", "Task155 project")], sections: [section])
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+    }
+
+    private func task155CancelFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task155OwnedSeed())]
         failCommit(app, "projectLifecycleCommit", count: failures)
         return app
     }
