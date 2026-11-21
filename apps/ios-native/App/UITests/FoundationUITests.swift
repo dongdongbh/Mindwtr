@@ -25858,9 +25858,21 @@ final class FoundationUITests: XCTestCase {
     func testTask151ProjectDeleteUndoNormal() { task151UndoFlow("cde35b08-919c-450b-8dcf-e36698bbcc87") }
     func testTask151ProjectDeleteUndoLargest() { task151UndoFlow("e80b54e4-c13c-4881-bb6f-797c7b6ce048") }
 
+    private func task151FailureApp(_ method: String, failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task151Seed())]
+        failCommit(app, method, count: failures)
+        return app
+    }
+
+    private func task151UndoUntilFailure(_ app: XCUIApplication) {
+        task151OpenProject(app); task151TapDelete(app)
+        boardEnabled(app.buttons["project-delete-undo"], timeout: 20)
+        app.buttons["project-delete-undo"].tap()
+    }
+
     func testTask151ProjectDeleteFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
+        let app = task151FailureApp("projectDeleteCommit", failures: 3)
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         for _ in 0..<2 {
             let retry = app.buttons["project-delete-retry"]; boardEnabled(retry, timeout: 30)
@@ -25873,7 +25885,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "46313fad-a924-4e6d-aeea-3590cf88fae2"]
+        let app = task151FailureApp("projectDeleteCommit", failures: 1)
+        app.launch(); task151OpenProject(app); task151TapDelete(app)
+        boardEnabled(app.buttons["project-delete-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["project-open-task151-project"].exists)
         app.terminate()
@@ -25881,10 +25896,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteUndoFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
-        app.launch(); task151OpenProject(app); task151TapDelete(app)
-        boardEnabled(app.buttons["project-delete-undo"], timeout: 20)
-        app.buttons["project-delete-undo"].tap()
+        let app = task151FailureApp("projectDeleteUndoCommit", failures: 3)
+        app.launch(); task151UndoUntilFailure(app)
         for _ in 0..<2 {
             let retry = app.buttons.matching(identifier: "persistence-retry").firstMatch
             boardEnabled(retry, timeout: 30); retry.tap()
@@ -25894,7 +25907,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask151ProjectDeleteUndoColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "133e3be8-66c7-4301-92b1-55ec537c7d93"]
+        let app = task151FailureApp("projectDeleteUndoCommit", failures: 1)
+        app.launch(); task151UndoUntilFailure(app)
+        boardEnabled(app.buttons.matching(identifier: "persistence-retry").firstMatch, timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["project-open-task151-project"].waitForExistence(timeout: 30))
         app.terminate()
