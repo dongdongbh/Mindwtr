@@ -29401,10 +29401,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(identifier: "reference-status-reference").firstMatch.label.hasPrefix("✓ "))
     }
 
-    private func task188StatusFlow(_ library: String) {
+    private func task188StatusFlow() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        let seed = task186ReferenceSeed(188, actions: ["inbox", "next", "waiting", "someday", "current", "complete", "tagged"],
+                                        fields: ["tagged": ["tags": ["#Task188 B"]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action")
         referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task188 B", open: true, toggle: true)
@@ -29439,8 +29441,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask188ReferenceStatusNormal() { task188StatusFlow("d04461cb-025e-4827-b4ac-5a968066dc4a") }
-    func testTask188ReferenceStatusLargest() { task188StatusFlow("9b7c5974-afe4-4beb-9c51-42e94573a501") }
+    func testTask188ReferenceStatusNormal() { task188StatusFlow() }
+    func testTask188ReferenceStatusLargest() { task188StatusFlow() }
 
     private func task188CompletionUndo(_ library: String) {
         continueAfterFailure = false
