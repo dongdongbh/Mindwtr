@@ -27770,9 +27770,15 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "menu-trash")
     }
 
-    private func task175TrashFlow(_ library: String) {
+    private func task175Seed() -> String {
+        seedDocument(projects: [task172ArchivedProject("task175-completed", "Task175 Completed"),
+                                seedProject("task175-cancelled", "Task175 Cancelled", status: "archived",
+                                            ["archivedAt": seedRecent(3_600), "cancelledAt": seedRecent(3_600)])])
+    }
+
+    private func task175TrashFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task175Seed())]
         let ids = ["task175-completed", "task175-cancelled"]
         app.launch(); task173OpenArchive(app)
         for id in ids {
@@ -27786,8 +27792,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task175OpenTrash(app); task175CheckTrash(app, ids: ids); app.terminate()
     }
 
-    func testTask175ArchiveProjectTrashNormal() { task175TrashFlow("3ac32cf2-78e2-4505-8ae7-e0f0069e2960") }
-    func testTask175ArchiveProjectTrashLargest() { task175TrashFlow("dbf77a44-e7b8-425d-9add-a4adc6dc1fcf") }
+    func testTask175ArchiveProjectTrashNormal() { task175TrashFlow() }
+    func testTask175ArchiveProjectTrashLargest() { task175TrashFlow() }
 
     func testTask175ArchiveProjectTrashSwipeOnly() {
         continueAfterFailure = false
