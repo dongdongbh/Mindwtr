@@ -13,7 +13,7 @@ const source = fs.readFileSync(sourcePath, 'utf8');
 const reminderSource = fs.readFileSync(path.join(path.dirname(sourcePath), 'MindwtrReminderIntents.swift'), 'utf8');
 const schemaDeclarations = reminderSource.match(/@App(?:Intent|Entity|Enum)\(schema:/g) || [];
 const availableSchemas = reminderSource.match(/@available\(iOS 27\.0, \*\)\s*\n@App(?:Intent|Entity|Enum)\(schema:/g) || [];
-if (!reminderSource.startsWith('#if compiler(>=6.4) && canImport(MindwtrIosSiriActions)\n')
+if (!reminderSource.startsWith('#if compiler(>=6.4) && (canImport(MindwtrIosSiriActions) || MINDWTR_NATIVE_APP_INTENTS)\n')
     || !reminderSource.trimEnd().endsWith('#endif')
     || schemaDeclarations.length === 0
     || schemaDeclarations.length !== availableSchemas.length) {

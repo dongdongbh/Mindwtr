@@ -2580,6 +2580,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var widgetFamilyLastObservation: NativeSearchObservation?
     private var shortcutsSnapshotLastObservation: NativeSearchObservation?
     private var shortcutCaptureLease: NativeTaskAIEditorLease?
+    @ObservationIgnored private let siriReminders = NativeSiriReminderBridge()
     private var widgetFamilyForceSnapshot = true
     @ObservationIgnored private weak var widgetFamilyPublishedHost: CoreHost?
     private var widgetFamilyPublisher: NativeWidgetFamilyPublisher?
@@ -10902,6 +10903,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func cancelSearchLifecycle() {
         watchLifecycleLease?.invalidate()
         widgetCompletionLease?.invalidate()
+        siriReminders.revoke()
         searchSceneActive = false
         searchPublicationGeneration &+= 1
         searchDeadlineTask?.cancel(); searchDeadlineTask = nil
@@ -10912,7 +10914,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         watchLifecycleLease?.invalidate()
         widgetCompletionLease?.invalidate()
         shortcutCaptureLease?.invalidate()
-        if appLock.enabled != false { withdrawShortcutsSnapshot() }
+        if appLock.enabled != false { withdrawShortcutsSnapshot(); siriReminders.revoke() }
         guard workspaceAdmissionsOpen else { return }
         searchPublicationGeneration &+= 1
         searchDeadlineTask?.cancel(); searchDeadlineTask = nil
@@ -11254,6 +11256,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await self.publishAppIconBadgeIfCurrent(owner)
                 await self.drainShortcutCapturesIfCurrent(owner)
                 await self.publishShortcutsSnapshotIfCurrent(owner)
+                await self.syncSiriRemindersIfCurrent(owner)
                 guard self.searchOwnerCurrent(owner), !self.searchConsentBusy, self.searchConsentPending == nil else { return }
                 if !self.searchConsentKnown {
                     let enabled = try await observed.readSearchConsent()
@@ -49219,6 +49222,30 @@ extension CoreModel {
                   appLock.enabled == false, !appLockActive else { return }
             try file.publish(json)
             shortcutsSnapshotLastObservation = observation
+        } catch {}
+    }
+
+    private func syncSiriRemindersIfCurrent(_ owner: SearchLifecycleOwner) async {
+        guard NativeSiriReminderBridge.available else { return }
+        siriReminders.observePending { [weak self] in
+            guard let self else { return }
+            self.searchWakeTicket &+= 1
+            self.admitSearchLifecycle()
+        }
+        guard shortcutIntakeSelection != nil, appLock.enabled == false, host?.workspaceMode == .personal else {
+            siriReminders.revoke(); return
+        }
+        func current() -> Bool { shortcutIntakeCurrent(owner) && appLock.enabled == false }
+        guard current(), !busy else { return }
+        do {
+            let persisted = try await siriReminders.run(
+                snapshot: { try await owner.host.siriReminderSnapshot(preferredID: $0) },
+                apply: { try await owner.host.applySiriReminder(requestJSON: $0, claimsJSON: $1) },
+                current: current)
+            guard persisted else { return }
+            searchWakeTicket &+= 1; widgetFamilyForceSnapshot = true
+            guard current() else { return }
+            try await readSelectedSurface()
         } catch {}
     }
 

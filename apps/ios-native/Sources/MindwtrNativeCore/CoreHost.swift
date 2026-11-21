@@ -1827,6 +1827,20 @@ public final class CoreHost: @unchecked Sendable {
         return try await perform { try $0.call("iosShortcutsSnapshot", argumentsJSON: "[]") }
     }
 
+    public func siriReminderSnapshot(preferredID: String) async throws -> String {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        let arguments = String(decoding: try JSONSerialization.data(withJSONObject: [preferredID]), as: UTF8.self)
+        return try await perform { try $0.call("iosSiriReminderSnapshot", argumentsJSON: arguments) }
+    }
+
+    public func applySiriReminder(requestJSON: String, claimsJSON: String) async throws -> String {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        let arguments = String(decoding: try JSONSerialization.data(withJSONObject: [requestJSON, claimsJSON]), as: UTF8.self)
+        return try await perform { try $0.call("iosSiriReminderApply", argumentsJSON: arguments) }
+    }
+
     #if os(iOS)
     public func ingestWatchAudio(_ command: MindwtrWatchPendingCommand, receiver: MindwtrWatchConnectivityReceiver,
                                  lease: NativeTaskAIEditorLease = NativeTaskAIEditorLease(),
@@ -25105,6 +25119,10 @@ private final class Engine: @unchecked Sendable {
         }
         if command.method == "iosShortcutCaptureIngest" {
             guard command.version == 2, command.editorDraft == nil, !retainedOrdinary else { throw NativeShortcutCaptureBatch.invalid }
+            return try arguments(command.method, command.argumentsJSON)
+        }
+        if command.method == "iosSiriReminderApply" {
+            guard command.version == 2, command.editorDraft == nil else { throw HostFailure("Malformed native write journal") }
             return try arguments(command.method, command.argumentsJSON)
         }
         if command.method == "iosWidgetCompletionCommit" {

@@ -309,7 +309,11 @@ private struct MindwtrSiriActionState: Codable, Equatable {
 }
 
 public final class MindwtrSiriActionStore: @unchecked Sendable {
+#if MINDWTR_NATIVE_DEV
+    public static let appGroupIdentifier = "group.tech.dongdongbh.mindwtr.native.dev"
+#else
     public static let appGroupIdentifier = "group.tech.dongdongbh.mindwtr"
+#endif
     public static let maximumPendingActions = 32
     public static let maximumReceipts = 256
     public static let maximumCommandBytes = 64 * 1_024

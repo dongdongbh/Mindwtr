@@ -1,8 +1,10 @@
-#if compiler(>=6.4) && canImport(MindwtrIosSiriActions)
+#if compiler(>=6.4) && (canImport(MindwtrIosSiriActions) || MINDWTR_NATIVE_APP_INTENTS)
 import AppIntents
 import Foundation
 import GeoToolbox
+#if canImport(MindwtrIosSiriActions)
 import MindwtrIosSiriActions
+#endif
 import UniformTypeIdentifiers
 
 @available(iOS 27.0, *)
