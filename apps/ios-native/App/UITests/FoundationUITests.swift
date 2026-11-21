@@ -19033,6 +19033,7 @@ final class FoundationUITests: XCTestCase {
         let project = option("board-filter-project-task78-project-102")
         XCTAssertFalse(app.buttons["board-filter-project-task78-project-000"].exists)
         project.tap(); boardEnabled(project); XCTAssertTrue(project.isSelected)
+        let before = XCTAttachment(string: app.debugDescription); before.name = "Board picker hierarchy before Search"; before.lifetime = .keepAlways; add(before)
         search(String(repeating: "x", count: 501), submit: false)
         XCTAssertTrue(app.staticTexts["board-error"].waitForExistence(timeout: 10))
 
@@ -31874,6 +31875,10 @@ extension FoundationUITests {
     }
 
     func idleProbeWindow(_ name: String) {
+        let app = XCUIApplication(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Idle " + name; shot.lifetime = .keepAlways; add(shot)
+        let tree = XCTAttachment(string: app.debugDescription); tree.name = "Idle " + name + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
+        print("IDLE-PROBE-SPINNERS " + name + " " + String(app.activityIndicators.count))
         print("IDLE-PROBE-START " + name + " " + String(Int(Date().timeIntervalSince1970)))
         _ = XCTWaiter.wait(for: [XCTestExpectation(description: "idle " + name)], timeout: 20)
         print("IDLE-PROBE-END " + name + " " + String(Int(Date().timeIntervalSince1970)))
