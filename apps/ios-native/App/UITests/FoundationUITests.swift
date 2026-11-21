@@ -12101,10 +12101,15 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedayManageRenameFailedSaveKeepsExactRequest() {
+    func testSomedayManageRenameFailedSaveKeepsExactRequest() { somedayManageRenameFailure(cold: false) }
+
+    func testSomedayManageRenameColdRecovery() { somedayManageRenameFailure(cold: true) }
+
+    private func somedayManageRenameFailure(cold: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d89ccaf6-8589-4a17-a1d1-dc6504dcd2dc"]
+        failCommit(app, "somedaySectionRenameWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task83Seed())]
         app.launch(); task83OpenManage(app)
         let input = task83RenameInput(app, index: 0, title: "Imported none")
         replaceTextView(input, with: "  Task83 Save retry  ")
@@ -12122,13 +12127,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(failure.exists)
         }
         app.terminate()
-    }
-
-
-    func testSomedayManageRenameColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "d89ccaf6-8589-4a17-a1d1-dc6504dcd2dc"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task83 Save retry")
         XCTAssertFalse(app.staticTexts["manage-someday-error"].exists)
@@ -12235,10 +12235,15 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedayManageDeleteFailedSaveKeepsExactRequest() {
+    func testSomedayManageDeleteFailedSaveKeepsExactRequest() { somedayManageDeleteFailure(cold: false) }
+
+    func testSomedayManageDeleteColdRecovery() { somedayManageDeleteFailure(cold: true) }
+
+    private func somedayManageDeleteFailure(cold: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b31f929d-f3c2-477f-8e22-5ca6e52e2648"]
+        failCommit(app, "somedaySectionDeleteWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task84Seed())]
         app.launch(); task83OpenManage(app)
         task84ConfirmDelete(task84OpenDelete(app, index: 0, title: "Task84 Delete section"))
         let failure = app.staticTexts["manage-someday-delete-error"]
@@ -12254,13 +12259,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(failure.exists)
         }
         app.terminate()
-    }
-
-
-    func testSomedayManageDeleteColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b31f929d-f3c2-477f-8e22-5ca6e52e2648"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task83OpenManage(app)
         task83AssertRow(app, index: 0, title: "Task84 Keep section")
         XCTAssertFalse(app.staticTexts["manage-someday-delete-error"].exists)
@@ -15464,9 +15464,14 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedayManageOrderFailedSaveKeepsExactRequest() {
+    func testSomedayManageOrderFailedSaveKeepsExactRequest() { somedayManageOrderFailure(cold: false) }
+
+    func testSomedayManageOrderColdRecovery() { somedayManageOrderFailure(cold: true) }
+
+    private func somedayManageOrderFailure(cold: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "fcf4a43e-02c8-41fd-9766-279c9a4c197d"]
+        failCommit(app, "somedaySectionOrderWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed())]
         app.launch(); task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
@@ -15480,11 +15485,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(failure.exists)
         }
         app.terminate()
-    }
-
-    func testSomedayManageOrderColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "fcf4a43e-02c8-41fd-9766-279c9a4c197d"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task83OpenManage(app)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
         XCTAssertFalse(app.staticTexts["manage-someday-order-error"].exists)
