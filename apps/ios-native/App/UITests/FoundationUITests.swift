@@ -30892,9 +30892,19 @@ extension FoundationUITests {
         XCTAssertTrue(task192Exact(app, "task-title-" + nfc).exists); XCTAssertFalse(app.staticTexts["reference-bulk-count"].exists); app.terminate()
     }
 
+    private func task193BatchSeed(_ status: String) -> String {
+        let rows: [[String: Any]] = (1...4).map { (index: Int) -> [String: Any] in
+            self.seedTask(String(format: "task193-%@-%02d", status, index), String(format: "Task193 %@ batch %02d", status, index), status: "reference")
+        }
+        let readonly = seedTask("task193-" + status + "-05", "Task193 " + status + " batch 05", status: "reference", ["projectId": "task193-archived"])
+        return seedDocument(tasks: rows + [readonly],
+                            projects: [seedProject("task193-archived", "Task193 archived", status: "archived", ["archivedAt": seedRecent(3_600)])])
+    }
+
     func testTask193ReferenceBulkMoveTwoFailedSaveRetries() {
         continueAfterFailure = false
-        let library = "5dc25c45-104b-45e6-92a4-c267638f6dcd", app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task193BatchSeed("waiting"))
+        failCommit(app, "referenceTasksMoveCommit", count: 3)
         app.launchArguments = task192Arguments(library); app.launch(); task186Open(app); referenceGroup(app, "none")
         task193Range(app, status: "waiting")
         task193Observe(app, library: library, operation: "move", status: "waiting", ids: task193IDs("waiting"), query: task193Query("waiting"))
