@@ -28587,11 +28587,15 @@ final class FoundationUITests: XCTestCase {
     func testTask184DoneBulkAddTag() { task184Flow("04075255-f303-46a1-809c-89e250babd63") }
     func testTask184DoneBulkAddTagNoops() { task184Flow("6b014afe-a7c3-4072-9abc-a0c3c9d4f224", noop: true) }
     func testTask184DoneBulkAddTagLargest() { task184Flow("067c7258-3a4a-4865-b8a9-962464373b72") }
+    private func task184AddTagUntilFailure(_ app: XCUIApplication) {
+        task176OpenDone(app); task184SelectRange(app)
+        task184OpenTag(app, "@@ blue sky,review"); task184SaveTag(app)
+    }
+
     func testTask184DoneBulkAddTagFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a1b13140-d075-496f-a8cc-39082d632a6c"]
-        app.launch(); task176OpenDone(app); task184SelectRange(app)
-        task184OpenTag(app, "@@ blue sky,review"); task184SaveTag(app)
+        let app = task183FailureApp(184, failures: 3)
+        app.launch(); task184AddTagUntilFailure(app)
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertFalse(app.buttons["history-tab-archived"].isEnabled)
@@ -28602,7 +28606,10 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask184DoneBulkAddTagColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "104afb99-a9f6-48eb-b880-f68de828c3a9"]
+        let app = task183FailureApp(184, failures: 1)
+        app.launch(); task184AddTagUntilFailure(app)
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
