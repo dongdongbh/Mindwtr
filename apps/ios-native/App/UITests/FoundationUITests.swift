@@ -19445,13 +19445,17 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(target); XCTAssertTrue(target.isHittable); target.tap()
     }
 
-    private func focusSavedFilterFlow() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+    private func focusSavedFilterSeed() -> String {
+        seedDocument(
             tasks: [seedTask("task73-high", "Task73 high priority", status: "next", ["priority": "high"]),
                     seedTask("task73-low", "Task73 low priority", status: "next", ["priority": "low"])],
             settings: ["savedFilters": [focusSavedFilter("task73-advanced", "Task73 advanced",
-                                                         ["dueDateRange": ["preset": "this_week"], "priority": ["high"]])]]))]
+                                                         ["dueDateRange": ["preset": "this_week"], "priority": ["high"]])]])
+    }
+
+    private func focusSavedFilterFlow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusSavedFilterSeed())]
         app.launch(); openFocusSavedFilterTest(app)
         beginFocusFilterSave(app, name: "Native saved filter")
         let name = app.textFields["focus-saved-name"]
@@ -19488,8 +19492,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(criterion.exists); boardTap(app, "focus-controls-close"); app.terminate()
     }
 
-    func testFocusSavedFilterFailureKeepsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
+    func testFocusSavedFilterFailureKeepsExactRequest() { focusSavedFilterFailure(cold: false) }
+
+    func testFocusSavedFilterColdRecovery() { focusSavedFilterFailure(cold: true) }
+
+    private func focusSavedFilterFailure(cold: Bool) {
+        let app = uiApp()
+        failCommit(app, "focusSavedFilterCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusSavedFilterSeed())]
         app.launch(); openFocusSavedFilterTest(app); beginFocusFilterSave(app, name: "Native recovered filter")
         boardTap(app, "focus-saved-confirm")
         XCTAssertTrue(app.staticTexts["focus-saved-error"].waitForExistence(timeout: 15))
@@ -19503,10 +19513,8 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved filter exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testFocusSavedFilterColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6e30400b-1516-4735-8e08-74d3efc004f0"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "focus-saved-", "Native recovered filter")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 15)); XCTAssertTrue(saved.isSelected)
@@ -19537,16 +19545,20 @@ final class FoundationUITests: XCTestCase {
             .press(forDuration: 0.8, thenDragTo: origin.withOffset(CGVector(dx: list.frame.maxX - 24, dy: b.frame.maxY - 5)))
     }
 
+    private func focusOrderSeed() -> String {
+        let focused = ["acc031d9-9cac-4296-8420-840bcd17a562", "dd5c836f-26ad-47a6-8d1e-d22f178db1c4",
+                       "e6b85a73-6e89-4a98-826d-f8d109805591"].enumerated().map { order, id in
+            self.seedTask(id, "Focus order \(order + 1)", status: "next", ["isFocusedToday": true, "focusOrder": order])
+        }
+        return seedDocument(tasks: focused + [seedTask("a007e3b4-2789-43b0-8e79-86617f91c5c5", "Focus order unfocused", status: "next")])
+    }
+
     private func focusOrderFlow() {
         let app = uiApp()
         let a = "acc031d9-9cac-4296-8420-840bcd17a562"
         let b = "dd5c836f-26ad-47a6-8d1e-d22f178db1c4"
         let c = "e6b85a73-6e89-4a98-826d-f8d109805591"
-        let focused = [a, b, c].enumerated().map { order, id in
-            self.seedTask(id, "Focus order \(order + 1)", status: "next", ["isFocusedToday": true, "focusOrder": order])
-        }
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
-            tasks: focused + [seedTask("a007e3b4-2789-43b0-8e79-86617f91c5c5", "Focus order unfocused", status: "next")]))]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusOrderSeed())]
         app.launch(); openFocusOrderTest(app)
         XCTAssertFalse(focusOrderRow(app, "a007e3b4-2789-43b0-8e79-86617f91c5c5").exists)
         func position(_ id: String, _ number: Int) {
@@ -19566,8 +19578,14 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-reorder-done"); app.terminate()
     }
 
-    func testFocusOrderFailureKeepsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
+    func testFocusOrderFailureKeepsExactRequest() { focusOrderFailure(cold: false) }
+
+    func testFocusOrderColdRecovery() { focusOrderFailure(cold: true) }
+
+    private func focusOrderFailure(cold: Bool) {
+        let app = uiApp()
+        failCommit(app, "focusOrderCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusOrderSeed())]
         app.launch(); openFocusOrderTest(app)
         dragFocusOrder(app, "acc031d9-9cac-4296-8420-840bcd17a562", below: "e6b85a73-6e89-4a98-826d-f8d109805591")
         XCTAssertTrue(app.staticTexts["focus-reorder-error"].waitForExistence(timeout: 15))
@@ -19580,10 +19598,8 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Focus order exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testFocusOrderColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8e7e47b0-bbe8-4187-827e-d78e41ae68a0"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); openFocusOrderTest(app)
         XCTAssertTrue(focusOrderRow(app, "acc031d9-9cac-4296-8420-840bcd17a562").label.contains("Position 3 of 3"))
         XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
@@ -19693,9 +19709,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testFocusGroupingFailureKeepsExactRequest() {
+    func testFocusGroupingFailureKeepsExactRequest() { focusGroupingFailure(cold: false) }
+
+    func testFocusGroupingColdRecovery() { focusGroupingFailure(cold: true) }
+
+    private func focusGroupingFailure(cold: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5f53038f-21b9-4b7a-98e5-ff571b1fad91"]
+        failCommit(app, "focusGroupWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusGroupingSeed())]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
         boardTap(app, "tab-focus"); boardTap(app, "focus-view-options")
         let choice = app.buttons["focus-group-project"]
@@ -19714,11 +19735,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Focus grouping exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testFocusGroupingColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5f53038f-21b9-4b7a-98e5-ff571b1fad91"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
         boardTap(app, "focus-view-options")
         XCTAssertTrue(app.buttons["focus-group-project"].isSelected)
