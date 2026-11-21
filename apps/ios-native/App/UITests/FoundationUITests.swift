@@ -25150,6 +25150,12 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task107FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task106Open(app); task107RevealClean(app).tap()
+        }
+    }
+
     private func task107RevealClean(_ app: XCUIApplication) -> XCUIElement {
         let control = app.switches["gtd-quickAddAutoClean"]
         revealPagedElement(app, control, in: app.scrollViews["gtd-capture-scroll"])
@@ -25158,7 +25164,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "368f0277-27e8-4285-8837-c212045c3977", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-refusal"]
         app.launch(); task106Open(app); task107RevealClean(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-quickAddAutoClean"].value as? String, "0")
@@ -25168,8 +25174,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
-        app.launch(); task106Open(app); task107RevealClean(app).tap()
+        let app = uiApp(); task107FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-capture-back"].isEnabled)
@@ -25180,7 +25185,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureParseColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5adf2334-ca05-44c4-9519-c93586d66f7c"]
+        let app = uiApp(); task107FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-capture-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-quickAddAutoClean"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
