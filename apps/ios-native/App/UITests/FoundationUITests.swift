@@ -31949,18 +31949,18 @@ extension FoundationUITests {
     }
 
     func testTask197DiagnosticsToggleShareClearAndCold() {
-        task197NormalFlow("098fea92-4dd4-4be7-806d-61d5c4f50ae1")
+        task197NormalFlow()
     }
     func testTask197DiagnosticsLargestDark() {
-        task197NormalFlow("b3a22a49-3ee4-449f-b8f8-7082190b8e52", largest: true)
+        task197NormalFlow(largest: true)
     }
     func testTask197DiagnosticsArabicRTL() {
-        task197NormalFlow("b0e26680-759d-4edd-b263-81200c1f4c1d", rtl: true)
+        task197NormalFlow(rtl: true)
     }
-    private func task197NormalFlow(_ library: String, rtl: Bool = false, largest: Bool = false) {
+    private func task197NormalFlow(rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased(), rtl: rtl, largest: largest)
         app.launch()
         if rtl {
 
