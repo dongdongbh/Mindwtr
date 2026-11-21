@@ -4724,11 +4724,16 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(deleteCalendarItem(app).exists); assertCalendarDeletedTaskInTrash(app); app.terminate()
     }
 
-    func testCalendarDeleteFailureRetainsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
+    private func calendarDeleteFailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(130, today: true))]
+        failCommit(app, "calendarDeleteCommit", count: 3)
         app.launch(); openUnscheduleCalendar(app)
         let item = deleteCalendarItem(app); boardEnabled(item); item.tap(); boardTap(app, "calendar-action-delete")
         XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 20))
+    }
+
+    func testCalendarDeleteFailureRetainsExactRequest() {
+        let app = uiApp(); calendarDeleteFailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["calendar-action-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["calendar-action-delete"].isEnabled)
@@ -4738,7 +4743,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarDeleteColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c6f3b657-988a-4048-8ed2-f0cd006442a0"]
+        let app = uiApp(); calendarDeleteFailedSave(app)
+        app.terminate(); clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); openUnscheduleCalendar(app); XCTAssertFalse(deleteCalendarItem(app).exists)
             assertCalendarDeletedTaskInTrash(app); app.terminate()
