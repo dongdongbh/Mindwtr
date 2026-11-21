@@ -11058,9 +11058,13 @@ final class FoundationUITests: XCTestCase {
         return filler + [somedaySection("last-section", last, order: 105)]
     }
 
+    private func task79Seed() -> String {
+        somedaySeed([], tasks: [somedayIdea("task79-idea", "Task79 Existing idea")])
+    }
+
     private func somedaySectionCreateFlow(saveWithReturn: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, somedaySeed([], tasks: [somedayIdea("task79-idea", "Task79 Existing idea")]))]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task79Seed())]
         app.launch()
         task79OpenSomeday(app)
         let cancelled = task79OpenSectionPrompt(app)
@@ -11097,9 +11101,14 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedaySectionCreateSaveFailureKeepsExactRequest() {
+    func testSomedaySectionCreateSaveFailureKeepsExactRequest() { somedaySectionCreateFailure(cold: false) }
+
+    func testSomedaySectionCreateColdRecovery() { somedaySectionCreateFailure(cold: true) }
+
+    private func somedaySectionCreateFailure(cold: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "bef50510-7440-4897-8be6-6056fddf6182"]
+        failCommit(app, "somedaySectionCreateWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task79Seed())]
         app.launch(); task79OpenSomeday(app)
         let input = task79OpenSectionPrompt(app)
         input.tap(); input.typeText("  Task79 Books  ")
@@ -11121,12 +11130,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Someday section exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-
-    func testSomedaySectionCreateColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "bef50510-7440-4897-8be6-6056fddf6182"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task79OpenSomeday(app, recovered: true)
         XCTAssertTrue(task79SectionHeadings(app).firstMatch.waitForExistence(timeout: 20))
         XCTAssertEqual(task79SectionHeadings(app).count, 1)
@@ -11229,9 +11234,14 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedaySectionTaskSaveFailureKeepsExactRequest() {
+    func testSomedaySectionTaskSaveFailureKeepsExactRequest() { somedaySectionTaskFailure(cold: false) }
+
+    func testSomedaySectionTaskColdRecovery() { somedaySectionTaskFailure(cold: true) }
+
+    private func somedaySectionTaskFailure(cold: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8db707bb-ee0b-4e46-92d0-f74f3fe90e83"]
+        failCommit(app, "somedaySectionTaskCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task80Seed())]
         app.launch(); task79OpenSomeday(app)
         let input = task80OpenTaskPrompt(app, headingID: "view-section:someday:task80-books")
         input.tap(); input.typeText("Task80 Retry")
@@ -11254,11 +11264,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Someday section task exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testSomedaySectionTaskColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8db707bb-ee0b-4e46-92d0-f74f3fe90e83"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task79OpenSomeday(app, recovered: true)
         task80AssertTask(app, title: "Task80 Retry")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Task80 Retry")).count, 1)
@@ -11687,10 +11694,15 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedayNestedCreateSaveFailureKeepsExactRequest() {
+    func testSomedayNestedCreateSaveFailureKeepsExactRequest() { somedayNestedCreateFailure(cold: false) }
+
+    func testSomedayNestedCreateColdRecoveryLeavesTaskUnmoved() { somedayNestedCreateFailure(cold: true) }
+
+    private func somedayNestedCreateFailure(cold: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "69902e2e-21ec-4a05-b7b3-5475befe5f4a"]
+        failCommit(app, "somedaySectionCreateWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task82Seed())]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "  Task82 Create retry  ")
         let failure = app.staticTexts["someday-section-create-error"]
@@ -11706,13 +11718,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(failure.exists)
         }
         app.terminate()
-    }
-
-
-    func testSomedayNestedCreateColdRecoveryLeavesTaskUnmoved() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "69902e2e-21ec-4a05-b7b3-5475befe5f4a"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task79OpenSomeday(app, recovered: true); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Books").isSelected)
         XCTAssertTrue(task81Choice(app, title: "Task82 Create retry").exists)
