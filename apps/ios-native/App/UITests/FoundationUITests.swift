@@ -31739,92 +31739,93 @@ extension FoundationUITests {
     }
 
     func testTask209OmniFocusImportNormal() {
-        task202RecoveryFlow("ae1b551b-e4c2-44fb-a444-a03a0981e8fb", omnifocusPicker: true)
+        task202RecoveryFlow(omnifocusPicker: true)
     }
 
     func testTask209OmniFocusImportLargestText() {
-        task202RecoveryFlow("e2abdb27-7e40-4e41-97ff-fdb3be6fb34a", largest: true, omnifocusPicker: true)
+        task202RecoveryFlow(largest: true, omnifocusPicker: true)
     }
 
     func testTask209OmniFocusImportArabicRTL() {
-        task202RecoveryFlow("a0da8ba8-7ddb-45fa-8aad-515a90deeb70", rtl: true, omnifocusPicker: true)
+        task202RecoveryFlow(rtl: true, omnifocusPicker: true)
     }
 
     func testTask208DGTImportNormal() {
-        task202RecoveryFlow("900db2d9-9384-4196-958a-4268ee0462e4", dgtPicker: true)
+        task202RecoveryFlow(dgtPicker: true)
     }
 
     func testTask208DGTImportLargestText() {
-        task202RecoveryFlow("f685c5ec-1f0f-4542-a829-1e84cd1358e3", largest: true, dgtPicker: true)
+        task202RecoveryFlow(largest: true, dgtPicker: true)
     }
 
     func testTask208DGTImportArabicRTL() {
-        task202RecoveryFlow("9066e649-ae59-42b8-83e4-673f28637517", rtl: true, dgtPicker: true)
+        task202RecoveryFlow(rtl: true, dgtPicker: true)
     }
 
     func testTask207TickTickImportNormal() {
-        task202RecoveryFlow("2e9d103a-c753-46ad-8ee2-4abdb4472dab", ticktickPicker: true)
+        task202RecoveryFlow(ticktickPicker: true)
     }
 
     func testTask207TickTickImportLargestText() {
-        task202RecoveryFlow("62ef9e3a-2f91-41e1-baf2-fd0904bb2777", largest: true, ticktickPicker: true)
+        task202RecoveryFlow(largest: true, ticktickPicker: true)
     }
 
     func testTask207TickTickImportArabicRTL() {
-        task202RecoveryFlow("c83f7169-8355-4701-b6a2-99c08d29bd09", rtl: true, ticktickPicker: true)
+        task202RecoveryFlow(rtl: true, ticktickPicker: true)
     }
 
     func testTask205TodoistImportNormal() {
-        task202RecoveryFlow("ff0cbf94-327a-49e0-b8d1-396a718af242", todoistPicker: true)
+        task202RecoveryFlow(todoistPicker: true)
     }
 
     func testTask205TodoistImportLargestText() {
-        task202RecoveryFlow("1ff2be7c-8769-4ae6-932b-955bfb9f0e12", largest: true, todoistPicker: true)
+        task202RecoveryFlow(largest: true, todoistPicker: true)
     }
 
     func testTask205TodoistImportArabicRTL() {
-        task202RecoveryFlow("1786cf4e-38ee-4c31-bf0b-072a0c2cda50", rtl: true, todoistPicker: true)
+        task202RecoveryFlow(rtl: true, todoistPicker: true)
     }
 
     func testTask204JSONRestoreNormal() {
-        task202RecoveryFlow("0bcd30f4-46e1-46fd-b298-92abc0fc3172", replacePicker: true)
+        task202RecoveryFlow(replacePicker: true)
     }
 
     func testTask204JSONRestoreLargestText() {
-        task202RecoveryFlow("83f336f1-9bcf-4898-b08c-960bdaf856b4", largest: true, replacePicker: true)
+        task202RecoveryFlow(largest: true, replacePicker: true)
     }
 
     func testTask204JSONRestoreArabicRTL() {
-        task202RecoveryFlow("daea87cb-6ad7-4402-a069-de2b4af78c4d", rtl: true, replacePicker: true)
+        task202RecoveryFlow(rtl: true, replacePicker: true)
     }
 
     func testTask203CSVImportNormal() {
-        task202RecoveryFlow("e165e4c8-7d27-440b-9603-344a42d84aa3", csvPicker: true)
+        task202RecoveryFlow(csvPicker: true)
     }
 
     func testTask203CSVImportLargestText() {
-        task202RecoveryFlow("0ffc7c0f-449c-42cf-abed-702c634d0c36", largest: true, csvPicker: true)
+        task202RecoveryFlow(largest: true, csvPicker: true)
     }
 
     func testTask203CSVImportArabicRTL() {
-        task202RecoveryFlow("04bb5909-0885-4ea3-b12b-2b938f104462", rtl: true, csvPicker: true)
+        task202RecoveryFlow(rtl: true, csvPicker: true)
     }
 
     func testTask202BackupRecoveryNormal() {
-        task202RecoveryFlow("c72e43dd-d447-49f9-a2f5-97c6fc10f9a6")
+        task202RecoveryFlow()
     }
 
     func testTask202BackupRecoveryLargestText() {
-        task202RecoveryFlow("c209ac46-5b4b-4d3f-9c1d-185df9bed062", largest: true)
+        task202RecoveryFlow(largest: true)
     }
 
     func testTask202BackupRecoveryArabicRTL() {
-        task202RecoveryFlow("58a103bb-e6c7-4c8e-971b-e548b5f29464", rtl: true)
+        task202RecoveryFlow(rtl: true)
     }
 
-    private func task202RecoveryFlow(_ library: String, largest: Bool = false, rtl: Bool = false, csvPicker: Bool = false, replacePicker: Bool = false, todoistPicker: Bool = false, ticktickPicker: Bool = false, dgtPicker: Bool = false, omnifocusPicker: Bool = false) {
+    private func task202RecoveryFlow(largest: Bool = false, rtl: Bool = false, csvPicker: Bool = false, replacePicker: Bool = false, todoistPicker: Bool = false, ticktickPicker: Bool = false, dgtPicker: Bool = false, omnifocusPicker: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("task202-task", "Task202 recovered task")]))
+        app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch()
         if rtl {
             task97Open(app); task97Picker(app, "language"); task97Choose(app, "ar")
