@@ -8110,6 +8110,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 catch { fatalError("UI test seed was not restored: \(error)") }
                 guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
             }
+            if case .isolated = selection, Bundle.main.bundleIdentifier == "tech.dongdongbh.mindwtr.native.dev",
+               let failure = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_FAIL_COMMIT"], !failure.isEmpty {
+                let parts = failure.split(separator: ":", maxSplits: 1)
+                let methods = Set(parts[0].split(separator: ",").map(String.init))
+                let count = parts.count == 2 ? Int(parts[1]) ?? 0 : 1
+                do { try await currentHost.configureIsolatedCommitFailure(methods: methods, count: count) }
+                catch { fatalError("UI test commit failure was not armed: \(error)") }
+                guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
+            }
             #endif
             switch selection {
             case .production, .rehearsal:

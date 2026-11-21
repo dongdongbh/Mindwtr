@@ -2734,6 +2734,12 @@ public final class CoreHost: @unchecked Sendable {
         defer { finishOuterAdmission() }
         return try await perform { try $0.configureIsolatedProjectFileDownloadFilledFailureOnce(metadataOnly: metadataOnly) }
     }
+
+    public func configureIsolatedCommitFailure(methods: Set<String>, count: Int) async throws {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        return try await perform { try $0.configureIsolatedCommitFailure(methods: methods, count: count) }
+    }
     #endif
     #if DEBUG && os(iOS) && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     public func configureIsolatedBoardMoveCommitFailureOnce() async throws {
@@ -30843,6 +30849,23 @@ private final class Engine: @unchecked Sendable {
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
     #if DEBUG
+    func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
+        let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
+        guard !methods.isEmpty, methods.isSubset(of: NativeStartupRecovery.methods.union(Self.somedayMoveCommits).union(["draftCommit"])), (1...20).contains(count), !closed, !invoking, pending == nil,
+              let faults, faults.beforeSQL == nil, faults.afterSQL == nil,
+              databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
+              Self.ownedDiscardUUID(identifier) == identifier,
+              try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
+            throw HostFailure("Isolated commit failure fixture is unavailable")
+        }
+        var remaining = count
+        faults.beforeSQL = { [weak self] sql in
+            guard sql == "COMMIT", remaining > 0, let method = self?.pending?.method, methods.contains(method) else { return }
+            remaining -= 1
+            throw HostFailure("Isolated " + method + " COMMIT interrupted")
+        }
+    }
+
     func configureIsolatedProjectFileDownloadFilledFailureOnce(metadataOnly: Bool = false) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, projectDownloadTurn == nil, projectFileAddTurn == nil,
