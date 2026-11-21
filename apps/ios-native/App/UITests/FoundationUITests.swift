@@ -30287,9 +30287,52 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func task191ActionsFlow(_ fixture: String) {
+    private func task191Seed(language: String? = nil) -> String {
+        let suffixes: [String] = ["choose", "add", "edit", "complete", "skip", "paging", "recurring", "section", "unsectioned", "future"]
+        let sequential: Set<String> = ["section", "unsectioned"]
+        let projects: [[String: Any]] = suffixes.enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
+            var fields: [String: Any] = ["order": entry.offset]
+            if sequential.contains(entry.element) { fields["isSequential"] = true; fields["sequentialScope"] = "section" }
+            return self.seedProject("task191-project-" + entry.element, "Task191 Project " + entry.element, fields)
+        }
+        let section = { (id: String, project: String, title: String, order: Int) -> [String: Any] in
+            ["id": id, "projectId": project, "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let sections: [[String: Any]] = [section("task191-section-a", "task191-project-section", "Task191 Section A", 0),
+                                         section("task191-section-b-section", "task191-project-section", "Task191 Section B", 1),
+                                         section("task191-section-b-unsectioned", "task191-project-unsectioned", "Task191 Section B", 0)]
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        var tasks: [[String: Any]] = []
+        for suffix in suffixes {
+            let project = "task191-project-" + suffix
+            var source: [String: Any] = ["projectId": project]
+            if suffix == "section" { source["sectionId"] = "task191-section-a" }
+            if suffix == "recurring" { source["recurrence"] = recurrence }
+            tasks.append(seedTask("task191-source-" + suffix, "Task191 action " + suffix, status: "reference", source))
+            if suffix == "future" {
+                tasks.append(seedTask("task191-next-future", "Task191 next future", status: "next", ["projectId": project, "startTime": "2036-01-01"]))
+                continue
+            }
+            var candidate: [String: Any] = ["projectId": project, "order": 0, "orderNum": 0]
+            if suffix == "section" { candidate["sectionId"] = "task191-section-a" }
+            tasks.append(seedTask("task191-candidate-" + suffix, "Task191 candidate " + suffix, status: "waiting", candidate))
+            if sequential.contains(suffix) {
+                tasks.append(seedTask("task191-blocker-" + suffix, "Task191 blocker " + suffix, status: "next",
+                                      ["projectId": project, "sectionId": "task191-section-b-" + suffix]))
+            }
+        }
+        let pages: [[String: Any]] = (0..<120).map { (page: Int) -> [String: Any] in
+            self.seedTask(String(format: "task191-page-%03d", page), String(format: "Task191 Page %03d", page), status: "waiting",
+                          ["projectId": "task191-project-paging", "order": page + 1, "orderNum": page + 1])
+        }
+        let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
+        return seedDocument(tasks: tasks + pages, projects: projects, sections: sections, settings: settings)
+    }
+
+    private func task191ActionsFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(), fixture = seedLibrary(app, task191Seed()); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         for action in ["choose", "add", "edit", "complete"] {
             let prompt = task191OpenPrompt(app, suffix: action)
@@ -30302,12 +30345,12 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["task-completion-undo"].exists); XCTAssertFalse(app.buttons["task-editor-save"].exists); app.terminate()
     }
 
-    func testTask191ReferenceProjectNextActionNormal() { task191ActionsFlow("ea0d0484-3f08-41cf-ba3b-aa20dc04276b") }
-    func testTask191ReferenceProjectNextActionLargest() { task191ActionsFlow("1bbfa8fb-5762-4dbc-8e21-2ec52ea9262e") }
+    func testTask191ReferenceProjectNextActionNormal() { task191ActionsFlow() }
+    func testTask191ReferenceProjectNextActionLargest() { task191ActionsFlow() }
 
     func testTask191ReferenceProjectNextActionArabicLayout() {
         continueAfterFailure = false
-        let fixture = "3b8810b0-26cf-4b28-aaab-3a32c839af82", app = uiApp()
+        let app = uiApp(), fixture = seedLibrary(app, task191Seed(language: "ar"))
         app.launchArguments = task191LaunchArguments(fixture, rtl: true)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         let prompt = task191OpenPrompt(app, suffix: "choose", rtl: true)
@@ -30317,7 +30360,7 @@ extension FoundationUITests {
 
     func testTask191ReferencePromptPagingKeepsDraftAndChoosesExactLaterCandidate() {
         continueAfterFailure = false
-        let fixture = "c145b6fe-7cc6-4398-bc45-b46b70d571c6", app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(), fixture = seedLibrary(app, task191Seed()); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none"); let prompt = task191OpenPrompt(app, suffix: "paging")
         task191Input(app, "Retained Task191 draft")
         let more = app.buttons[task191Prefix + "-more"]; task191Tap(app, more)
@@ -30330,7 +30373,7 @@ extension FoundationUITests {
 
     func testTask191ReferencePromptSkipUndoBackdateAndSectionSuppression() {
         continueAfterFailure = false
-        let fixture = "6029169e-c300-4f39-be09-a499f4273c42", app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
+        let app = uiApp(), fixture = seedLibrary(app, task191Seed()); app.launchArguments = task191LaunchArguments(fixture)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task191OpenPrompt(app, suffix: "skip")
         let undo = app.buttons.matching(identifier: "task-completion-undo").firstMatch; boardEnabled(undo, timeout: 5)
