@@ -30940,9 +30940,20 @@ extension FoundationUITests {
     func testTask192ReferenceBulkTrashUndoLargestDark() { task192Flow(largest: true) }
     func testTask192ReferenceBulkTrashUndoArabicRTL() { task192Flow(rtl: true) }
 
+    private func task192PagedSeed() -> String {
+        let pages: [[String: Any]] = (0...129).map { (page: Int) -> [String: Any] in
+            self.seedTask(String(format: "task192-page-%03d", page), String(format: "Task192 Page %03d", page), status: "reference")
+        }
+        let batch: [[String: Any]] = task192Batch.enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
+            let fields: [String: Any] = entry.offset == 0 ? ["tags": ["#Task192 A", "#Task192 B"]] : [:]
+            return self.seedTask(entry.element, String(format: "Task192 batch %02d", entry.offset + 1), status: "reference", fields)
+        }
+        return seedDocument(tasks: pages + batch)
+    }
+
     func testTask192ReferencePagedRangeFilterFoldAndDuplicatePruning() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments("200a34b0-8a30-4a01-bc43-bea17fa1a769")
+        let app = uiApp(); app.launchArguments = task192Arguments(seedLibrary(app, task192PagedSeed()))
         app.launch(); task186Open(app); referenceGroup(app, "none"); task186Filter(app, "Task192 Page")
         task192Start(app, "task192-page-000"); task192Tap(app, "reference-bulk-range")
         for _ in 0..<2 {
@@ -30989,9 +31000,12 @@ extension FoundationUITests {
         XCTAssertTrue(task192Exact(app, "task-title-" + nfc).exists); XCTAssertFalse(app.staticTexts["reference-bulk-count"].exists); app.terminate()
     }
 
-    private func task192Failure(_ library: String, undo: Bool) {
+    @discardableResult
+    private func task192Failure(undo: Bool) -> XCUIApplication {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments(library)
+        let app = uiApp(), library = seedLibrary(app, task192Seed())
+        failCommit(app, undo ? "archivedTasksDeleteUndoCommit" : "archivedTasksDeleteCommit", count: 3)
+        app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task192Range(app); task192Confirm(app, fixture: library, ids: task192Batch)
         if undo {
             let button = app.buttons.matching(identifier: "task-referenceBulkDelete-undo").firstMatch
@@ -31010,14 +31024,14 @@ extension FoundationUITests {
         boardEnabled(app.buttons["reference-retry"], timeout: 30); XCTAssertTrue(app.staticTexts["reference-error"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = undo ? "Task192 owned Undo failure" : "Task192 owned Delete failure"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
+        return app
     }
 
-    func testTask192ReferenceBulkTrashTwoFailedSaveRetries() { task192Failure("4541953b-4813-4811-965d-bcdc5e6ea216", undo: false) }
-    func testTask192ReferenceBulkUndoTwoFailedSaveRetries() { task192Failure("d52a39ab-e504-4a44-8157-a86bcaf6e8d9", undo: true) }
+    func testTask192ReferenceBulkTrashTwoFailedSaveRetries() { task192Failure(undo: false) }
+    func testTask192ReferenceBulkUndoTwoFailedSaveRetries() { task192Failure(undo: true) }
 
-    private func task192Cold(_ library: String, undo: Bool) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments(library)
+    private func task192Cold(undo: Bool) {
+        let app = task192Failure(undo: undo); clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -31029,8 +31043,8 @@ extension FoundationUITests {
         }
     }
 
-    func testTask192ReferenceBulkTrashOriginalJournalColdRecovery() { task192Cold("0db5794f-3e72-43b9-897e-1ebccf72ae85", undo: false) }
-    func testTask192ReferenceBulkUndoOriginalJournalColdRecovery() { task192Cold("4cab3239-a1bc-4063-912b-8033e671161c", undo: true) }
+    func testTask192ReferenceBulkTrashOriginalJournalColdRecovery() { task192Cold(undo: false) }
+    func testTask192ReferenceBulkUndoOriginalJournalColdRecovery() { task192Cold(undo: true) }
 }
 
 
