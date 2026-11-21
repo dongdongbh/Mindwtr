@@ -4055,6 +4055,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["gtd-error"].exists)
     }
 
+    private func task141FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument(settings: ["gtd": ["autoArchiveDays": 30]])) {
+            task141Open(app); task141Option(app, 7).tap()
+        }
+    }
+
     private func task141Flow(legacy: Bool = false) {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library",
@@ -4076,8 +4082,7 @@ final class FoundationUITests: XCTestCase {
     func testAutoArchiveLargest() { task141Flow() }
 
     func testAutoArchiveFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
-        app.launch(); task141Open(app); task141Option(app, 7).tap()
+        let app = uiApp(); task141FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-archive-back"].isEnabled)
@@ -4087,7 +4092,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAutoArchiveColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ea2ffe16-7256-4c05-832f-517863fb7db0"]
+        let app = uiApp(); task141FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-archive-back"], timeout: 30)
         XCTAssertTrue(task141Option(app, 7).isSelected)
         app.terminate(); app.launch(); task141Open(app); XCTAssertTrue(task141Option(app, 7).isSelected)
