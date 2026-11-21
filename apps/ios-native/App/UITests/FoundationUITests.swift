@@ -4124,14 +4124,24 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task140Flow() {
+    private func task140Seed() -> String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
         let today = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+        return seedDocument(
             tasks: [seedTask("task140-due", "Task140 due today", status: "next", ["dueDate": today]),
                     seedTask("task140-start", "Task140 starts today", status: "next", ["startTime": today])],
-            settings: ["gtd": ["focusIncludeStartDates": true]]))]
+            settings: ["gtd": ["focusIncludeStartDates": true]])
+    }
+
+    private func task140FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, task140Seed()) {
+            task103Open(app); task140Toggle(app).tap()
+        }
+    }
+
+    private func task140Flow() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task140Seed())]
         app.launch(); task140Focus(app, includesStarts: true); task103Open(app)
         let toggle = task140Toggle(app); XCTAssertEqual(toggle.value as? String, "1"); toggle.tap()
         expectation(for: NSPredicate(format: "value == '0' AND enabled == true"), evaluatedWith: toggle)
@@ -4148,8 +4158,7 @@ final class FoundationUITests: XCTestCase {
     func testFocusStartDatesLargest() { task140Flow() }
 
     func testFocusStartDatesFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
-        app.launch(); task103Open(app); task140Toggle(app).tap()
+        let app = uiApp(); task140FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-back"].isEnabled)
@@ -4159,7 +4168,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testFocusStartDatesColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "06a8bdd4-39cf-46ce-8ae5-f48168faacbb"]
+        let app = uiApp(); task140FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-back"], timeout: 30)
         XCTAssertEqual(task140Toggle(app).value as? String, "0")
         task140Focus(app, includesStarts: false)
