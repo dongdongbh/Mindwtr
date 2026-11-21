@@ -15204,7 +15204,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditOptionsFailureCancelRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "52b77cb2-a34c-4ac2-b0b9-0c76159ce2a4",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task90Seed("task90-optionsfailure", "Task90 Area optionsfailure")),
                                "--native-manage-area-edit-options-failure"]
         app.launch(); task89OpenManageAreas(app)
         _ = task90OpenEdit(app, index: 0, name: "Task90 Area optionsfailure")
@@ -15248,16 +15248,25 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testManageAreaEditFailedSaveKeepsExactRequest() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "92a14b7c-2b8e-4c94-9799-dcf4874b7f4b"]
+    private func task90Seed(_ id: String, _ name: String) -> String {
+        seedDocument(areas: [seedArea(id, name).merging(["color": "#10b981"]) { $1 }])
+    }
+
+    private func task90FailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task90Seed("task90-savefailure", "Task90 Area savefailure"))]
+        failCommit(app, "manageAreaEditCommit", count: 3)
         app.launch(); task89OpenManageAreas(app)
         let input = task90OpenEdit(app, index: 0, name: "Task90 Area savefailure")
         task90ReplaceName(app, input, with: "Task90 Edited savefailure")
         task90SelectBlue(app); task90Save(app)
+        XCTAssertTrue(app.staticTexts["manage-area-edit-error"].waitForExistence(timeout: 20))
+    }
+
+    func testManageAreaEditFailedSaveKeepsExactRequest() {
+        continueAfterFailure = false
+        let app = uiApp()
+        task90FailedSave(app)
         let failure = app.staticTexts["manage-area-edit-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-area-edit-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["manage-back"].isEnabled)
@@ -15272,7 +15281,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "92a14b7c-2b8e-4c94-9799-dcf4874b7f4b"]
+        task90FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
         task89OpenManageAreas(app)
@@ -15286,7 +15296,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaEditDefiniteRefusalFreshSave() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "762bf650-713b-4435-864e-443e0741d943",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task90Seed("task90-refusal", "Task90 Area refusal")),
                                "--native-manage-area-edit-refusal"]
         app.launch(); task89OpenManageAreas(app)
         let input = task90OpenEdit(app, index: 0, name: "Task90 Area refusal")
