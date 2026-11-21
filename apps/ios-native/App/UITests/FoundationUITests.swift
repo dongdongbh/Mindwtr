@@ -31331,7 +31331,8 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagTwoFailedSaveRetries() {
         continueAfterFailure = false
-        let library = "5de03d54-c9e6-4916-a0ec-b42851df74a8", app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task196Seed())
+        failCommit(app, "referenceTasksRemoveTagCommit", count: 3)
         app.launchArguments = task192Arguments(library)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox")
         task196SelectedRows(app, phase: "before Save")
