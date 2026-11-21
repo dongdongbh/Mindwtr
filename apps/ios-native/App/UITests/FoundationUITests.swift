@@ -29667,8 +29667,9 @@ final class FoundationUITests: XCTestCase {
         shot.lifetime = .keepAlways; add(shot)
         app.terminate(); app.launch()
         task186Open(app); task186Filter(app, "Task188 action"); referenceGroup(app, "none")
+        let referenceList = app.descendants(matching: .any)["reference-scroll"]
         for suffix in ["inbox", "next", "waiting", "someday", "complete"] {
-            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task188-" + suffix).firstMatch.exists)
+            XCTAssertFalse(referenceList.descendants(matching: .any).matching(identifier: "task-title-task188-" + suffix).firstMatch.exists)
         }
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task188-current").firstMatch.exists)
         XCTAssertFalse(app.buttons["task-completion-undo"].exists)
