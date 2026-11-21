@@ -18797,7 +18797,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardPickerReadFailureRetainsPendingSelection() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e03b0d55-4423-4023-ab9e-a044d79934ee", "--native-board-picker-read-failure"]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task78BoardSeed()), "--native-board-picker-read-failure"]; app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
         boardTap(app, "board-filter-open"); boardTap(app, "board-picker-tokens")
         let input = app.textFields["board-picker-search"]; boardEnabled(input); input.tap(); input.typeText("task78-102\n")
