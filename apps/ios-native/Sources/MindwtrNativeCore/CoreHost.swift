@@ -4774,6 +4774,9 @@ private final class Engine: @unchecked Sendable {
     private var boardReactivateLogged = false
     private var boardOrderLastDiagnosticID: String?
     private static let boardOrderJournalLimit = NativeBoardOrderJournalBudget.maximumBytes
+    #if DEBUG
+    private var invocationSerial = 0
+    #endif
     #if DEBUG && os(iOS) && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     private var boardMoveFixtureArmed = false
     private var boardMoveFixtureOriginal: String?
@@ -30876,10 +30879,14 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
             throw HostFailure("Isolated commit failure fixture is unavailable")
         }
-        var remaining = count
+        var remaining = count, failingInvocation: Int?
         faults.beforeSQL = { [weak self] sql in
-            guard sql == "COMMIT", remaining > 0, let method = self?.pending?.method, methods.contains(method) else { return }
-            remaining -= 1
+            guard sql == "COMMIT", let self, let method = self.pending?.method, methods.contains(method) else { return }
+            if failingInvocation != self.invocationSerial {
+                guard remaining > 0 else { return }
+                remaining -= 1
+                failingInvocation = self.invocationSerial
+            }
             throw HostFailure("Isolated " + method + " COMMIT interrupted")
         }
     }
@@ -33287,6 +33294,9 @@ private final class Engine: @unchecked Sendable {
         try requireEncryptionUnlockTurn()
         guard let context, let host = context.objectForKeyedSubscript("MindwtrHost") else { throw HostFailure("Core runtime unavailable") }
         invoking = true
+        #if DEBUG
+        invocationSerial &+= 1
+        #endif
         defer { invoking = false; scheduleAttachmentIdle(immediate: true) }
         let selectedTurn = taskDownloadTurn
         let selectedDownload = projectDownloadTurn
