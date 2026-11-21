@@ -43596,8 +43596,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func openCapture(admission: (@MainActor () -> Bool)? = nil) async {
-        if heldWhileBusy({ [weak self] in await self?.openCapture(admission: admission) }) { return }
+    func openProjectCapture() async {
+        guard selectedSurface == .project, !projectHeader.text("id").isEmpty, !projectDetail.flag("readOnly") else { return }
+        await openCapture(projectNextAction: true)
+    }
+
+    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectNextAction: Bool = false) async {
+        if heldWhileBusy({ [weak self] in await self?.openCapture(admission: admission, projectNextAction: projectNextAction) }) { return }
         guard admission?() != false, shareCaptureOwner == nil else { return }
         observeDiagnosticsConcealment()
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
@@ -43627,13 +43632,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             Task { await refreshCaptureCopilotOptions() }
             return
         }
-        guard await openCaptureView(admission: admission) else { return }
+        guard await openCaptureView(admission: admission, projectNextAction: projectNextAction) else { return }
         await refreshCaptureCopilotOptions()
     }
 
-    private func openCaptureView(admission: (@MainActor () -> Bool)?) async -> Bool {
-        let initialProps: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
+    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool) async -> Bool {
+        var initialProps: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
             ? ["projectId": projectHeader.text("id")] : [:]
+        if projectNextAction && !initialProps.isEmpty { initialProps["status"] = "next" }
         dropCapturePreread()
         busy = true
         defer { finishOperation() }

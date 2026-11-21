@@ -2300,6 +2300,17 @@ private struct ProjectDetailViewBar: View {
                 .accessibilityIdentifier("project-filter-button")
             }
             Spacer(minLength: 0)
+            if !model.projectDetail.flag("readOnly") {
+                Button { onResign(); Task { await model.openProjectCapture() } } label: {
+                    AppIcon(name: "plus", size: 24).foregroundStyle(palette.onTint)
+                        .frame(width: 56, height: 44).contentShape(Rectangle())
+                        .background(palette.tint, in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+                .modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded || model.projectSelectionMode })
+                .accessibilityLabel(model.label("nav.addTask"))
+                .accessibilityIdentifier("project-add-task-button")
+            }
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8).background(palette.card)
