@@ -29620,10 +29620,12 @@ final class FoundationUITests: XCTestCase {
     func testTask188ReferenceStatusNormal() { task188StatusFlow() }
     func testTask188ReferenceStatusLargest() { task188StatusFlow() }
 
-    private func task188CompletionUndo(_ library: String) {
+    private func task188CompletionUndo() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        let fields: [String: [String: Any]] = ["focused": ["isFocusedToday": true],
+                                               "recurring": ["recurrence": ["rule": "daily", "strategy": "strict"]]]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(188, actions: ["complete", "focused", "recurring"], fields: fields))]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action")
         referenceGroup(app, "none")
         for suffix in ["complete", "focused", "recurring"] {
@@ -29654,10 +29656,10 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask188ReferenceCompletionUndoNormal() {
-        task188CompletionUndo("f06bc6ef-97a8-4c15-9398-02c30f13da54")
+        task188CompletionUndo()
     }
     func testTask188ReferenceCompletionUndoLargest() {
-        task188CompletionUndo("337746d5-eafe-4c47-95b2-5be6ca851ea4")
+        task188CompletionUndo()
     }
 
     func testTask188ReferenceStatusArabicLayout() {
@@ -29722,10 +29724,13 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task188RetryFailure(_ library: String, status: String, undo: Bool = false) {
+    private func task188FailureApp(status: String, undo: Bool) -> XCUIApplication {
+        task172FailureApp(task186ReferenceSeed(188, actions: ["failed"]),
+                          status == "done" ? (undo ? "taskCompletionUndoCommit" : "taskCompletionCommit") : "doneTaskStatusCommit", failures: 3)
+    }
+
+    private func task188RetryFailure(_ app: XCUIApplication, status: String, undo: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action failed")
         referenceGroup(app, "none")
         task188StatusAction(app, "task188-failed")
@@ -29747,19 +29752,18 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask188ReferenceStatusFailedSave() {
-        task188RetryFailure("2aa8b686-08e9-4391-b926-8f8918dc76e8", status: "waiting")
+        task188RetryFailure(task188FailureApp(status: "waiting", undo: false), status: "waiting")
     }
     func testTask188ReferenceCompletionFailedSave() {
-        task188RetryFailure("d4f5cde5-0ccc-4b94-8fc2-19c6b8991050", status: "done")
+        task188RetryFailure(task188FailureApp(status: "done", undo: false), status: "done")
     }
     func testTask188ReferenceCompletionUndoFailedSave() {
-        task188RetryFailure("fd2109e2-e5b1-40f7-a18b-0b5aff64d1e6", status: "done", undo: true)
+        task188RetryFailure(task188FailureApp(status: "done", undo: true), status: "done", undo: true)
     }
 
-    private func task188ColdStatus(_ library: String, restored: Bool) {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+    private func task188ColdStatus(status: String, undo: Bool = false, restored: Bool) {
+        let app = task188FailureApp(status: status, undo: undo)
+        task188RetryFailure(app, status: status, undo: undo); clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -29774,13 +29778,13 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask188ReferenceStatusColdRecovery() {
-        task188ColdStatus("59d7f74a-f02e-4577-ba32-1bf201293bf8", restored: false)
+        task188ColdStatus(status: "waiting", restored: false)
     }
     func testTask188ReferenceCompletionColdRecovery() {
-        task188ColdStatus("2c124796-1b75-4964-b285-f7a006170ca5", restored: false)
+        task188ColdStatus(status: "done", restored: false)
     }
     func testTask188ReferenceCompletionUndoColdRecovery() {
-        task188ColdStatus("02e4c8d9-d278-40cc-a500-660965d4ffd4", restored: true)
+        task188ColdStatus(status: "done", undo: true, restored: true)
     }
 
     func testTask188ReferenceStatusExactUnicodeIdentity() {
