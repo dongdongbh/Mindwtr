@@ -28994,11 +28994,8 @@ extension FoundationUITests {
     }
 
     private func task189ChangeMinute(_ app: XCUIApplication, _ suffix: String) {
-        let picker = app.datePickers["reference-backdate-picker"]
-        revealPagedElement(app, picker, in: app.scrollViews["reference-backdate-scroll"])
-
-
         let minute = app.pickerWheels.element(boundBy: 2)
+        revealPagedElement(app, minute, in: app.scrollViews["reference-backdate-scroll"])
         guard let original = minute.value as? String,
               let match = original.range(of: "[0-9]+", options: .regularExpression),
               let value = Int(original[match]) else { XCTFail("Missing observed minute wheel"); return }
