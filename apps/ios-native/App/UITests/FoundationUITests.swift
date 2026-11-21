@@ -14995,7 +14995,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManageTaxonomyRefusal() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "3c4ddb5e-aa05-42a9-b176-21854fbbc7f8", "--native-manage-taxonomy-refusal"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task96Seed()), "--native-manage-taxonomy-refusal"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
         task96Name(app, "#B96"); task96Save(app)
@@ -15023,13 +15023,18 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testManageTaxonomyFailed() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "41ec0644-dca9-418c-8757-aa7f9a69d13c"]
+    private func task96FailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task96Seed())]
+        failCommit(app, "manageTaxonomyCommit", count: 3)
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
         task96Name(app, "#B96"); task96Save(app)
         XCTAssertTrue(app.staticTexts["manage-taxonomy-error"].waitForExistence(timeout: 20))
+    }
+
+    func testManageTaxonomyFailed() {
+        let app = uiApp()
+        task96FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-taxonomy-cancel"].isEnabled)
             XCTAssertFalse(app.textFields["manage-taxonomy-name"].isEnabled)
@@ -15041,7 +15046,8 @@ final class FoundationUITests: XCTestCase {
 
     func testManageTaxonomyColdRecovery() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "41ec0644-dca9-418c-8757-aa7f9a69d13c"]
+        task96FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task83OpenManage(app, ensureOpen: false)
         task96Open(app, kind: "tag")
         XCTAssertEqual(app.textFields["manage-taxonomy-name"].value as? String, "#B96")
