@@ -28434,6 +28434,17 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoColdRecovery() { task182Cold("c893efa9-6bd6-4a59-b0c9-b0bddf42c561", undo: true) }
 
 
+    private func task183FailureApp(_ number: Int, tags: [String] = [], failures: Int) -> XCUIApplication {
+        let completed = seedRecent(3_600), id = "task\(number)", title = "Task\(number)"
+        let batch: [[String: Any]] = ["01", "02", "03", "05"].map { (suffix: String) -> [String: Any] in
+            self.seedTask(id + "-batch-" + suffix, title + " batch " + suffix, status: "done", ["completedAt": completed, "tags": tags])
+        }
+        let readonly = seedTask(id + "-readonly", title + " batch 04", status: "done", ["completedAt": completed, "projectId": id + "-archived"])
+        let seed = seedDocument(tasks: batch + [readonly],
+                                projects: [seedProject(id + "-archived", title + " archived", status: "archived", ["archivedAt": completed])])
+        return task172FailureApp(seed, "archivedTasksRestoreCommit", failures: failures)
+    }
+
     private func task183SelectRange(_ app: XCUIApplication) {
         historyViewChoice(app, "done", "group", "none")
         historyViewChoice(app, "done", "sort", "title")
@@ -28486,7 +28497,7 @@ final class FoundationUITests: XCTestCase {
     func testTask183DoneBulkMoveLargest() { task183Flow("96aebe7a-f183-4c9a-8412-62829f00e922", status: "archived") }
     func testTask183DoneBulkMoveFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "35cb4714-f136-4066-b508-8bbfc3ee04be"]
+        let app = task183FailureApp(183, failures: 3)
         app.launch(); task176OpenDone(app); task183SelectRange(app); task183Move(app, status: "next")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -28497,7 +28508,10 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask183DoneBulkMoveColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b689c603-3ce2-4fd1-9cd4-1c0019797c7a"]
+        let app = task183FailureApp(183, failures: 1)
+        app.launch(); task176OpenDone(app); task183SelectRange(app); task183Move(app, status: "next")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
