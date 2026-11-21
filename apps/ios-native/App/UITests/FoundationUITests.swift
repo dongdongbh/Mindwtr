@@ -28952,9 +28952,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         XCTAssertFalse(app.buttons["task-doneBulkTag-undo"].exists)
     }
-    private func task185Flow(_ library: String, cancelOnly: Bool = false, paging: Bool = false) {
+    private func task185Seed() -> String {
+        let pages: [String] = (0...129).map { (page: Int) -> String in String(format: "#page%03d", page) }
+        return task183Seed(185, tagsBySuffix: ["01": ["#blue sky,review", "#keep185"] + pages, "02": ["#page129"],
+                                               "03": ["#blue sky,review"], "05": ["#retain185"]])
+    }
+
+    private func task185Flow(cancelOnly: Bool = false, paging: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task185Seed())]
         app.launch(); task176OpenDone(app); task185SelectRange(app); task185Cancel(app)
         if cancelOnly { boardTap(app, "done-bulk-exit") }
         else {
@@ -28966,9 +28972,9 @@ final class FoundationUITests: XCTestCase {
         task185Check(app); app.terminate()
         app.launch(); task176OpenDone(app); task185Check(app); app.terminate()
     }
-    func testTask185DoneBulkRemoveTag() { task185Flow("cc97210b-57a4-4eb0-9a12-8a46e7034b56", paging: true) }
-    func testTask185DoneBulkRemoveTagCancel() { task185Flow("53e1c4bd-e348-4698-bbf2-67465e8473ec", cancelOnly: true) }
-    func testTask185DoneBulkRemoveTagLargest() { task185Flow("acda33c3-c853-4d60-8249-0606188f4b66") }
+    func testTask185DoneBulkRemoveTag() { task185Flow(paging: true) }
+    func testTask185DoneBulkRemoveTagCancel() { task185Flow(cancelOnly: true) }
+    func testTask185DoneBulkRemoveTagLargest() { task185Flow() }
     private func task185RemoveFailureApp(failures: Int) -> XCUIApplication {
         task183FailureApp(185, tags: ["#blue sky,review", "#page129"], failures: failures)
     }
