@@ -27798,10 +27798,20 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task177FailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(tasks: [task172Completed("task177-inbox", "Task177 Inbox", status: "done"),
+                                               task172Completed("task177-noop", "Task177 Noop", status: "done")]),
+                          "doneTaskStatusCommit", failures: failures)
+    }
+
+    private func task177StatusUntilFailure(_ app: XCUIApplication) {
+        task176OpenDone(app); task177OpenStatus(app, "inbox"); app.buttons["done-status-inbox"].firstMatch.tap()
+    }
+
     func testTask177DoneStatusFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
-        app.launch(); task176OpenDone(app); task177OpenStatus(app, "inbox"); app.buttons["done-status-inbox"].firstMatch.tap()
+        let app = task177FailureApp(failures: 3)
+        app.launch(); task177StatusUntilFailure(app)
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertFalse(app.buttons["history-tab-archived"].isEnabled)
@@ -27812,7 +27822,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask177DoneStatusColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "968a7d4f-edc1-456a-ac3c-e4da8637a9d2"]
+        let app = task177FailureApp(failures: 1)
+        app.launch(); task177StatusUntilFailure(app)
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task177-inbox").firstMatch.exists)
