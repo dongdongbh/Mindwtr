@@ -28028,9 +28028,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task179FailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(tasks: [task172Completed("task179-same", "Task179 Same")]),
+                          "archiveTaskCompletedAtCommit", failures: failures)
+    }
+
     func testTask179ArchiveCompletedAtFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "0185b43d-069a-44c5-a986-ef03e93bf34c"]
+        let app = task179FailureApp(failures: 3)
         app.launch(); task172OpenArchive(app); task179OpenDate(app, "same"); task179DateButton(app, "save")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -28042,7 +28047,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask179ArchiveCompletedAtColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "85f4681c-9e89-4985-aa67-3d7e84ccfd4f"]
+        let app = task179FailureApp(failures: 1)
+        app.launch(); task172OpenArchive(app); task179OpenDate(app, "same"); task179DateButton(app, "save")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
