@@ -4673,11 +4673,16 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(unscheduleItem(app).exists); app.terminate()
     }
 
-    func testCalendarUnscheduleFailureRetainsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
+    private func calendarUnscheduleFailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(129, today: true))]
+        failCommit(app, "calendarUnscheduleCommit", count: 3)
         app.launch(); openUnscheduleCalendar(app)
         let item = unscheduleItem(app); boardEnabled(item); item.tap(); boardTap(app, "calendar-action-unschedule")
         XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 20))
+    }
+
+    func testCalendarUnscheduleFailureRetainsExactRequest() {
+        let app = uiApp(); calendarUnscheduleFailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["calendar-action-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["calendar-action-unschedule"].isEnabled)
@@ -4687,7 +4692,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testCalendarUnscheduleColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "a3398e14-e0c2-4447-b319-3cf1331f1789"]
+        let app = uiApp(); calendarUnscheduleFailedSave(app)
+        app.terminate(); clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); openUnscheduleCalendar(app); XCTAssertFalse(unscheduleItem(app).exists)
             boardTap(app, "search-open")
