@@ -23544,6 +23544,24 @@ final class FoundationUITests: XCTestCase {
         task91Section(app, "people", open: true)
     }
 
+    func testManagePersonKeyboardDoneKeepsTheSheetAtLargestText() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument())
+        defer { app.terminate() }
+        app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
+        let scroll = app.scrollViews.containing(.textField, identifier: "manage-person-create-name").firstMatch
+        let note = app.textViews["manage-person-create-note"]
+        revealPagedElement(app, note, in: scroll)
+        note.tap(); note.typeText("Keyboard Done note")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let before = XCTAttachment(screenshot: app.screenshot()); before.name = "Person keyboard before Done"; before.lifetime = .keepAlways; add(before)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: keyboard.frame.maxX - 40, dy: keyboard.frame.minY - 22)).tap()
+        let after = XCTAttachment(screenshot: app.screenshot()); after.name = "Person keyboard after Done"; after.lifetime = .keepAlways; add(after)
+        XCTAssertTrue(app.textFields["manage-person-create-name"].waitForExistence(timeout: 5), "Keyboard Done keeps the Person sheet open")
+        XCTAssertEqual(note.value as? String, "Keyboard Done note")
+    }
+
     private func task92OpenPersonEditor(_ app: XCUIApplication) {
         let open = app.buttons["manage-person-create-open"]
         revealPagedElement(app, open, in: app.scrollViews["manage-someday-scroll"],
