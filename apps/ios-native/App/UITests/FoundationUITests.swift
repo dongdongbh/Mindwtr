@@ -28679,8 +28679,9 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task188Seed() -> String {
-        task186ReferenceSeed(188, actions: ["current", "waiting", "focused"], fields: ["focused": ["isFocusedToday": true]])
+    private func task188Seed(language: String? = nil) -> String {
+        task186ReferenceSeed(188, actions: ["current", "waiting", "focused"], fields: ["focused": ["isFocusedToday": true]],
+                             settings: language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:])
     }
 
     private func task188CancelStatus(_ app: XCUIApplication) {
@@ -28799,7 +28800,7 @@ final class FoundationUITests: XCTestCase {
     func testTask188ReferenceStatusArabicLayout() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task188Seed()),
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task188Seed(language: "ar")),
                                "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task188 action", rtl: true); referenceGroup(app, "none")
         task188StatusAction(app, "task188-waiting", rtl: true)
@@ -28941,7 +28942,7 @@ final class FoundationUITests: XCTestCase {
 
 
 extension FoundationUITests {
-    private func task189Seed(timeSpent: Bool) -> String {
+    private func task189Seed(timeSpent: Bool, language: String? = nil) -> String {
         let tags: [String] = ["#Task189 A", "#Task189 B"]
         let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
         let fields: [String: [String: Any]] = [
@@ -28954,6 +28955,7 @@ extension FoundationUITests {
         let features: [String: Any] = ["pomodoro": true]
         var settings: [String: Any] = [:]
         if timeSpent { settings = ["features": features, "gtd": gtd] }
+        if let language { settings["language"] = language }
         return task186ReferenceSeed(189, actions: ["plain", "strict", "focused", "cancel"], fields: fields,
                                     projects: [seedProject("task189-active", "Task189 Active Project")], settings: settings)
     }
@@ -29087,7 +29089,7 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateArabicLayout() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189Seed(timeSpent: true)), "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189Seed(timeSpent: true, language: "ar")), "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action", rtl: true); referenceGroup(app, "none")
         task189Open(app, "focused", showMinutes: true, rtl: true)
         XCTAssertNotEqual(app.datePickers["reference-backdate-picker"].label, "Completion time")
