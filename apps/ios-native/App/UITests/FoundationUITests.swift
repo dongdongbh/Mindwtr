@@ -29739,9 +29739,20 @@ extension FoundationUITests {
         if save { XCTAssertFalse(row.exists, "All grouped occurrences must leave Reference") } else { XCTAssertTrue(row.exists) }
     }
 
-    private func task189VisibleFlow(_ library: String) {
+    private func task189VisibleSeed() -> String {
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        let fields: [String: [String: Any]] = ["clear": ["timeSpentMinutes": 17], "minutes": ["timeSpentMinutes": 17],
+                                               "recurring": ["timeSpentMinutes": 17, "recurrence": recurrence]]
+        let pomodoro: [String: Any] = ["linkTask": true]
+        let gtd: [String: Any] = ["pomodoro": pomodoro]
+        let features: [String: Any] = ["pomodoro": true]
+        let settings: [String: Any] = ["features": features, "gtd": gtd]
+        return task186ReferenceSeed(189, actions: ["clear", "minutes", "recurring"], fields: fields, settings: settings)
+    }
+
+    private func task189VisibleFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task189VisibleSeed())]
         app.launch(); task186Open(app); task186Filter(app, "Task189 action"); referenceGroup(app, "none")
         for (suffix, minutes) in [("clear", ""), ("minutes", "100001"), ("recurring", "45 minutes")] {
             task189Open(app, suffix, showMinutes: true); task189ChangeMinute(app, suffix)
@@ -29769,8 +29780,8 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["task-completion-undo"].exists); app.terminate()
     }
 
-    func testTask189ReferenceBackdateVisible() { task189VisibleFlow("0c74b7d0-f864-47f4-a540-1c3f1fcabadc") }
-    func testTask189ReferenceBackdateLargest() { task189VisibleFlow("dbacd37a-6628-405a-8f74-159af6c8cbe5") }
+    func testTask189ReferenceBackdateVisible() { task189VisibleFlow() }
+    func testTask189ReferenceBackdateLargest() { task189VisibleFlow() }
 
     func testTask189ReferenceBackdateArabicLayout() {
         continueAfterFailure = false
