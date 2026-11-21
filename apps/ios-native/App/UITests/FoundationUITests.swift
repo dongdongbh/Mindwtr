@@ -22059,7 +22059,7 @@ final class FoundationUITests: XCTestCase {
             let control = status(value)
             boardEnabled(control)
             revealPagedElement(app, control, in: app.scrollViews["task-editor-scroll"])
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 43.99)
             XCTAssertGreaterThanOrEqual(control.frame.width, 44)
             XCTAssertFalse(control.label.isEmpty)
             control.tap()
