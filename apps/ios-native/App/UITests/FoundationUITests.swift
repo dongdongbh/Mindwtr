@@ -29359,9 +29359,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists); XCTAssertFalse(app.buttons["task-delete-undo"].exists)
         app.terminate()
     }
-    private func task186Fail(_ library: String, undo: Bool) {
+    private func task186Fail(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task186Open(app); task186Filter(app, "Task186 action"); referenceGroup(app, "none")
         task186DeleteAction(app, "task186-plain").tap()
         if undo { let button = app.buttons["task-delete-undo"]; boardEnabled(button, timeout: 5); button.tap() }
@@ -29374,11 +29373,13 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
-    func testTask186ReferenceDeleteFailedSave() { task186Fail("9036b72b-5671-4b38-af78-2482d29424d4", undo: false) }
-    func testTask186ReferenceUndoFailedSave() { task186Fail("940aec31-1c5f-471c-8166-820b791b3ca3", undo: true) }
-    private func task186Recovered(_ library: String, undo: Bool) {
+    func testTask186ReferenceDeleteFailedSave() { task186Fail(task172FailureApp(task186ActionSeed(186), "taskDeleteCommit", failures: 3), undo: false) }
+    func testTask186ReferenceUndoFailedSave() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "940aec31-1c5f-471c-8166-820b791b3ca3"]
+        task186Fail(app, undo: true)
+    }
+    private func task186Recovered(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -29388,8 +29389,15 @@ final class FoundationUITests: XCTestCase {
             task186Open(app); task186Check(app, plain: undo, parented: true); app.terminate()
         }
     }
-    func testTask186ReferenceDeleteColdRecovery() { task186Recovered("6e1e1190-f4e6-42e6-8162-a78f497dbdf0", undo: false) }
-    func testTask186ReferenceUndoColdRecovery() { task186Recovered("d2a6db42-5652-474d-8950-d1f2300d368c", undo: true) }
+    func testTask186ReferenceDeleteColdRecovery() {
+        let app = task172FailureApp(task186ActionSeed(186), "taskDeleteCommit", failures: 3)
+        task186Fail(app, undo: false); clearFailCommit(app)
+        task186Recovered(app, undo: false)
+    }
+    func testTask186ReferenceUndoColdRecovery() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d2a6db42-5652-474d-8950-d1f2300d368c"]
+        task186Recovered(app, undo: true)
+    }
 
     func testTask186ReferenceExactUnicodeIdentity() {
         continueAfterFailure = false
