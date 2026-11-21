@@ -28743,11 +28743,19 @@ final class FoundationUITests: XCTestCase {
     func testTask185DoneBulkRemoveTag() { task185Flow("cc97210b-57a4-4eb0-9a12-8a46e7034b56", paging: true) }
     func testTask185DoneBulkRemoveTagCancel() { task185Flow("53e1c4bd-e348-4698-bbf2-67465e8473ec", cancelOnly: true) }
     func testTask185DoneBulkRemoveTagLargest() { task185Flow("acda33c3-c853-4d60-8249-0606188f4b66") }
+    private func task185RemoveFailureApp(failures: Int) -> XCUIApplication {
+        task183FailureApp(185, tags: ["#blue sky,review", "#page129"], failures: failures)
+    }
+
+    private func task185RemoveUntilFailure(_ app: XCUIApplication) {
+        task176OpenDone(app); task185SelectRange(app)
+        task185Choose(app, paging: false); task185Save(app)
+    }
+
     func testTask185DoneBulkRemoveTagFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e16f511b-79ce-4d50-b530-06b75e935d4c"]
-        app.launch(); task176OpenDone(app); task185SelectRange(app)
-        task185Choose(app, paging: false); task185Save(app)
+        let app = task185RemoveFailureApp(failures: 3)
+        app.launch(); task185RemoveUntilFailure(app)
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertFalse(app.buttons["history-tab-archived"].isEnabled)
@@ -28758,7 +28766,10 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask185DoneBulkRemoveTagColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f04ee35d-ff0a-4cd3-8b72-45735edde3b0"]
+        let app = task185RemoveFailureApp(failures: 1)
+        app.launch(); task185RemoveUntilFailure(app)
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if app.buttons["persistence-retry"].waitForExistence(timeout: 5) { boardTap(app, "persistence-retry") }
