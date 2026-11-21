@@ -25970,9 +25970,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task151UndoFlow(_ library: String) {
+    private func task151UndoFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task151Seed())]
         app.launch(); task151OpenProject(app); task151TapDelete(app)
         boardEnabled(app.buttons["project-delete-undo"], timeout: 20)
         app.buttons["project-delete-undo"].tap()
@@ -25988,8 +25988,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask151ProjectDeleteUndoNormal() { task151UndoFlow("cde35b08-919c-450b-8dcf-e36698bbcc87") }
-    func testTask151ProjectDeleteUndoLargest() { task151UndoFlow("e80b54e4-c13c-4881-bb6f-797c7b6ce048") }
+    func testTask151ProjectDeleteUndoNormal() { task151UndoFlow() }
+    func testTask151ProjectDeleteUndoLargest() { task151UndoFlow() }
 
     private func task151FailureApp(_ method: String, failures: Int) -> XCUIApplication {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task151Seed())]
