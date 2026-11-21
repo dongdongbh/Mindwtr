@@ -19055,8 +19055,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testDeferredProjectActivationSaveFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
+    func testDeferredProjectActivationSaveFailure() { deferredProjectActivationFailure(cold: false) }
+
+    func testDeferredProjectActivationColdRecovery() { deferredProjectActivationFailure(cold: true) }
+
+    private func deferredProjectActivationFailure(cold: Bool) {
+        let app = uiApp()
+        failCommit(app, "projectStatusCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, deferredProjectSeed())]; app.launch()
         deferredProjectOpen(app, "waiting"); deferredProjectSwipe(deferredProjectRow(app, "waiting", "a"))
         let failure = app.staticTexts["persistence-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 15)); boardEnabled(app.buttons["persistence-retry"])
@@ -19067,10 +19073,8 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Deferred Reactivate keeps exact retry"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testDeferredProjectActivationColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c1b10fcd-6750-4a9b-9b60-41471ce9d5c4"]; app.launch()
+        guard cold else { return }
+        clearFailCommit(app); app.launch()
         deferredProjectOpen(app, "waiting"); _ = deferredProjectRow(app, "waiting", "b")
         XCTAssertFalse(app.buttons["waiting-project-task77-waiting-a"].exists)
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
