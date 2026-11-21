@@ -25406,7 +25406,14 @@ final class FoundationUITests: XCTestCase {
         task144Group(app, type, expanded: true)
         revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"])
         boardEnabled(control)
-        if control.value as? String != (on ? "1" : "0") { control.tap() }
+        if control.value as? String != (on ? "1" : "0") {
+            control.tap()
+            if !on {
+                expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "Expand"), evaluatedWith: app.buttons["gtd-editor-group-" + type])
+                waitForExpectations(timeout: 30)
+                task144Group(app, type, expanded: true)
+            }
+        }
         expectation(for: NSPredicate(format: "value == %@ AND enabled == true", on ? "1" : "0"), evaluatedWith: control)
         waitForExpectations(timeout: 30)
     }
