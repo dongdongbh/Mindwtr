@@ -7856,6 +7856,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     preferenceDefaults = isolatedDefaults
                     #if targetEnvironment(simulator)
+                    if Bundle.main.bundleIdentifier == "tech.dongdongbh.mindwtr.native.dev",
+                       let seededDefaults = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SEED_DEFAULTS"],
+                       !FileManager.default.fileExists(atPath: directory.appendingPathComponent("ui-test-seed.done").path) {
+                        guard let values = try? JSONSerialization.jsonObject(with: Data(seededDefaults.utf8)) as? [String: String],
+                              Set(values.keys).isSubset(of: ["@mindwtr_theme", "mindwtr-language"]) else {
+                            fatalError("UI test defaults were not seeded: \(seededDefaults)")
+                        }
+                        for (key, value) in values { isolatedDefaults.set(value, forKey: devicePreferencePrefix + key) }
+                    }
                     notificationContextTestReadFailures = arguments.contains("--native-response-context-read-failure") ? 2 : 0
                     entityLinkTestReadFailures = arguments.contains("--native-entity-read-failure") ? 2 : 0
                     entityLinkTestReadEnabled = ["read-latest", "read-background"].contains(

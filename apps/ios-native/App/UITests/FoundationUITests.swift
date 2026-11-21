@@ -14783,7 +14783,10 @@ final class FoundationUITests: XCTestCase {
 
     func testGeneralThemeNormal() { let app = uiApp(); task100Normal(app, seedLibrary(app, task100Seed())) }
     func testGeneralThemeLargest() { let app = uiApp(); task100Normal(app, seedLibrary(app, task100Seed()), allChoices: false) }
-    func testGeneralThemeDeviceFallback() { task100Normal(uiApp(), "d1ec74df-400d-4076-917d-3df542bee6c6", allChoices: false, initial: "nord") }
+    func testGeneralThemeDeviceFallback() {
+        let app = uiApp(); seedDefaults(app, ["@mindwtr_theme": "nord"])
+        task100Normal(app, seedLibrary(app, seedDocument()), allChoices: false, initial: "nord")
+    }
     func testGeneralThemeUnknown() {
         let app = uiApp()
         task100Normal(app, seedLibrary(app, seedDocument(settings: ["theme": "legacy-theme"])), allChoices: false, initial: nil)
@@ -14887,11 +14890,20 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(selected.isSelected); XCTAssertEqual(app.buttons["general-picker-cancel"].label, "Cancel")
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
-    func testGeneralLanguageOverlongDeviceFallback() { task101Normal(uiApp(), "d8973e8f-3043-4ca5-a868-1e4fdce247f9", values: ["es", "en"]) }
+    func testGeneralLanguageOverlongDeviceFallback() {
+        let app = uiApp(); seedDefaults(app, ["mindwtr-language": String(repeating: "x", count: 501)])
+        task101Normal(app, seedLibrary(app, seedDocument()), values: ["es", "en"])
+    }
     func testGeneralLanguageNormal() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed())) }
     func testGeneralLanguageLargest() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed()), values: ["fa", "en"]) }
-    func testGeneralLanguageDeviceFallback() { task101Normal(uiApp(), "918e8af2-a500-48fe-b4bb-d5974e91764c", initial: "es", values: ["es", "en"]) }
-    func testGeneralLanguageUnknown() { task101Normal(uiApp(), "2c97942d-2131-426b-8f40-796c349e9e02", initial: "es", values: ["es", "en"]) }
+    func testGeneralLanguageDeviceFallback() {
+        let app = uiApp(); seedDefaults(app, ["mindwtr-language": "es"])
+        task101Normal(app, seedLibrary(app, seedDocument()), initial: "es", values: ["es", "en"])
+    }
+    func testGeneralLanguageUnknown() {
+        let app = uiApp(); seedDefaults(app, ["mindwtr-language": "es"])
+        task101Normal(app, seedLibrary(app, seedDocument(settings: ["language": "legacy-language"])), initial: "es", values: ["es", "en"])
+    }
     func testGeneralLanguageRTLDevice() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed()), rtl: true, values: ["fa", "ar", "en"]) }
 
     func testGeneralLanguageReadFailure() {
@@ -40845,6 +40857,11 @@ extension FoundationUITests {
     func seedFiles(_ app: XCUIApplication, _ files: [String: Data]) {
         let data = try! JSONSerialization.data(withJSONObject: files.mapValues { $0.base64EncodedString() }, options: [.sortedKeys])
         app.launchEnvironment["MINDWTR_UI_TEST_SEED_FILES"] = try! (data as NSData).compressed(using: .zlib).base64EncodedString()
+    }
+
+    func seedDefaults(_ app: XCUIApplication, _ values: [String: String]) {
+        let data = try! JSONSerialization.data(withJSONObject: values, options: [.sortedKeys])
+        app.launchEnvironment["MINDWTR_UI_TEST_SEED_DEFAULTS"] = String(decoding: data, as: UTF8.self)
     }
 
     func seedWAV(seconds: Int) -> Data {
