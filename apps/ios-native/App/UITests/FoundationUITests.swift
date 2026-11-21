@@ -9877,10 +9877,10 @@ final class FoundationUITests: XCTestCase {
     func testReviewRowActionsNormal() { task159ReviewRowActions("7a2abbb9-a9d5-42a9-bb3a-e213ddb93d37") }
     func testReviewRowActionsLargest() { task159ReviewRowActions("68838acc-c0b4-4748-90b8-892acb49a54a") }
 
-    private func task159FailedAdvance(_ app: XCUIApplication) {
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
-            seedTask("task159-date", "Task159 Date", status: "next", ["reviewAt": "2026-01-05"])]))]
-        failCommit(app, "draftCommit", count: 3)
+    func testReviewRowActionFailedSaveRetainsRetry() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
         app.launch()
         task159OpenReview(app)
         XCTAssertTrue(reviewScopeIs(app, "due"))
@@ -9889,15 +9889,9 @@ final class FoundationUITests: XCTestCase {
         let advance = app.buttons["review-task-advance-task159-date"]
         revealPagedElement(app, advance, in: pageScroll(app))
         advance.tap()
-        XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 30))
-    }
-
-    func testReviewRowActionFailedSaveRetainsRetry() {
-        continueAfterFailure = false
-        let app = uiApp()
-        task159FailedAdvance(app)
 
         let retry = app.buttons["persistence-retry"]
+        XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 30))
         boardEnabled(retry, timeout: 30)
         func assertBlocked() {
             for id in ["review-task-advance-task159-date", "review-start", "review-scope", "tab-inbox", "tab-menu"] {
@@ -9919,8 +9913,7 @@ final class FoundationUITests: XCTestCase {
     func testReviewRowActionColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        task159FailedAdvance(app)
-        app.terminate(); clearFailCommit(app)
+        app.launchArguments = ["--native-ui-test-library", "f0af43b0-2194-4b49-b1bc-72134198936c"]
         app.launch()
         task159OpenReview(app)
         XCTAssertTrue(reviewScopeIs(app, "due"))
