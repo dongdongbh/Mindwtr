@@ -6837,7 +6837,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDraftRecoveryResolverFailureUnfreezesCorrection() throws {
         let app = uiApp()
-        let library = "a2d5e959-01ca-4da3-8001-ae3277992250"
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("task116-resolver", "Task116 Resolver")]))
         app.launchArguments = ["--native-ui-test-library", library,
                                "--native-task116-resolver-failure-once"]
         app.launch()
