@@ -23619,13 +23619,17 @@ final class FoundationUITests: XCTestCase {
         let note = app.textViews["manage-person-create-note"]
         revealPagedElement(app, note, in: scroll)
         note.tap(); note.typeText("Keyboard Done note")
-        let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
         let before = XCTAttachment(screenshot: app.screenshot()); before.name = "Person keyboard before Done"; before.lifetime = .keepAlways; add(before)
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: keyboard.frame.maxX - 40, dy: keyboard.frame.minY - 22)).tap()
+        task92KeyboardDone(app)
         let after = XCTAttachment(screenshot: app.screenshot()); after.name = "Person keyboard after Done"; after.lifetime = .keepAlways; add(after)
         XCTAssertTrue(app.textFields["manage-person-create-name"].waitForExistence(timeout: 5), "Keyboard Done keeps the Person sheet open")
         XCTAssertEqual(note.value as? String, "Keyboard Done note")
+    }
+
+    private func task92KeyboardDone(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: keyboard.frame.maxX - 40, dy: keyboard.frame.minY - 22)).tap()
     }
 
     private func task92OpenPersonEditor(_ app: XCUIApplication) {
@@ -23657,7 +23661,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, field, in: scroll)
             field.tap(); field.typeText(note)
             XCTAssertEqual(field.value as? String, note)
-            boardTap(app, "manage-person-create-keyboard-done")
+            task92KeyboardDone(app)
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.keyboards.firstMatch)
             waitForExpectations(timeout: 10)
         }
@@ -23887,7 +23891,7 @@ final class FoundationUITests: XCTestCase {
         let note = app.textViews["manage-person-edit-note"]
         revealPagedElement(app, note, in: scroll)
         replaceTextView(note, with: "Task94 edited note")
-        boardTap(app, "manage-person-edit-keyboard-done")
+        task92KeyboardDone(app)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.keyboards.firstMatch)
         waitForExpectations(timeout: 10)
         let reference = app.textFields["manage-person-edit-reference"]
