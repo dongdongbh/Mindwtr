@@ -25,7 +25,7 @@ const fixture = async (projects: Project[], tasks: Task[] = [], ready = true) =>
     const contract = await openScreenHost({ data: { projects, tasks }, record: {}, log: [] });
     const state = {
         contract,
-        iosWatchReadiness: () => { if (!ready) throw new Error('NOT_READY: personal storage'); },
+        iosPersonalStorageReadiness: () => { if (!ready) throw new Error('NOT_READY: This change requires current personal storage'); },
         unwrap: (reply: { ok: boolean; value?: unknown; error?: { code: string; message: string } }) => {
             if (!reply.ok) throw new Error(`${reply.error!.code}: ${reply.error!.message}`);
             return reply.value;
@@ -55,7 +55,7 @@ describe('iOS project repeat write bridge', () => {
         await expect(port.iosProjectRepeatWrite(JSON.stringify({ requestId, projectId: 'p1', count: 2, unit: 'week', kind: 'title' })))
             .rejects.toThrow('INVALID_INPUT');
         const unready = await fixture([project('p1')], [], false);
-        await expect(unready.iosProjectRepeatWrite(write(2, 'week'))).rejects.toThrow('NOT_READY');
+        await expect(unready.iosProjectRepeatWrite(write(2, 'week'))).rejects.toThrow('NOT_READY: This change requires current personal storage');
         expect(useTaskStore.getState()._projectsById.get('p1')?.repeatAfterCount).toBeUndefined();
     });
 });

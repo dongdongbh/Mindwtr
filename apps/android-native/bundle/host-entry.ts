@@ -1917,7 +1917,11 @@ const iosWatchReadiness = () => {
         || !bootAdapter.concurrentWritesGuarded || isSandboxMode() || isWorkspaceTransitionActive())
         throw new Error('NOT_READY: Watch intake requires current personal storage');
 };
-const iosSiriReminders = createIOSSiriReminders({ current: iosWatchReadiness, requireSaved, acknowledged: (context) => {
+const iosPersonalStorageReadiness = () => {
+    try { iosWatchReadiness(); }
+    catch { throw new Error('NOT_READY: This change requires current personal storage'); }
+};
+const iosSiriReminders = createIOSSiriReminders({ current: iosPersonalStorageReadiness, requireSaved, acknowledged: (context) => {
     try {
         logInfo('Siri Reminder request acknowledged', { scope: 'native-ios', force: true,
             context: { releaseCheck: 'v1.3.10/ios-siri-reminder-action', ...context } });
@@ -7277,7 +7281,7 @@ globalThis.MindwtrHost = {
         const argumentCount = arguments.length;
         return submit(async () => {
             if (argumentCount !== 1 || typeof json !== 'string' || json.length > 4_000) throw new Error('INVALID_INPUT: Project repeat write takes one request');
-            iosWatchReadiness();
+            iosPersonalStorageReadiness();
             const input = JSON.parse(json) as Record<string, unknown>;
             if (!input || typeof input !== 'object' || Object.keys(input).sort().join() !== 'count,projectId,requestId,unit')
                 throw new Error('INVALID_INPUT: Project repeat write takes a request ID, project ID, count and unit');
