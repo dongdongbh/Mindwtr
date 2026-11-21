@@ -30474,8 +30474,8 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func task191Seed(language: String? = nil) -> String {
-        let suffixes: [String] = ["choose", "add", "edit", "complete", "skip", "paging", "recurring", "section", "unsectioned", "future"]
+    private func task191Seed(language: String? = nil,
+                             suffixes: [String] = ["choose", "add", "edit", "complete", "skip", "paging", "recurring", "section", "unsectioned", "future"]) -> String {
         let sequential: Set<String> = ["section", "unsectioned"]
         let projects: [[String: Any]] = suffixes.enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
             var fields: [String: Any] = ["order": entry.offset]
@@ -30509,7 +30509,7 @@ extension FoundationUITests {
                                       ["projectId": project, "sectionId": "task191-section-b-" + suffix]))
             }
         }
-        let pages: [[String: Any]] = (0..<120).map { (page: Int) -> [String: Any] in
+        let pages: [[String: Any]] = (0..<(suffixes.contains("paging") ? 120 : 0)).map { (page: Int) -> [String: Any] in
             self.seedTask(String(format: "task191-page-%03d", page), String(format: "Task191 Page %03d", page), status: "waiting",
                           ["projectId": "task191-project-paging", "order": page + 1, "orderNum": page + 1])
         }
@@ -30589,9 +30589,17 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    private func task191FailedFollowUp(_ fixture: String, source: String, action: String, edit: Bool = false) {
+    private func task191FailureApp() -> (app: XCUIApplication, fixture: String) {
+        let app = uiApp()
+        let fixture = seedLibrary(app, task191Seed(suffixes: ["failed-choose", "failed-add", "failed-edit", "failed-complete"]))
+        app.launchArguments = task191LaunchArguments(fixture)
+        failCommit(app, "referenceProjectNextActionCommit", count: 3)
+        return (app, fixture)
+    }
+
+    private func task191FailedFollowUp(source: String, action: String, edit: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
+        let (app, fixture) = task191FailureApp()
         app.launch(); task186Open(app); referenceGroup(app, "none"); let prompt = task191OpenPrompt(app, suffix: source)
         let text = "Task191 failed retained edit @home #review"
         if action == "add" { task191Input(app, text) }
@@ -30608,16 +30616,17 @@ extension FoundationUITests {
             task191Tap(app, retry, scrollable: false)
         }
         boardEnabled(app.buttons[task191Prefix + "-retry"], timeout: 30); app.terminate()
+        return app
     }
 
-    func testTask191ReferencePromptChooseFailedSave() { task191FailedFollowUp("f9cdd481-e477-47ee-abcc-81c352106b78", source: "failed-choose", action: "choose") }
-    func testTask191ReferencePromptAddFailedSave() { task191FailedFollowUp("f5796651-6da6-4084-a8bf-b1dfe92b3c5e", source: "failed-add", action: "add") }
-    func testTask191ReferencePromptSaveEditFailedSave() { task191FailedFollowUp("294f1595-41d0-40db-b2a9-7ae68e9cc585", source: "failed-edit", action: "add", edit: true) }
-    func testTask191ReferencePromptCompleteProjectFailedSave() { task191FailedFollowUp("43f71302-9dab-400d-8321-6aecb52d9bae", source: "failed-complete", action: "completeProject") }
+    func testTask191ReferencePromptChooseFailedSave() { _ = task191FailedFollowUp(source: "failed-choose", action: "choose") }
+    func testTask191ReferencePromptAddFailedSave() { _ = task191FailedFollowUp(source: "failed-add", action: "add") }
+    func testTask191ReferencePromptSaveEditFailedSave() { _ = task191FailedFollowUp(source: "failed-edit", action: "add", edit: true) }
+    func testTask191ReferencePromptCompleteProjectFailedSave() { _ = task191FailedFollowUp(source: "failed-complete", action: "completeProject") }
 
-    private func task191ColdFollowUp(_ fixture: String, edit: Bool = false) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task191LaunchArguments(fixture)
+    private func task191ColdFollowUp(source: String, action: String, edit: Bool = false) {
+        let app = task191FailedFollowUp(source: source, action: action, edit: edit)
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 && edit {
@@ -30632,10 +30641,10 @@ extension FoundationUITests {
         }
     }
 
-    func testTask191ReferencePromptChooseColdRecovery() { task191ColdFollowUp("2d115d02-4a21-4660-b664-c9fe1bd43d2b") }
-    func testTask191ReferencePromptAddColdRecovery() { task191ColdFollowUp("2d5d9d37-324b-448a-b2be-0a2673b2d75f") }
-    func testTask191ReferencePromptSaveEditColdRecovery() { task191ColdFollowUp("d466dc20-3fd9-41a6-b9ff-20665f1e6bd7", edit: true) }
-    func testTask191ReferencePromptCompleteProjectColdRecovery() { task191ColdFollowUp("8836e789-8937-491a-a6a7-6642e3d6e3f8") }
+    func testTask191ReferencePromptChooseColdRecovery() { task191ColdFollowUp(source: "failed-choose", action: "choose") }
+    func testTask191ReferencePromptAddColdRecovery() { task191ColdFollowUp(source: "failed-add", action: "add") }
+    func testTask191ReferencePromptSaveEditColdRecovery() { task191ColdFollowUp(source: "failed-edit", action: "add", edit: true) }
+    func testTask191ReferencePromptCompleteProjectColdRecovery() { task191ColdFollowUp(source: "failed-complete", action: "completeProject") }
 
 }
 
