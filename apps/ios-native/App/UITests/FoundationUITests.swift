@@ -27511,9 +27511,20 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task174-completed-archived")).firstMatch.exists); app.terminate()
     }
 
+    private func task174TrashFailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(tasks: [task172Completed("task174-completed-archived", "Task174 Completed archived")]),
+                          "taskDeleteCommit", failures: failures)
+    }
+
+    private func task174AwaitArchiveRetry(_ app: XCUIApplication) {
+        let list = app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch
+        for _ in 0..<12 { if app.buttons["archive-retry"].isHittable { break }; list.swipeDown() }
+        boardEnabled(app.buttons["archive-retry"], timeout: 30)
+    }
+
     func testTask174ArchiveTaskTrashFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
+        let app = task174TrashFailureApp(failures: 3)
         app.launch(); task172OpenArchive(app); task174ConfirmDelete(app, "task174-completed-archived")
         let list = app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch
         for _ in 0..<2 {
@@ -27528,7 +27539,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask174ArchiveTaskTrashColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "07258dc1-f732-4340-af4f-64f0b10916dd"]
+        let app = task174TrashFailureApp(failures: 1)
+        app.launch(); task172OpenArchive(app); task174ConfirmDelete(app, "task174-completed-archived")
+        task174AwaitArchiveRetry(app); app.terminate()
+        clearFailCommit(app)
         app.launch(); task174CheckTrash(app, ids: ["task174-completed-archived"])
         app.terminate(); app.launch(); task174OpenTrash(app); task174CheckTrash(app, ids: ["task174-completed-archived"]); app.terminate()
     }
