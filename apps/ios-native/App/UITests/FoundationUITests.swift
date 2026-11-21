@@ -31281,7 +31281,7 @@ extension FoundationUITests {
         ["#Task196 café 🧭", "#Task196 cafe\u{301} 🧭", "#Task196 CASE", "#Task196 imported " + String(repeating: "x", count: 2_001)]
     }
 
-    private func task196Seed() -> String {
+    private func task196Seed(language: String? = nil) -> String {
         let picks = task196Picks
         let pool: [String] = (0...204).map { (index: Int) -> String in String(format: "#Task196 pool %03d", index) }
         let tags: [[String]] = [[picks[0]], [picks[1], picks[3]], [picks[2]], pool + ["#task196 case"]]
@@ -31290,8 +31290,10 @@ extension FoundationUITests {
                           status: "reference", ["tags": tags[index - 1]])
         }
         let readonly = seedTask("task193-inbox-05", "Task193 inbox batch 05", status: "reference", ["projectId": "task196-archived"])
+        let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
         return seedDocument(tasks: selectable + [readonly],
-                            projects: [seedProject("task196-archived", "Task196 archived", status: "archived", ["archivedAt": seedRecent(3_600)])])
+                            projects: [seedProject("task196-archived", "Task196 archived", status: "archived", ["archivedAt": seedRecent(3_600)])],
+                            settings: settings)
     }
 
     private func task196OpenRemove(_ app: XCUIApplication) {
@@ -31485,9 +31487,10 @@ extension FoundationUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 10), .completed)
     }
 
-    private func task196Flow(_ library: String, rtl: Bool = false, largest: Bool = false) {
+    private func task196Flow(rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(), library = seedLibrary(app, task196Seed(language: rtl ? "ar" : nil))
+        app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: rtl)
         task196OpenRemove(app)
         if largest {
@@ -31559,10 +31562,10 @@ extension FoundationUITests {
         task196Clean(app); app.terminate()
     }
 
-    func testTask196ReferenceBulkRemoveTagCancelPagingSuccessAndCold() { task196Flow("dc3d1913-4036-412e-a837-1e60991b96af") }
-    func testTask196ReferenceBulkRemoveTagFinalLayoutCancelPagingSuccessAndCold() { task196Flow("3d60dd2b-14dc-418e-a4ee-7ea3dc3f3f04") }
-    func testTask196ReferenceBulkRemoveTagLargestDark() { task196Flow("53773fee-d31a-4cb8-8f25-d29c61976ac0", largest: true) }
-    func testTask196ReferenceBulkRemoveTagArabicRTL() { task196Flow("58d22302-bd82-4404-9139-255eb43156f4", rtl: true) }
+    func testTask196ReferenceBulkRemoveTagCancelPagingSuccessAndCold() { task196Flow() }
+    func testTask196ReferenceBulkRemoveTagFinalLayoutCancelPagingSuccessAndCold() { task196Flow() }
+    func testTask196ReferenceBulkRemoveTagLargestDark() { task196Flow(largest: true) }
+    func testTask196ReferenceBulkRemoveTagArabicRTL() { task196Flow(rtl: true) }
 
     private func task196ReadEvent(_ app: XCUIApplication, event: String, query: String, request: String? = nil) -> [String: Any] {
         let state = app.staticTexts["reference-bulk-remove-tag-test-read-state"]
