@@ -23288,7 +23288,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateReadFailureRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "f4bdff59-40b5-49ed-87e6-75882705b5cd",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-area-read-failure"]
         app.launch(); task87OpenAreas(app)
         task87Save(app, name: "Native Manage Read 87", green: true)
@@ -23308,14 +23308,19 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task87FailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        failCommit(app, "manageAreaCreateCommit", count: 3)
+        app.launch(); task87OpenAreas(app)
+        task87Save(app, name: "Native Manage Retry 87")
+        XCTAssertTrue(app.staticTexts["manage-area-create-error"].waitForExistence(timeout: 20))
+    }
+
     func testManageAreaCreateSaveFailure() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "7c52e350-6dec-4e3a-95f6-914cb48e5e83"]
-        app.launch(); task87OpenAreas(app)
-        task87Save(app, name: "Native Manage Retry 87")
+        task87FailedSave(app)
         let failure = app.staticTexts["manage-area-create-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-area-create-save"].isEnabled)
             XCTAssertFalse(app.buttons["manage-area-create-cancel"].isEnabled)
@@ -23332,7 +23337,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "7c52e350-6dec-4e3a-95f6-914cb48e5e83"]
+        task87FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task87OpenAreas(app)
         XCTAssertTrue(app.staticTexts["Native Manage Retry 87"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["manage-area-create-save"].exists)
@@ -23364,7 +23370,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaCreateDefiniteRefusal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "70157719-d82e-4b74-8974-08d38bc720b1",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-area-refusal"]
         app.launch(); task87OpenAreas(app)
         task87Save(app, name: "Native Manage Refusal 87")
