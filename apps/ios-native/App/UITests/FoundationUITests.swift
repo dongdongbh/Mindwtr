@@ -29838,9 +29838,21 @@ extension FoundationUITests {
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
 
+    private func task190FailureApp(failures: Int) -> XCUIApplication {
+        let seed = task186ReferenceSeed(190, actions: ["failed"], projects: [seedProject("task190-target", "Task190 Destination Project")])
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "referenceTaskDestinationCommit", count: failures)
+        return app
+    }
+
     func testTask190ReferenceDestinationColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "bc1dbbf3-6fcc-4bb2-9f6d-86247e8d5826"]
+        let app = task190FailureApp(failures: 1)
+        app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
+        task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
+        task190Choice(app, label: "Task190 Destination Project").tap()
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
