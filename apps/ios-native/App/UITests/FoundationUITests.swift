@@ -20223,6 +20223,8 @@ final class FoundationUITests: XCTestCase {
         let button = app.buttons[id]
         if id.hasPrefix("project-sort-option-") {
             revealPagedElement(app, button, in: app.scrollViews["project-sort-scroll"])
+        } else if id.hasPrefix("project-view-") && id.hasSuffix("-option") {
+            revealPagedElement(app, button, in: app.scrollViews["project-view-options-scroll"])
         } else if id == "project-completed-toggle" {
             revealPagedElement(app, button, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
         }
