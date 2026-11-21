@@ -24026,6 +24026,12 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["gtd-review-back"], timeout: 30)
     }
 
+    private func task104FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task104Open(app); app.switches["gtd-dailyReviewFocusStep"].tap()
+        }
+    }
+
     private func task104Toggle(_ app: XCUIApplication, _ type: String, on: Bool) {
         let control = app.switches["gtd-" + type]
         revealPagedElement(app, control, in: app.scrollViews["gtd-review-scroll"])
@@ -24083,7 +24089,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2885dfca-014e-424a-b820-993396c1287a", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-refusal"]
         app.launch(); task104Open(app); app.switches["gtd-dailyReviewFocusStep"].tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-dailyReviewFocusStep"].value as? String, "1")
@@ -24093,8 +24099,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
-        app.launch(); task104Open(app); app.switches["gtd-dailyReviewFocusStep"].tap()
+        let app = uiApp(); task104FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-review-back"].isEnabled)
@@ -24105,7 +24110,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdReviewColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e019dddb-f1ff-4ad4-9a53-2a285bdab306"]
+        let app = uiApp(); task104FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-review-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-dailyReviewFocusStep"].value as? String, "0")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
