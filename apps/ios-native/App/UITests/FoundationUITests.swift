@@ -30650,11 +30650,30 @@ extension FoundationUITests {
 
 
 extension FoundationUITests {
+    private func task194Seed() -> String {
+        let section: [String: Any] = ["id": "task194-archived-section", "projectId": "task194-archived", "title": "Task193 archived Section",
+                                      "order": 0, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let retained: [[String: Any]] = [["id": "task194-check-done", "title": "Retain checked item", "isCompleted": true],
+                                         ["id": "task194-check-pending", "title": "Retain pending item", "isCompleted": false]]
+        let filler: [[String: Any]] = (3...104).map { (index: Int) -> [String: Any] in
+            ["id": String(format: "task194-check-%03d", index), "title": String(format: "Task194 checklist item %03d", index), "isCompleted": false]
+        }
+        let tail: [[String: Any]] = [["id": "task194-check-tail", "title": "Task194 checklist tail105", "isCompleted": false]]
+        let link = seedAttachment("task194-link", "link", "Retained fixture link", "https://example.com/#task194")
+        let fields: [String: Any] = ["projectId": "task194-archived", "sectionId": "task194-archived-section",
+                                     "description": "Retain rich task notes café 🧭\n\nTwo paragraphs.\n\nSecond paragraph.",
+                                     "checklist": retained + filler + tail, "attachments": [link]]
+        return seedDocument(
+            tasks: [seedTask("task193-inbox-05", "Task193 inbox batch 05", status: "reference", fields)],
+            projects: [seedProject("task194-archived", "Task193 archived Project", status: "archived", ["archivedAt": seedRecent(3_600)])],
+            sections: [section])
+    }
+
     func testTask194ArchivedReferenceTaskSavedPreviewAndPaging() {
         continueAfterFailure = false
         let app = uiApp()
 
-        app.launchArguments = task192Arguments("3a67825a-e2b8-45c3-accf-02c3c6fecd70")
+        app.launchArguments = task192Arguments(seedLibrary(app, task194Seed()))
         app.launch()
         task186Open(app)
         referenceGroup(app, "none")
@@ -31151,7 +31170,10 @@ extension FoundationUITests {
         task195SelectedRows(app, phase: phase)
     }
 
-    func testTask195ReferenceBulkAddTagTwoFailedSaveRetries() {
+    func testTask195ReferenceBulkAddTagTwoFailedSaveRetries() { task195AddTagFailedSave() }
+
+    @discardableResult
+    private func task195AddTagFailedSave() -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task193BatchSeed("inbox"))
         failCommit(app, "referenceTasksAddTagCommit", count: 3)
@@ -31182,11 +31204,11 @@ extension FoundationUITests {
         task195FailedState(app, phase: "after second retry"); task192Count(app, 4)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task195 retained original tag request"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
+        return app
     }
 
     func testTask195ReferenceBulkAddTagOriginalJournalColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments("a6a0c147-cae4-4525-a4bc-4a3f94adad90")
+        let app = task195AddTagFailedSave(); clearFailCommit(app)
 
 
         for launch in 0..<2 {
@@ -31324,7 +31346,7 @@ extension FoundationUITests {
         print("Task193 selected minute hold passed elapsed=\(elapsed) endEpoch=\(Date().timeIntervalSince1970)")
     }
 
-    private func task193FlowSeed(_ statuses: [String], language: String? = nil, tags: [String: [String]] = [:]) -> String {
+    private func task193FlowSeed(_ statuses: [String], language: String? = nil, tags: [String: [String]] = [:], pageCount: Int = 0) -> String {
         let rows: [[String: Any]] = statuses.flatMap { (status: String) -> [[String: Any]] in
             (1...5).map { (index: Int) -> [String: Any] in
                 let id = String(format: "task193-%@-%02d", status, index)
@@ -31334,8 +31356,11 @@ extension FoundationUITests {
                 return self.seedTask(id, String(format: "Task193 %@ batch %02d", status, index), status: "reference", fields)
             }
         }
+        let pages: [[String: Any]] = (0..<pageCount).map { (page: Int) -> [String: Any] in
+            self.seedTask(String(format: "task193-page-%03d", page), String(format: "Task193 Page %03d", page), status: "reference")
+        }
         let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
-        return seedDocument(tasks: rows,
+        return seedDocument(tasks: rows + pages,
                             projects: [seedProject("task193-archived", "Task193 archived", status: "archived", ["archivedAt": seedRecent(3_600)])],
                             settings: settings)
     }
@@ -31388,7 +31413,8 @@ extension FoundationUITests {
 
     func testTask193ReferenceBulkMovePagedRangeAndPruning() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments("cd30ebca-0514-4120-ad94-1c2406432d53")
+        let seed = task193FlowSeed(["inbox"], tags: ["task193-inbox-01": ["#Task193 A", "#Task193 B"]], pageCount: 130)
+        let app = uiApp(); app.launchArguments = task192Arguments(seedLibrary(app, seed))
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Filter(app, "Task193 Page")
         task192Start(app, "task193-page-000"); task192Tap(app, "reference-bulk-range")
         for _ in 0..<2 {
@@ -31448,7 +31474,10 @@ extension FoundationUITests {
                             projects: [seedProject("task193-archived", "Task193 archived", status: "archived", ["archivedAt": seedRecent(3_600)])])
     }
 
-    func testTask193ReferenceBulkMoveTwoFailedSaveRetries() {
+    func testTask193ReferenceBulkMoveTwoFailedSaveRetries() { task193MoveFailedSave() }
+
+    @discardableResult
+    private func task193MoveFailedSave() -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task193BatchSeed("waiting"))
         failCommit(app, "referenceTasksMoveCommit", count: 3)
@@ -31468,11 +31497,11 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["reference-error"].exists); task192Count(app, 4)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task193 owned Move failure"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
+        return app
     }
 
     func testTask193ReferenceBulkMoveOriginalJournalColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments("c7b8c930-fa79-41b3-bacb-598e4a43606a")
+        let app = task193MoveFailedSave(); clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
@@ -31878,7 +31907,10 @@ extension FoundationUITests {
         task196SelectedRows(app, phase: phase)
     }
 
-    func testTask196ReferenceBulkRemoveTagTwoFailedSaveRetries() {
+    func testTask196ReferenceBulkRemoveTagTwoFailedSaveRetries() { task196RemoveTagFailedSave() }
+
+    @discardableResult
+    private func task196RemoveTagFailedSave() -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task196Seed())
         failCommit(app, "referenceTasksRemoveTagCommit", count: 3)
@@ -31905,11 +31937,11 @@ extension FoundationUITests {
         task192Reveal(app, "reference-retry", buttons: true); boardEnabled(app.buttons["reference-retry"], timeout: 30)
         task196FailedState(app, phase: "after second retry"); task192Count(app, 4)
         app.terminate()
+        return app
     }
 
     func testTask196ReferenceBulkRemoveTagOriginalJournalColdRecovery() {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments("bcd47dde-a273-4e68-b705-c8b61933b7ae")
+        let app = task196RemoveTagFailedSave(); clearFailCommit(app)
 
         for launch in 0..<2 {
             app.launch()
