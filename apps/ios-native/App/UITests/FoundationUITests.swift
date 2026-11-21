@@ -28070,9 +28070,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task176Fail(_ library: String, undo: Bool) {
+    private func task176Fail(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task176RevealDelete(app, "task176-plain").tap()
         if undo { let button = app.buttons["task-delete-undo"]; boardEnabled(button, timeout: 5); button.tap() }
         for _ in 0..<2 {
@@ -28082,20 +28081,29 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
-    func testTask176DoneDeleteFailedSave() { task176Fail("72700421-168e-4da3-8262-73d0be9ce0fc", undo: false) }
-    func testTask176DoneUndoFailedSave() { task176Fail("57393d32-bf88-41db-a80d-a1a9cf9b1c29", undo: true) }
+    func testTask176DoneDeleteFailedSave() { task176Fail(task172FailureApp(task176Seed(), "taskDeleteCommit", failures: 3), undo: false) }
+    func testTask176DoneUndoFailedSave() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "57393d32-bf88-41db-a80d-a1a9cf9b1c29"]
+        task176Fail(app, undo: true)
+    }
 
-    private func task176Recovered(_ library: String, undo: Bool) {
+    private func task176Recovered(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "task-title-task176-plain").firstMatch.exists, undo)
             app.terminate()
         }
     }
-    func testTask176DoneDeleteColdRecovery() { task176Recovered("72700421-168e-4da3-8262-73d0be9ce0fc", undo: false) }
-    func testTask176DoneUndoColdRecovery() { task176Recovered("57393d32-bf88-41db-a80d-a1a9cf9b1c29", undo: true) }
+    func testTask176DoneDeleteColdRecovery() {
+        let app = task172FailureApp(task176Seed(), "taskDeleteCommit", failures: 3)
+        task176Fail(app, undo: false); clearFailCommit(app)
+        task176Recovered(app, undo: false)
+    }
+    func testTask176DoneUndoColdRecovery() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "57393d32-bf88-41db-a80d-a1a9cf9b1c29"]
+        task176Recovered(app, undo: true)
+    }
 
 
     private func task177OpenStatus(_ app: XCUIApplication, _ suffix: String) {
