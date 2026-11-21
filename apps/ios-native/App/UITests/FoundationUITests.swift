@@ -16477,14 +16477,11 @@ final class FoundationUITests: XCTestCase {
 
     private func projectSectionFailure(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b489f62a-41b6-44af-8582-b5af0045fc96"]
+        failCommit(app, "projectSectionCreateCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launch()
-        if !expectFailure {
-            XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
-        } else {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         func tap(_ id: String) {
             let button = app.buttons[id]
             revealPagedElement(app, button, in: projectPageScroll(app))
@@ -16494,42 +16491,48 @@ final class FoundationUITests: XCTestCase {
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
         let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, project, in: app.scrollViews["projects-scroll"])
-        project.tap(); boardEnabled(app.buttons["project-details-toggle"])
-        tap("project-details-toggle"); tap("project-sections-open")
+        func openSections() {
+            revealPagedElement(app, project, in: app.scrollViews["projects-scroll"])
+            project.tap(); boardEnabled(app.buttons["project-details-toggle"])
+            tap("project-details-toggle"); tap("project-sections-open")
+        }
+        openSections()
         let title = app.textFields["project-section-title"]
         let rows = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-section-row-"))
-        if expectFailure {
-            tap("project-section-add")
-            revealPagedElement(app, title, in: projectPageScroll(app))
-            title.tap(); title.typeText("Retry Section")
-            tap("project-section-save")
-            let failure = app.staticTexts["project-section-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 20))
-            for _ in 0..<2 {
-                XCTAssertEqual(title.value as? String, "Retry Section")
-                XCTAssertFalse(title.isEnabled)
-                XCTAssertFalse(app.buttons["project-section-cancel"].isEnabled)
-                XCTAssertFalse(app.buttons["project-section-save"].isEnabled)
-                XCTAssertFalse(app.buttons["project-sections-close"].isEnabled)
-                XCTAssertEqual(rows.count, 0)
-                tap("project-section-retry")
-                boardEnabled(app.buttons["project-section-retry"], timeout: 20)
-                XCTAssertTrue(failure.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Section creation failed save retains exact title"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertFalse(title.exists)
-            XCTAssertFalse(app.staticTexts["project-section-error"].exists)
-            XCTAssertEqual(rows.count, 1)
-            XCTAssertEqual(rows.firstMatch.label, "Retry Section")
-            boardTap(app, "project-sections-close")
-            tap("project-sections-open")
-            XCTAssertEqual(rows.count, 1)
-            boardTap(app, "project-sections-close"); boardTap(app, "project-back")
+        tap("project-section-add")
+        revealPagedElement(app, title, in: projectPageScroll(app))
+        title.tap(); title.typeText("Retry Section")
+        tap("project-section-save")
+        let failure = app.staticTexts["project-section-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        for _ in 0..<2 {
+            XCTAssertEqual(title.value as? String, "Retry Section")
+            XCTAssertFalse(title.isEnabled)
+            XCTAssertFalse(app.buttons["project-section-cancel"].isEnabled)
+            XCTAssertFalse(app.buttons["project-section-save"].isEnabled)
+            XCTAssertFalse(app.buttons["project-sections-close"].isEnabled)
+            XCTAssertEqual(rows.count, 0)
+            tap("project-section-retry")
+            boardEnabled(app.buttons["project-section-retry"], timeout: 20)
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Section creation failed save retains exact title"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
+        openSections()
+        XCTAssertFalse(title.exists)
+        XCTAssertFalse(app.staticTexts["project-section-error"].exists)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows.firstMatch.label, "Retry Section")
+        boardTap(app, "project-sections-close")
+        tap("project-sections-open")
+        XCTAssertEqual(rows.count, 1)
+        boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
     }
 
@@ -16719,14 +16722,13 @@ final class FoundationUITests: XCTestCase {
 
     private func projectSectionOrderRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "e0b4ab84-f022-4568-9fa8-274c04b72ffb"]
+        failCommit(app, "projectSectionOrderCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed(
+            sections: ["Renamed Section", "Renamed Section", "Third Section"]))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30)) }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
@@ -16735,34 +16737,41 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-details-toggle"); tap("project-sections-open")
+        func openSections() {
+            revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
+            tap("project-details-toggle"); tap("project-sections-open")
+        }
+        openSections()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
         let third = "6eb78a42-e503-4098-a905-b703935fe657"
         let rows = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-section-row-"))
-        if expectFailure {
-            tap("project-section-down-" + first)
-            let failure = app.staticTexts["project-section-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 20))
-            for _ in 0..<2 {
-                XCTAssertEqual(rows.allElementsBoundByIndex.map(\.identifier), [first, second, third].map { "project-section-row-" + $0 })
-                for id in ["project-section-add", "project-sections-close"] + [first, second, third].flatMap({ id in
-                    ["project-section-edit-", "project-section-delete-", "project-section-up-", "project-section-down-"].map { $0 + id }
-                }) { XCTAssertFalse(app.buttons[id].isEnabled) }
-                tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
-                XCTAssertTrue(failure.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Section order failed save retains exact intent"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertEqual(rows.allElementsBoundByIndex.map(\.identifier), [second, first, third].map { "project-section-row-" + $0 })
-            XCTAssertFalse(app.staticTexts["project-section-error"].exists)
-            XCTAssertFalse(app.buttons["project-section-up-" + second].isEnabled)
-            XCTAssertFalse(app.buttons["project-section-down-" + third].isEnabled)
-            boardEnabled(app.buttons["project-section-add"])
-            boardTap(app, "project-sections-close"); boardTap(app, "project-back")
+        tap("project-section-down-" + first)
+        let failure = app.staticTexts["project-section-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        for _ in 0..<2 {
+            XCTAssertEqual(rows.allElementsBoundByIndex.map(\.identifier), [first, second, third].map { "project-section-row-" + $0 })
+            for id in ["project-section-add", "project-sections-close"] + [first, second, third].flatMap({ id in
+                ["project-section-edit-", "project-section-delete-", "project-section-up-", "project-section-down-"].map { $0 + id }
+            }) { XCTAssertFalse(app.buttons[id].isEnabled) }
+            tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Section order failed save retains exact intent"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
+        openSections()
+        XCTAssertEqual(rows.allElementsBoundByIndex.map(\.identifier), [second, first, third].map { "project-section-row-" + $0 })
+        XCTAssertFalse(app.staticTexts["project-section-error"].exists)
+        XCTAssertFalse(app.buttons["project-section-up-" + second].isEnabled)
+        XCTAssertFalse(app.buttons["project-section-down-" + third].isEnabled)
+        boardEnabled(app.buttons["project-section-add"])
+        boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
     }
 
@@ -16855,14 +16864,13 @@ final class FoundationUITests: XCTestCase {
 
     private func projectSectionDeleteRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8281bd09-1e45-48ee-9fca-8cf8b0dc53a2"]
+        failCommit(app, "projectSectionDeleteCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed(
+            sections: ["Renamed Section", "Renamed Section"]))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30)) }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
@@ -16871,35 +16879,42 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-details-toggle"); tap("project-sections-open")
+        func openSections() {
+            revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
+            tap("project-details-toggle"); tap("project-sections-open")
+        }
+        openSections()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let second = "7ede4d8e-359b-4612-8d5f-f0f11e9218a9"
-        if expectFailure {
-            tap("project-section-delete-" + first)
-            let confirm = app.alerts.buttons.matching(identifier: "Delete").firstMatch
-            boardEnabled(confirm); confirm.tap()
-            let failure = app.staticTexts["project-section-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 20))
-            for _ in 0..<2 {
-                XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Renamed Section")
-                for id in ["project-section-add", "project-sections-close",
-                    "project-section-edit-" + first, "project-section-delete-" + first,
-                    "project-section-edit-" + second, "project-section-delete-" + second] {
-                    XCTAssertFalse(app.buttons[id].isEnabled)
-                }
-                tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
-                XCTAssertTrue(failure.exists)
+        tap("project-section-delete-" + first)
+        let confirm = app.alerts.buttons.matching(identifier: "Delete").firstMatch
+        boardEnabled(confirm); confirm.tap()
+        let failure = app.staticTexts["project-section-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        for _ in 0..<2 {
+            XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Renamed Section")
+            for id in ["project-section-add", "project-sections-close",
+                "project-section-edit-" + first, "project-section-delete-" + first,
+                "project-section-edit-" + second, "project-section-delete-" + second] {
+                XCTAssertFalse(app.buttons[id].isEnabled)
             }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Section deletion failed save retains exact intent"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertFalse(app.staticTexts["project-section-row-" + first].exists)
-            XCTAssertEqual(app.staticTexts["project-section-row-" + second].label, "Renamed Section")
-            XCTAssertFalse(app.staticTexts["project-section-error"].exists)
-            boardEnabled(app.buttons["project-section-add"])
-            boardTap(app, "project-sections-close"); boardTap(app, "project-back")
+            tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Section deletion failed save retains exact intent"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
+        openSections()
+        XCTAssertFalse(app.staticTexts["project-section-row-" + first].exists)
+        XCTAssertEqual(app.staticTexts["project-section-row-" + second].label, "Renamed Section")
+        XCTAssertFalse(app.staticTexts["project-section-error"].exists)
+        boardEnabled(app.buttons["project-section-add"])
+        boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
     }
 
@@ -16996,14 +17011,13 @@ final class FoundationUITests: XCTestCase {
 
     private func projectSectionRenameRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5433200b-f0f1-467f-977c-c5333c1de27b"]
+        failCommit(app, "projectSectionRenameCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed(
+            sections: ["Native Section", "Native Section"]))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30)) }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
         func tap(_ id: String) {
             let sheet = app.scrollViews["project-sections-scroll"]
             let button = app.buttons[id]
@@ -17012,36 +17026,43 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-details-toggle"); tap("project-sections-open")
+        func openSections() {
+            revealPagedElement(app, project, in: app.scrollViews["projects-scroll"]); project.tap()
+            tap("project-details-toggle"); tap("project-sections-open")
+        }
+        openSections()
         let first = "d3918ccf-d6bf-4317-b93e-cf229334b0b4"
         let title = app.textFields["project-section-title"]
-        if expectFailure {
-            tap("project-section-edit-" + first); boardEnabled(title)
-            revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"])
-            replaceTextView(title, with: "Retry Section rename", tapOffset: CGVector(dx: 0.85, dy: 0.5)); tap("project-section-save")
-            let failure = app.staticTexts["project-section-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 20))
-            for _ in 0..<2 {
-                XCTAssertEqual(title.value as? String, "Retry Section rename")
-                XCTAssertFalse(title.isEnabled)
-                for id in ["project-section-save", "project-section-cancel", "project-sections-close"] {
-                    XCTAssertFalse(app.buttons[id].isEnabled)
-                }
-                XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Native Section")
-                tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
-                XCTAssertTrue(failure.exists)
+        tap("project-section-edit-" + first); boardEnabled(title)
+        revealPagedElement(app, title, in: app.scrollViews["project-sections-scroll"])
+        replaceTextView(title, with: "Retry Section rename", tapOffset: CGVector(dx: 0.85, dy: 0.5)); tap("project-section-save")
+        let failure = app.staticTexts["project-section-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        for _ in 0..<2 {
+            XCTAssertEqual(title.value as? String, "Retry Section rename")
+            XCTAssertFalse(title.isEnabled)
+            for id in ["project-section-save", "project-section-cancel", "project-sections-close"] {
+                XCTAssertFalse(app.buttons[id].isEnabled)
             }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Section rename failed save retains exact draft"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertFalse(title.exists)
-            XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
-            XCTAssertEqual(app.staticTexts["project-section-row-7ede4d8e-359b-4612-8d5f-f0f11e9218a9"].label, "Native Section")
-            boardTap(app, "project-sections-close"); tap("project-sections-open")
-            XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
-            boardTap(app, "project-sections-close"); boardTap(app, "project-back")
+            XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Native Section")
+            tap("project-section-retry"); boardEnabled(app.buttons["project-section-retry"], timeout: 20)
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Section rename failed save retains exact draft"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        XCTAssertTrue(app.staticTexts["projects-title"].waitForExistence(timeout: 30))
+        openSections()
+        XCTAssertFalse(title.exists)
+        XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
+        XCTAssertEqual(app.staticTexts["project-section-row-7ede4d8e-359b-4612-8d5f-f0f11e9218a9"].label, "Native Section")
+        boardTap(app, "project-sections-close"); tap("project-sections-open")
+        XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
+        boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
     }
 
