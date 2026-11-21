@@ -24830,6 +24830,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task109RevealSimple(_ app: XCUIApplication) -> XCUIElement {
         let control = app.buttons["gtd-taskEditorPreset-simple"]
+        for _ in 0..<8 where !control.exists { app.scrollViews["gtd-taskEditor-scroll"].swipeDown() }
         revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"])
         boardEnabled(control); return control
     }
