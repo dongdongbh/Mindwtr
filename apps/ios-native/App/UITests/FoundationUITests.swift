@@ -19341,11 +19341,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["reference-back"].isHittable)
     }
 
+    private func referenceSortSeed() -> String {
+        seedDocument(tasks: [
+            seedTask("reference-sort-b", "Reference sort B", status: "reference"),
+            seedTask("reference-sort-a", "Reference sort A", status: "reference", ["createdAt": "2026-01-06T09:00:00.000Z", "updatedAt": "2026-01-06T09:00:00.000Z"])])
+    }
+
     private func referenceSortFlow() {
         let app = uiApp()
-        let library = seedLibrary(app, seedDocument(tasks: [
-            seedTask("reference-sort-b", "Reference sort B", status: "reference"),
-            seedTask("reference-sort-a", "Reference sort A", status: "reference", ["createdAt": "2026-01-06T09:00:00.000Z", "updatedAt": "2026-01-06T09:00:00.000Z"])]))
+        let library = seedLibrary(app, referenceSortSeed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-reference-sort-read-failure"]
         app.launch(); openReferenceSortTest(app)
         boardTap(app, "reference-overflow-button"); boardTap(app, "reference-sort-action")
@@ -19376,8 +19380,14 @@ final class FoundationUITests: XCTestCase {
         referenceSortTap(app, "reference-menu-close"); app.terminate()
     }
 
-    func testReferenceSortFailureKeepsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
+    func testReferenceSortFailureKeepsExactRequest() { referenceSortFailure(cold: false) }
+
+    func testReferenceSortColdRecovery() { referenceSortFailure(cold: true) }
+
+    private func referenceSortFailure(cold: Bool) {
+        let app = uiApp()
+        failCommit(app, "taskListSortWrite", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, referenceSortSeed())]
         app.launch(); openReferenceSortTest(app); openReferenceSortChoices(app)
         referenceSortTap(app, "reference-sort-title")
         XCTAssertTrue(app.staticTexts["reference-sort-error"].waitForExistence(timeout: 15))
@@ -19389,10 +19399,8 @@ final class FoundationUITests: XCTestCase {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference sort exact retry"
         shot.lifetime = .keepAlways; add(shot); app.terminate()
-    }
-
-    func testReferenceSortColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "09491429-1569-4dd0-9926-53c7e26f44d8"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); openReferenceSortTest(app, recovered: true); openReferenceSortChoices(app)
         XCTAssertTrue(app.buttons["reference-sort-title"].isSelected)
         referenceSortTap(app, "reference-menu-close"); app.terminate()
