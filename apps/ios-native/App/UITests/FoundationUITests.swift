@@ -28651,10 +28651,11 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoColdRecovery() { task182Cold("c893efa9-6bd6-4a59-b0c9-b0bddf42c561", undo: true) }
 
 
-    private func task183Seed(_ number: Int, tags: [String] = []) -> String {
+    private func task183Seed(_ number: Int, tags: [String] = [], tagsBySuffix: [String: [String]] = [:]) -> String {
         let completed = seedRecent(3_600), id = "task\(number)", title = "Task\(number)"
         let batch: [[String: Any]] = ["01", "02", "03", "05"].map { (suffix: String) -> [String: Any] in
-            self.seedTask(id + "-batch-" + suffix, title + " batch " + suffix, status: "done", ["completedAt": completed, "tags": tags])
+            self.seedTask(id + "-batch-" + suffix, title + " batch " + suffix, status: "done",
+                          ["completedAt": completed, "tags": tagsBySuffix[suffix] ?? tags])
         }
         let readonly = seedTask(id + "-readonly", title + " batch 04", status: "done", ["completedAt": completed, "projectId": id + "-archived"])
         return seedDocument(tasks: batch + [readonly],
@@ -28790,9 +28791,14 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-doneBulkTag-notice").firstMatch.exists)
         }
     }
-    private func task184Flow(_ library: String, noop: Bool = false) {
+    private func task184Seed() -> String {
+        let tagged = ["#retain184", "#blue sky,review"]
+        return task183Seed(184, tags: ["#retain184"], tagsBySuffix: ["01": tagged, "02": tagged])
+    }
+
+    private func task184Flow(noop: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task184Seed())]
         app.launch(); task176OpenDone(app); task184SelectRange(app)
         task184Noops(app)
         if !noop {
@@ -28804,9 +28810,9 @@ final class FoundationUITests: XCTestCase {
         task184CheckRows(app); app.terminate()
         app.launch(); task176OpenDone(app); task184CheckRows(app); app.terminate()
     }
-    func testTask184DoneBulkAddTag() { task184Flow("04075255-f303-46a1-809c-89e250babd63") }
-    func testTask184DoneBulkAddTagNoops() { task184Flow("6b014afe-a7c3-4072-9abc-a0c3c9d4f224", noop: true) }
-    func testTask184DoneBulkAddTagLargest() { task184Flow("067c7258-3a4a-4865-b8a9-962464373b72") }
+    func testTask184DoneBulkAddTag() { task184Flow() }
+    func testTask184DoneBulkAddTagNoops() { task184Flow(noop: true) }
+    func testTask184DoneBulkAddTagLargest() { task184Flow() }
     private func task184AddTagUntilFailure(_ app: XCUIApplication) {
         task176OpenDone(app); task184SelectRange(app)
         task184OpenTag(app, "@@ blue sky,review"); task184SaveTag(app)
