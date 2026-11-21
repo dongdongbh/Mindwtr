@@ -11725,10 +11725,15 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testSomedayNestedMoveSaveFailureKeepsExactRequest() {
+    func testSomedayNestedMoveSaveFailureKeepsExactRequest() { somedayNestedMoveFailure(cold: false) }
+
+    func testSomedayNestedMoveColdRecoveryDoesNotRepeatCreate() { somedayNestedMoveFailure(cold: true) }
+
+    private func somedayNestedMoveFailure(cold: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b850a6e5-f9c3-417c-abb3-f6a3942779cc"]
+        failCommit(app, "somedaySectionMoveCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task82Seed())]
         app.launch(); task79OpenSomeday(app); task82OpenMove(app)
         task82SaveNested(app, text: "Task82 Move retry")
         let failure = app.staticTexts["someday-section-move-error"]
@@ -11743,13 +11748,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(failure.exists)
         }
         app.terminate()
-    }
-
-
-    func testSomedayNestedMoveColdRecoveryDoesNotRepeatCreate() {
-        continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b850a6e5-f9c3-417c-abb3-f6a3942779cc"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task79OpenSomeday(app, recovered: true); task82OpenMove(app)
         XCTAssertTrue(task81Choice(app, title: "Task82 Move retry").isSelected)
         XCTAssertFalse(app.buttons["someday-section-move-undo"].exists)
