@@ -20095,7 +20095,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["project-completed-toggle"].value as? String, "Expand")
         app.terminate(); app.launch(); open(); tap("project-details-toggle"); tap("project-notes-toggle")
         XCTAssertEqual(input.value as? String, "Saved before completed view\n")
-        XCTAssertEqual(app.buttons["project-completed-toggle"].value as? String, "Expand")
+        let completed = app.buttons["project-completed-toggle"]
+        revealPagedElement(app, completed, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        XCTAssertEqual(completed.value as? String, "Expand")
         app.terminate()
     }
 
