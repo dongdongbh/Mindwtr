@@ -27302,9 +27302,20 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task172FailureApp(_ seed: String, _ method: String, failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, method, count: failures)
+        return app
+    }
+
+    private func task172RestoreFailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(tasks: [task172Completed("task172-completed", "Task172 Completed")]),
+                          "archivedTaskRestoreCommit", failures: failures)
+    }
+
     func testTask172ArchiveRestoreFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
+        let app = task172RestoreFailureApp(failures: 3)
         app.launch(); task172OpenArchive(app); task172RevealRestore(app, "completed").tap()
         for _ in 0..<2 {
             let retry = app.buttons["archive-retry"]; boardEnabled(retry, timeout: 30)
@@ -27317,7 +27328,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask172ArchiveRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "96b9ab44-4d51-4c6c-9043-2730d817eb8c"]
+        let app = task172RestoreFailureApp(failures: 1)
+        app.launch(); task172OpenArchive(app); task172RevealRestore(app, "completed").tap()
+        boardEnabled(app.buttons["archive-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["history-tab-archived"], timeout: 30)
         XCTAssertTrue(app.buttons["history-tab-archived"].isSelected)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task172-completed")).firstMatch.exists)
