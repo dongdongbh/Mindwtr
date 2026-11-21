@@ -12634,14 +12634,20 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func task93FailedDelete(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(people: [managePerson("task93-savefailure", "Task93 Delete savefailure")]))]
+        failCommit(app, "managePersonDeleteCommit", count: 3)
+        app.launch(); task92OpenPeople(app)
+        task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete savefailure"))
+        XCTAssertTrue(app.staticTexts["manage-person-delete-error"].waitForExistence(timeout: 20))
+    }
+
     func testManagePersonDeleteFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8192d1e1-bf65-4d58-b500-ed0e3134fb11"]
-        app.launch(); task92OpenPeople(app)
-        task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete savefailure"))
+        task93FailedDelete(app)
         let failure = app.staticTexts["manage-person-delete-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-back"].isEnabled)
             XCTAssertFalse(app.buttons["manage-person-delete-0"].isEnabled)
@@ -12657,7 +12663,8 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8192d1e1-bf65-4d58-b500-ed0e3134fb11"]
+        task93FailedDelete(app)
+        app.terminate(); clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
         task92OpenPeople(app)
@@ -12700,7 +12707,7 @@ final class FoundationUITests: XCTestCase {
     func testManagePersonDeleteDefiniteRefusalFreshConfirmation() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "85f665a4-081f-4e28-81d9-95d907b7d854",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(people: [managePerson("task93-refusal", "Task93 Delete refusal")])),
                                "--native-manage-person-delete-refusal"]
         app.launch(); task92OpenPeople(app)
         task93Confirm(task93Alert(app, index: 0, title: "Task93 Delete refusal"))
