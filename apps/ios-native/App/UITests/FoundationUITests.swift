@@ -11472,17 +11472,19 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testSomedaySectionMoveSaveFailureKeepsExactRequest() {
-        somedaySectionMoveFailure(undo: false, library: "6c1cf42a-e406-45fa-ac8a-7b768341c699")
-    }
+    func testSomedaySectionMoveSaveFailureKeepsExactRequest() { somedaySectionMoveFailure(undo: false, cold: false) }
 
-    func testSomedaySectionUndoSaveFailureKeepsExactRequest() {
-        somedaySectionMoveFailure(undo: true, library: "bafaf283-393c-49ff-b0d1-c613edbe7b8b")
-    }
+    func testSomedaySectionUndoSaveFailureKeepsExactRequest() { somedaySectionMoveFailure(undo: true, cold: false) }
 
-    private func somedaySectionMoveFailure(undo: Bool, library: String) {
+    func testSomedaySectionMoveColdRecovery() { somedaySectionMoveFailure(undo: false, cold: true) }
+
+    func testSomedaySectionUndoColdRecovery() { somedaySectionMoveFailure(undo: true, cold: true) }
+
+    private func somedaySectionMoveFailure(undo: Bool, cold: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp()
+        failCommit(app, undo ? "somedaySectionMoveUndoCommit" : "somedaySectionMoveCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task81Seed())]
         app.launch(); task79OpenSomeday(app); task81OpenMove(app)
         task81Choose(app, title: "Imported ideas")
         if undo {
@@ -11509,19 +11511,8 @@ final class FoundationUITests: XCTestCase {
         shot.name = undo ? "Someday Undo exact retry" : "Someday move exact retry"
         shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testSomedaySectionMoveColdRecovery() {
-        somedaySectionMoveColdRecovery(library: "6c1cf42a-e406-45fa-ac8a-7b768341c699")
-    }
-
-    func testSomedaySectionUndoColdRecovery() {
-        somedaySectionMoveColdRecovery(library: "bafaf283-393c-49ff-b0d1-c613edbe7b8b")
-    }
-
-    private func somedaySectionMoveColdRecovery(library: String) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch(); task79OpenSomeday(app, recovered: true)
         XCTAssertFalse(app.staticTexts["someday-section-move-error"].exists)
         XCTAssertFalse(app.staticTexts["someday-section-undo-error"].exists)
