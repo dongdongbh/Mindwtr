@@ -24876,7 +24876,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, retry, in: app.scrollViews["gtd-taskEditor-scroll"]); retry.tap()
         }
         boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
-        XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
+        XCTAssertTrue(task109RevealSimple(app).isSelected)
         app.terminate()
     }
 
