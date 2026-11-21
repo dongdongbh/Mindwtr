@@ -27261,10 +27261,17 @@ final class FoundationUITests: XCTestCase {
         task166DeferredRowIdentity()
     }
 
-    private func task167MonthlyCustomSelection(_ library: String) {
+    private func task167Seed() -> String {
+        let recurrence: [String: Any] = ["rule": "monthly", "strategy": "strict", "byDay": ["FR", "MO", "TH", "TU", "WE"],
+                                         "rrule": "FREQ=MONTHLY;INTERVAL=3;BYDAY=FR,MO,TH,TU,WE;BYSETPOS=-1"]
+        return seedDocument(tasks: [seedTask("task167-monthly", "Task167 Monthly", status: "next",
+                                             ["dueDate": "2026-01-30", "recurrence": recurrence])])
+    }
+
+    private func task167MonthlyCustomSelection() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task167Seed())]
         let title = "Task167 Monthly"
 
         func reveal(_ element: XCUIElement, in scroll: XCUIElement) {
@@ -27396,17 +27403,20 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask167MonthlyCustomSelectionNormal() {
-        task167MonthlyCustomSelection("efd0cbfc-c5c9-4571-b59d-edb65804f16a")
+        task167MonthlyCustomSelection()
     }
 
     func testTask167MonthlyCustomSelectionLargest() {
-        task167MonthlyCustomSelection("e21055d9-b15b-4eaa-8f98-d47d50b8ee62")
+        task167MonthlyCustomSelection()
     }
 
-    private func task169CompletionUndo(_ library: String) {
+    private func task169CompletionUndo() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("task169-ordinary", "Task169 Ordinary", status: "next"),
+            seedTask("task169-recurring", "Task169 Recurring", status: "next", ["dueDate": "2026-01-05", "recurrence": recurrence])]))]
 
         func search(_ title: String) {
             if !app.textFields["search-input"].exists { boardTap(app, "search-open") }
@@ -27449,17 +27459,26 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask169CompletionUndoNormal() {
-        task169CompletionUndo("819a388a-7926-44fd-8999-192f292f3c31")
+        task169CompletionUndo()
     }
 
     func testTask169CompletionUndoLargest() {
-        task169CompletionUndo("dc67e8c9-dd95-4cba-b687-2fb6708bfe15")
+        task169CompletionUndo()
     }
 
-    private func task170CompletionSurfaces(_ library: String) {
+    private func task170Seed() -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let today = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        return seedDocument(tasks: [seedTask("task170-ordinary", "Task170 Ordinary"),
+                                    seedTask("task170-recurring", "Task170 Recurring", status: "next",
+                                             ["dueDate": today, "recurrence": recurrence])])
+    }
+
+    private func task170CompletionSurfaces() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task170Seed())]
         func undo() {
             boardEnabled(app.buttons["task-completion-undo"], timeout: 5)
             boardTap(app, "task-completion-undo")
@@ -27507,8 +27526,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask170CompletionSurfacesNormal() { task170CompletionSurfaces("4c5c9d3c-57a3-457f-84bc-e77018c8c7d6") }
-    func testTask170CompletionSurfacesLargest() { task170CompletionSurfaces("d43ae8c7-091d-44dc-8bff-825db269a034") }
+    func testTask170CompletionSurfacesNormal() { task170CompletionSurfaces() }
+    func testTask170CompletionSurfacesLargest() { task170CompletionSurfaces() }
 
     private func task172OpenArchive(_ app: XCUIApplication) {
         boardTap(app, "tab-menu")
