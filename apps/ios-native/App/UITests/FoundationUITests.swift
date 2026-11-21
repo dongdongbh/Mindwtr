@@ -18078,7 +18078,7 @@ final class FoundationUITests: XCTestCase {
         value("sections", "First metadata section\nSecond metadata section")
         value("area", "Metadata Area"); value("tags", "#home, #project-details-long-tag")
         for field in ["start-date", "due-date", "review-date"] {
-            let text = app.staticTexts["project-detail-meta-" + field]
+            let text = app.buttons["project-" + field + "-open"]
             revealPagedElement(app, text, in: pageScroll(app))
             XCTAssertFalse(text.label.isEmpty); XCTAssertFalse(text.label.contains("Not set"))
         }
