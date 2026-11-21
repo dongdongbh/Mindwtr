@@ -3628,9 +3628,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
     }
 
+    private func task350Seed() -> String {
+        let file = task406File("task121-file", "Task121 file", ["localStatus": "missing"])
+        return seedDocument(projects: [seedProject("task121-active", "Task121 Active", ["attachments": [file]]),
+                                       seedProject("task121-archived", "Task121 Archived", status: "archived", ["attachments": [file]])])
+    }
+
     func testProjectDownloadKnownOffRefusalFlushesNotesAndArchivedRemainsEligible() {
         continueAfterFailure = false
-        let app = uiApp(), library = "474dc5da-dc25-476a-a08b-2a151facc3b1"
+        let app = uiApp(), library = seedLibrary(app, task350Seed())
         let first = "Task350 Notes before known Off refusal", final = first + " and still editable"
 
 
@@ -3661,11 +3667,11 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDownloadUnknownThrowAndMalformedReplyRequireColdRestartWithNotesRetained() {
         continueAfterFailure = false
-        for (library, hook, notes) in [
-            ("4c1d59d0-a06e-40cf-967a-7a815aa1d919", "--native-project-download-command-throw-once", "Task350 Notes before unknown throw"),
-            ("8b777ea5-9f9a-49e0-8c19-4bb46e03fe63", "--native-project-download-malformed-reply-once", "Task350 Notes before malformed reply")
+        for (hook, notes) in [
+            ("--native-project-download-command-throw-once", "Task350 Notes before unknown throw"),
+            ("--native-project-download-malformed-reply-once", "Task350 Notes before malformed reply")
         ] {
-            let app = uiApp()
+            let app = uiApp(), library = seedLibrary(app, task350Seed())
             app.launchArguments = task350Arguments(library, hook: hook)
             app.launch(); defer { app.terminate() }
             task350OpenProject(app); task350EditNotes(app, notes)
@@ -3690,7 +3696,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectDownloadDelayedOffReplyRetainsBusyThroughBackgroundAndDropsStaleError() {
         continueAfterFailure = false
-        let app = uiApp(), library = "bec4af4a-9f68-43cc-b09a-de629e00b0d8"
+        let app = uiApp(), library = seedLibrary(app, task350Seed())
         let first = "Task350 Notes before delayed Off reply", final = first + " and after drainage"
         app.launchArguments = task350Arguments(library, hook: "--native-project-download-delay-reply-once")
         app.launch(); defer { app.terminate() }
