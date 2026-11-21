@@ -28787,9 +28787,11 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(count.label.contains("1"), "Revealing hidden rows must not select them again")
         boardTap(app, "done-bulk-exit"); app.terminate()
     }
-    private func task182Failure(_ library: String, undo: Bool) {
+    private func task182FailureApp(undo: Bool) -> XCUIApplication {
+        task172FailureApp(task182Seed(), undo ? "archivedTasksDeleteUndoCommit" : "archivedTasksDeleteCommit", failures: 3)
+    }
+    private func task182Failure(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task176OpenDone(app); task182SelectRange(app); task182Confirm(app)
         if undo { boardEnabled(app.buttons["task-doneBulkDelete-undo"], timeout: 30); boardTap(app, "task-doneBulkDelete-undo") }
         for _ in 0..<2 {
@@ -28799,11 +28801,11 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
-    func testTask182DoneBulkDeleteFailedSave() { task182Failure("b3b7a8f6-eaef-4282-b274-58eb7145f0b3", undo: false) }
-    func testTask182DoneBulkUndoFailedSave() { task182Failure("628b0fbd-ebf1-48e5-86eb-67cdce0a9a8d", undo: true) }
-    private func task182Cold(_ library: String, undo: Bool) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    func testTask182DoneBulkDeleteFailedSave() { task182Failure(task182FailureApp(undo: false), undo: false) }
+    func testTask182DoneBulkUndoFailedSave() { task182Failure(task182FailureApp(undo: true), undo: true) }
+    private func task182Cold(undo: Bool) {
+        let app = task182FailureApp(undo: undo)
+        task182Failure(app, undo: undo); clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -28813,8 +28815,8 @@ final class FoundationUITests: XCTestCase {
             task182CheckRows(app, restored: undo); app.terminate()
         }
     }
-    func testTask182DoneBulkDeleteColdRecovery() { task182Cold("cd3c1bc6-eb16-4b7a-95b1-20bb8068f39c", undo: false) }
-    func testTask182DoneBulkUndoColdRecovery() { task182Cold("c893efa9-6bd6-4a59-b0c9-b0bddf42c561", undo: true) }
+    func testTask182DoneBulkDeleteColdRecovery() { task182Cold(undo: false) }
+    func testTask182DoneBulkUndoColdRecovery() { task182Cold(undo: true) }
 
 
     private func task183Seed(_ number: Int, tags: [String] = [], tagsBySuffix: [String: [String]] = [:]) -> String {
