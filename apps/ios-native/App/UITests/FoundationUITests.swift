@@ -39789,6 +39789,14 @@ extension FoundationUITests {
         return try! (data as NSData).compressed(using: .zlib).base64EncodedString()
     }
 
+    func failCommit(_ app: XCUIApplication, _ methods: String..., count: Int = 1) {
+        app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = methods.joined(separator: ",") + ":" + String(count)
+    }
+
+    func clearFailCommit(_ app: XCUIApplication) {
+        app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil
+    }
+
     func seedLibrary(_ app: XCUIApplication, _ seed: String) -> String {
         app.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seed
         return UUID().uuidString.lowercased()
