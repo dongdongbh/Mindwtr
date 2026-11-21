@@ -26342,9 +26342,27 @@ final class FoundationUITests: XCTestCase {
     func testTask155ProjectCancelLargest() { task155CancelFlow("87159377-5f95-440d-b385-0aedad805e78") }
     func testTask155ProjectReactivateLargest() { task155ReactivateFlow("87159377-5f95-440d-b385-0aedad805e78") }
 
+    private func task155CancelFailureApp(failures: Int) -> XCUIApplication {
+        let section: [String: Any] = ["id": "task155-section", "projectId": "task155-project", "title": "Task155 section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let owned: [String: Any] = ["projectId": "task155-project"]
+        let seed = seedDocument(
+            tasks: [seedTask("task155-task", "Task155 task", status: "next", owned),
+                    seedTask("task155-waiting", "Task155 waiting", status: "waiting", owned),
+                    seedTask("task155-someday", "Task155 someday", status: "someday", owned),
+                    seedTask("task155-inbox", "Task155 inbox", status: "inbox", owned),
+                    seedTask("task155-recurring", "Task155 recurring", status: "next",
+                             ["projectId": "task155-project", "recurrence": ["rule": "daily", "strategy": "strict"]]),
+                    seedTask("task155-section-only", "Task155 section only", status: "next", ["sectionId": "task155-section"])],
+            projects: [seedProject("task155-project", "Task155 project")], sections: [section])
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "projectLifecycleCommit", count: failures)
+        return app
+    }
+
     func testTask155ProjectFailedCancel() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
+        let app = task155CancelFailureApp(failures: 3)
         app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
         for _ in 0..<2 {
             let retry = app.buttons.matching(identifier: "project-lifecycle-retry").firstMatch
@@ -26359,7 +26377,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask155ProjectColdCancelRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1eb454e2-ffea-4123-b599-42ee6ac57a3d"]
+        let app = task155CancelFailureApp(failures: 1)
+        app.launch(); task155OpenProject(app, archived: false); task155TapCancel(app)
+        boardEnabled(app.buttons.matching(identifier: "project-lifecycle-retry").firstMatch, timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task155 project")
