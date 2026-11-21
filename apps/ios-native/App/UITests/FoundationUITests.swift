@@ -8836,8 +8836,15 @@ final class FoundationUITests: XCTestCase {
 
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
         }
+        let revealStarted = Date()
         for _ in 0..<120 {
             if fullyVisible(element) && (element.isHittable || !app.keyboards.firstMatch.exists) { break }
+            if Date().timeIntervalSince(revealStarted) > 150 {
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reveal gave up"; shot.lifetime = .keepAlways; add(shot)
+                let tree = XCTAttachment(string: app.debugDescription); tree.name = "Reveal gave up hierarchy"; tree.lifetime = .keepAlways; add(tree)
+                XCTFail("Reveal gave up after 150 s: \(element)")
+                break
+            }
             let next = app.buttons[more]
             if !element.exists && !more.isEmpty && fullyVisible(next) {
                 boardEnabled(next)
@@ -19043,6 +19050,10 @@ final class FoundationUITests: XCTestCase {
             kept.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             expectation(for: NSPredicate(format: "selected == %@", NSNumber(value: selected)), evaluatedWith: kept)
             waitForExpectations(timeout: 10)
+        }
+        if !kept.isHittable {
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "Board picker hierarchy after Search"; tree.lifetime = .keepAlways; add(tree)
+            print("BOARD-HIT inboxScroll=\(app.descendants(matching: .any)["inbox-scroll"].exists) dismiss=\(app.descendants(matching: .any)["board-filter-dismiss"].exists) boardScroll=\(app.descendants(matching: .any)["board-scroll"].exists)")
         }
         XCTAssertTrue(kept.isHittable, "The Project row takes touches after a Search round trip")
         boardTap(app, "board-filter-clear"); boardEnabled(app.buttons["board-filter-clear"])
@@ -29611,6 +29622,7 @@ final class FoundationUITests: XCTestCase {
         row.swipeLeft()
         let action = app.buttons.matching(identifier: "task-swipe-organize-" + id).firstMatch
         boardEnabled(action, timeout: 15)
+        print("SWIPE-MEASURE rtl=\(rtl) action=\(action.frame.height) row=\(row.frame.height)")
         XCTAssertTrue(action.isHittable)
         XCTAssertGreaterThanOrEqual(action.frame.height, 44 - 0.001)
         if rtl { XCTAssertNotEqual(action.label, "Organize") }
