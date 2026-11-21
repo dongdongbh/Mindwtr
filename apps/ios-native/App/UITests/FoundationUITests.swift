@@ -23077,7 +23077,8 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorReadFailureRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "970a99c7-6746-4d7a-ba36-e3d4844b4050",
+        let library = seedLibrary(app, seedDocument())
+        app.launchArguments = ["--native-ui-test-library", library,
                                "--native-unassigned-color-read-failure"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
         boardTap(app, "manage-unassigned-color-save")
@@ -23089,21 +23090,26 @@ final class FoundationUITests: XCTestCase {
             if attempt == 0 { XCTAssertTrue(failure.waitForExistence(timeout: 20)) }
         }
         task86WaitForColorEditorClose(app)
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "970a99c7-6746-4d7a-ba36-e3d4844b4050"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app)
         XCTAssertTrue(app.buttons["manage-unassigned-color-option-1"].isSelected)
         boardTap(app, "manage-unassigned-color-cancel"); app.terminate()
     }
 
 
+    private func task86FailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        failCommit(app, "unassignedAreaColorWrite", count: 3)
+        app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
+        boardTap(app, "manage-unassigned-color-save")
+        XCTAssertTrue(app.staticTexts["manage-unassigned-color-error"].waitForExistence(timeout: 20))
+    }
+
     func testManageUnassignedAreaColorSaveFailure() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "aafd125a-deec-4d44-bf1e-183dc187c6e6"]
-        app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
-        boardTap(app, "manage-unassigned-color-save")
+        task86FailedSave(app)
         let failure = app.staticTexts["manage-unassigned-color-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertTrue(app.buttons["manage-unassigned-color-option-1"].isSelected)
             XCTAssertFalse(app.buttons["manage-unassigned-color-save"].isEnabled)
@@ -23119,7 +23125,8 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "aafd125a-deec-4d44-bf1e-183dc187c6e6"]
+        task86FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app)
         XCTAssertTrue(app.buttons["manage-unassigned-color-option-1"].isSelected)
         boardTap(app, "manage-unassigned-color-cancel")
@@ -23146,7 +23153,7 @@ final class FoundationUITests: XCTestCase {
     func testManageUnassignedAreaColorDefiniteRefusal() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ea5fd3d0-4e32-4c5a-a2a6-cdfd950fb4bf",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-unassigned-color-refusal"]
         app.launch(); task86OpenAreas(app); task86OpenColorEditor(app); task86SelectGreen(app)
         boardTap(app, "manage-unassigned-color-save")
