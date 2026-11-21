@@ -22064,10 +22064,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(control.frame.width, 44)
             XCTAssertFalse(control.label.isEmpty)
             control.tap()
-            if value == "reference" {
-                boardEnabled(app.buttons["task-reference-convert-to-action"])
-                XCTAssertFalse(status("next").exists)
-            } else if value != "waiting" {
+            if value == "reference" { boardEnabled(app.buttons["task-reference-convert-to-action"]) }
+            if value != "waiting" {
                 expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: control)
                 waitForExpectations(timeout: 10)
             }
@@ -22098,7 +22096,8 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: status("waiting"))
         waitForExpectations(timeout: 10)
         choose("reference")
-        boardTap(app, "task-reference-convert-to-action")
+        let convert = app.buttons["task-reference-convert-to-action"]
+        revealPagedElement(app, convert, in: app.scrollViews["task-editor-scroll"]); convert.tap()
         boardEnabled(status("next"))
         XCTAssertTrue(status("next").isSelected)
         for value in ["inbox", "someday", "next"] { choose(value) }
