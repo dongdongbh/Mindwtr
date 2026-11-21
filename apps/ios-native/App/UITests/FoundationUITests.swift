@@ -28651,15 +28651,18 @@ final class FoundationUITests: XCTestCase {
     func testTask182DoneBulkUndoColdRecovery() { task182Cold("c893efa9-6bd6-4a59-b0c9-b0bddf42c561", undo: true) }
 
 
-    private func task183FailureApp(_ number: Int, tags: [String] = [], failures: Int) -> XCUIApplication {
+    private func task183Seed(_ number: Int, tags: [String] = []) -> String {
         let completed = seedRecent(3_600), id = "task\(number)", title = "Task\(number)"
         let batch: [[String: Any]] = ["01", "02", "03", "05"].map { (suffix: String) -> [String: Any] in
             self.seedTask(id + "-batch-" + suffix, title + " batch " + suffix, status: "done", ["completedAt": completed, "tags": tags])
         }
         let readonly = seedTask(id + "-readonly", title + " batch 04", status: "done", ["completedAt": completed, "projectId": id + "-archived"])
-        let seed = seedDocument(tasks: batch + [readonly],
-                                projects: [seedProject(id + "-archived", title + " archived", status: "archived", ["archivedAt": completed])])
-        return task172FailureApp(seed, "archivedTasksRestoreCommit", failures: failures)
+        return seedDocument(tasks: batch + [readonly],
+                            projects: [seedProject(id + "-archived", title + " archived", status: "archived", ["archivedAt": completed])])
+    }
+
+    private func task183FailureApp(_ number: Int, tags: [String] = [], failures: Int) -> XCUIApplication {
+        task172FailureApp(task183Seed(number, tags: tags), "archivedTasksRestoreCommit", failures: failures)
     }
 
     private func task183SelectRange(_ app: XCUIApplication) {
@@ -28697,21 +28700,21 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-doneBulkDelete-undo"].exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
-    private func task183Flow(_ library: String, status: String) {
+    private func task183Flow(status: String) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task183Seed(183))]
         app.launch(); task176OpenDone(app); task183SelectRange(app); task183Move(app, status: status)
         XCTAssertTrue(app.staticTexts["done-bulk-count"].waitForNonExistence(timeout: 30))
         task183CheckMoved(app); app.terminate()
         app.launch(); task176OpenDone(app); task183CheckMoved(app); app.terminate()
     }
-    func testTask183DoneBulkMoveInbox() { task183Flow("9a6deb12-f556-4751-a0a1-39a25c887b58", status: "inbox") }
-    func testTask183DoneBulkMoveNext() { task183Flow("bffd2a7a-5a39-4503-bc3d-964fb5247f1f", status: "next") }
-    func testTask183DoneBulkMoveWaiting() { task183Flow("0f269d70-870e-473c-8d11-3851e9a5114f", status: "waiting") }
-    func testTask183DoneBulkMoveSomeday() { task183Flow("87bc2f11-6812-491f-9cab-2aa27f8aa5ec", status: "someday") }
-    func testTask183DoneBulkMoveReference() { task183Flow("599a3802-1fd2-4b08-8614-6edda45b4df1", status: "reference") }
-    func testTask183DoneBulkMoveArchived() { task183Flow("de7d6760-ed10-48db-9cf1-0ec906430f45", status: "archived") }
-    func testTask183DoneBulkMoveLargest() { task183Flow("96aebe7a-f183-4c9a-8412-62829f00e922", status: "archived") }
+    func testTask183DoneBulkMoveInbox() { task183Flow(status: "inbox") }
+    func testTask183DoneBulkMoveNext() { task183Flow(status: "next") }
+    func testTask183DoneBulkMoveWaiting() { task183Flow(status: "waiting") }
+    func testTask183DoneBulkMoveSomeday() { task183Flow(status: "someday") }
+    func testTask183DoneBulkMoveReference() { task183Flow(status: "reference") }
+    func testTask183DoneBulkMoveArchived() { task183Flow(status: "archived") }
+    func testTask183DoneBulkMoveLargest() { task183Flow(status: "archived") }
     func testTask183DoneBulkMoveFailedSave() {
         continueAfterFailure = false
         let app = task183FailureApp(183, failures: 3)
