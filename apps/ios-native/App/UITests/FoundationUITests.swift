@@ -25661,9 +25661,24 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-close")
     }
 
-    private func task148MigratedDefaults(_ library: String) {
+    private func task148MigratedSeed() -> String {
+        let taskEditor: [String: Any] = ["defaultsVersion": 5,
+                                         "hidden": ["section", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"]]
+        let gtd: [String: Any] = ["taskEditor": taskEditor]
+        let section: [String: Any] = ["id": "task148-section", "projectId": "task148-sectioned", "title": "Task148 section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        return seedDocument(
+            tasks: [seedTask("task148-unassigned", "Task148 unassigned", status: "next", ["projectId": "task148-sectioned"]),
+                    seedTask("task148-move", "Task148 move", status: "next", ["projectId": "task148-sectionless"]),
+                    seedTask("task148-waiting", "Task148 waiting", status: "waiting")],
+            projects: [seedProject("task148-sectioned", "Task148 sectioned"),
+                       seedProject("task148-sectionless", "Task148 sectionless", ["order": 1])],
+            sections: [section], settings: ["gtd": gtd])
+    }
+
+    private func task148MigratedDefaults() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task148MigratedSeed())]; app.launch()
         task148Open(app, "unassigned")
         let section = app.buttons["task-editor-project-section"]
         boardEnabled(section, timeout: 30)
@@ -25705,11 +25720,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask148MigratedDefaultsNormal() {
-        task148MigratedDefaults("c99a507c-e613-404f-9ce9-3a8dc59a4edb")
+        task148MigratedDefaults()
     }
 
     func testTask148MigratedDefaultsLargest() {
-        task148MigratedDefaults("44e943da-6211-457e-8c48-59ee0c02b0ad")
+        task148MigratedDefaults()
     }
 
     private func task148CustomHiddenSeed() -> String {
@@ -25750,9 +25765,14 @@ final class FoundationUITests: XCTestCase {
         task148Close(app); app.terminate()
     }
 
-    private func task148FeatureFlags(_ library: String, enabled: Bool) {
+    private func task148FeatureFlags(enabled: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]; app.launch()
+        let features: [String: Any] = ["priorities": enabled, "timeEstimates": enabled]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task148-features", "Task148 features", status: "next", ["priority": "high", "timeEstimate": "30min"])],
+            settings: ["features": features]))]
+        app.launch()
         task148Open(app, "features"); task148Expand(app, "organization")
         boardEnabled(app.textFields["task-editor-tags"], timeout: 30)
         let priority = app.buttons["task-editor-priority-high"]
@@ -25769,11 +25789,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask148FeatureFlagsOff() {
-        task148FeatureFlags("3315ada5-be33-4fe6-bfcc-04df7db47607", enabled: false)
+        task148FeatureFlags(enabled: false)
     }
 
     func testTask148FeatureFlagsOn() {
-        task148FeatureFlags("a251ca39-4f61-424b-b716-455c549a29cb", enabled: true)
+        task148FeatureFlags(enabled: true)
     }
 
 
