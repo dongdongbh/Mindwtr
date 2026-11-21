@@ -4866,11 +4866,17 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(saved.exists); app.terminate()
     }
 
-    func testSavedSearchWriteFailureRetainsExactRequest() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
+    private func savedSearchFailedWrite(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library",
+            seedLibrary(app, seedDocument(tasks: [seedTask("task128-task", "Task128 saved search task", status: "next")]))]
+        failCommit(app, "savedSearchCommit", count: 3)
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         beginSavedSearchWrite(app, name: "Task128 Recovered")
         XCTAssertTrue(app.staticTexts["saved-search-write-error"].waitForExistence(timeout: 20))
+    }
+
+    func testSavedSearchWriteFailureRetainsExactRequest() {
+        let app = uiApp(); savedSearchFailedWrite(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["saved-search-write-cancel"].isEnabled)
             XCTAssertFalse(app.textFields["saved-search-write-name"].isEnabled)
@@ -4882,7 +4888,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testSavedSearchWriteColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "f7fb8d9a-4868-488b-b09c-b4fb1a9cfd6f"]
+        let app = uiApp(); savedSearchFailedWrite(app)
+        app.terminate(); clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
             let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "menu-", "Task128 Recovered")).firstMatch
