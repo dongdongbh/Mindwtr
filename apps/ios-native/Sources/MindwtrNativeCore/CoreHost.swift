@@ -30870,9 +30870,12 @@ private final class Engine: @unchecked Sendable {
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
     #if DEBUG
+    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit"])
+        .union(HostMethod.registry.filter { $0.value.journaled }.keys.map { $0 + "Commit" })
+
     func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
-        guard !methods.isEmpty, methods.isSubset(of: NativeStartupRecovery.methods.union(Self.somedayMoveCommits).union(["draftCommit"])), (1...20).contains(count), !closed, !invoking, pending == nil,
+        guard !methods.isEmpty, methods.isSubset(of: Self.isolatedCommitFailureMethods), (1...20).contains(count), !closed, !invoking, pending == nil,
               let faults, faults.beforeSQL == nil, faults.afterSQL == nil,
               databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
               Self.ownedDiscardUUID(identifier) == identifier,

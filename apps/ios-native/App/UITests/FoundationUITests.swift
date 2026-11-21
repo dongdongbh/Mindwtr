@@ -28098,10 +28098,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
     func testTask176DoneDeleteFailedSave() { task176Fail(task172FailureApp(task176Seed(), "taskDeleteCommit", failures: 3), undo: false) }
-    func testTask176DoneUndoFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "57393d32-bf88-41db-a80d-a1a9cf9b1c29"]
-        task176Fail(app, undo: true)
-    }
+    func testTask176DoneUndoFailedSave() { task176Fail(task172FailureApp(task176Seed(), "taskDeleteUndoCommit", failures: 3), undo: true) }
 
     private func task176Recovered(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
@@ -28117,7 +28114,8 @@ final class FoundationUITests: XCTestCase {
         task176Recovered(app, undo: false)
     }
     func testTask176DoneUndoColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "57393d32-bf88-41db-a80d-a1a9cf9b1c29"]
+        let app = task172FailureApp(task176Seed(), "taskDeleteUndoCommit", failures: 3)
+        task176Fail(app, undo: true); clearFailCommit(app)
         task176Recovered(app, undo: true)
     }
 
@@ -29390,10 +29388,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
     func testTask186ReferenceDeleteFailedSave() { task186Fail(task172FailureApp(task186ActionSeed(186), "taskDeleteCommit", failures: 3), undo: false) }
-    func testTask186ReferenceUndoFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "940aec31-1c5f-471c-8166-820b791b3ca3"]
-        task186Fail(app, undo: true)
-    }
+    func testTask186ReferenceUndoFailedSave() { task186Fail(task172FailureApp(task186ActionSeed(186), "taskDeleteUndoCommit", failures: 3), undo: true) }
     private func task186Recovered(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
         for launch in 0..<2 {
@@ -29411,7 +29406,8 @@ final class FoundationUITests: XCTestCase {
         task186Recovered(app, undo: false)
     }
     func testTask186ReferenceUndoColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d2a6db42-5652-474d-8950-d1f2300d368c"]
+        let app = task172FailureApp(task186ActionSeed(186), "taskDeleteUndoCommit", failures: 3)
+        task186Fail(app, undo: true); clearFailCommit(app)
         task186Recovered(app, undo: true)
     }
 

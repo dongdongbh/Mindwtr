@@ -40,6 +40,15 @@ final class IsolatedCommitFailureFixtureTests: XCTestCase {
         XCTAssertNotNil(isolatedFaults.beforeSQL)
     }
 
+    func testCommitFailureFixtureArmsAJournaledUndoCommitAndRefusesATypo() async throws {
+        let faults = HostIOFaults()
+        let isolated = try await started(root.appendingPathComponent("NativeUITests/" + UUID().uuidString.lowercased() + "/mindwtr.sqlite"), faults)
+        do { try await isolated.configureIsolatedCommitFailure(methods: ["taskDeleteUndoComit"], count: 1); XCTFail("Expected refusal") } catch {}
+        XCTAssertNil(faults.beforeSQL)
+        try await isolated.configureIsolatedCommitFailure(methods: ["taskDeleteUndoCommit"], count: 3)
+        XCTAssertNotNil(faults.beforeSQL)
+    }
+
     private func json(_ object: Any) throws -> String {
         String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
     }
