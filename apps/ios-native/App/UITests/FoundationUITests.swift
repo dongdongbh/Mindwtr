@@ -24309,6 +24309,16 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["gtd-capture-back"], timeout: 30)
     }
 
+    private func task106Seed() -> String {
+        seedDocument(areas: [seedArea("capture106-area-a", "Capture area A")])
+    }
+
+    private func task106FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, task106Seed()) {
+            task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
+        }
+    }
+
     private func task106Pick(_ app: XCUIApplication, _ value: String) {
         boardTap(app, "gtd-default-area")
         let option = app.buttons["gtd-area-option-" + value]
@@ -24378,7 +24388,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ed0e5a60-2da9-4012-913f-dd54fc9b536c", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task106Seed()), "--native-gtd-workflow-refusal"]
         app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["gtd-area-option-capture106-area-a"]); boardTap(app, "gtd-area-option-capture106-area-a")
@@ -24389,8 +24399,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
-        app.launch(); task106Open(app); boardTap(app, "gtd-default-area"); boardTap(app, "gtd-area-option-capture106-area-a")
+        let app = uiApp(); task106FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-area-cancel"].isEnabled)
@@ -24401,7 +24410,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdCaptureAreaColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5b7a691f-5c9d-4fbe-bf34-6af380a79f25"]
+        let app = uiApp(); task106FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-capture-back"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-default-area"].label.contains("Capture area A"))
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
