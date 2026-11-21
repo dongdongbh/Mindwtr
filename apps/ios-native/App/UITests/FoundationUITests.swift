@@ -28562,9 +28562,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task182-readonly").firstMatch.exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
-    private func task182Flow(_ library: String, undo: Bool) {
+    private func task182Flow(undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task182Seed())]
         app.launch(); task176OpenDone(app); task182SelectRange(app); task182Confirm(app)
         boardEnabled(app.buttons["task-doneBulkDelete-undo"], timeout: 30)
         if undo { boardTap(app, "task-doneBulkDelete-undo") }
@@ -28572,8 +28572,8 @@ final class FoundationUITests: XCTestCase {
         task182CheckRows(app, restored: undo)
         app.terminate(); app.launch(); task176OpenDone(app); task182CheckRows(app, restored: undo); app.terminate()
     }
-    func testTask182DoneBulkDeleteNormal() { task182Flow("7745fdad-6979-411b-b7a3-d3e930746a33", undo: false) }
-    func testTask182DoneBulkUndoLargest() { task182Flow("060e2336-dae3-41c1-8a40-86c9629566fe", undo: true) }
+    func testTask182DoneBulkDeleteNormal() { task182Flow(undo: false) }
+    func testTask182DoneBulkUndoLargest() { task182Flow(undo: true) }
     func testTask182DoneSelectionAcrossMinuteBoundary() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task182Seed())]
