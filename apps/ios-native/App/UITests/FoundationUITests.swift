@@ -29143,9 +29143,18 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task186-recurring").firstMatch.exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
-    private func task186Flow(_ library: String) {
+    private func task186ActionSeed(_ number: Int) -> String {
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        let fields: [String: [String: Any]] = ["parented": ["projectId": "task\(number)-active"],
+                                               "recurring": ["recurrence": recurrence],
+                                               "tagged": ["tags": ["#Task\(number) B"]]]
+        return task186ReferenceSeed(number, actions: ["plain", "parented", "recurring", "tagged"], fields: fields,
+                                    projects: [seedProject("task\(number)-active", "Task\(number) Active Project")])
+    }
+
+    private func task186Flow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ActionSeed(186))]
         app.launch(); task186Open(app); task186Filter(app, "Task186 action")
         referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task186 B", open: true, toggle: true)
@@ -29157,8 +29166,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task186 Reference Delete and Undo"; shot.lifetime = .keepAlways; add(shot)
         task186Check(app); app.terminate(); app.launch(); task186Open(app); task186Check(app); app.terminate()
     }
-    func testTask186ReferenceDeleteNormal() { task186Flow("f68a3960-262a-4a4c-af34-b00d6368196f") }
-    func testTask186ReferenceDeleteLargest() { task186Flow("60fe5a51-ac9c-4a8d-bd09-0e5f46151f44") }
+    func testTask186ReferenceDeleteNormal() { task186Flow() }
+    func testTask186ReferenceDeleteLargest() { task186Flow() }
     func testTask186ReferenceSwipeOnly() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(186, actions: ["plain"]))]
