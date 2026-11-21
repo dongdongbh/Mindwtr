@@ -26255,7 +26255,7 @@ final class FoundationUITests: XCTestCase {
                     seedTask("task153-inbox", "Task153 inbox", status: "inbox", owned),
                     seedTask("task153-recurring", "Task153 recurring", status: "next",
                              ["projectId": "task153-project", "recurrence": ["rule": "daily", "strategy": "strict"]]),
-                    seedTask("task153-section-only", "Task153 section only", status: "next", ["sectionId": "task153-section"])],
+                    seedTask("task153-section-only", "Task153 section only", status: "next", ["projectId": "task153-project", "sectionId": "task153-section"])],
             projects: [seedProject("task153-project", "Task153 project")], sections: [section])
     }
 
@@ -26557,7 +26557,7 @@ final class FoundationUITests: XCTestCase {
                     seedTask("task155-inbox", "Task155 inbox", status: "inbox", owned),
                     seedTask("task155-recurring", "Task155 recurring", status: "next",
                              ["projectId": "task155-project", "recurrence": ["rule": "daily", "strategy": "strict"]]),
-                    seedTask("task155-section-only", "Task155 section only", status: "next", ["sectionId": "task155-section"])],
+                    seedTask("task155-section-only", "Task155 section only", status: "next", ["projectId": "task155-project", "sectionId": "task155-section"])],
             projects: [seedProject("task155-project", "Task155 project")], sections: [section])
     }
 
