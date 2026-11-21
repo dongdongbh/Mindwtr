@@ -19004,6 +19004,8 @@ final class FoundationUITests: XCTestCase {
         func option(_ id: String) -> XCUIElement {
             let row = app.buttons[id]
             revealPagedElement(app, row, in: app.scrollViews["board-filter-scroll"])
+            boardEnabled(row)
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "picker reads settle")], timeout: 1)
             boardEnabled(row); XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.001); return row
         }
         search("  TASK78-102  ")
