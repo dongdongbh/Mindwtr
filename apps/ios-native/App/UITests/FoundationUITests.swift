@@ -17435,17 +17435,10 @@ final class FoundationUITests: XCTestCase {
 
     private func projectAddAreaRecovery(createPhase: Bool, expectFailure: Bool) {
         let app = uiApp()
-        let library = createPhase ? "1c42be0d-eb75-4e5e-b6c9-6f773e9208a8" : "05f235e0-3a86-4105-aa49-f0e48280210f"
         let title = createPhase ? "Recover Created Area" : "Recover Assigned Area"
-        app.launchArguments = ["--native-ui-test-library", library]
+        failCommit(app, createPhase ? "areaCreateCommit" : "projectAreaCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed(area: nil))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
         func tap(_ id: String, minimum: CGFloat = 48) {
             let button = app.buttons[id]
             let sheet = app.scrollViews["project-area-sheet"]
@@ -17454,45 +17447,58 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-area-open")
-        if expectFailure {
-            tap("project-area-add")
-            let name = app.textFields["project-area-create-name"]
-            revealPagedElement(app, name, in: app.scrollViews["project-area-sheet"], outerEdge: true)
-            boardEnabled(name); name.tap(); name.typeText(title)
-            tap("project-area-create-color-#10b981", minimum: 44)
-            tap("project-area-create-save")
-            let error = app.staticTexts[createPhase ? "project-area-create-error" : "project-area-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-area-close"].isEnabled)
-                if createPhase {
-                    XCTAssertFalse(name.isEnabled)
-                    XCTAssertEqual(name.value as? String, title)
-                    XCTAssertFalse(app.buttons["project-area-create-save"].isEnabled)
-                    XCTAssertFalse(app.buttons["project-area-create-cancel"].isEnabled)
-                    tap("project-area-create-retry"); boardEnabled(app.buttons["project-area-create-retry"])
-                } else {
-                    let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                        "project-area-choice-", title)).firstMatch
-                    XCTAssertTrue(choice.isSelected); XCTAssertFalse(choice.isEnabled)
-                    XCTAssertFalse(app.buttons["project-area-none"].isEnabled)
-                    tap("project-area-retry"); boardEnabled(app.buttons["project-area-retry"])
-                }
-                XCTAssertTrue(error.exists)
+        func openArea(recovering: Bool) {
+            if recovering { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
+            else {
+                boardEnabled(app.buttons["tab-menu"], timeout: 30)
+                boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
             }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = createPhase ? "Area creation failure keeps exact draft" : "Area assignment failure keeps created Area"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                "project-area-choice-", title))
-            XCTAssertEqual(choice.count, 1)
-            XCTAssertEqual(choice.firstMatch.isSelected, !createPhase)
-            XCTAssertEqual(app.buttons["project-area-none"].isSelected, createPhase)
-            XCTAssertFalse(app.staticTexts["project-area-error"].exists)
-            tap("project-area-close")
+            let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
+            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+            row.tap(); boardTap(app, "project-details-toggle")
+            tap("project-area-open")
         }
+        openArea(recovering: false)
+        tap("project-area-add")
+        let name = app.textFields["project-area-create-name"]
+        revealPagedElement(app, name, in: app.scrollViews["project-area-sheet"], outerEdge: true)
+        boardEnabled(name); name.tap(); name.typeText(title)
+        tap("project-area-create-color-#10b981", minimum: 44)
+        tap("project-area-create-save")
+        let error = app.staticTexts[createPhase ? "project-area-create-error" : "project-area-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-area-close"].isEnabled)
+            if createPhase {
+                XCTAssertFalse(name.isEnabled)
+                XCTAssertEqual(name.value as? String, title)
+                XCTAssertFalse(app.buttons["project-area-create-save"].isEnabled)
+                XCTAssertFalse(app.buttons["project-area-create-cancel"].isEnabled)
+                tap("project-area-create-retry"); boardEnabled(app.buttons["project-area-create-retry"])
+            } else {
+                let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                    "project-area-choice-", title)).firstMatch
+                XCTAssertTrue(choice.isSelected); XCTAssertFalse(choice.isEnabled)
+                XCTAssertFalse(app.buttons["project-area-none"].isEnabled)
+                tap("project-area-retry"); boardEnabled(app.buttons["project-area-retry"])
+            }
+            XCTAssertTrue(error.exists)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = createPhase ? "Area creation failure keeps exact draft" : "Area assignment failure keeps created Area"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        openArea(recovering: true)
+        let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+            "project-area-choice-", title))
+        XCTAssertEqual(choice.count, 1)
+        XCTAssertEqual(choice.firstMatch.isSelected, !createPhase)
+        XCTAssertEqual(app.buttons["project-area-none"].isSelected, createPhase)
+        XCTAssertFalse(app.staticTexts["project-area-error"].exists)
+        tap("project-area-close")
         app.terminate()
     }
 
@@ -20682,8 +20688,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectManagerCreatedAreaCorrection(blocked: Bool) {
-        let library = blocked ? "6960ec5e-6fd7-4585-a0bf-545cf572e71f" : "18fd02e5-6f4c-45dd-8730-e464416028ca"
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, projectFamilySeed())
         app.launchArguments = ["--native-ui-test-library", library,
             blocked ? "--native-project-area-blocked-write" : "--native-project-area-read-failure"]
         app.launch()
@@ -20728,50 +20733,51 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectManagerRecovery(phase: String, failed: Bool) {
-        let libraries = ["rename": "1ea636a9-a4db-4fbe-bc53-792602d89d25",
-                         "create": "ae81cf6a-fb14-48b7-8966-77a7ebbfff6e",
-                         "assignment": "e88e8d77-780c-4151-a148-ec4c68e82305"]
+        let methods = ["rename": "areaRenameCommit", "create": "areaCreateCommit", "assignment": "projectAreaCommit"]
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", libraries[phase]!]; app.launch()
+        failCommit(app, methods[phase]!, count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]; app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let rawName = phase == "rename" ? "  HOME  " : "  Recover Managed Area  "
         func tap(_ id: String) { projectManagerTap(app, id) }
-        openProjectAreaManager(app, recovering: !failed)
-        if failed {
-            if phase == "rename" { tap("area-rename-open-" + source) }
-            let name = app.textFields[phase == "rename" ? "area-rename-name" : "area-create-name"]
-            revealAreaRenameControl(app, name); boardEnabled(name)
-            replaceTextView(name, with: rawName)
-            tap(phase == "rename" ? "area-rename-save" : "area-create-save")
-            let prefix = phase == "assignment" ? "project-area" : "area-" + phase
-            let error = app.staticTexts[prefix + "-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["area-manager-close"].isEnabled)
-                XCTAssertFalse(app.buttons["area-create-save"].isEnabled)
-                XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
-                if phase != "assignment" { XCTAssertEqual(name.value as? String, rawName) }
-                tap(prefix + "-retry"); boardEnabled(app.buttons[prefix + "-retry"])
-                XCTAssertTrue(error.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Project manager exact " + phase + " retry"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            tap("area-manager-close")
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["area-manager-close"])
-            waitForExpectations(timeout: 15)
-            XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label,
-                phase == "rename" ? "HOME" : phase == "assignment" ? "Recover Managed Area" : "Rename Source")
-            tap("project-area-open")
-            if phase != "rename" {
-                let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                    "project-area-choice-", "Recover Managed Area"))
-                XCTAssertEqual(created.count, 1)
-                XCTAssertEqual(created.firstMatch.isSelected, phase == "assignment")
-            }
-            tap("project-area-close")
+        openProjectAreaManager(app)
+        if phase == "rename" { tap("area-rename-open-" + source) }
+        let name = app.textFields[phase == "rename" ? "area-rename-name" : "area-create-name"]
+        revealAreaRenameControl(app, name); boardEnabled(name)
+        replaceTextView(name, with: rawName)
+        tap(phase == "rename" ? "area-rename-save" : "area-create-save")
+        let prefix = phase == "assignment" ? "project-area" : "area-" + phase
+        let error = app.staticTexts[prefix + "-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["area-manager-close"].isEnabled)
+            XCTAssertFalse(app.buttons["area-create-save"].isEnabled)
+            XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
+            if phase != "assignment" { XCTAssertEqual(name.value as? String, rawName) }
+            tap(prefix + "-retry"); boardEnabled(app.buttons[prefix + "-retry"])
+            XCTAssertTrue(error.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Project manager exact " + phase + " retry"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !failed else { return }
+        clearFailCommit(app)
+        app.launch()
+        openProjectAreaManager(app, recovering: true)
+        tap("area-manager-close")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["area-manager-close"])
+        waitForExpectations(timeout: 15)
+        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label,
+            phase == "rename" ? "HOME" : phase == "assignment" ? "Recover Managed Area" : "Rename Source")
+        tap("project-area-open")
+        if phase != "rename" {
+            let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                "project-area-choice-", "Recover Managed Area"))
+            XCTAssertEqual(created.count, 1)
+            XCTAssertEqual(created.firstMatch.isSelected, phase == "assignment")
+        }
+        tap("project-area-close")
         app.terminate()
     }
 
