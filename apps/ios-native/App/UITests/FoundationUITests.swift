@@ -40992,8 +40992,9 @@ extension FoundationUITests {
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ref-source"]
         boardEnabled(row, timeout: 40); row.tap()
         if !app.buttons["task-editor-status-done"].exists { boardTap(app, "task-mode-edit") }
+        task364Details(app)
         let note = app.textViews["task-editor-note"]
-        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
         note.tap()
         note.typeText("See [[Ca")
         XCTAssertTrue(app.descendants(matching: .any)["markdown-reference-suggestions"].waitForExistence(timeout: 15))
