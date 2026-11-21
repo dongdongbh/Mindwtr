@@ -19958,6 +19958,11 @@ final class FoundationUITests: XCTestCase {
                 .allElementsBoundByIndex.filter { $0.exists && $0.frame.minY >= app.scrollViews["project-detail-scroll"].frame.minY }
             XCTAssertEqual(visible.first?.identifier, "task-title-" + title)
         }
+        func completed() -> XCUIElement {
+            let toggle = app.buttons["project-completed-toggle"]
+            revealPagedElement(app, toggle, in: app.scrollViews["project-detail-scroll"])
+            return toggle
+        }
         sort("default")
         projectManagerTap(app, "project-details-toggle"); projectManagerTap(app, "project-notes-toggle")
         let input = app.textViews["project-notes-input"]
@@ -19972,16 +19977,15 @@ final class FoundationUITests: XCTestCase {
         first("d55f6859-cf8e-4643-a1ad-eff6db59262e")
         sort("title", choose: "title")
         tap("project-task-view-options-button"); tap("project-view-completed-option")
-        boardEnabled(app.buttons["project-completed-toggle"])
-        tap("project-completed-toggle")
-        XCTAssertEqual(app.buttons["project-completed-toggle"].value as? String, "Collapse")
+        completed().tap()
+        XCTAssertEqual(completed().value as? String, "Collapse")
         for (choice, firstID) in [("due", "a007e3b4-2789-43b0-8e79-86617f91c5c5"), ("start", "d55f6859-cf8e-4643-a1ad-eff6db59262e"), ("review", "acc031d9-9cac-4296-8420-840bcd17a562"),
                                   ("timeEstimate", "d55f6859-cf8e-4643-a1ad-eff6db59262e"), ("created", "acc031d9-9cac-4296-8420-840bcd17a562"),
                                   ("created-desc", "a007e3b4-2789-43b0-8e79-86617f91c5c5"), ("default", "acc031d9-9cac-4296-8420-840bcd17a562")] {
             tap("project-task-view-options-button"); tap("project-view-sort-option")
             tap("project-sort-option-" + choice)
             boardEnabled(app.buttons["project-task-view-options-button"])
-            XCTAssertEqual(app.buttons["project-completed-toggle"].value as? String, "Collapse")
+            XCTAssertEqual(completed().value as? String, "Collapse")
             first(firstID)
         }
         sort("default", choose: "title")
