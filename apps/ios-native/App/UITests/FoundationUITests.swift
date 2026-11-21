@@ -21713,6 +21713,7 @@ final class FoundationUITests: XCTestCase {
         replace("52"); boardTap(app, "task-mode-view"); boardTap(app, "task-mode-edit")
         XCTAssertEqual(minutes().value as? String, "52")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 15))
         restart(); XCTAssertEqual(minutes().value as? String, "37")
         replace(""); boardTap(app, "task-editor-save"); boardEnabled(app.textFields["search-input"])
         restart(); let empty = minutes(); XCTAssertTrue((empty.value as? String ?? "").isEmpty || empty.value as? String == empty.placeholderValue)
@@ -22010,6 +22011,7 @@ final class FoundationUITests: XCTestCase {
         }
         open(); convert()
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 15))
         app.terminate(); app.launch()
         open(); convert()
         boardTap(app, "task-editor-save")
