@@ -27619,9 +27619,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["archive-project-task175-completed"].exists); app.terminate()
     }
 
+    private func task175TrashFailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(projects: [task172ArchivedProject("task175-completed", "Task175 Completed")]),
+                          "projectDeleteCommit", failures: failures)
+    }
+
     func testTask175ArchiveProjectTrashFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
+        let app = task175TrashFailureApp(failures: 3)
         app.launch(); task173OpenArchive(app); task175ConfirmDelete(app, "task175-completed")
         let list = app.descendants(matching: .any).matching(identifier: "archive-scroll").firstMatch
         for _ in 0..<2 {
@@ -27636,7 +27641,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask175ArchiveProjectTrashColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c8a03e54-7965-4773-a557-4d3489ffb8d0"]
+        let app = task175TrashFailureApp(failures: 1)
+        app.launch(); task173OpenArchive(app); task175ConfirmDelete(app, "task175-completed")
+        task174AwaitArchiveRetry(app); app.terminate()
+        clearFailCommit(app)
         app.launch(); task175OpenTrash(app); task175CheckTrash(app, ids: ["task175-completed"])
         app.terminate(); app.launch(); task175OpenTrash(app); task175CheckTrash(app, ids: ["task175-completed"]); app.terminate()
     }
