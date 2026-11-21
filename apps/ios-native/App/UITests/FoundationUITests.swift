@@ -29564,11 +29564,26 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    private func task189FailureApp(failures: Int) -> XCUIApplication {
+        let pomodoro: [String: Any] = ["linkTask": true]
+        let gtd: [String: Any] = ["pomodoro": pomodoro]
+        let features: [String: Any] = ["pomodoro": true]
+        let settings: [String: Any] = ["features": features, "gtd": gtd]
+        let seed = task186ReferenceSeed(189, actions: ["failed"], fields: ["failed": ["timeSpentMinutes": 17]], settings: settings)
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "referenceTaskBackdateCommit", count: failures)
+        return app
+    }
+
+    private func task189OpenFailedBackdate(_ app: XCUIApplication) {
+        task186Open(app); task186Filter(app, "Task189 action failed"); referenceGroup(app, "none")
+        task189Open(app, "failed", showMinutes: true); task189ChangeMinute(app, "failed"); task189Minutes(app, "45")
+    }
+
     func testTask189ReferenceBackdateFailedSaveRetainsPickerAndExactInput() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "af6a8e7e-5e15-4474-ac31-428f817910c8"]
-        app.launch(); task186Open(app); task186Filter(app, "Task189 action failed"); referenceGroup(app, "none")
-        task189Open(app, "failed", showMinutes: true); task189ChangeMinute(app, "failed"); task189Minutes(app, "45")
+        let app = task189FailureApp(failures: 3)
+        app.launch(); task189OpenFailedBackdate(app)
         task189RecordPicker(app, "failed", phase: "before-save")
         let selected = app.pickerWheels.allElementsBoundByIndex.map { $0.value as? String ?? "" }
         boardTap(app, "reference-backdate-save")
@@ -29588,7 +29603,10 @@ extension FoundationUITests {
 
     func testTask189ReferenceBackdateColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fe61915b-de50-4e12-ab44-f81989020121"]
+        let app = task189FailureApp(failures: 1)
+        app.launch(); task189OpenFailedBackdate(app); boardTap(app, "reference-backdate-save")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
