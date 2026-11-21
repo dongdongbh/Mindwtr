@@ -24396,7 +24396,9 @@ final class FoundationUITests: XCTestCase {
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
         replaceTextView(input, with: "930", tapOffset: CGVector(dx: 0.5, dy: 0.5))
-        let option = task103Option(app, "focusTaskLimit", "1"); option.tap()
+        let option = task103Option(app, "focusTaskLimit", "1")
+        revealPagedElement(app, app.switches["gtd-focusIncludeStartDates"], in: app.scrollViews["gtd-scroll"])
+        option.tap()
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
         waitForExpectations(timeout: 20)
         XCTAssertEqual(input.value as? String, "09:30")
