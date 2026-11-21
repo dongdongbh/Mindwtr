@@ -24930,6 +24930,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task108Toggle(_ app: XCUIApplication, _ type: String, on: Bool) {
         let control = app.switches["gtd-taskEditorSectionOpen-" + type]
+        task144Group(app, type, expanded: true)
         revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"])
         boardEnabled(control)
         if control.value as? String != (on ? "1" : "0") { control.tap() }
