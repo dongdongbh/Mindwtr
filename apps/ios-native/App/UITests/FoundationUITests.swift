@@ -20793,7 +20793,8 @@ final class FoundationUITests: XCTestCase {
 
     private func areaRenameRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "0c4675cf-9a62-4a03-bd1e-c5ce2d64e6dd"]
+        failCommit(app, "areaRenameCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launch()
         let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
         let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
@@ -20801,44 +20802,48 @@ final class FoundationUITests: XCTestCase {
             let button = app.buttons[id]
             revealAreaRenameControl(app, button); boardEnabled(button); button.tap()
         }
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(app.textFields["area-create-name"])
-        if expectFailure {
-            tap("area-rename-open-" + source)
-            let input = app.textFields["area-rename-name"]
-            boardEnabled(input); revealAreaRenameControl(app, input)
-            replaceTextView(input, with: "  HOME  "); tap("area-rename-save")
-            let error = app.staticTexts["area-rename-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertEqual(input.value as? String, "  HOME  ")
-                XCTAssertFalse(input.isEnabled)
-                for id in ["area-manager-close", "area-create-save", "area-create-cancel",
-                           "area-rename-save", "area-rename-cancel", "area-order-sort-name",
-                           "area-order-sort-color", "area-color-open-" + source,
-                           "area-rename-open-" + destination, "area-order-up-" + source] {
-                    XCTAssertFalse(app.buttons[id].isEnabled, id)
-                }
-                XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
-                tap("area-rename-retry"); boardEnabled(app.buttons["area-rename-retry"])
-                XCTAssertTrue(error.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Failed Area merge retains raw draft and Retry"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
-            let survivor = app.buttons["area-rename-open-" + destination]
-            revealAreaRenameControl(app, survivor); boardEnabled(survivor)
-            XCTAssertTrue(survivor.label.contains("HOME"))
-            XCTAssertFalse(app.staticTexts["area-rename-error"].exists)
-            XCTAssertFalse(app.textFields["area-rename-name"].exists)
-            boardTap(app, "area-manager-close")
+        func openAreas() {
+            boardTap(app, "projects-manage-areas")
+            boardEnabled(app.textFields["area-create-name"])
         }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        openAreas()
+        tap("area-rename-open-" + source)
+        let input = app.textFields["area-rename-name"]
+        boardEnabled(input); revealAreaRenameControl(app, input)
+        replaceTextView(input, with: "  HOME  "); tap("area-rename-save")
+        let error = app.staticTexts["area-rename-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertEqual(input.value as? String, "  HOME  ")
+            XCTAssertFalse(input.isEnabled)
+            for id in ["area-manager-close", "area-create-save", "area-create-cancel",
+                       "area-rename-save", "area-rename-cancel", "area-order-sort-name",
+                       "area-order-sort-color", "area-color-open-" + source,
+                       "area-rename-open-" + destination, "area-order-up-" + source] {
+                XCTAssertFalse(app.buttons[id].isEnabled, id)
+            }
+            XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
+            tap("area-rename-retry"); boardEnabled(app.buttons["area-rename-retry"])
+            XCTAssertTrue(error.exists)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Failed Area merge retains raw draft and Retry"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        openAreas()
+        XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
+        let survivor = app.buttons["area-rename-open-" + destination]
+        revealAreaRenameControl(app, survivor); boardEnabled(survivor)
+        XCTAssertTrue(survivor.label.contains("HOME"))
+        XCTAssertFalse(app.staticTexts["area-rename-error"].exists)
+        XCTAssertFalse(app.textFields["area-rename-name"].exists)
+        boardTap(app, "area-manager-close")
         app.terminate()
     }
 
