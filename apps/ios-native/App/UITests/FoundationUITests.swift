@@ -20069,7 +20069,7 @@ final class FoundationUITests: XCTestCase {
                 .withOffset(CGVector(dx: list.frame.maxX - 22, dy: source.frame.midY))
             let end = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: list.frame.maxX - 22, dy: min(max(list.frame.maxY, app.frame.maxY - 52) - 8, destination.elementType == .staticText
-                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.midY + 8)))
+                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.minY + destination.frame.height / 3)))
             start.press(forDuration: 0.8, thenDragTo: end)
             boardEnabled(done)
         }
