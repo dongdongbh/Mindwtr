@@ -17208,15 +17208,11 @@ final class FoundationUITests: XCTestCase {
 
     private func projectTagsRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "003e2d6e-741f-4f42-ab3b-8cc0b19bc823"]
+        failCommit(app, "projectTagsWriteCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         func tap(_ id: String) {
             let button = app.buttons[id]; let sheet = app.scrollViews["project-tags-sheet"]
             if sheet.exists { revealProjectTagControl(app, button, towardTop: id == "project-tags-close") }
@@ -17225,32 +17221,41 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-tags-open")
-        if expectFailure {
-            tap("project-tags-add")
-            let name = app.textFields["project-tags-create-name"]
-            boardEnabled(name); name.tap(); name.typeText("  Recover Tags  ")
-            tap("project-tags-create-save")
-            XCTAssertTrue(app.staticTexts["project-tags-error"].waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-tags-close"].isEnabled)
-                XCTAssertFalse(name.isEnabled)
-                XCTAssertEqual(name.value as? String, "  Recover Tags  ")
-                XCTAssertFalse(app.buttons["project-tags-create-save"].isEnabled)
-                XCTAssertFalse(app.buttons["project-tags-create-cancel"].isEnabled)
-                tap("project-tags-retry"); boardEnabled(app.buttons["project-tags-retry"])
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Failed Tags save retains exact input"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                "project-tags-choice-", "#Recover Tags"))
-            revealProjectTagControl(app, choice.firstMatch)
-            XCTAssertEqual(choice.count, 1); XCTAssertTrue(choice.firstMatch.isSelected)
-            XCTAssertFalse(app.staticTexts["project-tags-error"].exists)
-            tap("project-tags-close")
+        func openTags() {
+            let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
+            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+            row.tap(); boardTap(app, "project-details-toggle")
+            tap("project-tags-open")
         }
+        openTags()
+        tap("project-tags-add")
+        let name = app.textFields["project-tags-create-name"]
+        boardEnabled(name); name.tap(); name.typeText("  Recover Tags  ")
+        tap("project-tags-create-save")
+        XCTAssertTrue(app.staticTexts["project-tags-error"].waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-tags-close"].isEnabled)
+            XCTAssertFalse(name.isEnabled)
+            XCTAssertEqual(name.value as? String, "  Recover Tags  ")
+            XCTAssertFalse(app.buttons["project-tags-create-save"].isEnabled)
+            XCTAssertFalse(app.buttons["project-tags-create-cancel"].isEnabled)
+            tap("project-tags-retry"); boardEnabled(app.buttons["project-tags-retry"])
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Failed Tags save retains exact input"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        openTags()
+        let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+            "project-tags-choice-", "#Recover Tags"))
+        revealProjectTagControl(app, choice.firstMatch)
+        XCTAssertEqual(choice.count, 1); XCTAssertTrue(choice.firstMatch.isSelected)
+        XCTAssertFalse(app.staticTexts["project-tags-error"].exists)
+        tap("project-tags-close")
         app.terminate()
     }
 
@@ -17564,15 +17569,11 @@ final class FoundationUITests: XCTestCase {
 
     private func projectAreaRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b41b1a6b-cb7b-4720-9e03-032b458e96fb"]
+        failCommit(app, "projectAreaCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed(area: nil))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         func tap(_ id: String) {
             let button = app.buttons[id]
             let sheet = app.scrollViews["project-area-sheet"]
@@ -17581,28 +17582,37 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        tap("project-area-open")
-        let choice = "project-area-choice-3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
-        if expectFailure {
-            tap(choice)
-            let error = app.staticTexts["project-area-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-area-close"].isEnabled)
-                XCTAssertFalse(app.buttons[choice].isEnabled)
-                XCTAssertTrue(app.buttons[choice].isSelected)
-                XCTAssertFalse(app.buttons["project-area-none"].isEnabled)
-                tap("project-area-retry"); boardEnabled(app.buttons["project-area-retry"])
-                XCTAssertTrue(error.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Failed Project Area save retains exact selection"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertTrue(app.buttons[choice].isSelected)
-            XCTAssertFalse(app.staticTexts["project-area-error"].exists)
-            tap("project-area-close")
+        func openArea() {
+            let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
+            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+            row.tap(); boardTap(app, "project-details-toggle")
+            tap("project-area-open")
         }
+        openArea()
+        let choice = "project-area-choice-3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
+        tap(choice)
+        let error = app.staticTexts["project-area-error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-area-close"].isEnabled)
+            XCTAssertFalse(app.buttons[choice].isEnabled)
+            XCTAssertTrue(app.buttons[choice].isSelected)
+            XCTAssertFalse(app.buttons["project-area-none"].isEnabled)
+            tap("project-area-retry"); boardEnabled(app.buttons["project-area-retry"])
+            XCTAssertTrue(error.exists)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Failed Project Area save retains exact selection"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        openArea()
+        XCTAssertTrue(app.buttons[choice].isSelected)
+        XCTAssertFalse(app.staticTexts["project-area-error"].exists)
+        tap("project-area-close")
         app.terminate()
     }
 
@@ -18115,48 +18125,51 @@ final class FoundationUITests: XCTestCase {
 
     private func projectNotesWriteRecovery(expectPendingFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ffde5ad8-9d51-49d5-8a59-a09725929926"]
+        failCommit(app, "projectNotesWriteCommit", count: 2)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launch()
-        if expectPendingFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else {
-            boardEnabled(app.textFields["projects-create-title"], timeout: 30)
-        }
-        let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, project, in: app.scrollViews["projects-scroll"])
-        project.tap(); boardTap(app, "project-details-toggle")
-        let toggle = app.buttons["project-notes-toggle"]
-        revealPagedElement(app, toggle, in: pageScroll(app))
-        toggle.tap()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let input = app.textViews["project-notes-input"]
-        boardEnabled(input)
-        if expectPendingFailure {
-            revealPagedElement(app, input, in: pageScroll(app))
-            replaceProjectNotesText(input, with: "Retry Notes")
-            let preview = app.buttons["project-notes-mode-preview"]
-            revealPagedElement(app, preview, in: pageScroll(app))
-            preview.tap()
-            let failure = app.staticTexts["project-notes-write-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 15))
-            XCTAssertEqual(input.value as? String, "Retry Notes")
-            XCTAssertFalse(input.isEnabled)
-            XCTAssertFalse(app.buttons["project-notes-discard"].exists)
-            XCTAssertFalse(app.buttons["project-back"].isEnabled)
-            let retry = app.buttons["project-notes-write-retry"]
-            revealPagedElement(app, retry, in: pageScroll(app))
-            boardTap(app, "project-notes-write-retry")
-            boardEnabled(retry)
-            XCTAssertTrue(failure.exists)
-            XCTAssertEqual(input.value as? String, "Retry Notes")
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Project Notes failed write retains draft"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertEqual(input.value as? String, "Retry Notes")
-            XCTAssertFalse(app.staticTexts["project-notes-write-error"].exists)
-            boardTap(app, "project-back")
+        func openNotes() {
+            let project = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
+            revealPagedElement(app, project, in: app.scrollViews["projects-scroll"])
+            project.tap(); boardTap(app, "project-details-toggle")
+            let toggle = app.buttons["project-notes-toggle"]
+            revealPagedElement(app, toggle, in: pageScroll(app))
+            toggle.tap()
+            boardEnabled(input)
         }
+        openNotes()
+        revealPagedElement(app, input, in: pageScroll(app))
+        replaceProjectNotesText(input, with: "Retry Notes")
+        let preview = app.buttons["project-notes-mode-preview"]
+        revealPagedElement(app, preview, in: pageScroll(app))
+        preview.tap()
+        let failure = app.staticTexts["project-notes-write-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        XCTAssertEqual(input.value as? String, "Retry Notes")
+        XCTAssertFalse(input.isEnabled)
+        XCTAssertFalse(app.buttons["project-notes-discard"].exists)
+        XCTAssertFalse(app.buttons["project-back"].isEnabled)
+        let retry = app.buttons["project-notes-write-retry"]
+        revealPagedElement(app, retry, in: pageScroll(app))
+        boardTap(app, "project-notes-write-retry")
+        boardEnabled(retry)
+        XCTAssertTrue(failure.exists)
+        XCTAssertEqual(input.value as? String, "Retry Notes")
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Project Notes failed write retains draft"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectPendingFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        openNotes()
+        XCTAssertEqual(input.value as? String, "Retry Notes")
+        XCTAssertFalse(app.staticTexts["project-notes-write-error"].exists)
+        boardTap(app, "project-back")
         app.terminate()
     }
 
