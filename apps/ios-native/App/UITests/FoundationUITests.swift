@@ -22125,7 +22125,13 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "search-close")
         }
         func restart() { app.terminate(); launch(library) }
+        func dismissKeyboard() {
+            guard app.keyboards.firstMatch.exists else { return }
+            boardTap(app, "task-mode-edit")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        }
         func minutes() -> XCUIElement {
+            dismissKeyboard()
             let header = app.buttons["task-editor-section-organization"]
             boardEnabled(header)
             revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
@@ -22151,6 +22157,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(field.value as? String == value || (value.isEmpty && field.value as? String == field.placeholderValue))
         }
         func openBackdate(showMinutes: Bool = true) -> XCUIElement? {
+            dismissKeyboard()
             let action = app.buttons["task-editor-backdate"]
             boardEnabled(action)
             revealPagedElement(app, action, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
