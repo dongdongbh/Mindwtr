@@ -27876,9 +27876,19 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task176Flow(_ library: String) {
+    private func task176Seed() -> String {
+        let completed = seedRecent(3_600)
+        return seedDocument(tasks: [task172Completed("task176-plain", "Task176 Plain", status: "done"),
+                                    seedTask("task176-parented", "Task176 Parented", status: "done",
+                                             ["completedAt": completed, "projectId": "task176-project"]),
+                                    seedTask("task176-recurring", "Task176 Recurring", status: "done",
+                                             ["completedAt": completed, "recurrence": ["rule": "daily", "strategy": "strict"]])],
+                            projects: [seedProject("task176-project", "Task176 Project")])
+    }
+
+    private func task176Flow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task176Seed())]
         app.launch(); task176OpenDone(app)
         task176Delete(app, "task176-plain", undo: true)
         task176Delete(app, "task176-parented", undo: false)
@@ -27892,8 +27902,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask176DoneDeleteNormal() { task176Flow("4489ca55-b436-4ab0-b26c-1b234dc66dee") }
-    func testTask176DoneDeleteLargest() { task176Flow("0a2c93d3-46cf-4081-a96e-1fe21063716e") }
+    func testTask176DoneDeleteNormal() { task176Flow() }
+    func testTask176DoneDeleteLargest() { task176Flow() }
 
     func testTask176DoneDeleteSwipeOnly() {
         continueAfterFailure = false
