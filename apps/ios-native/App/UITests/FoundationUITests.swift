@@ -8758,7 +8758,7 @@ final class FoundationUITests: XCTestCase {
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
         }
         for _ in 0..<120 {
-            if fullyVisible(element) { break }
+            if fullyVisible(element) && (element.isHittable || !app.keyboards.firstMatch.exists) { break }
             let next = app.buttons[more]
             if !element.exists && !more.isEmpty && fullyVisible(next) {
                 boardEnabled(next)
