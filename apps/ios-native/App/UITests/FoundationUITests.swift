@@ -18939,6 +18939,15 @@ final class FoundationUITests: XCTestCase {
     func testBoardPickerSearchNormal() { boardPickerSearch(paging: true) }
     func testBoardPickerSearchLargestText() { boardPickerSearch() }
 
+    func testIdleProbeBoardAfterSearchRoundTrip() throws {
+        guard ProcessInfo.processInfo.environment["MINDWTR_UI_IDLE_PROBE"] == "1" else { throw XCTSkip("Idle CPU probe runs only with MINDWTR_UI_IDLE_PROBE=1") }
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task78BoardSeed())]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); idleProbeWindow("inbox-idle"); boardOpen(app)
+        boardTap(app, "search-open"); boardTap(app, "search-close"); boardEnabled(app.buttons["board-filter-open"])
+        idleProbeWindow("board-after-search")
+    }
+
     private func task78BoardSeed() -> String {
         let numbers = (0...102).map { String(format: "%03d", $0) }
         return seedDocument(
@@ -31839,6 +31848,22 @@ extension FoundationUITests {
     func testTask196ReferenceBulkRemoveTagFinalLayoutCancelPagingSuccessAndCold() { task196Flow() }
     func testTask196ReferenceBulkRemoveTagLargestDark() { task196Flow(largest: true) }
     func testTask196ReferenceBulkRemoveTagArabicRTL() { task196Flow(rtl: true) }
+
+    func testIdleProbeTask196RemoveTagQuery() throws {
+        guard ProcessInfo.processInfo.environment["MINDWTR_UI_IDLE_PROBE"] == "1" else { throw XCTSkip("Idle CPU probe runs only with MINDWTR_UI_IDLE_PROBE=1") }
+        let app = uiApp(), library = seedLibrary(app, task196Seed(language: nil))
+        app.launchArguments = task192Arguments(library, rtl: false, largest: false)
+        app.launch(); defer { app.terminate() }
+        task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: false)
+        task196OpenRemove(app); task196Query(app, "Task196 caf")
+        idleProbeWindow("task196-query")
+    }
+
+    func idleProbeWindow(_ name: String) {
+        print("IDLE-PROBE-START " + name + " " + String(Int(Date().timeIntervalSince1970)))
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "idle " + name)], timeout: 20)
+        print("IDLE-PROBE-END " + name + " " + String(Int(Date().timeIntervalSince1970)))
+    }
 
     private func task196ReadEvent(_ app: XCUIApplication, event: String, query: String, request: String? = nil) -> [String: Any] {
         let state = app.staticTexts["reference-bulk-remove-tag-test-read-state"]
