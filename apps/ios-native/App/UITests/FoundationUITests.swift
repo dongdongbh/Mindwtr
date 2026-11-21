@@ -14414,8 +14414,10 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarEventTaskRetiredWarmRetry() throws { try task468RetiredOperation("WARM_RETRY", predispatch: false) }
     func testNativeCalendarEventTaskPredispatchCancel() throws { try task468RetiredOperation("PREDISPATCH_CANCEL", predispatch: true) }
 
-    private func task97Normal(_ library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task97Normal() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("task97-age", "Task97 age", status: "next", ["isFocusedToday": true])]))]
         app.launch(); task97Open(app)
         let age = app.switches["general-show-task-age"]
         revealPagedElement(app, age, in: app.scrollViews["general-scroll"])
@@ -14465,8 +14467,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGeneralPreferencesNormal() { task97Normal("80b4758d-018e-49ca-8c51-55e859e24af9") }
-    func testGeneralPreferencesLargest() { task97Normal("617c40e0-4b86-4998-869d-c623784297dc") }
+    func testGeneralPreferencesNormal() { task97Normal() }
+    func testGeneralPreferencesLargest() { task97Normal() }
 
     func testGeneralPreferencesOptionsFailure() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-general-preference-options-failure"]
@@ -14532,8 +14534,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
-    private func task98Normal(_ library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task98Normal() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task97Open(app)
         for value in ["review", "projects", "calendar", "contexts"] {
             task97Picker(app, "quickAccessView"); boardTap(app, "general-picker-cancel")
@@ -14566,11 +14568,11 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testQuickAccessNormal() { task98Normal("604073a6-d5c1-4279-847e-d9eb4bb8040c") }
-    func testQuickAccessLargest() { task98Normal("af9e1c95-7249-4e9c-bcf5-f70b8bd7124a") }
+    func testQuickAccessNormal() { task98Normal() }
+    func testQuickAccessLargest() { task98Normal() }
 
-    private func task98ReadFailure(_ library: String, flag: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library, flag]
+    private func task98ReadFailure(flag: String) {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), flag]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14584,8 +14586,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "tab-contexts"); XCTAssertTrue(app.buttons["tab-contexts"].isSelected)
         app.terminate()
     }
-    func testQuickAccessReadFailure() { task98ReadFailure("cea1420c-cdae-435b-b1c3-54cae130b56b", flag: "--native-general-preference-read-failure") }
-    func testQuickAccessMenuReadFailure() { task98ReadFailure("9a17e147-3b5b-4d0f-a461-9ddbf3e995b7", flag: "--native-general-preference-menu-read-failure") }
+    func testQuickAccessReadFailure() { task98ReadFailure(flag: "--native-general-preference-read-failure") }
+    func testQuickAccessMenuReadFailure() { task98ReadFailure(flag: "--native-general-preference-menu-read-failure") }
 
     func testQuickAccessRefusal() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task98Seed()), "--native-general-preference-refusal"]
@@ -14668,7 +14670,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralCalendarSystemLargest() { task99Normal() }
 
     func testGeneralCalendarSystemPersianPreferredLanguage() {
-        let app = uiApp(); app.launchArguments = task99Arguments("9d6a141b-c209-4311-80db-6eb1b0aa73fd", language: "fa", locale: "en_US")
+        let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument()), language: "fa", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem")
         XCTAssertTrue(app.buttons["general-option-gregorian"].isSelected)
         XCTAssertTrue(app.buttons["general-option-jalali"].exists)
@@ -14676,7 +14678,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemHidden() {
-        let app = uiApp(); app.launchArguments = task99Arguments("26745e41-f3de-40ca-9d20-c47b7ca2ba2e", language: "en", locale: "en_US")
+        let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument()), language: "en", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         boardTap(app, "general-picker-cancel")
         XCTAssertFalse(app.buttons["general-calendarSystem"].exists)
@@ -14684,7 +14686,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemReadFailure() {
-        let app = uiApp(); app.launchArguments = task99Arguments("c49cceff-f37b-4afa-8568-3b87d8895f99") + ["--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument())) + ["--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14699,17 +14701,24 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemRefusal() {
-        let app = uiApp(); app.launchArguments = task99Arguments("55e5cf8b-ad8f-4b84-a12b-b8b5a7c27563") + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument())) + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-jalali"])
         task97Choose(app, "jalali"); app.terminate()
     }
 
-    func testGeneralCalendarSystemFailedSave() {
-        let app = uiApp(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30")
+    private func task99FailedSave(_ app: XCUIApplication) -> String {
+        let library = seedLibrary(app, seedDocument())
+        app.launchArguments = task99Arguments(library)
+        failCommit(app, "generalPreferenceCommit", count: 3)
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, "jalali", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
+        return library
+    }
+
+    func testGeneralCalendarSystemFailedSave() {
+        let app = uiApp(); _ = task99FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["general-picker-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["general-option-jalali"].isEnabled)
@@ -14721,7 +14730,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralCalendarSystemColdRecoveryAfterLocaleChange() {
-        let app = uiApp(); app.launchArguments = task99Arguments("5f99f737-58d8-4b00-879b-45f65ae69a30", language: "en", locale: "en_US")
+        let app = uiApp(), library = task99FailedSave(app)
+        app.terminate(); clearFailCommit(app)
+        app.launchArguments = task99Arguments(library, language: "en", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         boardTap(app, "general-picker-cancel")
         XCTAssertFalse(app.buttons["general-calendarSystem"].exists)
@@ -14729,8 +14740,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task100Normal(_ library: String, allChoices: Bool = true, initial: String? = "system") {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task100Normal(_ app: XCUIApplication, _ library: String, allChoices: Bool = true, initial: String? = "system") {
+        app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task97Open(app); task97Picker(app, "theme")
         if let initial {
             let option = app.buttons["general-option-" + initial]
@@ -14757,10 +14768,13 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
-    func testGeneralThemeNormal() { task100Normal("e8f237c4-7dde-48ba-b20e-91ef4a93dae7") }
-    func testGeneralThemeLargest() { task100Normal("a9b130be-3183-452b-88e8-596cf45ef73c", allChoices: false) }
-    func testGeneralThemeDeviceFallback() { task100Normal("d1ec74df-400d-4076-917d-3df542bee6c6", allChoices: false, initial: "nord") }
-    func testGeneralThemeUnknown() { task100Normal("609cfdc9-5692-461a-8e14-612900c817a1", allChoices: false, initial: nil) }
+    func testGeneralThemeNormal() { let app = uiApp(); task100Normal(app, seedLibrary(app, task100Seed())) }
+    func testGeneralThemeLargest() { let app = uiApp(); task100Normal(app, seedLibrary(app, task100Seed()), allChoices: false) }
+    func testGeneralThemeDeviceFallback() { task100Normal(uiApp(), "d1ec74df-400d-4076-917d-3df542bee6c6", allChoices: false, initial: "nord") }
+    func testGeneralThemeUnknown() {
+        let app = uiApp()
+        task100Normal(app, seedLibrary(app, seedDocument(settings: ["theme": "legacy-theme"])), allChoices: false, initial: nil)
+    }
 
     func testGeneralThemeReadFailure() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task100Seed())] + ["--native-general-preference-read-failure"]
@@ -14832,8 +14846,7 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    private func task101Normal(_ library: String, initial: String = "en", rtl: Bool = false, values: [String] = ["es", "fa", "ar", "en"]) {
-        let app = uiApp()
+    private func task101Normal(_ app: XCUIApplication, _ library: String, initial: String = "en", rtl: Bool = false, values: [String] = ["es", "fa", "ar", "en"]) {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en)", "-AppleLocale", rtl ? "ar_SA" : "en_US"]
         app.launch(); task97Open(app); task97Picker(app, "language")
         let initialOption = app.buttons["general-option-" + initial]
@@ -14861,12 +14874,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(selected.isSelected); XCTAssertEqual(app.buttons["general-picker-cancel"].label, "Cancel")
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
-    func testGeneralLanguageOverlongDeviceFallback() { task101Normal("d8973e8f-3043-4ca5-a868-1e4fdce247f9", values: ["es", "en"]) }
-    func testGeneralLanguageNormal() { task101Normal("44e4fe46-ecc8-4093-870f-386f38e2aff2") }
-    func testGeneralLanguageLargest() { task101Normal("b0f0a4e8-ecdf-481e-a54a-e31edb3dd8f8", values: ["fa", "en"]) }
-    func testGeneralLanguageDeviceFallback() { task101Normal("918e8af2-a500-48fe-b4bb-d5974e91764c", initial: "es", values: ["es", "en"]) }
-    func testGeneralLanguageUnknown() { task101Normal("2c97942d-2131-426b-8f40-796c349e9e02", initial: "es", values: ["es", "en"]) }
-    func testGeneralLanguageRTLDevice() { task101Normal("82c479ed-2c72-4c07-a599-985153456e6a", rtl: true, values: ["fa", "ar", "en"]) }
+    func testGeneralLanguageOverlongDeviceFallback() { task101Normal(uiApp(), "d8973e8f-3043-4ca5-a868-1e4fdce247f9", values: ["es", "en"]) }
+    func testGeneralLanguageNormal() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed())) }
+    func testGeneralLanguageLargest() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed()), values: ["fa", "en"]) }
+    func testGeneralLanguageDeviceFallback() { task101Normal(uiApp(), "918e8af2-a500-48fe-b4bb-d5974e91764c", initial: "es", values: ["es", "en"]) }
+    func testGeneralLanguageUnknown() { task101Normal(uiApp(), "2c97942d-2131-426b-8f40-796c349e9e02", initial: "es", values: ["es", "en"]) }
+    func testGeneralLanguageRTLDevice() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed()), rtl: true, values: ["fa", "ar", "en"]) }
 
     func testGeneralLanguageReadFailure() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed())] + ["--native-general-preference-language-read-failure"]
@@ -14921,8 +14934,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
-    private func task100SystemAppearance(_ library: String) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task100SystemAppearance() {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task100Seed())]
         app.launch(); task97Open(app)
         for value in ["system", "system-oled"] {
             task97Picker(app, "theme"); task97Choose(app, value)
@@ -14935,8 +14948,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
 
-    func testGeneralThemeSystemLight() { task100SystemAppearance("71813317-e723-4557-944d-70059b95ad84") }
-    func testGeneralThemeSystemDark() { task100SystemAppearance("edcf34cc-4f7c-4d74-8f32-d9fd49d3c1fb") }
+    func testGeneralThemeSystemLight() { task100SystemAppearance() }
+    func testGeneralThemeSystemDark() { task100SystemAppearance() }
 
     private func task96Open(_ app: XCUIApplication, kind: String, deleting: Bool = false) {
         task91Section(app, kind == "context" ? "contexts" : "tags", open: true)
