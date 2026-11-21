@@ -18983,7 +18983,15 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "board-filter-open"); projects()
         boardEnabled(query)
         XCTAssertEqual(query.value as? String, query.placeholderValue)
-        search("task78 project 102"); XCTAssertTrue(option("board-filter-project-task78-project-102").isSelected)
+        search("task78 project 102")
+        let kept = app.buttons["board-filter-project-task78-project-102"]
+        XCTAssertTrue(kept.waitForExistence(timeout: 10)); XCTAssertTrue(kept.isSelected)
+        for selected in [false, true] {
+            kept.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            expectation(for: NSPredicate(format: "selected == %@", NSNumber(value: selected)), evaluatedWith: kept)
+            waitForExpectations(timeout: 10)
+        }
+        XCTAssertTrue(kept.isHittable, "The Project row takes touches after a Search round trip")
         boardTap(app, "board-filter-clear"); boardEnabled(app.buttons["board-filter-clear"])
         boardTap(app, "board-filter-close"); boardEnabled(app.buttons["board-filter-open"])
         app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
