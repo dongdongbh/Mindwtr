@@ -9842,10 +9842,17 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["review-start"], timeout: 30)
     }
 
-    private func task159ReviewRowActions(_ library: String) {
+    private func task159Seed() -> String {
+        seedDocument(tasks: [seedTask("task159-date", "Task159 Date", status: "next", ["reviewAt": "2026-01-01"]),
+                             seedTask("task159-timed", "Task159 Timed", status: "next", ["reviewAt": "2026-01-01T09:00:00.000Z"]),
+                             seedTask("task159-clear", "Task159 Clear", status: "next", ["reviewAt": "2026-01-02"]),
+                             seedTask("task159-future", "Task159 Future", status: "next", ["reviewAt": "2099-01-01"])])
+    }
+
+    private func task159ReviewRowActions() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task159Seed())]
         app.launch()
 
         func reveal(_ id: String) -> XCUIElement {
@@ -9912,8 +9919,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testReviewRowActionsNormal() { task159ReviewRowActions("7a2abbb9-a9d5-42a9-bb3a-e213ddb93d37") }
-    func testReviewRowActionsLargest() { task159ReviewRowActions("68838acc-c0b4-4748-90b8-892acb49a54a") }
+    func testReviewRowActionsNormal() { task159ReviewRowActions() }
+    func testReviewRowActionsLargest() { task159ReviewRowActions() }
 
     func testReviewRowActionFailedSaveRetainsRetry() { reviewRowActionFailure(cold: false) }
 
@@ -26364,9 +26371,17 @@ final class FoundationUITests: XCTestCase {
             title, "Status: Next", "Priority: " + priority)).firstMatch
     }
 
-    private func task154FocusPriorityRegroup(_ library: String) {
+    private func task154Seed() -> String {
+        let gtd: [String: Any] = ["focusGroupBy": "priority", "focusGroupByDefaultsVersion": 1]
+        return seedDocument(tasks: [seedTask("task154-high", "Task154 High", status: "next", ["priority": "high"]),
+                                    seedTask("task154-medium", "Task154 Medium", status: "next", ["priority": "medium"]),
+                                    seedTask("task154-low", "Task154 Low", status: "next", ["priority": "low"])],
+                            settings: ["gtd": gtd])
+    }
+
+    private func task154FocusPriorityRegroup() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task154Seed())]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         let scroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
         let next = app.buttons["focus-section-next"]
@@ -26429,8 +26444,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask154FocusPriorityRegroupNormal() { task154FocusPriorityRegroup("8d77cb7b-8050-469f-8002-ac13ce7f00c1") }
-    func testTask154FocusPriorityRegroupLargest() { task154FocusPriorityRegroup("f4542b36-c84e-47c5-8035-5a69b830b0aa") }
+    func testTask154FocusPriorityRegroupNormal() { task154FocusPriorityRegroup() }
+    func testTask154FocusPriorityRegroupLargest() { task154FocusPriorityRegroup() }
 
     private func task155OpenProject(_ app: XCUIApplication, archived: Bool) {
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -26640,9 +26655,13 @@ final class FoundationUITests: XCTestCase {
             title, "Status: Inbox", "Priority: " + priority)).firstMatch
     }
 
-    private func task157InboxCompletionIdentity(_ library: String) {
+    private func task157InboxCompletionIdentity() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("task157-high", "Task157 High", ["priority": "high"]),
+            seedTask("task157-medium", "Task157 Medium", ["priority": "medium"]),
+            seedTask("task157-low", "Task157 Low", ["priority": "low"])]))]
         app.launch(); boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
         let scroll = pageScroll(app)
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
@@ -26689,8 +26708,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask157InboxCompletionIdentityNormal() { task157InboxCompletionIdentity("5cfe4d95-f7c6-4260-b59e-c0602a4fab2c") }
-    func testTask157InboxCompletionIdentityLargest() { task157InboxCompletionIdentity("3889040f-4507-4692-b862-bd4a32ad5c26") }
+    func testTask157InboxCompletionIdentityNormal() { task157InboxCompletionIdentity() }
+    func testTask157InboxCompletionIdentityLargest() { task157InboxCompletionIdentity() }
 
     private func task158ReviewPriorityRow(_ app: XCUIApplication, title: String, status: String, priority: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(
@@ -26698,9 +26717,18 @@ final class FoundationUITests: XCTestCase {
             title, "Status: " + status, "Priority: " + priority)).firstMatch
     }
 
-    private func task158ReviewOverviewIdentity(_ library: String) {
+    private func task158Seed() -> String {
+        seedDocument(
+            tasks: [seedTask("task158-first", "Task158 First", status: "next", ["priority": "high", "projectId": "task158-project-first"]),
+                    seedTask("task158-second", "Task158 Second", status: "waiting", ["priority": "low", "projectId": "task158-project-second"])],
+            projects: [seedProject("task158-project-first", "Task158 Project First", ["areaId": "task158-area"]),
+                       seedProject("task158-project-second", "Task158 Project Second", ["order": 1, "areaId": "task158-area"])],
+            areas: [seedArea("task158-area", "Task158 Area")])
+    }
+
+    private func task158ReviewOverviewIdentity() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task158Seed())]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -26786,13 +26814,13 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity("f7a24f18-fc4e-4e2f-9c80-035a4b6f0dca") }
-    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity("30d163bd-e9f8-4a68-9efc-e7c4e61d0cab") }
+    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity() }
+    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity() }
 
-    private func task161ReviewControlsScroll(_ library: String, largestText: Bool) {
+    private func task161ReviewControlsScroll(largestText: Bool) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task159Seed())]
         app.launch()
         task159OpenReview(app)
         let scroll = pageScroll(app)
@@ -26878,11 +26906,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask161ReviewControlsScrollNormal() {
-        task161ReviewControlsScroll("a91e0cd1-e173-4c12-9f4d-aff53150f6bf", largestText: false)
+        task161ReviewControlsScroll(largestText: false)
     }
 
     func testTask161ReviewControlsScrollLargest() {
-        task161ReviewControlsScroll("f4ac99c0-259d-4264-b219-c7cae2fb1315", largestText: true)
+        task161ReviewControlsScroll(largestText: true)
     }
     private func task162ContextsPriorityRow(_ app: XCUIApplication, title: String, priority: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(
@@ -26890,9 +26918,16 @@ final class FoundationUITests: XCTestCase {
             title, "Status: Next", "Priority: " + priority)).firstMatch
     }
 
-    private func task162ContextsRowIdentity(_ library: String) throws {
+    private func task162Seed() -> String {
+        seedDocument(tasks: [
+            seedTask("task162-first", "Task162 First", status: "next", ["priority": "high", "contexts": ["@task162-common"]]),
+            seedTask("task162-second", "Task162 Second", status: "next", ["priority": "low", "contexts": ["@task162-common"]]),
+            seedTask("task162-other", "Task162 Other", status: "next", ["priority": "medium", "contexts": ["@task162-other"]])])
+    }
+
+    private func task162ContextsRowIdentity() throws {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task162Seed())]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
         revealPagedElement(app, app.buttons["menu-contexts"], in: pageScroll(app))
@@ -26981,12 +27016,20 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask162ContextsRowIdentityNormal() throws { try task162ContextsRowIdentity("522c4d71-9724-4aaf-92c7-a61317a22034") }
-    func testTask162ContextsRowIdentityLargest() throws { try task162ContextsRowIdentity("8657b665-8b99-400e-8953-5ed128cba548") }
-    private func task164SavedSearchRowIdentity(_ library: String) {
+    func testTask162ContextsRowIdentityNormal() throws { try task162ContextsRowIdentity() }
+    func testTask162ContextsRowIdentityLargest() throws { try task162ContextsRowIdentity() }
+    private func task164Seed() -> String {
+        let searches: [[String: Any]] = [["id": "task164-search", "name": "Task164 Next", "query": "status:next"]]
+        return seedDocument(tasks: [seedTask("task164-first", "Task164 First", status: "next", ["priority": "high"]),
+                                    seedTask("task164-second", "Task164 Second", status: "next", ["priority": "low"]),
+                                    seedTask("task164-other", "Task164 Other", status: "waiting", ["priority": "medium"])],
+                            settings: ["savedSearches": searches])
+    }
+
+    private func task164SavedSearchRowIdentity() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task164Seed())]
 
         func openSearch() {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -27075,17 +27118,26 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask164SavedSearchRowIdentityNormal() {
-        task164SavedSearchRowIdentity("96d44dd4-02e6-4697-95cc-bfe9fe4d0922")
+        task164SavedSearchRowIdentity()
     }
 
     func testTask164SavedSearchRowIdentityLargest() {
-        task164SavedSearchRowIdentity("e7d99581-f08e-474e-9d75-63fba4579586")
+        task164SavedSearchRowIdentity()
     }
 
-    private func task166DeferredRowIdentity(_ library: String) {
+    private func task166Seed() -> String {
+        seedDocument(tasks: [
+            seedTask("task166-waiting-first", "Task166 Waiting First", status: "waiting", ["priority": "high"]),
+            seedTask("task166-waiting-second", "Task166 Waiting Second", status: "waiting", ["priority": "low"]),
+            seedTask("task166-someday-first", "Task166 Someday First", status: "someday", ["priority": "high"]),
+            seedTask("task166-someday-second", "Task166 Someday Second", status: "someday", ["priority": "low"]),
+            seedTask("task166-other", "Task166 Other", status: "next", ["priority": "medium"])])
+    }
+
+    private func task166DeferredRowIdentity() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task166Seed())]
 
         func open(_ surface: String) {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
@@ -27202,11 +27254,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTask166DeferredRowIdentityNormal() {
-        task166DeferredRowIdentity("c195c15c-3452-440c-806a-190ef14e0025")
+        task166DeferredRowIdentity()
     }
 
     func testTask166DeferredRowIdentityLargest() {
-        task166DeferredRowIdentity("c0a39c9f-5d5d-44df-828d-6a87691c732b")
+        task166DeferredRowIdentity()
     }
 
     private func task167MonthlyCustomSelection(_ library: String) {
