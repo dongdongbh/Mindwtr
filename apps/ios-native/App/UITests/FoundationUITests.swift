@@ -39904,3 +39904,35 @@ extension FoundationUITests {
         return app
     }
 }
+
+extension FoundationUITests {
+    func testTaskNoteReferenceSuggestionsShowTheCardAndInsertTheLink() { taskNoteReferenceSuggestions("Native reference suggestions card") }
+    func testTaskNoteReferenceSuggestionsShowTheCardAndInsertTheLinkLargest() {
+        taskNoteReferenceSuggestions("Native reference suggestions card, largest text")
+    }
+
+    private func taskNoteReferenceSuggestions(_ screenshotName: String) {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("ref-source", "Reference source"), seedTask("ref-target", "Call Lee")]))
+        defer { app.terminate() }
+        app.launch()
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ref-source"]
+        boardEnabled(row, timeout: 40); row.tap()
+        if !app.buttons["task-editor-status-done"].exists { boardTap(app, "task-mode-edit") }
+        let note = app.textViews["task-editor-note"]
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.tap()
+        note.typeText("See [[Ca")
+        XCTAssertTrue(app.descendants(matching: .any)["markdown-reference-suggestions"].waitForExistence(timeout: 15))
+        let first = app.buttons["markdown-reference-0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        XCTAssertTrue(first.label.hasPrefix("Call Lee"))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reference source")).matching(identifier: "markdown-reference-0").firstMatch.exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = screenshotName; shot.lifetime = .keepAlways; add(shot)
+        first.tap()
+        expectation(for: NSPredicate(format: "value == %@", "See [[task:ref-target|Call Lee]]"), evaluatedWith: note)
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.buttons["markdown-reference-0"].exists)
+    }
+}
