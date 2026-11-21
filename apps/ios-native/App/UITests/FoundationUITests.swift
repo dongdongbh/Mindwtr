@@ -14438,7 +14438,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralPreferencesLargest() { task97Normal("617c40e0-4b86-4998-869d-c623784297dc") }
 
     func testGeneralPreferencesOptionsFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c5000c31-c95b-47dc-b974-03ad56cd997d", "--native-general-preference-options-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-general-preference-options-failure"]
         app.launch(); task97Open(app)
         let retry = app.buttons["general-retry"]
         revealPagedElement(app, retry, in: app.scrollViews["general-scroll"])
@@ -14448,7 +14448,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesRefusal() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dcd7f927-e996-4071-acdb-7c9cf44d1d82", "--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-ymd"])
@@ -14456,7 +14456,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesReadFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ece98d25-c75a-49c9-807b-28a2091076f2", "--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14470,10 +14470,19 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 20); app.terminate()
     }
 
-    func testGeneralPreferencesFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
-        app.launch(); task97Open(app); task97Picker(app, "dateFormat"); task97Choose(app, "ymd", closes: false)
+    private func generalPreferenceFailedSave(_ app: XCUIApplication, _ seed: String, picker: String, value: String) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "generalPreferenceCommit", count: 3)
+        app.launch(); task97Open(app); task97Picker(app, picker); task97Choose(app, value, closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
+    }
+
+    private func task97FailedSave(_ app: XCUIApplication) {
+        generalPreferenceFailedSave(app, seedDocument(), picker: "dateFormat", value: "ymd")
+    }
+
+    func testGeneralPreferencesFailedSave() {
+        let app = uiApp(); task97FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["general-picker-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["general-option-ymd"].isEnabled)
@@ -14485,7 +14494,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralPreferencesColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "90f8667b-0455-4a88-89e0-28ba516c9520"]
+        let app = uiApp(); task97FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task97Open(app); task97Picker(app, "dateFormat")
         XCTAssertTrue(app.buttons["general-option-ymd"].isSelected)
         boardTap(app, "general-picker-cancel"); app.terminate()
@@ -14547,17 +14557,23 @@ final class FoundationUITests: XCTestCase {
     func testQuickAccessMenuReadFailure() { task98ReadFailure("9a17e147-3b5b-4d0f-a461-9ddbf3e995b7", flag: "--native-general-preference-menu-read-failure") }
 
     func testQuickAccessRefusal() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1726f385-31d4-4669-86fd-cc062a7ab5ff", "--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task98Seed()), "--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-contexts"])
         task97Choose(app, "contexts"); app.terminate()
     }
 
+    private func task98Seed() -> String {
+        seedDocument(settings: ["appearance": ["mobileQuickAccessView": "review"]])
+    }
+
+    private func task98FailedSave(_ app: XCUIApplication) {
+        generalPreferenceFailedSave(app, task98Seed(), picker: "quickAccessView", value: "contexts")
+    }
+
     func testQuickAccessFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
-        app.launch(); task97Open(app); task97Picker(app, "quickAccessView"); task97Choose(app, "contexts", closes: false)
-        XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
+        let app = uiApp(); task98FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["general-picker-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["general-option-contexts"].isEnabled)
@@ -14569,7 +14585,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testQuickAccessColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fcc52828-9290-436e-ad4e-572c42c947ab"]
+        let app = uiApp(); task98FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task97Open(app); task97Picker(app, "quickAccessView")
         XCTAssertTrue(app.buttons["general-option-contexts"].isSelected)
         boardTap(app, "general-picker-cancel"); app.terminate()
@@ -14715,7 +14732,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralThemeUnknown() { task100Normal("609cfdc9-5692-461a-8e14-612900c817a1", allChoices: false, initial: nil) }
 
     func testGeneralThemeReadFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "acd0d32b-78b1-4d1f-8b52-616cc3c619dc"] + ["--native-general-preference-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task100Seed())] + ["--native-general-preference-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14730,17 +14747,23 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralThemeRefusal() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "26088286-6d10-416c-a980-c58a7cf17424"] + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task100Seed())] + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-material3-dark"])
         task97Choose(app, "material3-dark"); app.terminate()
     }
 
+    private func task100Seed() -> String {
+        seedDocument(settings: ["theme": "system"])
+    }
+
+    private func task100FailedSave(_ app: XCUIApplication) {
+        generalPreferenceFailedSave(app, task100Seed(), picker: "theme", value: "material3-dark")
+    }
+
     func testGeneralThemeFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
-        app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
-        XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
+        let app = uiApp(); task100FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["general-picker-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["general-option-material3-dark"].isEnabled)
@@ -14752,7 +14775,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralThemeThemeReadFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a67de63-ff3b-4d25-a61c-af7aee4a979e"] + ["--native-general-preference-theme-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task100Seed())] + ["--native-general-preference-theme-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "theme"); task97Choose(app, "material3-dark", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14768,7 +14791,8 @@ final class FoundationUITests: XCTestCase {
 
 
     func testGeneralThemeColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "34f78767-aa7d-481f-8b1e-4d432250a8fa"]
+        let app = uiApp(); task100FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task97Open(app); task97Picker(app, "theme")
         let option = app.buttons["general-option-material3-dark"]
         revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-material3-dark").firstMatch)
@@ -14814,7 +14838,7 @@ final class FoundationUITests: XCTestCase {
     func testGeneralLanguageRTLDevice() { task101Normal("82c479ed-2c72-4c07-a599-985153456e6a", rtl: true, values: ["fa", "ar", "en"]) }
 
     func testGeneralLanguageReadFailure() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "56582d31-c5c3-42b8-8b77-dfef26cc5cae"] + ["--native-general-preference-language-read-failure"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed())] + ["--native-general-preference-language-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         for _ in 0..<2 {
@@ -14829,17 +14853,23 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralLanguageRefusal() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6ca44a22-bda8-462e-bbdd-947dcab24478"] + ["--native-general-preference-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed())] + ["--native-general-preference-refusal"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
         XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
         boardEnabled(app.buttons["general-option-es"])
         task97Choose(app, "es"); app.terminate()
     }
 
+    private func task101Seed() -> String {
+        seedDocument(settings: ["language": "en"])
+    }
+
+    private func task101FailedSave(_ app: XCUIApplication) {
+        generalPreferenceFailedSave(app, task101Seed(), picker: "language", value: "es")
+    }
+
     func testGeneralLanguageFailedSave() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
-        app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
-        XCTAssertTrue(app.staticTexts["general-error"].waitForExistence(timeout: 20))
+        let app = uiApp(); task101FailedSave(app)
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["general-picker-cancel"].isEnabled)
             XCTAssertFalse(app.buttons["general-option-es"].isEnabled)
@@ -14851,7 +14881,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGeneralLanguageColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "77ba832d-b63d-4d25-afd9-d3ee1b28f9cb"]
+        let app = uiApp(); task101FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); task97Open(app); task97Picker(app, "language")
         let option = app.buttons["general-option-es"]
         revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-es").firstMatch)
