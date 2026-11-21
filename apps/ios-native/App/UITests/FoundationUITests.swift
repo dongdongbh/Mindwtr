@@ -16415,22 +16415,25 @@ final class FoundationUITests: XCTestCase {
 
     private func projectDateRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "7f249d6d-f39a-435b-984a-9b7f2ff28a45"]
+        let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
+        failCommit(app, "projectDateCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject(target, "Metadata parallel Project", ["startDate": "2027-03-08T12:00:00.000Z"])],
+            settings: ["language": "en", "theme": "light", "features": ["projects": true]]))]
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else {
-            boardEnabled(app.textFields["projects-create-title"], timeout: 30)
-        }
-        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
-        let open = app.buttons["project-start-date-open"]
-        revealPagedElement(app, open, in: pageScroll(app))
-        boardEnabled(open); open.tap()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let picker = app.datePickers["project-date-picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        func openStartDate() -> XCUIElementQuery {
+            let row = app.buttons["project-open-" + target]
+            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+            row.tap(); boardTap(app, "project-details-toggle")
+            let open = app.buttons["project-start-date-open"]
+            revealPagedElement(app, open, in: pageScroll(app))
+            boardEnabled(open); open.tap()
+            XCTAssertTrue(picker.waitForExistence(timeout: 10))
+            return openProjectDateCalendar(app)
+        }
         func tap(_ id: String) {
             let button = app.buttons[id]
             revealPagedElement(app, button, in: pageScroll(app))
@@ -16439,31 +16442,34 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        let days = openProjectDateCalendar(app)
-        if expectFailure {
-            XCTAssertEqual(projectDateSelectedDay(days), "8")
-            pickProjectDateDay(days, "9")
-            let failure = app.staticTexts["project-date-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 15))
-            dismissProjectDateCalendar(app)
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-date-cancel"].isEnabled)
-                XCTAssertFalse(app.buttons["project-date-done"].isEnabled)
-                XCTAssertFalse(picker.isEnabled)
-                tap("project-date-retry")
-                boardEnabled(app.buttons["project-date-retry"])
-                XCTAssertTrue(failure.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Project date failed save retains compact draft"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertEqual(projectDateSelectedDay(days), "9")
-            dismissProjectDateCalendar(app)
-            XCTAssertFalse(app.staticTexts["project-date-error"].exists)
-            tap("project-date-cancel")
-            boardTap(app, "project-back")
+        let days = openStartDate()
+        XCTAssertEqual(projectDateSelectedDay(days), "8")
+        pickProjectDateDay(days, "9")
+        let failure = app.staticTexts["project-date-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        dismissProjectDateCalendar(app)
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-date-cancel"].isEnabled)
+            XCTAssertFalse(app.buttons["project-date-done"].isEnabled)
+            XCTAssertFalse(picker.isEnabled)
+            tap("project-date-retry")
+            boardEnabled(app.buttons["project-date-retry"])
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Project date failed save retains compact draft"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        let recovered = openStartDate()
+        XCTAssertEqual(projectDateSelectedDay(recovered), "9")
+        dismissProjectDateCalendar(app)
+        XCTAssertFalse(app.staticTexts["project-date-error"].exists)
+        tap("project-date-cancel")
+        boardTap(app, "project-back")
         app.terminate()
     }
 
@@ -17697,21 +17703,23 @@ final class FoundationUITests: XCTestCase {
 
     private func projectReviewDateRecovery(expectFailure: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8d1aaf12-81b3-43e0-9b4b-fbdd1ea87b26"]
+        failCommit(app, "projectDateCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
-        if expectFailure {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        } else { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        let row = app.buttons["project-open-61181128-5b30-4622-95d0-601658a9d216"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
-        let open = app.buttons["project-review-date-open"]
-        revealPagedElement(app, open, in: pageScroll(app))
-        boardEnabled(open); open.tap()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let picker = app.datePickers["project-date-picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        func openReviewDate() -> XCUIElementQuery {
+            let row = app.buttons["project-open-61181128-5b30-4622-95d0-601658a9d216"]
+            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+            row.tap(); boardTap(app, "project-details-toggle")
+            let open = app.buttons["project-review-date-open"]
+            revealPagedElement(app, open, in: pageScroll(app))
+            boardEnabled(open); open.tap()
+            XCTAssertTrue(picker.waitForExistence(timeout: 10))
+            return openProjectDateCalendar(app)
+        }
         func tap(_ id: String) {
             let button = app.buttons[id]
             revealPagedElement(app, button, in: pageScroll(app), outerEdge: true)
@@ -17719,28 +17727,31 @@ final class FoundationUITests: XCTestCase {
             button.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
         }
-        let days = openProjectDateCalendar(app)
-        if expectFailure {
-            XCTAssertEqual(projectDateSelectedDay(days), "7"); pickProjectDateDay(days, "8")
-            let failure = app.staticTexts["project-date-error"]
-            XCTAssertTrue(failure.waitForExistence(timeout: 15))
-            dismissProjectDateCalendar(app)
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-date-cancel"].isEnabled)
-                XCTAssertFalse(app.buttons["project-date-done"].isEnabled)
-                XCTAssertFalse(picker.isEnabled)
-                tap("project-date-retry"); boardEnabled(app.buttons["project-date-retry"])
-                XCTAssertTrue(failure.exists)
-            }
-            let capture = XCTAttachment(screenshot: app.screenshot())
-            capture.name = "Review Date failed save retains compact draft"
-            capture.lifetime = .keepAlways; add(capture)
-        } else {
-            XCTAssertEqual(projectDateSelectedDay(days), "8")
-            dismissProjectDateCalendar(app)
-            XCTAssertFalse(app.staticTexts["project-date-error"].exists)
-            tap("project-date-cancel")
+        let days = openReviewDate()
+        XCTAssertEqual(projectDateSelectedDay(days), "7"); pickProjectDateDay(days, "8")
+        let failure = app.staticTexts["project-date-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        dismissProjectDateCalendar(app)
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-date-cancel"].isEnabled)
+            XCTAssertFalse(app.buttons["project-date-done"].isEnabled)
+            XCTAssertFalse(picker.isEnabled)
+            tap("project-date-retry"); boardEnabled(app.buttons["project-date-retry"])
+            XCTAssertTrue(failure.exists)
         }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Review Date failed save retains compact draft"
+        capture.lifetime = .keepAlways; add(capture)
+        app.terminate()
+        guard !expectFailure else { return }
+        clearFailCommit(app)
+        app.launch()
+        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
+        let recovered = openReviewDate()
+        XCTAssertEqual(projectDateSelectedDay(recovered), "8")
+        dismissProjectDateCalendar(app)
+        XCTAssertFalse(app.staticTexts["project-date-error"].exists)
+        tap("project-date-cancel")
         app.terminate()
     }
 
