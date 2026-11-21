@@ -28123,9 +28123,13 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task180FailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(task180Seed(), "archivedTasksRestoreCommit", failures: failures)
+    }
+
     func testTask180ArchiveBulkRestoreFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "3faee4e2-2b39-4547-946e-cddd039132f9"]
+        let app = task180FailureApp(failures: 3)
         app.launch(); task172OpenArchive(app); task180SelectAll(app); boardTap(app, "archive-bulk-restore")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -28137,7 +28141,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask180ArchiveBulkRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "041cfe28-a4f9-4397-bb6b-b5aa51037b6a"]
+        let app = task180FailureApp(failures: 1)
+        app.launch(); task172OpenArchive(app); task180SelectAll(app); boardTap(app, "archive-bulk-restore")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
