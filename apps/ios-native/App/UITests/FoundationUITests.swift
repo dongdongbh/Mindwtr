@@ -32117,10 +32117,10 @@ extension FoundationUITests {
         return metadata
     }
 
-    private func task423Flow(_ library: String, largest: Bool = false) {
+    private func task423Flow(largest: Bool = false) {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments(library, largest: largest) + ["--native-about-lookup-unavailable"]
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased(), largest: largest) + ["--native-about-lookup-unavailable"]
         app.launch(); task423Settings(app)
         let search = app.textFields["settings-search"]
         search.tap(); search.typeText("About")
@@ -32144,11 +32144,11 @@ extension FoundationUITests {
     }
 
     func testTask423AboutStaticSupportNormalAndCold() {
-        task423Flow("3ba092bc-4d69-4ffa-9a6f-52745311b5b0")
+        task423Flow()
     }
 
     func testTask423AboutStaticSupportLargestAndCold() {
-        task423Flow("a4f073f3-2f24-433b-8b6e-0420c638fd33", largest: true)
+        task423Flow(largest: true)
     }
 }
 
