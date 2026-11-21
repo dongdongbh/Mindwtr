@@ -7273,6 +7273,17 @@ globalThis.MindwtrHost = {
             return result;
         });
     },
+    iosProjectRepeatWrite(json: string): string {
+        const argumentCount = arguments.length;
+        return submit(async () => {
+            if (argumentCount !== 1 || typeof json !== 'string' || json.length > 4_000) throw new Error('INVALID_INPUT: Project repeat write takes one request');
+            iosWatchReadiness();
+            const input = JSON.parse(json) as Record<string, unknown>;
+            if (!input || typeof input !== 'object' || Object.keys(input).sort().join() !== 'count,projectId,requestId,unit')
+                throw new Error('INVALID_INPUT: Project repeat write takes a request ID, project ID, count and unit');
+            return unwrap(await contract.runProjectEdit({ ...input, kind: 'repeat' } as Parameters<typeof contract.runProjectEdit>[0]));
+        });
+    },
     iosSiriReminderSnapshot(preferredId: string): string {
         const argumentCount = arguments.length;
         return submit(async () => {

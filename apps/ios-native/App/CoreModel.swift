@@ -1093,6 +1093,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectStatusError: String?
     private(set) var projectStatusReadError: String?
     private(set) var projectCalendarReferenceOptions: CoreObject = [:]
+    private(set) var projectRepeat: CoreObject = [:]
+    private(set) var projectRepeatError: String?
     var projectCalendarReferencePresented = false
     var projectCalendarReferenceQuery = ""
     private(set) var projectCalendarReferenceError: String?
@@ -22289,6 +22291,51 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionError = nil
             error = nil
         } catch { projectSectionReadError = error.localizedDescription }
+    }
+
+    func readProjectRepeat() async {
+        let id = projectHeader.text("id")
+        guard ready, selectedSurface == .project, projectCurrent, !id.isEmpty, !busy, !retryNeeded else { return }
+        do {
+            var options = try await query("menuRead", ["projectRepeatOptions", try json(["projectId": id])])
+            guard projectHeader.text("id") == id, Set(options.keys) == Set(["count", "unit", "units", "maxCount", "canEdit"]),
+                  let units = options["units"] as? [String], units.count == 4, options["canEdit"] is Bool,
+                  (options["maxCount"] as? NSNumber)?.intValue ?? 0 > 0 else { throw CocoaError(.coderReadCorrupt) }
+            options["projectId"] = id
+            if projectRepeat.text("projectId") != id { projectRepeatError = nil }
+            projectRepeat = options
+        } catch { projectRepeatError = error.localizedDescription }
+    }
+
+    func clearProjectRepeatError() { projectRepeatError = nil }
+
+    func saveProjectRepeat(count: String, unit: String) async -> Bool {
+        let id = projectHeader.text("id")
+        guard ready, !busy, !retryNeeded, projectRepeat.text("projectId") == id, projectRepeat.flag("canEdit"),
+              (projectRepeat["units"] as? [String])?.contains(unit) == true else { return false }
+        let text = count.trimmingCharacters(in: .whitespaces)
+        let maximum = (projectRepeat["maxCount"] as? NSNumber)?.intValue ?? 0
+        let value = text.allSatisfy({ ("0"..."9").contains($0) }) ? Int(text) : nil
+        guard text.isEmpty || value.map({ (1...maximum).contains($0) }) == true else {
+            projectRepeatError = label("projects.repeatInvalidInterval"); return false
+        }
+        busy = true
+        projectRepeatError = nil
+        defer { finishOperation() }
+        do {
+            let result = try await query("iosProjectRepeatWrite", [try json([
+                "requestId": UUID().uuidString.lowercased(), "projectId": id,
+                "count": value.map { $0 as Any } ?? NSNull(), "unit": value == nil ? NSNull() : unit as Any])])
+            guard result.text("id") == id, result.text("kind") == "repeat",
+                  ["saved", "unchanged", "blocked"].contains(result.text("outcome")) else { throw CocoaError(.coderReadCorrupt) }
+            guard result.text("outcome") != "blocked" else { projectRepeatError = label("projects.repeatSaveFailed"); return false }
+            if result.text("outcome") == "saved" { try await readSelectedSurface() }
+            return true
+        } catch {
+            projectRepeatError = label(error.localizedDescription.contains("PROJECT_REPEAT_TASK_RECURRENCE")
+                ? "projects.repeatTaskConflict" : "projects.repeatSaveFailed")
+            return false
+        }
     }
 
     func readProjectCalendarReference() async {

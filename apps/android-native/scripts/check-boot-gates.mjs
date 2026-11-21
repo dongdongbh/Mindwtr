@@ -1551,7 +1551,17 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     assert.deepEqual([...new Set(writeCalls)].sort(), [...coreWrites].sort(), 'the journaled methods call exactly core\'s write commands');
 
 
-    const readCalls = [...methods.filter((m) => !writes.includes(m.name) && !iosOnlyMethods.includes(m.name)).flatMap((m) => called(m.body)),
+    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'] };
+    {
+        const registry = readFileSync(resolve(app, '../ios-native/Sources/MindwtrNativeCore/HostMethod.swift'), 'utf8');
+        for (const [name, shared] of Object.entries(iosJournaledSharedWrites)) {
+            const method = methods.find((m) => m.name === name);
+            assert(method, `${name} is a host method`);
+            assert.deepEqual(called(method.body), shared, `${name} calls only its shared write`);
+            assert.match(registry, new RegExp(`"${name}": \\.writeText,`), `${name} is journaled by the iOS host`);
+        }
+    }
+    const readCalls = [...methods.filter((m) => !writes.includes(m.name) && !iosOnlyMethods.includes(m.name) && !(m.name in iosJournaledSharedWrites)).flatMap((m) => called(m.body)),
         ...called(table('MENU_READS'))];
     assert.deepEqual(readCalls.filter((name) => coreWrites.includes(name)), [], 'no unjournaled host method calls a core write');
 

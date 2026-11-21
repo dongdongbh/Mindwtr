@@ -1030,6 +1030,7 @@ struct ProjectDetailScreen: View {
             if detailsExpanded && model.projectCurrent && !model.projectSelectionMode {
                 await model.readProjectAttachments()
                 await model.readProjectCalendarReference()
+                await model.readProjectRepeat()
             }
         }
         .task(id: model.projectDetail.text("mutationRevision")) {
@@ -3259,12 +3260,100 @@ private struct ProjectDatesMetadata: View {
             ProjectDateMetadataRow(model: model, palette: palette, field: "dueDate",
                                    value: metadata.text("dueDateLabel"),
                                    hasValue: metadata.flag("hasDueDate"), onResignNotes: onResignNotes)
+            if model.projectRepeat.text("projectId") == model.projectHeader.text("id") {
+                ProjectRepeatMetadataRow(model: model, palette: palette, options: model.projectRepeat)
+            }
             ProjectDateMetadataRow(model: model, palette: palette, field: "reviewAt",
                                    value: metadata.text("reviewDateLabel"),
                                    hasValue: metadata.flag("hasReviewDate"), onResignNotes: onResignNotes)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct ProjectRepeatMetadataRow: View {
+    let model: CoreModel
+    let palette: AppPalette
+    let options: CoreObject
+    @State private var count: String?
+    @State private var unit: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let title = model.label("recurrence.afterCompletion")
+        let savedCount = (options["count"] as? NSNumber).map { $0.stringValue } ?? ""
+        let savedUnit = options.text("unit").isEmpty ? "month" : options.text("unit")
+        let shownCount = count ?? savedCount, shownUnit = unit ?? savedUnit
+        let units = options["units"] as? [String] ?? []
+        let unitLabel = model.label("recurrence.\(shownUnit)Unit")
+        let enabled = options.flag("canEdit") && !model.busy && !model.retryNeeded
+        let dirty = model.projectRepeatError != nil || shownCount.trimmingCharacters(in: .whitespaces) != savedCount
+            || (!shownCount.trimmingCharacters(in: .whitespaces).isEmpty && shownUnit != savedUnit)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: 8) {
+                TextField(model.label("settings.off"), text: Binding(get: { shownCount }, set: { value in
+                    guard value != shownCount else { return }
+                    model.clearProjectRepeatError()
+                    count = String(value.prefix(4))
+                }))
+                .keyboardType(.numberPad).focused($focused).rnFont(14)
+                .padding(.horizontal, 10).frame(minWidth: 64, maxWidth: 96, minHeight: 48)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+                .disabled(!enabled)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("project-repeat-after-count")
+                Menu {
+                    ForEach(units, id: \.self) { option in
+                        Button { model.clearProjectRepeatError(); unit = option } label: {
+                            if option == shownUnit { Label(model.label("recurrence.\(option)Unit"), systemImage: "checkmark") }
+                            else { Text(model.label("recurrence.\(option)Unit")) }
+                        }
+                        .accessibilityIdentifier("project-repeat-after-unit-" + option)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(unitLabel).rnFont(14).foregroundStyle(palette.text).lineLimit(1)
+                        Image(systemName: "chevron.down").font(.system(size: 12)).foregroundStyle(palette.secondary)
+                    }
+                    .padding(.horizontal, 10).frame(minHeight: 48)
+                    .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .disabled(!enabled)
+                .accessibilityLabel(model.label("recurrence.repeatEvery"))
+                .accessibilityValue(unitLabel)
+                .accessibilityIdentifier("project-repeat-after-unit")
+                Spacer(minLength: 0)
+            }
+            if options.flag("canEdit") && dirty {
+                Button {
+                    focused = false
+                    Task {
+                        if await model.saveProjectRepeat(count: shownCount, unit: shownUnit) { count = nil; unit = nil }
+                    }
+                } label: {
+                    Text(model.label("common.save")).rnFont(14, .semibold).foregroundStyle(palette.onTint)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(palette.tint, in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!enabled)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("project-repeat-after-save")
+            }
+            if let message = model.projectRepeatError {
+                Text(message).rnFont(13).foregroundStyle(palette.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("project-repeat-after-error")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: options.text("projectId")) { _ in count = nil; unit = nil }
     }
 }
 

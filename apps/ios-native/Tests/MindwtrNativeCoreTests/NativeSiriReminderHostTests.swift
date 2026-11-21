@@ -86,9 +86,33 @@ final class NativeSiriReminderHostTests: XCTestCase {
         XCTAssertEqual(try count("tasks"), 0)
     }
 
+    func testProjectRepeatReadsTheSharedMenuReadAndSavesThroughTheIOSWrite() async throws {
+        let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
+        do {
+            let sql = try SQLiteBridge(url: database), at = "2026-10-08T00:00:00.000Z"
+            defer { sql.close() }
+            _ = try sql.execute("INSERT INTO projects(id,title,status,color,orderNum,tagIds,isSequential,isFocused,createdAt,updatedAt,rev,revBy) VALUES ('repeat-project','Quarterly taxes','active','#123456',1,'[]',0,0,?,?,1,'fixture')", parametersJSON: json([at, at]))
+        }
+        let core = host(); _ = try await core.start()
+        func options() async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["projectRepeatOptions", json(["projectId": "repeat-project"])])))
+        }
+        let first = try await options()
+        XCTAssertEqual(Set(first.keys), Set(["count", "unit", "units", "maxCount", "canEdit"]))
+        XCTAssertEqual(first["units"] as? [String], ["day", "week", "month", "year"])
+        let saved = try object(await core.call("iosProjectRepeatWrite", argumentsJSON: json([json([
+            "requestId": UUID().uuidString.lowercased(), "projectId": "repeat-project", "count": 2, "unit": "week"])])))
+        XCTAssertEqual(saved["outcome"] as? String, "saved")
+        let repeating = try await options()
+        XCTAssertEqual(repeating["count"] as? Int, 2)
+        XCTAssertEqual(repeating["unit"] as? String, "week")
+        await core.close()
+        XCTAssertEqual(try count("projects"), 1)
+    }
+
     func testMalformedJournalsForTheNativeWritesAreRefusedBeforeTheCaptureCheck() async throws {
         let journal = database.appendingPathExtension("pending.json")
-        for method in ["iosSiriReminderApply"] {
+        for method in ["iosSiriReminderApply", "iosProjectRepeatWrite"] {
             let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
             try Data(json(["version": 2, "method": method, "argumentsJSON": "[\"x\",\"y\",\"z\"]"]).utf8).write(to: journal)
             let core = host()
