@@ -23526,7 +23526,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateReadFailureRetry() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "ee66f858-0500-47e3-bc85-2ae6376f103f",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-person-create-read-failure"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Read Person 92")
@@ -23570,14 +23570,19 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testManagePersonCreateSaveFailure() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "fd51b5a3-23f3-4d7b-8805-ecb79d8f183b"]
+    private func task92FailedSave(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        failCommit(app, "managePersonCreateCommit", count: 3)
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Retry Person 92")
         task92PersonTap(app, "save")
+        XCTAssertTrue(app.staticTexts["manage-person-create-error"].waitForExistence(timeout: 20))
+    }
+
+    func testManagePersonCreateSaveFailure() {
+        let app = uiApp()
+        task92FailedSave(app)
         let failure = app.staticTexts["manage-person-create-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-person-create-save"].isEnabled)
             XCTAssertFalse(app.buttons["manage-person-create-cancel"].isEnabled)
@@ -23595,7 +23600,8 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateColdRecovery() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "fd51b5a3-23f3-4d7b-8805-ecb79d8f183b"]
+        task92FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
         task92OpenPeople(app)
@@ -23609,7 +23615,7 @@ final class FoundationUITests: XCTestCase {
 
     func testManagePersonCreateDefiniteRefusal() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "b442bc25-703f-4437-bd36-7f724fb6fe3b",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()),
                                "--native-manage-person-create-refusal"]
         app.launch(); task92OpenPeople(app); task92OpenPersonEditor(app)
         task92FillPerson(app, name: "Native Refusal Person 92")
