@@ -28211,9 +28211,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertNotEqual(minute.value as? String, original)
     }
 
-    private func task179DateFlow(_ library: String) {
+    private func task179DateFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task178Seed(179, status: "archived"))]
         app.launch(); task172OpenArchive(app)
         task179OpenDate(app, "same"); task179DateButton(app, "save")
         for suffix in ["change", "recurring"] {
@@ -28230,8 +28230,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask179ArchiveCompletedAtNormal() { task179DateFlow("9e760d03-9cf9-410d-b2df-da0fdcc4044c") }
-    func testTask179ArchiveCompletedAtLargest() { task179DateFlow("e3e6e16b-6b10-42fd-b186-d44f9cdd49f1") }
+    func testTask179ArchiveCompletedAtNormal() { task179DateFlow() }
+    func testTask179ArchiveCompletedAtLargest() { task179DateFlow() }
 
     func testTask179ArchiveCompletedAtCancel() {
         continueAfterFailure = false
