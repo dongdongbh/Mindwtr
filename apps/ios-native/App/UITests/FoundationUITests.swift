@@ -28087,9 +28087,20 @@ final class FoundationUITests: XCTestCase {
         XCTAssertNotEqual(minute.value as? String, original)
     }
 
-    private func task178DateFlow(_ library: String) {
+    private func task178Seed(_ number: Int, status: String) -> String {
+        let completed = seedRecent(3_600)
+        let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
+        let tasks: [[String: Any]] = ["same", "change", "recurring", "cancel"].map { (suffix: String) -> [String: Any] in
+            var fields: [String: Any] = ["completedAt": completed]
+            if suffix == "recurring" { fields["recurrence"] = recurrence }
+            return self.seedTask("task\(number)-" + suffix, "Task\(number) " + suffix.capitalized, status: status, fields)
+        }
+        return seedDocument(tasks: tasks)
+    }
+
+    private func task178DateFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task178Seed(178, status: "done"))]
         app.launch(); task176OpenDone(app)
         task178OpenDate(app, "same"); task178DateButton(app, "save")
         for suffix in ["change", "recurring"] {
@@ -28107,8 +28118,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask178DoneCompletedAtNormal() { task178DateFlow("853e2e3d-7330-4d0d-86fb-af28ddff576f") }
-    func testTask178DoneCompletedAtLargest() { task178DateFlow("84dfc4ac-9de1-43a4-ae92-0aba15b11988") }
+    func testTask178DoneCompletedAtNormal() { task178DateFlow() }
+    func testTask178DoneCompletedAtLargest() { task178DateFlow() }
 
     func testTask178DoneCompletedAtCancel() {
         continueAfterFailure = false
