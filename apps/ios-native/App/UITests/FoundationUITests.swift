@@ -27427,9 +27427,18 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-close")
     }
 
-    private func task172RestoreFlow(_ library: String) {
+    private func task172RestoreSeed() -> String {
+        let archivedAt = seedRecent(3_600)
+        return seedDocument(tasks: [task172Completed("task172-completed", "Task172 Completed"),
+                                    seedTask("task172-cancelled", "Task172 Cancelled", status: "archived", ["cancelledAt": archivedAt]),
+                                    seedTask("task172-parent", "Task172 Parent", status: "archived",
+                                             ["completedAt": archivedAt, "projectId": "task172-project"])],
+                            projects: [task172ArchivedProject("task172-project", "Task172 Project")])
+    }
+
+    private func task172RestoreFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task172RestoreSeed())]
         app.launch(); task172OpenArchive(app)
         for suffix in ["completed", "cancelled", "parent"] {
             task172RevealRestore(app, suffix).tap()
@@ -27444,8 +27453,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask172ArchiveRestoreNormal() { task172RestoreFlow("201de2ed-1d28-4fc8-8d42-0b47589ad76b") }
-    func testTask172ArchiveRestoreLargest() { task172RestoreFlow("926df5ee-74fe-42b1-ac93-1fa467b9fb17") }
+    func testTask172ArchiveRestoreNormal() { task172RestoreFlow() }
+    func testTask172ArchiveRestoreLargest() { task172RestoreFlow() }
 
     private func task172Completed(_ id: String, _ title: String, status: String = "archived") -> [String: Any] {
         seedTask(id, title, status: status, ["completedAt": seedRecent(3_600)])
