@@ -19764,9 +19764,31 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func taskFocusStarSeed() -> String {
+        let gtd: [String: Any] = ["focusTaskLimit": 1]
+        return seedDocument(tasks: [seedTask("acc031d9-9cac-4296-8420-840bcd17a562", "Task focus star A", status: "next"),
+                                    seedTask("d55f6859-cf8e-4643-a1ad-eff6db59262e", "Task focus star B", status: "next")],
+                            settings: ["gtd": gtd])
+    }
+
+    private func taskFocusStarFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskFocusStarSeed())]
+        failCommit(app, "taskFocusCommit", count: failures)
+        return app
+    }
+
+    private func tapTaskFocusStarUntilFailure(_ app: XCUIApplication) -> XCUIElement {
+        openTaskFocusTest(app)
+        let star = app.buttons["task-focus-acc031d9-9cac-4296-8420-840bcd17a562"]
+        revealPagedElement(app, star, in: app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch)
+        boardEnabled(star); star.tap()
+        XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 15))
+        return star
+    }
+
     func testTaskEditorFocusStarSavesAndRefusesPastTheLimit() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "163d398f-1da1-4310-aa97-17ef3f25ce5e"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskFocusStarSeed())]
         app.launch(); openTaskFocusTest(app)
         let aID = "acc031d9-9cac-4296-8420-840bcd17a562"
         let bID = "d55f6859-cf8e-4643-a1ad-eff6db59262e"
@@ -19849,13 +19871,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskFocusStarFailureKeepsExactRequest() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "53675bda-dd8f-4c63-88e0-0e44de40eb52"]
-        app.launch(); openTaskFocusTest(app)
-        let star = app.buttons["task-focus-acc031d9-9cac-4296-8420-840bcd17a562"]
-        revealPagedElement(app, star, in: app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch)
-        boardEnabled(star); star.tap()
-        XCTAssertTrue(app.staticTexts["persistence-error"].waitForExistence(timeout: 15))
+        let app = taskFocusStarFailureApp(failures: 3)
+        app.launch(); let star = tapTaskFocusStarUntilFailure(app)
         for _ in 0..<2 {
             XCTAssertFalse(star.isEnabled)
             let retry = app.buttons["persistence-retry"]
@@ -19868,8 +19885,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskFocusStarColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "53675bda-dd8f-4c63-88e0-0e44de40eb52"]
+        let app = taskFocusStarFailureApp(failures: 1)
+        app.launch(); _ = tapTaskFocusStarUntilFailure(app); app.terminate()
+        clearFailCommit(app)
         app.launch()
         let star = app.buttons["task-focus-acc031d9-9cac-4296-8420-840bcd17a562"].firstMatch
         boardEnabled(star, timeout: 30); XCTAssertEqual(star.label, "Remove from focus")
