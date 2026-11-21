@@ -21520,9 +21520,25 @@ final class FoundationUITests: XCTestCase {
         tap("task-view-close")
     }
 
-    func testTaskRecurrenceFocusedSaveWeeklyCustomUntilDiscardAndRestart() {
+    func testTaskRecurrenceFocusedSaveDailyWeeklyDiscardAndRestart() {
+        taskRecurrenceEditor(monthlyPhase: false)
+    }
+
+    func testTaskRecurrenceMonthlyCustomUntilNoneDiscardAndRestart() {
+        taskRecurrenceEditor(monthlyPhase: true)
+    }
+
+    private func taskRecurrenceEditor(monthlyPhase: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        let title = "iOS recurrence " + String(UUID().uuidString.prefix(8))
+        if monthlyPhase {
+            let recurrence: [String: Any] = ["rule": "weekly", "strategy": "fluid", "byDay": ["TU"], "count": 7]
+            let seed = seedDocument(tasks: [seedTask("ios-recurrence-monthly", title,
+                                                     ["recurrence": recurrence, "showFutureRecurrence": true])])
+            app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        } else {
+            app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        }
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -21549,7 +21565,6 @@ final class FoundationUITests: XCTestCase {
             expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)
             waitForExpectations(timeout: 10)
         }
-        let title = "iOS recurrence " + String(UUID().uuidString.prefix(8))
         func openOwnedTask() {
             if !app.textFields["search-input"].exists {
                 enabled(app.buttons["search-open"], timeout: 30)
@@ -21572,82 +21587,86 @@ final class FoundationUITests: XCTestCase {
             if relaunch { app.terminate(); app.launch() }
             openOwnedTask()
         }
-        enabled(app.buttons["capture-open"], timeout: 30)
-        app.buttons["capture-open"].tap()
-        app.textViews["capture-input"].typeText(title)
-        enabled(app.buttons["capture-save"])
-        app.buttons["capture-save"].tap()
-        openOwnedTask()
-        tap("task-recurrence-rule-daily")
-        selected("task-recurrence-rule-daily")
         let interval = app.textFields["task-recurrence-interval"]
-        reveal(interval)
-        interval.tap()
-        interval.typeText(XCUIKeyboardKey.delete.rawValue + "5")
-        assertValue(interval, "5")
-        interval.typeText(XCUIKeyboardKey.delete.rawValue)
-
-
-        enabled(app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch)
-        XCTAssertTrue(app.keyboards.firstMatch.exists)
-        let blank = interval.value as? String ?? ""
-        XCTAssertTrue(blank.isEmpty || blank == interval.placeholderValue, "Core replaced a focused blank interval")
-        interval.typeText("2")
-        saveAndOpen(relaunch: true)
-        selected("task-recurrence-rule-daily")
-        assertValue(interval, "2")
-
-        tap("task-recurrence-rule-weekly")
-        selected("task-recurrence-rule-weekly")
-        let monday = "task-recurrence-weekday-MO"
-        let tuesday = "task-recurrence-weekday-TU"
-        reveal(app.buttons[monday])
-        let initialMonday = app.buttons[monday].isSelected
-        let initialTuesday = app.buttons[tuesday].isSelected
-
-        app.buttons[monday].tap()
-        app.buttons[tuesday].tap()
-        app.buttons[monday].tap()
-        selected(monday, initialMonday)
-        selected(tuesday, !initialTuesday)
-        tap("task-recurrence-ends-count")
-        let count = app.textFields["task-recurrence-count"]
-        reveal(count)
-        count.tap()
-        count.typeText(XCUIKeyboardKey.delete.rawValue + "7")
-        tap("task-recurrence-strategy")
-        selected("task-recurrence-strategy")
         let future = app.switches["task-recurrence-show-future"]
-        reveal(future)
-        XCTAssertGreaterThan(future.frame.width, 100, "The accessible toggle represents the entire Calendar card")
-        future.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
-        assertValue(future, "1")
-        saveAndOpen(relaunch: true)
-        selected("task-recurrence-rule-weekly")
-        selected(monday, initialMonday)
-        selected(tuesday, !initialTuesday)
-        reveal(count)
-        assertValue(count, "7")
-        selected("task-recurrence-strategy")
-        assertValue(future, "1")
+        if !monthlyPhase {
+            enabled(app.buttons["capture-open"], timeout: 30)
+            app.buttons["capture-open"].tap()
+            app.textViews["capture-input"].typeText(title)
+            enabled(app.buttons["capture-save"])
+            app.buttons["capture-save"].tap()
+            openOwnedTask()
+            tap("task-recurrence-rule-daily")
+            selected("task-recurrence-rule-daily")
+            reveal(interval)
+            interval.tap()
+            interval.typeText(XCUIKeyboardKey.delete.rawValue + "5")
+            assertValue(interval, "5")
+            interval.typeText(XCUIKeyboardKey.delete.rawValue)
 
 
-        tap("task-recurrence-ends-never", upward: false)
-        tap("task-recurrence-strategy")
-        reveal(future)
-        future.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
-        assertValue(future, "0")
-        tap("task-mode-view")
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
-        tap("task-view-close")
-        tap("task-editor-discard")
+            enabled(app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch)
+            XCTAssertTrue(app.keyboards.firstMatch.exists)
+            let blank = interval.value as? String ?? ""
+            XCTAssertTrue(blank.isEmpty || blank == interval.placeholderValue, "Core replaced a focused blank interval")
+            interval.typeText("2")
+            saveAndOpen(relaunch: true)
+            selected("task-recurrence-rule-daily")
+            assertValue(interval, "2")
+
+            tap("task-recurrence-rule-weekly")
+            selected("task-recurrence-rule-weekly")
+            let monday = "task-recurrence-weekday-MO"
+            let tuesday = "task-recurrence-weekday-TU"
+            reveal(app.buttons[monday])
+            let initialMonday = app.buttons[monday].isSelected
+            let initialTuesday = app.buttons[tuesday].isSelected
+
+            app.buttons[monday].tap()
+            app.buttons[tuesday].tap()
+            app.buttons[monday].tap()
+            selected(monday, initialMonday)
+            selected(tuesday, !initialTuesday)
+            tap("task-recurrence-ends-count")
+            let count = app.textFields["task-recurrence-count"]
+            reveal(count)
+            count.tap()
+            count.typeText(XCUIKeyboardKey.delete.rawValue + "7")
+            tap("task-recurrence-strategy")
+            selected("task-recurrence-strategy")
+            reveal(future)
+            XCTAssertGreaterThan(future.frame.width, 100, "The accessible toggle represents the entire Calendar card")
+            future.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
+            assertValue(future, "1")
+            saveAndOpen(relaunch: true)
+            selected("task-recurrence-rule-weekly")
+            selected(monday, initialMonday)
+            selected(tuesday, !initialTuesday)
+            reveal(count)
+            assertValue(count, "7")
+            selected("task-recurrence-strategy")
+            assertValue(future, "1")
+
+
+            tap("task-recurrence-ends-never", upward: false)
+            tap("task-recurrence-strategy")
+            reveal(future)
+            future.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
+            assertValue(future, "0")
+            tap("task-mode-view")
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+            tap("task-view-close")
+            tap("task-editor-discard")
+            openOwnedTask()
+            selected("task-recurrence-rule-weekly")
+            reveal(count)
+            assertValue(count, "7")
+            selected("task-recurrence-strategy")
+            assertValue(future, "1")
+            return
+        }
         openOwnedTask()
         selected("task-recurrence-rule-weekly")
-        reveal(count)
-        assertValue(count, "7")
-        selected("task-recurrence-strategy")
-        assertValue(future, "1")
-
         tap("task-recurrence-rule-monthly", upward: false)
         selected("task-recurrence-monthly-day")
         selected("task-recurrence-monthly-custom", false)
