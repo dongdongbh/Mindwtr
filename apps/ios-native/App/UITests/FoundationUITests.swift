@@ -30875,9 +30875,11 @@ extension FoundationUITests {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task195 before " + operation; shot.lifetime = .keepAlways; add(shot)
     }
 
-    private func task195Flow(_ library: String, rtl: Bool = false, largest: Bool = false) {
+    private func task195Flow(rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
         let app = uiApp()
+        let library = seedLibrary(app, task193FlowSeed(["inbox"], language: rtl ? "ar" : nil,
+                                                       tags: ["task193-inbox-04": ["#Task195 caf\u{00E9} \u{1F9ED}"]]))
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task193Range(app, status: "inbox", rtl: rtl)
@@ -30919,9 +30921,9 @@ extension FoundationUITests {
         task195Clean(app); app.terminate()
     }
 
-    func testTask195ReferenceBulkAddTagCancelNoopSuccessAndCold() { task195Flow("6513412d-cda5-4217-b6f1-ee7b8fcfe81c") }
-    func testTask195ReferenceBulkAddTagLargestDark() { task195Flow("c432cae6-6173-46dc-bd43-8664ecd49119", largest: true) }
-    func testTask195ReferenceBulkAddTagArabicRTL() { task195Flow("75e51f1c-322e-49d5-a8ea-4c42307498c4", rtl: true) }
+    func testTask195ReferenceBulkAddTagCancelNoopSuccessAndCold() { task195Flow() }
+    func testTask195ReferenceBulkAddTagLargestDark() { task195Flow(largest: true) }
+    func testTask195ReferenceBulkAddTagArabicRTL() { task195Flow(rtl: true) }
 
     private func task195SelectedRows(_ app: XCUIApplication, phase: String) {
         for id in task193IDs("inbox") {
