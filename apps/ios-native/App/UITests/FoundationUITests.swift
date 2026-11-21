@@ -3909,7 +3909,7 @@ final class FoundationUITests: XCTestCase {
         download.tap()
         let loading = app.descendants(matching: .any).matching(identifier: "task-attachment-downloading-" + task364AttachmentID).firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout: 10))
-        XCTAssertFalse(download.isEnabled)
+        XCTAssertFalse(download.exists)
         XCTAssertFalse(app.buttons["task-attachment-open-" + task364AttachmentID].isEnabled)
         XCTAssertFalse(app.buttons["task-editor-save"].isEnabled)
         XCTAssertFalse(app.buttons["task-view-close"].isEnabled)
