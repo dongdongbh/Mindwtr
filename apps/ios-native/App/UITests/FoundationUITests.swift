@@ -27959,9 +27959,16 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task177StatusFlow(_ library: String) {
+    private func task177Seed() -> String {
+        let tasks: [[String: Any]] = ["inbox", "next", "waiting", "someday", "reference", "noop"].map { (suffix: String) -> [String: Any] in
+            self.task172Completed("task177-" + suffix, "Task177 " + suffix.capitalized, status: "done")
+        }
+        return seedDocument(tasks: tasks)
+    }
+
+    private func task177StatusFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task177Seed())]
         app.launch(); task176OpenDone(app)
         for status in ["inbox", "next", "waiting", "someday", "reference"] {
             task177OpenStatus(app, status); app.buttons["done-status-" + status].firstMatch.tap()
@@ -27978,9 +27985,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask177DoneStatusCanonical() { task177StatusFlow("859bd1ae-46b9-4679-b147-d7cf2662a428") }
-    func testTask177DoneStatusNormal() { task177StatusFlow("9871a26f-321f-4dbc-ad97-6942f7bdba1a") }
-    func testTask177DoneStatusLargest() { task177StatusFlow("bc9b8b00-2c6e-4f29-91a8-3033dbea0b27") }
+    func testTask177DoneStatusCanonical() { task177StatusFlow() }
+    func testTask177DoneStatusNormal() { task177StatusFlow() }
+    func testTask177DoneStatusLargest() { task177StatusFlow() }
 
     func testTask177DoneStatusNoopAndCancel() {
         continueAfterFailure = false
