@@ -90,6 +90,28 @@ describe('native host contract: the capture popup', () => {
         expect(host.openQuickCapture({ initialProps: { projectId: 'missing' } })).toMatchObject({ ok: false });
     });
 
+    it('saves a project capture opened as Next as a Next action in that project', async () => {
+        const { host } = await openHost();
+        const plain = value(host.openQuickCapture({ initialProps: { projectId: 'p-home' } })).options;
+        expect(plain.status).toBeUndefined();
+        const opened = value(host.openQuickCapture({ initialProps: { projectId: 'p-home', status: 'next' } })).options;
+        expect(opened.status).toBe('next');
+        const shown = value(host.getQuickCaptureView({ text: 'Order paint', options: opened })).options;
+        const options = value(host.editQuickCapture({ text: 'Order paint', options: shown, edit: { type: 'setNote', value: 'Two cans' } })).view.options;
+        expect(options).toMatchObject({ status: 'next', note: 'Two cans' });
+        const captureId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: 'Order paint', options, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
+        const plainId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: 'Plain capture', options: plain, captureId: plainId }))).toMatchObject({ kind: 'saved' });
+        await flushPendingSave();
+        const tasks = useTaskStore.getState()._allTasks;
+        expect(tasks.find(task => task.id === captureId)).toMatchObject({ projectId: 'p-home', status: 'next' });
+        expect(tasks.find(task => task.id === plainId)).toMatchObject({ projectId: 'p-home', status: 'inbox' });
+        expect(host.openQuickCapture({ initialProps: { status: 'next' } })).toMatchObject({ ok: false });
+        expect(host.openQuickCapture({ initialProps: { projectId: 'p-home', status: 'waiting' } })).toMatchObject({ ok: false });
+        expect(host.getQuickCaptureView({ text: 'x', options: { ...options, status: 'waiting' as 'next' } })).toMatchObject({ ok: false });
+    });
+
     it('retains an autocomplete project that disappears before selection and refuses a fallback save', async () => {
         const { host } = await openHost();
         const text = 'Call +La';
