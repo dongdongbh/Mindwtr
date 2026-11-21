@@ -32136,7 +32136,7 @@ extension FoundationUITests {
     func testTask198BackupCloseDiscardsLateFile() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments("739d2345-4101-4354-8c6f-1d41b4880292") + ["--native-backup-export-hold-once"]
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased()) + ["--native-backup-export-hold-once"]
         app.launch(); task197Data(app); boardTap(app, "backup-disclosure"); boardTap(app, "data-transfer-export")
         let state = app.staticTexts["backup-export-test-state"]
         expectation(for: NSPredicate(format: "label == %@", "held"), evaluatedWith: state)
@@ -32245,7 +32245,8 @@ extension FoundationUITests {
     func testTask197CachedDiagnosticsPreservesPendingTaskRetry() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments("57bfbb37-04e6-4881-a6e7-0281e812e54b")
+        app.launchArguments = task192Arguments(seedLibrary(app, seedDocument(tasks: [seedTask("task197-diagnostics-01", "Task197 diagnostics 01")])))
+        failCommit(app, "draftCommit", count: 3)
         app.launch(); task197Data(app)
         app.switches["diagnostics-debug-logging"].tap()
         boardEnabled(app.buttons["diagnostics-share"], timeout: 30)
@@ -32285,7 +32286,7 @@ extension FoundationUITests {
     func testTask197DiagnosticsCloseRejectsLateShareReply() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments("6d7af833-ce13-4bc8-ac2f-2c580c6296ba") + ["--native-diagnostics-share-hold-once"]
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased()) + ["--native-diagnostics-share-hold-once"]
         app.launch(); task197Data(app)
         app.switches["diagnostics-debug-logging"].tap()
         boardEnabled(app.buttons["diagnostics-share"], timeout: 30)
@@ -32399,7 +32400,7 @@ extension FoundationUITests {
     func testTask427AboutManualUpdateAndRatingUnavailableLargestAndCold() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments("5ed653f3-c955-45de-9710-7954e9c48f63", largest: true)
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased(), largest: true)
             + ["--native-about-lookup-unavailable"]
         app.launch(); task423Settings(app)
         for (id, title, failure) in [
@@ -32485,7 +32486,7 @@ extension FoundationUITests {
     func testTask433FeedbackOfflineFormLargestDraftAndCold() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = task192Arguments("f0b23309-ff5b-4695-8c30-4a62118ec91a", largest: true)
+        app.launchArguments = task192Arguments(UUID().uuidString.lowercased(), largest: true)
             + ["--native-about-lookup-unavailable", "--native-feedback-unavailable"]
         app.launch(); task423Settings(app); task433OpenFeedback(app)
         XCTAssertEqual(app.staticTexts["feedback-title"].label, "Send feedback")
