@@ -23888,6 +23888,19 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["gtd-back"], timeout: 30)
     }
 
+    private func gtdWorkflowFailedSave(_ app: XCUIApplication, _ seed: String, write: () -> Void) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "gtdWorkflowCommit", count: 3)
+        app.launch(); write()
+        boardEnabled(app.buttons["gtd-retry"], timeout: 30)
+    }
+
+    private func task103FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument(settings: ["gtd": ["focusTaskLimit": 5]])) {
+            task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
+        }
+    }
+
     private func task103Option(_ app: XCUIApplication, _ field: String, _ value: String) -> XCUIElement {
         let option = app.buttons["gtd-" + field + "-" + value]
         revealPagedElement(app, option, in: app.scrollViews["gtd-scroll"])
@@ -23954,7 +23967,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "4cf68dd6-b7fe-4316-a433-71b4b31dd546", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["focusTaskLimit": 5]])), "--native-gtd-workflow-refusal"]
         app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "5").isSelected)
@@ -23965,8 +23978,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
-        app.launch(); task103Open(app); task103Option(app, "focusTaskLimit", "3").tap()
+        let app = uiApp(); task103FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-back"].isEnabled)
@@ -23977,7 +23989,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdWorkflowColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "dd053d3a-bc35-4513-96fe-96b80a371c4f"]
+        let app = uiApp(); task103FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-back"], timeout: 30)
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "3").isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
