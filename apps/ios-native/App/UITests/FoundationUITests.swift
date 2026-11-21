@@ -4379,8 +4379,14 @@ final class FoundationUITests: XCTestCase {
         query.tap(); query.typeText("Task138 scheduled"); assertTaskSkipChild(app); app.terminate()
     }
 
+    private func taskSkipFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(138, recurring: true))]
+        failCommit(app, "checklistPreparedCommit", count: failures)
+        return app
+    }
+
     func testTaskSkipFailureRetainsDraft() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
+        let app = taskSkipFailureApp(failures: 3)
         app.launch(); beginTaskSkip(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task138 scheduled task draft")
         for _ in 0..<2 {
@@ -4407,7 +4413,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskSkipColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "eeb76a40-dcd5-419f-872d-79e9e7090b45"]
+        let app = taskSkipFailureApp(failures: 1)
+        app.launch(); beginTaskSkip(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         boardTap(app, "search-open"); let query = app.textFields["search-input"]; boardEnabled(query)
@@ -4445,8 +4453,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-recovery-open"].exists); app.terminate()
     }
 
+    private func taskDeleteFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(135))]
+        failCommit(app, "taskDeleteCommit", count: failures)
+        return app
+    }
+
     func testTaskDeleteFailureRetainsDraft() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
+        let app = taskDeleteFailureApp(failures: 3)
         app.launch(); beginTaskDelete(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task135 scheduled task unsaved")
@@ -4458,7 +4472,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDeleteColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "c530adc0-e495-456d-ad18-5648937f097c"]
+        let app = taskDeleteFailureApp(failures: 1)
+        app.launch(); beginTaskDelete(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "trash-", "task135-task")).firstMatch.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
@@ -4533,8 +4549,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
     }
 
+    private func taskCancellationFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(133))]
+        failCommit(app, "checklistPreparedCommit", count: failures)
+        return app
+    }
+
     func testTaskCancellationFailureRetainsDraft() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
+        let app = taskCancellationFailureApp(failures: 3)
         app.launch(); beginTaskCancellation(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task133 scheduled task draft")
@@ -4546,7 +4568,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskCancellationColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "8642bd67-f6d6-4f2b-aee4-28e1f36f47c6"]
+        let app = taskCancellationFailureApp(failures: 1)
+        app.launch(); beginTaskCancellation(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["history-tab-archived"], timeout: 30)
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task133-task")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
@@ -4581,8 +4605,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func taskDuplicateFailureApp(failures: Int) -> XCUIApplication {
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(132))]
+        failCommit(app, "boardCommit", count: failures)
+        return app
+    }
+
     func testTaskDuplicateFailureRetainsDraft() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
+        let app = taskDuplicateFailureApp(failures: 3)
         app.launch(); startTaskDuplicate(app)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task132 scheduled task draft")
@@ -4594,7 +4624,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDuplicateColdRecovery() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "ab2a66d9-3ac1-4da8-82c0-e2c3537cc131"]
+        let app = taskDuplicateFailureApp(failures: 1)
+        app.launch(); startTaskDuplicate(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task132 scheduled task")
