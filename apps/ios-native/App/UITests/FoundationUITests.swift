@@ -12399,14 +12399,20 @@ final class FoundationUITests: XCTestCase {
     }
 
 
+    private func task89FailedDelete(_ app: XCUIApplication) {
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [
+            seedArea("task89-savefailure", "Task89 Delete savefailure"), seedArea("task89-keep", "Task89 Keep area", order: 1)]))]
+        failCommit(app, "manageAreaDeleteCommit", count: 3)
+        app.launch(); task89OpenManageAreas(app)
+        task89Confirm(task89Alert(app, index: 0, title: "Task89 Delete savefailure"))
+        XCTAssertTrue(app.staticTexts["manage-area-delete-error"].waitForExistence(timeout: 20))
+    }
+
     func testManageAreaDeleteFailedSaveKeepsExactRequest() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "eebcb659-97f5-48e5-89e6-5117387c5a32"]
-        app.launch(); task89OpenManageAreas(app)
-        task89Confirm(task89Alert(app, index: 0, title: "Task89 Delete savefailure"))
+        task89FailedDelete(app)
         let failure = app.staticTexts["manage-area-delete-error"]
-        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         for _ in 0..<2 {
             XCTAssertFalse(app.buttons["manage-back"].isEnabled)
             XCTAssertFalse(app.buttons["manage-area-delete-0"].isEnabled)
@@ -12422,7 +12428,8 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteColdRecovery() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "eebcb659-97f5-48e5-89e6-5117387c5a32"]
+        task89FailedDelete(app)
+        app.terminate(); clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.buttons["manage-back"].waitForExistence(timeout: 30))
         task89OpenManageAreas(app)
@@ -12466,7 +12473,7 @@ final class FoundationUITests: XCTestCase {
     func testManageAreaDeleteDefiniteRefusalFreshConfirmation() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "5bbb4ffd-fdef-4b2e-ab4c-5c27a39f6263",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(areas: [seedArea("task89-refusal", "Task89 Delete refusal")])),
                                "--native-manage-area-delete-refusal"]
         app.launch(); task89OpenManageAreas(app)
         task89Confirm(task89Alert(app, index: 0, title: "Task89 Delete refusal"))
