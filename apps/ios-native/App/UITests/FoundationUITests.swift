@@ -28303,9 +28303,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["archive-bulk-restore"], timeout: 10)
     }
 
-    private func task180BulkRestoreFlow(_ library: String) {
+    private func task180BulkRestoreFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task180Seed())]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task180 Archive selection"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertGreaterThanOrEqual(app.buttons["archive-bulk-select-all"].frame.height, 44 - 0.001)
@@ -28319,8 +28319,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists); app.terminate()
     }
 
-    func testTask180ArchiveBulkRestoreNormal() { task180BulkRestoreFlow("85b8e3cd-ac7d-438a-b22b-c3918c845b5a") }
-    func testTask180ArchiveBulkRestoreLargest() { task180BulkRestoreFlow("5688fe1b-0c82-4000-a322-c5cde14a8ffb") }
+    func testTask180ArchiveBulkRestoreNormal() { task180BulkRestoreFlow() }
+    func testTask180ArchiveBulkRestoreLargest() { task180BulkRestoreFlow() }
 
     func testTask180ArchiveSelectionCancelAndPrune() {
         continueAfterFailure = false
