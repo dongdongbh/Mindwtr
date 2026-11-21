@@ -5439,8 +5439,17 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    func testProjectURLAttachmentFailureKeepsDraft() {
-        let app = openProject122("1dbeec29-287c-4089-876c-c0d8f72f59b5")
+    func testProjectURLAttachmentFailureKeepsDraft() { projectURLAttachmentFailure(cold: false) }
+
+    func testProjectURLAttachmentColdRecovery() { projectURLAttachmentFailure(cold: true) }
+
+    private func projectURLAttachmentFailure(cold: Bool) {
+        let app = uiApp()
+        failCommit(app, "projectAttachmentWriteCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project122Seed())]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task122-active"); boardTap(app, "project-details-toggle")
         XCTAssertEqual(app.buttons["project-attachment-add-link"].label, "Add link")
         tapProject122(app, app.buttons["project-attachment-add-link"])
         XCTAssertGreaterThanOrEqual(app.buttons["project-attachment-link-save"].frame.height, 44)
@@ -5466,11 +5475,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Failed Project attachment save retains exact draft"; shot.lifetime = .keepAlways; add(shot)
         app.terminate()
-    }
-
-    func testProjectURLAttachmentColdRecovery() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "1dbeec29-287c-4089-876c-c0d8f72f59b5"]
+        guard cold else { return }
+        clearFailCommit(app)
         app.launch()
         boardEnabled(app.textFields["projects-create-title"], timeout: 30)
         boardTap(app, "project-open-task122-active"); boardTap(app, "project-details-toggle")
@@ -5478,8 +5484,8 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, link.firstMatch, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
         XCTAssertEqual(link.count, 1); boardEnabled(link.firstMatch)
         XCTAssertFalse(app.buttons["project-attachment-write-retry"].exists)
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Project attachment journal recovered once"; shot.lifetime = .keepAlways; add(shot)
+        let recovered = XCTAttachment(screenshot: app.screenshot())
+        recovered.name = "Project attachment journal recovered once"; recovered.lifetime = .keepAlways; add(recovered)
         app.terminate()
     }
 
