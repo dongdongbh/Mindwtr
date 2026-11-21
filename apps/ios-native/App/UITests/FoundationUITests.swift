@@ -12844,7 +12844,8 @@ final class FoundationUITests: XCTestCase {
     func testManageInventoryReadFailure() {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "c0dd17ee-0584-4519-9c0a-4dcb02a2a756", "--native-manage-inventory-read-failure"]
+        let library = seedLibrary(app, task91Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-manage-inventory-read-failure"]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         let people = app.buttons["manage-section-toggle-people"]
         revealPagedElement(app, people, in: app.scrollViews["manage-someday-scroll"])
@@ -12854,7 +12855,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "manage-someday-retry")
         boardEnabled(app.buttons["manage-person-review-0"])
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
-        app.terminate(); app.launchArguments = ["--native-ui-test-library", "c0dd17ee-0584-4519-9c0a-4dcb02a2a756"]
+        app.terminate(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task83OpenManage(app, ensureOpen: false)
         XCTAssertEqual(app.buttons["manage-section-toggle-people"].value as? String, "expanded")
         XCTAssertTrue(app.buttons["manage-person-review-0"].exists)
