@@ -29269,9 +29269,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-delete-undo"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
-    private func task187Flow(_ library: String) {
+    private func task187Flow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ActionSeed(187))]
         app.launch(); task186Open(app); task186Filter(app, "Task187 action")
         referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task187 B", open: true, toggle: true)
@@ -29286,8 +29286,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task187 Reference Next"; shot.lifetime = .keepAlways; add(shot)
         task187Check(app, all: true); app.terminate(); app.launch(); task186Open(app); task187Check(app, all: true); app.terminate()
     }
-    func testTask187ReferenceNextNormal() { task187Flow("3631435e-b1c3-4479-bc6b-57c354b26b90") }
-    func testTask187ReferenceNextLargest() { task187Flow("355f7cb9-33bc-48be-a8f3-64857c691da2") }
+    func testTask187ReferenceNextNormal() { task187Flow() }
+    func testTask187ReferenceNextLargest() { task187Flow() }
     func testTask187ReferenceNextSwipeOnly() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task186ReferenceSeed(187, actions: ["plain"]))]
