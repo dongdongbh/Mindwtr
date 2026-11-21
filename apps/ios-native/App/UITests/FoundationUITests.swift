@@ -30697,9 +30697,20 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists); XCTAssertFalse(app.staticTexts["reference-error"].exists)
     }
 
-    private func task192Flow(_ library: String, largest: Bool = false, rtl: Bool = false) {
+    private func task192Seed(language: String? = nil) -> String {
+        let batch: [[String: Any]] = task192Batch.enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
+            self.seedTask(entry.element, String(format: "Task192 batch %02d", entry.offset + 1), status: "reference")
+        }
+        let readonly = seedTask("task192-batch-05", "Task192 batch 05", status: "reference", ["projectId": "task192-archived"])
+        let archived = seedProject("task192-archived", "Task192 archived", status: "archived", ["archivedAt": seedRecent(3_600)])
+        let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
+        return seedDocument(tasks: batch + [readonly], projects: [archived], settings: settings)
+    }
+
+    private func task192Flow(largest: Bool = false, rtl: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(), library = seedLibrary(app, task192Seed(language: rtl ? "ar" : nil))
+        app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         task186Filter(app, "Task192 batch", rtl: rtl)
         let readonly = task192Reveal(app, "task-title-task192-batch-05")
@@ -30729,9 +30740,9 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["reference-bulk-count"].exists); XCTAssertFalse(app.buttons["task-referenceBulkDelete-undo"].exists); app.terminate()
     }
 
-    func testTask192ReferenceBulkTrashUndoNormal() { task192Flow("ad1de254-aa37-4518-9d8e-8882095765fb") }
-    func testTask192ReferenceBulkTrashUndoLargestDark() { task192Flow("82d79392-c539-4109-8c49-261dedc49ce7", largest: true) }
-    func testTask192ReferenceBulkTrashUndoArabicRTL() { task192Flow("95cf6e5b-da39-44a0-8d93-eeb2ce089985", rtl: true) }
+    func testTask192ReferenceBulkTrashUndoNormal() { task192Flow() }
+    func testTask192ReferenceBulkTrashUndoLargestDark() { task192Flow(largest: true) }
+    func testTask192ReferenceBulkTrashUndoArabicRTL() { task192Flow(rtl: true) }
 
     func testTask192ReferencePagedRangeFilterFoldAndDuplicatePruning() {
         continueAfterFailure = false
