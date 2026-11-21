@@ -27409,9 +27409,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task173RestoreFailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(projects: [task172ArchivedProject("task173-completed", "Task173 Completed")]),
+                          "projectLifecycleCommit", failures: failures)
+    }
+
     func testTask173ArchiveProjectRestoreFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
+        let app = task173RestoreFailureApp(failures: 3)
         app.launch(); task173OpenArchive(app); task173RevealRestore(app, "completed").tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["archive-retry"], timeout: 30)
@@ -27424,7 +27429,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask173ArchiveProjectRestoreColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1a8e7993-5686-411c-9ee6-6356f7b657e7"]
+        let app = task173RestoreFailureApp(failures: 1)
+        app.launch(); task173OpenArchive(app); task173RevealRestore(app, "completed").tap()
+        boardEnabled(app.buttons["archive-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch(); task173CheckProjects(app, suffixes: ["completed"])
         app.terminate(); app.launch(); task173CheckProjects(app, suffixes: ["completed"]); app.terminate()
     }
