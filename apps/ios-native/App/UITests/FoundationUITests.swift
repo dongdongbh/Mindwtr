@@ -27916,9 +27916,14 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task178FailureApp(failures: Int) -> XCUIApplication {
+        task172FailureApp(seedDocument(tasks: [task172Completed("task178-same", "Task178 Same", status: "done")]),
+                          "doneTaskCompletedAtCommit", failures: failures)
+    }
+
     func testTask178DoneCompletedAtFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
+        let app = task178FailureApp(failures: 3)
         app.launch(); task176OpenDone(app); task178OpenDate(app, "same"); task178DateButton(app, "save")
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
@@ -27930,7 +27935,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask178DoneCompletedAtColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e68eeba7-7448-4bfb-b280-215e5a0e578b"]
+        let app = task178FailureApp(failures: 1)
+        app.launch(); task176OpenDone(app); task178OpenDate(app, "same"); task178DateButton(app, "save")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
             XCTAssertTrue(app.buttons["task-completed-at-task178-same"].exists)
