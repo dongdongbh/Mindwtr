@@ -28942,7 +28942,8 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["reference-overflow-button"], timeout: 30)
         for launch in 0..<2 {
             if launch > 0 { app.launch(); task186Open(app); task186Filter(app, "Task188 Unicode") }
-            let rows = app.descendants(matching: .any).matching(identifier: "task-title-task188-é")
+            let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
+            let rows = list.descendants(matching: .any).matching(identifier: "task-title-task188-é")
             XCTAssertTrue(rows.allElementsBoundByIndex.contains { $0.identifier.utf8.elementsEqual("task-title-task188-é".utf8) })
             XCTAssertFalse(rows.allElementsBoundByIndex.contains { $0.identifier.utf8.elementsEqual("task-title-task188-e\u{0301}".utf8) })
             XCTAssertFalse(app.buttons["persistence-retry"].exists)
