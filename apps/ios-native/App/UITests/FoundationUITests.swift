@@ -29068,11 +29068,25 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists); XCTAssertFalse(app.buttons["task-delete-undo"].exists)
         app.terminate()
     }
+    private func task187FailureApp(failures: Int) -> XCUIApplication {
+        let fields: [String: [String: Any]] = ["parented": ["projectId": "task187-active"],
+                                               "recurring": ["recurrence": ["rule": "daily", "strategy": "strict"]]]
+        let seed = task186ReferenceSeed(187, actions: ["plain", "parented", "recurring"], fields: fields,
+                                        projects: [seedProject("task187-active", "Task187 Active Project")])
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "doneTaskStatusCommit", count: failures)
+        return app
+    }
+
+    private func task187NextUntilFailure(_ app: XCUIApplication) {
+        task186Open(app); task186Filter(app, "Task187 action"); referenceGroup(app, "none")
+        task187NextAction(app, "task187-plain").tap()
+    }
+
     func testTask187ReferenceNextFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "665864e6-74e8-4c0c-a1ca-b943d801ae70"]
-        app.launch(); task186Open(app); task186Filter(app, "Task187 action"); referenceGroup(app, "none")
-        task187NextAction(app, "task187-plain").tap()
+        let app = task187FailureApp(failures: 3)
+        app.launch(); task187NextUntilFailure(app)
         for attempt in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertFalse(app.buttons["reference-overflow-button"].isEnabled)
@@ -29084,7 +29098,10 @@ final class FoundationUITests: XCTestCase {
     }
     func testTask187ReferenceNextColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "e6de1786-d5f5-4ef3-aef4-041f05886282"]
+        let app = task187FailureApp(failures: 1)
+        app.launch(); task187NextUntilFailure(app)
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
+        clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 { XCTAssertTrue(app.buttons["reference-overflow-button"].waitForExistence(timeout: 30)) }
