@@ -24504,6 +24504,15 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-field-done")
     }
 
+    private func task146FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task144Open(app)
+            for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
+            let reset = app.buttons["gtd-taskEditorReset"]
+            revealPagedElement(app, reset, in: app.scrollViews["gtd-taskEditor-scroll"]); reset.tap()
+        }
+    }
+
     private func task146Reset(_ app: XCUIApplication) {
         let reset = app.buttons["gtd-taskEditorReset"]
         revealPagedElement(app, reset, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(reset); reset.tap()
@@ -24532,11 +24541,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorResetFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
-        app.launch(); task144Open(app)
-        for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
+        let app = uiApp(); task146FailedSave(app)
         let reset = app.buttons["gtd-taskEditorReset"]
-        revealPagedElement(app, reset, in: app.scrollViews["gtd-taskEditor-scroll"]); reset.tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-taskEditor-back"].isEnabled); XCTAssertFalse(reset.isEnabled)
@@ -24547,7 +24553,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorResetColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5f5189c3-0e5b-4561-a6c0-07d13f6da240"]
+        let app = uiApp(); task146FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertFalse(app.buttons["gtd-field-done"].exists); XCTAssertFalse(app.buttons["gtd-retry"].exists)
         task146VerifyReset(app)
@@ -24561,6 +24568,14 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "enabled == %@", NSNumber(value: direction == "moveDown")), evaluatedWith: up)
         waitForExpectations(timeout: 30)
         boardEnabled(app.buttons["gtd-field-done"])
+    }
+
+    private func task145FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task144Open(app); task145OpenField(app, "description", group: "details")
+            let down = app.buttons["gtd-field-moveDown"]
+            revealPagedElement(app, down, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(down); down.tap()
+        }
     }
 
     private func task145OpenField(_ app: XCUIApplication, _ field: String, group: String) {
@@ -24599,10 +24614,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldOrderFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
-        app.launch(); task144Open(app); task145OpenField(app, "description", group: "details")
+        let app = uiApp(); task145FailedSave(app)
         let down = app.buttons["gtd-field-moveDown"]
-        revealPagedElement(app, down, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(down); down.tap()
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-field-done"].isEnabled)
@@ -24614,7 +24627,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldOrderColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "2b85bb9f-ea0d-424f-b42d-e8dc2e658d05"]
+        let app = uiApp(); task145FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
         let up = app.buttons["gtd-field-moveUp"]
@@ -24640,6 +24654,15 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, header, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(header)
         if header.value as? String != (expanded ? "Collapse" : "Expand") { header.tap() }
         XCTAssertEqual(header.value as? String, expanded ? "Collapse" : "Expand")
+    }
+
+    private func task144FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task144Open(app); task144Group(app, "details", expanded: true)
+            let row = app.buttons["gtd-taskEditorField-description"]
+            revealPagedElement(app, row, in: app.scrollViews["gtd-taskEditor-scroll"]); row.tap(); boardEnabled(app.buttons["gtd-field-done"])
+            boardTap(app, "gtd-field-section-scheduling")
+        }
     }
 
     private func task144Defaults(_ app: XCUIApplication, details: Bool = false) {
@@ -24687,11 +24710,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorLayoutParityFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
-        app.launch(); task144Open(app); task144Group(app, "details", expanded: true)
-        let row = app.buttons["gtd-taskEditorField-description"]
-        revealPagedElement(app, row, in: app.scrollViews["gtd-taskEditor-scroll"]); row.tap(); boardEnabled(app.buttons["gtd-field-done"])
-        boardTap(app, "gtd-field-section-scheduling")
+        let app = uiApp(); task144FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-field-done"].isEnabled)
@@ -24702,7 +24721,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorLayoutParityColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "cca1bd9b-4b99-4b7c-b133-5173960896e1"]
+        let app = uiApp(); task144FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Scheduling")
         XCTAssertTrue(app.buttons["gtd-field-section-scheduling"].isSelected)
@@ -24727,6 +24747,14 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, option, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(option); option.tap()
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
         waitForExpectations(timeout: 30)
+    }
+
+    private func task143FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument(tasks: [seedTask("task143-empty", "Task143 empty editor")])) {
+            task143OpenField(app)
+            let option = app.buttons["gtd-field-section-scheduling"]
+            revealPagedElement(app, option, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(option); option.tap()
+        }
     }
 
     private func task143Consumer(_ app: XCUIApplication, section: String) {
@@ -24773,10 +24801,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldSectionFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
-        app.launch(); task143OpenField(app)
-        let option = app.buttons["gtd-field-section-scheduling"]
-        revealPagedElement(app, option, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(option); option.tap()
+        let app = uiApp(); task143FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-field-done"].isEnabled)
@@ -24787,7 +24812,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldSectionColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "562da81f-1f08-4635-816b-4402dd340c30"]
+        let app = uiApp(); task143FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-field-section-scheduling"].isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists)
@@ -24803,6 +24829,14 @@ final class FoundationUITests: XCTestCase {
         if control.value as? String != (shown ? "Shown" : "Hidden") { control.tap() }
         expectation(for: NSPredicate(format: "value == %@ AND enabled == true", shown ? "Shown" : "Hidden"), evaluatedWith: control)
         waitForExpectations(timeout: 30)
+    }
+
+    private func task142FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument(tasks: [seedTask("task142-empty", "Task142 empty editor")])) {
+            task108Open(app)
+            let control = app.buttons["gtd-taskEditorFieldVisible-description"]
+            revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(control); control.tap()
+        }
     }
 
     private func task142Consumer(_ app: XCUIApplication, shown: Bool) {
@@ -24842,10 +24876,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldVisibilityFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
-        app.launch(); task108Open(app)
-        let control = app.buttons["gtd-taskEditorFieldVisible-description"]
-        revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(control); control.tap()
+        let app = uiApp(); task142FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-taskEditor-back"].isEnabled)
@@ -24856,7 +24887,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorFieldVisibilityColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "74a6b51e-4ef5-4a51-b240-83c671c5f7fd"]
+        let app = uiApp(); task142FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         task144Group(app, "details", expanded: true)
         let control = app.buttons["gtd-taskEditorFieldVisible-description"]
@@ -24869,6 +24901,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
     }
 
+    private func task109FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task108Open(app); task109RevealSimple(app).tap()
+        }
+    }
+
     private func task109RevealSimple(_ app: XCUIApplication) -> XCUIElement {
         let control = app.buttons["gtd-taskEditorPreset-simple"]
         for _ in 0..<8 where !control.exists { app.scrollViews["gtd-taskEditor-scroll"].swipeDown() }
@@ -24878,7 +24916,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "fd0f32f5-ca2b-4a46-be0f-8775c14eb2ac", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-refusal"]
         app.launch(); task108Open(app); task109RevealSimple(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
@@ -24888,8 +24926,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
-        app.launch(); task108Open(app); task109RevealSimple(app).tap()
+        let app = uiApp(); task109FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-taskEditor-back"].isEnabled)
@@ -24900,7 +24937,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorPresetColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "38b5b61c-020c-47a8-b2e7-d949e9fa4ace"]
+        let app = uiApp(); task109FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
@@ -25027,6 +25065,12 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task108FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task108Open(app); task108RevealClean(app).tap()
+        }
+    }
+
     private func task108RevealClean(_ app: XCUIApplication) -> XCUIElement {
         let control = app.switches["gtd-taskEditorSectionOpen-scheduling"]
         revealPagedElement(app, control, in: app.scrollViews["gtd-taskEditor-scroll"])
@@ -25035,7 +25079,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "648a6df2-4a89-424f-aae6-fda2d4486b5a", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-refusal"]
         app.launch(); task108Open(app); task108RevealClean(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-scheduling"].value as? String, "0")
@@ -25045,8 +25089,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
-        app.launch(); task108Open(app); task108RevealClean(app).tap()
+        let app = uiApp(); task108FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-taskEditor-back"].isEnabled)
@@ -25057,7 +25100,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdTaskEditorOpenColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "b2c96daf-9cad-4222-891d-432b0e1d32f0"]
+        let app = uiApp(); task108FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-taskEditor-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-scheduling"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
