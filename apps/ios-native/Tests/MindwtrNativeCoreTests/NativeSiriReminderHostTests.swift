@@ -125,6 +125,29 @@ final class NativeSiriReminderHostTests: XCTestCase {
         await core.close()
     }
 
+    func testRepeatingProjectCompletesThroughTheJournaledLifecycleWriteAndStartsOneNextRun() async throws {
+        let at = "2026-10-08T00:00:00.000Z"
+        let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
+        do {
+            let sql = try SQLiteBridge(url: database)
+            defer { sql.close() }
+            _ = try sql.execute("INSERT INTO projects(id,title,status,color,orderNum,tagIds,isSequential,isFocused,createdAt,updatedAt,rev,revBy,repeatAfterCount,repeatAfterUnit) VALUES ('repeat-project','Quarterly taxes','active','#123456',1,'[]',0,0,?,?,1,'fixture',2,'week')", parametersJSON: json([at, at]))
+        }
+        let core = host(); _ = try await core.start()
+        let request = try json(["requestId": UUID().uuidString.lowercased(), "projectId": "repeat-project",
+                                "projectRevision": "1:fixture:" + at, "action": "complete"])
+        let completed = try object(await core.call("projectLifecycleWrite", argumentsJSON: json([request])))
+        XCTAssertEqual(completed["status"] as? String, "archived")
+        await core.close()
+        let db = try SQLiteBridge(url: database); defer { db.close() }
+        let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(db.execute(
+            "SELECT id,status,repeatAfterCount,repeatAfterUnit FROM projects WHERE title='Quarterly taxes' ORDER BY status", parametersJSON: "[]").utf8)) as? [[String: Any]])
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows.map { $0["status"] as? String }, ["active", "archived"])
+        XCTAssertEqual(rows.first?["repeatAfterCount"] as? Int, 2)
+        XCTAssertEqual(rows.first?["repeatAfterUnit"] as? String, "week")
+    }
+
     func testMalformedJournalsForTheNativeWritesAreRefusedBeforeTheCaptureCheck() async throws {
         let journal = database.appendingPathExtension("pending.json")
         for method in ["iosSiriReminderApply", "iosProjectRepeatWrite"] {
