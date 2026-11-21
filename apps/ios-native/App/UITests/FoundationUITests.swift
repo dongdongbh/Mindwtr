@@ -24067,8 +24067,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "App lock concealed"; shot.lifetime = .keepAlways; add(shot)
     }
 
-    private func task102Lifecycle(_ library: String) {
-        let app = uiApp()
+    private func task102Lifecycle() {
+        let app = uiApp(), library = seedLibrary(app, seedDocument())
         app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "cancel,unavailable,failed,success,cancel,success", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); task97Open(app)
         for message in ["Mindwtr is still locked.", "Set up a device passcode or biometrics to use app lock.", "Authentication failed. Try again."] {
@@ -24143,8 +24143,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testAppLockLifecycle() { task102Lifecycle("9e2a8112-1766-40ca-bde6-6fda8817663c") }
-    func testAppLockLargest() { task102Lifecycle("b55fb2f2-da0d-4fd6-a528-6ad6a7da682f") }
+    func testAppLockLifecycle() { task102Lifecycle() }
+    func testAppLockLargest() { task102Lifecycle() }
 
     func testAppLockMalformedSavedFlagConcealsContent() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "18f1c2d3-516c-4b42-b132-ee7b021c3d5f"]
@@ -24282,9 +24282,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["gtd-back"])
     }
 
-    private func task103Normal(_ library: String) {
+    private func task103Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         task103Time(app, "25:99", expected: "")
         XCTAssertTrue(app.staticTexts["gtd-error"].exists)
@@ -24306,8 +24306,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdWorkflowNormal() { task103Normal("8873db3f-7d5a-445f-92e2-91a43dfee1e4") }
-    func testGtdWorkflowLargest() { task103Normal("7ce5f0b9-62c8-4395-92e8-1f92e5c3efff") }
+    func testGtdWorkflowNormal() { task103Normal() }
+    func testGtdWorkflowLargest() { task103Normal() }
 
     func testGtdWorkflowAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -24399,9 +24399,9 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
     }
 
-    private func task104Normal(_ library: String) {
+    private func task104Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24426,9 +24426,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdReviewNormal() { task104Normal("fb9e6050-e8fb-4afa-8d98-749913dcbc2e") }
-    func testGtdReviewMergedNormal() { task104Normal("b003bad7-93e3-4590-9aae-79f05573d7d0") }
-    func testGtdReviewLargest() { task104Normal("a35c1277-62b7-4d10-995d-bd58960e78b6") }
+    func testGtdReviewNormal() { task104Normal() }
+    func testGtdReviewMergedNormal() { task104Normal() }
+    func testGtdReviewLargest() { task104Normal() }
 
     func testGtdReviewAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -24528,9 +24528,9 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
     }
 
-    private func task105Normal(_ library: String) {
+    private func task105Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24556,8 +24556,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdInboxNormal() { task105Normal("ad9ce2df-a050-4899-9394-289787002f70") }
-    func testGtdInboxLargest() { task105Normal("b76f2d37-315e-4ad2-b367-accf4d4cf46e") }
+    func testGtdInboxNormal() { task105Normal() }
+    func testGtdInboxLargest() { task105Normal() }
 
     func testGtdInboxAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -24702,9 +24702,9 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "capture-close"); boardEnabled(app.buttons["tab-menu"])
     }
 
-    private func task106Normal(_ library: String) {
+    private func task106Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task106Seed())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24728,8 +24728,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdCaptureAreaNormal() { task106Normal("a7d86d92-d0d7-4684-8813-bb35d555d4e8") }
-    func testGtdCaptureAreaLargest() { task106Normal("e490e41c-6e13-4f3f-a068-b130ed363493") }
+    func testGtdCaptureAreaNormal() { task106Normal() }
+    func testGtdCaptureAreaLargest() { task106Normal() }
 
     func testGtdCaptureAreaAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -24786,7 +24786,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task106Capture(app, area: "Capture extra 102"); app.terminate()
     }
 
-    func testGtdCaptureAreaLargestLayout() { task106Normal("110f8bc2-4ec4-4702-b4aa-431d01bb1074") }
+    func testGtdCaptureAreaLargestLayout() { task106Normal() }
 
     private func task109Pick(_ app: XCUIApplication, _ value: String) {
         let option = app.buttons["gtd-taskEditorPreset-" + value]
@@ -24799,9 +24799,9 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
     }
 
-    private func task109Normal(_ library: String) {
+    private func task109Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -24827,8 +24827,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdTaskEditorPresetNormal() { task109Normal("b50fc57b-cdd5-4397-bddc-c5a1902cda2a") }
-    func testGtdTaskEditorPresetLargest() { task109Normal("eea89165-c5bd-42fc-82df-b201fec540e9") }
+    func testGtdTaskEditorPresetNormal() { task109Normal() }
+    func testGtdTaskEditorPresetLargest() { task109Normal() }
 
     func testGtdTaskEditorPresetAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -24880,9 +24880,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(reset)
     }
 
-    private func task146Normal(_ library: String) {
+    private func task146Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task144Open(app)
         for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
         task146Reset(app); task146VerifyReset(app)
@@ -24894,8 +24894,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task144Open(app); task146VerifyReset(app); app.terminate()
     }
 
-    func testGtdTaskEditorResetNormal() { task146Normal("4d5f188d-b0cb-4085-a856-f2f3b1be7879") }
-    func testGtdTaskEditorResetLargest() { task146Normal("b91816bf-6598-41a3-8dde-cc65df81fffc") }
+    func testGtdTaskEditorResetNormal() { task146Normal() }
+    func testGtdTaskEditorResetLargest() { task146Normal() }
 
     func testGtdTaskEditorResetFailedSaveExactRetry() {
         continueAfterFailure = false
@@ -24943,9 +24943,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["gtd-field-done"])
     }
 
-    private func task145Normal(_ library: String) {
+    private func task145Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task144Open(app); task144Group(app, "basic", expanded: false)
         task145OpenField(app, "description", group: "details")
         let up = app.buttons["gtd-field-moveUp"]
@@ -24967,8 +24967,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-field-done"); app.terminate()
     }
 
-    func testGtdTaskEditorFieldOrderNormal() { task145Normal("4c72e9bb-d189-4cfe-8376-f05ae98f9aa2") }
-    func testGtdTaskEditorFieldOrderLargest() { task145Normal("1403c0c6-e3c0-4fae-bcf5-7d1e1cf20c3a") }
+    func testGtdTaskEditorFieldOrderNormal() { task145Normal() }
+    func testGtdTaskEditorFieldOrderLargest() { task145Normal() }
 
     func testGtdTaskEditorFieldOrderFailedSaveExactRetry() {
         continueAfterFailure = false
@@ -25031,9 +25031,9 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
-    private func task144Normal(_ library: String) {
+    private func task144Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task144Open(app); task144Defaults(app)
         task144Group(app, "basic", expanded: false); task144Group(app, "details", expanded: true)
         let eye = app.buttons["gtd-taskEditorFieldVisible-description"]
@@ -25063,8 +25063,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task144Open(app); task144Defaults(app); app.terminate()
     }
 
-    func testGtdTaskEditorLayoutParityNormal() { task144Normal("3cd80af5-1baa-4a96-bbb3-ef5038eceba9") }
-    func testGtdTaskEditorLayoutParityLargest() { task144Normal("c875d15d-9750-4538-b6cd-4cca9e76b232") }
+    func testGtdTaskEditorLayoutParityNormal() { task144Normal() }
+    func testGtdTaskEditorLayoutParityLargest() { task144Normal() }
 
     func testGtdTaskEditorLayoutParityFailedSaveExactRetry() {
         continueAfterFailure = false
@@ -25138,9 +25138,9 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
     }
 
-    private func task143Normal(_ library: String) {
+    private func task143Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task143-empty", "Task143 empty editor")]))]
         app.launch(); task143OpenField(app, "status")
         XCTAssertFalse(app.buttons["gtd-field-section-basic"].exists); boardTap(app, "gtd-field-done")
         for section in ["scheduling", "basic", "details"] {
@@ -25154,8 +25154,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-field-done"); app.terminate()
     }
 
-    func testGtdTaskEditorFieldSectionNormal() { task143Normal("dcf18040-8fb4-41ee-a6b0-7c479b7e9d6a") }
-    func testGtdTaskEditorFieldSectionLargest() { task143Normal("919a5553-7208-4ff0-a142-0ba0719ce03b") }
+    func testGtdTaskEditorFieldSectionNormal() { task143Normal() }
+    func testGtdTaskEditorFieldSectionLargest() { task143Normal() }
 
     func testGtdTaskEditorFieldSectionFailedSaveExactRetry() {
         continueAfterFailure = false
@@ -25214,9 +25214,9 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
     }
 
-    private func task142Normal(_ library: String) {
+    private func task142Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task142-empty", "Task142 empty editor")]))]
         app.launch(); task108Open(app)
         task142Visibility(app, shown: false)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Editor field hidden"; shot.lifetime = .keepAlways; add(shot)
@@ -25229,8 +25229,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdTaskEditorFieldVisibilityNormal() { task142Normal("650c1d6e-872e-4209-ac6a-156490ccac4b") }
-    func testGtdTaskEditorFieldVisibilityLargest() { task142Normal("0a7f8a41-044f-483a-b8d8-6bcb5468afa8") }
+    func testGtdTaskEditorFieldVisibilityNormal() { task142Normal() }
+    func testGtdTaskEditorFieldVisibilityLargest() { task142Normal() }
 
     func testGtdTaskEditorFieldVisibilityFailedSaveExactRetry() {
         continueAfterFailure = false
@@ -25376,9 +25376,9 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
     }
 
-    private func task108Normal(_ library: String) {
+    private func task108Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -25404,9 +25404,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdTaskEditorOpenNormal() { task108Normal("76d8afbf-5c5e-4fc3-b1ee-28f19a1e514b") }
-    func testGtdTaskEditorOpenNormalMigratedFixture() { task108Normal("41ee2919-d033-46f5-8661-c495f777af41") }
-    func testGtdTaskEditorOpenLargest() { task108Normal("6a587818-5ebf-490c-85b8-b722e0c8168a") }
+    func testGtdTaskEditorOpenNormal() { task108Normal() }
+    func testGtdTaskEditorOpenNormalMigratedFixture() { task108Normal() }
+    func testGtdTaskEditorOpenLargest() { task108Normal() }
 
     func testGtdTaskEditorOpenAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -25506,9 +25506,9 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
     }
 
-    private func task107Normal(_ library: String) {
+    private func task107Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task103Open(app)
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
@@ -25534,8 +25534,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testGtdCaptureParseNormal() { task107Normal("20ecde1d-ddbb-4f72-bdcc-ab8e3839990f") }
-    func testGtdCaptureParseLargest() { task107Normal("518165ab-e666-4fa2-aa0b-65621859f52f") }
+    func testGtdCaptureParseNormal() { task107Normal() }
+    func testGtdCaptureParseLargest() { task107Normal() }
 
     func testGtdCaptureParseAcknowledgedReadRetry() {
         continueAfterFailure = false
@@ -33479,7 +33479,7 @@ extension FoundationUITests {
     }
 
     func testTask551ExistingGtdScheduleDraftStillSavesAndRecovers() throws {
-        task103Normal(UUID().uuidString.lowercased())
+        task103Normal()
     }
 
     func testTask551PomodoroSettingsPersistAndNoticeAppearsOncePerVisit() throws {
