@@ -23969,10 +23969,18 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(task102LockToggle(app).value as? String, "0"); app.terminate()
     }
 
+    private func task102FailedSave(_ app: XCUIApplication) -> String {
+        let library = seedLibrary(app, seedDocument())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "success"]
+        failCommit(app, "appLockCommit", count: 3)
+        app.launch(); task97Open(app); task102LockToggle(app).tap()
+        boardEnabled(app.buttons["general-app-lock-retry"], timeout: 30)
+        return library
+    }
+
     func testAppLockFailedSaveKeepsExactRequest() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "6c9b20e6-7de4-4b2b-aab8-e6b2f4b098b4", "--native-app-lock-auth", "success"]
-        app.launch(); task97Open(app); task102LockToggle(app).tap()
+        _ = task102FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["general-app-lock-retry"]
             boardEnabled(retry, timeout: 30)
@@ -23990,7 +23998,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockColdUnknownCancellationKeepsSavedFlag() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "6c9b20e6-7de4-4b2b-aab8-e6b2f4b098b4"]
+        let app = uiApp(); let library = task102FailedSave(app)
+        app.terminate(); clearFailCommit(app); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); boardEnabled(app.buttons["app-lock-recovery-cancel"], timeout: 30)
         XCTAssertFalse(app.buttons["tab-menu"].exists); XCTAssertFalse(app.buttons["app-lock-unlock"].exists)
         boardTap(app, "app-lock-recovery-cancel"); task97Open(app)
