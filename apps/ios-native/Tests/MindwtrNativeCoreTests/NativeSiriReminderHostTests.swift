@@ -110,6 +110,21 @@ final class NativeSiriReminderHostTests: XCTestCase {
         XCTAssertEqual(try count("projects"), 1)
     }
 
+    func testMarkdownReferenceSuggestionsPassTheHostAllowlistAndExcludeTheEditedTask() async throws {
+        let core = host(); _ = try await core.start()
+        _ = try await core.applySiriReminder(requestJSON: request(replayOnly: false), claimsJSON: json([id]))
+        let reply = try object(await core.call("menuRead", argumentsJSON: json(["markdownReferences",
+            json(["value": "See [[Call", "start": 10, "end": 10])])))
+        XCTAssertEqual(reply["start"] as? Int, 4)
+        let suggestions = try XCTUnwrap(reply["suggestions"] as? [[String: Any]])
+        XCTAssertEqual(suggestions.first?["title"] as? String, "Call Lee")
+        XCTAssertFalse((suggestions.first?["token"] as? String ?? "").isEmpty)
+        let own = try object(await core.call("menuRead", argumentsJSON: json(["markdownReferences",
+            json(["value": "See [[Call", "start": 10, "end": 10, "taskId": id.lowercased()])])))
+        XCTAssertEqual((own["suggestions"] as? [[String: Any]])?.count, 0)
+        await core.close()
+    }
+
     func testMalformedJournalsForTheNativeWritesAreRefusedBeforeTheCaptureCheck() async throws {
         let journal = database.appendingPathExtension("pending.json")
         for method in ["iosSiriReminderApply", "iosProjectRepeatWrite"] {

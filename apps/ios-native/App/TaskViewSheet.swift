@@ -845,7 +845,7 @@ struct TaskViewSheet: View {
                     enabled: !model.taskScheduleUpdating, pairs: true, fontSize: 16, minHeight: 220,
                     rightToLeft: model.taskEditorDraftDirection == "rtl", palette: palette,
                     label: strings.text("taskEdit.descriptionLabel"), identifier: "task-editor-note",
-                    read: { await model.markdownEditorRead($0, $1) })
+                    referenceTaskID: model.markdownReferenceTaskID, read: { await model.markdownEditorRead($0, $1) })
                     .padding(8).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
             }
@@ -3821,6 +3821,7 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
     let label: String
     let identifier: String
     var focused: Binding<Bool>?
+    var referenceTaskID: String?
     let read: @MainActor (String, CoreObject) async -> CoreObject?
 
     final class EditorTextView: UITextView {
@@ -3886,6 +3887,9 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         var reportedFocus = false
         private var before: NativeMarkdownEdit?
         private var actionsRequested = false
+        private var references: [CoreObject] = []
+        private var referenceRange: (Int, Int, NativeMarkdownEdit)?
+        private var referenceGeneration: UInt64 = 0
 
         init(_ parent: NativeMarkdownTextEditor) { self.parent = parent }
 
@@ -3898,6 +3902,39 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         func textViewDidEndEditing(_ view: UITextView) {
             reportedFocus = false
             if let focused = parent.focused, focused.wrappedValue { focused.wrappedValue = false }
+            showReferences([], range: nil)
+        }
+
+        func textViewDidChangeSelection(_ view: UITextView) {
+            guard view.isFirstResponder, view.markedTextRange == nil else { showReferences([], range: nil); return }
+            let text = view.text ?? "", selected = view.selectedRange
+            var input: CoreObject = ["value": text, "start": selected.location, "end": NSMaxRange(selected)]
+            if let id = parent.referenceTaskID, !id.isEmpty { input["taskId"] = id }
+            referenceGeneration &+= 1
+            let generation = referenceGeneration
+            Task { [weak self] in
+                guard let self, let reply = await self.parent.read("markdownReferences", input),
+                      self.referenceGeneration == generation, let view = self.view,
+                      (view.text ?? "").utf16.elementsEqual(text.utf16), view.selectedRange == selected,
+                      let start = reply["start"] as? Int, let end = reply["end"] as? Int else { return }
+                self.showReferences(reply.objects("suggestions").filter { !$0.text("token").isEmpty },
+                                    range: (start, end, NativeMarkdownEdit(text: text, start: selected.location, end: NSMaxRange(selected))))
+            }
+        }
+
+        private func showReferences(_ rows: [CoreObject], range: (Int, Int, NativeMarkdownEdit)?) {
+            references = rows
+            referenceRange = rows.isEmpty ? nil : range
+            toolbar?.setReferences(rows.map { ($0.text("title"), $0.text("meta")) }) { [weak self] in self?.chooseReference($0) }
+        }
+
+        private func chooseReference(_ index: Int) {
+            guard parent.enabled, let view, view.markedTextRange == nil, let range = referenceRange,
+                  references.indices.contains(index), (view.text ?? "").utf16.elementsEqual(range.2.text.utf16),
+                  let edit = history.applyReference(history.ticket(expecting: range.2.text), before: range.2,
+                                                    start: range.0, end: range.1, token: references[index].text("token")) else { return }
+            showReferences([], range: nil)
+            show(edit, in: view)
         }
 
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -4006,12 +4043,74 @@ final class NativeMarkdownToolbar: UIView {
     private var paletteValues: [String] = []
     private var styledSize: CGFloat = 0
     private var textColor: UIColor = .label
+    private var secondaryColor: UIColor = .secondaryLabel
+    private let barHeight: CGFloat
+    private let referenceShadow = UIView()
+    private let referenceCard = UIView()
+    private let referenceHandle = UIView()
+    private let referenceScroll = UIScrollView()
+    private var referenceRows: [ReferenceRow] = []
+    private var chooseReference: ((Int) -> Void)?
+    private var dividerColor: UIColor = .separator
+    private var pressedColor: UIColor = .clear
+
+    private final class ReferenceRow: UIControl {
+        let title = UILabel()
+        let meta = UILabel()
+        let divider = UIView()
+        var pressedColor: UIColor = .clear
+        override var isHighlighted: Bool { didSet { backgroundColor = isHighlighted ? pressedColor : .clear } }
+
+        init(title text: String, meta detail: String) {
+            super.init(frame: .zero)
+            title.text = text
+            meta.text = detail
+            title.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 14, weight: .semibold))
+            meta.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12))
+            for label in [title, meta] {
+                label.numberOfLines = 1
+                label.lineBreakMode = .byTruncatingTail
+                label.adjustsFontForContentSizeCategory = true
+                label.isUserInteractionEnabled = false
+                addSubview(label)
+            }
+            addSubview(divider)
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            accessibilityLabel = text + ", " + detail
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        var height: CGFloat { (10 + title.font.lineHeight + 2 + meta.font.lineHeight + 10).rounded(.up) }
+
+        func layout(width: CGFloat, last: Bool, line: CGFloat) {
+            let titleHeight = title.font.lineHeight.rounded(.up), metaHeight = meta.font.lineHeight.rounded(.up)
+            title.frame = CGRect(x: 14, y: 10, width: max(0, width - 28), height: titleHeight)
+            meta.frame = CGRect(x: 14, y: 10 + titleHeight + 2, width: max(0, width - 28), height: metaHeight)
+            divider.isHidden = last
+            divider.frame = CGRect(x: 0, y: height - line, width: width, height: line)
+        }
+    }
 
     init(actions: [Action], undoLabel: String, palette: AppPalette, apply: @escaping (String) -> Void, undo: @escaping () -> Void) {
         self.actions = actions
         let width = UIScreen.main.bounds.width
-        super.init(frame: CGRect(x: 0, y: 0, width: width, height: NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8))
-        autoresizingMask = [.flexibleWidth]
+        barHeight = NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8
+        super.init(frame: CGRect(x: 0, y: 0, width: width, height: barHeight))
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        referenceShadow.isHidden = true
+        referenceShadow.layer.shadowColor = UIColor.black.cgColor
+        referenceShadow.layer.shadowOpacity = 0.14
+        referenceShadow.layer.shadowRadius = 18
+        referenceShadow.layer.shadowOffset = CGSize(width: 0, height: 10)
+        referenceCard.layer.cornerRadius = 18
+        referenceCard.clipsToBounds = true
+        referenceHandle.layer.cornerRadius = 2
+        referenceCard.addSubview(referenceHandle); referenceCard.addSubview(referenceScroll)
+        referenceShadow.addSubview(referenceCard)
+        referenceShadow.accessibilityIdentifier = "markdown-reference-suggestions"
+        addSubview(referenceShadow)
         accessibilityIdentifier = "markdown-toolbar"
         scroll.accessibilityIdentifier = "markdown-toolbar-scroll"
         scroll.showsHorizontalScrollIndicator = false
@@ -4040,6 +4139,41 @@ final class NativeMarkdownToolbar: UIView {
 
     func setUndoEnabled(_ enabled: Bool) { if undoButton.isEnabled != enabled { undoButton.isEnabled = enabled } }
 
+    private var referenceRowsHeight: CGFloat { referenceRows.reduce(0) { $0 + $1.height } }
+
+    private var referenceHeight: CGFloat {
+        referenceRows.isEmpty ? 0 : min(320, 20 + referenceRowsHeight) + 8
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            invalidateIntrinsicContentSize(); setNeedsLayout()
+        }
+    }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: barHeight + referenceHeight) }
+
+    func setReferences(_ rows: [(title: String, meta: String)], choose: @escaping (Int) -> Void) {
+        guard !(rows.isEmpty && referenceRows.isEmpty) else { return }
+        chooseReference = choose
+        referenceRows.forEach { $0.removeFromSuperview() }
+        referenceRows = rows.prefix(6).enumerated().map { index, row in
+            let item = ReferenceRow(title: row.title, meta: row.meta)
+            item.title.textColor = textColor
+            item.meta.textColor = secondaryColor
+            item.divider.backgroundColor = dividerColor
+            item.pressedColor = pressedColor
+            item.accessibilityIdentifier = "markdown-reference-\(index)"
+            item.addAction(UIAction { [weak self] _ in self?.chooseReference?(index) }, for: .touchUpInside)
+            referenceScroll.addSubview(item)
+            return item
+        }
+        referenceShadow.isHidden = referenceRows.isEmpty
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
+    }
+
     func apply(_ palette: AppPalette) {
         guard palette.values != paletteValues else { return }
         paletteValues = palette.values
@@ -4048,6 +4182,16 @@ final class NativeMarkdownToolbar: UIView {
         divider.backgroundColor = UIColor(palette.border)
         divider.alpha = 0.8
         textColor = UIColor(palette.text)
+        secondaryColor = UIColor(palette.secondary)
+        referenceCard.backgroundColor = UIColor(palette.card)
+        referenceCard.layer.borderColor = UIColor(palette.border).cgColor
+        referenceHandle.backgroundColor = UIColor(palette.border)
+        dividerColor = UIColor(palette.border)
+        pressedColor = UIColor(palette.filter)
+        for row in referenceRows {
+            row.title.textColor = textColor; row.meta.textColor = secondaryColor
+            row.divider.backgroundColor = dividerColor; row.pressedColor = pressedColor
+        }
         for button in buttons + [undoButton] { button.pressedColor = UIColor(palette.filter) }
         styledSize = 0
         setNeedsLayout()
@@ -4058,17 +4202,32 @@ final class NativeMarkdownToolbar: UIView {
         let size = Self.buttonSize(width: bounds.width, count: actions.count)
         if size != styledSize { style(size) }
         let line = 1 / max(1, window?.screen.scale ?? UIScreen.main.scale)
-        let y = ((bounds.height - size) / 2).rounded()
-        hairline.frame = CGRect(x: 0, y: 0, width: bounds.width, height: line)
+        let top = max(0, bounds.height - barHeight)
+        let card = referenceHeight
+        referenceCard.layer.borderWidth = line
+        referenceShadow.frame = CGRect(x: 12, y: max(0, top - card), width: max(0, bounds.width - 24), height: max(0, card - 8))
+        referenceShadow.layer.shadowPath = UIBezierPath(roundedRect: referenceShadow.bounds, cornerRadius: 18).cgPath
+        referenceCard.frame = referenceShadow.bounds
+        referenceHandle.frame = CGRect(x: (referenceCard.bounds.width - 36) / 2, y: 10, width: 36, height: 4)
+        referenceScroll.frame = CGRect(x: 0, y: 20, width: referenceCard.bounds.width, height: max(0, referenceCard.bounds.height - 20))
+        var rowY: CGFloat = 0
+        for (index, row) in referenceRows.enumerated() {
+            row.frame = CGRect(x: 0, y: rowY, width: referenceScroll.bounds.width, height: row.height)
+            row.layout(width: referenceScroll.bounds.width, last: index == referenceRows.count - 1, line: line)
+            rowY += row.height
+        }
+        referenceScroll.contentSize = CGSize(width: referenceScroll.bounds.width, height: rowY)
+        let y = (top + (barHeight - size) / 2).rounded()
+        hairline.frame = CGRect(x: 0, y: top, width: bounds.width, height: line)
         undoButton.frame = CGRect(x: bounds.width - 8 - size, y: y, width: size, height: size)
-        divider.frame = CGRect(x: undoButton.frame.minX - 3 - line, y: ((bounds.height - 20) / 2).rounded(), width: line, height: 20)
-        scroll.frame = CGRect(x: 8, y: 0, width: max(0, divider.frame.minX - 3 - 2 - 8), height: bounds.height)
+        divider.frame = CGRect(x: undoButton.frame.minX - 3 - line, y: (top + (barHeight - 20) / 2).rounded(), width: line, height: 20)
+        scroll.frame = CGRect(x: 8, y: top, width: max(0, divider.frame.minX - 3 - 2 - 8), height: barHeight)
         var x: CGFloat = 0
         for button in buttons {
-            button.frame = CGRect(x: x, y: y, width: size, height: size)
+            button.frame = CGRect(x: x, y: ((barHeight - size) / 2).rounded(), width: size, height: size)
             x += size + 2
         }
-        scroll.contentSize = CGSize(width: max(0, x - 2) + 4, height: bounds.height)
+        scroll.contentSize = CGSize(width: max(0, x - 2) + 4, height: barHeight)
     }
 
     private func style(_ size: CGFloat) {

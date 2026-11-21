@@ -3240,6 +3240,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var refreshRequested = false
     var taskStatusMenuPresented = false
     private var viewedTaskID = ""
+    var markdownReferenceTaskID: String { viewedTaskID }
     private var taskSavePending = false
     private(set) var taskPreviewCompleting = false
     private var taskPreviewCompletionOwner: (id: String, session: Int)?
@@ -49194,7 +49195,7 @@ struct TaskRowSwipeInput: Hashable {
 
 extension CoreModel {
     func markdownEditorRead(_ name: String, _ input: CoreObject) async -> CoreObject? {
-        guard ["markdownToolbarActions", "markdownToolbarApply", "markdownTextChange"].contains(name),
+        guard ["markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences"].contains(name),
               let encoded = try? json(input) else { return nil }
         return await refusalLogged("menuRead:" + name, { try await query("menuRead", [name, encoded]) })
     }

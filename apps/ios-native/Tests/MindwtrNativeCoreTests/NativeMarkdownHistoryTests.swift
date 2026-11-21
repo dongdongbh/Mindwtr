@@ -118,4 +118,24 @@ final class NativeMarkdownHistoryTests: XCTestCase {
         XCTAssertEqual(NativeMarkdownEdit(text: "😀", start: 5, end: -1), NativeMarkdownEdit(text: "😀", start: 0, end: 2))
         XCTAssertEqual(NativeMarkdownEdit(reply: ["value": "😀[]", "start": 3, "end": 3]), NativeMarkdownEdit(text: "😀[]", start: 3, end: 3))
     }
+
+    func testAReferenceReplacesItsQueryAndConsumesTheAutoPairedCloser() {
+        let token = "[[Call Lee](mindwtr://task/t1)]]"
+        XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("See [[Ca]] now", start: 4, end: 8, token: token),
+                       NativeMarkdownEdit(text: "See " + token + " now", start: 4 + token.utf16.count, end: 4 + token.utf16.count))
+        XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("See [[Ca now", start: 4, end: 8, token: token),
+                       NativeMarkdownEdit(text: "See " + token + " now", start: 4 + token.utf16.count, end: 4 + token.utf16.count))
+        XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("😀[[C]]", start: 2, end: 5, token: token)?.text, "😀" + token)
+        XCTAssertNil(NativeMarkdownHistory.referenceInsertion("ab", start: 1, end: 3, token: token))
+    }
+
+    func testAReferenceInsertIsOneUndoStepAndRefusesAStaleTicket() {
+        var history = NativeMarkdownHistory()
+        let before = NativeMarkdownEdit(text: "[[Ca]]", start: 4, end: 4)
+        let stale = history.ticket(expecting: "[[C]]")
+        XCTAssertNil(history.applyReference(stale, before: before, start: 0, end: 4, token: "[[x]]"))
+        let edit = history.applyReference(history.ticket(expecting: before.text), before: before, start: 0, end: 4, token: "[[x]]")
+        XCTAssertEqual(edit?.text, "[[x]]")
+        XCTAssertEqual(history.undo(), before)
+    }
 }
