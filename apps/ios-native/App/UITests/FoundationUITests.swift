@@ -26320,9 +26320,15 @@ final class FoundationUITests: XCTestCase {
     func testTask153ProjectCompleteLargest() { task153NormalFlow(action: "complete") }
     func testTask153ProjectReactivateLargest() { task153NormalFlow(action: "reactivate") }
 
-    private func task153FailedSave(_ library: String, action: String) {
+    private func task153FailedSave(_ app: XCUIApplication, action: String) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task153Seed())]
+        if action == "reactivate" {
+            app.launch(); task153OpenProject(app, archived: false); task153TapLifecycle(app, action: "complete")
+            task153AssertDetail(app, archived: true, screenshot: "Completed Project before failed Reactivate")
+            app.terminate()
+        }
+        failCommit(app, "projectLifecycleCommit", count: 3)
         app.launch(); task153OpenProject(app, archived: action == "reactivate")
         task153TapLifecycle(app, action: action)
         for _ in 0..<2 {
@@ -26336,9 +26342,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func task153ColdRecovery(_ library: String, archived: Bool) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task153ColdRecovery(action: String, archived: Bool) {
+        let app = uiApp(); task153FailedSave(app, action: action)
+        clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task153 project")
@@ -26347,10 +26353,10 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask153ProjectFailedComplete() { task153FailedSave("cff09158-23bc-4411-acd4-11137ef633ff", action: "complete") }
-    func testTask153ProjectColdCompleteRecovery() { task153ColdRecovery("cff09158-23bc-4411-acd4-11137ef633ff", archived: true) }
-    func testTask153ProjectFailedReactivate() { task153FailedSave("571597b8-5594-491d-8afa-67a67ca1d664", action: "reactivate") }
-    func testTask153ProjectColdReactivateRecovery() { task153ColdRecovery("571597b8-5594-491d-8afa-67a67ca1d664", archived: false) }
+    func testTask153ProjectFailedComplete() { task153FailedSave(uiApp(), action: "complete") }
+    func testTask153ProjectColdCompleteRecovery() { task153ColdRecovery(action: "complete", archived: true) }
+    func testTask153ProjectFailedReactivate() { task153FailedSave(uiApp(), action: "reactivate") }
+    func testTask153ProjectColdReactivateRecovery() { task153ColdRecovery(action: "reactivate", archived: false) }
 
     private func task154PriorityRow(_ app: XCUIApplication, title: String, priority: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(
