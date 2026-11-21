@@ -27656,9 +27656,15 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "menu-trash")
     }
 
-    private func task174TrashFlow(_ library: String) {
+    private func task174Seed() -> String {
+        seedDocument(tasks: [task172Completed("task174-completed-archived", "Task174 Completed archived"),
+                             seedTask("task174-cancelled-next", "Task174 Cancelled next", status: "archived", ["cancelledAt": seedRecent(3_600)]),
+                             task172Completed("task174-other", "Task174 Other")])
+    }
+
+    private func task174TrashFlow() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task174Seed())]
         let ids = ["task174-completed-archived", "task174-cancelled-next", "task174-other"]
         app.launch(); task172OpenArchive(app)
         for id in ids {
@@ -27672,8 +27678,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task174OpenTrash(app); task174CheckTrash(app, ids: ids); app.terminate()
     }
 
-    func testTask174ArchiveTaskTrashNormal() { task174TrashFlow("a9e4973d-aa63-4ce6-a6bc-2d827d83b54a") }
-    func testTask174ArchiveTaskTrashLargest() { task174TrashFlow("342a7165-f052-4335-b11a-5848f21ca49f") }
+    func testTask174ArchiveTaskTrashNormal() { task174TrashFlow() }
+    func testTask174ArchiveTaskTrashLargest() { task174TrashFlow() }
 
     func testTask174ArchiveTaskTrashSwipeOnly() {
         continueAfterFailure = false
