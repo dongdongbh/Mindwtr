@@ -31112,10 +31112,27 @@ extension FoundationUITests {
         print("Task193 selected minute hold passed elapsed=\(elapsed) endEpoch=\(Date().timeIntervalSince1970)")
     }
 
-    private func task193Flow(_ library: String, largest: Bool = false, rtl: Bool = false, movedStatuses: [String]? = nil, holdSelectionAcrossMinute: Bool = false) {
+    private func task193FlowSeed(_ statuses: [String], language: String? = nil, tags: [String: [String]] = [:]) -> String {
+        let rows: [[String: Any]] = statuses.flatMap { (status: String) -> [[String: Any]] in
+            (1...5).map { (index: Int) -> [String: Any] in
+                let id = String(format: "task193-%@-%02d", status, index)
+                var fields: [String: Any] = [:]
+                if index == 5 { fields["projectId"] = "task193-archived" }
+                if let tagged = tags[id] { fields["tags"] = tagged }
+                return self.seedTask(id, String(format: "Task193 %@ batch %02d", status, index), status: "reference", fields)
+            }
+        }
+        let settings: [String: Any] = language.map { (value: String) -> [String: Any] in ["language": value] } ?? [:]
+        return seedDocument(tasks: rows,
+                            projects: [seedProject("task193-archived", "Task193 archived", status: "archived", ["archivedAt": seedRecent(3_600)])],
+                            settings: settings)
+    }
+
+    private func task193Flow(largest: Bool = false, rtl: Bool = false, movedStatuses: [String]? = nil, holdSelectionAcrossMinute: Bool = false) {
         continueAfterFailure = false
         let statuses = movedStatuses ?? task193Statuses
-        let app = uiApp(); app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
+        let app = uiApp(), library = seedLibrary(app, task193FlowSeed(statuses, language: rtl ? "ar" : nil))
+        app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none")
         for status in statuses {
             task193Filter(app, task193Query(status), rtl: rtl)
@@ -31146,15 +31163,15 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    func testTask193ReferenceBulkMoveAllStatusesNormal() { task193Flow("9909e67e-6497-4b19-9229-17a3133bf15b") }
-    func testTask193ReferenceBulkMoveAllStatusesLargestDark() { task193Flow("cc247d9f-710e-4550-b991-345f7a05afb4", largest: true) }
-    func testTask193ReferenceBulkMoveAllStatusesArabicRTL() { task193Flow("db3a9a97-5d65-44d0-bc33-818553a3d826", rtl: true) }
+    func testTask193ReferenceBulkMoveAllStatusesNormal() { task193Flow() }
+    func testTask193ReferenceBulkMoveAllStatusesLargestDark() { task193Flow(largest: true) }
+    func testTask193ReferenceBulkMoveAllStatusesArabicRTL() { task193Flow(rtl: true) }
     func testTask193ReferenceBulkMoveLargestDarkNextGestureRegression() {
-        task193Flow("21223088-7e3d-457d-9ac6-25613b119710", largest: true, movedStatuses: ["next"])
+        task193Flow(largest: true, movedStatuses: ["next"])
     }
 
     func testTask193ReferenceBulkMoveArabicRTLNextHeaderRegression() {
-        task193Flow("3b092692-7eb2-4492-8fd1-9d4d72a54d91", rtl: true, movedStatuses: ["next"], holdSelectionAcrossMinute: true)
+        task193Flow(rtl: true, movedStatuses: ["next"], holdSelectionAcrossMinute: true)
     }
 
     func testTask193ReferenceBulkMovePagedRangeAndPruning() {
