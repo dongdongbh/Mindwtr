@@ -28544,9 +28544,9 @@ final class FoundationUITests: XCTestCase {
         confirm.tap()
     }
 
-    private func task181ArchiveBulkDelete(_ library: String, undo: Bool) {
+    private func task181ArchiveBulkDelete(undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task180Seed())]
         app.launch(); task172OpenArchive(app); task180SelectAll(app)
         let button = app.buttons["archive-bulk-delete"]
         boardEnabled(button, timeout: 10)
@@ -28569,8 +28569,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists); app.terminate()
     }
 
-    func testTask181ArchiveBulkDeleteNormal() { task181ArchiveBulkDelete("400575dc-529c-4afe-9bf7-291bc554cd14", undo: false) }
-    func testTask181ArchiveBulkDeleteUndoLargest() { task181ArchiveBulkDelete("60d0da51-f66b-4dc6-b798-54109ae25bd0", undo: true) }
+    func testTask181ArchiveBulkDeleteNormal() { task181ArchiveBulkDelete(undo: false) }
+    func testTask181ArchiveBulkDeleteUndoLargest() { task181ArchiveBulkDelete(undo: true) }
 
     func testTask181ArchiveBulkDeleteCancel() {
         continueAfterFailure = false
@@ -28586,9 +28586,12 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "archive-select-toggle"); app.terminate()
     }
 
-    private func task181ArchiveBulkFailure(_ library: String, undo: Bool) {
+    private func task181FailureApp(undo: Bool) -> XCUIApplication {
+        task172FailureApp(task180Seed(), undo ? "archivedTasksDeleteUndoCommit" : "archivedTasksDeleteCommit", failures: 3)
+    }
+
+    private func task181ArchiveBulkFailure(_ app: XCUIApplication, undo: Bool) {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
         app.launch(); task172OpenArchive(app); task180SelectAll(app); task181ConfirmBulkDelete(app)
         if undo {
             boardEnabled(app.buttons["task-archiveBulkDelete-undo"], timeout: 30)
@@ -28601,12 +28604,12 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
     }
-    func testTask181ArchiveBulkDeleteFailedSave() { task181ArchiveBulkFailure("50c6d77e-bf7d-4c32-b83f-1e5258950056", undo: false) }
-    func testTask181ArchiveBulkUndoFailedSave() { task181ArchiveBulkFailure("c1a712d4-ecd4-4026-86d6-fa2724e299bb", undo: true) }
+    func testTask181ArchiveBulkDeleteFailedSave() { task181ArchiveBulkFailure(task181FailureApp(undo: false), undo: false) }
+    func testTask181ArchiveBulkUndoFailedSave() { task181ArchiveBulkFailure(task181FailureApp(undo: true), undo: true) }
 
-    private func task181ArchiveBulkColdRecovery(_ library: String, undo: Bool) {
-        continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", library]
+    private func task181ArchiveBulkColdRecovery(undo: Bool) {
+        let app = task181FailureApp(undo: undo)
+        task181ArchiveBulkFailure(app, undo: undo); clearFailCommit(app)
         for launch in 0..<2 {
             app.launch()
             if launch == 0 {
@@ -28618,8 +28621,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.buttons["persistence-retry"].exists); app.terminate()
         }
     }
-    func testTask181ArchiveBulkDeleteColdRecovery() { task181ArchiveBulkColdRecovery("55e43af2-f05a-4e20-bf18-bd54737d0fe6", undo: false) }
-    func testTask181ArchiveBulkUndoColdRecovery() { task181ArchiveBulkColdRecovery("6397bc5a-40e7-468f-b774-c43aa674c4f6", undo: true) }
+    func testTask181ArchiveBulkDeleteColdRecovery() { task181ArchiveBulkColdRecovery(undo: false) }
+    func testTask181ArchiveBulkUndoColdRecovery() { task181ArchiveBulkColdRecovery(undo: true) }
 
     func testTask181ArchiveSelectAllAcrossMinute() {
         continueAfterFailure = false
