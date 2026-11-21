@@ -25967,9 +25967,20 @@ final class FoundationUITests: XCTestCase {
     func testTask152ProjectDuplicateNormal() { task152NormalFlow("14dbc752-3227-4d13-8775-b9926765f876") }
     func testTask152ProjectDuplicateLargest() { task152NormalFlow("06b5564e-4a7d-477f-8d3b-5de61df91a81") }
 
+    private func task152FailureApp(failures: Int) -> XCUIApplication {
+        let section: [String: Any] = ["id": "task152-section", "projectId": "task152-project", "title": "Task152 section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let seed = seedDocument(
+            tasks: [seedTask("task152-task", "Task152 task", status: "next", ["projectId": "task152-project", "sectionId": "task152-section"])],
+            projects: [seedProject("task152-project", "Task152 project")], sections: [section])
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        failCommit(app, "projectDuplicateCommit", count: failures)
+        return app
+    }
+
     func testTask152ProjectDuplicateFailedSave() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
+        let app = task152FailureApp(failures: 3)
         app.launch(); task152OpenSource(app); task152TapDuplicate(app)
         for _ in 0..<2 {
             let retry = app.buttons.matching(identifier: "project-duplicate-retry").firstMatch
@@ -25984,7 +25995,10 @@ final class FoundationUITests: XCTestCase {
 
     func testTask152ProjectDuplicateColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "1e1377e0-d6bc-450b-9865-644a457e840c"]
+        let app = task152FailureApp(failures: 1)
+        app.launch(); task152OpenSource(app); task152TapDuplicate(app)
+        boardEnabled(app.buttons.matching(identifier: "project-duplicate-retry").firstMatch, timeout: 30); app.terminate()
+        clearFailCommit(app)
         app.launch()
         XCTAssertTrue(app.staticTexts["project-duplicate-notice"].waitForExistence(timeout: 30))
         task152AssertCopy(app)
