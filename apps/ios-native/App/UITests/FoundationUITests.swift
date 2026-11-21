@@ -24216,6 +24216,12 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func task105FailedSave(_ app: XCUIApplication) {
+        gtdWorkflowFailedSave(app, seedDocument()) {
+            task105Open(app); task105RevealSchedule(app).tap()
+        }
+    }
+
     private func task105RevealSchedule(_ app: XCUIApplication) -> XCUIElement {
         let control = app.switches["gtd-inboxSchedule"]
         revealPagedElement(app, control, in: app.scrollViews["gtd-inbox-scroll"])
@@ -24224,7 +24230,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxRefusalCorrection() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "d40ccf5d-7760-4888-9d6a-cb3a0e8fe3ac", "--native-gtd-workflow-refusal"]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "--native-gtd-workflow-refusal"]
         app.launch(); task105Open(app); task105RevealSchedule(app).tap()
         XCTAssertTrue(app.staticTexts["gtd-error"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.switches["gtd-inboxSchedule"].value as? String, "0")
@@ -24234,8 +24240,7 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxFailedSaveExactRetry() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
-        app.launch(); task105Open(app); task105RevealSchedule(app).tap()
+        let app = uiApp(); task105FailedSave(app)
         for _ in 0..<2 {
             let retry = app.buttons["gtd-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["gtd-inbox-back"].isEnabled)
@@ -24246,7 +24251,8 @@ final class FoundationUITests: XCTestCase {
 
     func testGtdInboxColdRecovery() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "67c41220-46f9-4300-8176-58827206a912"]
+        let app = uiApp(); task105FailedSave(app)
+        app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-inbox-back"], timeout: 30)
         XCTAssertEqual(app.switches["gtd-inboxSchedule"].value as? String, "1")
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
