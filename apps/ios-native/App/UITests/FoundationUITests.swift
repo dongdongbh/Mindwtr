@@ -18799,7 +18799,8 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectTaskFilterReadFailureRetriesOneTokenEdit() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "afd15f4c-55f2-4b80-b757-4205054628b1", "--native-project-filter-read-failure"]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed(estimates: false)),
+                               "--native-project-filter-read-failure"]
         app.launch(); openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
         tap("project-task-view-options-button"); tap("project-view-filters-option"); tap("project-filter-tokens")
@@ -18818,7 +18819,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectTaskFilterCorrectedLocationRecoversFailedRead() {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "5e87538e-e1e5-4f7c-9a5c-bb75de6e6f9e"]
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed(alphaFields: ["location": "Office"]))]
         app.launch(); openProjectTaskSortTest(app)
         func tap(_ id: String) { projectFilterTap(app, id) }
         tap("project-task-view-options-button"); tap("project-view-filters-option"); tap("project-filter-more")
@@ -20042,46 +20044,54 @@ final class FoundationUITests: XCTestCase {
 
     private func projectTaskOrderRecovery(failed: Bool) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "8e2a95e9-6e94-4050-b346-e9e61b8a37b0"]
-        app.launch(); openProjectTaskSortTest(app, recovered: !failed)
-        projectSortTap(app, "project-task-view-options-button")
-        projectSortTap(app, "project-view-order-option")
+        failCommit(app, "projectTaskOrderCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
         let list = app.tables["project-task-order-list"]
-        XCTAssertTrue(list.waitForExistence(timeout: 15))
         let a = app.descendants(matching: .any).matching(identifier:
             "project-task-order-row-acc031d9-9cac-4296-8420-840bcd17a562").firstMatch
         let c = app.descendants(matching: .any).matching(identifier:
             "project-task-order-row-a007e3b4-2789-43b0-8e79-86617f91c5c5").firstMatch
-        XCTAssertTrue(a.waitForExistence(timeout: 15)); XCTAssertTrue(c.exists)
         let done = app.buttons["project-task-order-done"]
-        if failed {
-            boardEnabled(done)
-            let start = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: list.frame.maxX - 22, dy: a.frame.midY))
-            let end = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: list.frame.maxX - 22, dy: c.frame.minY + 8))
-            start.press(forDuration: 0.8, thenDragTo: end)
-            XCTAssertTrue(app.staticTexts["project-task-order-error"].waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(done.isEnabled)
-                projectSortTap(app, "project-task-order-retry")
-                boardEnabled(app.buttons["project-task-order-retry"])
-            }
-        } else {
-            boardEnabled(done)
-            XCTAssertGreaterThan(a.frame.minY, c.frame.minY)
-            done.tap()
+        func openOrder(recovered: Bool) {
+            app.launch(); openProjectTaskSortTest(app, recovered: recovered)
+            projectSortTap(app, "project-task-view-options-button")
+            projectSortTap(app, "project-view-order-option")
+            XCTAssertTrue(list.waitForExistence(timeout: 15))
+            XCTAssertTrue(a.waitForExistence(timeout: 15)); XCTAssertTrue(c.exists)
+        }
+        openOrder(recovered: false)
+        boardEnabled(done)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: list.frame.maxX - 22, dy: a.frame.midY))
+        let end = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: list.frame.maxX - 22, dy: c.frame.minY + 8))
+        start.press(forDuration: 0.8, thenDragTo: end)
+        XCTAssertTrue(app.staticTexts["project-task-order-error"].waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(done.isEnabled)
+            projectSortTap(app, "project-task-order-retry")
+            boardEnabled(app.buttons["project-task-order-retry"])
         }
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = failed ? "Project task order exact retry" : "Project task order cold recovery"
+        shot.name = "Project task order exact retry"
         shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+        guard !failed else { return }
+        clearFailCommit(app)
+        openOrder(recovered: true)
+        boardEnabled(done)
+        XCTAssertGreaterThan(a.frame.minY, c.frame.minY)
+        done.tap()
+        let recovered = XCTAttachment(screenshot: app.screenshot())
+        recovered.name = "Project task order cold recovery"
+        recovered.lifetime = .keepAlways; add(recovered)
         app.terminate()
     }
 
     func testProjectTaskSortAndNotes() { projectTaskSortFlow() }
     func testProjectTaskSortLargestText() { projectTaskSortFlow() }
 
-    private func projectTaskSortSeed(estimates: Bool = true, sortBy: String? = nil) -> String {
+    private func projectTaskSortSeed(estimates: Bool = true, sortBy: String? = nil, alphaFields: [String: Any] = [:]) -> String {
         let project = "b6b325b0-c0d7-411d-9114-f5b816ec6286", archived = "35361330-8e78-4a4c-8197-aaca63070b98"
         let section = { (id: String, title: String, order: Int) -> [String: Any] in
             ["id": id, "projectId": project, "title": title, "order": order,
@@ -20101,7 +20111,7 @@ final class FoundationUITests: XCTestCase {
                           "reviewAt": "2026-02-20", "timeEstimate": "2hr"]),
                     task("d55f6859-cf8e-4643-a1ad-eff6db59262e", "Alpha action", 2,
                          ["createdAt": "2026-01-02T09:00:00.000Z", "dueDate": "2026-04-01", "startTime": "2026-01-10",
-                          "reviewAt": "2026-02-28", "timeEstimate": "5min", "contexts": ["@token-124"]]),
+                          "reviewAt": "2026-02-28", "timeEstimate": "5min", "contexts": ["@token-124"]].merging(alphaFields) { $1 }),
                     seedTask("8da3e93c-4ddc-4092-9713-54ba386b6873", "Done action", status: "done",
                              ["projectId": project, "sectionId": "order-section", "order": 3, "completedAt": Self.seedTimestamp]),
                     seedTask("task-sort-archived-task", "Archived-task action", status: "next", ["projectId": archived])],
@@ -20202,22 +20212,26 @@ final class FoundationUITests: XCTestCase {
     func testProjectTaskSortFailureRetainsChoice() { projectTaskSortRecovery(failed: true) }
     func testProjectTaskSortColdRecovery() { projectTaskSortRecovery(failed: false) }
     private func projectTaskSortRecovery(failed: Bool) {
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", "962b774b-b259-45cd-839a-66bd22371154"]
-        app.launch(); openProjectTaskSortTest(app, recovered: !failed)
+        let app = uiApp()
+        failCommit(app, "projectTaskSortCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]
+        app.launch(); openProjectTaskSortTest(app)
         projectSortTap(app, "project-task-view-options-button"); projectSortTap(app, "project-view-sort-option")
-        if failed {
-            projectSortTap(app, "project-sort-option-title")
-            XCTAssertTrue(app.staticTexts["project-sort-error"].waitForExistence(timeout: 15))
-            for _ in 0..<2 {
-                XCTAssertFalse(app.buttons["project-sort-close"].isEnabled)
-                XCTAssertTrue(app.buttons["project-sort-option-default"].isSelected)
-                XCTAssertFalse(app.buttons["project-sort-option-due"].isEnabled)
-                projectSortTap(app, "project-sort-retry"); boardEnabled(app.buttons["project-sort-retry"])
-            }
-        } else {
-            XCTAssertTrue(app.buttons["project-sort-option-title"].isSelected)
-            projectSortTap(app, "project-sort-close")
+        projectSortTap(app, "project-sort-option-title")
+        XCTAssertTrue(app.staticTexts["project-sort-error"].waitForExistence(timeout: 15))
+        for _ in 0..<2 {
+            XCTAssertFalse(app.buttons["project-sort-close"].isEnabled)
+            XCTAssertTrue(app.buttons["project-sort-option-default"].isSelected)
+            XCTAssertFalse(app.buttons["project-sort-option-due"].isEnabled)
+            projectSortTap(app, "project-sort-retry"); boardEnabled(app.buttons["project-sort-retry"])
         }
+        app.terminate()
+        guard !failed else { return }
+        clearFailCommit(app)
+        app.launch(); openProjectTaskSortTest(app, recovered: true)
+        projectSortTap(app, "project-task-view-options-button"); projectSortTap(app, "project-view-sort-option")
+        XCTAssertTrue(app.buttons["project-sort-option-title"].isSelected)
+        projectSortTap(app, "project-sort-close")
         app.terminate()
     }
 
@@ -20389,15 +20403,21 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testProjectCompletedReadFailureRetainsSelectionAndRetries() {
-        projectCompletedFailure(library: "69a072e4-f8b9-4189-b5ef-3a511c4d6b35", cold: false)
+        projectCompletedFailure(cold: false)
     }
 
     func testProjectCompletedReadFailureDoesNotPersist() {
-        projectCompletedFailure(library: "4122fa71-f1aa-4d1b-b3bb-9adca10f4689", cold: true)
+        projectCompletedFailure(cold: true)
     }
 
-    private func projectCompletedFailure(library: String, cold: Bool) {
+    private func projectCompletedFailure(cold: Bool) {
         let app = uiApp()
+        let project = "8fd27048-fa48-432a-9b21-c2f210be3f88"
+        let library = seedLibrary(app, seedDocument(
+            tasks: [seedTask("b05710fd-01cc-4a41-af99-dd47a51bb1db", "Completed read active task", status: "next", ["projectId": project]),
+                    seedTask("bf985bef-aab5-4a64-8ccb-72695daa4f0f", "Completed read done task", status: "done",
+                             ["projectId": project, "completedAt": Self.seedTimestamp])],
+            projects: [seedProject(project, "Completed read Project")]))
         app.launchArguments = ["--native-ui-test-library", library, "--native-project-view-read-failure"]
         app.launch()
         func open() {
@@ -20444,7 +20464,7 @@ final class FoundationUITests: XCTestCase {
 
     func testProjectTagFilterReadFailureRetainsViewAndRetriesIntendedSelection() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", "17df0f4e-5eb2-42fe-8c94-5776070fc071",
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed()),
                                "--native-project-tag-read-failure"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
