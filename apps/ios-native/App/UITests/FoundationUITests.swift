@@ -21857,8 +21857,7 @@ final class FoundationUITests: XCTestCase {
             }
             field.tap(); boardEnabled(app.keyboards.firstMatch)
             if let old = field.value as? String, old != field.placeholderValue, !old.isEmpty {
-                field.tap(withNumberOfTaps: 3, numberOfTouches: 1)
-                field.typeText(XCUIKeyboardKey.delete.rawValue)
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
             }
             if !value.isEmpty { field.typeText(value) }
             XCTAssertTrue(field.value as? String == value || (value.isEmpty && field.value as? String == field.placeholderValue))
