@@ -3268,7 +3268,7 @@ struct SettingsScreen: View {
     private var manageContent: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(spacing: 16) {
+                VStack(spacing: 16) {
                     if let failure = model.managePersonReferenceError {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(failure).rnFont(13).foregroundStyle(palette.danger)
