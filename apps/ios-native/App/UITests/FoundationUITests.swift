@@ -19784,8 +19784,8 @@ final class FoundationUITests: XCTestCase {
             let start = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: list.frame.maxX - 22, dy: source.frame.midY))
             let end = app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: list.frame.maxX - 22, dy: min(list.frame.maxY - 8, destination.elementType == .staticText
-                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.minY + 8)))
+                .withOffset(CGVector(dx: list.frame.maxX - 22, dy: min(max(list.frame.maxY, app.frame.maxY - 52) - 8, destination.elementType == .staticText
+                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.midY + 8)))
             start.press(forDuration: 0.8, thenDragTo: end)
             boardEnabled(done)
         }
