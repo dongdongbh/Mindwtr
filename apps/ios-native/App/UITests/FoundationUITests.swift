@@ -13040,9 +13040,10 @@ final class FoundationUITests: XCTestCase {
 
 
     private func task442Notifications(_ suffix: String, largest: Bool) throws {
-        let library = try task371Library(suffix, prefix: "MINDWTR_NOTIFICATIONS_UI_")
         continueAfterFailure = false
         let app = uiApp()
+        let library = seedLibrary(app, seedDocument(settings: ["language": "en", "notificationsEnabled": false,
+            "weeklyReviewEnabled": true, "weeklyReviewDay": 0, "dailyDigestMorningEnabled": true, "dailyDigestEveningEnabled": true]))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
         app.launch(); defer { app.terminate() }
