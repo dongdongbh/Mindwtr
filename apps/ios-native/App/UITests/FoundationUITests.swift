@@ -35400,6 +35400,15 @@ extension FoundationUITests {
     func testInboxBulkTrashUndoNormalAndColdRead() throws { try task739InboxBulk("NORMAL") }
     func testInboxBulkTrashUndoLargestTextAndColdRead() throws { try task739InboxBulk("LARGEST", largest: true) }
 
+    private func statusListBulkSeed() -> String {
+        seedDocument(
+            tasks: [seedTask("status-bulk-waiting-01", "Status bulk waiting first", status: "waiting", ["assignedTo": "Ann", "orderNum": 1]),
+                    seedTask("status-bulk-waiting-02", "Status bulk waiting second", status: "waiting", ["assignedTo": "Bob", "orderNum": 2]),
+                    seedTask("status-bulk-someday-01", "Status bulk someday first", status: "someday", ["orderNum": 3]),
+                    seedTask("status-bulk-someday-02", "Status bulk someday second", status: "someday", ["orderNum": 4])],
+            people: [managePerson("status-bulk-person-ann", "Ann"), managePerson("status-bulk-person-bob", "Bob")])
+    }
+
     private func statusListBulkCount(_ app: XCUIApplication, _ prefix: String, _ expected: Int) {
         let count = app.staticTexts[prefix + "-bulk-count"]
         XCTAssertTrue(count.waitForExistence(timeout: 20))
@@ -35411,11 +35420,7 @@ extension FoundationUITests {
 
     private func statusListBulkActions(_ prefix: String) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_STATUS_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -35464,11 +35469,7 @@ extension FoundationUITests {
 
     func testStatusListBulkWaitingTagTypedWhileBusyEnablesSave() throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_STATUS_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-text-input-busy-hold-once",
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
@@ -35497,11 +35498,7 @@ extension FoundationUITests {
 
     func testStatusListBulkSomedayMoveToSectionNewSectionUndoAndChoice() throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_STATUS_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -35554,11 +35551,7 @@ extension FoundationUITests {
 
     private func statusListBulk(_ prefix: String, largest: Bool) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_STATUS_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Waiting and Someday bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
