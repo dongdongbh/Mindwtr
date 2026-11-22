@@ -5386,7 +5386,7 @@ final class FoundationUITests: XCTestCase {
                 let origin = app.coordinate(withNormalizedOffset: .zero)
                 origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: scroll.frame.midY)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: scroll.frame.midY - 120)),
-                    withVelocity: .slow, thenHoldForDuration: 0.2)
+                    withVelocity: .slow, thenHoldForDuration: 0)
                 boardEnabled(link)
             }
             XCTAssertLessThan(link.frame.maxY, app.frame.maxY - 34, "\(title) sits in the home indicator band")
@@ -9049,7 +9049,7 @@ final class FoundationUITests: XCTestCase {
             let x = edgeDrag ? (indicatorOnLeft == true ? frame.maxX - 4 : frame.minX + 4) : frame.midX
             origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: x, dy: endY)),
-                withVelocity: .slow, thenHoldForDuration: 0.2)
+                withVelocity: .slow, thenHoldForDuration: 0)
         }
         boardEnabled(element)
         if requireHittable {
