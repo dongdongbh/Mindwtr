@@ -11081,7 +11081,7 @@ final class FoundationUITests: XCTestCase {
         tap("reference-filter-action")
         let filter = app.textFields["reference-filter-search"]
         XCTAssertTrue(filter.waitForExistence(timeout: 5))
-        filter.tap()
+        filter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         filter.typeText(title)
         tap("reference-filters-close")
         enabled(app.buttons[title])
@@ -11089,8 +11089,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons[title].tap()
         tap("task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
         enabled(app.buttons[title + " changed"])
         tap("search-open")
