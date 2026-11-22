@@ -38014,18 +38014,11 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testInlineChecklistWaitingToggleAppendAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_INLINE_CHECKLIST_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_INLINE_CHECKLIST_UI_LIBRARY"] else {
-            throw XCTSkip("A fresh isolated Task191 checklist fixture in native.dev is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
         let taskID = "task191-candidate-choose"
+        let checklist: [[String: Any]] = [["id": "check-" + taskID, "title": "Task191 checklist step", "isCompleted": true]]
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Task191 candidate choose", status: "waiting", ["checklist": checklist])]))
+        app.launchArguments = task191LaunchArguments(library)
         let chip = app.buttons["task-inline-checklist-" + taskID]
         let original = app.buttons["task-inline-checklist-toggle-" + taskID + "-check-" + taskID]
         let input = app.textFields["task-inline-checklist-input-" + taskID]
