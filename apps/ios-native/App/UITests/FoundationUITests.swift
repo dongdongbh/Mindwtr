@@ -8591,7 +8591,8 @@ final class FoundationUITests: XCTestCase {
         for status in ["inbox", "next", "waiting", "someday"] where status != source {
             let choices = task730MoveChoices(app, status), choice = choices.firstMatch
             boardEnabled(choice); XCTAssertEqual(choices.count, 1)
-            XCTAssertTrue(choice.isHittable); XCTAssertTrue(app.frame.contains(choice.frame))
+            let menuFrame = app.collectionViews.containing(NSPredicate(format: "label == %@", "Move to…")).firstMatch.frame
+            XCTAssertTrue(choice.isHittable); XCTAssertTrue(menuFrame.contains(CGPoint(x: choice.frame.midX, y: choice.frame.midY)))
         }
         XCTAssertFalse(task730MoveChoices(app, source).firstMatch.exists)
         XCTAssertFalse(task730MoveChoices(app, "done").firstMatch.exists)
