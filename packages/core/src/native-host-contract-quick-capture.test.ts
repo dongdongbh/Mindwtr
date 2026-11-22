@@ -112,6 +112,18 @@ describe('native host contract: the capture popup', () => {
         expect(host.getQuickCaptureView({ text: 'x', options: { ...options, status: 'waiting' as 'next' } })).toMatchObject({ ok: false });
     });
 
+    it('moves a kept global draft into a project as a Next action', async () => {
+        const { host } = await openHost();
+        const kept = value(host.getQuickCaptureView({ text: 'Stale draft 1600', options: value(host.openQuickCapture()).options })).options;
+        const moved = value(host.editQuickCapture({ text: 'Stale draft 1600', options: { ...kept, status: 'next' },
+            edit: { type: 'selectDestination', destination: { kind: 'project', id: 'p-home' } } })).view;
+        expect(moved.destination.value).toEqual({ kind: 'project', id: 'p-home' });
+        expect(moved.options.status).toBe('next');
+        const captureId = generateUUID();
+        const prepared = value(host.prepareQuickCapture({ text: 'Stale draft 1600', options: moved.options, captureId }));
+        expect(prepared).toMatchObject({ kind: 'prepared', prepared: { task: { title: 'Stale draft 1600', projectId: 'p-home', status: 'next' } } });
+    });
+
     it('retains an autocomplete project that disappears before selection and refuses a fallback save', async () => {
         const { host } = await openHost();
         const text = 'Call +La';

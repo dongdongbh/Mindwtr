@@ -5079,12 +5079,42 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture, timeout: 30)
         XCTAssertTrue(app.buttons["capture-destination"].label.contains("Task1600 Project"))
         capture.tap(); capture.typeText("Task1600 project capture")
+        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Task1600 project capture")
+    }
+
+    func testProjectAddTaskButtonMovesKeptDraftIntoProjectAsNextAction() {
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
+                                                 ["projectId": "task1600-project"])],
+                                projects: [seedProject("task1600-project", "Task1600 Project")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 30)
+        capture.tap(); capture.typeText("Stale draft 1600")
+        boardTap(app, "capture-close")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
+        waitForExpectations(timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1600-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        boardTap(app, "project-add-task-button")
+        boardEnabled(capture, timeout: 30)
+        XCTAssertEqual(capture.value as? String, "Stale draft 1600")
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
+        waitForExpectations(timeout: 30)
+        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Stale draft 1600")
+    }
+
+    private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
+        let title = app.staticTexts["project-detail-title"]
         boardTap(app, "capture-save")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
         waitForExpectations(timeout: 30)
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         XCTAssertEqual(title.label, "Task1600 Project")
-        let row = app.scrollViews["project-detail-scroll"].buttons["Task1600 project capture"]
+        let row = app.scrollViews["project-detail-scroll"].buttons[task]
         boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         let next = app.buttons["task-editor-status-next"]
