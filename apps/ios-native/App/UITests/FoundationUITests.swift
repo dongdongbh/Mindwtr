@@ -3880,37 +3880,40 @@ final class FoundationUITests: XCTestCase {
         task364NoFilePresentation(app)
     }
 
-    func testTaskDownloadUnknownThrowAndMalformedReplyRequireColdRestartWithExactDraft() {
+    func testTaskDownloadUnknownThrowRequiresColdRestartWithExactDraft() {
+        task364RestartGateDraft(hook: "--native-task-download-command-throw-once", title: "Task364 unknown throw draft")
+    }
+
+    func testTaskDownloadMalformedReplyRequiresColdRestartWithExactDraft() {
+        task364RestartGateDraft(hook: "--native-task-download-malformed-reply-once", title: "Task364 malformed reply draft")
+    }
+
+    private func task364RestartGateDraft(hook: String, title: String) {
         continueAfterFailure = false
-        for (hook, title) in [
-            ("--native-task-download-command-throw-once", "Task364 unknown throw draft"),
-            ("--native-task-download-malformed-reply-once", "Task364 malformed reply draft")
-        ] {
-            let app = uiApp(), library = task364Library(app), notes = title + " exact Notes", checklist = title + " checklist"
-            app.launchArguments = task350Arguments(library, hook: hook); app.launch()
-            task364OpenEditor(app)
-            task364EditDraft(app, title: title, notes: notes, checklist: checklist)
-            task364Download(app).tap()
+        let app = uiApp(), library = task364Library(app), notes = title + " exact Notes", checklist = title + " checklist"
+        app.launchArguments = task350Arguments(library, hook: hook); app.launch()
+        task364OpenEditor(app)
+        task364EditDraft(app, title: title, notes: notes, checklist: checklist)
+        task364Download(app).tap()
 
 
-            task322RestartGate(app)
-            for id in ["task-view-close", "task-editor-save", "task-attachment-download-" + task364AttachmentID,
-                       "task-attachment-open-" + task364AttachmentID, "task-attachment-add-file", "task-attachment-add-link"] {
-                XCTAssertFalse(app.buttons[id].exists)
-            }
-            XCTAssertFalse(task364Title(app).exists)
-            task364NoFilePresentation(app)
-            task364ColdResume(app, library: library, title: title, notes: notes, checklist: checklist)
-            task364RevealTitle(app)
-            boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
-            boardEnabled(app.buttons["Task364 Remote file"], timeout: 30)
-            XCTAssertFalse(app.buttons[title].exists)
-            XCTAssertFalse(app.buttons["task-recovery-open"].exists)
-            app.terminate(); app.launch()
-            boardEnabled(app.buttons["Task364 Remote file"], timeout: 30)
-            XCTAssertFalse(app.buttons["task-recovery-open"].exists)
-            app.terminate()
+        task322RestartGate(app)
+        for id in ["task-view-close", "task-editor-save", "task-attachment-download-" + task364AttachmentID,
+                   "task-attachment-open-" + task364AttachmentID, "task-attachment-add-file", "task-attachment-add-link"] {
+            XCTAssertFalse(app.buttons[id].exists)
         }
+        XCTAssertFalse(task364Title(app).exists)
+        task364NoFilePresentation(app)
+        task364ColdResume(app, library: library, title: title, notes: notes, checklist: checklist)
+        task364RevealTitle(app)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        boardEnabled(app.buttons["Task364 Remote file"], timeout: 30)
+        XCTAssertFalse(app.buttons[title].exists)
+        XCTAssertFalse(app.buttons["task-recovery-open"].exists)
+        app.terminate(); app.launch()
+        boardEnabled(app.buttons["Task364 Remote file"], timeout: 30)
+        XCTAssertFalse(app.buttons["task-recovery-open"].exists)
+        app.terminate()
     }
 
     func testTaskDownloadDelayedOffReplyRetainsBusyThroughObservedBackgroundUntilRecoveryGate() {
