@@ -8776,8 +8776,8 @@ final class FoundationUITests: XCTestCase {
         task.tap()
         boardTap(app, "task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" discard")
+        XCTAssertTrue(titleInput.waitForExistence(timeout: 5))
+        replaceProjectNotesText(titleInput, with: (titleInput.value as? String ?? "") + " discard")
         boardTap(app, "task-view-close")
         boardTap(app, "task-editor-discard")
         boardEnabled(app.buttons["board-filter-open"])
