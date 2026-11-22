@@ -37846,13 +37846,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testAdvancedAISettingsThinkingAndExtraBodyColdPersistence() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ADVANCED_AI_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ADVANCED_AI_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh root-owned native.dev isolated advanced AI settings library is required")
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
         app.launchArguments = task192Arguments(library)
         app.launch(); defer { app.terminate() }
         let thinking = app.switches["ai-text-anthropic-thinking-enabled"]
