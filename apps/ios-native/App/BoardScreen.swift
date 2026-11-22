@@ -528,7 +528,9 @@ struct BoardScreen: View {
 
         guard drag.claim == nil else { return NSItemProvider() }
         func refuse(_ reason: String) -> NSItemProvider {
-            cancelDrag(reason: "new-drag"); dragDiagnostics.begin()
+            if drag.capture.map({ $0.taskID.utf8.elementsEqual(item.object("row").text("id").utf8) }) != true {
+                cancelDrag(reason: "new-drag"); dragDiagnostics.begin()
+            }
             traceDrag(.begin, reason: reason)
             return NSItemProvider()
         }
