@@ -38624,13 +38624,13 @@ extension FoundationUITests {
 extension FoundationUITests {
     private func checklistMoveApp() throws -> XCUIApplication {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_CHECKLIST_MOVE_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_CHECKLIST_MOVE_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev checklist Move/Undo library is required")
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let retained: [[String: Any]] = [["id": "checklist-ui-retained", "title": "Retained step", "isCompleted": true]]
+        let seed = seedDocument(tasks: [
+            seedTask("checklist-ui-source", "Checklist UI source", ["orderNum": 1]),
+            seedTask("checklist-ui-rich", "Checklist UI rich", ["description": "Checklist UI rich notes", "orderNum": 2]),
+            seedTask("checklist-ui-target", "Checklist UI target", status: "next", ["checklist": retained, "orderNum": 3]),
+            seedTask("checklist-ui-other", "Checklist UI other", status: "next", ["orderNum": 4])])
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seed)
         app.launchArguments = task191LaunchArguments(library); app.launch(); return app
     }
     private func checklistMoveOpen(_ app: XCUIApplication, _ id: String, eligible: Bool) {
