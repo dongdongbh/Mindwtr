@@ -40,7 +40,7 @@ struct BoardDragMeasurements: Equatable {
               status != capture.status,
               (status == "done" ? capture.completionAllowed : capture.moveAllowed && ["inbox", "next", "waiting", "someday"].contains(status)),
               point.x.isFinite, point.y.isFinite, viewports.count == 1,
-              geometry(for: capture)?.canBegin(capture) == true else { return nil }
+              geometry(for: capture)?.canContinue(capture) == true else { return nil }
         let areas = columns.filter { $0.status == status }
         guard areas.count == 1, BoardDragGeometry.valid(viewports[0]), BoardDragGeometry.valid(areas[0].frame),
               CGRect(origin: .zero, size: areas[0].frame.size).contains(point),
@@ -70,7 +70,7 @@ struct BoardDragGeometry: Equatable {
             && frame.size.width > 0 && frame.size.height > 0
     }
 
-    private func visibleRows(_ capture: BoardOrderDragCapture) -> [BoardDragRowFrame]? {
+    private func visibleRows(_ capture: BoardOrderDragCapture, inFlight: Bool = false) -> [BoardDragRowFrame]? {
         guard Self.valid(viewport), Self.valid(area),
               Set(capture.ids).count == capture.ids.count, rows.count == capture.ids.count,
               Set(rows.map(\.id)).count == rows.count, Set(rows.map(\.id)) == Set(capture.ids),
@@ -84,8 +84,12 @@ struct BoardDragGeometry: Equatable {
         let visible = ordered.filter {
             viewport.contains($0.frame.offsetBy(dx: area.minX, dy: area.minY))
         }
-        guard visible.contains(where: { $0.id == capture.taskID }) else { return nil }
+        guard inFlight || visible.contains(where: { $0.id == capture.taskID }) else { return nil }
         return visible
+    }
+
+    func canContinue(_ capture: BoardOrderDragCapture) -> Bool {
+        visibleRows(capture, inFlight: true) != nil
     }
 
     func canBegin(_ capture: BoardOrderDragCapture) -> Bool {
@@ -94,7 +98,7 @@ struct BoardDragGeometry: Equatable {
     }
 
     func position(at point: CGPoint, capture: BoardOrderDragCapture) -> BoardDropPosition? {
-        guard point.x.isFinite, point.y.isFinite, let visible = visibleRows(capture), visible.count > 1,
+        guard point.x.isFinite, point.y.isFinite, let visible = visibleRows(capture, inFlight: true),
               let first = visible.first, let last = visible.last,
               point.y >= first.frame.minY, point.y <= last.frame.maxY,
               visible.allSatisfy({ point.x >= $0.frame.minX && point.x <= $0.frame.maxX }) else { return nil }
@@ -171,7 +175,7 @@ struct BoardDragState {
             guard prior.id.utf8.elementsEqual(current.id.utf8) else { return refuse(.rowIdentity) }
             guard prior.frame == current.frame else { return refuse(.rowFrame) }
         }
-        guard next.geometry(for: capture)?.canBegin(capture) == true else { return refuse(.sourceIneligible) }
+        guard next.geometry(for: capture)?.canContinue(capture) == true else { return refuse(.sourceIneligible) }
         measurements = next
         return true
     }
