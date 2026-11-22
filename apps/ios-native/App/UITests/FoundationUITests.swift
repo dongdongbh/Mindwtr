@@ -8245,6 +8245,11 @@ final class FoundationUITests: XCTestCase {
             "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        task197Data(app)
+        let debugLogging = app.switches["diagnostics-debug-logging"]
+        if debugLogging.value as? String != "1" { debugLogging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
+        print("PROBE-BOARDDRAG debugLogging=\(debugLogging.value as? String ?? "nil") library=\(library) log=<data container>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log")
+        boardTap(app, "diagnostics-back"); boardTap(app, "settings-back")
         boardSelectAllAreas(app); boardOpen(app)
         let shown = (1...53).map { String(format: "drag-page-%03d", $0) }
         let scroll = app.scrollViews["board-scroll"]
@@ -8320,6 +8325,12 @@ final class FoundationUITests: XCTestCase {
         try task735RevealGroup(app, reverseGroup, awayFromEdges: true)
         try visibleOrder(reverseGroup)
         try task735Drag(app, source: moved, target: predecessor, below: true, measuredIDs: reverseGroup)
+        for id in [predecessor, "drag-page-049", pageEnd, moved] {
+            let card = app.buttons["board-task-" + id]
+            let exists = card.exists
+            print("PROBE-BOARDDRAG afterPress uptime=\(ProcessInfo.processInfo.systemUptime) id=\(id) exists=\(exists) frame=\(exists ? card.frame : .zero) viewport=\(app.frame.intersection(scroll.frame))")
+        }
+        attachHierarchy("PROBE-BOARDDRAG after last press")
         assertLoaded(shown)
         app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardOpen(app); selectContext(); assertLoaded(Array(shown.prefix(50)))
