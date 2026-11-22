@@ -41356,3 +41356,53 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["markdown-reference-0"].exists)
     }
 }
+
+extension FoundationUITests {
+    func testProbeProjectNotesHoldDragThenTap() {
+        continueAfterFailure = true
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let scroll = app.scrollViews["project-detail-scroll"]
+        func openNotes() {
+            boardTap(app, "project-open-task123-source")
+            XCTAssertTrue(scroll.waitForExistence(timeout: 30))
+            if app.links["Task123 target project"].waitForExistence(timeout: 2) { return }
+            let toggle = app.buttons["project-notes-toggle"]
+            if !toggle.exists { boardTap(app, "project-details-toggle") }
+            revealPagedElement(app, toggle, in: scroll, outerEdge: true)
+            boardEnabled(toggle); toggle.tap()
+            let preview = app.buttons["project-notes-mode-preview"]
+            if preview.exists && preview.isEnabled {
+                revealPagedElement(app, preview, in: scroll, outerEdge: true)
+                preview.tap()
+            }
+        }
+        openNotes()
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for (name, hold) in [("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0)] {
+            let link = app.links["Task123 target project"]
+            revealPagedElement(app, link, in: scroll, outerEdge: true, requireHittable: false)
+            let startY = min(link.frame.midY + 120, scroll.frame.maxY - 40)
+            origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: hold)
+            boardEnabled(link)
+            let frame = link.frame
+            let wall = Date().timeIntervalSince1970
+            link.tap()
+            let opened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
+            print("PROBE-HOLD \(name) frame=\(frame) opened=\(opened) wall=\(wall) selectionMenus=\(app.menuItems.count)")
+            if opened { boardTap(app, "project-back"); openNotes() }
+            else {
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "PROBE-HOLD miss " + name; shot.lifetime = .keepAlways; add(shot)
+                attachHierarchy("PROBE-HOLD miss " + name)
+                link.tap()
+                let second = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
+                print("PROBE-HOLD \(name) secondTap opened=\(second)")
+                if second { boardTap(app, "project-back"); openNotes() }
+            }
+        }
+        app.terminate()
+    }
+}
