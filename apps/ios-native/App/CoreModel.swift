@@ -43628,12 +43628,35 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         if !capture.isEmpty {
+            if projectNextAction { guard await moveCaptureDraftToProjectNextAction() else { return } }
             presentCapture()
             Task { await refreshCaptureCopilotOptions() }
             return
         }
         guard await openCaptureView(admission: admission, projectNextAction: projectNextAction) else { return }
         await refreshCaptureCopilotOptions()
+    }
+
+    private func moveCaptureDraftToProjectNextAction() async -> Bool {
+        let projectId = projectHeader.text("id")
+        guard !projectId.isEmpty else { return false }
+        var options = capture.object("options")
+        options["note"] = noteDraft
+        options["status"] = "next"
+        invalidatePreview()
+        busy = true
+        defer { finishOperation() }
+        do {
+            let result = try await query("captureEdit", [try json([
+                "text": draft, "options": options,
+                "edit": ["type": "selectDestination", "destination": ["kind": "project", "id": projectId]]])])
+            capture = result.object("view")
+            previewedText = draft
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
     }
 
     private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool) async -> Bool {
