@@ -965,7 +965,7 @@ final class FoundationUITests: XCTestCase {
         reminderHandoverState(app, "syncPending=false|syncAdmissions=\(syncAdmissions + 1)", timeout: 60)
     }
 
-    func testReminderHandoverOrdinaryRetryPublishesBothRetainedEnvelopesOnce() throws {
+    func testReminderHandoverPublisherFailureSettlesWithoutRetryAndDispatchesLaterResponse() throws {
         let app = try reminderHandoverApp("PERSISTENT"); defer { app.terminate() }
         boardTap(app, "reminder-handover-persistent")
         reminderHandoverState(app, "publisher-failure-held")
@@ -977,18 +977,29 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "reminder-handover-release-persistent")
         reminderHandoverState(app, "storage-usable")
         XCTAssertTrue(app.staticTexts["reminder-handover-state"].label.contains("pending=2|wrappers=0|publishing=true"))
+        let admissions = reminderHandoverCount(app, "admissions")
         boardTap(app, "reminder-handover-release-failure")
         reminderHandoverState(app, "pending=2|wrappers=0|publishing=false")
         reminderHandoverState(app, "nativePending=1")
-        boardEnabled(app.buttons["persistence-retry"], timeout: 30)
-        boardTap(app, "reminder-handover-controls")
-        boardTap(app, "persistence-retry")
-        boardTap(app, "task-view-close")
-        boardTap(app, "task-view-close")
-        boardTap(app, "reminder-handover-controls")
-        reminderHandoverState(app, "pending=0|wrappers=0|publishing=false", timeout: 60)
-        reminderHandoverState(app, "first=true|confirmed=2|callbacks=3|once=true")
+        _ = expectation(for: NSPredicate { _, _ in self.reminderHandoverCount(app, "admissions") != admissions }, evaluatedWith: nil)
+        waitForExpectations(timeout: 30)
         reminderHandoverState(app, "lease=false|retry=false")
+        XCTAssertFalse(app.buttons["persistence-retry"].waitForExistence(timeout: 5), "A failed publisher settles without a Retry banner")
+        XCTAssertTrue(app.staticTexts["reminder-handover-state"].label.contains("dispatches=0|"))
+        boardEnabled(app.buttons["tab-menu"], timeout: 10)
+        boardTap(app, "reminder-handover-held-dismiss")
+        let close = app.buttons["task-view-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 60), "A later reminder response must still be dispatched after a settled one")
+        for _ in 0..<2 where close.waitForExistence(timeout: 10) {
+            boardTap(app, "task-view-close")
+            _ = close.waitForNonExistence(timeout: 10)
+        }
+        reminderHandoverState(app, "pending=0|wrappers=0|publishing=false", timeout: 60)
+        reminderHandoverState(app, "first=true|confirmed=3|callbacks=4|once=true")
+        reminderHandoverState(app, "lease=false|retry=false", timeout: 60)
+        let dispatches = try XCTUnwrap(Int(reminderHandoverCount(app, "dispatches").replacingOccurrences(of: "dispatches=", with: "")))
+        XCTAssertGreaterThanOrEqual(dispatches, 3)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
         boardTap(app, "reminder-handover-request")
         reminderHandoverState(app, "handover=true", timeout: 60)
     }
