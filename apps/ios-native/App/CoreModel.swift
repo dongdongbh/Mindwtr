@@ -2623,6 +2623,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var notificationResponseRetryRequested = false
     private var notificationResponseRetry: NotificationResponseRetry?
     @ObservationIgnored private weak var notificationResponseSettledHost: CoreHost?
+    @ObservationIgnored private weak var notificationResponseCaptureWaitHost: CoreHost?
+    @ObservationIgnored private var notificationResponseCaptureWakes = 0
     @ObservationIgnored private weak var intakeCheckDiagnosticHost: CoreHost?
     private enum EntityLinkInput {
         case url(String), searchTask(String)
@@ -8680,13 +8682,27 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         admitNotificationResponses()
     }
 
+    func receiveNotificationResponseCapture() {
+        notificationResponseCaptureWakes += 1
+        if let currentHost = host, notificationResponseCaptureWaitHost === currentHost {
+            notificationResponseCaptureWaitHost = nil
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS reminder responses resumed",
+                    #"{"releaseCheck":"v1.3.10/ios-reminder-response-resumed","outcome":"resumed"}"#,
+                ]))
+            }
+        }
+        requestNotificationResponses()
+    }
+
     private func admitNotificationResponses() {
         #if DEBUG && targetEnvironment(simulator)
         if let selection = try? NativeAppLaunch.selection.get(), case .rehearsal = selection { return }
         #endif
         guard workspaceAdmissionsOpen, reminderCaptureHandoverOwner == nil,
               notificationResponseTask == nil, entityLinkTask == nil, notificationResponseWakePending, !busy,
-              notificationResponseSettledHost !== host,
+              notificationResponseSettledHost !== host, notificationResponseCaptureWaitHost !== host,
               !settingsSyncRestartRequired, !appLockRecoveryPending,
               !retryNeeded || notificationResponseRetryRequested,
               !notificationResponseDeferredUntilClean || notificationResponseContextClean else { return }
@@ -8698,7 +8714,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
         if reminderHandoverFixtureEnabled { reminderHandoverAdmissions += 1 }
         #endif
-        let id = UUID()
+        let id = UUID(), captureWakes = notificationResponseCaptureWakes
         notificationResponseWakePending = false
         notificationResponseTaskID = id
         notificationResponseLease = UIApplication.shared.beginBackgroundTask(withName: "Native reminder response") { [weak self] in
@@ -8779,7 +8795,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 switch NativeReminderResponseFailure.resolve(retrying: retrying, responseTaken: taken != nil,
                                                              cancelled: error is CancellationError) {
                 case .transient: self.notificationResponseRetry = nil; return
-                case .settle: await self.settleNotificationResponse(owner, taken: taken); return
+                case .settle: await self.settleNotificationResponse(owner, taken: taken, captureWakes: captureWakes); return
                 case .confirmRetry: break
                 }
                 self.retryNeeded = true
@@ -8794,7 +8810,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    private func settleNotificationResponse(_ owner: NotificationResponseOwner, taken: NativeReminderInbox.Item?) async {
+    private func settleNotificationResponse(_ owner: NotificationResponseOwner, taken: NativeReminderInbox.Item?, captureWakes: Int) async {
         notificationResponseRetry = nil
         var outcome = "suspended"
         if let taken {
@@ -8807,7 +8823,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
         if outcome == "dropped" { notificationResponseWakePending = true }
-        else { notificationResponseSettledHost = owner.host }
+        else if taken != nil { notificationResponseSettledHost = owner.host }
+        else if notificationResponseCaptureWakes == captureWakes { notificationResponseCaptureWaitHost = owner.host }
         guard host === owner.host, completedStartupToken == owner.token else { return }
         _ = try? await owner.host.call("logLine", argumentsJSON: json([
             "Native iOS reminder response settled",

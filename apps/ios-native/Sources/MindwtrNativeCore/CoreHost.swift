@@ -26968,6 +26968,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sandbox-lifecycle", fixed: ["operation": "retire", "outcome": "refused", "workspace": "personal"])
         case "Native iOS reminder response settled":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-reminder-response-settled", tokens: ["action", "outcome"])
+        case "Native iOS reminder responses resumed":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-reminder-response-resumed", fixed: ["outcome": "resumed"])
         case "Native iOS personal intake check failed":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-intake-check", fixed: ["operation": "intake-check"], tokens: ["check", "outcome", "unfinished"])
         case "Native iOS task editor dismissed on navigation":

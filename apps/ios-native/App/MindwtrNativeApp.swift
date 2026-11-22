@@ -194,7 +194,7 @@ actor NativeNotificationResponses {
         guard let response = NativeReminderResponse.capture(request, deliveredAt: now, receivedAt: now,
             actionIdentifier: UNNotificationDefaultActionIdentifier, namespace: namespace) else { throw CocoaError(.coderInvalidValue) }
         _ = try retain(response, wake: {
-            NativeAppModel.shared.requestNotificationResponses()
+            NativeAppModel.shared.receiveNotificationResponseCapture()
         }, callbackManaged: true)
         if publisher == nil { publisherFailed = false; startPublisher() }
     }
@@ -877,7 +877,7 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
             await original?.recordForegroundReminderPresentation(sound: sound)
         }, wake: { [weak original] in
             guard let original else { return }
-            original.requestNotificationResponses()
+            original.receiveNotificationResponseCapture()
             NotificationCenter.default.post(name: NativeNotificationResponses.changed, object: nil)
         })
         callbackLock.lock(); defer { callbackLock.unlock() }
@@ -966,7 +966,7 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
         let completion = NativeReminderCallbackCompletion({})
         await NativeNotificationResponses.shared.rememberCallbackFixture(completion, response: response)
         let callbacks = PersonalCallbacks(foreground: { _ in }, wake: { [weak original] in
-            original?.requestNotificationResponses()
+            original?.receiveNotificationResponseCapture()
             NotificationCenter.default.post(name: NativeNotificationResponses.changed, object: nil)
         })
         submit(response, original: callbacks, completion: completion)

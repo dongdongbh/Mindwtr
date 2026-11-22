@@ -62,6 +62,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS Sandbox personal return confirmed", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "return", "outcome": "confirmed", "workspace": "personal"]),
             ("Native iOS workspace retirement refused", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "retire", "outcome": "refused", "workspace": "personal"]),
             ("Native iOS reminder response settled", ["releaseCheck": "v1.3.9/ios-reminder-response-settled", "action": "synthetic-action", "outcome": "synthetic-outcome"]),
+            ("Native iOS reminder responses resumed", ["releaseCheck": "v1.3.10/ios-reminder-response-resumed", "outcome": "resumed"]),
             ("Native iOS personal intake check failed", ["releaseCheck": "v1.3.9/ios-intake-check", "operation": "intake-check", "check": "synthetic-check", "outcome": "synthetic-outcome", "unfinished": "synthetic-unfinished"]),
             ("Native iOS task editor dismissed on navigation", ["releaseCheck": "v1.3.9/ios-editor-navigation", "outcome": "closed-clean"]),
             ("Native iOS reminder dismissed", ["releaseCheck": "v1.3.9/ios-reminder-dismiss-background", "appState": "synthetic-appstate"]),
