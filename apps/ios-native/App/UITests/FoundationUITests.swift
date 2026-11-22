@@ -38722,14 +38722,8 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testOrdinaryRowDatesCancelNoChangeEditAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_DATES_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_DATES_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev ordinary Dates fixture is required")
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask("row-dates-ui-source", "Row dates UI source")])))
         func openDates() {
             let status = task192Reveal(app, "task-status-row-dates-ui-source", buttons: true, scrollID: "inbox-scroll", scans: 80)
             boardEnabled(status); status.tap(); boardTap(app, "task-status-dates")
