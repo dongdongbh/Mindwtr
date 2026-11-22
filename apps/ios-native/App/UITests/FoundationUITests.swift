@@ -38441,18 +38441,6 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func rowBackdateApp(_ role: String) throws -> XCUIApplication {
-        continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_BACKDATE_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_BACKDATE_UI_" + role + "_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library,
-              let day = environment["MINDWTR_ROW_BACKDATE_UI_PAST_DAY_WHEEL"], !day.isEmpty, day.utf16.count <= 80 else {
-            throw XCTSkip("A fresh owned native.dev row backdate role library and fixed past-day wheel value are required")
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library); app.launch(); return app
-    }
     private func rowBackdateOpen(_ app: XCUIApplication, showMinutes: Bool) {
         let status = task192Reveal(app, "task-status-project-bulk-ui-01", buttons: true, scrollID: "project-detail-scroll", scans: 80)
         boardEnabled(status); status.tap()
@@ -38533,7 +38521,8 @@ extension FoundationUITests {
         boardTap(app, "search-close"); XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
     func testOrdinaryRowBackdateCancelMinutesPromptAndColdRead() throws {
-        let app = try rowBackdateApp("VISIBLE"); defer { app.terminate() }
+        let app = projectBulkApp(projectBulkSeed(settings: taskTimeSpentSettings(true), firstTask: ["timeSpentMinutes": 17]))
+        defer { app.terminate() }
         projectOrganizeOpenSource(app)
         let readOnly = task192Reveal(app, "task-status-project-bulk-ui-readonly", buttons: true, scrollID: "project-detail-scroll", scans: 80)
         XCTAssertTrue(readOnly.exists); XCTAssertFalse(readOnly.isEnabled)
