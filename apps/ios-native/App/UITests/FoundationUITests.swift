@@ -38767,14 +38767,8 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testSharedRowSwipeRevealActionsFocusDeleteUndoAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_SWIPE_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_SWIPE_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev shared-row swipe fixture is required")
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, rowSwipeSeed(rtl: false)))
         func reveal(_ id: String, left: Bool, action: String, scroll: String) -> XCUIElement {
             let row = task192Reveal(app, "task-title-" + id, buttons: true, scrollID: scroll, scans: 60)
             boardEnabled(row)
@@ -38873,16 +38867,22 @@ extension FoundationUITests {
 
 
 extension FoundationUITests {
+    private func rowSwipeSeed(rtl: Bool) -> String {
+        let direction: [String: Any] = rtl ? ["textDirection": "rtl"] : [:]
+        return seedDocument(tasks: [
+            seedTask("row-swipe-ui-inbox", "Row swipe UI inbox", direction),
+            seedTask("row-swipe-ui-next", "Row swipe UI next", status: "next", direction),
+            seedTask("row-swipe-ui-waiting", "Row swipe UI waiting", status: "waiting"),
+            seedTask("row-swipe-ui-done", "Row swipe UI done", status: "done", ["completedAt": Self.seedTimestamp]),
+            seedTask("row-swipe-ui-reference", "Row swipe UI reference", status: "reference"),
+            seedTask("row-swipe-ui-sentinel", "Row swipe UI sentinel", status: "someday"),
+        ], settings: ["language": rtl ? "ar" : "en"])
+    }
+
     private func sharedRowSwipeLargestAccessibility(_ role: String, rtl: Bool) throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_SWIPE_ACCESSIBILITY_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_SWIPE_ACCESSIBILITY_UI_" + role + "_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev largest-text swipe role fixture is required")
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task192Arguments(library, rtl: rtl, largest: true)
+        app.launchArguments = task192Arguments(seedLibrary(app, rowSwipeSeed(rtl: rtl)), rtl: rtl, largest: true)
         let labels = rtl
             ? ["done": "منتهي", "focus": "ركز", "organize": "تنظم", "dates": "التواريخ…", "delete": "يمسح"]
             : ["done": "Done", "focus": "Focus", "organize": "Organize", "dates": "Dates…", "delete": "Delete"]
