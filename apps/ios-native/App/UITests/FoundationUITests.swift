@@ -3579,7 +3579,9 @@ final class FoundationUITests: XCTestCase {
 
     private func task350KnownOffRefusal(_ app: XCUIApplication) {
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        let downloading = app.descendants(matching: .any)["project-attachment-downloading-task121-file"]
+        print("PROBE-350 downloadingWithin2s=\(downloading.waitForExistence(timeout: 2))")
+        if !alert.waitForExistence(timeout: 15) { attachHierarchy("No known-Off refusal alert"); XCTFail("The known-Off refusal alert did not appear") }
         let message = "This sync provider is not available in native iOS yet; the stored configuration is unchanged"
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label == %@", message)).firstMatch.exists)
         let dismiss = alert.buttons["project-attachment-open-dismiss"].firstMatch
