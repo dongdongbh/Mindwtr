@@ -7884,16 +7884,15 @@ final class FoundationUITests: XCTestCase {
         try boardDoneCrossDropRoundTrip("LARGEST", largest: true)
     }
 
+    private func boardCrossLibrary(_ app: XCUIApplication, sourceStatus: String) -> String {
+        boardSeedLibrary(app, [seedTask(boardCrossSource, "Board cross source", status: sourceStatus),
+                               seedTask(boardCrossPeer, "Board cross peer", status: "waiting")])
+    }
+
     private func boardDoneCrossDropRoundTrip(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_DONE_UI_" + role + "_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board Done drag library is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp(); defer { app.terminate() }
+        let library = boardCrossLibrary(app, sourceStatus: "someday")
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -7915,14 +7914,8 @@ final class FoundationUITests: XCTestCase {
 
     private func boardCrossColumnRoundTrip(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_CROSS_COLUMN_UI_" + role + "_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board cross-column library is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp(); defer { app.terminate() }
+        let library = boardCrossLibrary(app, sourceStatus: "next")
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -7949,14 +7942,8 @@ final class FoundationUITests: XCTestCase {
 
     private func task735App(_ role: String, largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_DRAG_UI_" + role + "_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board drag library is required")
-        }
-        guard let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            XCTFail("The Board drag library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let library = boardSeedLibrary(app, boardOrderTasks(plain: largest))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest {
@@ -8186,8 +8173,13 @@ final class FoundationUITests: XCTestCase {
 
     func testBoardDragFilteredPagedVisibleAnchorsAndColdRead() throws {
         continueAfterFailure = false
-        let library = try task371Library("FILTERED", prefix: "MINDWTR_BOARD_DRAG_UI_")
         let app = uiApp()
+        let pages = (1...53).map { String(format: "drag-page-%03d", $0) }
+        let ordered = Array(pages.prefix(47)) + ["drag-hidden-before"] + Array(pages[47..<50]) + ["drag-hidden-after"] + Array(pages.suffix(3))
+        let library = boardSeedLibrary(app, ordered.enumerated().map { index, id in
+            seedTask(id, id, status: "next", ["boardOrder": 1024 * (index + 1),
+                                              "contexts": [id.hasPrefix("drag-page-") ? "@drag735" : "@other735"]])
+        })
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
@@ -8276,14 +8268,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardOrderUpDownBoundariesAndColdRead() throws {
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_ORDER_UI_NORMAL_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board order library is required")
-        }
-        guard let id = UUID(uuidString: library), id.uuidString.lowercased() == library else {
-            XCTFail("The Board order library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let library = boardSeedLibrary(app, boardOrderTasks())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -8339,14 +8325,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardCompletePublicUndoAndColdRead() throws {
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_COMPLETE_UI_NORMAL_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board Complete library is required")
-        }
-        guard let id = UUID(uuidString: library), id.uuidString.lowercased() == library else {
-            XCTFail("The Board Complete library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let library = boardSeedLibrary(app, [boardDraftTask()])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -8381,14 +8361,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardDoneReactivateAndColdRead() throws {
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_REACTIVATE_UI_NORMAL_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board Reactivate library is required")
-        }
-        guard let id = UUID(uuidString: library), id.uuidString.lowercased() == library else {
-            XCTFail("The Board Reactivate library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let completed = seedRecent(3_600)
+        let library = boardSeedLibrary(app, [boardDraftTask("n-draft", "Draft launch post", status: "done", ["completedAt": completed, "updatedAt": completed])])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
@@ -8438,15 +8413,8 @@ final class FoundationUITests: XCTestCase {
 
 
     private func task730App(_ role: String, largest: Bool = false, flags: [String] = []) throws -> XCUIApplication {
-        let name = "MINDWTR_BOARD_MOVE_UI_" + role + "_LIBRARY"
-        guard let library = ProcessInfo.processInfo.environment[name] else {
-            throw XCTSkip("An externally staged isolated Board library is required")
-        }
-        guard let id = UUID(uuidString: library), id.uuidString.lowercased() == library else {
-            XCTFail("The Board library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let library = boardSeedLibrary(app, [boardDraftTask()])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
         if largest {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
@@ -8458,14 +8426,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testBoardSearchLargestTextFocusAndFilter() throws {
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_BOARD_SEARCH_UI_LARGEST_LIBRARY"] else {
-            throw XCTSkip("An externally staged isolated Board search library is required")
-        }
-        guard let id = UUID(uuidString: library), id.uuidString.lowercased() == library else {
-            XCTFail("The Board search library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp()
+        let library = boardSeedLibrary(app, boardOrderTasks())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
         app.launch(); defer { app.terminate() }
@@ -8723,6 +8685,12 @@ final class FoundationUITests: XCTestCase {
 
     func testBoardExistingContextsFixturePagesAndReturn() throws {
         let app = uiApp()
+        let library = boardSeedLibrary(app, (0..<103).map { index in
+            seedTask(String(format: "native-contexts-page-%03d", index), "Native contexts page \(index)", status: "next",
+                     ["boardOrder": 1024 * (index + 1),
+                      "contexts": ["@native-contexts-page", String(format: "@native-contexts-%03d", index)]])
+        })
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -8730,9 +8698,8 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["board-search"]
         query.tap(); query.typeText("Native contexts page\n")
         boardEnabled(app.buttons["board-filter-open"])
-        guard app.staticTexts["board-count-next"].label == "103" else {
-            throw XCTSkip("Requires the existing contexts-evidence.py 103-task simulator fixture")
-        }
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "103",
+                       "The seeded 103 Native contexts page Tasks must all match the Board search")
         let tasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "board-task-"))
         XCTAssertEqual(tasks.count, 50)
         boardTap(app, "board-filter-open")
@@ -8768,6 +8735,27 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(tasks.count, 103)
         XCTAssertTrue(last.isHittable, "The loaded depth and scrolled anchor survive global Search")
         XCTAssertEqual(query.value as? String, "Native contexts page")
+    }
+
+    private func boardSeedLibrary(_ app: XCUIApplication, _ tasks: [[String: Any]]) -> String {
+        seedLibrary(app, seedDocument(tasks: tasks, projects: [seedProject("p-launch", "Launch", ["areaId": "a-work"])],
+                                      areas: [seedArea("a-work", "Work")], settings: ["language": "en", "gtd": ["autoArchiveDays": 0]]))
+    }
+
+    private func boardDraftTask(_ id: String = "n-draft", _ title: String = "Draft launch post", status: String = "next",
+                                _ fields: [String: Any] = [:]) -> [String: Any] {
+        let draft: [String: Any] = ["projectId": "p-launch", "contexts": ["@computer"], "timeEstimate": "30min", "boardOrder": 2048]
+        return seedTask(id, title, status: status, draft.merging(fields) { $1 })
+    }
+
+    private func boardOrderTasks(plain: Bool = false) -> [[String: Any]] {
+        let titles = plain ? ["A", "Middle Next task", "Last Next task with a longer label"]
+            : ["First Next task", "Middle Next task", "Last Next task"]
+        return task735IDs.indices.map { index in
+            let order: [String: Any] = ["boardOrder": 1024 * (index + 1)]
+            return plain ? seedTask(task735IDs[index], titles[index], status: "next", order)
+                : boardDraftTask(task735IDs[index], titles[index], status: "next", order)
+        }
     }
 
     private func boardSelectAllAreas(_ app: XCUIApplication) {
