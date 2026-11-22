@@ -8596,8 +8596,8 @@ final class FoundationUITests: XCTestCase {
     private func task730MoveChoices(_ app: XCUIApplication, _ status: String) -> XCUIElementQuery {
         let labels = ["inbox": "Inbox", "next": "Next", "waiting": "Waiting", "someday": "Someday",
                       "done": "Done", "reference": "Reference", "archived": "Archived"]
-        let header = NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Move to…")
-        return app.collectionViews.containing(header).firstMatch.buttons.matching(NSPredicate(format: "label == %@", labels[status]!))
+        return app.collectionViews.containing(NSPredicate(format: "label == %@", "Move to…")).firstMatch
+            .buttons.matching(NSPredicate(format: "label == %@", labels[status]!))
     }
 
     private func task730MoveRoundTrip(_ role: String, largest: Bool = false) throws {
