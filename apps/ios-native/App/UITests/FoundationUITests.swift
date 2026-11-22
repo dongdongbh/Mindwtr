@@ -11001,8 +11001,7 @@ final class FoundationUITests: XCTestCase {
         done.buttons[title].tap()
         tap("task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
         enabled(done.buttons[title + " changed"])
         tap("search-open")
@@ -11162,8 +11161,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons[title].tap()
         tap("task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
         enabled(app.buttons[title + " changed"])
         tap("search-open")
@@ -15828,8 +15826,7 @@ final class FoundationUITests: XCTestCase {
         enabled(app.buttons["task-mode-edit"])
         app.buttons["task-mode-edit"].tap()
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         app.buttons["task-editor-save"].tap()
         enabled(app.buttons[title + " changed"])
         XCTAssertTrue(chip.isSelected)
@@ -21538,8 +21535,7 @@ final class FoundationUITests: XCTestCase {
         enabled(app.buttons["task-mode-edit"])
         app.buttons["task-mode-edit"].tap()
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         app.buttons["task-editor-save"].tap()
         enabled(result)
         XCTAssertEqual(query.value as? String, title)
