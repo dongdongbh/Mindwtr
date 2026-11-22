@@ -38871,7 +38871,7 @@ extension FoundationUITests {
             seedTask("row-swipe-ui-inbox", "Row swipe UI inbox", direction),
             seedTask("row-swipe-ui-next", "Row swipe UI next", status: "next", direction),
             seedTask("row-swipe-ui-waiting", "Row swipe UI waiting", status: "waiting"),
-            seedTask("row-swipe-ui-done", "Row swipe UI done", status: "done", ["completedAt": Self.seedTimestamp]),
+            seedTask("row-swipe-ui-done", "Row swipe UI done", status: "done", ["completedAt": seedRecent(3_600), "updatedAt": seedRecent(3_600)]),
             seedTask("row-swipe-ui-reference", "Row swipe UI reference", status: "reference"),
             seedTask("row-swipe-ui-sentinel", "Row swipe UI sentinel", status: "someday"),
         ], settings: ["language": rtl ? "ar" : "en"])
