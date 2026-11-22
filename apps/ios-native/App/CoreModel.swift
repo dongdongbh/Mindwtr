@@ -7765,10 +7765,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 .appendingPathComponent("documents", isDirectory: true).appendingPathComponent("attachments", isDirectory: true)
             try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
             for (name, encoded) in named {
-                guard !name.isEmpty, !name.contains("/"), name != "..", let bytes = Data(base64Encoded: encoded) else {
-                    throw CocoaError(.coderReadCorrupt)
-                }
-                let target = documents.appendingPathComponent(name)
+                let target = try UITestSeedFiles.target(for: name, library: directory, attachments: documents)
+                guard let bytes = Data(base64Encoded: encoded) else { throw CocoaError(.coderReadCorrupt) }
                 try bytes.write(to: target, options: .atomic)
                 document = document.replacingOccurrences(of: "mindwtr-ui-test-file:" + name, with: target.absoluteString)
             }
