@@ -8852,9 +8852,17 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 10)
     }
 
+    private func attachHierarchy(_ reason: String) {
+        let app = XCUIApplication()
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = reason; shot.lifetime = .keepAlways; add(shot)
+        let tree = XCTAttachment(string: app.debugDescription); tree.name = reason + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
+    }
+
     private func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
         let element = query.firstMatch
-        if !element.exists { XCTAssertTrue(element.waitForExistence(timeout: timeout)) }
+        if !element.exists, !element.waitForExistence(timeout: timeout) {
+            attachHierarchy("Missing " + String(describing: element)); XCTFail("Element did not appear: \(element)")
+        }
         if !element.isEnabled {
             expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: element)
             waitForExpectations(timeout: timeout)
@@ -8986,8 +8994,8 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(element)
         if !element.isHittable {
-            expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: element)
-            waitForExpectations(timeout: 10)
+            let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+            if XCTWaiter.wait(for: [hittable], timeout: 10) != .completed { attachHierarchy("Not hittable " + element.identifier) }
         }
         XCTAssertTrue(element.isHittable, element.identifier)
         XCTAssertTrue(fullyVisible(element), "\(element.identifier): row \(element.frame), viewport \(scroll.frame)")
