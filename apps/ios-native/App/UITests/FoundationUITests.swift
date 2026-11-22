@@ -7891,6 +7891,7 @@ final class FoundationUITests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
+        var lastSource: CGRect?
         for _ in 0..<8 {
             let viewport = app.frame.intersection(scroll.frame), sourceFrame = handle.frame, target = body.frame
             guard finite(viewport), finite(sourceFrame), finite(target) else {
@@ -7908,7 +7909,9 @@ final class FoundationUITests: XCTestCase {
                 XCTFail("The externally seeded adjacent source and destination must fit at this text size")
                 throw CocoaError(.coderReadCorrupt)
             }
-            if boardDragSafeViewport(viewport, span: required).contains(required) { break }
+            let clearOfBottom = point.y <= boardDragSafeViewport(viewport, span: required).maxY
+            if viewport.contains(sourceFrame), viewport.contains(point), clearOfBottom || lastSource == sourceFrame { break }
+            lastSource = sourceFrame
             let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * (shift > 0 ? 0.3 : 0.7))
             let end = CGPoint(x: start.x, y: start.y + (shift > 0 ? distance : -distance))
             try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app, end),
