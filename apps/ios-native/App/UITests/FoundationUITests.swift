@@ -10750,6 +10750,9 @@ final class FoundationUITests: XCTestCase {
 
     func testFocusRefusedLocationCorrectionAndClear() {
         let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("focus-location-fixture", "Focus location fixture", status: "next",
+                                                 ["location": "Office", "priority": "low"])])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
         func enabled(_ element: XCUIElement) {
             XCTAssertTrue(element.waitForExistence(timeout: 30))
