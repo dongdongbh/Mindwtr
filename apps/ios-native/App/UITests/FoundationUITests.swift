@@ -7010,7 +7010,7 @@ final class FoundationUITests: XCTestCase {
         let scroll = app.scrollViews["task-editor-scroll"]
         func row(_ index: Int) -> XCUIElement { app.buttons["task-view-checklist-toggle-\(index)"] }
         func loadThrough(_ index: Int) {
-            revealPagedElement(app, row(index), in: scroll, more: "task-view-more", ready: app.buttons["task-view-close"])
+            revealPagedElement(app, row(index), in: scroll, more: "task-view-more", ready: app.buttons["task-view-close"], outerEdge: true)
         }
         loadThrough(0)
         XCTAssertNotEqual(row(0).value as? String, "Done")
