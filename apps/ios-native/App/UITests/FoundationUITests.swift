@@ -4688,6 +4688,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(title, timeout: 30)
         XCTAssertEqual(title.value as? String, "Task131 scheduled task draft")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 15))
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         app.terminate()
