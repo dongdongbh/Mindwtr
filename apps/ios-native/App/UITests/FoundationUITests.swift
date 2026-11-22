@@ -6527,7 +6527,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
         app.buttons["Task119 Links"].tap(); boardTap(app, "task-mode-edit")
         revealTask119(app, app.buttons["task-attachment-add-link"])
-        XCTAssertTrue(app.staticTexts["Edited guide"].exists)
+        XCTAssertTrue(task119LinkTitle(app, "Edited guide").exists)
         XCTAssertFalse(app.buttons["task-attachment-remove-task119-remove"].exists)
         boardTap(app, "task-view-close"); app.terminate()
     }
