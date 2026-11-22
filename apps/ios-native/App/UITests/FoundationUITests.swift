@@ -36258,7 +36258,7 @@ extension FoundationUITests {
 
     private func captureCopilotStageLibrary(_ library: String) {
         let staging = uiApp()
-        staging.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seedDocument()
+        staging.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seedDocument(settings: ["language": "en"])
         staging.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         staging.launch()
         expectation(for: NSPredicate { _, _ in
