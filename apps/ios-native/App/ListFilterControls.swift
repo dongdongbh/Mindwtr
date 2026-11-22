@@ -242,8 +242,8 @@ struct ListFilterControls: View {
         return Button { apply(item.object("edit")) } label: {
             HStack(spacing: 12) {
                 Text(label).rnFont(14).strikethrough(excluded).frame(maxWidth: .infinity, alignment: .leading)
-                if selected { Image(systemName: "checkmark").font(.system(size: 16)).accessibilityHidden(true) }
-                if excluded { Text(localized("filters.excluded")).rnFont(12, .semibold) }
+                if selected { PickerCheckmark() }
+                if excluded { Text(localized("filters.excluded")).rnFont(12, .semibold).accessibilityHidden(true) }
             }
             .foregroundStyle(excluded ? palette.danger : selected ? palette.tint : palette.text)
             .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
@@ -358,4 +358,18 @@ struct ListFilterControls: View {
     private func apply(_ edit: CoreObject) { focusedField = nil; onEdit(edit) }
     private func applyChip(_ action: CoreObject) { focusedField = nil; onChipAction(action) }
     private func close() { focusedField = nil; onClose() }
+}
+
+struct PickerCheckmark: View {
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 4, y: 12))
+            path.addLine(to: CGPoint(x: 9, y: 17))
+            path.addLine(to: CGPoint(x: 20, y: 6))
+        }
+        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        .frame(width: 24, height: 24)
+        .scaleEffect(16.0 / 24.0)
+        .frame(width: 16, height: 16)
+    }
 }

@@ -986,8 +986,8 @@ struct BoardFiltersSheet: View {
                         HStack(spacing: 12) {
                             Text(item.text(token ? "value" : "title")).rnFont(14).strikethrough(excluded)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                            if excluded { Text(model.label("filters.excluded")).rnFont(12, .semibold) }
+                            if selected { PickerCheckmark() }
+                            if excluded { Text(model.label("filters.excluded")).rnFont(12, .semibold).accessibilityHidden(true) }
                         }
                         .foregroundStyle(excluded ? palette.danger : selected ? palette.tint : palette.text)
                         .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
