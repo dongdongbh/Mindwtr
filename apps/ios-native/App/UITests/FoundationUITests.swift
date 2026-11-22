@@ -13514,9 +13514,9 @@ final class FoundationUITests: XCTestCase {
                                             largest: Bool = false, recovery: Bool = false, cancel: Bool = false) throws {
         continueAfterFailure = false
         let app = uiApp()
-        let library = cancel
+        let library = try cancel
             ? task465Library(app, [task465Subscription("task473-disabled", "https://example.invalid/task473.ics", enabled: false)])
-            : try task371Library(suffix, prefix: "MINDWTR_CALENDAR_LOCAL_FILE_UI_")
+            : task371Library(suffix, prefix: "MINDWTR_CALENDAR_LOCAL_FILE_UI_")
         app.launchArguments = ["--native-ui-test-library", library, "--native-calendar-local-file-picker-fixture",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if cancel { app.launchArguments += ["--native-calendar-local-file-picker-cancel-once"] }
