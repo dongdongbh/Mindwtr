@@ -18376,9 +18376,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-" + surface)
             let toggle = app.buttons[surface + "-projects-toggle"]
-            guard toggle.waitForExistence(timeout: 5) else {
-                throw XCTSkip("Requires the isolated deferred Project rename fixture")
-            }
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), "The seeded " + surface + " Project must show the " + surface + " Projects section")
             if toggle.value as? String == "Expand" { boardTap(app, toggle.identifier) }
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
                 surface + "-project-", title)).firstMatch
