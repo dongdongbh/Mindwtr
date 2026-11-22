@@ -31813,7 +31813,13 @@ extension FoundationUITests {
                 XCTAssertGreaterThanOrEqual(viewport.width, 44 - 0.01)
                 XCTAssertGreaterThanOrEqual(viewport.height, 44 - 0.01)
             }
-        } else { revealPagedElement(app, element, in: app.scrollViews["reference-bulk-remove-tag-scroll"]) }
+        } else {
+            let scroll = app.scrollViews["reference-bulk-remove-tag-scroll"]
+            if id == "reference-bulk-remove-tag-more" {
+                for _ in 0..<30 where !(element.exists && element.frame.minY < scroll.frame.maxY) { scroll.swipeUp(velocity: .fast) }
+            }
+            revealPagedElement(app, element, in: scroll)
+        }
         XCTAssertGreaterThanOrEqual(element.frame.height, 44 - 0.01)
         return element
     }
@@ -32022,6 +32028,15 @@ extension FoundationUITests {
             task196Query(app, "Task196 caf")
             task196Query(app, "")
             let pagingKeyboard = app.keyboards.firstMatch
+            var settledKeyboardFrame: CGRect?
+            let settleStarted = Date()
+            while Date().timeIntervalSince(settleStarted) < 10 {
+                let frame = pagingKeyboard.exists ? pagingKeyboard.frame : CGRect.null
+                if frame == settledKeyboardFrame { break }
+                settledKeyboardFrame = frame
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            XCTAssertLessThan(Date().timeIntervalSince(settleStarted), 10, "The keyboard settles before the paging step reads it")
             if pagingKeyboard.exists {
                 let overlap = pagingKeyboard.frame.intersection(app.frame)
                 if !overlap.isNull && !overlap.isEmpty {
