@@ -1112,6 +1112,7 @@ final class FoundationUITests: XCTestCase {
     private var task601Application: XCUIApplication?
     private var task680Application: XCUIApplication?
     private var task701Application: XCUIApplication?
+    private var idleWaitBypassed = false
 
     private func task578App(_ suffix: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
@@ -4320,6 +4321,10 @@ final class FoundationUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        if idleWaitBypassed {
+            uiApp().terminate()
+            idleWaitBypassed = false
+        }
         if (testRun?.failureCount ?? 0) > 0 {
             let attachment = XCTAttachment(screenshot: uiApp().screenshot())
             attachment.name = "Failure UI"
@@ -31774,7 +31779,8 @@ extension FoundationUITests {
         return element
     }
 
-    private func withoutIdleWait(_ app: XCUIApplication, _ body: () -> Void) {
+    private func withoutIdleWait(_ app: XCUIApplication, afterPaging: Bool = false, _ body: () -> Void) {
+        if idleWaitBypassed { body(); return }
         let selector = NSSelectorFromString("_performWithInteractionOptions:block:")
         guard let method = class_getInstanceMethod(type(of: app), selector) else {
             print("IDLE-BYPASS unavailable; typing with the normal idle wait")
@@ -31782,8 +31788,10 @@ extension FoundationUITests {
         }
         typealias Perform = @convention(c) (AnyObject, Selector, UInt, @convention(block) () -> Void) -> Void
         let perform = unsafeBitCast(method_getImplementation(method), to: Perform.self)
-        let evidence = XCTAttachment(string: "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck.")
-        evidence.name = "Idle wait bypass evidence"; evidence.lifetime = .keepAlways; add(evidence)
+        let evidence = XCTAttachment(string: afterPaging ? "After paging the Remove tag options to 209, every later step skips XCUITest's idle wait. Run b24 v04: after the first query that followed paging, the chip tap waited 60 s before and 60 s after its event, and the next input tap waited 60 s again, each ending in 'App animations complete notification not received' while the app CPU stayed near 0%; the 400 s allowance ran out. Each step still waits explicitly for the state it checks." : "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck.")
+        evidence.name = afterPaging ? "Idle wait bypass evidence after paging" : "Idle wait bypass evidence"
+        evidence.lifetime = .keepAlways; add(evidence)
+        idleWaitBypassed = true; defer { idleWaitBypassed = false }
         perform(app, selector, 3, body)
     }
 
@@ -31835,6 +31843,10 @@ extension FoundationUITests {
                 captureKeyboard("after-software-key-" + letter)
             }
         } else if !old.utf8.elementsEqual(text.utf8) {
+            if idleWaitBypassed {
+                let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
+                XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 10), .completed)
+            }
             withoutIdleWait(app) {
                 input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
             }
@@ -31995,28 +32007,30 @@ extension FoundationUITests {
             _ = task196Control(app, "reference-bulk-remove-tag-input", field: true)
         }
         XCTAssertFalse(app.buttons["reference-bulk-remove-tag-more"].exists)
-        task196Query(app, "Task196 caf"); task196Pick(app, task196Picks[0])
-        task196Query(app, "no Task196 token matches this query", noMatches: true)
-        task196Control(app, "reference-bulk-remove-tag-cancel").tap()
-        XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 15))
-        task192Count(app, 4); task196Clean(app)
-        XCTAssertFalse(app.staticTexts["task-referenceBulkRemoveTag-notice"].exists)
-        task196OpenRemove(app)
-        let input = app.textFields["reference-bulk-remove-tag-input"], actual = input.value as? String ?? ""
-        XCTAssertTrue(actual.isEmpty || actual == input.placeholderValue)
-        task196Query(app, "Task196 caf")
-        XCTAssertFalse(task196ExactChip(app, task196Picks[0]).isSelected)
-        XCTAssertFalse(task196ExactChip(app, task196Picks[1]).isSelected)
-        task196ChooseTargets(app)
-        task196Observe(app, library: library, operation: "removeTag-changed")
-        task196Control(app, "reference-bulk-remove-tag-save").tap()
-        XCTAssertTrue(app.staticTexts["reference-bulk-count"].waitForNonExistence(timeout: 30))
-        XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 20))
-        let notice = app.staticTexts["task-referenceBulkRemoveTag-notice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 15))
-        XCTAssertEqual(Int(notice.label.compactMap { $0.wholeNumberValue }.map(String.init).joined()), 3)
-        for id in task193IDs("inbox") { XCTAssertTrue(task192Reveal(app, "task-title-" + id).exists) }
-        XCTAssertTrue(task192Reveal(app, "task-title-task193-inbox-05").exists); task196Clean(app)
+        withoutIdleWait(app, afterPaging: true) {
+            task196Query(app, "Task196 caf"); task196Pick(app, task196Picks[0])
+            task196Query(app, "no Task196 token matches this query", noMatches: true)
+            task196Control(app, "reference-bulk-remove-tag-cancel").tap()
+            XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 15))
+            task192Count(app, 4); task196Clean(app)
+            XCTAssertFalse(app.staticTexts["task-referenceBulkRemoveTag-notice"].exists)
+            task196OpenRemove(app)
+            let input = app.textFields["reference-bulk-remove-tag-input"], actual = input.value as? String ?? ""
+            XCTAssertTrue(actual.isEmpty || actual == input.placeholderValue)
+            task196Query(app, "Task196 caf")
+            XCTAssertFalse(task196ExactChip(app, task196Picks[0]).isSelected)
+            XCTAssertFalse(task196ExactChip(app, task196Picks[1]).isSelected)
+            task196ChooseTargets(app)
+            task196Observe(app, library: library, operation: "removeTag-changed")
+            task196Control(app, "reference-bulk-remove-tag-save").tap()
+            XCTAssertTrue(app.staticTexts["reference-bulk-count"].waitForNonExistence(timeout: 30))
+            XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 20))
+            let notice = app.staticTexts["task-referenceBulkRemoveTag-notice"]
+            XCTAssertTrue(notice.waitForExistence(timeout: 15))
+            XCTAssertEqual(Int(notice.label.compactMap { $0.wholeNumberValue }.map(String.init).joined()), 3)
+            for id in task193IDs("inbox") { XCTAssertTrue(task192Reveal(app, "task-title-" + id).exists) }
+            XCTAssertTrue(task192Reveal(app, "task-title-task193-inbox-05").exists); task196Clean(app)
+        }
         app.terminate(); app.launch(); task186Open(app); task193Filter(app, task193Query("inbox"), rtl: rtl)
         XCTAssertFalse(app.staticTexts["reference-bulk-count"].exists)
         XCTAssertFalse(app.textFields["reference-bulk-remove-tag-input"].exists)
