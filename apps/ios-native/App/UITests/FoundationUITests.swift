@@ -8317,8 +8317,39 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(viewport.contains(predecessorFrame))
         let visibleIDs = visible.map { String($0.identifier.dropFirst("board-task-".count)) }
         XCTAssertTrue(visibleIDs.contains("drag-page-053"))
-        print("Task735 false-head refusal firstVisible=\(firstID) viewport=\(viewport)")
-        try task735Drag(app, source: "drag-page-053", target: firstID, below: false, measuredIDs: visibleIDs)
+        func firstFullyVisible() throws -> XCUIElement {
+            let element = try XCTUnwrap(cards.allElementsBoundByIndex.filter { element in
+                let frame = element.frame
+                return element.isHittable && frame.width > 0 && frame.height > 0 && viewport.contains(frame)
+            }.min { $0.frame.minY < $1.frame.minY })
+            return app.buttons[element.identifier]
+        }
+        var head = app.buttons[firstVisible.identifier]
+        for _ in 0..<6 {
+            let current = head.frame
+            if current.minY >= viewport.minY + 59 { break }
+            let currentIndex = try XCTUnwrap(reordered.firstIndex(of: String(head.identifier.dropFirst("board-task-".count))))
+            XCTAssertGreaterThan(currentIndex, 0)
+            let pitch = current.minY - app.buttons["board-task-" + reordered[currentIndex - 1]].frame.minY
+            var lift = viewport.minY + 67 - current.minY
+            if lift < 16 { lift += pitch }
+            let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.3)
+            try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app,
+                CGPoint(x: start.x, y: start.y + lift)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            head = try firstFullyVisible()
+        }
+        let headID = String(head.identifier.dropFirst("board-task-".count))
+        let headIndex = try XCTUnwrap(reordered.firstIndex(of: headID))
+        XCTAssertGreaterThan(headIndex, 0, "The false head must not be the complete shown head")
+        XCTAssertFalse(viewport.contains(app.buttons["board-task-" + reordered[headIndex - 1]].frame))
+        let headFrame = try task735VisibleFrame(app, head)
+        let point = CGPoint(x: headFrame.midX, y: headFrame.midY - 4)
+        let falseHeadSource = reordered[headIndex + 2]
+        let sourceHandle = try task735VisibleFrame(app, app.images["board-drag-" + falseHeadSource])
+        print("Task735 false-head refusal firstVisible=\(headID) source=\(falseHeadSource) headFrame=\(headFrame) point=\(point) viewport=\(viewport)")
+        XCTAssertGreaterThanOrEqual(point.y, viewport.minY + 88, "The false-head drop must stay out of the Board top auto-scroll band")
+        try task735Coordinate(app, CGPoint(x: sourceHandle.midX, y: sourceHandle.midY)).press(forDuration: 0.8,
+            thenDragTo: task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: 0.2)
         assertLoaded(reordered)
 
         let reverseGroup = [predecessor, "drag-page-049", pageEnd, moved]
