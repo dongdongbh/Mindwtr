@@ -8372,6 +8372,30 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
     }
 
+    func testBoardCompletingProjectsLastNextActionAsksForTheNextAction() throws {
+        let app = uiApp()
+        let library = boardSeedLibrary(app, [boardDraftTask()])
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardSelectAllAreas(app); boardOpen(app); task730AssertStatus(app, "next")
+        let card = app.buttons["board-task-n-draft"]
+        revealPagedElement(app, card, in: app.scrollViews["board-scroll"]); boardEnabled(card)
+        card.press(forDuration: 1)
+        let complete = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Done")).firstMatch
+        boardEnabled(complete); complete.tap()
+        XCTAssertTrue(task191Prompt(app).waitForExistence(timeout: 30))
+        let title = app.staticTexts["reference-project-next-action-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20))
+        XCTAssertEqual(title.label, "What's the next action?")
+        XCTAssertTrue(app.staticTexts["reference-project-next-action-description"].label.contains("Launch"))
+        task191Tap(app, app.buttons["reference-project-next-action-skip"], scrollable: false)
+        XCTAssertTrue(task191Prompt(app).waitForNonExistence(timeout: 20))
+        task730AssertStatus(app, "done")
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
+    }
+
     func testBoardCompletePublicUndoAndColdRead() throws {
         let app = uiApp()
         let library = boardSeedLibrary(app, [boardDraftTask().filter { $0.key != "projectId" }])
