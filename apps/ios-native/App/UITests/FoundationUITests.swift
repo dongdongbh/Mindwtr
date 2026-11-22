@@ -38483,11 +38483,14 @@ extension FoundationUITests {
     private func rowBackdatePastDay(_ app: XCUIApplication, phase: String) {
         let picker = app.datePickers["row-backdate-picker"]
         revealPagedElement(app, picker, in: app.scrollViews["row-backdate-scroll"])
-        guard let value = ProcessInfo.processInfo.environment["MINDWTR_ROW_BACKDATE_UI_PAST_DAY_WHEEL"] else { XCTFail("Missing fixed past day"); return }
+        let past = Calendar.current.date(byAdding: .day, value: -3, to: Date())!
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE MMM d"; let value = formatter.string(from: past)
+        formatter.dateFormat = "yyyy-MM-dd"; let expectedLocalDate = formatter.string(from: past)
         let day = app.pickerWheels.element(boundBy: 0)
         boardEnabled(day); day.adjust(toPickerWheelValue: value)
         XCTAssertEqual(day.value as? String, value)
-        let evidence: [String: Any] = ["phase": phase, "expectedLocalDate": "2026-11-01",
+        let evidence: [String: Any] = ["phase": phase, "expectedLocalDate": expectedLocalDate,
             "wallEpochMilliseconds": Date().timeIntervalSince1970 * 1_000, "testTimeZone": TimeZone.current.identifier,
             "wheels": app.pickerWheels.allElementsBoundByIndex.map { ["label": $0.label, "value": $0.value as? String ?? ""] }]
         if let data = try? JSONSerialization.data(withJSONObject: evidence, options: [.sortedKeys]),
@@ -38554,7 +38557,7 @@ extension FoundationUITests {
         rowBackdateSaveAndSkip(app); rowBackdateColdRead(app, showMinutes: true)
     }
     func testOrdinaryReferenceRowBackdateHiddenMinutesAndColdRead() throws {
-        let app = try rowBackdateApp("HIDDEN"); defer { app.terminate() }
+        let app = projectBulkApp(); defer { app.terminate() }
         projectOrganizeOpenSource(app)
         rowBackdateOpen(app, showMinutes: false); rowBackdatePastDay(app, phase: "hidden-cancel")
         boardTap(app, "row-backdate-cancel"); XCTAssertTrue(app.datePickers["row-backdate-picker"].waitForNonExistence(timeout: 20))
