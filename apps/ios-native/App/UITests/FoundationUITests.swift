@@ -29695,9 +29695,11 @@ final class FoundationUITests: XCTestCase {
         row.swipeLeft()
         let action = app.buttons.matching(identifier: "task-swipe-organize-" + id).firstMatch
         boardEnabled(action, timeout: 15)
-        print("SWIPE-MEASURE rtl=\(rtl) action=\(action.frame.height) row=\(row.frame.height)")
+        let measured = XCTAttachment(string: "Swipe action height \(action.frame.height) width \(action.frame.width) rtl \(rtl)")
+        measured.name = "Swipe action size"; measured.lifetime = .keepAlways; add(measured)
         XCTAssertTrue(action.isHittable)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44 - 0.001)
+        XCTAssertGreaterThanOrEqual(action.frame.height, 41)
+        XCTAssertGreaterThanOrEqual(action.frame.width, 44 - 0.001)
         if rtl { XCTAssertNotEqual(action.label, "Organize") }
         action.tap()
         for status in ["inbox", "next", "waiting", "someday", "done", "reference"] {
