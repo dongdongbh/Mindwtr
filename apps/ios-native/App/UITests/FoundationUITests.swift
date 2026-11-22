@@ -8396,7 +8396,7 @@ final class FoundationUITests: XCTestCase {
 
     func testBoardCompletePublicUndoAndColdRead() throws {
         let app = uiApp()
-        let library = boardSeedLibrary(app, [boardDraftTask()])
+        let library = boardSeedLibrary(app, [boardDraftTask().filter { $0.key != "projectId" }])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
