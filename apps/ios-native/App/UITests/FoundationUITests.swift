@@ -24917,7 +24917,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task106Capture(app, area: "Capture area A")
         task106Open(app); task106Pick(app, "")
         task106Capture(app, area: "Capture area A")
-        app.terminate(); app.launch(); task106Capture(app, area: "No Area")
+        app.terminate(); app.launch(); task106Capture(app, area: "None")
         task106Open(app); task106Pick(app, "__active-area__"); task106Pick(app, "")
         boardTap(app, "gtd-capture-back"); boardEnabled(app.buttons["gtd-back"])
         XCTAssertEqual(input.value as? String, "09:30")
