@@ -37061,13 +37061,12 @@ extension FoundationUITests {
 
     func testInboxAIColdReadRetainedDoneTask() throws {
         continueAfterFailure = false
-        let library = "9e9cc1b8-659c-4daf-8b31-71f55378ee4c"
         let taskID = "df66a17c-05b7-4fac-99d1-f68b7b58f40f"
         let title = "Synthetic inbox AI 7709d0c0-fdf6-42ae-a09f-b33fcfe6157f clarified"
-        guard ProcessInfo.processInfo.environment["MINDWTR_INBOX_AI_UI_LIBRARY"] == library else {
-            throw XCTSkip("The retained Inbox AI library must be selected externally")
-        }
         let app = uiApp()
+        let completed = seedRecent(600)
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask(taskID, title, status: "done",
+            ["contexts": ["@home"], "completedAt": completed, "updatedAt": completed])]))
         app.launchArguments = ["--native-ui-test-library", library,
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
