@@ -7908,7 +7908,7 @@ final class FoundationUITests: XCTestCase {
                 XCTFail("The externally seeded adjacent source and destination must fit at this text size")
                 throw CocoaError(.coderReadCorrupt)
             }
-            if viewport.contains(sourceFrame), viewport.contains(point) { break }
+            if boardDragSafeViewport(viewport, span: required).contains(required) { break }
             let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * (shift > 0 ? 0.3 : 0.7))
             let end = CGPoint(x: start.x, y: start.y + (shift > 0 ? distance : -distance))
             try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app, end),
@@ -7944,6 +7944,10 @@ final class FoundationUITests: XCTestCase {
         if movedResult != .completed { attachTrace() }
         XCTAssertEqual(movedResult, .completed)
         boardCrossAssert(app, status: destination, completionOffer: completionOffer)
+    }
+
+    private func boardDragSafeViewport(_ viewport: CGRect, span: CGRect) -> CGRect {
+        viewport.insetBy(dx: 0, dy: max(0, min(88, (viewport.height - span.height) / 2 - 16)))
     }
 
     func testBoardDoneCrossDropPublicUndoNormalAndColdRead() throws {
@@ -8046,7 +8050,7 @@ final class FoundationUITests: XCTestCase {
         return frame
     }
 
-    private func task735RevealGroup(_ app: XCUIApplication, _ ids: [String]) throws {
+    private func task735RevealGroup(_ app: XCUIApplication, _ ids: [String], awayFromEdges: Bool = false) throws {
         boardEnabled(app.buttons["board-filter-open"])
         let first = try XCTUnwrap(ids.first), last = try XCTUnwrap(ids.last)
         XCTAssertEqual(Set(ids).count, ids.count)
@@ -8071,7 +8075,7 @@ final class FoundationUITests: XCTestCase {
                 XCTFail("The required Board group must fit fully inside the viewport: frames=\(frames), viewport=\(viewport)")
                 throw CocoaError(.coderReadCorrupt)
             }
-            if viewport.contains(group) { break }
+            if (awayFromEdges ? boardDragSafeViewport(viewport, span: group) : viewport).contains(group) { break }
             let shift = viewport.midY - group.midY, distance = min(abs(shift), viewport.height * 0.4)
 
             let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * (shift > 0 ? 0.3 : 0.7))
@@ -8290,7 +8294,7 @@ final class FoundationUITests: XCTestCase {
         for id in shown.suffix(3) { XCTAssertFalse(app.buttons["board-task-" + id].exists) }
         let moved = "drag-page-048", pageEnd = "drag-page-050", predecessor = "drag-page-047"
         let firstGroup = [moved, "drag-page-049", pageEnd]
-        revealPagedElement(app, app.buttons["board-task-" + pageEnd], in: scroll)
+        try task735RevealGroup(app, firstGroup, awayFromEdges: true)
         try visibleOrder(firstGroup)
         try task735Drag(app, source: moved, target: pageEnd, below: true, measuredIDs: firstGroup)
         var reordered = shown.filter { $0 != moved }
@@ -8326,7 +8330,7 @@ final class FoundationUITests: XCTestCase {
         assertLoaded(reordered)
 
         let reverseGroup = [predecessor, "drag-page-049", pageEnd, moved]
-        revealPagedElement(app, app.buttons["board-task-" + predecessor], in: scroll)
+        try task735RevealGroup(app, reverseGroup, awayFromEdges: true)
         try visibleOrder(reverseGroup)
         try task735Drag(app, source: moved, target: predecessor, below: true, measuredIDs: reverseGroup)
         assertLoaded(shown)
