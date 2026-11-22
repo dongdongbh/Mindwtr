@@ -8961,6 +8961,7 @@ final class FoundationUITests: XCTestCase {
 
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
         }
+        var indicatorOnLeft: Bool?
         let revealStarted = Date()
         for _ in 0..<120 {
             if fullyVisible(element) && (element.isHittable || !app.keyboards.firstMatch.exists) { break }
@@ -8992,7 +8993,13 @@ final class FoundationUITests: XCTestCase {
             let endY = startY + (above ? distance : -distance)
             let origin = app.coordinate(withNormalizedOffset: .zero)
 
-            let x = outerEdge || app.keyboards.firstMatch.exists ? frame.minX + 4 : frame.midX
+            let edgeDrag = outerEdge || app.keyboards.firstMatch.exists
+            if edgeDrag && indicatorOnLeft == nil {
+                indicatorOnLeft = scroll.children(matching: .other).allElementsBoundByIndex.contains {
+                    $0.exists && $0.frame.width <= 30 && $0.frame.height >= scroll.frame.height - 1 && $0.frame.midX < scroll.frame.midX
+                }
+            }
+            let x = edgeDrag ? (indicatorOnLeft == true ? frame.maxX - 4 : frame.minX + 4) : frame.midX
             origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: x, dy: endY)),
                 withVelocity: .slow, thenHoldForDuration: 0.2)
