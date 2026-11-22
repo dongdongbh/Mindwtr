@@ -3171,7 +3171,7 @@ final class FoundationUITests: XCTestCase {
 
     }
 
-    private func task416OpenProject404(_ app: XCUIApplication, expectFile: Bool) {
+    private func task416OpenProject404(_ app: XCUIApplication) {
         boardEnabled(app.textFields["projects-create-title"], timeout: 30)
         let row = app.buttons["project-open-project-download-406-active"]
         revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
@@ -3179,22 +3179,26 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["project-actions-menu"], timeout: 30)
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Native project download406")
         boardTap(app, "project-details-toggle")
-        if expectFile {
-            let file = app.buttons["project-attachment-open-40600000-1111-4111-8111-111111111111"]
-            revealPagedElement(app, file, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-            boardEnabled(file, timeout: 30); XCTAssertEqual(file.label, "Native project file406.txt")
-        }
+        let file = app.buttons["project-attachment-open-40600000-1111-4111-8111-111111111111"]
+        revealPagedElement(app, file, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        boardEnabled(file, timeout: 30); XCTAssertEqual(file.label, "Native project file406.txt")
     }
 
-    private func task416TerminalProject404(_ app: XCUIApplication) {
+    private func task416MissingFileProject404(_ app: XCUIApplication) {
+        let fileID = "40600000-1111-4111-8111-111111111111"
+        task350TapProject(app, "project-attachment-download-" + fileID)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 60))
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label == %@", "Missing file")).firstMatch.exists)
+        let dismiss = alert.buttons["project-attachment-open-dismiss"].firstMatch
+        boardEnabled(dismiss); dismiss.tap(); XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
         boardEnabled(app.buttons["project-back"], timeout: 30)
         boardEnabled(app.buttons["project-actions-menu"], timeout: 30)
         boardEnabled(app.buttons["project-attachment-add-link"], timeout: 30)
-        let fileID = "40600000-1111-4111-8111-111111111111"
-
-        for action in ["open", "download", "remove"] {
-            XCTAssertFalse(app.buttons["project-attachment-" + action + "-" + fileID].exists)
-        }
+        let download = app.buttons["project-attachment-download-" + fileID]
+        boardEnabled(download, timeout: 30); XCTAssertEqual(download.label, "Download")
+        XCTAssertEqual(app.buttons["project-attachment-open-" + fileID].label, "Native project file406.txt")
+        XCTAssertTrue(app.scrollViews["project-detail-scroll"].staticTexts.matching(NSPredicate(format: "label == %@", "Missing file")).firstMatch.exists)
         for id in ["project-file-download-recovery", "sync-restart-gate", "project-attachment-downloading-" + fileID] {
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: id).firstMatch.exists)
         }
@@ -3217,73 +3221,14 @@ final class FoundationUITests: XCTestCase {
         return library
     }
 
-    private func task416Normal(_ app: XCUIApplication) throws {
-        app.launchArguments = task350Arguments(try task416Library(), hook: "--native-project-download-stop-after-filled-once")
-        app.launch(); task416OpenProject404(app, expectFile: true)
-        task350TapProject(app, "project-attachment-download-40600000-1111-4111-8111-111111111111")
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 60))
-        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label == %@",
-            "This attachment is no longer available in synced storage. Its broken reference was removed.")).firstMatch.exists)
-        let dismiss = alert.buttons["project-attachment-open-dismiss"]
-        boardEnabled(dismiss); dismiss.tap(); XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
-        task416TerminalProject404(app)
-        app.terminate(); app.launch()
-        task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
-        app.terminate()
-    }
-
-    private func task416ColdIntent(_ app: XCUIApplication) throws -> String {
-        let cold = try task416Library()
-        app.launchArguments = task350Arguments(cold, hook: "--native-project-download-stop-after-metadata-intent-once")
-        app.launch(); task416OpenProject404(app, expectFile: true)
-        task350TapProject(app, "project-attachment-download-40600000-1111-4111-8111-111111111111")
-        let panel = app.descendants(matching: .any).matching(identifier: "project-file-download-recovery").firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 60))
-        for id in ["project-file-download-retry", "project-file-download-stop"] {
-            let button = app.buttons[id]; boardEnabled(button, timeout: 30)
-            XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
+    func testNativeWebDAVProject404KeepsMissingFileWithoutColdRetry() throws {
+        let app = task416App(); defer { app.terminate() }
+        let library = try task416Library()
+        for hook in ["--native-project-download-stop-after-metadata-intent-once", "--native-project-download-stop-after-filled-once"] {
+            app.launchArguments = task350Arguments(library, hook: hook)
+            app.launch(); task416OpenProject404(app); task416MissingFileProject404(app)
+            app.terminate()
         }
-        XCTAssertTrue(app.buttons["project-back"].exists); XCTAssertFalse(app.buttons["project-back"].isEnabled)
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists); task350NoFilePresentation(app)
-        app.terminate()
-        return cold
-    }
-
-    private func task416ColdRetry(_ app: XCUIApplication, _ library: String) {
-        app.launchArguments = task350Arguments(library)
-        app.launch()
-        let panel = app.descendants(matching: .any).matching(identifier: "project-file-download-recovery").firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 60))
-        boardEnabled(app.buttons["project-file-download-retry"], timeout: 30)
-        boardEnabled(app.buttons["project-file-download-stop"], timeout: 30)
-        XCTAssertFalse(app.buttons["tab-menu"].exists); XCTAssertFalse(app.buttons["project-back"].exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists); task350NoFilePresentation(app)
-        boardTap(app, "project-file-download-retry")
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 60))
-        task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
-        app.terminate()
-        app.launchArguments = task350Arguments(library, hook: "--native-project-download-stop-after-filled-once")
-        app.launch(); task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
-        app.terminate()
-    }
-
-    func testNativeWebDAVProject404CompletesAndCreatesColdRetryIntent() throws {
-        let app = task416App(); defer { app.terminate() }
-        try task416Normal(app)
-        _ = try task416ColdIntent(app)
-    }
-
-    func testNativeWebDAVProject404ColdRetryAcknowledgesTerminalResult() throws {
-        let app = task416App(); defer { app.terminate() }
-        task416ColdRetry(app, try task416ColdIntent(app))
-    }
-
-    func testNativeWebDAVProject404CompletesAndColdRetriesInOneInvocation() throws {
-        let app = task416App(); defer { app.terminate() }
-        try task416Normal(app)
-        task416ColdRetry(app, try task416ColdIntent(app))
     }
 
     func testNativeSyncInvalidDraftDiscardsToOffAndColdReopenHasNoPlaintext() {
