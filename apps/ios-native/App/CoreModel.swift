@@ -38168,7 +38168,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if projectAttachmentOpenClaim == owner.id { projectAttachmentOpening = false }
                 if ownsBusy, host === owner.host {
                     if current { finishOperation() }
-                    else { busy = false; refreshRequested = false }
+                    else { refreshRequested = false; finishOperation() }
                 }
             }
         }
