@@ -37936,16 +37936,8 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testOrdinaryFocusProjectNextActionUndoChooseAndColdRead() throws {
         continueAfterFailure = false
-        guard ProcessInfo.processInfo.environment["MINDWTR_ORDINARY_NEXT_ACTION_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = ProcessInfo.processInfo.environment["MINDWTR_ORDINARY_NEXT_ACTION_UI_LIBRARY"] else {
-            throw XCTSkip("A fresh owned native dev copy of the existing Task191 Reference fixture is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, task191Seed(suffixes: ["choose"])))
         app.launch(); defer { app.terminate() }
         task186Open(app); referenceGroup(app, "none")
         task190Filter(app, "Task191 action choose")
