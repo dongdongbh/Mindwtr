@@ -38882,13 +38882,7 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testDropboxControlledAuthorizationAndUnavailableConfiguration() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_DROPBOX_APP_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_DROPBOX_APP_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh isolated native.dev Dropbox fixture is required")
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
         app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-authorization-fixture"]
         app.launch(); defer { app.terminate() }
         task736OpenInbox(app)
