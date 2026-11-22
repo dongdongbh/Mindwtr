@@ -35598,13 +35598,18 @@ extension FoundationUITests {
         XCTAssertTrue(app.descendants(matching: .any)["task-title-" + first].waitForNonExistence(timeout: 30))
     }
 
+    private func shownListBulkSeed() -> String {
+        seedDocument(tasks: [
+            seedTask("shown-bulk-review-01", "Shown bulk review first", status: "next", ["orderNum": 1]),
+            seedTask("shown-bulk-review-02", "Shown bulk review second", status: "next", ["orderNum": 2]),
+            seedTask("shown-bulk-contexts-01", "Shown bulk contexts first", status: "next", ["contexts": ["@home"], "orderNum": 3]),
+            seedTask("shown-bulk-contexts-02", "Shown bulk contexts second", status: "next", ["contexts": ["@home"], "orderNum": 4]),
+            seedTask("shown-bulk-contexts-work", "Shown bulk contexts work", status: "next", ["contexts": ["@work"], "orderNum": 5])])
+    }
+
     private func shownListBulk(_ prefix: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_SHOWN_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Review and Contexts bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, shownListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -35694,11 +35699,7 @@ extension FoundationUITests {
 
     func testReviewBulkOrganizeCancelCreateProjectAndApply() throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_SHOWN_LIST_BULK_UI_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Review and Contexts bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, shownListBulkSeed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
