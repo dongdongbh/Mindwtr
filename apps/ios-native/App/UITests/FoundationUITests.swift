@@ -742,6 +742,12 @@ final class FoundationUITests: XCTestCase {
         app.staticTexts["reminder-handover-state"].label.components(separatedBy: "|")
             .first { $0.hasPrefix(name + "=") } ?? "missing"
     }
+    private func reminderHandoverDispatched(_ app: XCUIApplication, atLeast count: Int, timeout: TimeInterval = 60) {
+        _ = expectation(for: NSPredicate { _, _ in
+            Int(self.reminderHandoverCount(app, "dispatches").replacingOccurrences(of: "dispatches=", with: "")).map { $0 >= count } == true
+        }, evaluatedWith: nil)
+        waitForExpectations(timeout: timeout)
+    }
     private func reminderHandoverWrapper(_ app: XCUIApplication) {
         boardTap(app, "reminder-handover-wrapper")
         reminderHandoverState(app, "wrapper-retry-held")
@@ -794,16 +800,20 @@ final class FoundationUITests: XCTestCase {
         reminderHandoverState(app, "outcome=known-terminal")
         reminderHandoverState(app, "stored=0|")
         boardTap(app, "reminder-handover-burst")
-        reminderHandoverState(app, "stored=135|", timeout: 90)
-        reminderHandoverState(app, "callbacks=137|once=true")
+        reminderHandoverState(app, "confirmed=137|callbacks=137|once=true|outcome=held-captured|handover=true", timeout: 90)
+        reminderHandoverState(app, "pending=0|wrappers=0|publishing=false", timeout: 90)
+        reminderHandoverDispatched(app, atLeast: 136, timeout: 90)
+        reminderHandoverState(app, "replayEnabled=true")
+        reminderHandoverState(app, "lease=false|retry=false", timeout: 60)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["reminder-handover-probe-receipt"], timeout: 60)
         reminderHandoverState(app, "held=true")
         reminderHandoverState(app, "startupNil=true")
-        reminderHandoverState(app, "stored=135|", timeout: 60)
+        reminderHandoverState(app, "replayEnabled=true", timeout: 60)
+        reminderHandoverState(app, "lease=false|retry=false", timeout: 60)
         boardTap(app, "reminder-handover-probe-receipt")
         reminderHandoverState(app, "receipt-retained")
-        XCTAssertTrue(app.staticTexts["reminder-handover-state"].label.contains("dispatches=0"))
+        XCTAssertTrue(app.staticTexts["reminder-handover-state"].label.contains("dispatches=0|"))
     }
     func testReminderHandoverRoutesCallbackCreatedBeforeReservationThroughOriginalHeldOwner() throws {
         let app = try reminderHandoverApp("ENTRY"); defer { app.terminate() }
@@ -815,9 +825,10 @@ final class FoundationUITests: XCTestCase {
         reminderHandoverState(app, "handover=true|stored=1|", timeout: 60)
         reminderHandoverState(app, "callbacks=1|once=false")
         boardTap(app, "reminder-handover-release-entry")
-        reminderHandoverState(app, "callbacks=2|once=true")
-        reminderHandoverState(app, "stored=2|")
-        XCTAssertTrue(app.staticTexts["reminder-handover-state"].label.contains("dispatches=0"))
+        reminderHandoverState(app, "confirmed=2|callbacks=2|once=true|outcome=held-captured|handover=true")
+        reminderHandoverState(app, "replayEnabled=true", timeout: 60)
+        reminderHandoverDispatched(app, atLeast: 2)
+        reminderHandoverState(app, "lease=false|retry=false", timeout: 60)
     }
     func testReminderHandoverPresealDirtyRefusalKeepsOriginalEnvelopeAndReadyHost() throws {
         let app = try reminderHandoverApp("REFUSAL"); defer { app.terminate() }
