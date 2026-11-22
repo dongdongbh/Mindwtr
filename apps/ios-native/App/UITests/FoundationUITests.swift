@@ -38063,17 +38063,8 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testProjectBulkSelectionRangeMoveAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_PROJECT_BULK_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_PROJECT_BULK_UI_LIBRARY"] else {
-            throw XCTSkip("A fresh owned native.dev Project bulk fixture is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, projectBulkSeed()))
         let ids = ["project-bulk-ui-01", "project-bulk-ui-02", "project-bulk-ui-03"]
         func openProject() {
             boardEnabled(app.buttons["tab-menu"], timeout: 40)
