@@ -7880,15 +7880,17 @@ final class FoundationUITests: XCTestCase {
             }
             let point = targetPoint(sourceFrame, target)
             let required = sourceFrame.union(CGRect(x: point.x - 1, y: point.y - 1, width: 2, height: 2))
-            let shift = viewport.midY - required.midY, distance = min(abs(shift), viewport.height * 0.4)
+            let safe = boardDragSafeViewport(viewport, span: required)
+            let shift = point.y < safe.minY ? safe.minY - point.y : viewport.midY - required.midY
+            let distance = min(abs(shift), viewport.height * 0.4)
             record("preposition rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceHandle=\(rect(sourceFrame)) target=\(rect(target)) point=\(Double(point.x)),\(Double(point.y)) span=\(rect(required)) shift=\(Double(shift)) distance=\(Double(distance))")
             guard required.height < viewport.height, required.minX >= viewport.minX, required.maxX <= viewport.maxX else {
                 attachTrace()
                 XCTFail("The externally seeded adjacent source and destination must fit at this text size")
                 throw CocoaError(.coderReadCorrupt)
             }
-            let clearOfBottom = point.y <= boardDragSafeViewport(viewport, span: required).maxY
-            if viewport.contains(sourceFrame), viewport.contains(point), clearOfBottom || lastSource == sourceFrame { break }
+            let clearOfEdges = point.y >= safe.minY && point.y <= safe.maxY
+            if viewport.contains(sourceFrame), viewport.contains(point), clearOfEdges || lastSource == sourceFrame { break }
             lastSource = sourceFrame
             let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * (shift > 0 ? 0.3 : 0.7))
             let end = CGPoint(x: start.x, y: start.y + (shift > 0 ? distance : -distance))
