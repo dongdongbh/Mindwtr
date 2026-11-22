@@ -2414,30 +2414,14 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionProviderStagesSavedWebDAVAndColdOffersEnable() throws {
-        let library = try task371Library("INCOMPATIBLE", prefix: "MINDWTR_PROVIDER_UI_")
-        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_PROVIDER_UI_CONFIG"] else {
-            throw XCTSkip("Private isolated provider configuration is required for staging")
-        }
-        let prefix = "/dav/Mindwtr-test/native-ios-refusal-384-"
-        guard let config = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: String],
-              let url = config["url"], let account = config["account"], let password = config["password"],
-              !account.isEmpty, !password.isEmpty,
-              let target = URLComponents(string: url), target.scheme == "https", target.host == "dav.jianguoyun.com",
-              target.user == nil, target.password == nil, target.query == nil, target.fragment == nil,
-              target.port == nil || target.port == 443, target.path.hasPrefix(prefix),
-              let collection = UUID(uuidString: String(target.path.dropFirst(prefix.count))),
-              collection.uuidString.lowercased() == String(target.path.dropFirst(prefix.count)) else {
-            XCTFail("Provider staging requires valid private credentials and the exact isolated test collection")
-            throw CocoaError(.coderReadCorrupt)
-        }
+        let server = try localWebDAV(), collection = try localWebDAVCollection()
         continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let (app, _) = seededApp(seedDocument(), arguments: ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         app.launch(); defer { app.terminate() }
         task322OpenSync(app); task322WebDav(app)
-        task322Type(app, "sync-url", url)
-        task322Type(app, "sync-username", account)
-        task322Type(app, "sync-password", password, secure: true)
+        task322Type(app, "sync-url", collection)
+        task322Type(app, "sync-username", server.user)
+        task322Type(app, "sync-password", server.password, secure: true)
         boardEnabled(app.buttons["sync-save"], timeout: 30)
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
