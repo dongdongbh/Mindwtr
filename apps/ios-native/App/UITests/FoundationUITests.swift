@@ -38032,17 +38032,8 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testRowQuickStatusWaitingSomedayAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_QUICK_STATUS_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_QUICK_STATUS_UI_LIBRARY"] else {
-            throw XCTSkip("A fresh isolated Task191 fixture in native.dev is required")
-        }
-        guard UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            XCTFail("The isolated library must be a canonical lowercase UUID")
-            throw CocoaError(.coderReadCorrupt)
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, task191Seed(suffixes: ["choose"])))
         let status = app.buttons["task-status-task191-candidate-choose"]
         func openMenu(_ surface: String) {
             for back in ["waiting-back", "someday-back"] where app.buttons[back].exists { boardTap(app, back) }
