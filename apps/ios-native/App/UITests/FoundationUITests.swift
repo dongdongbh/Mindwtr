@@ -41310,3 +41310,85 @@ extension FoundationUITests {
         app.terminate()
     }
 }
+
+extension FoundationUITests {
+    func testProbeChecklistRowDragFireLoop() {
+        continueAfterFailure = true
+        let app = uiApp()
+        let checklist: [[String: Any]] = (0..<40).map { ["id": String(format: "loop-%03d", $0), "title": String(format: "Loop action %03d", $0), "isCompleted": false] }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("loop-checklist", "Loop checklist fixture", ["checklist": checklist])]))]
+        app.launch()
+        task147Mode(app, "preview"); task147LeaveSettings(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        let task = app.buttons["Loop checklist fixture"]
+        XCTAssertTrue(task.waitForExistence(timeout: 10)); task.tap()
+        let scroll = app.scrollViews["task-editor-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 30))
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-view-checklist-toggle-'"))
+        let done = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-view-checklist-toggle-' AND value == %@", "Done"))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        var fires = 0, scrolled = 0, cycles = 0
+        for cycle in 0..<50 {
+            let view = scroll.frame.intersection(app.frame)
+            let up = cycle % 2 == 0
+            guard let row = rows.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.frame.midY > view.minY + 220 && $0.frame.midY < view.maxY - 220 }) else {
+                origin.withOffset(CGVector(dx: view.midX, dy: view.midY)).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.midY + (up ? -150 : 150))), withVelocity: .fast, thenHoldForDuration: 0)
+                continue
+            }
+            let before = done.count, frame = row.frame, id = row.identifier
+            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY + (up ? -200 : 200))), withVelocity: .slow, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+            cycles += 1
+            let moved = abs(app.buttons[id].frame.minY - frame.minY) > 5
+            if moved { scrolled += 1 }
+            if done.count != before {
+                fires += 1
+                print("PROBE-LOOP row fire cycle=\(cycle) id=\(id) scrolled=\(moved)")
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "PROBE-LOOP row fire \(cycle)"; shot.lifetime = .keepAlways; add(shot)
+                for element in done.allElementsBoundByIndex where element.exists && element.isHittable { element.tap() }
+            }
+        }
+        print("PROBE-LOOP rows cycles=\(cycles) fires=\(fires) scrolled=\(scrolled)")
+        app.terminate()
+    }
+
+    func testProbeSectionHeaderDragFireLoop() {
+        continueAfterFailure = true
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("loop-header", "Loop header task", ["description": "Line one\n\nLine two\n\nLine three"])]))
+        defer { app.terminate() }
+        app.launch()
+        boardTap(app, "tab-inbox")
+        let taskRow = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-loop-header"]
+        boardEnabled(taskRow, timeout: 40); taskRow.tap()
+        if app.buttons["task-mode-edit"].waitForExistence(timeout: 10) && !app.buttons["task-mode-edit"].isSelected { app.buttons["task-mode-edit"].tap() }
+        let scroll = app.scrollViews["task-editor-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 30))
+        if app.keyboards.firstMatch.exists { app.buttons["task-mode-edit"].tap() }
+        let headers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-editor-section-' AND NOT identifier BEGINSWITH 'task-editor-section-help-'"))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        var fires = 0, scrolled = 0, cycles = 0
+        for cycle in 0..<50 {
+            let view = scroll.frame.intersection(app.frame)
+            let up = cycle % 2 == 0
+            guard let header = headers.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.frame.midY > view.minY + 150 && $0.frame.midY < view.maxY - 150 }) else {
+                origin.withOffset(CGVector(dx: view.midX, dy: view.midY)).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.midY + (up ? -150 : 150))), withVelocity: .fast, thenHoldForDuration: 0)
+                continue
+            }
+            let id = header.identifier, before = header.value as? String ?? "", frame = header.frame
+            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY + (up ? -140 : 140))), withVelocity: .slow, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+            cycles += 1
+            let after = app.buttons[id]
+            if abs(after.frame.minY - frame.minY) > 5 { scrolled += 1 }
+            if (after.value as? String ?? "") != before {
+                fires += 1
+                print("PROBE-LOOP header fire cycle=\(cycle) id=\(id)")
+                if after.isHittable { after.tap() }
+            }
+        }
+        print("PROBE-LOOP headers cycles=\(cycles) fires=\(fires) scrolled=\(scrolled)")
+    }
+}
+
