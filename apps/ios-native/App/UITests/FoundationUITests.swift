@@ -1953,20 +1953,20 @@ final class FoundationUITests: XCTestCase {
 
     private enum EncryptionStage { case off, on, locked }
 
-    private func localWebDAV() throws -> (base: String, user: String, password: String) {
-        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_LOCAL_WEBDAV"] else {
-            throw XCTSkip("Needs the run's local WebDAV fixture server in MINDWTR_LOCAL_WEBDAV")
+    private func localWebDAV(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> (base: String, user: String, password: String) {
+        guard let raw = ProcessInfo.processInfo.environment[variable] else {
+            throw XCTSkip("Needs the run's local WebDAV fixture server in " + variable)
         }
         let parts = raw.components(separatedBy: "|")
         guard parts.count == 3, parts[0].hasPrefix("http://127.0.0.1:") else {
-            XCTFail("MINDWTR_LOCAL_WEBDAV must be http://127.0.0.1:<port>|user|password")
+            XCTFail(variable + " must be http://127.0.0.1:<port>|user|password")
             throw CocoaError(.coderReadCorrupt)
         }
         return (parts[0], parts[1], parts[2])
     }
 
-    private func localWebDAVCollection() throws -> String {
-        let server = try localWebDAV()
+    private func localWebDAVCollection(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> String {
+        let server = try localWebDAV(variable)
         let collection = server.base + "/" + UUID().uuidString.lowercased() + "/"
         var request = URLRequest(url: try XCTUnwrap(URL(string: collection)), timeoutInterval: 10)
         request.httpMethod = "MKCOL"
@@ -1988,8 +1988,8 @@ final class FoundationUITests: XCTestCase {
         return app
     }
 
-    private func connectLocalWebDAV(_ library: String, collection: String) throws {
-        let server = try localWebDAV(), app = encryptionApp(library)
+    private func connectLocalWebDAV(_ library: String, collection: String, variable: String = "MINDWTR_LOCAL_WEBDAV") throws {
+        let server = try localWebDAV(variable), app = encryptionApp(library)
         app.launch(); defer { app.terminate() }
         task322OpenSync(app); task322WebDav(app)
         task322Type(app, "sync-url", collection)
@@ -2432,10 +2432,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeEncryptionProviderWithoutSafeVersionsRefusesEnableAndColdRemainsOff() throws {
-        let library = try task371Library("INCOMPATIBLE", prefix: "MINDWTR_PROVIDER_UI_")
+        let unsafeVersions = "MINDWTR_LOCAL_WEBDAV_NO_ETAG"
+        let collection = try localWebDAVCollection(unsafeVersions), library = UUID().uuidString.lowercased()
+        try connectLocalWebDAV(library, collection: collection, variable: unsafeVersions)
         continueAfterFailure = false
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let app = encryptionApp(library)
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable")
         for name in encryptionFields("enable") {
