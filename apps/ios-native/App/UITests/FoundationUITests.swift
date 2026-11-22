@@ -36813,7 +36813,8 @@ extension FoundationUITests {
         continueAfterFailure = false
         let app = try captureCopilotFixtureApp(lines: true, voice: true); defer { app.terminate() }
         voiceSettingsOpen(app)
-        XCTAssertEqual(app.staticTexts["voice-settings-provider"].label, "Gemini")
+        let provider = app.buttons["voice-settings-provider"]; boardEnabled(provider)
+        XCTAssertEqual(provider.value as? String, "Gemini")
         let enabled = app.switches["voice-settings-enabled"]
         if enabled.value as? String != "1" { enabled.tap() }
         voiceCredentialStatus(app, "No API key saved")
