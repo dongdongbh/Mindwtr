@@ -4827,7 +4827,7 @@ final class FoundationUITests: XCTestCase {
     private func replaceSavedSearchName(_ field: XCUIElement, with name: String) {
         if (field.value(forKey: "hasKeyboardFocus") as? Bool) != true {
             let miss = XCTAttachment(screenshot: uiApp().screenshot()); miss.name = "auto-focus missing"; miss.lifetime = .keepAlways; add(miss)
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
             XCTAssertTrue(uiApp().keyboards.firstMatch.waitForExistence(timeout: 10))
         }
         let count = (field.value as? String ?? "").count
