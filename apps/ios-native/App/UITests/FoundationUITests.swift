@@ -4865,6 +4865,13 @@ final class FoundationUITests: XCTestCase {
         field.typeText("\n")
     }
 
+    private func savedSearchDialogTap(_ app: XCUIApplication, _ id: String) {
+        let button = app.buttons[id]; boardEnabled(button)
+        let scroll = app.scrollViews.containing(.button, identifier: id).firstMatch
+        if !button.isHittable, scroll.exists { revealPagedElement(app, button, in: scroll) }
+        boardTap(app, id)
+    }
+
     private func savedSearchWriteFlow() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library",
@@ -4879,7 +4886,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["saved-search-title"].label, "Task128 Saved")
         boardTap(app, "saved-search-sort")
         XCTAssertTrue(app.buttons["saved-search-sort-title"].isSelected)
-        boardTap(app, "saved-search-write-cancel")
+        savedSearchDialogTap(app, "saved-search-write-cancel")
         for (query, title) in [("Task128 000", "Task128 Nested B"), ("Task128 001", "Task128 Nested C")] {
             boardTap(app, "search-open")
             let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText(query)
@@ -4890,7 +4897,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(app.staticTexts["saved-search-title"].label, title)
         }
         for title in ["Task128 Nested B", "Task128 Saved"] {
-            boardTap(app, "saved-search-delete"); boardTap(app, "saved-search-write-confirm")
+            boardTap(app, "saved-search-delete"); savedSearchDialogTap(app, "saved-search-write-confirm")
             boardEnabled(app.buttons["search-close"]); boardTap(app, "search-close")
             boardEnabled(app.buttons["saved-search-back"])
             XCTAssertEqual(app.staticTexts["saved-search-title"].label, title)
@@ -4915,11 +4922,11 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["saved-search-sort"])
         boardTap(app, "saved-search-sort")
         XCTAssertTrue(app.buttons["saved-search-sort-global"].isSelected)
-        boardTap(app, "saved-search-write-cancel")
-        boardTap(app, "saved-search-delete"); boardTap(app, "saved-search-write-cancel")
+        savedSearchDialogTap(app, "saved-search-write-cancel")
+        boardTap(app, "saved-search-delete"); savedSearchDialogTap(app, "saved-search-write-cancel")
         boardEnabled(app.buttons["saved-search-delete"]); boardTap(app, "saved-search-delete")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved search deletion"; shot.lifetime = .keepAlways; add(shot)
-        boardTap(app, "saved-search-write-confirm"); boardEnabled(app.buttons["tab-menu"])
+        savedSearchDialogTap(app, "saved-search-write-confirm"); boardEnabled(app.buttons["tab-menu"])
         app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
         XCTAssertFalse(saved.exists); app.terminate()
     }
