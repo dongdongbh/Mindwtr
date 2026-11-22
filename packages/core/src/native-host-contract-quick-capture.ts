@@ -236,7 +236,8 @@ const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
     return { ...Object.fromEntries(keys.map((key) => [key, key === 'contexts' ? [...value.contexts as string[]] : value[key]])),
         ...(value.destination !== undefined ? { destination: readCaptureDestination(value.destination)! } : {}),
         ...(value.audioDestination !== undefined ? { audioDestination: readCaptureDestinationSnapshot(value.audioDestination)! } : {}),
-        ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}) } as QuickCaptureOptions;
+        ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}),
+        ...(value.status === 'next' ? { status: 'next' } : {}) } as QuickCaptureOptions;
 };
 
 const readCaptureRequest = (value: unknown): NativeQuickCaptureInput | null => {
