@@ -13540,13 +13540,21 @@ final class FoundationUITests: XCTestCase {
     func testNativeCalendarSubscriptionAddLargest() throws { try task472CalendarSubscriptionAdd("LARGEST", largest: true) }
     func testNativeCalendarSubscriptionAddRecovery() throws { try task472CalendarSubscriptionAdd("RECOVERY", recovery: true) }
 
+    private func task473LocalCalendar() -> Data {
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        let start = Date(), end = start.addingTimeInterval(3600)
+        return Data(("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Mindwtr//Task473 UI test//EN\r\nBEGIN:VEVENT\r\n"
+            + "UID:task473-local-event\r\nDTSTAMP:\(formatter.string(from: start))\r\nDTSTART:\(formatter.string(from: start))\r\n"
+            + "DTEND:\(formatter.string(from: end))\r\nSUMMARY:Task473 local event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").utf8)
+    }
+
     private func task473CalendarLocalFileAdd(_ suffix: String, named: Bool = false,
                                             largest: Bool = false, recovery: Bool = false, cancel: Bool = false) throws {
         continueAfterFailure = false
         let app = uiApp()
-        let library = try cancel
-            ? task465Library(app, [task465Subscription("task473-disabled", "https://example.invalid/task473.ics", enabled: false)])
-            : task371Library(suffix, prefix: "MINDWTR_CALENDAR_LOCAL_FILE_UI_")
+        let library = task465Library(app, [task465Subscription("task473-disabled", "https://example.invalid/task473.ics", enabled: false)])
+        seedFiles(app, ["root:Synthetic local calendar.ICS": task473LocalCalendar()])
         app.launchArguments = ["--native-ui-test-library", library, "--native-calendar-local-file-picker-fixture",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if cancel { app.launchArguments += ["--native-calendar-local-file-picker-cancel-once"] }
