@@ -38250,16 +38250,19 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func projectOrganizeApp(_ role: String) throws -> XCUIApplication {
-        continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_PROJECT_ORGANIZE_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_PROJECT_ORGANIZE_UI_" + role + "_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev Project Organize role library is required")
+    private func projectBulkSeed() -> String {
+        let project = "project-bulk-ui-project"
+        let tasks = ["next", "someday", "inbox"].enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
+            self.seedTask(String(format: "project-bulk-ui-%02d", entry.offset + 1), "Project bulk UI task \(entry.offset + 1)",
+                          status: entry.element, ["projectId": project, "order": entry.offset, "orderNum": entry.offset])
         }
+        return seedDocument(tasks: tasks, projects: [seedProject(project, "Project bulk UI"),
+                                                     seedProject("project-organize-destination", "Project Organize Destination", ["order": 1])])
+    }
+    private func projectBulkApp() -> XCUIApplication {
+        continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library); app.launch(); return app
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, projectBulkSeed())); app.launch(); return app
     }
     private func projectOrganizeOpenSource(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-menu"], timeout: 40); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -38293,7 +38296,7 @@ extension FoundationUITests {
         let found = app.buttons["search-task-" + id]; task740InboxStatusReady(found); found.tap(); boardTap(app, "task-mode-edit")
     }
     func testProjectBulkOrganizeExistingDestinationApplyAndColdRead() throws {
-        let app = try projectOrganizeApp("APPLY"); defer { app.terminate() }
+        let app = projectBulkApp(); defer { app.terminate() }
         let prefix = "project-organize"
         projectOrganizeOpenSource(app); projectOrganizeSelectTwo(app); projectOrganizeOpenForm(app)
         boardEnabled(app.buttons[prefix + "-apply"]); boardTap(app, prefix + "-apply")
@@ -38335,7 +38338,7 @@ extension FoundationUITests {
         }
     }
     func testProjectBulkOrganizeCreateInIncompleteWaitingDraftCancelAndColdRead() throws {
-        let app = try projectOrganizeApp("CREATE"); defer { app.terminate() }
+        let app = projectBulkApp(); defer { app.terminate() }
         let prefix = "project-organize", name = "Project Organize Created"
         projectOrganizeOpenSource(app); projectOrganizeSelectTwo(app); projectOrganizeOpenForm(app)
         task743Control(app, prefix + "-status-waiting", prefix: prefix).tap()
