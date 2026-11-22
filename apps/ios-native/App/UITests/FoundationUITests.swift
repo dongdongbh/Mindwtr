@@ -38365,17 +38365,6 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func projectDeleteApp(_ role: String) throws -> XCUIApplication {
-        continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_PROJECT_DELETE_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_PROJECT_DELETE_UI_" + role + "_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev Project Delete role library is required")
-        }
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library); app.launch(); return app
-    }
     private func projectDeleteOpenConfirmation(_ app: XCUIApplication) {
         let remove = task192Reveal(app, "project-bulk-delete", buttons: true, scrollID: "project-bulk-actions-scroll", horizontal: true, scans: 24)
         task740InboxStatusReady(remove); remove.tap()
@@ -38433,7 +38422,7 @@ extension FoundationUITests {
         projectDeleteAssertSentinels(app)
     }
     func testProjectBulkDeleteCancelConfirmAndDurableColdAbsence() throws {
-        let app = try projectDeleteApp("DELETE"); defer { app.terminate() }
+        let app = projectBulkApp(); defer { app.terminate() }
         projectDeleteCancelAndConfirm(app)
         XCTAssertTrue(app.staticTexts["project-bulk-count"].waitForNonExistence(timeout: 30))
         for id in ["project-bulk-ui-01", "project-bulk-ui-02"] {
