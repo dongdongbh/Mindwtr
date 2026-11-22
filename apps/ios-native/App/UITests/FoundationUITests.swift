@@ -22152,8 +22152,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons[title].tap()
         tap("task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-destination")
         let query = app.textFields["task-destination-query"]
         XCTAssertTrue(query.waitForExistence(timeout: 5))
@@ -22925,8 +22924,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons[title].tap()
         tap("task-mode-edit")
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-mode-view")
         tap("task-mode-edit")
 
@@ -22998,8 +22996,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons["task-mode-edit"].tap()
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         XCTAssertTrue(titleInput.waitForExistence(timeout: 5))
-        titleInput.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        titleInput.typeText(" changed")
+        replaceProjectNotesText(titleInput, with: title + " changed")
         let editedTitle = title + " changed"
         XCTAssertEqual(titleInput.value as? String, editedTitle)
         let note = app.textViews["task-editor-note"]
