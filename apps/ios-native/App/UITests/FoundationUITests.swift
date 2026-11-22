@@ -9994,8 +9994,8 @@ final class FoundationUITests: XCTestCase {
         contextTask.tap()
         tap("task-mode-edit")
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.8)).tap()
-        title.typeText(" changed")
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        replaceProjectNotesText(title, with: (title.value as? String ?? "") + " changed")
         tap("task-editor-save")
         enabled(app.buttons["review-guide-close"])
         selection(toggle, true)
