@@ -3183,19 +3183,20 @@ final class FoundationUITests: XCTestCase {
         task350NoFilePresentation(app)
     }
 
-    func testNativeWebDAVProject404CompletesAndCreatesColdRetryIntent() throws {
-        let normal = try task371Library("NORMAL", prefix: "MINDWTR_PROJECT_404_PHONE_")
-        let cold = try task371Library("COLD", prefix: "MINDWTR_PROJECT_404_PHONE_")
-        guard normal != cold else {
-            XCTFail("Task416 requires two distinct fresh isolated libraries")
-            throw CocoaError(.coderReadCorrupt)
-        }
+    private func task416App() -> XCUIApplication {
         continueAfterFailure = false
-        let app = uiApp(); app.launchEnvironment = [:]
-        defer { app.terminate() }
+        let app = uiApp(); app.launchEnvironment = ["MINDWTR_UI_TEST_SEED": task406Seed(task406Blob())]
+        return app
+    }
 
+    private func task416Library() throws -> String {
+        let library = UUID().uuidString.lowercased()
+        try connectLocalWebDAV(library, collection: try localWebDAVCollection())
+        return library
+    }
 
-        app.launchArguments = task350Arguments(normal, hook: "--native-project-download-stop-after-filled-once")
+    private func task416Normal(_ app: XCUIApplication) throws {
+        app.launchArguments = task350Arguments(try task416Library(), hook: "--native-project-download-stop-after-filled-once")
         app.launch(); task416OpenProject404(app, expectFile: true)
         task350TapProject(app, "project-attachment-download-40600000-1111-4111-8111-111111111111")
         let alert = app.alerts.firstMatch
@@ -3208,7 +3209,10 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
         app.terminate()
+    }
 
+    private func task416ColdIntent(_ app: XCUIApplication) throws -> String {
+        let cold = try task416Library()
         app.launchArguments = task350Arguments(cold, hook: "--native-project-download-stop-after-metadata-intent-once")
         app.launch(); task416OpenProject404(app, expectFile: true)
         task350TapProject(app, "project-attachment-download-40600000-1111-4111-8111-111111111111")
@@ -3221,16 +3225,13 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["project-back"].exists); XCTAssertFalse(app.buttons["project-back"].isEnabled)
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch.exists)
         XCTAssertFalse(app.alerts.firstMatch.exists); task350NoFilePresentation(app)
-
-
+        app.terminate()
+        return cold
     }
 
-    func testNativeWebDAVProject404ColdRetryAcknowledgesTerminalResult() throws {
-        let library = try task371Library("COLD", prefix: "MINDWTR_PROJECT_404_PHONE_")
-        continueAfterFailure = false
-        let app = uiApp(); app.launchEnvironment = [:]
+    private func task416ColdRetry(_ app: XCUIApplication, _ library: String) {
         app.launchArguments = task350Arguments(library)
-        app.launch(); defer { app.terminate() }
+        app.launch()
         let panel = app.descendants(matching: .any).matching(identifier: "project-file-download-recovery").firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 60))
         boardEnabled(app.buttons["project-file-download-retry"], timeout: 30)
@@ -3241,19 +3242,26 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 60))
         task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
         app.terminate()
-
-
         app.launchArguments = task350Arguments(library, hook: "--native-project-download-stop-after-filled-once")
         app.launch(); task416OpenProject404(app, expectFile: false); task416TerminalProject404(app)
+        app.terminate()
+    }
 
+    func testNativeWebDAVProject404CompletesAndCreatesColdRetryIntent() throws {
+        let app = task416App(); defer { app.terminate() }
+        try task416Normal(app)
+        _ = try task416ColdIntent(app)
+    }
 
+    func testNativeWebDAVProject404ColdRetryAcknowledgesTerminalResult() throws {
+        let app = task416App(); defer { app.terminate() }
+        task416ColdRetry(app, try task416ColdIntent(app))
     }
 
     func testNativeWebDAVProject404CompletesAndColdRetriesInOneInvocation() throws {
-
-
-        try testNativeWebDAVProject404CompletesAndCreatesColdRetryIntent()
-        try testNativeWebDAVProject404ColdRetryAcknowledgesTerminalResult()
+        let app = task416App(); defer { app.terminate() }
+        try task416Normal(app)
+        task416ColdRetry(app, try task416ColdIntent(app))
     }
 
     func testNativeSyncInvalidDraftDiscardsToOffAndColdReopenHasNoPlaintext() {
