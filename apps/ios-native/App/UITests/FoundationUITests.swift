@@ -13708,12 +13708,32 @@ final class FoundationUITests: XCTestCase {
 
 
     func testNativeCalendarSettingsStartupRecoveryPassiveOpen() throws {
-        let library = try task371Library("RECOVERY", prefix: "MINDWTR_CALENDAR_SETTINGS_UI_")
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        failCommit(app, "deviceCalendarSettingCommit", count: 1)
         app.launch(); defer { app.terminate() }
         let enabled = app.switches["calendar-device-enabled"]
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
+        let settings = app.buttons["menu-settings"]
+        if !settings.isHittable, app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch.exists {
+            task442Reveal(app, settings, in: app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch)
+        }
+        boardTap(app, "menu-settings")
+        let advanced = app.buttons["settings-advanced"]
+        task442Reveal(app, advanced, in: app.scrollViews["settings-scroll"])
+        boardEnabled(advanced, timeout: 30); advanced.tap()
+        let calendarRow = app.buttons["settings-calendar"]
+        task442Reveal(app, calendarRow, in: app.scrollViews["advanced-scroll"])
+        boardEnabled(calendarRow, timeout: 30); calendarRow.tap()
+        boardEnabled(enabled, timeout: 30)
+        task442Reveal(app, enabled, in: app.scrollViews["calendar-settings-scroll"])
+        XCTAssertEqual(enabled.value as? String, "0")
+        enabled.tap()
+        let retry = app.buttons["calendar-settings-retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 30), "The failed device calendar save must offer Retry")
+        task442Reveal(app, retry, in: app.scrollViews["calendar-settings-scroll"])
+        app.terminate(); clearFailCommit(app); app.launch()
         boardEnabled(enabled, timeout: 30)
         task442Reveal(app, enabled, in: app.scrollViews["calendar-settings-scroll"])
         XCTAssertEqual(app.staticTexts["calendar-settings-title"].label, "External Calendar")
