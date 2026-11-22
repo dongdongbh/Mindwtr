@@ -30125,13 +30125,15 @@ extension FoundationUITests {
     private func task189Minutes(_ app: XCUIApplication, _ text: String, expected: String? = nil) {
         let input = app.textFields["reference-backdate-time-spent"], scroll = app.scrollViews["reference-backdate-scroll"]
         boardEnabled(input)
-        revealPagedElement(app, input, in: scroll, outerEdge: true)
+        revealPagedElement(app, input, in: scroll, outerEdge: true, requireHittable: false)
 
 
         XCTAssertGreaterThanOrEqual(input.frame.minY, scroll.frame.minY - 1)
         XCTAssertLessThanOrEqual(input.frame.maxY, scroll.frame.maxY + 1)
         input.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 10), .completed, "The tapped minutes field takes keyboard focus")
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             input.frame.minY >= scroll.frame.minY - 1 && input.frame.maxY <= scroll.frame.maxY + 1
         }, object: nil)], timeout: 10) == .completed, "Focused minutes must remain inside the keyboard-adjusted viewport")
