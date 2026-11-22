@@ -6411,7 +6411,17 @@ final class FoundationUITests: XCTestCase {
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         title.typeText("X")
         XCTAssertEqual(title.value as? String, "Owned checkpointX")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["task-recovery-protected"])
+        waitForExpectations(timeout: 30)
         let retry = app.buttons["task-attachment-retry"]
+        let editor = scroll.frame.intersection(app.frame)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<12 where !retry.exists {
+            origin.withOffset(CGVector(dx: editor.minX + 4, dy: editor.minY + editor.height * 0.25))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(
+                    CGVector(dx: editor.minX + 4, dy: editor.minY + editor.height * 0.8)))
+        }
+        XCTAssertTrue(retry.waitForExistence(timeout: 10), app.debugDescription)
         revealPagedElement(app, retry, in: scroll, outerEdge: true)
         boardEnabled(retry, timeout: 30); retry.tap()
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
