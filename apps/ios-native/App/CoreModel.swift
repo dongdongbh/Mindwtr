@@ -49020,6 +49020,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
         }
         busy = false
+        if taskPresented, taskViewReadOwedSession == taskRecoverySession, !retryNeeded { readOwedTaskView() }
         if reviewProjectTaskEditor != nil { Task { await resumeReviewProjectTaskEditor() } }
         if processInboxEditorReturn?.pending == true, !taskPresented, !retryNeeded, processInboxReadError == nil {
             Task { await resumeProcessInboxTaskEditor() }
@@ -49083,11 +49084,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             for field in taskTokenFields where taskTokenNeedsRead.contains(field) { requestTaskTokenRead(field, delay: 0) }
         }
         if taskPresented && taskDestinationNeedsRead && !retryNeeded && !taskAttachmentEditorInterrupted { requestTaskDestinationRead(delay: 0) }
-        if taskPresented, taskViewReadOwedSession == taskRecoverySession, !retryNeeded { readOwedTaskView() }
     }
     private func readOwedTaskView() {
         let session = taskRecoverySession
         Task {
+            guard taskViewReadOwedSession == session else { return }
             await readTaskView()
             guard taskPresented, taskRecoverySession == session, taskViewReadOwedSession == nil, taskError == nil,
                   !taskView.objects("rows").isEmpty, let currentHost = host else { return }
