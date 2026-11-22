@@ -3963,7 +3963,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, inbox ? "tab-inbox" : "tab-focus")
         let row = app.buttons[inbox ? "task-title-task147-inbox" : "task-title-task147-focus"]
         boardEnabled(row, timeout: 30)
-        if !row.isHittable { revealPagedElement(app, row, in: app.scrollViews.containing(.button, identifier: row.identifier).firstMatch) }
+        if !row.isHittable { revealPagedElement(app, row, in: app.descendants(matching: .any)[inbox ? "inbox-scroll" : "focus-scroll"].firstMatch) }
         row.tap()
         let mode = app.buttons["task-mode-" + tab]
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: mode)
