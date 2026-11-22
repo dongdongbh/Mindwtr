@@ -8106,7 +8106,8 @@ final class FoundationUITests: XCTestCase {
         let frames = try measuredIDs.map { try task735VisibleFrame(app, app.buttons["board-task-" + $0]) }
         XCTAssertTrue(frames.allSatisfy { $0.height >= 44 })
         let sorted = frames.sorted { $0.minY < $1.minY }
-        XCTAssertTrue(zip(sorted, sorted.dropFirst()).allSatisfy { $0.0.maxY < $0.1.minY })
+        XCTAssertTrue(zip(sorted, sorted.dropFirst()).allSatisfy { $0.0.maxY < $0.1.minY },
+                      "Measured Board rows overlap: \(zip(measuredIDs, frames).map { "\($0.0)=\($0.1)" })")
         let sourceIndex = try XCTUnwrap(measuredIDs.firstIndex(of: source))
         let targetIndex = try XCTUnwrap(measuredIDs.firstIndex(of: target))
         XCTAssertNotEqual(sourceIndex, targetIndex)
