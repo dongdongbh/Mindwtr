@@ -314,6 +314,23 @@ final class CoreHostTests: XCTestCase {
         }
     }
 
+    func testProjectCaptureOpenedAsNextSavesNextActionThroughPreparedJournal() async throws {
+        _ = try await seedDestinationTask()
+        let core = host()
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json([
+            "initialProps": ["projectId": "destination-project-a", "status": "next"]])])))
+        let options = try XCTUnwrap(opened["options"] as? [String: Any])
+        XCTAssertEqual(options["status"] as? String, "next")
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("captureSubmit", argumentsJSON: json([json([
+            "text": "Project next action", "options": options, "captureId": id, "openAfterSave": false])]))
+        await core.close()
+        let saved = try storedTask(id)
+        XCTAssertEqual(saved["projectId"] as? String, "destination-project-a")
+        XCTAssertEqual(saved["status"] as? String, "next")
+    }
+
     func testDurableEditorSavesReminderPolicyAndAdvanceLeadsOnOneTask() async throws {
         let id = try await seedDestinationTask()
         let otherWriter = host()
