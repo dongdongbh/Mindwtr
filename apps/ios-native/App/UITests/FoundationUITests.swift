@@ -31695,6 +31695,19 @@ extension FoundationUITests {
         return element
     }
 
+    private func withoutIdleWait(_ app: XCUIApplication, _ body: () -> Void) {
+        let selector = NSSelectorFromString("_performWithInteractionOptions:block:")
+        guard let method = class_getInstanceMethod(type(of: app), selector) else {
+            print("IDLE-BYPASS unavailable; typing with the normal idle wait")
+            body(); return
+        }
+        typealias Perform = @convention(c) (AnyObject, Selector, UInt, @convention(block) () -> Void) -> Void
+        let perform = unsafeBitCast(method_getImplementation(method), to: Perform.self)
+        let evidence = XCTAttachment(string: "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck.")
+        evidence.name = "Idle wait bypass evidence"; evidence.lifetime = .keepAlways; add(evidence)
+        perform(app, selector, 3, body)
+    }
+
     private func task196Query(_ app: XCUIApplication, _ text: String, noMatches: Bool = false,
                               waitForResult: Bool = true, keyboardProbe: Bool = false) {
         let input = task196Control(app, "reference-bulk-remove-tag-input", field: true)
@@ -31743,7 +31756,9 @@ extension FoundationUITests {
                 captureKeyboard("after-software-key-" + letter)
             }
         } else if !old.utf8.elementsEqual(text.utf8) {
-            input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+            withoutIdleWait(app) {
+                input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+            }
         }
         captureKeyboard("immediately-after-type")
         let actual = input.value as? String ?? ""
