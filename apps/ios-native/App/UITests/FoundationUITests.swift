@@ -8330,13 +8330,12 @@ final class FoundationUITests: XCTestCase {
             let current = head.frame
             if current.minY >= viewport.minY + 59 { break }
             let currentIndex = try XCTUnwrap(reordered.firstIndex(of: String(head.identifier.dropFirst("board-task-".count))))
-            XCTAssertGreaterThan(currentIndex, 0)
-            let pitch = current.minY - app.buttons["board-task-" + reordered[currentIndex - 1]].frame.minY
-            var lift = viewport.minY + 67 - current.minY
-            if lift < 16 { lift += pitch }
-            let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.3)
+            let pitch = app.buttons["board-task-" + reordered[currentIndex + 1]].frame.minY - current.minY
+            var shift = current.minY - viewport.minY + 6
+            if shift < 20 { shift += pitch }
+            let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.6)
             try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app,
-                CGPoint(x: start.x, y: start.y + lift)), withVelocity: .slow, thenHoldForDuration: 0.2)
+                CGPoint(x: start.x, y: start.y - shift)), withVelocity: .slow, thenHoldForDuration: 0)
             head = try firstFullyVisible()
         }
         let headID = String(head.identifier.dropFirst("board-task-".count))
