@@ -6450,6 +6450,11 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, element, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
     }
 
+    private func task119LinkTitle(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                                         "task-attachment-open-", title)).firstMatch
+    }
+
     private func addTask119Links(_ app: XCUIApplication, _ text: String) {
         revealTask119(app, app.buttons["task-attachment-add-link"])
         boardTap(app, "task-attachment-add-link")
@@ -6487,8 +6492,8 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["Task119 Saved"], timeout: 30)
         app.buttons["Task119 Saved"].tap(); boardTap(app, "task-mode-edit")
         revealTask119(app, app.buttons["task-attachment-add-link"])
-        XCTAssertTrue(app.staticTexts["Guide"].exists)
-        XCTAssertTrue(app.staticTexts["Second"].exists)
+        XCTAssertTrue(task119LinkTitle(app, "Guide").exists)
+        XCTAssertTrue(task119LinkTitle(app, "Second").exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Task URL links saved after restart"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "task-view-close")
