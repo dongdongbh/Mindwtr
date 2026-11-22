@@ -1986,7 +1986,7 @@ export function createNativeHostContract(options: {
         ...calendarSettingsMethods,
 
 
-        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: (now) => `${revision()}:${displayRevision(now)}`, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
+        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
 
 
         ...createMindSweepMethods({ readiness, save, t: () => translate, revision: (now) => `${revision()}:${displayRevision(now)}` }),
