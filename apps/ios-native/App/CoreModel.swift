@@ -7226,7 +7226,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     func armWorkspaceRetirementDraftFixture() {
         guard workspaceRetirementFixtureEnabled, workspaceAdmissionsOpen, ready, !busy,
-              let taskID = items.first?.text("id"), !taskID.isEmpty else { return }
+              let taskID = items.first?.object("row").text("id"), !taskID.isEmpty else { return }
         workspaceRetirementDraftFixture = EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(),
             taskID: taskID, generation: 1, payloadJSON: "{}")
         workspaceRetirementDraftArmed = true
