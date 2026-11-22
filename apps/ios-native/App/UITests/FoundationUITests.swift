@@ -25981,10 +25981,15 @@ final class FoundationUITests: XCTestCase {
     func testTrashTaskRestoreNormal() throws { task149RestoreFlow() }
     func testTrashTaskRestoreLargest() throws { task149RestoreFlow(largest: true) }
 
+    private func task149FailedRestore(_ app: XCUIApplication, failures: Int) {
+        app.launchArguments = ["--native-ui-test-library", task149Library(app)]
+        failCommit(app, "trashTaskRestoreCommit", count: failures)
+        app.launch(); task149OpenTrash(app); task149RevealRestore(app).tap()
+    }
+
     func testTrashTaskRestoreFailedSave() throws {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
-        app.launch(); task149OpenTrash(app); task149RevealRestore(app).tap()
+        let app = uiApp(); task149FailedRestore(app, failures: 3)
         for _ in 0..<2 {
             let retry = app.buttons["trash-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["trash-back"].isEnabled)
@@ -25996,7 +26001,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashTaskRestoreColdRecovery() throws {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_TASK_RESTORE_UI_")]
+        let app = uiApp(); task149FailedRestore(app, failures: 1)
+        boardEnabled(app.buttons["trash-retry"], timeout: 30); app.terminate(); clearFailCommit(app)
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30)); task149Restored(app)
         app.terminate(); app.launch(); task149OpenTrash(app); task149Restored(app); app.terminate()
     }
@@ -26076,10 +26082,15 @@ final class FoundationUITests: XCTestCase {
     func testTrashProjectRestoreNormal() throws { task150RestoreFlow() }
     func testTrashProjectRestoreLargest() throws { task150RestoreFlow(largest: true) }
 
+    private func task150FailedRestore(_ app: XCUIApplication, failures: Int) {
+        app.launchArguments = ["--native-ui-test-library", task150Library(app)]
+        failCommit(app, "trashProjectRestoreCommit", count: failures)
+        app.launch(); task149OpenTrash(app); task150RevealRestore(app).tap()
+    }
+
     func testTrashProjectRestoreFailedSave() throws {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
-        app.launch(); task149OpenTrash(app); task150RevealRestore(app).tap()
+        let app = uiApp(); task150FailedRestore(app, failures: 3)
         for _ in 0..<2 {
             let retry = app.buttons["trash-retry"]; boardEnabled(retry, timeout: 30)
             XCTAssertFalse(app.buttons["trash-back"].isEnabled)
@@ -26091,7 +26102,8 @@ final class FoundationUITests: XCTestCase {
 
     func testTrashProjectRestoreColdRecovery() throws {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", try task371Library("RETRY", prefix: "MINDWTR_TRASH_PROJECT_RESTORE_UI_")]
+        let app = uiApp(); task150FailedRestore(app, failures: 1)
+        boardEnabled(app.buttons["trash-retry"], timeout: 30); app.terminate(); clearFailCommit(app)
         app.launch(); XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30)); task150Restored(app)
         app.terminate(); app.launch(); task149OpenTrash(app); task150Restored(app); app.terminate()
     }
