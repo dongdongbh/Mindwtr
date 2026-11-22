@@ -38242,19 +38242,27 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func projectBulkSeed() -> String {
-        let project = "project-bulk-ui-project"
+    private func projectBulkSeed(settings: [String: Any] = [:], firstTask: [String: Any] = [:]) -> String {
+        let project = "project-bulk-ui-project", archived = "project-bulk-ui-archived"
         let tasks = ["next", "someday", "inbox"].enumerated().map { (entry: (offset: Int, element: String)) -> [String: Any] in
-            self.seedTask(String(format: "project-bulk-ui-%02d", entry.offset + 1), "Project bulk UI task \(entry.offset + 1)",
-                          status: entry.element, ["projectId": project, "order": entry.offset, "orderNum": entry.offset])
+            var fields: [String: Any] = ["projectId": project, "order": entry.offset, "orderNum": entry.offset]
+            if entry.offset == 0 { fields.merge(firstTask) { $1 } }
+            return self.seedTask(String(format: "project-bulk-ui-%02d", entry.offset + 1), "Project bulk UI task \(entry.offset + 1)",
+                                 status: entry.element, fields)
         }
-        return seedDocument(tasks: tasks, projects: [seedProject(project, "Project bulk UI"),
-                                                     seedProject("project-organize-destination", "Project Organize Destination", ["order": 1])])
+        let readOnly = seedTask("project-bulk-ui-readonly", "Project bulk UI read-only reference", status: "reference",
+                                ["projectId": archived, "tags": ["#ProjectBulkUI"]])
+        return seedDocument(tasks: tasks + [readOnly],
+                            projects: [seedProject(project, "Project bulk UI", ["tagIds": ["#ProjectBulkUI"]]),
+                                       seedProject("project-organize-destination", "Project Organize Destination", ["order": 1]),
+                                       seedProject(archived, "Project bulk UI archived", status: "archived",
+                                                   ["order": 2, "archivedAt": seedRecent(3_600)])],
+                            settings: settings)
     }
-    private func projectBulkApp() -> XCUIApplication {
+    private func projectBulkApp(_ seed: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(seedLibrary(app, projectBulkSeed())); app.launch(); return app
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seed ?? projectBulkSeed())); app.launch(); return app
     }
     private func projectOrganizeOpenSource(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-menu"], timeout: 40); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
