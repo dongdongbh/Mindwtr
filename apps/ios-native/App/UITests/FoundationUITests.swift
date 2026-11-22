@@ -19108,7 +19108,7 @@ final class FoundationUITests: XCTestCase {
         let kept = app.buttons["board-filter-project-task78-project-102"]
         XCTAssertTrue(kept.waitForExistence(timeout: 10)); XCTAssertTrue(kept.isSelected)
         for selected in [false, true] {
-            kept.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            kept.tap()
             expectation(for: NSPredicate(format: "selected == %@", NSNumber(value: selected)), evaluatedWith: kept)
             waitForExpectations(timeout: 10)
         }
