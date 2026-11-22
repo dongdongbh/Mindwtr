@@ -8450,14 +8450,14 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(menu); XCTAssertEqual(menus.count, 1)
         XCTAssertTrue(app.frame.contains(menu.frame)); menu.tap()
         for status in ["inbox", "next", "waiting", "someday"] {
-            let choice = app.buttons["board-move-" + status]
-            boardEnabled(choice); XCTAssertFalse(choice.label.isEmpty)
+            let choices = task730MoveChoices(app, status), choice = choices.firstMatch
+            boardEnabled(choice); XCTAssertEqual(choices.count, 1)
             XCTAssertTrue(choice.isHittable); XCTAssertTrue(app.frame.contains(choice.frame))
         }
         for status in ["done", "reference", "archived"] {
-            XCTAssertFalse(app.buttons["board-move-" + status].exists)
+            XCTAssertFalse(task730MoveChoices(app, status).firstMatch.exists)
         }
-        boardTap(app, "board-move-next"); task730AssertStatus(app, "next")
+        task730MoveChoices(app, "next").firstMatch.tap(); task730AssertStatus(app, "next")
         XCTAssertFalse(app.buttons["task-completion-undo"].exists)
         XCTAssertFalse(app.staticTexts["task-completion-notice"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -8578,15 +8578,22 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(menu); XCTAssertEqual(menus.count, 1)
         XCTAssertEqual(menu.label, "Move to…"); menu.tap()
         for status in ["inbox", "next", "waiting", "someday"] where status != source {
-            let choice = app.buttons["board-move-" + status]
-            boardEnabled(choice); XCTAssertFalse(choice.label.isEmpty)
+            let choices = task730MoveChoices(app, status), choice = choices.firstMatch
+            boardEnabled(choice); XCTAssertEqual(choices.count, 1)
             XCTAssertTrue(choice.isHittable); XCTAssertTrue(app.frame.contains(choice.frame))
         }
-        XCTAssertFalse(app.buttons["board-move-" + source].exists)
-        XCTAssertFalse(app.buttons["board-move-done"].exists)
+        XCTAssertFalse(task730MoveChoices(app, source).firstMatch.exists)
+        XCTAssertFalse(task730MoveChoices(app, "done").firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Board Move to destinations"; shot.lifetime = .keepAlways; add(shot)
-        boardTap(app, "board-move-" + target)
+        task730MoveChoices(app, target).firstMatch.tap()
+    }
+
+    private func task730MoveChoices(_ app: XCUIApplication, _ status: String) -> XCUIElementQuery {
+        let labels = ["inbox": "Inbox", "next": "Next", "waiting": "Waiting", "someday": "Someday",
+                      "done": "Done", "reference": "Reference", "archived": "Archived"]
+        let header = NSPredicate(format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue, "Move to…")
+        return app.collectionViews.containing(header).firstMatch.buttons.matching(NSPredicate(format: "label == %@", labels[status]!))
     }
 
     private func task730MoveRoundTrip(_ role: String, largest: Bool = false) throws {
