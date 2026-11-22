@@ -3328,6 +3328,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var taskDestinationGeneration = 0
     private var taskDestinationReadTask: Task<Void, Never>?
     private var taskDestinationNeedsRead = false
+    private var taskViewReadOwedSession: String?
     private var taskDestinationDraftIdentity = ""
     private var focusState: CoreObject = [:]
     private var focusEdits: [CoreObject] = []
@@ -7815,8 +7816,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var boardTaskOpened = false
         var startingHost: CoreHost?
         defer {
+            if boardTaskOpened { taskViewReadOwedSession = taskRecoverySession }
             finishOperation()
-            if boardTaskOpened { Task { await readTaskView() } }
         }
         do {
             let selection = try NativeAppLaunch.selection.get()
@@ -25496,9 +25497,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer {
             if boardActionHost === actionHost,
                boardActionRequest?.utf8.elementsEqual(request.utf8) == true || boardActionRequest == nil {
+                if boardTaskOpened, host === actionHost { taskViewReadOwedSession = taskRecoverySession }
                 if host === actionHost { finishOperation() }
                 if boardActionRequest == nil { boardActionHost = nil }
-                if boardTaskOpened, host === actionHost { Task { await readTaskView() } }
             }
         }
         let result: CoreObject
@@ -42724,6 +42725,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         let loaded = taskView.objects("rows").first { $0.text("type") == "checklist" }?.objects("items").count ?? 0
         let target = max(pageSize, loaded) + (more ? pageSize : 0)
+        taskViewReadOwedSession = nil
         busy = true
         let scope = entityLinkOwner.map { EntityLinkBusyScope(owner: $0, viewedTaskID: id, previewSession: taskRecoverySession) }
         if let scope { entityLinkBusyOwner = scope }
@@ -45576,6 +45578,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if let captureRetry { captureBusyOwner = captureRetry.id }
         var boardTaskOpened = false
         defer {
+            if boardTaskOpened, host === retryHost, foregroundSyncGeneration == boardRetryForeground {
+                taskViewReadOwedSession = taskRecoverySession
+            }
             if (inboxRetryHost == nil || host === inboxRetryHost)
                 && (captureRetry == nil || (host === retryHost && captureBusyOwner == captureRetry?.id))
                 && (completionRetry == nil && boardUndoRetry == nil && boardActionRetry == nil || host === retryHost)
@@ -45590,12 +45595,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 #if DEBUG && targetEnvironment(simulator)
                 publishCaptureSaveEditFixtureState()
                 #endif
-            }
-            if boardTaskOpened, host === retryHost, foregroundSyncGeneration == boardRetryForeground {
-                Task {
-                    guard self.host === retryHost, self.foregroundSyncGeneration == boardRetryForeground else { return }
-                    await readTaskView()
-                }
             }
         }
         do {
@@ -49084,6 +49083,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             for field in taskTokenFields where taskTokenNeedsRead.contains(field) { requestTaskTokenRead(field, delay: 0) }
         }
         if taskPresented && taskDestinationNeedsRead && !retryNeeded && !taskAttachmentEditorInterrupted { requestTaskDestinationRead(delay: 0) }
+        if taskPresented, taskViewReadOwedSession == taskRecoverySession, !retryNeeded { readOwedTaskView() }
+    }
+    private func readOwedTaskView() {
+        let session = taskRecoverySession
+        Task {
+            await readTaskView()
+            guard taskPresented, taskRecoverySession == session, taskViewReadOwedSession == nil, taskError == nil,
+                  !taskView.objects("rows").isEmpty, let currentHost = host else { return }
+            _ = try? await currentHost.call("logLine", argumentsJSON: json([
+                "Native iOS owed task view read loaded",
+                try json(["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"]),
+            ]))
+        }
     }
     private func resumeNeededSurfaceReads() {
         if selectedSurface == .board && boardNeedsRead && !retryNeeded && !taskPresented { scheduleBoardRead() }

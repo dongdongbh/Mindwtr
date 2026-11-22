@@ -26825,6 +26825,8 @@ private final class Engine: @unchecked Sendable {
                 && faults?.secretService == "mindwtr.native-keychain.fixture." + identifier
                 && Self.equalJSON(context, ["outcome": "injected"])
         #endif
+        case "Native iOS owed task view read loaded":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"])
         case "Native iOS Process Inbox editor reloaded":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"])
         case "Native iOS system search kept on app lock re-read":
