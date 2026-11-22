@@ -36250,9 +36250,23 @@ extension FoundationUITests {
             }
             app.launchEnvironment["MINDWTR_CAPTURE_AI_FIXTURE_URL"] = address
         }
+        captureCopilotStageLibrary(library)
         app.launch()
         if inboxAI { inboxAIFixtureReady(app) } else if taskAI { taskAIFixtureReady(app) } else { voiceFixtureReady(app) }
         return app
+    }
+
+    private func captureCopilotStageLibrary(_ library: String) {
+        let staging = uiApp()
+        staging.launchEnvironment["MINDWTR_UI_TEST_SEED"] = seedDocument()
+        staging.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        staging.launch()
+        expectation(for: NSPredicate { _, _ in
+            staging.buttons["capture-open"].exists || staging.buttons["task-recovery-keep"].exists
+                || staging.buttons["task-recovery-discard"].exists
+        }, evaluatedWith: staging)
+        waitForExpectations(timeout: 40)
+        staging.terminate()
     }
 
     private func captureCopilotTap(_ app: XCUIApplication, _ identifier: String) {
