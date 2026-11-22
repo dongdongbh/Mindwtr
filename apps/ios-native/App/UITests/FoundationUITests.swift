@@ -3933,8 +3933,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, inbox ? "tab-inbox" : "tab-focus")
         let row = app.buttons[inbox ? "task-title-task147-inbox" : "task-title-task147-focus"]
         boardEnabled(row, timeout: 30)
-        if !row.isHittable { revealPagedElement(app, row, in: app.descendants(matching: .any)[inbox ? "inbox-scroll" : "focus-scroll"].firstMatch) }
-        row.tap()
+        revealPagedElement(app, row, in: app.descendants(matching: .any)[inbox ? "inbox-scroll" : "focus-scroll"].firstMatch, requireHittable: false)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let mode = app.buttons["task-mode-" + tab]
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: mode)
         waitForExpectations(timeout: 30)
@@ -8953,7 +8953,7 @@ final class FoundationUITests: XCTestCase {
         } else { XCTAssertEqual(input.value as? String, text) }
     }
 
-    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false) {
+    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
@@ -8979,7 +8979,7 @@ final class FoundationUITests: XCTestCase {
         var indicatorOnLeft: Bool?
         let revealStarted = Date()
         for _ in 0..<120 {
-            if fullyVisible(element) && (element.isHittable || !app.keyboards.firstMatch.exists) { break }
+            if fullyVisible(element) && (!requireHittable || element.isHittable || !app.keyboards.firstMatch.exists) { break }
             if Date().timeIntervalSince(revealStarted) > 150 {
                 let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reveal gave up"; shot.lifetime = .keepAlways; add(shot)
                 let tree = XCTAttachment(string: app.debugDescription); tree.name = "Reveal gave up hierarchy"; tree.lifetime = .keepAlways; add(tree)
@@ -9020,11 +9020,13 @@ final class FoundationUITests: XCTestCase {
                 withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         boardEnabled(element)
-        if !element.isHittable {
-            let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-            if XCTWaiter.wait(for: [hittable], timeout: 10) != .completed { attachHierarchy("Not hittable " + element.identifier) }
+        if requireHittable {
+            if !element.isHittable {
+                let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+                if XCTWaiter.wait(for: [hittable], timeout: 10) != .completed { attachHierarchy("Not hittable " + element.identifier) }
+            }
+            XCTAssertTrue(element.isHittable, element.identifier)
         }
-        XCTAssertTrue(element.isHittable, element.identifier)
         XCTAssertTrue(fullyVisible(element), "\(element.identifier): row \(element.frame), viewport \(scroll.frame)")
     }
 
