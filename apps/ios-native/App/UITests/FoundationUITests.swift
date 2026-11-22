@@ -38663,14 +38663,13 @@ extension FoundationUITests {
 extension FoundationUITests {
     func testOrdinaryRowDestinationCancelChangeProjectAndColdRead() throws {
         continueAfterFailure = false
-        let environment = ProcessInfo.processInfo.environment
-        guard environment["MINDWTR_ROW_DESTINATION_UI_OWNED_NATIVE_DEV"] == "1",
-              let library = environment["MINDWTR_ROW_DESTINATION_UI_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh owned native.dev ordinary destination fixture is required")
-        }
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
-        app.launchArguments = task191LaunchArguments(library)
+        let seed = seedDocument(
+            tasks: [seedTask("row-destination-ui-source", "Row destination UI source", status: "next",
+                             ["projectId": "row-destination-ui-project-a"])],
+            projects: [seedProject("row-destination-ui-project-a", "Destination UI project A"),
+                       seedProject("row-destination-ui-project-b", "Destination UI project B", ["order": 1])])
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seed))
         func openSource() {
             boardEnabled(app.buttons["tab-menu"], timeout: 40); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
             let project = app.buttons["project-open-row-destination-ui-project-a"]
