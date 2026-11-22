@@ -38405,7 +38405,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["project-bulk-select-all"].exists)
     }
     func testProjectBulkDeleteCancelConfirmUndoAndColdRead() throws {
-        let app = try projectDeleteApp("UNDO"); defer { app.terminate() }
+        let app = projectBulkApp(); defer { app.terminate() }
         projectDeleteCancelAndConfirm(app)
         let undo = app.buttons["task-projectBulkDelete-undo"]
         boardEnabled(undo, timeout: 30); XCTAssertEqual(app.buttons.matching(identifier: "task-projectBulkDelete-undo").count, 1); undo.tap()
