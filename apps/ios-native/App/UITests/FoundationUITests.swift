@@ -4182,13 +4182,18 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); task140Focus(app, includesStarts: false); app.terminate()
     }
 
-    func testTaskPromotionNormal() throws { try taskPromotionFlow(role: "NORMAL", editNotes: true) }
-    func testTaskPromotionLargestText() throws { try taskPromotionFlow(role: "LARGEST", editNotes: false, largest: true) }
-    func testTaskPromotionReusesProject() throws { try taskPromotionFlow(role: "REUSE", editNotes: true) }
+    func testTaskPromotionNormal() { taskPromotionFlow(role: "NORMAL", editNotes: true) }
+    func testTaskPromotionLargestText() { taskPromotionFlow(role: "LARGEST", editNotes: false, largest: true) }
+    func testTaskPromotionReusesProject() { taskPromotionFlow(role: "REUSE", editNotes: true) }
 
-    private func taskPromotionApp(_ role: String, largest: Bool = false) throws -> XCUIApplication {
-        let library = try task371Library(role, prefix: "MINDWTR_TASK_PROMOTION_UI_")
-        let app = uiApp(); app.launchArguments = task192Arguments(library, largest: largest)
+    private func taskPromotionApp(_ role: String, largest: Bool = false, failures: Int = 0) -> XCUIApplication {
+        let projects: [[String: Any]] = role == "REUSE" ? [seedProject("task139-existing-project", "Task139 saved task project")]
+            : role == "SECTION" ? [seedProject("task139-destination", "Task139 destination project")] : []
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("task139-task", "Task139 saved task", status: "next")],
+                                                    projects: projects, settings: ["language": "en"]))
+        app.launchArguments = task192Arguments(library, largest: largest)
+        if failures > 0 { failCommit(app, "taskPromoteCommit", count: failures) }
         return app
     }
 
@@ -4222,8 +4227,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-promote-confirm")
     }
 
-    func testTaskPromotionDialogCancelKeepsDraftAndChecklistOptOut() throws {
-        let app = try taskPromotionApp("CANCEL")
+    func testTaskPromotionDialogCancelKeepsDraftAndChecklistOptOut() {
+        let app = taskPromotionApp("CANCEL")
         app.launch()
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("id:task139-task\n")
@@ -4243,8 +4248,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testProjectConvertToSectionDialogPreviewWritesNothing() throws {
-        let app = try taskPromotionApp("CONVERT")
+    func testProjectConvertToSectionDialogPreviewWritesNothing() {
+        let app = taskPromotionApp("CONVERT")
         app.launch(); beginTaskPromotion(app, editNotes: false)
         boardEnabled(app.buttons["project-back"], timeout: 30)
         boardTap(app, "project-actions-menu")
@@ -4270,8 +4275,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
     }
 
-    func testProjectConvertToSectionConfirmAndUndo() throws {
-        let app = try taskPromotionApp("SECTION")
+    func testProjectConvertToSectionConfirmAndUndo() {
+        let app = taskPromotionApp("SECTION")
         app.launch(); beginTaskPromotion(app, editNotes: false)
         boardEnabled(app.buttons["project-back"], timeout: 30)
         boardTap(app, "project-actions-menu"); boardTap(app, "project-convert-to-section-button")
@@ -4295,8 +4300,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    private func taskPromotionFlow(role: String, editNotes: Bool, largest: Bool = false) throws {
-        let app = try taskPromotionApp(role, largest: largest)
+    private func taskPromotionFlow(role: String, editNotes: Bool, largest: Bool = false) {
+        let app = taskPromotionApp(role, largest: largest)
         app.launch(); beginTaskPromotion(app, editNotes: editNotes); assertPromotedProject(app)
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
@@ -4307,8 +4312,8 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close"); boardEnabled(app.textFields["search-input"]); app.terminate()
     }
 
-    func testTaskPromotionFailureRetainsDraft() throws {
-        let app = try taskPromotionApp("FAILURE")
+    func testTaskPromotionFailureRetainsDraft() {
+        let app = taskPromotionApp("FAILURE", failures: 3)
         app.launch(); beginTaskPromotion(app, editNotes: true)
         boardEnabled(app.buttons["task-view-retry"], timeout: 30)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task139 saved task project")
@@ -4319,8 +4324,10 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTaskPromotionColdRecovery() throws {
-        let app = try taskPromotionApp("FAILURE")
+    func testTaskPromotionColdRecovery() {
+        let app = taskPromotionApp("FAILURE", failures: 1)
+        app.launch(); beginTaskPromotion(app, editNotes: true)
+        boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate(); clearFailCommit(app)
         app.launch(); assertPromotedProject(app)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); app.terminate()
