@@ -34917,7 +34917,13 @@ extension FoundationUITests {
         continueAfterFailure = false
         let app = uiApp(); task701Application = app
         let language = role == "CUSTOM" ? "ar" : "en"
-        app.launchArguments = ["--native-ui-test-library", try task371Library(role, prefix: "MINDWTR_AI_GEMINI_UI_"),
+        let gemini: [String: Any] = ["provider": "gemini"]
+        let saved: [String: [String: Any]] = ["CHOICES": gemini, "EXPLICIT_DEFAULT": gemini, "OPTIONS_FAILURE": gemini,
+            "NOOP": ["provider": "gemini", "thinkingBudget": 0], "CUSTOM": ["provider": "gemini", "thinkingBudget": 123],
+            "OPENAI": ["provider": "openai"], "ANTHROPIC": ["provider": "anthropic"]]
+        let library = role == "ABSENT_PROVIDER" ? UUID().uuidString.lowercased()
+            : seedLibrary(app, seedDocument(settings: ["ai": saved[role] ?? ["provider": "gemini", "thinkingBudget": 128]]))
+        app.launchArguments = ["--native-ui-test-library", library,
             "--native-ai-gemini-fixture", "-AppleLanguages", "(" + language + ")", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); task594OpenAI(app)
