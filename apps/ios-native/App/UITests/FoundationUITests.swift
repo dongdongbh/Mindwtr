@@ -36325,13 +36325,17 @@ extension FoundationUITests {
         XCTAssertTrue((input.value as? String ?? "").utf8.elementsEqual(text.utf8))
     }
 
+    private func task741Seed() -> String {
+        let tags = [["#alpha"], ["#alpha", "#Task741"], ["#beta"]]
+        return seedDocument(tasks: tags.enumerated().map { offset, values in
+            inboxSeedRow(String(format: "task741-tag-%02d", offset + 1), String(format: "Task741 tag batch %02d", offset + 1),
+                         order: offset + 1, ["tags": values])
+        })
+    }
+
     private func task741InboxTag(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_TAG_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged fresh canonical Task741 Inbox tag library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task741Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
