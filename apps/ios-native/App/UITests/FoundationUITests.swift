@@ -36215,13 +36215,21 @@ extension FoundationUITests {
         input.typeText("\n")
     }
 
+    private func task740Seed() -> String {
+        var tasks: [[String: Any]] = []
+        for (offset, option) in task740InboxStatuses.enumerated() {
+            for index in 1...3 {
+                tasks.append(inboxSeedRow(String(format: "task740-%@-%02d", option.status, index),
+                                          String(format: "Task740 %@ batch %02d", option.status, index),
+                                          order: offset * 3 + index, ["tags": [index < 3 ? "alpha" : "beta"]]))
+            }
+        }
+        return seedDocument(tasks: tasks)
+    }
+
     private func task740InboxStatus(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_STATUS_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged fresh canonical Task740 Inbox status library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task740Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
