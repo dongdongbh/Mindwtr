@@ -36625,13 +36625,27 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    private func task743Seed() -> String {
+        let contexts = ["@old", "@shared", "@sentinel"], tags = ["#alpha", "#beta", "#keep"]
+        let tasks = (1...3).map { index -> [String: Any] in
+            var fields: [String: Any] = ["description": "Task743 preserved description " + String(index),
+                                         "contexts": [contexts[index - 1]], "tags": [tags[index - 1]]]
+            if index == 2 { fields["areaId"] = "area743-b" }
+            else { fields["projectId"] = "project743-old"; fields["sectionId"] = "section743-old" }
+            return seedTask(String(format: "task743-organize-%02d", index), String(format: "Task743 organize batch %02d", index), fields)
+        }
+        return seedDocument(tasks: tasks,
+            projects: [seedProject("project743-a", "Task743 Project A", ["areaId": "area743-a", "tagIds": [String](), "isSequential": false]),
+                       seedProject("project743-old", "Task743 Old Project", ["areaId": "area743-b", "order": 1, "tagIds": [String](), "isSequential": false])],
+            sections: [["id": "section743-old", "projectId": "project743-old", "title": "Task743 Old Section", "order": 0,
+                        "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]],
+            areas: [seedArea("area743-a", "Task743 Area A"), seedArea("area743-b", "Task743 Area B", order: 1)],
+            settings: ["taskSortBy": "title", "features": ["priorities": true, "timeEstimates": false]])
+    }
+
     private func task743InboxOrganize(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_ORGANIZE_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged fresh canonical Task743 Organize library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task743Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
