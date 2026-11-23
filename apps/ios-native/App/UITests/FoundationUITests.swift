@@ -27051,10 +27051,10 @@ final class FoundationUITests: XCTestCase {
         }
         for id in ["task155-task", "task155-waiting", "task155-someday",
                    "task155-inbox", "task155-recurring", "task155-section-only"] {
-            let title = app.buttons["task-title-" + id]
+            let title = scroll.buttons["task-title-" + id]
             revealPagedElement(app, title, in: scroll)
             XCTAssertTrue(title.waitForExistence(timeout: 30), id)
-            let badge = app.buttons["task-status-" + id]
+            let badge = scroll.buttons["task-status-" + id]
             XCTAssertTrue(badge.waitForExistence(timeout: 30), id)
             XCTAssertEqual(badge.label, "Change status. Current status: Archived", id)
             XCTAssertFalse(badge.isEnabled, "The cancelled detail must immediately make child actions read-only: \(id)")
@@ -27085,7 +27085,7 @@ final class FoundationUITests: XCTestCase {
             ("task155-someday", "Someday"), ("task155-inbox", "Inbox"),
             ("task155-recurring", "Next"), ("task155-section-only", "Next"),
         ] {
-            let badge = app.buttons["task-status-" + id]
+            let badge = scroll.buttons["task-status-" + id]
             revealPagedElement(app, badge, in: scroll)
             XCTAssertTrue(badge.waitForExistence(timeout: 10), id)
             XCTAssertEqual(badge.label, "Change status. Current status: \(status)", id)
