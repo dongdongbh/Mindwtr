@@ -33614,6 +33614,8 @@ extension FoundationUITests {
         task500Capture(questionApp); task500Question(questionApp)
         XCUIDevice.shared.press(.home); questionApp.activate()
         boardEnabled(questionApp.buttons["capture-save"], timeout: 30)
+        boardEnabled(questionApp.buttons["capture-save-edit"])
+        XCTAssertTrue(questionApp.buttons["capture-save"].isEnabled, "Save re-enables after the app returns to the foreground")
         XCTAssertFalse(questionApp.buttons["capture-lines-create"].exists)
         XCTAssertEqual(questionApp.textViews["capture-input"].value as? String, "Task500 first @home\nTask500 second")
         XCTAssertEqual(task497State(questionApp)["linesSubmissions"] as? Int, 0)
@@ -33623,7 +33625,7 @@ extension FoundationUITests {
         task500Capture(acceptedApp); task500Question(acceptedApp); boardTap(acceptedApp, "capture-lines-create")
         let ids = task500Held(acceptedApp)
         XCUIDevice.shared.press(.home); acceptedApp.activate()
-        boardTap(acceptedApp, "capture-save-edit-fixture-release"); task500SavedOnce(acceptedApp, expected: ids)
+        task497ReleaseAfterActivate(acceptedApp); task500SavedOnce(acceptedApp, expected: ids)
     }
 
 
