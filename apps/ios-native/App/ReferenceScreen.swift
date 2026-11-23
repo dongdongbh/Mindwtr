@@ -1195,7 +1195,7 @@ struct TaskListSortChoices: View {
             if let error = model.referenceSortError {
                 Text(error).rnFont(13).foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(prefix + "-sort-error")
-                Button(model.label("common.retry")) {
+                Button {
                     Task {
                         switch caller {
                         case .inbox: await model.retryInboxSort()
@@ -1203,8 +1203,11 @@ struct TaskListSortChoices: View {
                         case .contexts: await model.retryContextsSort()
                         }
                     }
+                } label: {
+                    Text(model.label("common.retry")).rnFont(15, .semibold)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .rnFont(15, .semibold).foregroundStyle(palette.tint).frame(minHeight: 44)
+                .foregroundStyle(palette.tint)
                 .disabled(model.busy).accessibilityIdentifier(prefix + "-sort-retry")
             }
             let choices = model.referenceSortOptions.objects("choices")
