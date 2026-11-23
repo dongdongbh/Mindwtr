@@ -548,4 +548,24 @@ final class NativeAttachmentProviderHostTests: XCTestCase {
         XCTAssertEqual(try record().operations.count, 0); XCTAssertEqual(try latest(), before)
         XCTAssertTrue(try cacheEntries().isEmpty); XCTAssertEqual(try domain(), unchanged)
     }
+
+    func testCoreRefusalReachesTheCallerAsItsOwnMessageAndLeavesNoDraftOrCopy() async throws {
+        let original = try String(contentsOf: bundle, encoding: .utf8)
+        let probe = root.appendingPathComponent("refused-policy-core-host.js")
+        try (original + "\n;(()=>{const f=MindwtrHost.attachmentDraftPrepareV3;MindwtrHost.attachmentDraftPrepareV3=(raw)=>{const v=JSON.parse(raw);if(v.picked.name.endsWith('.exe'))v.picked.mimeType='application/x-msdownload';return f(JSON.stringify(v));};})();\n")
+            .write(to: probe, atomically: true, encoding: .utf8)
+        let oldBundle = bundle; bundle = probe; defer { bundle = oldBundle }
+        let host = try await seed(), before = try latest(), selected = try selection("Blocked.exe"), unchanged = try domain()
+        do {
+            _ = try await added(host, source: selected)
+            XCTFail("Expected the core refusal")
+        } catch let refusal as NativeAttachmentDraftRefusal {
+            XCTAssertEqual(refusal.message, "Unsupported file type.")
+            XCTAssertEqual(refusal.localizedDescription, "Unsupported file type.")
+        }
+        XCTAssertEqual(try record().operations.count, 0); XCTAssertEqual(try latest(), before)
+        XCTAssertTrue(try cacheEntries().isEmpty); XCTAssertEqual(try domain(), unchanged)
+        let accepted = try await added(host, source: try selection("Accepted.txt"))
+        XCTAssertEqual(accepted["status"] as? String, "added"); XCTAssertEqual(try record().operations.count, 1)
+    }
 }

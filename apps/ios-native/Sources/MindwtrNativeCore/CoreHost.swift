@@ -2935,6 +2935,7 @@ public final class CoreHost: @unchecked Sendable {
                     receipt: receipt, expectedGeneration: expectedGeneration, cancellation: token) }
             } catch {
                 try? await perform { $0.abortPhotoProviderAttachmentV3(captureID: capture.id) }
+                if let refusal = error as? NativeAttachmentDraftRefusal { throw refusal }
                 throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery")
             }
         }, onCancel: { token.cancel() })
@@ -10638,6 +10639,7 @@ private final class Engine: @unchecked Sendable {
     }
     private func attachmentDraftOperation(_ action: () throws -> String) throws -> String {
         do { return try action() }
+        catch let refusal as NativeAttachmentDraftRefusal { throw refusal }
         catch { throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery") }
     }
     func beginAttachmentDraft(expectedSession: String, expectedGeneration: Int) throws -> String {
@@ -26996,6 +26998,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
         case "Native iOS backup result shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-backup-result-model", fixed: ["outcome": "shown"], tokens: ["operation"])
+        case "Native iOS attachment refusal shown":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":
             valid = Self.clientDiagnostic(context, "v1.3.5/ios-reminders-foreground", fixed: ["outcome": "stopped"])
         case "Native iOS ordinary project next action confirmed":

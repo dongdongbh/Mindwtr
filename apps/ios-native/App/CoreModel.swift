@@ -5415,6 +5415,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard taskAttachmentClaimIsCurrent(claim, requireGeneration: false) else { throw CancellationError() }
                 taskAttachmentError = nil
                 Task { [currentHost = claim.host] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "add") }
+            } catch let refusal as NativeAttachmentDraftRefusal {
+                if host === claim.host {
+                    taskAttachmentError = refusal.message
+                    let source = claim.kind == .photo ? "photo" : "file"
+                    Task { [currentHost = claim.host] in
+                        _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                            "Native iOS attachment refusal shown",
+                            try self.json(["releaseCheck": "v1.3.10/ios-attachment-refused-message", "source": source, "outcome": "shown"]),
+                        ]))
+                    }
+                }
             } catch {
                 if host === claim.host {
 
