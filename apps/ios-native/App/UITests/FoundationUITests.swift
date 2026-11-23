@@ -36429,13 +36429,17 @@ extension FoundationUITests {
     }
 
 
+    private func task742Seed() -> String {
+        let tags = [["#alpha", "#beta"], ["#gamma"], ["#alpha"]]
+        return seedDocument(tasks: tags.enumerated().map { offset, values in
+            inboxSeedRow(String(format: "task742-remove-%02d", offset + 1), String(format: "Task742 remove batch %02d", offset + 1),
+                         order: offset + 1, ["tags": values])
+        })
+    }
+
     private func task742InboxRemove(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_REMOVE_TAG_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged fresh canonical Task742 Inbox Remove tag library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task742Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
