@@ -28673,21 +28673,26 @@ final class FoundationUITests: XCTestCase {
         return seedDocument(tasks: tasks)
     }
 
+    private func task177DoneRow(_ app: XCUIApplication, _ suffix: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "done-scroll").firstMatch
+            .descendants(matching: .any).matching(identifier: "task-title-task177-" + suffix).firstMatch
+    }
+
     private func task177StatusFlow() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task177Seed())]
         app.launch(); task176OpenDone(app)
         for status in ["inbox", "next", "waiting", "someday", "reference"] {
             task177OpenStatus(app, status); app.buttons["done-status-" + status].firstMatch.tap()
-            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-" + status).firstMatch.waitForNonExistence(timeout: 30))
+            XCTAssertTrue(task177DoneRow(app, status).waitForNonExistence(timeout: 30))
             XCTAssertTrue(app.buttons["history-tab-done"].isSelected)
             XCTAssertFalse(app.buttons["task-completion-undo"].exists)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task177 Done status changes"; shot.lifetime = .keepAlways; add(shot)
         app.terminate(); app.launch(); task176OpenDone(app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.exists)
+        XCTAssertTrue(task177DoneRow(app, "noop").exists)
         for status in ["inbox", "next", "waiting", "someday", "reference"] {
-            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task177-" + status).firstMatch.exists)
+            XCTAssertFalse(task177DoneRow(app, status).exists)
         }
         app.terminate()
     }
@@ -28702,12 +28707,12 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task177-noop", "Task177 Noop", status: "done")]))]
         app.launch(); task176OpenDone(app); task177OpenStatus(app, "noop")
         app.buttons["done-status-done"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(task177DoneRow(app, "noop").waitForExistence(timeout: 30))
         task177OpenStatus(app, "noop")
         if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() }
         else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
         XCTAssertTrue(app.buttons["done-status-inbox"].firstMatch.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.exists)
+        XCTAssertTrue(task177DoneRow(app, "noop").exists)
         app.terminate()
     }
 
@@ -28741,8 +28746,8 @@ final class FoundationUITests: XCTestCase {
         clearFailCommit(app)
         for _ in 0..<2 {
             app.launch(); task176OpenDone(app)
-            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "task-title-task177-inbox").firstMatch.exists)
-            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task177-noop").firstMatch.exists)
+            XCTAssertFalse(task177DoneRow(app, "inbox").exists)
+            XCTAssertTrue(task177DoneRow(app, "noop").exists)
             app.terminate()
         }
     }
