@@ -3698,6 +3698,160 @@ final class FoundationUITests: XCTestCase {
         task350ColdNotes(app, library: library, text: final)
     }
 
+    private func staleSyncWebDAV(_ method: String, _ url: String, body: Data? = nil, accepted: Set<Int>) throws {
+        let server = try localWebDAV()
+        var request = URLRequest(url: try XCTUnwrap(URL(string: url)), timeoutInterval: 10)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("Basic " + Data((server.user + ":" + server.password).utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+        let box = Task465ControlResult(), done = expectation(description: "Local WebDAV " + method)
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let stored = error == nil && accepted.contains((response as? HTTPURLResponse)?.statusCode ?? 0)
+            box.store(stored ? .success(Data()) : .failure(NSError(domain: "LocalWebDAV", code: 1)))
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        _ = try XCTUnwrap(box.read()).get()
+    }
+
+    private func staleSyncAppLog(_ library: String) -> [String]? {
+        #if targetEnvironment(simulator)
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let relative = "Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log"
+        let containers = (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        for container in containers {
+            if let data = FileManager.default.contents(atPath: container.appendingPathComponent(relative).path) {
+                return String(decoding: data, as: UTF8.self).components(separatedBy: "\n")
+            }
+        }
+        #endif
+        return nil
+    }
+
+    private func staleSyncLogIndex(_ lines: [String], _ parts: [String], after start: Int = -1) -> Int? {
+        lines.indices.first { index in index > start && parts.allSatisfy { lines[index].contains($0) } }
+    }
+
+    func testStaleBackgroundPullFinishesSoLeaveSyncRunsAndNextPullAndDownloadWork() throws {
+        continueAfterFailure = false
+        let server = try localWebDAV(), collection = try localWebDAVCollection()
+        let fileID = "40600000-5555-4555-8555-555555555555"
+        try staleSyncWebDAV("MKCOL", collection + "attachments/", accepted: [201])
+        try staleSyncWebDAV("PUT", collection + "attachments/" + fileID + ".txt",
+                            body: Data("Native project file406 bytes\n".utf8), accepted: [200, 201, 204])
+        let file = task406File(fileID, "Stale pull file.txt", task406Blob().merging(["localStatus": "missing"]) { $1 })
+        let app = uiApp(), library = seedLibrary(app, seedDocument(projects: [
+            seedProject("stale-pull-project", "Stale pull project", ["attachments": [file]])]))
+        print("Stale pull isolated library: " + library
+            + " log=<data container>/Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log")
+        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once")
+        app.launch(); defer { app.terminate() }
+
+        task197Data(app)
+        let logging = app.switches["diagnostics-debug-logging"]
+        if logging.value as? String != "1" { logging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
+        XCTAssertEqual(logging.value as? String, "1")
+        boardTap(app, "diagnostics-back")
+        task322OpenSync(app); task322WebDav(app)
+        task322Type(app, "sync-url", collection)
+        task322Type(app, "sync-username", server.user)
+        task322Type(app, "sync-password", server.password, secure: true)
+        revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-save")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-back"); boardTap(app, "settings-back")
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+
+        let capture = app.buttons["capture-open"], inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        let gate = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch
+        func pull() {
+            XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+            inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                .press(forDuration: 0.1, thenDragTo: inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        }
+        boardEnabled(capture, timeout: 60); boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input); input.typeText("Stale pull pending capture")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 10))
+        pull()
+        expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: capture)
+        waitForExpectations(timeout: 5)
+
+        #if targetEnvironment(simulator)
+        XCUIDevice.shared.press(.home)
+        #else
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        #endif
+        let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            app.state == .runningBackground || app.state == .runningBackgroundSuspended
+        }, object: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 10), .completed, "The pull must go stale in the background")
+        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "Delayed pull drains in the background")], timeout: 25)
+        app.activate()
+        boardEnabled(capture, timeout: 60)
+        XCTAssertFalse(gate.exists)
+
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Read logs/mindwtr.log of library " + library + " from the device after the run")
+        #else
+        _ = try XCTUnwrap(staleSyncAppLog(library),
+            "The test runner cannot read logs/mindwtr.log of library " + library + "; check the harness applogs copy")
+        let stalePull = ["v1.3.10/ios-stale-sync-finish", "\"syncPull\""], leave = ["v1.3.9/ios-sync-triggers", "\"syncLeave\""]
+        let drained = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let lines = self.staleSyncAppLog(library) ?? []
+            guard let stale = self.staleSyncLogIndex(lines, stalePull) else { return false }
+            return self.staleSyncLogIndex(lines, leave, after: stale) != nil
+        }, object: nil)
+        _ = XCTWaiter.wait(for: [drained], timeout: 30)
+        let lines = staleSyncAppLog(library) ?? []
+        let checks = XCTAttachment(string: lines.filter { $0.contains("releaseCheck") }.joined(separator: "\n"))
+        checks.name = "Stale pull release checks"; checks.lifetime = .keepAlways; add(checks)
+        let cancelled = try XCTUnwrap(staleSyncLogIndex(lines, ["v1.3.9/ios-sync-clean-cancel", "\"syncPull\""]),
+            "The delayed pull must go stale before it reaches its sync command")
+        let stale = try XCTUnwrap(staleSyncLogIndex(lines, stalePull, after: cancelled),
+            "The stale pull must run the normal operation finish and log operation=syncPull")
+        guard let leaveRan = staleSyncLogIndex(lines, leave, after: stale) else {
+            let saved = lines.indices.last(where: { lines[$0].contains("\"saveSyncBackend\"") }) ?? -1
+            if let raced = staleSyncLogIndex(lines, ["v1.3.9/ios-change-sync"], after: saved), raced < cancelled {
+                XCTFail("Test design race, not an app result: the capture's change sync (v1.3.9/ios-change-sync) uploaded it before the delayed pull was admitted, so no leave sync was owed; rerun")
+            } else {
+                XCTFail("The leave sync refused while the pull ran must run once the stale pull finishes")
+            }
+            return
+        }
+        XCTAssertFalse(lines[leaveRan].contains("\"failed\""), "The released leave sync must not fail")
+        XCTAssertFalse(gate.exists)
+
+        XCTAssertNil(staleSyncLogIndex(lines, ["v1.3.9/ios-pull-sync", "\"syncPull\""]))
+        boardEnabled(capture, timeout: 60)
+        pull()
+        let pulled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.staleSyncLogIndex(self.staleSyncAppLog(library) ?? [], ["v1.3.9/ios-pull-sync", "\"syncPull\""]) != nil
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [pulled], timeout: 60), .completed, "The next pull must run its sync")
+        boardEnabled(capture, timeout: 60)
+        XCTAssertFalse(gate.exists)
+
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let row = app.buttons["project-open-stale-pull-project"]
+        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
+        boardEnabled(row); row.tap(); boardTap(app, "project-details-toggle")
+        let download = app.buttons["project-attachment-download-" + fileID]
+        revealPagedElement(app, download, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        boardEnabled(download, timeout: 30); download.tap()
+        XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
+        boardEnabled(app.buttons["project-attachment-open-" + fileID], timeout: 30)
+        for error in ["project-attachment-open-error", "project-attachments-error", "project-attachment-add-error"] {
+            XCTAssertFalse(app.staticTexts[error].exists)
+        }
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(gate.exists)
+        #endif
+    }
+
     private let task364AttachmentID = "9592d24c-d0f6-4281-8d2f-386bc9de9988"
 
     private func task364Library(_ app: XCUIApplication) -> String {
