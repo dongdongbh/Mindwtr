@@ -18990,7 +18990,9 @@ final class FoundationUITests: XCTestCase {
         } else if ["project-filter-tokens", "project-filter-more", "project-filter-retry"].contains(id) {
             let scroll = app.scrollViews["project-filter-picker-scroll"].exists
                 ? app.scrollViews["project-filter-picker-scroll"] : app.scrollViews["project-filter-overview-scroll"]
-            revealPagedElement(app, button, in: scroll, outerEdge: true)
+            let pinnedFooter = id == "project-filter-retry" && button.exists
+                && !scroll.frame.intersects(button.frame) && app.frame.contains(button.frame)
+            if !pinnedFooter { revealPagedElement(app, button, in: scroll, outerEdge: true) }
         }
         boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001)
         button.coordinate(withNormalizedOffset: .zero)
