@@ -34493,8 +34493,10 @@ extension FoundationUITests {
     private func task586App(_ suffix: String, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_ALARMS_UI_"),
-            "--native-pomodoro-alarm-fixture"] + flags
+        let library = try ["OFF_CORRUPT", "DENIED_CORRUPT"].contains(suffix)
+            ? task371Library(suffix, prefix: "MINDWTR_POMODORO_ALARMS_UI_")
+            : pomodoroStagedLibrary(app, arguments: ["--native-pomodoro-alarm-fixture"], running: suffix != "CONTROLS")
+        app.launchArguments = ["--native-ui-test-library", library, "--native-pomodoro-alarm-fixture"] + flags
         task586Application = app
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40)
         boardEnabled(app.buttons["pomodoro-alarm-fixture-refresh"], timeout: 30)
