@@ -34720,6 +34720,22 @@ extension FoundationUITests {
         boardEnabled(app.buttons["ai-timeout-choice-30"], timeout: 30)
         XCTAssertTrue(app.buttons["ai-timeout-choice-" + String(value)].isSelected)
     }
+    private func task601FixtureTap(_ app: XCUIApplication, _ id: String) {
+        task442Reveal(app, app.buttons[id], in: app.scrollViews["ai-summary-scroll"])
+        boardTap(app, id)
+    }
+    private func task601RetryReopensAI(_ app: XCUIApplication) {
+        let retry = app.buttons["persistence-retry"]
+        for _ in 0..<2 {
+            boardEnabled(retry, timeout: 30); boardTap(app, "persistence-retry")
+            if app.staticTexts["ai-summary-title"].waitForExistence(timeout: 5) { return }
+            let admission = retry.exists ? retry.value as? String ?? "" : "retry-control-absent"
+            guard admission.isEmpty || admission == "not-invoked" else {
+                XCTFail("The retry ran without reopening AI settings; admission: " + admission); return
+            }
+        }
+        XCTFail("Two retry taps after returning to the foreground did not reopen AI settings")
+    }
     private func task601State(_ app: XCUIApplication, _ expected: String) {
         let state = app.staticTexts["ai-timeout-fixture-state"]
         expectation(for: NSPredicate { _, _ in state.exists && state.label == expected }, evaluatedWith: state)
@@ -34772,7 +34788,7 @@ extension FoundationUITests {
         task601Advanced(app)
         XCTAssertTrue(app.staticTexts["ai-timeout-options-error"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["ai-timeout-choice-30"].exists)
-        boardTap(app, "ai-timeout-options-retry")
+        task601FixtureTap(app, "ai-timeout-options-retry")
         boardEnabled(app.buttons["ai-timeout-choice-30"], timeout: 30)
         XCTAssertTrue(app.buttons["ai-timeout-choice-30"].isSelected)
     }
@@ -34782,7 +34798,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["ai-timeout-test-held"].waitForExistence(timeout: 20))
         if retirement == "back" { boardTap(app, "ai-summary-back") }
         else if retirement == "background" { task601Background(app) }
-        else { boardTap(app, "ai-summary-test-" + retirement) }
+        else { task601FixtureTap(app, "ai-summary-test-" + retirement) }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["ai-summary-title"])
         waitForExpectations(timeout: 20)
         if retirement == "lock" { boardEnabled(app.buttons["app-lock-read-retry"], timeout: 20); boardTap(app, "app-lock-read-retry") }
@@ -34812,7 +34828,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.staticTexts["ai-summary-timeout"].label, "30 seconds")
         if retirement == "background" { task601Background(app) }
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        boardEnabled(app.buttons["persistence-retry"], timeout: 30); boardTap(app, "persistence-retry")
+        task601RetryReopensAI(app)
         task601State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
@@ -34835,7 +34851,7 @@ extension FoundationUITests {
         task601Advanced(app); task601Choose(app, 60)
 
         task601State(app, "failure=true;exact=false;commits=5;retired=false")
-        boardTap(app, "ai-summary-test-host")
+        task601FixtureTap(app, "ai-summary-test-host")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["ai-summary-title"])
         waitForExpectations(timeout: 30)
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); boardTap(app, "persistence-retry")
@@ -34926,7 +34942,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["ai-effort-test-held"].waitForExistence(timeout: 20))
         if retirement == "back" { boardTap(app, "ai-summary-back") }
         else if retirement == "background" { task601Background(app) }
-        else { boardTap(app, "ai-summary-test-" + retirement) }
+        else { task601FixtureTap(app, "ai-summary-test-" + retirement) }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["ai-summary-title"])
         waitForExpectations(timeout: 20)
         if retirement == "lock" { boardEnabled(app.buttons["app-lock-read-retry"], timeout: 20); boardTap(app, "app-lock-read-retry") }
@@ -34952,7 +34968,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.staticTexts["ai-summary-effort"].label, "Low")
         if retirement == "background" { task601Background(app) }
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        boardEnabled(app.buttons["persistence-retry"], timeout: 30); boardTap(app, "persistence-retry")
+        task601RetryReopensAI(app)
         task680State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
@@ -34973,7 +34989,7 @@ extension FoundationUITests {
         let app = try task680App("COMMIT_HOST", flags: ["--native-ai-reasoning-commit-failure-once"]); defer { app.terminate() }
         task680Choose(app, "medium")
         task680State(app, "failure=true;exact=false;commits=5;retired=false")
-        boardTap(app, "ai-summary-test-host")
+        task601FixtureTap(app, "ai-summary-test-host")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["ai-summary-title"])
         waitForExpectations(timeout: 30)
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); boardTap(app, "persistence-retry")
@@ -35086,7 +35102,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["ai-gemini-test-held"].waitForExistence(timeout: 20))
         if retirement == "back" { boardTap(app, "ai-summary-back") }
         else if retirement == "background" { task601Background(app) }
-        else { boardTap(app, "ai-summary-test-" + retirement) }
+        else { task601FixtureTap(app, "ai-summary-test-" + retirement) }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["ai-summary-title"])
         waitForExpectations(timeout: 20)
         if retirement == "lock" { boardEnabled(app.buttons["app-lock-read-retry"], timeout: 20); boardTap(app, "app-lock-read-retry") }
@@ -35112,7 +35128,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.staticTexts["ai-summary-gemini-budget"].label, "Low")
         if retirement == "background" { task601Background(app) }
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        boardEnabled(app.buttons["persistence-retry"], timeout: 30); boardTap(app, "persistence-retry")
+        task601RetryReopensAI(app)
         task701State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
