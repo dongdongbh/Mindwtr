@@ -36380,16 +36380,10 @@ extension FoundationUITests {
                 search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
                 let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
                 boardTap(app, "task-mode-edit")
-                if option.status == "reference" {
-
-
-                    boardEnabled(app.buttons["task-reference-convert-to-action"])
-                    XCTAssertFalse(app.buttons["task-editor-status-reference"].exists)
-                } else {
-                    let state = app.buttons["task-editor-status-" + option.status]
-                    revealPagedElement(app, state, in: app.scrollViews["task-editor-scroll"])
-                    XCTAssertTrue(state.isSelected, "Cold public task read must show the requested status")
-                }
+                if option.status == "reference" { boardEnabled(app.buttons["task-reference-convert-to-action"]) }
+                let state = app.buttons["task-editor-status-" + option.status]
+                revealPagedElement(app, state, in: app.scrollViews["task-editor-scroll"])
+                XCTAssertTrue(state.isSelected, "Cold public task read must show the requested status")
 
                 boardTap(app, "task-view-close"); boardEnabled(app.textFields["search-input"])
                 XCTAssertFalse(app.buttons["task-editor-discard"].exists)
