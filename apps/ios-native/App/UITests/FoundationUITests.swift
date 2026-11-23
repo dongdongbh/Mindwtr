@@ -15784,6 +15784,25 @@ final class FoundationUITests: XCTestCase {
         let failure = app.staticTexts["manage-someday-order-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
         XCUIDevice.shared.press(.home); app.activate()
+        let activated = Date()
+        let retryButton = app.buttons["manage-someday-order-retry"]
+        var lastEnabled: Bool?, disabledSince: Date?, disabledTotal = 0.0
+        var transitions: [String] = []
+        while Date().timeIntervalSince(activated) < 5 {
+            let now = Date(), enabled = retryButton.exists && retryButton.isEnabled
+            if enabled != lastEnabled {
+                let line = "PROBE busy-window t=\(Int(now.timeIntervalSince(activated) * 1000))ms enabled=\(enabled)"
+                print(line); transitions.append(line)
+                if enabled, let since = disabledSince { disabledTotal += now.timeIntervalSince(since); disabledSince = nil }
+                if !enabled { disabledSince = now }
+                lastEnabled = enabled
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        if let since = disabledSince { disabledTotal += Date().timeIntervalSince(since) }
+        transitions.append("PROBE busy-window disabled total=\(Int(disabledTotal * 1000))ms over 5000ms")
+        print(transitions.last ?? "")
+        let window = XCTAttachment(string: transitions.joined(separator: "\n")); window.name = "PROBE busy-window"; window.lifetime = .keepAlways; add(window)
         XCTAssertTrue(failure.exists)
         boardTap(app, "manage-someday-order-retry")
         Thread.sleep(forTimeInterval: 2)
