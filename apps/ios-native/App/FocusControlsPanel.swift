@@ -414,7 +414,8 @@ struct FocusSavedFilterDialog: View {
             Text(error).rnFont(14).foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("focus-saved-error")
             Button { endInput(); Task { await model.retryFocusSavedFilter() } } label: {
-                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                Text(model.label("common.retry")).rnFont(14, .semibold)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(model.busy)
             .accessibilityIdentifier("focus-saved-retry")
