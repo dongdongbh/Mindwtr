@@ -34778,10 +34778,9 @@ extension FoundationUITests {
     private func task680App(_ role: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(); task680Application = app
-        let library: String
-        if ["CHOICES", "OPTIONS_FAILURE"].contains(role) { library = UUID().uuidString.lowercased() }
-        else if role == "MINIMAL" { library = seedLibrary(app, seedDocument(settings: ["ai": ["provider": "openai", "reasoningEffort": "minimal"]])) }
-        else { library = try task371Library(role, prefix: "MINDWTR_AI_EFFORT_UI_") }
+        let saved: [String: [String: Any]] = ["MINIMAL": ["provider": "openai", "reasoningEffort": "minimal"],
+            "NOOP": ["provider": "openai", "reasoningEffort": "low"], "GEMINI": ["provider": "gemini"], "ANTHROPIC": ["provider": "anthropic"]]
+        let library = saved[role].map { seedLibrary(app, seedDocument(settings: ["ai": $0])) } ?? UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library,
             "--native-ai-reasoning-fixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
