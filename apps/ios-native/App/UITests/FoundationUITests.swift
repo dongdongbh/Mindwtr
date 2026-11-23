@@ -15777,43 +15777,52 @@ final class FoundationUITests: XCTestCase {
 
     func testSomedayManageOrderOptionsReadNeedsFreshArrow() {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task85Seed()),
-                               "--native-someday-order-options-failure"]
-        app.launch(); task83OpenManage(app)
+        let library = seedLibrary(app, task85Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-someday-order-options-failure"]
+        app.launch()
+        task197Data(app)
+        let debugLogging = app.switches["diagnostics-debug-logging"]
+        if debugLogging.value as? String != "1" { debugLogging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
+        boardTap(app, "diagnostics-back")
+        let clock = ISO8601DateFormatter(); clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var timeline = ["PROBE busy library=\(library) debugLogging=\(debugLogging.value as? String ?? "nil") log=<native.dev data>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log"]
+        func mark(_ event: String) { let line = "PROBE busy \(event) at=\(clock.string(from: Date()))"; print(line); timeline.append(line) }
+        task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        mark("home")
         XCUIDevice.shared.press(.home); app.activate()
         let activated = Date()
-        let retryButton = app.buttons["manage-someday-order-retry"]
-        var lastEnabled: Bool?, disabledSince: Date?, disabledTotal = 0.0
-        var transitions: [String] = []
-        while Date().timeIntervalSince(activated) < 5 {
-            let now = Date(), enabled = retryButton.exists && retryButton.isEnabled
-            if enabled != lastEnabled {
-                let line = "PROBE busy-window t=\(Int(now.timeIntervalSince(activated) * 1000))ms enabled=\(enabled)"
-                print(line); transitions.append(line)
-                if enabled, let since = disabledSince { disabledTotal += now.timeIntervalSince(since); disabledSince = nil }
-                if !enabled { disabledSince = now }
-                lastEnabled = enabled
-            }
-            Thread.sleep(forTimeInterval: 0.05)
-        }
-        if let since = disabledSince { disabledTotal += Date().timeIntervalSince(since) }
-        transitions.append("PROBE busy-window disabled total=\(Int(disabledTotal * 1000))ms over 5000ms")
-        print(transitions.last ?? "")
-        let window = XCTAttachment(string: transitions.joined(separator: "\n")); window.name = "PROBE busy-window"; window.lifetime = .keepAlways; add(window)
+        mark("activate-returned")
         XCTAssertTrue(failure.exists)
+        mark("first-retry-tap-start")
         boardTap(app, "manage-someday-order-retry")
+        mark("first-retry-tap-done after-activate=\(Int(Date().timeIntervalSince(activated) * 1000))ms")
         Thread.sleep(forTimeInterval: 2)
         let ids = ["manage-back", "manage-someday-order-error", "manage-someday-order-retry"]
-        probeAttach(app, "manage order after first retry back enabled=\(app.buttons["manage-back"].isEnabled)", ids)
+        mark("first-retry dropped=\(failure.exists) back-enabled=\(app.buttons["manage-back"].isEnabled)")
+        probeAttach(app, "manage order after first retry dropped=\(failure.exists)", ids)
         if failure.exists {
+            mark("second-retry-tap-start")
             boardTap(app, "manage-someday-order-retry")
+            mark("second-retry-tap-done")
             let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["manage-back"])
             let recovered = XCTWaiter.wait(for: [back], timeout: 20) == .completed
+            mark("second-retry back-enabled=\(recovered) error-shown=\(failure.exists)")
             probeAttach(app, "manage order after second retry back enabled=\(recovered)", ids)
+            if failure.exists {
+                let retryButton = app.buttons["manage-someday-order-retry"]
+                let polled = Date()
+                var lastEnabled: Bool?
+                while Date().timeIntervalSince(polled) < 5 {
+                    let enabled = retryButton.exists && retryButton.isEnabled
+                    if enabled != lastEnabled { mark("poll t=\(Int(Date().timeIntervalSince(polled) * 1000))ms retry-enabled=\(enabled)"); lastEnabled = enabled }
+                    Thread.sleep(forTimeInterval: 0.05)
+                }
+            }
         }
+        let note = XCTAttachment(string: timeline.joined(separator: "\n")); note.name = "PROBE busy timeline"; note.lifetime = .keepAlways; add(note)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         task85Move(app, index: 1, up: true)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
