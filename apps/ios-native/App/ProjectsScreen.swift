@@ -1907,7 +1907,7 @@ struct ProjectDetailScreen: View {
                             }
                             .buttonStyle(.plain).foregroundStyle(palette.tint)
                             .disabled(!model.projectViewOpenEnabled || model.projectAttachmentOpening
-                                || model.appLock.concealed || entry.flag("downloading"))
+                                || model.appLockConcealed || entry.flag("downloading"))
                             .accessibilityLabel(entry.text("title"))
                             .accessibilityIdentifier("project-attachment-open-" + entry.text("id"))
                         } else {
@@ -2877,7 +2877,7 @@ private struct ProjectAttachmentLinkSheet: View {
 
     var body: some View {
         Group {
-            if model.appLock.concealed {
+            if model.appLockConcealed {
                 palette.card.ignoresSafeArea()
             } else {
                 ScrollView {

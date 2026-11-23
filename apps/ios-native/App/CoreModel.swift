@@ -840,7 +840,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func nativeDropboxHostCurrent() -> Bool {
         guard let expected = nativeDropboxAuthorizationHost else { return false }
         return host === expected && expected.workspaceMode == .personal && ready && workspaceAdmissionsOpen
-            && !appLock.concealed && !appLock.authenticating && !appLockRecoveryPending && !settingsSyncRestartRequired
+            && !appLockConcealed && !appLockAuthenticating && !appLockRecoveryPending && !settingsSyncRestartRequired
     }
     private func refreshNativeDropboxAuthorization() {
         let active = UIApplication.shared.applicationState == .active
@@ -998,20 +998,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var appleRemindersNeedsRetry: Bool { appleRemindersPendingEdit != nil || appleRemindersImportRetry }
     var appleRemindersCanEdit: Bool {
         ready && settingsSyncPresented && settingsRemindersPresented && !busy && !retryNeeded
-            && !settingsSyncChecking && !settingsSyncRestartRequired && !appLock.concealed
+            && !settingsSyncChecking && !settingsSyncRestartRequired && !appLockConcealed
             && !appleRemindersSettings.isEmpty && !appleRemindersNeedsRetry
     }
     var settingsSyncCanEdit: Bool { settingsSyncTypingOpen && textInputAdmitted }
     private var settingsSyncTypingOpen: Bool {
         reminderCaptureHandoverOwner == nil && ready && settingsSyncPresented && !settingsRemindersPresented && !settingsSyncNeedsReload
-            && !settingsSyncRestartRequired && !appLock.concealed && settingsSyncAvailable && !settingsSync.isEmpty
+            && !settingsSyncRestartRequired && !appLockConcealed && settingsSyncAvailable && !settingsSync.isEmpty
             && settingsSyncEncryptionOwner == nil && settingsSyncDirectoryOwner == nil && settingsDropboxOwner == nil
     }
     var settingsSyncCanClose: Bool { !settingsRemindersPresented && !busy && !settingsSyncChecking && !settingsSyncRestartRequired && settingsSyncEncryptionOwner == nil && settingsSyncDirectoryOwner == nil && settingsDropboxOwner == nil }
     func settingsSyncActionEnabled(_ action: String) -> Bool {
         settingsSyncCanEdit && !settingsSyncChecking
             && (settingsSyncFormKind == .dropbox && ["syncNow", "test"].contains(action)
-                && foregroundSyncSceneActive && UIApplication.shared.applicationState == .active
+                && foregroundSyncSceneActive && applicationActive
                 || settingsSyncFormKind == .cloudkit && action == "syncNow"
                 && settingsSync.object("backend").objects("options").contains(where: { $0.text("option") == "cloudkit" && $0.flag("selected") })
                 || settingsSyncURL == settingsSyncValidatedURL
@@ -1282,7 +1282,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var dataSettingAwaitingRefresh = false
     var diagnosticsLabels: CoreObject { dataSettings.object("diagnostics") }
     var cachedFailureDiagnosticsAvailable: Bool {
-        ready && !appLock.concealed && !busy && retryNeeded && diagnosticsCacheIsCurrent
+        ready && !appLockConcealed && !busy && retryNeeded && diagnosticsCacheIsCurrent
             && diagnosticsOwner == nil
     }
     private var diagnosticsCacheIsCurrent: Bool {
@@ -1290,7 +1290,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var diagnosticsToggleEnabled: Bool { dataSettingInputEnabled && archiveRetentionReview.isEmpty }
     private var dataSettingInputEnabled: Bool {
-        ready && !appLock.concealed && settingsDataPresented && !busy && !retryNeeded
+        ready && !appLockConcealed && settingsDataPresented && !busy && !retryNeeded
             && dataSettingRequest == nil && !dataSettingAwaitingRefresh && !diagnosticsFileBusy
             && gettingStartedTask == nil && gettingStartedOwner?.pending != true
             && diagnosticsCacheIsCurrent && diagnosticsReadError == nil && !backupTransferActive
@@ -1337,7 +1337,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         notificationSettingWrite.operation != nil || notificationSettingWrite.pending != nil || notificationSettingAwaitingRefresh
     }
     var notificationSettingEnabled: Bool {
-        ready && selectedSurface == .settings && settingsNotificationsPresented && !appLock.concealed
+        ready && selectedSurface == .settings && settingsNotificationsPresented && !appLockConcealed
             && !busy && !retryNeeded && !notificationSettingActive && notificationSettingReadError == nil
             && !notificationSettings.isEmpty
     }
@@ -1401,12 +1401,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             || calendarSettingsCloseTask != nil || calendarFileImportClaim != nil
     }
     var calendarSettingEnabled: Bool {
-        ready && selectedSurface == .settings && settingsCalendarPresented && !appLock.concealed
+        ready && selectedSurface == .settings && settingsCalendarPresented && !appLockConcealed
             && !busy && !retryNeeded && !calendarSettingActive && calendarSettingReadError == nil
             && !calendarSettings.isEmpty
     }
     var calendarSubscriptionEnabled: Bool {
-        ready && selectedSurface == .settings && settingsCalendarPresented && !appLock.concealed
+        ready && selectedSurface == .settings && settingsCalendarPresented && !appLockConcealed
             && !busy && !retryNeeded && calendarSettingOwner == nil && calendarSettingRequest == nil
             && calendarSettingsCloseTask == nil && calendarSubscriptionReadError == nil
             && calendarFileImportClaim == nil && !calendarSubscriptions.isEmpty && !calendarSubscriptionExpected.isEmpty
@@ -1416,22 +1416,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var calendarSubscriptionAddEnabled: Bool {
         calendarSubscriptionEnabled && calendarSettingsApplicationActive
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
             && !calendarSubscriptionURL.trimmingCharacters(in: Self.ecmaScriptWhitespace).isEmpty
             && !calendarSettings.object("feeds").object("add").text("label").isEmpty
     }
     var calendarSubscriptionChooseFileEnabled: Bool {
         calendarSubscriptionEnabled && calendarSettingsApplicationActive
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
             && !calendarSettings.object("feeds").object("chooseFile").text("label").isEmpty
     }
     var calendarSettingsTestEnabled: Bool {
         calendarSettingEnabled && calendarSettingsReadTask == nil && calendarSettingsApplicationActive
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
             && !calendarSettings.object("feeds").object("test").text("label").isEmpty
     }
     var calendarPushSettingEnabled: Bool {
-        calendarSettingEnabled && calendarSettingsApplicationActive && UIApplication.shared.applicationState == .active
+        calendarSettingEnabled && calendarSettingsApplicationActive && applicationActive
     }
     var calendarPushSettingCanRetry: Bool {
         calendarPushSettingRetry != nil && !busy && !retryNeeded && calendarPushSettingEnabled
@@ -1445,6 +1445,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsGeneralPresented = false
     private(set) var generalSettings: CoreObject = [:]
     let appLock = AppLockController()
+    private var foregroundGateRevision = 0
+    var applicationActive: Bool {
+        access(keyPath: \.foregroundGateRevision)
+        return UIApplication.shared.applicationState == .active
+    }
+    var appLockConcealed: Bool {
+        access(keyPath: \.foregroundGateRevision)
+        return appLock.concealed
+    }
+    var appLockAuthenticating: Bool {
+        access(keyPath: \.foregroundGateRevision)
+        return appLock.authenticating
+    }
+    func foregroundGateChanged() { foregroundGateRevision &+= 1 }
     private(set) var appLockRow: CoreObject = [:]
     private(set) var appLockRecoveryPending = false {
         didSet { if oldValue != appLockRecoveryPending { searchPolicyChanged() } }
@@ -1455,7 +1469,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private var appLockExpected: CoreObject = [:]
     private var appLockRequest: String?
-    var appLockActive: Bool { appLockRequest != nil || appLockAwaitingRefresh || appLock.authenticating }
+    var appLockActive: Bool { appLockRequest != nil || appLockAwaitingRefresh || appLockAuthenticating }
     var appLockCanChange: Bool { generalPreferenceEnabled && !appLockActive && !appLockRow.isEmpty }
     private(set) var searchConsentEnabled = false
     private(set) var searchConsentKnown = false
@@ -2119,7 +2133,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
-        guard busy, ready, !retryNeeded, !appLock.concealed, !appLock.authenticating else { return false }
+        guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
         heldTap.hold(action, context: heldTapContext, now: .now, replaying: CoreModel.heldTapOrigin)
         return true
     }
@@ -3755,7 +3769,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && ProcessInfo.processInfo.systemUptime < offer.expiresAt && !processInboxUndoLabel.isEmpty
             && !busy && !retryNeeded && !processInboxTransitioning && processInboxRequest == nil
             && processInboxAfterRequestID == nil && processInboxReadError == nil
-            && !appLock.concealed && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && applicationActive
             && !taskPresented && processInboxEditorReturn == nil
     }
     var processInboxCloseEnabled: Bool {
@@ -3774,15 +3788,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var calendarActionsEnabled: Bool {
         ready && selectedSurface == .calendar && calendarCurrent && !busy && !retryNeeded
             && !taskPresented && !areaPickerPresented && !calendarItemPresented && !calendarComposerPresented
-            && !capturePresented && !morePresented && !appLock.concealed && calendarFeedApplicationActive
+            && !capturePresented && !morePresented && !appLockConcealed && calendarFeedApplicationActive
             && calendarEventOpenPresentation == nil
     }
     var calendarComposerOpeningEnabled: Bool {
         calendarActionsEnabled && calendarViewHost === host && calendarViewFeed.text("status") == "ready"
-            && calendarError == nil && !appLock.concealed && calendarFeedApplicationActive
+            && calendarError == nil && !appLockConcealed && calendarFeedApplicationActive
     }
     var calendarFeedRetryEnabled: Bool {
-        ready && selectedSurface == .calendar && !busy && !retryNeeded && !appLock.concealed
+        ready && selectedSurface == .calendar && !busy && !retryNeeded && !appLockConcealed
             && !taskPresented && !calendarItemPresented && !calendarComposerPresented && calendarFeedApplicationActive
             && calendarEventOpenPresentation == nil
     }
@@ -3796,7 +3810,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && calendarComposerEndInput == composer.text("endTimeValue")
             && !busy && !retryNeeded && calendarComposerSaveRequest == nil
             && calendarComposerHost === host && calendarComposerFeed.text("status") == "ready"
-            && !appLock.concealed && calendarFeedApplicationActive
+            && !appLockConcealed && calendarFeedApplicationActive
             && calendarEventOpenPresentation == nil
     }
     var calendarComposerEditPending: Bool { calendarComposerEditing || !calendarComposerEdits.isEmpty }
@@ -3854,7 +3868,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !projectRenameEditing && !projectTaskOrderPresented
     }
     var projectDeleteOpenEnabled: Bool {
-        projectActionsEnabled && !appLock.concealed && !projectDetail.text("projectRevision").isEmpty
+        projectActionsEnabled && !appLockConcealed && !projectDetail.text("projectRevision").isEmpty
             && projectDeleteRequest == nil && projectDeleteUndoRequest == nil
             && !projectNotesDirty && !projectNotesWritePending && !capturePresented
             && !areaPickerPresented && !areaManagerPresented && !morePresented
@@ -3875,20 +3889,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectAttachmentWritePending: Bool { projectAttachmentWriteRequest != nil }
     var projectFileAddPending: Bool { projectFileAddOperation != nil || !projectFileAddSummary.isEmpty }
     var projectFileAddRecoveryVisible: Bool {
-        projectFileAddPending && !appLock.concealed && !projectFileImporterPresented
+        projectFileAddPending && !appLockConcealed && !projectFileImporterPresented
     }
     var projectFileAddRecoveryEnabled: Bool {
-        !busy && !projectFileAddOpening && !appLock.concealed
+        !busy && !projectFileAddOpening && !appLockConcealed
             && projectFileAddOperation.map { host === $0.host } == true
     }
     var projectFileAvailabilityPending: Bool {
         projectFileAvailabilityOperation != nil || !projectFileAvailabilitySummary.isEmpty
     }
     var projectFileAvailabilityRecoveryVisible: Bool {
-        projectFileAvailabilityPending && !appLock.concealed && !projectFileImporterPresented
+        projectFileAvailabilityPending && !appLockConcealed && !projectFileImporterPresented
     }
     var projectFileAvailabilityRecoveryEnabled: Bool {
-        !busy && !appLock.concealed && UIApplication.shared.applicationState == .active
+        !busy && !appLockConcealed && applicationActive
             && projectFileAvailabilityRecoveryTask == nil
             && projectFileAvailabilityOperation.map { host === $0.host } == true
     }
@@ -3897,13 +3911,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !projectFileAddOpening && projectFileImporterID == nil && !projectFileImporterPresented
     }
     var projectAttachmentAddOpenEnabled: Bool {
-        projectViewOpenEnabled && !projectDetail.flag("readOnly") && !appLock.concealed
+        projectViewOpenEnabled && !projectDetail.flag("readOnly") && !appLockConcealed
             && projectAttachmentsVisible && !projectAttachmentLoading && !projectAttachmentEditOpening
             && !projectAttachmentLinkPresented && !projectAttachmentWritePending
     }
     var projectAttachmentLinkInputEnabled: Bool { projectAttachmentLinkInputOpen && textInputAdmitted }
     private var projectAttachmentLinkInputOpen: Bool {
-        projectAttachmentLinkPresented && !appLock.concealed
+        projectAttachmentLinkPresented && !appLockConcealed
             && !projectAttachmentWritePending && projectAttachmentEditOptionsCurrent
             && projectAttachmentEditOptions.flag("canEdit") && projectAttachmentEditReadError == nil
     }
@@ -3925,7 +3939,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectAttachmentDownloadEnabled: Bool {
         projectViewOpenEnabled && projectAttachmentDownloadContextClean
-            && foregroundSyncSceneActive && UIApplication.shared.applicationState == .active
+            && foregroundSyncSceneActive && applicationActive
             && projectAttachmentsVisible && !projectAttachmentLoading && projectFileOpenPresentation == nil
     }
     private var projectViewCurrent: Bool { projectViewReady(inSelection: false) }
@@ -4432,13 +4446,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var contextsControlsEnabled: Bool {
         ready && selectedSurface == .contexts && !contexts.isEmpty && !busy && !retryNeeded && !taskPresented && !areaPickerPresented
-            && !contextsSortPresented && !contextsFiltersPresented && !focusSavedFilterPresented && !appLock.concealed
+            && !contextsSortPresented && !contextsFiltersPresented && !focusSavedFilterPresented && !appLockConcealed
     }
     var contextsActionsEnabled: Bool { contextsControlsEnabled && contextsCurrent }
     var contextsFilterControlsEnabled: Bool { contextsFilterTypingOpen && textInputAdmitted }
     private var contextsFilterTypingOpen: Bool {
         ready && selectedSurface == .contexts && contextsFiltersPresented && !contexts.isEmpty
-            && !taskPresented && !areaPickerPresented && !appLock.concealed && !focusSavedFilterPresented
+            && !taskPresented && !areaPickerPresented && !appLockConcealed && !focusSavedFilterPresented
     }
     var contextsPicker: CoreObject { contexts.object("filterPicker") }
     var contextsPickerActionsEnabled: Bool { contextsFilterControlsEnabled && contextsCurrent }
@@ -4616,7 +4630,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var historyPickerActionsEnabled: Bool { historyActionsEnabled && historyPickerCurrent }
     private var trashOperationAdmissionEnabled: Bool {
         ready && selectedSurface == .trash && trashCurrent && !busy && !retryNeeded && !taskPresented
-            && !capturePresented && !areaPickerPresented && !appLock.concealed && !settingsSyncRestartRequired
+            && !capturePresented && !areaPickerPresented && !appLockConcealed && !settingsSyncRestartRequired
             && trashBulkRequest == nil
     }
     var trashActionsEnabled: Bool { trashOperationAdmissionEnabled && trashPurgeConfirmation == nil }
@@ -4636,16 +4650,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         previewedText == draft && capture.object("options").text("note") == noteDraft
     }
     var canSave: Bool {
-        ready && capturePresented && !appLock.concealed && !appLock.authenticating
-            && UIApplication.shared.applicationState == .active && !busy && !retryNeeded && !capturePending
+        ready && capturePresented && !appLockConcealed && !appLockAuthenticating
+            && applicationActive && !busy && !retryNeeded && !capturePending
             && !contextPickerPresented && !captureLinesConfirmationPresented && !captureCopilotEditing && !capturePrereadConfirming
             && captureIsCurrent && capture.flag("canSave")
     }
     var captureLinesConfirmationPresented: Bool { captureLinesConfirmation != nil && !bulkConfirm.isEmpty }
     var canConfirmCaptureLines: Bool {
         guard let confirmation = captureLinesConfirmation else { return false }
-        return ready && !busy && !retryNeeded && !capturePending && !appLock.concealed && !appLock.authenticating
-            && UIApplication.shared.applicationState == .active && captureLinesConfirmationCurrent(confirmation)
+        return ready && !busy && !retryNeeded && !capturePending && !appLockConcealed && !appLockAuthenticating
+            && applicationActive && captureLinesConfirmationCurrent(confirmation)
     }
     var contextPickerReady: Bool {
         !busy && !retryNeeded && captureIsCurrent && capture.object("picker").text("kind") == capturePickerKind
@@ -4966,7 +4980,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var taskAttachmentActionReady: Bool {
         ready && taskPresented && !taskEditor.isEmpty && !taskEditor.flag("readOnly")
-            && !appLock.concealed && !settingsSyncRestartRequired && !busy && !retryNeeded && !taskRecoverySaving
+            && !appLockConcealed && !settingsSyncRestartRequired && !busy && !retryNeeded && !taskRecoverySaving
             && !taskAttachmentWorking && taskFileImporterID == nil && !taskFileImporterPresented && !taskLinkSheetActive
             && !taskAttachmentOpening && taskFileOpenPresentation == nil
             && !taskScheduleUpdating && !taskChecklistReadPending && taskChecklistWriteKind == nil
@@ -5003,7 +5017,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func taskAttachmentClaimIsCurrent(_ claim: TaskFileImportClaim, requireGeneration: Bool = true) -> Bool {
-        host === claim.host && ready && !appLock.concealed && taskPresented
+        host === claim.host && ready && !appLockConcealed && taskPresented
             && viewedTaskID == claim.taskID && taskRecoverySession == claim.session
             && (!requireGeneration || taskRecoveryGeneration == claim.generation)
             && taskFileImporterID == claim.id && !Task.isCancelled
@@ -5930,7 +5944,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var taskReferenceEnabled: Bool {
-        taskPresented && !taskEditor.isEmpty && !taskView.isEmpty && !appLock.concealed
+        taskPresented && !taskEditor.isEmpty && !taskView.isEmpty && !appLockConcealed
             && !busy && !retryNeeded && !taskReferenceOpening && !taskAttachmentOpening
             && !taskRecoverySaving && !taskSavePending && !taskPersonCreateOwed && !taskPersonCreateNeedsReview
             && !taskLinkSubmitting && taskLinkSheet.isEmpty && taskDestinationKind.isEmpty
@@ -6220,7 +6234,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && taskFileOpenPresentation?.id == audio.presentationID && taskFileOpenPresentation?.kind == .audio
             && host === audio.host && ready && taskPresented && viewedTaskID == audio.taskID
             && taskRecoverySession == audio.session && taskRecoveryGeneration == audio.generation
-            && !appLock.concealed && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && applicationActive
     }
 
     private func startTaskAudio(presentationID: UUID, host: CoreHost, taskID: String, session: String,
@@ -6418,13 +6432,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var taskAIEditorAvailable: Bool {
         ready && workspaceAdmissionsOpen && taskPresented && taskInitialTab == "task" && !taskEditor.isEmpty
-            && !taskEditor.flag("readOnly") && !appLock.concealed && !settingsSyncRestartRequired && !retryNeeded
+            && !taskEditor.flag("readOnly") && !appLockConcealed && !settingsSyncRestartRequired && !retryNeeded
             && !taskSavePending && !taskRecoverySaving && !taskPersonCreateOwed && !taskPersonCreateNeedsReview
             && !taskReferenceOpening && !taskAttachmentOpening && !taskAttachmentWorking && !taskFileImporterPresented
             && taskFileOpenPresentation == nil && taskSharePayload == nil && taskOwnedMenuAction == nil
             && taskLinkSheet.isEmpty && taskDestinationKind.isEmpty && taskChecklistWriteKind == nil
             && !taskChecklistReadPending && taskChecklistLoaded && !taskHasActiveAttachmentOwner
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
     }
     var taskAICanRequest: Bool {
         taskAIEditorAvailable && !busy && !taskAIWorking && taskAIApplyTask == nil && taskAIRetirementTasks.isEmpty
@@ -7303,7 +7317,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var workspaceRetirementContextClean: Bool {
         !retryNeeded && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && !appLock.concealed && !appLock.authenticating && !appLockActive
+            && !appLockConcealed && !appLockAuthenticating && !appLockActive
             && notificationResponseContextClean && !backupDocumentPending && !backupTransferActive
             && !calendarFileImporterPresented && calendarFileImporterID == nil
             && !notificationSettingActive && !calendarSettingActive && calendarSubscriptionRuntimeRecovery == nil
@@ -8869,7 +8883,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private var notificationResponseForeground: Bool {
-        UIApplication.shared.applicationState == .active && !appLock.concealed && !appLock.authenticating
+        applicationActive && !appLockConcealed && !appLockAuthenticating
     }
 
     func receiveEntityLink(_ url: URL) {
@@ -10239,8 +10253,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func reminderLifecycleCurrent(_ owner: ReminderLifecycleOwner) -> Bool {
         host === owner.host && startupSyncCompletedHost === owner.host && completedStartupToken == owner.token
             && reminderGeneration == owner.generation && reminderSceneActive && ready && !retryNeeded
-            && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLock.concealed && !appLock.authenticating
-            && UIApplication.shared.applicationState == .active && !Task.isCancelled
+            && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLockConcealed && !appLockAuthenticating
+            && applicationActive && !Task.isCancelled
     }
 
     private func validateReminderLifecycleReply(_ raw: String) throws -> Double? {
@@ -10498,8 +10512,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         host === owner.host && startupSyncCompletedHost === owner.host && completedStartupToken == owner.token
             && calendarPushLifecycleOwner?.id == owner.id && calendarPushGeneration == owner.generation
             && calendarPushSceneActive && !calendarPushSettingSuspended && ready && !retryNeeded
-            && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLock.concealed && !appLock.authenticating
-            && UIApplication.shared.applicationState == .active && !Task.isCancelled
+            && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLockConcealed && !appLockAuthenticating
+            && applicationActive && !Task.isCancelled
     }
 
     private func ensureCalendarPushObservation(_ observed: CoreHost, token: UUID) async throws {
@@ -10991,7 +11005,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func searchOwnerCurrent(_ owner: SearchLifecycleOwner) -> Bool {
         host === owner.host && startupSyncCompletedHost === owner.host && completedStartupToken == owner.token
             && searchPublicationGeneration == owner.generation && searchSceneActive && ready && !retryNeeded
-            && !settingsSyncRestartRequired && UIApplication.shared.applicationState == .active && !Task.isCancelled
+            && !settingsSyncRestartRequired && applicationActive && !Task.isCancelled
     }
 
     private func sameSearchObservation(_ a: NativeSearchObservation?, _ b: NativeSearchObservation) -> Bool {
@@ -11017,7 +11031,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var productionWidgetFamilyEligible: Bool {
         workspaceAdmissionsOpen && productionWidgetFamilySelection != nil && host?.workspaceMode == .personal
-            && widgetFamilySystemColorScheme != nil && !appLock.concealed && !appLockActive
+            && widgetFamilySystemColorScheme != nil && !appLockConcealed && !appLockActive
             && !appLockRecoveryPending && !appLockAwaitingRefresh
     }
 
@@ -11035,7 +11049,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var watchEligible: Bool {
         workspaceAdmissionsOpen && NativeWatchSelection.admits(trustedSearchSelection, bundleIdentifier: Bundle.main.bundleIdentifier)
             && host?.workspaceMode == .personal
-            && !appLock.concealed && !appLockActive && !appLockRecoveryPending
+            && !appLockConcealed && !appLockActive && !appLockRecoveryPending
             && MindwtrWatchConnectivityReceiver.shared.isAvailable
     }
 
@@ -11455,8 +11469,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var automaticSyncGate: NativeAutomaticSyncGate {
         NativeAutomaticSyncGate(
-            foreground: foregroundSyncSceneActive && UIApplication.shared.applicationState == .active,
-            locked: appLock.concealed || appLockActive || appLockRecoveryPending,
+            foreground: foregroundSyncSceneActive && applicationActive,
+            locked: appLockConcealed || appLockActive || appLockRecoveryPending,
             busy: busy || reminderCaptureHandoverOwner != nil,
             contextClean: notificationResponseContextClean && surfaceRefreshAllowed,
             syncRunning: syncChangeTask != nil || foregroundSyncIntent != nil || foregroundSyncOwner != nil || foregroundSyncTask != nil,
@@ -11972,8 +11986,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func foregroundSyncCurrent(_ owner: ForegroundSyncOwner) -> Bool {
         host === owner.host && startupSyncCompletedHost === owner.host && completedStartupToken == owner.startupToken
             && foregroundSyncOwner?.id == owner.id && foregroundSyncGeneration == owner.generation
-            && !Task.isCancelled && foregroundSyncSceneActive && UIApplication.shared.applicationState == .active
-            && ready && !retryNeeded && !settingsSyncRestartRequired && !appLock.concealed && !appLockActive
+            && !Task.isCancelled && foregroundSyncSceneActive && applicationActive
+            && ready && !retryNeeded && !settingsSyncRestartRequired && !appLockConcealed && !appLockActive
             && !appLockRecoveryPending && foregroundSyncContextClean(owner.reason)
     }
 
@@ -12267,7 +12281,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var settingsVoiceCanOpen: Bool {
         settingsAIPresented && settingsVoiceOwner == nil && settingsVoiceTask == nil && settingsVoiceLocalTask == nil && settingsAITask == nil
             && settingsAITextOwner == nil && settingsAITextTask == nil && !busy && !retryNeeded
-            && ready && !appLock.concealed && selectedSurface == .settings
+            && ready && !appLockConcealed && selectedSurface == .settings
     }
     var settingsVoiceCanEdit: Bool {
         guard let owner = settingsVoiceOwner else { return false }
@@ -12278,8 +12292,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func voiceSettingsCurrent(_ owner: VoiceSettingsOwner) -> Bool {
         settingsVoiceOwner === owner && host === owner.host && completedStartupToken == owner.startup
             && settingsAISession == owner.summary && settingsAIPresented && settingsVoicePresented
-            && ready && workspaceAdmissionsOpen && selectedSurface == .settings && !capturePresented && !taskPresented && !appLock.concealed
-            && UIApplication.shared.applicationState == .active && !Task.isCancelled && !owner.retired
+            && ready && workspaceAdmissionsOpen && selectedSurface == .settings && !capturePresented && !taskPresented && !appLockConcealed
+            && applicationActive && !Task.isCancelled && !owner.retired
     }
     func openVoiceSettings() {
         guard settingsVoiceCanOpen, let original = host, let startup = completedStartupToken,
@@ -12662,8 +12676,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsAITextOwner === owner && owner.page == page && host === owner.host
             && completedStartupToken == owner.startup && settingsAISession == owner.summary
             && workspaceAdmissionsOpen && ready && settingsAIPresented && settingsAITextPresented
-            && selectedSurface == .settings && !capturePresented && !taskPresented && !appLock.concealed && !Task.isCancelled
-            && UIApplication.shared.applicationState == .active
+            && selectedSurface == .settings && !capturePresented && !taskPresented && !appLockConcealed && !Task.isCancelled
+            && applicationActive
     }
 
     func openAITextConfiguration() {
@@ -13187,9 +13201,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func aiSettingsSummaryCurrent(_ capturedHost: CoreHost, session: UUID) -> Bool {
         host === capturedHost && settingsAISession == session && ready && settingsAIPresented
-            && selectedSurface == .settings && !appLock.concealed && !retryNeeded && !Task.isCancelled
+            && selectedSurface == .settings && !appLockConcealed && !retryNeeded && !Task.isCancelled
             && settingsAIWrite == nil
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
     }
 
     func retryAISettingsSummary() {
@@ -13546,7 +13560,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private var settingsAIProofSettled: Bool {
         ready && !busy && !retryNeeded && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && !appLock.concealed && !appLock.authenticating && !appLockActive
+            && !appLockConcealed && !appLockAuthenticating && !appLockActive
             && selectedSurface == .settings && settingsAdvancedPresented && !settingsAIPresented
             && operationContextClean && notificationResponseContextClean
             && settingsAITask == nil && settingsAIReadID == nil && !settingsAILoading
@@ -13558,7 +13572,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && searchLifecycleTask == nil && searchLifecycleOwner == nil
             && notificationResponseTask == nil && entityLinkTask == nil && appleRemindersAutoTask == nil
             && calendarReadTask == nil && settingsAIProofSearchInFlight == 0
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
     }
     private var settingsAIProofWake: [String] {
         [String(foregroundSyncGeneration), String(reminderGeneration), String(calendarPushGeneration), String(searchGeneration),
@@ -13741,7 +13755,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func settingsSyncCurrent(_ capturedHost: CoreHost, _ session: UUID) -> Bool {
         host === capturedHost && settingsSyncSession == session && settingsSyncPresented
-            && selectedSurface == .settings && !appLock.concealed && !settingsSyncRestartRequired
+            && selectedSurface == .settings && !appLockConcealed && !settingsSyncRestartRequired
     }
 
 
@@ -13912,7 +13926,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private var gmailCycleAllowed: Bool {
         workspaceAdmissionsOpen && ready && !busy && !retryNeeded && !settingsSyncRestartRequired
-            && !appLock.concealed && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && applicationActive
     }
     private func bindGmailCapture() {
         let current = host?.workspaceMode == .personal && completedStartupToken != nil ? host : nil
@@ -14031,7 +14045,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func appleRemindersCurrent(_ owner: UUID) -> Bool {
         appleRemindersOwner == owner && ready && settingsSyncPresented && settingsRemindersPresented
-            && !appLock.concealed && appleRemindersActive && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && appleRemindersActive && applicationActive
     }
     private func waitForAppleRemindersReadmission(_ owner: UUID, session: UUID, from currentHost: CoreHost) async -> Bool {
         guard !Task.isCancelled, host === currentHost, appleRemindersSession == session,
@@ -14334,7 +14348,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     func settingsSyncEncryptionActionEnabled(_ action: CoreObject) -> Bool {
         guard settingsSyncCanEdit, !settingsSyncChecking, !settingsSyncDraftDirty,
-              foregroundSyncSceneActive, UIApplication.shared.applicationState == .active,
+              foregroundSyncSceneActive, applicationActive,
               settingsSyncEncryptionActionAllowed(action), !settingsSyncOpeningRevision.isEmpty,
               settingsSync.text("configRevision") == settingsSyncOpeningRevision else { return false }
         if action.text("type") == "submit" {
@@ -14349,7 +14363,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func settingsSyncEncryptionCurrent(_ owner: SettingsSyncEncryptionOwner) -> Bool {
         settingsSyncEncryptionOwner?.id == owner.id && settingsSyncCurrent(owner.host, owner.session)
             && settingsSyncGeneration == owner.generation && !Task.isCancelled
-            && foregroundSyncSceneActive && UIApplication.shared.applicationState == .active && !settingsSyncNeedsReload
+            && foregroundSyncSceneActive && applicationActive && !settingsSyncNeedsReload
     }
 
     private func settingsSyncEncryptionReply(_ encoded: String, action: Bool) throws -> CoreObject {
@@ -15221,13 +15235,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func diagnosticsCurrent(owner: UUID, session: UUID) -> Bool {
-        ready && !appLock.concealed && diagnosticsOwner == owner && diagnosticsSession == session
+        ready && !appLockConcealed && diagnosticsOwner == owner && diagnosticsSession == session
             && diagnosticsCacheIsCurrent
     }
 
     func diagnosticsFileActionsEnabled(owner: UUID) -> Bool {
         diagnosticsOwner == owner && diagnosticsSession != nil && diagnosticsCacheIsCurrent
-            && ready && !appLock.concealed && !busy && !diagnosticsFileBusy && diagnosticsShare == nil
+            && ready && !appLockConcealed && !busy && !diagnosticsFileBusy && diagnosticsShare == nil
             && !backupExportBusy && backupShare == nil && !backupTransferActive
     }
 
@@ -15785,7 +15799,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var gettingStartedCanAdd: Bool {
         diagnosticsToggleEnabled && diagnosticsOwner == settingsDiagnosticsOwner && completedStartupToken != nil
             && selectedSurface == .settings && workspaceAdmissionsOpen && !settingsAIPresented && settingsAICanOpen
-            && !capturePresented && !taskPresented && UIApplication.shared.applicationState == .active
+            && !capturePresented && !taskPresented && applicationActive
     }
     var gettingStartedCanOpen: Bool {
         guard let owner = gettingStartedOwner else { return false }
@@ -15795,7 +15809,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         gettingStartedOwner === owner && host === owner.host && completedStartupToken == owner.startup
             && !owner.retired && workspaceAdmissionsOpen && selectedSurface == .settings && settingsDataPresented
             && diagnosticsCurrent(owner: settingsDiagnosticsOwner, session: owner.session)
-            && !capturePresented && !taskPresented && !Task.isCancelled && UIApplication.shared.applicationState == .active
+            && !capturePresented && !taskPresented && !Task.isCancelled && applicationActive
     }
     func addGettingStartedContent() {
         guard gettingStartedCanAdd, let currentHost = host, let startup = completedStartupToken,
@@ -15963,8 +15977,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         host === capturedHost && settingsAboutSession == session && ready
             && selectedSurface == .settings && settingsAboutPresented
             && (!requiringAdmission || (!busy || settingsAboutBusySession == session) && !retryNeeded)
-            && !settingsSyncRestartRequired && !appLock.concealed
-            && UIApplication.shared.applicationState == .active
+            && !settingsSyncRestartRequired && !appLockConcealed
+            && applicationActive
     }
 
     var settingsAboutCanCancel: Bool { settingsAboutPresented && settingsAboutBusySession != nil }
@@ -16512,13 +16526,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func calendarSettingsPageCurrent(_ currentHost: CoreHost, session: UUID) -> Bool {
         host === currentHost && calendarSettingsPageHost === currentHost && calendarSettingsSession == session
-            && ready && selectedSurface == .settings && settingsCalendarPresented && !appLock.concealed
+            && ready && selectedSurface == .settings && settingsCalendarPresented && !appLockConcealed
     }
 
     private func calendarSettingsCurrent(owner: UUID) -> Bool {
         calendarSettingOwner == owner && host === calendarSettingOwnerHost && ready
-            && selectedSurface == .settings && settingsCalendarPresented && !appLock.concealed
-            && calendarSettingsApplicationActive && UIApplication.shared.applicationState == .active
+            && selectedSurface == .settings && settingsCalendarPresented && !appLockConcealed
+            && calendarSettingsApplicationActive && applicationActive
     }
 
     private func waitForCalendarSettingsReadmission(owner: UUID, session: UUID) async -> Bool {
@@ -16738,7 +16752,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarFileImportClaim?.id == claim.id && calendarFileImporterID == claim.id
             && calendarSubscriptionDraftID == claim.draft && !Task.isCancelled
             && calendarSettingsPageCurrent(claim.host, session: claim.session)
-            && calendarSettingsApplicationActive && UIApplication.shared.applicationState == .active
+            && calendarSettingsApplicationActive && applicationActive
     }
 
     func prepareCalendarFileImport() {
@@ -17189,8 +17203,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func notificationSettingsCurrent(owner: UUID) -> Bool {
         notificationSettingWrite.operation == owner && host === notificationSettingWrite.pending?.transport && ready
-            && selectedSurface == .settings && settingsNotificationsPresented && !appLock.concealed
-            && notificationSettingsApplicationActive && UIApplication.shared.applicationState == .active
+            && selectedSurface == .settings && settingsNotificationsPresented && !appLockConcealed
+            && notificationSettingsApplicationActive && applicationActive
     }
 
     private func waitForNotificationSettingsReadmission(owner: UUID, session: UUID) async -> Bool {
@@ -18703,8 +18717,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func inlineChecklistEnabled(_ row: CoreObject, writing: Bool = false, shown: Bool = false, surface: Surface? = nil) -> Bool {
         guard ready, workspaceAdmissionsOpen, !operationBusy(shown: shown), !retryNeeded, inlineChecklistPending == nil, rowQuickStatusPending == nil,
-              !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLock.authenticating,
-              UIApplication.shared.applicationState == .active, row.text("status") != "reference",
+              !settingsSyncRestartRequired, !appLockRecoveryPending, !appLockConcealed, !appLockAuthenticating,
+              applicationActive, row.text("status") != "reference",
               !row.text("id").isEmpty, !row.text("taskRevision").isEmpty,
               taskCardSurfaceActions(shown: shown, surface: surface), taskCardCurrentRow(row, surface: surface) else { return false }
         return !writing || (!row.flag("readOnly") && ((surface ?? selectedSurface) != .project || !projectDetail.flag("readOnly")))
@@ -18795,7 +18809,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func inlineChecklistWarm(_ owner: InlineChecklistOwner) -> Bool {
         host === owner.host && owner.context == taskCardPresentationContext && owner.foreground == foregroundSyncGeneration
-            && !appLock.concealed && !appLock.authenticating && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && applicationActive
             && inlineChecklistContextClean
     }
 
@@ -18867,8 +18881,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let surface = surface ?? selectedSurface
         return ready && workspaceAdmissionsOpen && !operationBusy(shown: shown) && !retryNeeded && inlineChecklistPending == nil && rowQuickStatusPending == nil
             && rowSwipeOwner == nil && !rowTaskDatesPending && !rowTaskDestinationPending && !rowTaskBackdatePending && !taskChecklistMovePending
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && (surface != .project || !projectDetail.flag("readOnly"))
             && (surface == .reference ? referenceActionsEnabled : taskCardSurfaceActions(shown: shown, surface: surface))
             && (shown || notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: surface == .project))
@@ -19000,8 +19014,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func rowSwipeWarm(_ context: RowSwipeContext) -> Bool {
         host === context.host && ready && workspaceAdmissionsOpen && context.context.utf8.elementsEqual(taskCardPresentationContext.utf8)
             && context.foreground == foregroundSyncGeneration && !Task.isCancelled
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project)
     }
     private func rowSwipeOwned(_ owner: RowSwipeOwner) -> Bool {
@@ -19017,8 +19031,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if rowSwipeRetryRequest?.utf8.elementsEqual(request.utf8) == true { retryNeeded = false }
     }
     var rowSwipeMutationRetryError: String? {
-        guard ready, !busy, workspaceAdmissionsOpen, !appLock.concealed,
-              UIApplication.shared.applicationState == .active,
+        guard ready, !busy, workspaceAdmissionsOpen, !appLockConcealed,
+              applicationActive,
               notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project) else { return nil }
         if rowSwipeMutationPending { return rowSwipeMutationError ?? label("persistence.failureMessage") }
         guard let context = rowSwipeFailureContext, rowSwipeWarm(context) else { return nil }
@@ -19068,8 +19082,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard taskActionNotice.text("source") == "rowDelete" else { return true }
         guard let origin = rowSwipeDeleteOrigin else { return false }
         return rowSwipeDeleteNoticeMatches(origin) && host === origin.deletion.context.host && ready && !busy && !retryNeeded
-            && !rowSwipeMutationPending && workspaceAdmissionsOpen && !appLock.concealed && !appLock.authenticating
-            && UIApplication.shared.applicationState == .active
+            && !rowSwipeMutationPending && workspaceAdmissionsOpen && !appLockConcealed && !appLockAuthenticating
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project)
     }
     private func undoRowTaskDelete() async {
@@ -19217,8 +19231,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func rowTaskDatesWarm(_ context: RowTaskDatesContext) -> Bool {
         host === context.host && ready && workspaceAdmissionsOpen && context.context.utf8.elementsEqual(taskCardPresentationContext.utf8)
             && context.foreground == foregroundSyncGeneration && !Task.isCancelled && archiveBulkDeleteConfirmation.isEmpty
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project,
                                                    allowingRowTaskDates: true)
     }
@@ -19446,7 +19460,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var rowTaskDatesRetryError: String? {
         guard !rowTaskDatesPresented, ready, !busy, workspaceAdmissionsOpen,
-              !appLock.concealed, UIApplication.shared.applicationState == .active,
+              !appLockConcealed, applicationActive,
               notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project) else { return nil }
         if rowTaskDatesPending { return rowTaskDatesError ?? label("persistence.failureMessage") }
         guard let context = rowTaskDatesFailureContext, rowTaskDatesWarm(context) else { return nil }
@@ -19539,8 +19553,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func rowTaskDestinationWarm(_ context: RowTaskDestinationContext) -> Bool {
         host === context.host && ready && workspaceAdmissionsOpen && context.context.utf8.elementsEqual(taskCardPresentationContext.utf8)
             && context.foreground == foregroundSyncGeneration && !Task.isCancelled && archiveBulkDeleteConfirmation.isEmpty
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project,
                                                    allowingRowTaskDestination: true)
     }
@@ -19657,7 +19671,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var rowTaskDestinationRetryError: String? {
         guard !rowTaskDestinationPresented, ready, !busy, workspaceAdmissionsOpen,
-              !appLock.concealed, UIApplication.shared.applicationState == .active,
+              !appLockConcealed, applicationActive,
               notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project) else { return nil }
         if rowTaskDestinationPending { return rowTaskDestinationError ?? label("persistence.failureMessage") }
         guard let context = rowTaskDestinationFailureContext, rowTaskDestinationWarm(context) else { return nil }
@@ -19807,8 +19821,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func taskChecklistMoveWarm(_ context: TaskChecklistMoveContext) -> Bool {
         host === context.host && ready && workspaceAdmissionsOpen && context.context.utf8.elementsEqual(taskCardPresentationContext.utf8)
             && context.foreground == foregroundSyncGeneration && !Task.isCancelled && archiveBulkDeleteConfirmation.isEmpty
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project,
                                                    allowingTaskChecklistMove: true)
     }
@@ -19943,7 +19957,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var taskChecklistMoveRetryError: String? {
         guard !taskChecklistMovePresented, ready, !busy, workspaceAdmissionsOpen,
-              !appLock.concealed, UIApplication.shared.applicationState == .active,
+              !appLockConcealed, applicationActive,
               notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project) else { return nil }
         if taskChecklistMovePending { return taskChecklistMoveError ?? label("persistence.failureMessage") }
         guard let context = taskChecklistMoveFailureContext, taskChecklistMoveWarm(context) else { return nil }
@@ -19984,8 +19998,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let origin = taskChecklistMoveOrigin else { return false }
         return host === origin.move.context.host && ready && workspaceAdmissionsOpen && !busy && !retryNeeded
             && !taskChecklistMovePending && !taskChecklistMovePresented && taskChecklistMoveFailureContext == nil
-            && archiveBulkDeleteConfirmation.isEmpty && !appLock.concealed && !appLock.authenticating
-            && !settingsSyncRestartRequired && !appLockRecoveryPending && UIApplication.shared.applicationState == .active
+            && archiveBulkDeleteConfirmation.isEmpty && !appLockConcealed && !appLockAuthenticating
+            && !settingsSyncRestartRequired && !appLockRecoveryPending && applicationActive
             && taskChecklistMoveNoticeMatches(origin)
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project)
     }
@@ -20106,8 +20120,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func rowTaskBackdateWarm(_ context: RowTaskBackdateContext) -> Bool {
         host === context.host && ready && workspaceAdmissionsOpen && context.context == taskCardPresentationContext
             && context.foreground == foregroundSyncGeneration && !Task.isCancelled
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive
             && notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project,
                                                    allowingRowTaskBackdate: true)
     }
@@ -20198,7 +20212,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var rowTaskBackdateRetryError: String? {
         guard rowTaskBackdatePending, !rowTaskBackdatePresented, ready, !busy, workspaceAdmissionsOpen,
-              !appLock.concealed, UIApplication.shared.applicationState == .active,
+              !appLockConcealed, applicationActive,
               notificationResponseContextIsClean(allowingReviewGuide: true, allowingProjectNotes: selectedSurface == .project) else { return nil }
         return rowTaskBackdateError ?? label("task.completionOutcomeUnknown")
     }
@@ -20314,8 +20328,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func rowQuickStatusEnabled(_ row: CoreObject) -> Bool {
         ready && workspaceAdmissionsOpen && !busy && !retryNeeded && inlineChecklistPending == nil && rowQuickStatusPending == nil
-            && !appLock.concealed && !appLock.authenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && UIApplication.shared.applicationState == .active && !row.flag("readOnly")
+            && !appLockConcealed && !appLockAuthenticating && !settingsSyncRestartRequired && !appLockRecoveryPending
+            && applicationActive && !row.flag("readOnly")
             && !row.text("id").isEmpty && !row.text("taskRevision").isEmpty
             && (selectedSurface != .project || !projectDetail.flag("readOnly"))
             && taskCardSurfaceActionsEnabled && taskCardCurrentRow(row)
@@ -20417,7 +20431,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func rowQuickStatusWarm(_ owner: RowQuickStatusOwner) -> Bool {
         host === owner.host && owner.context == taskCardPresentationContext && owner.foreground == foregroundSyncGeneration
-            && !appLock.concealed && !appLock.authenticating && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !appLockAuthenticating && applicationActive
             && rowQuickStatusContextClean()
     }
 
@@ -25343,7 +25357,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func boardDragSnapshotIsCurrent(_ displayed: CoreObject, column: CoreObject, filters: CoreObject) -> Bool {
         let row = displayed.object("row"), status = column.text("status")
-        guard !appLock.concealed, !Task.isCancelled, UIApplication.shared.applicationState == .active,
+        guard !appLockConcealed, !Task.isCancelled, applicationActive,
               taskCompletionRequest == nil, taskActionUndoRequest == nil,
               !referenceProjectNextActionPending, ["inbox", "next", "waiting", "someday", "done"].contains(status),
               row.text("status").utf8.elementsEqual(status.utf8),
@@ -25399,7 +25413,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func boardOrderDragIsCurrent(_ capture: BoardOrderDragCapture) -> Bool {
-        guard let host, capture.hostID == ObjectIdentifier(host), !appLock.concealed,
+        guard let host, capture.hostID == ObjectIdentifier(host), !appLockConcealed,
               capture.generation == boardGeneration,
               let displayed = try? decode(capture.displayedJSON), let column = try? decode(capture.columnJSON),
               let filters = try? decode(capture.filtersJSON) else { return false }
@@ -26045,7 +26059,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func calendarComposerOpeningCurrent(host currentHost: CoreHost, session: UUID, query: String, revision: String, state: CoreObject) -> Bool {
         let current = calendarView.object("state")
         return host === currentHost && calendarViewHost === currentHost && calendarPageSession == session
-            && !appLock.concealed && calendarFeedApplicationActive && !Task.isCancelled
+            && !appLockConcealed && calendarFeedApplicationActive && !Task.isCancelled
             && selectedSurface == .calendar && calendarCurrent && calendarQuery == query
             && calendarView.text("revision") == revision
             && current.text("selectedDate") == state.text("selectedDate")
@@ -26315,7 +26329,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func calendarReadCurrent(_ currentHost: CoreHost, session: UUID, generation: Int, query: String) -> Bool {
         host === currentHost && calendarPageSession == session && calendarReadGeneration == generation
-            && selectedSurface == .calendar && calendarQuery == query && !appLock.concealed
+            && selectedSurface == .calendar && calendarQuery == query && !appLockConcealed
             && calendarFeedApplicationActive && !Task.isCancelled
     }
 
@@ -26643,7 +26657,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && calendarView.text("revision").utf8.elementsEqual(intent.revision.utf8)
             && calendarEventSame(calendarView.object("state"), intent.state)
             && ready && selectedSurface == .calendar && calendarItemPresented && calendarViewFeed.text("status") == "ready"
-            && calendarFeedApplicationActive && !appLock.concealed && !Task.isCancelled
+            && calendarFeedApplicationActive && !appLockConcealed && !Task.isCancelled
     }
 
     private func calendarEventOpenSessionCurrent(_ session: CalendarEventOpenSession) -> Bool {
@@ -26655,8 +26669,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && ready && calendarCurrent && selectedSurface == .calendar && calendarViewFeed.text("status") == "ready"
             && !retryNeeded && !taskPresented && !capturePresented && !morePresented && !areaPickerPresented
             && !calendarItemPresented && !calendarComposerPresented
-            && calendarFeedApplicationActive && UIApplication.shared.applicationState == .active
-            && !appLock.concealed && !Task.isCancelled
+            && calendarFeedApplicationActive && applicationActive
+            && !appLockConcealed && !Task.isCancelled
     }
 
     func calendarEventOpenCanPresent(_ id: UUID) -> Bool {
@@ -27023,9 +27037,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var reviewAIAvailable: Bool {
         ready && workspaceAdmissionsOpen && selectedSurface == .review && reviewGuidePresented && reviewKind == "weekly"
-            && reviewGuide.object("content").text("step") == "stale" && !appLock.concealed && !settingsSyncRestartRequired
+            && reviewGuide.object("content").text("step") == "stale" && !appLockConcealed && !settingsSyncRestartRequired
             && !taskPresented && !areaPickerPresented && !reviewPickerPresented && !mindSweepPresented && !processInboxPresented
-            && !capturePresented && !morePresented && UIApplication.shared.applicationState == .active
+            && !capturePresented && !morePresented && applicationActive
     }
     var reviewAICanRequest: Bool {
         reviewAIAvailable && reviewActionsEnabled && reviewGuide.object("content").object("ai").flag("enabled")
@@ -27977,7 +27991,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func contextsReadAllowed(_ generation: Int, ownsOperation: Bool) -> Bool {
         !Task.isCancelled && generation == contextsGeneration && selectedSurface == .contexts
-            && !retryNeeded && !taskPresented && !appLock.concealed && (ownsOperation || (!areaPickerPresented && !busy))
+            && !retryNeeded && !taskPresented && !appLockConcealed && (ownsOperation || (!areaPickerPresented && !busy))
     }
 
     private func readContexts(ownsOperation: Bool = false, ownedGuard: (() -> Bool)? = nil) async {
@@ -29257,7 +29271,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func canOpenTaskListSort(_ caller: TaskListSortCaller, shown: Bool = false) -> Bool {
-        guard ready, host != nil, !operationBusy(shown: shown), !retryNeeded, !appLock.concealed,
+        guard ready, host != nil, !operationBusy(shown: shown), !retryNeeded, !appLockConcealed,
               !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked,
               !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending, !taskStatusMenuPresented,
               !capturePresented, !areaPickerPresented, !taskPresented, !morePresented,
@@ -29271,7 +29285,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func taskListSortCurrent(_ caller: TaskListSortCaller, presentation: UUID, host owner: CoreHost) -> Bool {
         host === owner && taskListSortHost === owner && taskListSortCaller == caller
-            && taskListSortPresentationID == presentation && ready && !appLock.concealed
+            && taskListSortPresentationID == presentation && ready && !appLockConcealed
             && selectedSurface == taskListSortSurface(caller)
             && (caller != .reference || referencePanel == "sort")
             && !capturePresented && !areaPickerPresented && !taskPresented
@@ -29476,14 +29490,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var inboxActionsEnabled: Bool { inboxActions(shown: false) }
     var inboxActionsShown: Bool { inboxActions(shown: true) }
     private func inboxActions(shown: Bool) -> Bool {
-        ready && (shown || selectedSurface == .inbox) && (shown ? inboxCurrentShown : inboxCurrent) && !operationBusy(shown: shown) && !retryNeeded && !appLock.concealed
+        ready && (shown || selectedSurface == .inbox) && (shown ? inboxCurrentShown : inboxCurrent) && !operationBusy(shown: shown) && !retryNeeded && !appLockConcealed
             && (shown || (!taskPresented && !capturePresented && !areaPickerPresented && !morePresented))
             && !inboxGroupPresented && !inboxSortPresented && !inboxFiltersPresented && !inboxFilterWorkPending
             && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked
     }
     var inboxGroupActionsEnabled: Bool {
         inboxGroupPresented && ready && selectedSurface == .inbox && inboxCurrent && !busy && !retryNeeded
-            && !appLock.concealed && !taskPresented && !capturePresented && !areaPickerPresented
+            && !appLockConcealed && !taskPresented && !capturePresented && !areaPickerPresented
             && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked
     }
 
@@ -29529,7 +29543,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func inboxReadCurrent(_ owner: CoreHost, generation: Int, params: CoreObject) -> Bool {
         host === owner && selectedSurface == .inbox && inboxGeneration == generation
-            && !appLock.concealed && !Task.isCancelled
+            && !appLockConcealed && !Task.isCancelled
             && (try? json(inboxParams)).map { encoded in
                 (try? json(params)).map { encoded.utf8.elementsEqual($0.utf8) } == true
             } == true
@@ -29598,7 +29612,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var inboxFiltersShown: Bool { canOpenTaskListSort(.inbox, shown: true) }
     var inboxFilterControlsEnabled: Bool {
         inboxFiltersPresented && ready && selectedSurface == .inbox && inboxCurrent
-            && !busy && !retryNeeded && !appLock.concealed && !inboxFilterWorkPending
+            && !busy && !retryNeeded && !appLockConcealed && !inboxFilterWorkPending
             && !taskPresented && !capturePresented && !areaPickerPresented && !inboxSortPresented
             && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked
     }
@@ -29899,7 +29913,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private var projectSelectionContextClean: Bool { projectSelectionContextIsClean() }
     private func projectSelectionContextIsClean(allowingComposer: Bool = false, allowingOrganize: Bool = false) -> Bool {
-        (allowingOrganize || !projectBulkOrganizePresented) && (allowingComposer || !projectBulkComposerPresented) && !appLock.concealed && UIApplication.shared.applicationState == .active
+        (allowingOrganize || !projectBulkOrganizePresented) && (allowingComposer || !projectBulkComposerPresented) && !appLockConcealed && applicationActive
             && !taskPresented && !capturePresented && !areaPickerPresented && !areaManagerPresented && !morePresented
             && !projectViewOptionsPresented && !projectFiltersPresented && !projectTaskSortPresented
             && !projectSectionsPresented && !projectAreaPresented && !projectTagsPresented && projectDateField == nil
@@ -29911,7 +29925,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectSelectionExitEnabled: Bool {
         ready && selectedSurface == .project && !retryNeeded && !projectBulkCompositionBlocked
-            && !appLock.concealed && (!busy || projectSelectionReadOwner != nil)
+            && !appLockConcealed && (!busy || projectSelectionReadOwner != nil)
     }
     var projectBulkRangeEnabled: Bool {
         projectRowsEnabled && projectSelectionMode && projectSelectionContextClean
@@ -29925,7 +29939,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectBulkRetryError: String? {
         guard projectBulkOwner != nil || projectDeleteUndoOwner != nil, host != nil, ready, !busy,
-              !appLock.concealed, UIApplication.shared.applicationState == .active else { return nil }
+              !appLockConcealed, applicationActive else { return nil }
         return label(projectDeleteUndoOwner != nil ? "task.trashOutcomeUnknown"
             : projectBulkOwner?.operation == .delete ? "task.archiveDeleteOutcomeUnknown" : "task.doneStatusOutcomeUnknown")
     }
@@ -30735,7 +30749,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let enabled = surface == .waiting ? waitingActionsEnabled : surface == .someday ? somedayActionsEnabled
             : surface == .review ? reviewActionsEnabled : contextsActionsEnabled && contextsPickerName.isEmpty
         return enabled && !taskStatusMenuPresented
-            && !appLock.concealed && UIApplication.shared.applicationState == .active && statusListMoveOwner == nil
+            && !appLockConcealed && applicationActive && statusListMoveOwner == nil
     }
     func statusListTaskSelected(_ id: String) -> Bool { statusListSelectedIDBytes.contains(Data(id.utf8)) }
     func statusListTaskSelectable(_ row: CoreObject) -> Bool {
@@ -30743,7 +30757,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return !row.flag("readOnly") && ([.review, .contexts].contains(surface) || row.text("status") == statusListName(surface))
     }
     var statusListSelectionExitEnabled: Bool {
-        ready && statusListSurface != nil && !retryNeeded && statusListMoveOwner == nil && !appLock.concealed
+        ready && statusListSurface != nil && !retryNeeded && statusListMoveOwner == nil && !appLockConcealed
             && (!busy || statusListSelectionReadOwner != nil)
     }
     func statusListBulkStatusEnabled(_ status: String) -> Bool {
@@ -30957,8 +30971,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func statusListBulkWarm(_ context: StatusListBulkContext, generation: Int? = nil) -> Bool {
         host === context.host && ready && selectedSurface == context.surface
             && statusListSelectionGeneration == (generation ?? context.selectionGeneration)
-            && foregroundSyncGeneration == context.foreground && !Task.isCancelled && !appLock.concealed
-            && UIApplication.shared.applicationState == .active
+            && foregroundSyncGeneration == context.foreground && !Task.isCancelled && !appLockConcealed
+            && applicationActive
             && !taskPresented && !capturePresented && !areaPickerPresented && !morePresented && !taskStatusMenuPresented
     }
     func moveSelectedStatusListTasks(status: String) async {
@@ -31251,8 +31265,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         inboxBulkMutationPending || inboxBulkConfirmation != nil || inboxBulkTagPresented || inboxBulkRemovePresented || inboxBulkOrganizePresented
     }
     var inboxBulkRetryError: String? {
-        guard let owner = inboxBulkMutationHost, host === owner, ready, !busy, !appLock.concealed,
-              UIApplication.shared.applicationState == .active,
+        guard let owner = inboxBulkMutationHost, host === owner, ready, !busy, !appLockConcealed,
+              applicationActive,
               !taskPresented, !capturePresented, !areaPickerPresented, !morePresented,
               !inboxGroupPresented, !inboxSortPresented, !inboxFiltersPresented, !taskStatusMenuPresented,
               !mindSweepPresented, !processInboxPresented, !calendarComposerPresented, !calendarItemPresented else { return nil }
@@ -31261,13 +31275,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private var inboxBulkSelectionEnabled: Bool {
         inboxActionsEnabled && inboxSelectionMode && !taskStatusMenuPresented
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
             && !mindSweepPresented && !processInboxPresented && !calendarComposerPresented && !calendarItemPresented
             && !inboxSelectedIDs.isEmpty && inboxSelectedRevisions.count == inboxSelectedIDs.count
     }
     var inboxBulkDeleteEnabled: Bool {
         inboxActionsEnabled && inboxSelectionMode && !taskStatusMenuPresented
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
             && !inboxSelectedIDs.isEmpty && inboxSelectedRevisions.count == inboxSelectedIDs.count
             && inboxBulk.object("bar").object("delete").flag("enabled")
     }
@@ -31277,7 +31291,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     var inboxSelectionExitEnabled: Bool {
-        ready && selectedSurface == .inbox && !retryNeeded && !appLock.concealed
+        ready && selectedSurface == .inbox && !retryNeeded && !appLockConcealed
             && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked && (!busy || inboxSelectionReading)
     }
 
@@ -31458,7 +31472,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func inboxBulkConfirmationCurrent(_ context: InboxBulkConfirmation) -> Bool {
         host === context.host && ready && selectedSurface == .inbox && inboxCurrent && inboxSelectionMode
-            && !appLock.concealed && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && applicationActive
             && foregroundSyncGeneration == context.foregroundGeneration && !Task.isCancelled
             && !taskPresented && !capturePresented && !areaPickerPresented && !morePresented
             && !inboxGroupPresented && !inboxSortPresented && !inboxFiltersPresented && !taskStatusMenuPresented
@@ -31480,8 +31494,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func inboxTasksMoveWarm(on owner: CoreHost, generation: Int, foreground: Int) -> Bool {
         host === owner && ready && selectedSurface == .inbox && inboxSelectionGeneration == generation
-            && foregroundSyncGeneration == foreground && !Task.isCancelled && !appLock.concealed
-            && UIApplication.shared.applicationState == .active
+            && foregroundSyncGeneration == foreground && !Task.isCancelled && !appLockConcealed
+            && applicationActive
             && !taskPresented && !capturePresented && !areaPickerPresented && !morePresented
             && !inboxGroupPresented && !inboxSortPresented && !inboxFiltersPresented && !taskStatusMenuPresented
             && !mindSweepPresented && !processInboxPresented && !calendarComposerPresented && !calendarItemPresented
@@ -32093,7 +32107,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var bulkOrganizeSource: String { inboxBulkOrganizeContext?.source ?? "inbox" }
     var projectBulkOrganizePresented: Bool { inboxBulkOrganizePresented && bulkOrganizeIsProject }
     var bulkOrganizeVisible: Bool {
-        inboxBulkOrganizePresented && !appLock.concealed
+        inboxBulkOrganizePresented && !appLockConcealed
             && selectedSurface == (bulkOrganizeIsProject ? .project : bulkOrganizeStatusSurface ?? .inbox)
     }
     private var bulkOrganizeMutationPending: Bool {
@@ -33368,7 +33382,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     var trashSelectionCanClose: Bool {
         ready && selectedSurface == .trash && !busy && !retryNeeded && !taskPresented && !capturePresented
-            && !areaPickerPresented && !appLock.concealed && !settingsSyncRestartRequired && trashBulkRequest == nil && trashPurgeConfirmation == nil
+            && !areaPickerPresented && !appLockConcealed && !settingsSyncRestartRequired && trashBulkRequest == nil && trashPurgeConfirmation == nil
     }
 
     private func finishTrashOperation(_ owner: UUID, host operationHost: CoreHost) {
@@ -38082,7 +38096,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var projectAttachmentDownloadContextClean: Bool {
         ready && !retryNeeded && !settingsSyncRestartRequired && !appLockRecoveryPending
-            && !appLock.concealed && !appLockActive && foregroundSyncOwner == nil
+            && !appLockConcealed && !appLockActive && foregroundSyncOwner == nil
             && !capturePresented && !capturePending && draft.isEmpty && noteDraft.isEmpty
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
             && !mindSweepPresented && mindSweepRequest == nil && mindSweepDraft.isEmpty
@@ -38146,7 +38160,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         host === owner.host && projectAttachmentDownloadOwner?.id == owner.id
             && projectAttachmentDownloadGeneration == owner.generation
             && (!requireClaim || projectAttachmentOpenClaim == owner.id)
-            && !Task.isCancelled && foregroundSyncSceneActive && UIApplication.shared.applicationState == .active
+            && !Task.isCancelled && foregroundSyncSceneActive && applicationActive
             && projectAttachmentDownloadContextClean && selectedSurface == .project
             && projectFilterSession == owner.session && projectHeader.text("id") == owner.projectID
             && projectDetail.text("projectId") == owner.projectID
@@ -38295,7 +38309,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func dismissProjectAttachmentOpenError() { projectAttachmentOpenError = nil }
 
     private func projectFileImportCurrent(_ claim: ProjectFileImportClaim) -> Bool {
-        host === claim.host && ready && !Task.isCancelled && !appLock.concealed
+        host === claim.host && ready && !Task.isCancelled && !appLockConcealed
             && projectFileImportClaim?.id == claim.id && projectFileImporterID == claim.id
             && projectAttachmentEditContext(claim.projectID, session: claim.session)
     }
@@ -38781,7 +38795,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func projectAttachmentEditContext(_ id: String, session: Int) -> Bool {
         selectedSurface == .project && projectCurrent && projectFilterSession == session
             && projectHeader.text("id") == id && projectDetail.text("projectId") == id
-            && !projectDetail.flag("readOnly") && !appLock.concealed
+            && !projectDetail.flag("readOnly") && !appLockConcealed
     }
 
     private func readProjectAttachmentEditOptions(projectID id: String, session: Int) async throws {
@@ -39226,7 +39240,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var projectNotesReferenceEnabled: Bool {
-        projectViewOpenEnabled && !appLock.concealed && projectNotesExpanded && !projectNotesEditMode
+        projectViewOpenEnabled && !appLockConcealed && projectNotesExpanded && !projectNotesEditMode
             && !projectViewOptionsPresented && !projectTaskSortPresented && !projectFiltersPresented
             && projectNotesCurrent && !projectNotesWritePending
             && projectNotes.text("revision") == projectDetail.text("mutationRevision")
@@ -39990,7 +40004,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var taskRecoveryRestoreAdmitted: Bool {
-        ready && !appLock.concealed && !busy && host != nil && (taskRecoverySnapshot != nil || taskRecoveryCorrupt)
+        ready && !appLockConcealed && !busy && host != nil && (taskRecoverySnapshot != nil || taskRecoveryCorrupt)
     }
 
     func restoreTaskRecovery() async {
@@ -40602,7 +40616,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let owner = referenceProjectNextActionOwner else { return false }
         return host === owner.host && selectedSurface == owner.surface && foregroundSyncGeneration == owner.foreground
             && (owner.surface != .project || projectFilterSession == owner.projectSession)
-            && !appLock.concealed && !Task.isCancelled && UIApplication.shared.applicationState == .active
+            && !appLockConcealed && !Task.isCancelled && applicationActive
     }
 
     private var referenceProjectNextActionContextClean: Bool {
@@ -40903,8 +40917,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func boardCompletionUndoWarm(_ owner: BoardCompletionUndoOwner, foreground: Int) -> Bool {
         boardCompletionUndoOwned(owner) && host === owner.host && selectedSurface == .board
-            && foregroundSyncGeneration == foreground && !Task.isCancelled && !appLock.concealed
-            && UIApplication.shared.applicationState == .active && !taskPresented && !capturePresented
+            && foregroundSyncGeneration == foreground && !Task.isCancelled && !appLockConcealed
+            && applicationActive && !taskPresented && !capturePresented
     }
 
     func undoTaskAction() async {
@@ -42948,14 +42962,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return nil
     }
     var captureVoiceCanStart: Bool {
-        ready && capturePresented && !busy && !retryNeeded && !appLock.concealed && shareCaptureOwner == nil
+        ready && capturePresented && !busy && !retryNeeded && !appLockConcealed && shareCaptureOwner == nil
             && !captureLinesConfirmationPresented && !contextPickerPresented
             && captureVoiceTask == nil && voiceCaptureOwner == nil && voiceSpeechOwner == nil
-            && workspaceAdmissionsOpen && UIApplication.shared.applicationState == .active
+            && workspaceAdmissionsOpen && applicationActive
     }
     var captureVoiceCanStop: Bool {
         captureVoiceIsRecording && captureVoiceTask == nil && !busy && !retryNeeded
-            && voiceCaptureOwner?.handle != nil && !appLock.concealed
+            && voiceCaptureOwner?.handle != nil && !appLockConcealed
     }
     var captureVoiceCanCancel: Bool {
         (captureVoiceIsRecording || captureVoiceState == .requestingPermission) && !busy && !retryNeeded
@@ -42963,7 +42977,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var captureVoiceWorking: Bool { captureVoiceState == .requestingPermission || captureVoiceState == .saving }
     private func voiceCaptureCurrent(_ owner: VoiceCaptureOwner, presentation: Bool = true) -> Bool {
         voiceCaptureOwner === owner && host === owner.host && completedStartupToken == owner.startup
-            && ready && workspaceAdmissionsOpen && !owner.retired && !appLock.concealed && !Task.isCancelled
+            && ready && workspaceAdmissionsOpen && !owner.retired && !appLockConcealed && !Task.isCancelled
             && UIApplication.shared.applicationState != .background
             && (!presentation || (capturePresented && capturePresentationID == owner.presentation
                 && captureID.lowercased() == owner.capture.uuidString.lowercased()))
@@ -43162,7 +43176,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func voiceCaptureSaveReadmission(_ owner: VoiceCaptureOwner, retry: Bool) -> Bool {
         voiceCaptureCurrent(owner, presentation: !retry) && owner.requestJSON != nil
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
     }
     private func readVoiceCaptureReset(_ owner: VoiceCaptureOwner) async throws -> CoreObject {
         func current() -> Bool {
@@ -43242,8 +43256,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func voiceSpeechCurrent(_ owner: VoiceSpeechOwner) -> Bool {
         voiceSpeechOwner === owner && host === owner.host && completedStartupToken == owner.startup
-            && !owner.retired && ready && workspaceAdmissionsOpen && !appLock.concealed
-            && UIApplication.shared.applicationState == .active
+            && !owner.retired && ready && workspaceAdmissionsOpen && !appLockConcealed
+            && applicationActive
     }
     private func voiceSpeechReadmission(_ owner: VoiceSpeechOwner, taskID: String) async -> Bool {
         guard taskID == owner.taskID else { return false }
@@ -43477,7 +43491,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func shareCaptureSubmissionCurrent(_ owner: ShareCaptureOwner, submission: CaptureSubmission) -> Bool {
         shareCaptureOwner === owner && owner.host === submission.host && host === owner.host
             && startupSyncCompletedHost === owner.host && completedStartupToken == owner.startup && workspaceAdmissionsOpen
-            && ready && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLock.concealed
+            && ready && !settingsSyncRestartRequired && !appLockRecoveryPending && !appLockConcealed
             && notificationResponseForeground && captureSubmissionCurrent(submission) && capturePresentationCurrent(submission)
             && captureNavigationID == submission.navigationID && owner.presentationID == submission.presentationID
             && owner.source.id == submission.captureID.lowercased() && owner.outcome == nil && !Task.isCancelled
@@ -43859,7 +43873,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func processInboxEditorCurrent(_ owner: ProcessInboxEditorReturn) -> Bool {
-        ready && workspaceAdmissionsOpen && !appLock.concealed && processInboxEditorOwned(owner)
+        ready && workspaceAdmissionsOpen && !appLockConcealed && processInboxEditorOwned(owner)
     }
 
     func openProcessInboxTaskEditor() async {
@@ -43966,10 +43980,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func dismissProcessInboxAIAnswer() { retireProcessInboxAI() }
     private var processInboxAIAvailable: Bool {
         ready && workspaceAdmissionsOpen && processInboxPresented && !processInboxView.isEmpty
-            && processInboxCaller == selectedSurface && !appLock.concealed && !settingsSyncRestartRequired && !retryNeeded
+            && processInboxCaller == selectedSurface && !appLockConcealed && !settingsSyncRestartRequired && !retryNeeded
             && processInboxRequest == nil && processInboxAfterRequestID == nil && processInboxReadError == nil
             && !taskPresented && processInboxEditorReturn == nil
-            && !taskPresented && !capturePresented && UIApplication.shared.applicationState == .active
+            && !taskPresented && !capturePresented && applicationActive
     }
     var processInboxAICanRequest: Bool {
         processInboxAIAvailable && processInboxControlsEnabled && !processInboxAIWorking && processInboxAIApplyTask == nil
@@ -45385,7 +45399,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func boardCompletionWarm(_ owner: BoardCompletionOwner, foreground: Int? = nil) -> Bool {
         boardCompletionOwned(owner) && host === owner.host && selectedSurface == .board
             && foregroundSyncGeneration == (foreground ?? owner.foreground)
-            && !Task.isCancelled && !appLock.concealed && UIApplication.shared.applicationState == .active
+            && !Task.isCancelled && !appLockConcealed && applicationActive
             && !taskPresented && !capturePresented && !morePresented && !areaPickerPresented
     }
 
@@ -47874,9 +47888,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var pomodoroInputsEnabled: Bool {
-        ready && !busy && !retryNeeded && !appLock.concealed && !taskPresented
+        ready && !busy && !retryNeeded && !appLockConcealed && !taskPresented
             && !settingsSyncRestartRequired && pomodoroPanel.text("kind") == "ready"
-            && UIApplication.shared.applicationState == .active
+            && applicationActive
     }
 
     private func readPomodoroPanel(_ owner: CoreHost) async throws -> CoreObject {

@@ -233,10 +233,10 @@ struct InboxScreen: View {
                 && (model.reviewGuidePresented || model.reviewPickerPresented)))
             .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
                 || (model.selectedSurface == .review && (model.reviewGuidePresented || model.reviewPickerPresented)))
-            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLock.concealed {
+            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLockConcealed {
                 InboxBulkTagDialog(model: model, palette: palette)
             }
-            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLock.concealed {
+            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLockConcealed {
                 InboxBulkRemoveTagDialog(model: model, palette: palette)
             }
             if model.bulkOrganizeVisible {

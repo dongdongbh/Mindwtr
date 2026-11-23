@@ -995,7 +995,7 @@ struct SettingsScreen: View {
             set: { if !$0 && !model.appLock.concealed { model.cancelSettingsAreaEdit() } }
         )) { areaEditSheet }
         .sheet(isPresented: Binding(
-            get: { notificationPicker != nil && model.settingsNotificationsPresented && !model.appLock.concealed },
+            get: { notificationPicker != nil && model.settingsNotificationsPresented && !model.appLockConcealed },
             set: { if !$0 { notificationPicker = nil } }
         )) { notificationPickerSheet }
     }
@@ -1004,7 +1004,7 @@ struct SettingsScreen: View {
         settingsPresentation
         .sheet(item: Binding(
             get: {
-                guard model.settingsCalendarPresented, !model.appLock.concealed,
+                guard model.settingsCalendarPresented, !model.appLockConcealed,
                       model.calendarFileImporterPresented, let pickerID = model.calendarFileImporterID else { return nil }
                 return NativeDocumentPickerClaim(id: pickerID)
             },
@@ -1019,7 +1019,7 @@ struct SettingsScreen: View {
             }
         .sheet(item: Binding(
             get: {
-                guard model.settingsSyncPresented, !model.appLock.concealed,
+                guard model.settingsSyncPresented, !model.appLockConcealed,
                       let pickerID = model.settingsSyncDirectoryPickerID else { return nil }
                 return NativeDocumentPickerClaim(id: pickerID)
             },
@@ -2795,7 +2795,7 @@ struct SettingsScreen: View {
             }.padding(16)
         }.accessibilityIdentifier("notifications-scroll")
         .alert(model.label("settings.appIconBadge"), isPresented: Binding(
-            get: { model.appIconBadgeNotice != nil && model.settingsNotificationsPresented && !model.appLock.concealed },
+            get: { model.appIconBadgeNotice != nil && model.settingsNotificationsPresented && !model.appLockConcealed },
             set: { if !$0 { model.dismissAppIconBadgeNotice() } }
         )) {
             Button(model.label("common.ok")) { model.dismissAppIconBadgeNotice() }

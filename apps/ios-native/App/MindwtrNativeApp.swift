@@ -1569,6 +1569,7 @@ private struct AppLockRoot: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             observedApplicationActive = true
+            model.foregroundGateChanged()
             model.dropboxAuthorizationDidBecomeActive()
             model.appleRemindersDidBecomeActive()
             model.notificationSettingsDidBecomeActive()
@@ -1592,6 +1593,7 @@ private struct AppLockRoot: View {
             model.retireProcessInboxAI()
             model.retireTaskAI()
             observedApplicationActive = false
+            model.foregroundGateChanged()
             model.retireTrashPresentation()
             model.retireCaptureEditNavigation()
             model.suspendEntityLinks()
@@ -1625,6 +1627,7 @@ private struct AppLockRoot: View {
             model.retireCalendarFeed()
         }
         .onChange(of: phase) { next in
+            model.foregroundGateChanged()
             let dropboxBrowser = model.dropboxAuthorizationSceneChanged(next)
             if next == .background { model.cancelAppleRemindersIntent(); model.cancelNotificationSettingsIntent(); model.cancelCalendarSettingsIntent(); model.retireCalendarFeed() }
             model.observeForegroundSyncScene(next, token: startupToken)
@@ -1659,6 +1662,7 @@ private struct AppLockRoot: View {
             model.requestSearchLifecycle(token: model.completedStartupToken, active: applicationActive)
         }
         .onChange(of: lock.concealed) { concealed in
+            model.foregroundGateChanged()
             if concealed {
                 model.retireTrashPresentation()
                 model.retireCaptureEditNavigation()
@@ -1684,7 +1688,7 @@ private struct AppLockRoot: View {
         }
         .onChange(of: scheme) { next in model.widgetAppearanceChanged(next == .dark ? .dark : .light) }
         .onChange(of: lock.enabled) { _ in model.searchPolicyChanged() }
-        .onChange(of: lock.authenticating) { _ in model.searchPolicyChanged() }
+        .onChange(of: lock.authenticating) { _ in model.foregroundGateChanged(); model.searchPolicyChanged() }
         .onChange(of: model.appLockActive) { _ in model.searchPolicyChanged() }
         .onChange(of: foreground) { next in
             model.requestForegroundSync(token: next.token, active: next.active)
