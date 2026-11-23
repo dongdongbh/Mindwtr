@@ -11486,9 +11486,21 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, status, in: app.scrollViews["someday-scroll"], more: "someday-more",
                            ready: app.buttons["someday-overflow-button"])
         boardTap(app, "task-status-task81-move")
-        boardTap(app, "task-move-section-task81-move")
+        statusDialogTap(app, "task-move-section-task81-move")
         XCTAssertTrue(app.staticTexts["someday-section-move-title"].waitForExistence(timeout: 10))
         boardEnabled(app.buttons["someday-section-move-cancel"])
+    }
+
+    private func statusDialogTap(_ app: XCUIApplication, _ id: String) {
+        let item = app.buttons.matching(identifier: id).firstMatch
+        boardEnabled(item)
+        for _ in 0..<6 where !(item.isHittable && app.frame.contains(item.frame)) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        }
+        if !item.isHittable { attachHierarchy("Not hittable " + id) }
+        XCTAssertTrue(item.isHittable, id)
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     private func task81Choice(_ app: XCUIApplication, title: String) -> XCUIElement {
@@ -11722,7 +11734,7 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, status, in: app.scrollViews["someday-scroll"], more: "someday-more",
                            ready: app.buttons["someday-overflow-button"])
         boardTap(app, "task-status-task82-move")
-        boardTap(app, "task-move-section-task82-move")
+        statusDialogTap(app, "task-move-section-task82-move")
         XCTAssertTrue(app.staticTexts["someday-section-move-title"].waitForExistence(timeout: 10))
         boardEnabled(app.buttons["someday-section-move-cancel"])
     }
