@@ -35563,24 +35563,23 @@ extension FoundationUITests {
 
     private func task739FilterModalAXState(_ app: XCUIApplication, role: String, phase: String,
         tokenIdentifier: String = "inbox-filter-token-@alpha", prefix: String = "inbox") {
-
-
         let sampleStarted = ProcessInfo.processInfo.systemUptime
-        let all = app.descendants(matching: .any).allElementsBoundByIndex
-        let identifiers = all.map { $0.identifier }
+        var identifiers: [String] = []
+        var pending = (try? app.snapshot())?.children ?? []
+        while let node = pending.popLast() { identifiers.append(node.identifier); pending.append(contentsOf: node.children) }
         func count(_ predicate: (String) -> Bool) -> Int { identifiers.filter(predicate).count }
         let matches = app.buttons.matching(identifier: tokenIdentifier), token = matches.firstMatch
         let exists = token.exists, picker = app.scrollViews[prefix + "-filter-picker-scroll"]
         let keyboard = app.keyboards.firstMatch
         let primaryMatches = app.buttons.matching(identifier: prefix + "-process-primary")
         let primary = primaryMatches.firstMatch, primaryExists = primary.exists
-        let childTypes = exists ? token.children(matching: .any).allElementsBoundByIndex.map { $0.elementType } : []
+        let childTypes = exists ? ((try? token.snapshot())?.children.map { $0.elementType } ?? []) : []
         let rowPickerMatches = picker.exists ? picker.buttons.matching(identifier: tokenIdentifier).count : 0
         let rowAlertOwners = app.alerts.containing(.button, identifier: tokenIdentifier).count
         let rowSheetOwners = app.sheets.containing(.button, identifier: tokenIdentifier).count
         let primaryAlertOwners = app.alerts.containing(.button, identifier: prefix + "-process-primary").count
         let primarySheetOwners = app.sheets.containing(.button, identifier: prefix + "-process-primary").count
-        let state = "role=\(role), phase=\(phase), axElements=\(all.count), "
+        let state = "role=\(role), phase=\(phase), axElements=\(identifiers.count), "
             + "taskTitles=\(count { $0.hasPrefix("task-title-") }), taskStatuses=\(count { $0.hasPrefix("task-status-") }), "
             + "header=\(count { [prefix + "-title", "area-open", "search-open"].contains($0) }), "
             + "toolbar=\(count { [prefix + "-sort-open", prefix + "-group-open", prefix + "-filters-open"].contains($0) }), "
