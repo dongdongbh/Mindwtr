@@ -13468,6 +13468,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAIReasoningEffortOptions() {
+        if heldWhileBusy({ [weak self] in self?.retryAIReasoningEffortOptions() }) { return }
         guard let currentHost = host, settingsAIProjection?.aiProvider == .openai, settingsAITask == nil,
               settingsAIWrite == nil, !busy,
               aiSettingsSummaryCurrent(currentHost, session: settingsAISession) else { return }
@@ -13524,6 +13525,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAIGeminiThinkingBudgetOptions() {
+        if heldWhileBusy({ [weak self] in self?.retryAIGeminiThinkingBudgetOptions() }) { return }
         guard let currentHost = host, settingsAIProjection?.aiProvider == .gemini, settingsAITask == nil,
               settingsAIWrite == nil, !busy,
               aiSettingsSummaryCurrent(currentHost, session: settingsAISession) else { return }
@@ -15157,6 +15159,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryGtdWorkflow() async {
+        if heldWhileBusy({ [weak self] in await self?.retryGtdWorkflow() }) { return }
         if retryNeeded { await retry(); return }
         guard settingsGtdPresented, !busy, gtdWorkflowWrite.pending == nil else { return }
         busy = true
@@ -15495,6 +15498,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryBackupTransferRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryBackupTransferRead() }) { return }
         if backupDocumentPending { await retry(); return }
         guard ready, settingsDataPresented, !busy, !retryNeeded, !appLock.concealed else { return }
         busy = true
@@ -15733,6 +15737,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryDataSettingsRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryDataSettingsRead() }) { return }
         if retryNeeded { await retry(); return }
         guard settingsDataPresented, !busy, !appLock.concealed else { return }
         busy = true
@@ -17481,6 +17486,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAppLockRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAppLockRead() }) { return }
         guard !busy else { return }
         if projectFileAvailabilityPending {
             busy = true
@@ -17710,6 +17716,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryGeneralPreference() async {
+        if heldWhileBusy({ [weak self] in await self?.retryGeneralPreference() }) { return }
         if retryNeeded { await retry(); return }
         guard settingsGeneralPresented, !busy, generalPreferenceWrite.pending == nil else { return }
         busy = true
@@ -17970,6 +17977,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryManageSettingsRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryManageSettingsRead() }) { return }
         guard selectedSurface == .settings, !busy, !retryNeeded,
               !unassignedAreaColorActive, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive,
               somedaySectionRenameIndex == nil, somedaySectionRenameOpeningIndex == nil,
@@ -18108,6 +18116,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryUnassignedAreaColor() async {
+        if heldWhileBusy({ [weak self] in await self?.retryUnassignedAreaColor() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, !busy,
               unassignedAreaColorAwaitingRefresh else { return }
@@ -18233,6 +18242,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedaySectionRename() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionRename() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, !busy,
               !somedaySectionRenamePending else { return }
@@ -18358,6 +18368,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedaySectionDelete() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionDelete() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, !busy,
               !somedaySectionDeletePending else { return }
@@ -18442,6 +18453,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedaySectionOrder() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionOrder() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, !busy,
               !somedaySectionOrderPending, somedaySectionOrderActive else { return }
@@ -18537,6 +18549,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectCreateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectCreateRead() }) { return }
         guard ready, selectedSurface == .projects, !busy, !retryNeeded, projectCreateRequest == nil else { return }
         busy = true
         defer { finishOperation() }
@@ -20710,6 +20723,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectFocusRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectFocusRead() }) { return }
         guard ready, selectedSurface == .projects, !areaManagerPresented, !busy, !retryNeeded,
               projectFocusWrite.pending == nil else { return }
         busy = true
@@ -20986,6 +21000,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectRenameRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectRenameRead() }) { return }
         guard ready, selectedSurface == .project, !busy, !retryNeeded,
               projectRenameRequest == nil else { return }
         busy = true
@@ -21163,6 +21178,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectFlowRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectFlowRead() }) { return }
         guard ready, selectedSurface == .project, !busy, !retryNeeded,
               projectFlowRequest == nil else { return }
         busy = true
@@ -21213,6 +21229,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectTaskOrderRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectTaskOrderRead() }) { return }
         guard ready, selectedSurface == .project, projectTaskOrderPresented,
               !busy, !retryNeeded, !projectTaskOrderPending else { return }
         busy = true
@@ -21438,6 +21455,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectTaskSortRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectTaskSortRead() }) { return }
         guard ready, selectedSurface == .project, !busy, !retryNeeded, !projectTaskSortPending else { return }
         busy = true
         defer { finishOperation() }
@@ -21686,6 +21704,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectStatusRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectStatusRead() }) { return }
         guard ready, selectedSurface == .project, !busy, !retryNeeded,
               projectStatusRequest == nil else { return }
         let reopen = projectStatusOpen
@@ -22359,6 +22378,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectSectionRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectSectionRead() }) { return }
         guard ready, projectSectionsPresented, selectedSurface == .project,
               !busy, !retryNeeded, !projectSectionPending else { return }
         cancelProjectSectionDelete()
@@ -22743,6 +22763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectDateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectDateRead() }) { return }
         guard ready, selectedSurface == .project, !busy, !retryNeeded,
               projectDateRequest == nil else { return }
         let field = projectDateField
@@ -23042,6 +23063,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectAreaRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectAreaRead() }) { return }
         guard ready, selectedSurface == .project, projectAreaPresented,
               !busy, !retryNeeded, projectAreaRequest == nil else { return }
         let id = projectHeader.text("id")
@@ -23143,6 +23165,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectTagsRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectTagsRead() }) { return }
         guard ready, selectedSurface == .project, projectTagsPresented,
               !busy, !retryNeeded, projectTagsRequest == nil else { return }
         let id = projectHeader.text("id")
@@ -23373,6 +23396,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectAreaCreateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectAreaCreateRead() }) { return }
         guard ready, projectAreaCreatePresented, !busy, !retryNeeded,
               areaCreateRequest == nil, projectAreaRequest == nil,
               let id = projectAreaCreateProjectID else { return }
@@ -23654,6 +23678,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsTaxonomy() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsTaxonomy() }) { return }
         if retryNeeded { await retry(); return }
         guard settingsTaxonomyActive, !busy, settingsTaxonomyWrite.pending == nil else { return }
         busy = true
@@ -23853,6 +23878,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsPersonEditRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsPersonEditRead() }) { return }
         guard settingsPersonEditPresented, !busy, !retryNeeded, settingsPersonEditWrite.pending == nil else { return }
         busy = true
         defer { finishOperation() }
@@ -24045,6 +24071,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsPersonCreateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsPersonCreateRead() }) { return }
         guard settingsPersonCreatePresented, !busy, !retryNeeded, settingsPersonCreateWrite.pending == nil else { return }
         busy = true
         defer { finishOperation() }
@@ -24357,6 +24384,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsAreaCreateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsAreaCreateRead() }) { return }
         guard settingsAreaCreatePresented, !busy, !retryNeeded, areaCreateRequest == nil else { return }
         busy = true
         defer { finishOperation() }
@@ -24394,6 +24422,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAreaCreateRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAreaCreateRead() }) { return }
         guard areaManagerPresented, !busy, !retryNeeded,
               areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
               areaRenameRequest == nil, areaDeleteRequest == nil else { return }
@@ -24496,6 +24525,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAreaColorRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAreaColorRead() }) { return }
         guard areaManagerPresented, !busy, !retryNeeded,
               areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
               areaRenameRequest == nil, areaDeleteRequest == nil else { return }
@@ -24584,6 +24614,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAreaOrderRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAreaOrderRead() }) { return }
         guard areaManagerPresented, !busy, !retryNeeded,
               areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
               areaRenameRequest == nil, areaDeleteRequest == nil else { return }
@@ -24758,6 +24789,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsAreaEdit() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsAreaEdit() }) { return }
         if retryNeeded { await retry(); return }
         guard settingsAreaEditActive, !busy, areaRenameRequest == nil else { return }
         busy = true
@@ -24841,6 +24873,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAreaRenameRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAreaRenameRead() }) { return }
         guard areaManagerPresented, areaRenameEditing, !busy, !retryNeeded,
               areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
               areaRenameRequest == nil, areaDeleteRequest == nil else { return }
@@ -24982,6 +25015,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsPersonDelete() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsPersonDelete() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, settingsPersonDeleteActive,
               !busy, settingsPersonDeleteWrite.pending == nil else { return }
@@ -25086,6 +25120,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySettingsAreaDelete() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsAreaDelete() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, settingsAreaDeleteActive,
               !busy, !settingsAreaDeletePending else { return }
@@ -25182,6 +25217,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryAreaDeleteRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryAreaDeleteRead() }) { return }
         guard areaManagerPresented, !busy, !retryNeeded,
               areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
               areaRenameRequest == nil, areaDeleteRequest == nil else { return }
@@ -25689,6 +25725,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryBoard() {
+        if heldWhileBusy({ [weak self] in self?.retryBoard() }) { return }
         guard selectedSurface == .board, !busy, !retryNeeded, !taskPresented else { return }
         requestBoardRead(delay: 0)
     }
@@ -26147,6 +26184,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryCalendarComposerEdit() {
+        if heldWhileBusy({ [weak self] in self?.retryCalendarComposerEdit() }) { return }
         guard calendarComposerPresented, !calendarComposerEditing, !calendarComposerEdits.isEmpty,
               !busy, !retryNeeded else { return }
         calendarComposerError = nil
@@ -27843,6 +27881,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryContexts() {
+        if heldWhileBusy({ [weak self] in self?.retryContexts() }) { return }
         guard selectedSurface == .contexts, !busy, !retryNeeded, !taskPresented else { return }
         requestContextsRead(delay: 0)
     }
@@ -28347,6 +28386,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedaySectionCreate() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionCreate() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .someday, somedayPanel == "newSection", !busy,
               !somedaySectionCreatePending else { return }
@@ -28488,6 +28528,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedaySectionTask() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionTask() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .someday, somedayPanel == "newSectionTask", !busy,
               !somedaySectionTaskPending else { return }
@@ -28750,6 +28791,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedayMove() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedayMove() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .someday, somedayPanel == "moveSection", !busy,
               !somedayMovePending else { return }
@@ -28862,6 +28904,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomedayMoveUndo() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomedayMoveUndo() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .someday, !busy, somedayMoveUndoAwaitingRefresh else { return }
         busy = true
@@ -28908,6 +28951,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySomeday() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySomeday() }) { return }
         guard selectedSurface == .someday, !busy, !retryNeeded, !taskPresented else { return }
         if !somedayTextEdits.isEmpty {
             somedayTextNeedsRead = true
@@ -29498,6 +29542,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func retryInboxSort() async { await retryTaskListSort(.inbox) }
     func retryContextsSort() async { await retryTaskListSort(.contexts) }
     private func retryTaskListSort(_ caller: TaskListSortCaller) async {
+        if heldWhileBusy({ [weak self] in await self?.retryTaskListSort(caller) }) { return }
         guard taskListSortCaller == caller else { return }
         if referenceSortRequest != nil { await retry() }
         else { await readTaskListSortOptions() }
@@ -29729,6 +29774,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryInboxFilters() {
+        if heldWhileBusy({ [weak self] in self?.retryInboxFilters() }) { return }
         guard ready, selectedSurface == .inbox, !busy, !retryNeeded, !appLock.concealed,
               !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked,
               !taskPresented, !capturePresented, !areaPickerPresented, !inboxSortPresented else { return }
@@ -32712,6 +32758,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryReference() async {
+        if heldWhileBusy({ [weak self] in await self?.retryReference() }) { return }
         guard selectedSurface == .reference, !busy, !taskPresented else { return }
         if referenceActionPending { await retry(); return }
         guard !retryNeeded else { return }
@@ -33121,6 +33168,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySavedSearchWrite() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySavedSearchWrite() }) { return }
         if retryNeeded { await retry() }
         else { await readSavedSearchWriteOptions() }
     }
@@ -33155,6 +33203,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySavedSearch() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySavedSearch() }) { return }
         guard selectedSurface == .savedSearch, !busy, !retryNeeded, !taskPresented else { return }
         await refresh()
     }
@@ -33239,6 +33288,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryWidgetList() async {
+        if heldWhileBusy({ [weak self] in await self?.retryWidgetList() }) { return }
         guard selectedSurface == .widgetList, !busy, !retryNeeded, !taskPresented else { return }
         await refresh()
     }
@@ -33316,6 +33366,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryTrash() async {
+        if heldWhileBusy({ [weak self] in await self?.retryTrash() }) { return }
         guard selectedSurface == .trash, !busy, !taskPresented else { return }
         if retryNeeded { await retry() }
         else { await refresh() }
@@ -34110,6 +34161,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryHistory() async {
+        if heldWhileBusy({ [weak self] in await self?.retryHistory() }) { return }
         guard selectedSurface == .history, !busy, !taskPresented else { return }
         if historyArchiveActionPending || historyDoneActionPending { await retry(); return }
         guard !retryNeeded else { return }
@@ -37334,6 +37386,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProjectFilterRead() {
+        if heldWhileBusy({ [weak self] in self?.retryProjectFilterRead() }) { return }
         guard selectedSurface == .project, !busy, !retryNeeded, !taskPresented else { return }
         projectFilterNeedsRead = true
         scheduleProjectFilterRead(delay: 0)
@@ -38768,6 +38821,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func stopProjectFileAdd() async { await resolveProjectFileAdd(stop: true) }
 
     func retryProjectFileAddRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProjectFileAddRead() }) { return }
         guard !projectFileAddPending, !busy, !retryNeeded, !appLock.concealed, let currentHost = host else { return }
         let id = projectHeader.text("id"), session = projectFilterSession
         await retryProjectAttachmentEditRead()
@@ -39465,6 +39519,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retrySearch() {
+        if heldWhileBusy({ [weak self] in self?.retrySearch() }) { return }
         guard selectedSurface == .search, !busy, !retryNeeded, !taskPresented else { return }
         requestSearch(delay: 0)
     }
@@ -40594,6 +40649,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryTaskChecklistRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryTaskChecklistRead() }) { return }
         guard !busy, taskChecklistReadPending, let result = taskChecklistResetAcknowledgment else { return }
         busy = true
         defer { finishOperation() }
@@ -42199,6 +42255,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryTaskSchedule() async {
+        if heldWhileBusy({ [weak self] in await self?.retryTaskSchedule() }) { return }
         guard taskPresented, !busy, !retryNeeded, !taskEditor.flag("readOnly") else { return }
         taskScheduleFailure = nil
         taskScheduleFailedID = nil
@@ -42432,6 +42489,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryTaskToken(_ field: String) {
+        if heldWhileBusy({ [weak self] in self?.retryTaskToken(field) }) { return }
         guard !busy, !retryNeeded, taskPresented, !taskEditor.flag("readOnly"), taskTokenFields.contains(field) else { return }
         requestTaskTokenRead(field, delay: 0)
     }
@@ -42617,6 +42675,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryTaskDestination() {
+        if heldWhileBusy({ [weak self] in self?.retryTaskDestination() }) { return }
         guard taskPresented, !taskDestinationKind.isEmpty, !busy, !retryNeeded else { return }
         requestTaskDestinationRead(delay: 0)
     }
@@ -44508,6 +44567,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryProcessInboxRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retryProcessInboxRead() }) { return }
         guard processInboxPresented, !busy, !retryNeeded, processInboxRequest == nil,
               processInboxReadError != nil else { return }
         busy = true
@@ -47785,6 +47845,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryFocusSavedFilter() async {
+        if heldWhileBusy({ [weak self] in await self?.retryFocusSavedFilter() }) { return }
         if retryNeeded { await retry() }
         else { await readFocusSavedFilterOptions() }
     }
@@ -47840,6 +47901,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryFocusOrder() async {
+        if heldWhileBusy({ [weak self] in await self?.retryFocusOrder() }) { return }
         if retryNeeded { await retry(); return }
         guard !busy, focusOrderPresented, selectedSurface == .focus else { return }
         busy = true
