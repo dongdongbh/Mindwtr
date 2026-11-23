@@ -75,6 +75,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS background sync ended", ["releaseCheck": "v1.3.9/ios-background-sync", "outcome": "synthetic-outcome", "backend": "synthetic-backend", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS sync cancelled without a restart", ["releaseCheck": "v1.3.9/ios-sync-clean-cancel", "operation": "synthetic-operation"]),
             ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),
+            ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),
             ("Native Reminders foreground import stopped", ["releaseCheck": "v1.3.5/ios-reminders-foreground", "outcome": "stopped"]),
             ("Native iOS ordinary project next action confirmed", ["releaseCheck": "v1.3.9/ios-ordinary-project-next-action", "completionSource": "synthetic-completionsource", "outcome": "synthetic-outcome", "scope": "synthetic-scope"]),
             ("Native iOS Preview task completion saved", ["releaseCheck": "v1.3.9/preview-mark-done", "platform": "ios", "outcome": "saved"]),

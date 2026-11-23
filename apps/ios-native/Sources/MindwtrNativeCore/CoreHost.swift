@@ -26994,6 +26994,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS backup result shown":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-backup-result-model", fixed: ["outcome": "shown"], tokens: ["operation"])
         case "Native Reminders foreground import stopped":
             valid = Self.clientDiagnostic(context, "v1.3.5/ios-reminders-foreground", fixed: ["outcome": "stopped"])
         case "Native iOS ordinary project next action confirmed":

@@ -15624,11 +15624,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let reply = backupDocumentReply else { return }
         do {
             let model = try decode(await currentHost.backupDocumentResultModel(reply))
-            guard Set(model.keys) == Set(["title", "message", "undoLabel", "doneLabel"]), model.values.allSatisfy({ $0 is String }),
-                  ["title", "message", "doneLabel"].allSatisfy({ !model.text($0).isEmpty }) else { throw CocoaError(.coderReadCorrupt) }
+            guard NativeBackupResultModel.accepts(model) else { throw CocoaError(.coderReadCorrupt) }
             guard backupSessionIsCurrent(currentHost, session: session), backupDocumentReply == reply else { return }
             backupDocumentResult = model
             backupImportError = nil
+            let operation = backupDocumentMode
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS backup result shown",
+                    try self.json(["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": operation, "outcome": "shown"]),
+                ]))
+            }
         } catch {
             if backupSessionIsCurrent(currentHost, session: session) { backupImportError = backupTransferFailure(mode: backupDocumentMode) }
         }
