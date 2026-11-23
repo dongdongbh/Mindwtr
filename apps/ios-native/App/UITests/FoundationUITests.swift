@@ -34375,10 +34375,25 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["gtd-retry"].exists)
     }
 
+    private func pomodoroStagedLibrary(_ app: XCUIApplication, arguments: [String] = [], running: Bool = false) -> String {
+        let library = seedLibrary(app, seedDocument(settings: ["features": ["pomodoro": true]]))
+        app.launchArguments = ["--native-ui-test-library", library] + arguments
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        if running {
+            task583Tap(app, "pomodoro-toggle")
+            XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
+        }
+        app.terminate()
+        return library
+    }
+
     private func task583App(_ suffix: String, largest: Bool = false, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_PANEL_UI_")] + flags
+        let library = try ["LINKED", "OVERDUE"].contains(suffix)
+            ? task371Library(suffix, prefix: "MINDWTR_POMODORO_PANEL_UI_") : pomodoroStagedLibrary(app)
+        app.launchArguments = ["--native-ui-test-library", library] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
