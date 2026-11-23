@@ -34354,6 +34354,7 @@ extension FoundationUITests {
         feature.tap()
         expectation(for: NSPredicate(format: "value == '1' AND enabled == true"), evaluatedWith: feature)
         waitForExpectations(timeout: 30)
+        revealPagedElement(app, app.buttons["gtd-pomodoroSettings"], in: app.scrollViews["gtd-scroll"])
         boardTap(app, "gtd-pomodoroSettings")
         boardEnabled(app.buttons["gtd-pomodoro-back"], timeout: 30)
         XCTAssertEqual(app.textFields["gtd-pomodoro-focus-minutes"].value as? String, "40")
