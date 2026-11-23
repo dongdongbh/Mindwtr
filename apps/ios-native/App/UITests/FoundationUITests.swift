@@ -9053,6 +9053,25 @@ final class FoundationUITests: XCTestCase {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = reason + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
     }
 
+    private func hittableOrProbe(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
+                                 ids: [String] = [], appears: XCUIElement? = nil) {
+        boardEnabled(element)
+        if element.isHittable { return }
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
+        if XCTWaiter.wait(for: [hittable], timeout: 10) == .completed { return }
+        let value = element.value as? String, selected = element.isSelected, label = element.label
+        let watched = [element.identifier] + ids
+        probeAttach(app, step + " not hittable", watched)
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let changed = NSPredicate { _, _ in
+            !element.exists || element.value as? String != value || element.isSelected != selected
+                || element.label != label || appears?.exists == true
+        }
+        let worked = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10) == .completed
+        probeAttach(app, step + " coordinate tap worked=\(worked)", watched)
+        XCTFail("PROBE \(step): \(element.identifier) is on screen but not hittable; coordinate tap worked=\(worked)")
+    }
+
     private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
         let probe = app.staticTexts["kept-tab-accessibility-probe"]
         var lines = ["kept-tab probe: " + (probe.exists ? probe.label : "missing")]
@@ -34545,10 +34564,11 @@ extension FoundationUITests {
 
     private func task583Recovery(_ suffix: String, cold: Bool) throws {
         let flag = "--native-pomodoro-terminal-failure-once"
-        let app = try task583App(suffix, flags: [flag]); defer { app.terminate() }
+        let app = try task583App(suffix, flags: [flag, "--native-ui-test-kept-tab-accessibility"]); defer { app.terminate() }
         boardTap(app, "pomodoro-toggle")
         let retry = app.buttons["pomodoro-retry"]
-        revealPagedElement(app, retry, in: pageScroll(app)); boardEnabled(retry, timeout: 30)
+        revealPagedElement(app, retry, in: pageScroll(app), requireHittable: false); boardEnabled(retry, timeout: 30)
+        hittableOrProbe(app, retry, "pomodoro retry " + suffix, ids: ["focus-scroll", "inbox-scroll", "persistence-retry", "pomodoro-error"])
         XCTAssertFalse(app.buttons["pomodoro-toggle"].isEnabled)
         if cold {
             app.terminate(); app.launchArguments.removeAll { $0 == flag }; app.launch()
@@ -35265,7 +35285,7 @@ extension FoundationUITests {
     private func task737InboxGroup(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task737Seed())
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-kept-tab-accessibility", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -35333,8 +35353,15 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    private func task737OpenGroups(_ app: XCUIApplication) {
+        let open = app.buttons["inbox-group-open"]
+        hittableOrProbe(app, open, "inbox group open", ids: ["inbox-scroll", "focus-scroll", "review-scroll", "tab-inbox"],
+            appears: app.buttons["inbox-group-close"])
+        open.tap()
+    }
+
     private func task737ChooseGroup(_ app: XCUIApplication, _ axis: String) {
-        boardEnabled(app.buttons["inbox-group-open"]); boardTap(app, "inbox-group-open")
+        task737OpenGroups(app)
         let choice = app.buttons["inbox-group-" + axis]
         if !choice.isHittable { revealPagedElement(app, choice, in: app.scrollViews["inbox-group-scroll"]) }
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 1e-6); choice.tap()
@@ -35343,7 +35370,7 @@ extension FoundationUITests {
     }
 
     private func task737SelectedGroup(_ app: XCUIApplication, _ axis: String) {
-        boardEnabled(app.buttons["inbox-group-open"]); boardTap(app, "inbox-group-open")
+        task737OpenGroups(app)
         let choice = app.buttons["inbox-group-" + axis]
         if !choice.isHittable { revealPagedElement(app, choice, in: app.scrollViews["inbox-group-scroll"]) }
         boardEnabled(choice); XCTAssertTrue(choice.isSelected)
@@ -35370,7 +35397,7 @@ extension FoundationUITests {
             ]
         }
         let library = seedLibrary(app, seedDocument(tasks: tasks))
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)",
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-kept-tab-accessibility", "-AppleLanguages", "(en-US)",
             "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -35385,8 +35412,12 @@ extension FoundationUITests {
         func openTokens(_ prefix: String) {
             if prefix == "inbox" { boardTap(app, "inbox-filters-open") }
             else { boardTap(app, "done-overflow-button"); boardTap(app, "done-filter-action") }
-            let tokens = app.buttons[prefix + "-filter-tokens"]
-            if !tokens.isHittable { revealPagedElement(app, tokens, in: app.scrollViews[prefix + "-filter-overview-scroll"]) }
+            let tokens = app.buttons[prefix + "-filter-tokens"], overview = app.scrollViews[prefix + "-filter-overview-scroll"]
+            if !tokens.isHittable && tokens.exists && overview.exists && overview.frame.contains(tokens.frame) {
+                hittableOrProbe(app, tokens, "legacy " + prefix + " tokens row", ids: [overview.identifier, prefix + "-panel-dismiss", "inbox-scroll"],
+                    appears: app.textFields[prefix + "-filter-picker-search"])
+            }
+            if !tokens.isHittable { revealPagedElement(app, tokens, in: overview) }
             boardEnabled(tokens); tokens.tap()
         }
         func rows(_ prefix: String, target: Bool, others: Bool) {
@@ -35438,7 +35469,11 @@ extension FoundationUITests {
                             return
                         }
                     } else if !token.isHittable {
-                        revealPagedElement(app, token, in: app.scrollViews[prefix + "-filter-picker-scroll"])
+                        let picker = app.scrollViews[prefix + "-filter-picker-scroll"]
+                        if token.exists && picker.exists && picker.frame.contains(token.frame) {
+                            hittableOrProbe(app, token, "legacy " + prefix + " token state \(state)", ids: [picker.identifier, "inbox-scroll"])
+                        }
+                        if !token.isHittable { revealPagedElement(app, token, in: picker) }
                     }
                     boardEnabled(token)
                     XCTAssertEqual(app.buttons.matching(identifier: token.identifier).count, 1)
@@ -35611,7 +35646,7 @@ extension FoundationUITests {
     private func task738InboxFilters(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
         let app = uiApp(), library = seedLibrary(app, task738Seed())
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-kept-tab-accessibility", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
@@ -35763,6 +35798,9 @@ extension FoundationUITests {
     private func task738FilterTap(_ app: XCUIApplication, _ identifier: String, picker: Bool = false) {
         let button = app.buttons[identifier]
         let scroll = app.scrollViews[picker ? "inbox-filter-picker-scroll" : "inbox-filter-overview-scroll"]
+        if !button.isHittable && button.exists && scroll.exists && scroll.frame.contains(button.frame) {
+            hittableOrProbe(app, button, "inbox filter " + identifier, ids: [scroll.identifier, "inbox-filters-dismiss", "inbox-scroll"])
+        }
         if !button.isHittable { revealPagedElement(app, button, in: scroll) }
         boardEnabled(button); XCTAssertTrue(button.isHittable)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 1e-6)
@@ -36831,6 +36869,10 @@ extension FoundationUITests {
                 for (field, day) in [("startTime", "3/10/31"), ("dueDate", "3/12/31"), ("reviewAt", "3/14/31")] {
                     let date = app.buttons["task-editor-" + field]
                     revealPagedElement(app, date, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
+                    if date.value as? String != day {
+                        probeAttach(app, "task743 cold \(index) \(field) value=\(date.value as? String ?? "nil")",
+                            ["task-editor-" + field, "task-editor-scroll", "task-editor-section-scheduling"])
+                    }
                     XCTAssertEqual(date.value as? String, day)
                 }
             }
