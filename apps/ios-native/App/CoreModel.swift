@@ -2751,6 +2751,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     private var startupSyncTestThrowOnce = false
     private var resumeSyncTestThrowOnce = false
+    private var pullSyncTestDelayOnce = false
     #endif
 
     @ObservationIgnored private weak var inboxViewBoundaryRecordedHost: CoreHost?
@@ -7960,6 +7961,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     settingsSyncEncryptionTypedDelayOnce = arguments.contains("--native-encryption-typed-delay-once")
                     startupSyncTestThrowOnce = arguments.contains("--native-startup-sync-command-throw-once")
                     resumeSyncTestThrowOnce = arguments.contains("--native-resume-sync-command-throw-once")
+                    pullSyncTestDelayOnce = arguments.contains("--native-sync-pull-delay-once")
                     projectAttachmentDownloadTestThrowOnce = arguments.contains("--native-project-download-command-throw-once")
                     projectAttachmentDownloadTestDelayOnce = arguments.contains("--native-project-download-delay-reply-once")
                     projectAttachmentDownloadTestMalformedOnce = arguments.contains("--native-project-download-malformed-reply-once")
@@ -11891,6 +11893,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             var syncSucceeded = true
             var retentionPurged = false
             do {
+                #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+                if owner.reason == .pull, self.pullSyncTestDelayOnce {
+                    self.pullSyncTestDelayOnce = false
+                    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { continuation.resume() }
+                    }
+                }
+                #endif
                 guard self.foregroundSyncCurrent(owner) else { throw CancellationError() }
                 let request = owner.reason == .retention ? #"{"editorOpen":false}"# : "{}"
                 let result = try self.decode(try await owner.host.foregroundSync(command: owner.reason.command, requestJSON: request))
