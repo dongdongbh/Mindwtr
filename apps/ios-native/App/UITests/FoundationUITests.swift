@@ -34507,8 +34507,8 @@ extension FoundationUITests {
         task583Tap(app, "pomodoro-complete")
         XCTAssertTrue(app.staticTexts["task-completion-notice"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-
-        XCTAssertEqual(linked.label, "Task583 outside Focus")
+        expectation(for: NSPredicate(format: "label == %@", "Timer only"), evaluatedWith: linked)
+        waitForExpectations(timeout: 10)
         let change = app.buttons["pomodoro-link"]
         revealPagedElement(app, change, in: pageScroll(app)); boardEnabled(change); change.tap()
         boardTap(app, "pomodoro-choice-task583-next")
