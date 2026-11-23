@@ -16663,7 +16663,13 @@ final class FoundationUITests: XCTestCase {
 
     private func dismissProjectDateCalendar(_ app: XCUIApplication) {
         let dismiss = app.descendants(matching: .any).matching(identifier: "PopoverDismissRegion").firstMatch
-        if dismiss.exists { dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap() }
+        if dismiss.exists {
+            let calendar = projectDateCalendarDays(app).allElementsBoundByIndex.map(\.frame).reduce(CGRect.null) { $0.union($1) }
+            let region = dismiss.frame
+            let below = calendar.maxY + 60, above = calendar.minY - 150
+            let y = calendar.isNull ? region.height * 0.2 : (below < region.maxY - 60 ? below : max(region.minY + 60, above))
+            dismiss.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: region.width / 2, dy: y - region.minY)).tap()
+        }
         XCTAssertTrue(projectDateCalendarDays(app).firstMatch.waitForNonExistence(timeout: 10))
     }
 
