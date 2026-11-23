@@ -8905,7 +8905,9 @@ final class FoundationUITests: XCTestCase {
         for id in ids {
             let element = app.descendants(matching: .any).matching(identifier: id).firstMatch
             let exists = element.exists
-            lines.append("\(id): exists=\(exists) frame=\(exists ? element.frame : .zero) hittable=\(exists && element.isHittable)")
+            let frame = exists ? element.frame : .zero
+            let measurable = [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite) && frame.width > 0 && frame.height > 0
+            lines.append("\(id): exists=\(exists) frame=\(frame) hittable=\(measurable && element.isHittable)")
         }
         let keyboard = app.keyboards.firstMatch
         lines.append("keyboard: \(keyboard.exists ? keyboard.frame : .zero)")
@@ -24607,8 +24609,22 @@ final class FoundationUITests: XCTestCase {
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count))
         } else { replaceTextView(input, with: value, tapOffset: CGVector(dx: 0.5, dy: 0.5)) }
         let done = app.buttons["gtd-time-done"]
+        probeAttach(app, "gtd time before Done value=\(value)", ["gtd-time-done", "gtd-defaultScheduleTime"])
         if done.exists { boardTap(app, "gtd-time-done") }
         else { app.keyboards.buttons["Done"].tap() }
+        Thread.sleep(forTimeInterval: 1)
+        if app.keyboards.firstMatch.exists {
+            let frame = done.exists ? done.frame : .zero
+            let point = frame.width > 0 && frame.height > 0 && app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+                ? CGVector(dx: frame.midX, dy: frame.midY)
+                : CGVector(dx: app.frame.width * 345 / 402, dy: app.frame.height * 549 / 874)
+            app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
+            Thread.sleep(forTimeInterval: 1)
+            probeAttach(app, "gtd time coordinate Done at \(point) keyboard dropped=\(!app.keyboards.firstMatch.exists) field=\(input.value as? String ?? "")",
+                ["gtd-time-done", "gtd-defaultScheduleTime"])
+        } else {
+            probeAttach(app, "gtd time existing Done keyboard dropped=true field=\(input.value as? String ?? "")", ["gtd-defaultScheduleTime"])
+        }
         let displayed = expected.isEmpty ? (input.placeholderValue ?? "") : expected
         expectation(for: NSPredicate(format: "(value == %@ OR value == %@) AND enabled == true", expected, displayed), evaluatedWith: input)
         waitForExpectations(timeout: 20)
