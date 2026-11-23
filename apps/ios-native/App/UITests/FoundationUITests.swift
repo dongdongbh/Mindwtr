@@ -25927,12 +25927,16 @@ final class FoundationUITests: XCTestCase {
         task108Open(app)
         let fields = [("scheduling", false), ("organization", false), ("details", false)]
         for (type, initial) in fields {
+            task144Group(app, type, expanded: true)
+            revealPagedElement(app, app.switches["gtd-taskEditorSectionOpen-" + type], in: app.scrollViews["gtd-taskEditor-scroll"])
             XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-" + type].value as? String, initial ? "1" : "0")
             task108Toggle(app, type, on: !initial)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Editor section defaults"; shot.lifetime = .keepAlways; add(shot)
         app.terminate(); app.launch(); task108Open(app)
         for (type, initial) in fields {
+            task144Group(app, type, expanded: true)
+            revealPagedElement(app, app.switches["gtd-taskEditorSectionOpen-" + type], in: app.scrollViews["gtd-taskEditor-scroll"])
             XCTAssertEqual(app.switches["gtd-taskEditorSectionOpen-" + type].value as? String, initial ? "0" : "1")
             task108Toggle(app, type, on: initial)
         }
