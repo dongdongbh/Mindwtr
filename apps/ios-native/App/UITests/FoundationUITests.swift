@@ -34228,10 +34228,16 @@ extension FoundationUITests {
         XCTAssertEqual(task503State(app)["submissions"] as? Int, 0)
     }
 
+    private func task551Seed(_ suffix: String) -> String {
+        var pomodoro: [String: Any] = ["linkTask": true]
+        if suffix == "MALFORMED" { pomodoro["customDurations"] = ["unexpected": 1] }
+        return seedDocument(settings: ["features": ["pomodoro": true], "gtd": ["pomodoro": pomodoro]])
+    }
+
     private func task551App(_ suffix: String, flags: [String] = [], largest: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", try task371Library(suffix, prefix: "MINDWTR_POMODORO_SETTINGS_UI_")] + flags
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task551Seed(suffix))] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"] }
         app.launch(); task103Open(app); boardTap(app, "gtd-pomodoroSettings")
         boardEnabled(app.buttons["gtd-pomodoro-back"], timeout: 30)
