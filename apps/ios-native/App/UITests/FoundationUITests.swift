@@ -34375,8 +34375,12 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["gtd-retry"].exists)
     }
 
-    private func pomodoroStagedLibrary(_ app: XCUIApplication, arguments: [String] = [], running: Bool = false) -> String {
-        let library = seedLibrary(app, seedDocument(settings: ["features": ["pomodoro": true]]))
+    private func pomodoroStagedLibrary(_ app: XCUIApplication, arguments: [String] = [], running: Bool = false,
+                                       tasks: [[String: Any]] = [], pomodoro: [String: Any] = [:],
+                                       stage: (XCUIApplication) -> Void = { _ in }) -> String {
+        var settings: [String: Any] = ["features": ["pomodoro": true]]
+        if !pomodoro.isEmpty { settings["gtd"] = ["pomodoro": pomodoro] }
+        let library = seedLibrary(app, seedDocument(tasks: tasks, settings: settings))
         app.launchArguments = ["--native-ui-test-library", library] + arguments
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
@@ -34384,15 +34388,39 @@ extension FoundationUITests {
             task583Tap(app, "pomodoro-toggle")
             XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
         }
+        stage(app)
         app.terminate()
+        return library
+    }
+
+    private func task583LinkedLibrary(_ app: XCUIApplication) -> String {
+        let tasks = [seedTask("task583-outside", "Task583 outside Focus", status: "next", ["isFocusedToday": true]),
+                     seedTask("task583-next", "Task583 next", status: "next")]
+        return pomodoroStagedLibrary(app, tasks: tasks, pomodoro: ["linkTask": true]) { staged in
+            let change = staged.buttons["pomodoro-link"]
+            revealPagedElement(staged, change, in: pageScroll(staged)); boardEnabled(change); change.tap()
+            boardTap(staged, "pomodoro-choice-task583-outside")
+            boardEnabled(staged.buttons["pomodoro-toggle"], timeout: 30)
+            XCTAssertEqual(staged.staticTexts["pomodoro-task"].label, "Task583 outside Focus")
+        }
+    }
+
+    private func task583OverdueLibrary(_ app: XCUIApplication) -> String {
+        let library = pomodoroStagedLibrary(app, pomodoro: ["customDurations": ["focusMinutes": 1, "breakMinutes": 5]]) { staged in
+            task583Tap(staged, "pomodoro-preset-custom")
+            XCTAssertEqual(staged.staticTexts["pomodoro-clock"].label, "01:00")
+            task583Tap(staged, "pomodoro-toggle")
+            XCTAssertEqual(staged.buttons["pomodoro-toggle"].label, "Pause")
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(65))
         return library
     }
 
     private func task583App(_ suffix: String, largest: Bool = false, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        let library = try ["LINKED", "OVERDUE"].contains(suffix)
-            ? task371Library(suffix, prefix: "MINDWTR_POMODORO_PANEL_UI_") : pomodoroStagedLibrary(app)
+        let library = suffix == "LINKED" ? task583LinkedLibrary(app)
+            : suffix == "OVERDUE" ? task583OverdueLibrary(app) : pomodoroStagedLibrary(app)
         app.launchArguments = ["--native-ui-test-library", library] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
