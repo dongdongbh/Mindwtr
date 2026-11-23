@@ -36066,13 +36066,16 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["inbox-bulk-select-all"].exists)
     }
 
+    private func task739Seed() -> String {
+        seedDocument(tasks: (1...106).map { index -> [String: Any] in
+            inboxSeedRow(String(format: "inbox-bulk-%03d", index), String(format: "Task739 Batch %03d", index), order: index,
+                         index == 1 ? ["tags": ["#alpha", "#beta"]] : [:])
+        })
+    }
+
     private func task739InboxBulk(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_BULK_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Inbox bulk library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task739Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); defer { app.terminate() }
