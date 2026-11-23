@@ -35075,13 +35075,21 @@ extension FoundationUITests {
     func testInboxSortNormalAndColdRead() throws { try task736InboxSort("NORMAL") }
     func testInboxSortLargestTextAndColdRead() throws { try task736InboxSort("LARGEST", largest: true) }
 
+    private func inboxSeedRow(_ id: String, _ title: String, order: Int, _ fields: [String: Any] = [:]) -> [String: Any] {
+        let stamp = String(format: "2026-01-05T09:%02d:%02d.000Z", order / 60, order % 60)
+        let dates: [String: Any] = ["createdAt": stamp, "updatedAt": stamp]
+        return seedTask(id, title, dates.merging(fields) { $1 })
+    }
+
+    private func task736Seed() -> String {
+        seedDocument(tasks: (1...55).map { index in
+            inboxSeedRow(String(format: "inbox-sort-%03d", index), String(format: "Inbox sort %03d", 56 - index), order: index)
+        })
+    }
+
     private func task736InboxSort(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_SORT_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Inbox sort library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task736Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
