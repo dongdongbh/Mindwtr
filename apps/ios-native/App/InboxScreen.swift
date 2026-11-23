@@ -486,7 +486,8 @@ struct InboxScreen: View {
                     Text(error).rnFont(13).foregroundStyle(palette.danger)
                         .accessibilityIdentifier("focus-reorder-error")
                     Button { Task { await model.retryFocusOrder() } } label: {
-                        Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                        Text(model.label("common.retry")).rnFont(14, .semibold)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(palette.tint).modifier(ModelDisabled { model.busy })
                     .accessibilityIdentifier("focus-reorder-retry")
