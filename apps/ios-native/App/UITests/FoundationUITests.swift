@@ -35154,13 +35154,23 @@ extension FoundationUITests {
     func testInboxGroupNormalAndColdRead() throws { try task737InboxGroup("NORMAL") }
     func testInboxGroupLargestTextAndColdRead() throws { try task737InboxGroup("LARGEST", largest: true) }
 
+    private func task737Seed() -> String {
+        let tasks = (1...55).map { index -> [String: Any] in
+            let contexts: [String] = index == 1 ? ["@alpha", "@beta"] : index <= 44 ? ["@alpha"] : index <= 54 ? ["@beta"] : []
+            let tags: [String] = index == 1 ? ["alpha", "beta"] : index <= 49 ? ["alpha"] : index <= 54 ? ["beta"] : []
+            var fields: [String: Any] = ["contexts": contexts, "tags": tags]
+            if index <= 54 { fields["projectId"] = index <= 27 ? "project-alpha" : "project-beta" }
+            return inboxSeedRow(String(format: "inbox-group-%03d", index), String(format: "Inbox group %03d", 56 - index), order: index, fields)
+        }
+        return seedDocument(tasks: tasks,
+            projects: [seedProject("project-alpha", "Project Alpha", ["areaId": "area-alpha"]),
+                       seedProject("project-beta", "Project Beta", ["areaId": "area-beta", "order": 1])],
+            areas: [seedArea("area-alpha", "Area Alpha"), seedArea("area-beta", "Area Beta", order: 1)])
+    }
+
     private func task737InboxGroup(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_GROUP_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Inbox grouping library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task737Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
