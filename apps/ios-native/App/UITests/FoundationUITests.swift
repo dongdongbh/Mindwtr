@@ -30697,7 +30697,16 @@ extension FoundationUITests {
             let matches = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "reference-destination-choice-", label ?? ""))
             choice = matches.allElementsBoundByIndex.first { $0.label.utf8.elementsEqual((label ?? "").utf8) } ?? matches.firstMatch
         }
-        revealPagedElement(app, choice, in: scroll, outerEdge: true); XCTAssertTrue(choice.exists)
+        revealPagedElement(app, choice, in: scroll, outerEdge: true, requireHittable: false)
+        if choice.exists && !choice.isHittable {
+            let ids = [choice.identifier, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
+            probeAttach(app, "task190 choice not hittable \(choice.identifier)", ids)
+            choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let closed = app.textFields["reference-destination-search"].waitForNonExistence(timeout: 10)
+            probeAttach(app, "task190 coordinate tap on \(choice.identifier) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
+            XCTFail("PROBE task190 choice was not hittable; coordinate tap closed the sheet=\(closed)")
+        }
+        XCTAssertTrue(choice.exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
     }
@@ -30756,7 +30765,7 @@ extension FoundationUITests {
 
     private func task190Flow(isolateRows: Bool = false) {
         continueAfterFailure = false
-        let app = uiApp(), fixture = seedLibrary(app, task190FlowSeed()); app.launchArguments = ["--native-ui-test-library", fixture]
+        let app = uiApp(), fixture = seedLibrary(app, task190FlowSeed()); app.launchArguments = ["--native-ui-test-library", fixture, "--native-ui-test-kept-tab-accessibility"]
         app.launch(); task186Open(app); task186Filter(app, isolateRows ? "Task190 action none" : "Task190 action"); referenceGroup(app, "tag")
         referenceFold(app, "tag:#Task190 B", open: true, toggle: true)
         for (suffix, query, destination, label) in [
@@ -31388,6 +31397,10 @@ extension FoundationUITests {
         if !element.exists || !task192Inside(element.frame, viewport) {
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task192 measured visibility failure"; shot.lifetime = .keepAlways; add(shot)
             let tree = XCTAttachment(string: app.debugDescription); tree.name = "Task192 visibility hierarchy"; tree.lifetime = .keepAlways; add(tree)
+            if id.hasPrefix("calendar-item-") {
+                probeAttach(app, "task192 calendar give-up \(id) list=\(scrollID) viewport=\(viewport)",
+                    [id, scrollID, "calendar-all-day-items", "calendar-layout-scroll", "calendar-day-timeline", "calendar-all-day-more"])
+            }
             XCTFail("Task192 control must fit its visible viewport: " + id)
         }
         return element
