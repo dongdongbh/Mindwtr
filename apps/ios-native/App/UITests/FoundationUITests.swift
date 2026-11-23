@@ -31388,7 +31388,11 @@ extension FoundationUITests {
 
     private func task192Tap(_ app: XCUIApplication, _ id: String, scrollID: String = "reference-bulk-actions-scroll",
                             horizontal: Bool = true, scans: Int = 12, forwardOnly: Bool = false) {
-        let button = task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
+        let pinned = task192Exact(app, id, buttons: true)
+        let scroll = app.descendants(matching: .any).matching(identifier: scrollID).firstMatch
+        let outsideScroll = pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
+        let button = outsideScroll ? pinned
+            : task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
         boardEnabled(button, timeout: 20)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01)
 
