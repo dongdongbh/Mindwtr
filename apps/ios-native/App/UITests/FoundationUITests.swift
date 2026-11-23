@@ -35007,7 +35007,7 @@ extension FoundationUITests {
             "NOOP": ["provider": "gemini", "thinkingBudget": 0], "CUSTOM": ["provider": "gemini", "thinkingBudget": 123],
             "OPENAI": ["provider": "openai"], "ANTHROPIC": ["provider": "anthropic"]]
         let library = role == "ABSENT_PROVIDER" ? UUID().uuidString.lowercased()
-            : seedLibrary(app, seedDocument(settings: ["ai": saved[role] ?? ["provider": "gemini", "thinkingBudget": 128]]))
+            : seedLibrary(app, seedDocument(settings: ["language": language, "ai": saved[role] ?? ["provider": "gemini", "thinkingBudget": 128]]))
         app.launchArguments = ["--native-ui-test-library", library,
             "--native-ai-gemini-fixture", "-AppleLanguages", "(" + language + ")", "-AppleLocale", language == "ar" ? "ar_SA" : "en_US"] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
