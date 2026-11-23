@@ -17931,6 +17931,7 @@ final class FoundationUITests: XCTestCase {
         open("776dd5c5-1926-4da1-96ff-5d5096971050")
         tap("project-review-date-open"); day("28"); close("project-date-done")
         tap("project-review-date-open"); day("28"); close("project-date-cancel")
+        revealPagedElement(app, app.buttons["project-notes-toggle"], in: pageScroll(app), outerEdge: true)
         boardTap(app, "project-notes-toggle"); boardEnabled(notes)
         revealPagedElement(app, notes, in: pageScroll(app))
         notes.tap()
