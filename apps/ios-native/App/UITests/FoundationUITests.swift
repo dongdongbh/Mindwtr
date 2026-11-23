@@ -35231,6 +35231,8 @@ extension FoundationUITests {
     private func task736AssertFirst(_ app: XCUIApplication, _ suffix: String) {
         let title = app.buttons["task-title-inbox-sort-" + suffix]
         boardEnabled(app.buttons["inbox-sort-open"])
+        let list = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        for _ in 0..<12 where !(title.exists && title.isHittable) { list.swipeDown() }
         expectation(for: NSPredicate { _, _ in title.exists && title.isHittable }, evaluatedWith: nil)
         waitForExpectations(timeout: 10)
         let titles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "task-title-inbox-sort-"))
