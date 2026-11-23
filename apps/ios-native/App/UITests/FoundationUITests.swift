@@ -35367,13 +35367,23 @@ extension FoundationUITests {
         try task739SelectedTokenModalAXProbe("LARGEST", largest: true)
     }
 
+    private func task738Seed() -> String {
+        seedDocument(tasks: (1...110).map { index -> [String: Any] in
+            let token = String(format: "@token-%03d", index)
+            var fields: [String: Any] = ["contexts": [token]]
+            if index == 55 {
+                fields = ["contexts": ["@alpha", "@beta", token], "tags": ["#alpha", "#beta"],
+                          "energyLevel": "high", "priority": "high", "location": "Office"]
+            } else if index > 55 {
+                fields = ["contexts": ["@alpha", token], "tags": ["#alpha"]]
+            }
+            return inboxSeedRow(String(format: "inbox-filter-%03d", index), String(format: "Task738 filter %03d", index), order: index, fields)
+        })
+    }
+
     private func task739SelectedTokenModalAXProbe(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_FILTERS_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged fresh canonical Inbox filter probe library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task738Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
@@ -35500,11 +35510,7 @@ extension FoundationUITests {
 
     private func task738InboxFilters(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_INBOX_FILTERS_UI_" + role + "_LIBRARY"],
-              let uuid = UUID(uuidString: library), uuid.uuidString.lowercased() == library else {
-            throw XCTSkip("An externally staged canonical Inbox filter library is required")
-        }
-        let app = uiApp()
+        let app = uiApp(), library = seedLibrary(app, task738Seed())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
             "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
