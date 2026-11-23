@@ -25062,7 +25062,7 @@ final class FoundationUITests: XCTestCase {
         replaceTextView(input, with: "930", tapOffset: CGVector(dx: 0.5, dy: 0.5))
         task108Open(app); task109Pick(app, "simple")
         app.terminate(); app.launch(); task108Open(app)
-        XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].isSelected)
+        XCTAssertTrue(task109RevealSimple(app).isSelected)
         task109Pick(app, "full")
         for section in ["scheduling", "organization"] {
             let control = app.switches["gtd-taskEditorSectionOpen-" + section]
