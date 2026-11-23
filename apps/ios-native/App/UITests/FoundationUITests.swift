@@ -31043,9 +31043,11 @@ extension FoundationUITests {
             ["id": id, "projectId": project, "title": title, "order": order,
              "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
         }
+        let seededProjects = Set(suffixes.map { "task191-project-" + $0 })
         let sections: [[String: Any]] = [section("task191-section-a", "task191-project-section", "Task191 Section A", 0),
                                          section("task191-section-b-section", "task191-project-section", "Task191 Section B", 1),
                                          section("task191-section-b-unsectioned", "task191-project-unsectioned", "Task191 Section B", 0)]
+            .filter { seededProjects.contains($0["projectId"] as? String ?? "") }
         let recurrence: [String: Any] = ["rule": "daily", "strategy": "strict"]
         var tasks: [[String: Any]] = []
         for suffix in suffixes {
