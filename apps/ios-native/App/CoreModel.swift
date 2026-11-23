@@ -11571,7 +11571,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     self.foregroundSyncOwner = nil
                     if self.host === owner.host {
                         if current { self.finishOperation() }
-                        else { self.busy = false; self.refreshRequested = false; self.admitNotificationResponses() }
+                        else { self.finishStaleSyncOperation(owner) }
                     }
                 }
             }
@@ -11707,7 +11707,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 foregroundSyncOwner = nil
                 if host === owner.host {
                     if current { finishOperation() }
-                    else { busy = false; refreshRequested = false; admitNotificationResponses() }
+                    else { finishStaleSyncOperation(owner) }
                 }
             }
         }
@@ -11884,7 +11884,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     self.foregroundSyncOwner = nil
                     if self.host === owner.host {
                         if current { self.finishOperation() }
-                        else { self.busy = false; self.refreshRequested = false; self.admitNotificationResponses() }
+                        else { self.finishStaleSyncOperation(owner) }
                     }
                 }
             }
@@ -11937,6 +11937,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard self.foregroundSyncCurrent(owner) else { return }
                 self.error = self.label("settings.feedback.actionFailed")
             }
+        }
+    }
+
+    private func finishStaleSyncOperation(_ owner: ForegroundSyncOwner) {
+        refreshRequested = false
+        finishOperation()
+        Task {
+            _ = try? await owner.host.call("logLine", argumentsJSON: json([
+                "Native iOS stale sync finished its operation",
+                try json(["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": owner.reason.command]),
+            ]))
         }
     }
 
