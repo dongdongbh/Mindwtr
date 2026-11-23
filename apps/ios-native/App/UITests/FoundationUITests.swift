@@ -30718,11 +30718,12 @@ extension FoundationUITests {
         }
         revealPagedElement(app, choice, in: scroll, outerEdge: true, requireHittable: false)
         if choice.exists && !choice.isHittable {
-            let ids = [choice.identifier, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
-            probeAttach(app, "task190 choice not hittable \(choice.identifier)", ids)
+            let choiceID = choice.identifier
+            let ids = [choiceID, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
+            probeAttach(app, "task190 choice not hittable \(choiceID)", ids)
             choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let closed = app.textFields["reference-destination-search"].waitForNonExistence(timeout: 10)
-            probeAttach(app, "task190 coordinate tap on \(choice.identifier) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
+            probeAttach(app, "task190 coordinate tap on \(choiceID) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
             XCTFail("PROBE task190 choice was not hittable; coordinate tap closed the sheet=\(closed)")
         }
         XCTAssertTrue(choice.exists)
