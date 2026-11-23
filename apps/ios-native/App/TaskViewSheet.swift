@@ -1813,13 +1813,7 @@ struct TaskViewSheet: View {
         let marker = NativeMarkdownChecklistMarker(bullet: bullets, completed: entry.flag("completed"), palette: palette)
         let content = HStack(alignment: .top, spacing: 8) {
             if hasLinks && tappable && !bullets {
-                Button { toggle() } label: {
-                    marker.frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).disabled(frozen)
-                .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
-                .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
+                checklistToggle(marker.frame(width: 44, height: 44).contentShape(Rectangle()), entry: entry, index: index, toggle: toggle)
             } else { marker.padding(.top, 2) }
             NativeMarkdownInline(runs: runs, labels: value.object("markdownLabels"), palette: palette, size: 14,
                                  onReference: model.taskReferenceEnabled && !modalPresented && !discardConfirm ? { inline in
@@ -1830,17 +1824,25 @@ struct TaskViewSheet: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         if tappable && !bullets && !hasLinks {
-            Button { toggle() } label: { content }
-                .buttonStyle(.plain).disabled(frozen)
-                .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
-                .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
+            checklistToggle(content, entry: entry, index: index, toggle: toggle)
         } else if hasLinks || entry.text("accessibilityLabel").isEmpty {
             content.accessibilityElement(children: .contain)
         } else {
             content.accessibilityElement(children: .combine)
                 .accessibilityLabel(entry.text("accessibilityLabel"))
         }
+    }
+
+    private func checklistToggle(_ label: some View, entry: CoreObject, index: Int, toggle: @escaping () -> Void) -> some View {
+        label
+            .onTapGesture { if !frozen { toggle() } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(entry.text("title"))
+            .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if !frozen { toggle() } }
+            .disabled(frozen)
+            .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
     }
 
 }
