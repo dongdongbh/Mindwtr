@@ -5389,8 +5389,10 @@ final class FoundationUITests: XCTestCase {
             }
         }
         project(); source()
+        let linkedRowValue = app.buttons["task-view-checklist-toggle-0"].value as? String
         follow("Task125 self")
         XCTAssertTrue(app.buttons["task-view-close"].exists)
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].value as? String, linkedRowValue, "A link tap inside a checklist row must not tick the row")
         follow("Task125 linked task")
         let destination = app.staticTexts["Task125 destination task"]
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task125 destination task"), evaluatedWith: destination)
@@ -41926,7 +41928,7 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    func testProbeChecklistRowDragFireLoop() {
+    func testChecklistRowSlowDragScrollsWithoutTicking() {
         continueAfterFailure = true
         let app = uiApp()
         let checklist: [[String: Any]] = (0..<40).map { ["id": String(format: "loop-%03d", $0), "title": String(format: "Loop action %03d", $0), "isCompleted": false] }
@@ -41942,7 +41944,7 @@ extension FoundationUITests {
         let done = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-view-checklist-toggle-' AND value == %@", "Done"))
         let origin = app.coordinate(withNormalizedOffset: .zero)
         var fires = 0, scrolled = 0, cycles = 0
-        for cycle in 0..<50 {
+        for cycle in 0..<80 where cycles < 50 {
             let view = scroll.frame.intersection(app.frame)
             let up = cycle % 2 == 0
             guard let row = rows.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.frame.midY > view.minY + 220 && $0.frame.midY < view.maxY - 220 }) else {
@@ -41964,10 +41966,13 @@ extension FoundationUITests {
             }
         }
         print("PROBE-LOOP rows cycles=\(cycles) fires=\(fires) scrolled=\(scrolled)")
+        XCTAssertEqual(cycles, 50)
+        XCTAssertGreaterThanOrEqual(scrolled, 45, "The slow drags must scroll the task view, or the loop does not test the scroll cancel")
+        XCTAssertEqual(fires, 0, "A slow scroll drag that starts on a checklist row must not tick it")
         app.terminate()
     }
 
-    func testProbeSectionHeaderDragFireLoop() {
+    func testSectionHeaderSlowDragScrollsWithoutToggling() {
         continueAfterFailure = true
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("loop-header", "Loop header task", ["description": "Line one\n\nLine two\n\nLine three"])]))
         defer { app.terminate() }
@@ -41982,7 +41987,7 @@ extension FoundationUITests {
         let headers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-editor-section-' AND NOT identifier BEGINSWITH 'task-editor-section-help-'"))
         let origin = app.coordinate(withNormalizedOffset: .zero)
         var fires = 0, scrolled = 0, cycles = 0
-        for cycle in 0..<50 {
+        for cycle in 0..<80 where cycles < 50 {
             let view = scroll.frame.intersection(app.frame)
             let up = cycle % 2 == 0
             guard let header = headers.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.frame.midY > view.minY + 150 && $0.frame.midY < view.maxY - 150 }) else {
@@ -42003,6 +42008,42 @@ extension FoundationUITests {
             }
         }
         print("PROBE-LOOP headers cycles=\(cycles) fires=\(fires) scrolled=\(scrolled)")
+        XCTAssertEqual(cycles, 50)
+        XCTAssertEqual(fires, 0, "A slow scroll drag that starts on a section header must not toggle it")
+    }
+
+    func testChecklistRowSingleTapTicks() { checklistRowSingleTap(rtl: false) }
+    func testChecklistRowSingleTapTicksLargest() { checklistRowSingleTap(rtl: false) }
+    func testChecklistRowSingleTapTicksArabicRTL() { checklistRowSingleTap(rtl: true) }
+
+    private func checklistRowSingleTap(rtl: Bool) {
+        continueAfterFailure = false
+        let checklist: [[String: Any]] = (0..<3).map { ["id": "tap-check-\($0)", "title": "Tap action \($0)", "isCompleted": false] }
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("tap-checklist", "Tap checklist fixture", ["checklist": checklist])]),
+                                 arguments: ["-AppleLanguages", rtl ? "(ar)" : "(en-US)"])
+        defer { app.terminate() }
+        app.launch()
+        let task = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-tap-checklist"]
+        boardEnabled(task, timeout: 40); task.tap()
+        boardEnabled(app.buttons["task-view-close"])
+        if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
+        let row = app.buttons["task-view-checklist-toggle-1"]
+        revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"])
+        boardEnabled(row)
+        XCTAssertEqual(row.elementType, .button, "VoiceOver must hear the row as a button")
+        XCTAssertEqual(row.label, "Tap action 1")
+        let unticked = row.value as? String ?? ""
+        XCTAssertFalse(unticked.isEmpty)
+        row.tap()
+        expectation(for: NSPredicate(format: "value != %@", unticked), evaluatedWith: row)
+        waitForExpectations(timeout: 10)
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].value as? String, unticked)
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-2"].value as? String, unticked)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Checklist row ticked by one tap" + (rtl ? " (Arabic)" : ""); shot.lifetime = .keepAlways; add(shot)
+        row.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.95 : 0.05, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", unticked), evaluatedWith: row)
+        waitForExpectations(timeout: 10)
     }
 }
 
