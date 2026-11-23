@@ -8899,6 +8899,22 @@ final class FoundationUITests: XCTestCase {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = reason + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
     }
 
+    private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
+        let probe = app.staticTexts["kept-tab-accessibility-probe"]
+        var lines = ["kept-tab probe: " + (probe.exists ? probe.label : "missing")]
+        for id in ids {
+            let element = app.descendants(matching: .any).matching(identifier: id).firstMatch
+            let exists = element.exists
+            lines.append("\(id): exists=\(exists) frame=\(exists ? element.frame : .zero) hittable=\(exists && element.isHittable)")
+        }
+        let keyboard = app.keyboards.firstMatch
+        lines.append("keyboard: \(keyboard.exists ? keyboard.frame : .zero)")
+        let text = lines.joined(separator: "\n")
+        print("PROBE " + step + "\n" + text)
+        let note = XCTAttachment(string: text); note.name = "PROBE " + step; note.lifetime = .keepAlways; add(note)
+        attachHierarchy("PROBE " + step)
+    }
+
     private func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
         let element = query.firstMatch
         if !element.exists, !element.waitForExistence(timeout: timeout) {
@@ -9088,6 +9104,7 @@ final class FoundationUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -9124,9 +9141,18 @@ final class FoundationUITests: XCTestCase {
         }
         let visibleTimeline = timeline.frame.intersection(layout.frame).intersection(app.frame)
         XCTAssertGreaterThanOrEqual(visibleTimeline.height, 120, "The timeline must actually be revealed, not only have an offscreen frame")
+        let shownHours = hours.allElementsBoundByIndex.filter { $0.frame.minY >= visibleTimeline.minY && $0.frame.minY + 20 <= visibleTimeline.maxY }
+        probeAttach(app, "calendar landscape hour labels", shownHours.map(\.identifier)
+            + ["calendar-day-timeline", "calendar-layout-scroll", "inbox-scroll", "inbox-mind-sweep-primary", "inbox-sort-open"])
         XCTAssertTrue(hours.allElementsBoundByIndex.contains {
             $0.isHittable && $0.frame.minY >= visibleTimeline.minY && $0.frame.minY + 20 <= visibleTimeline.maxY
         }, "An hour label must be reachable below the all-day section")
+        if let row = shownHours.first {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.frame.maxX + 60, dy: row.frame.midY + 20)).tap()
+            let composer = app.buttons["calendar-composer-mode-new"].waitForExistence(timeout: 10)
+            probeAttach(app, "calendar landscape coordinate tap on \(row.identifier) row opened composer=\(composer)", ["calendar-composer-cancel"])
+            if composer { boardTap(app, "calendar-composer-cancel") }
+        }
         XCUIDevice.shared.orientation = .portrait
         expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width }, evaluatedWith: app)
         waitForExpectations(timeout: 10)
@@ -15758,6 +15784,15 @@ final class FoundationUITests: XCTestCase {
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(failure.exists)
         boardTap(app, "manage-someday-order-retry")
+        Thread.sleep(forTimeInterval: 2)
+        let ids = ["manage-back", "manage-someday-order-error", "manage-someday-order-retry"]
+        probeAttach(app, "manage order after first retry back enabled=\(app.buttons["manage-back"].isEnabled)", ids)
+        if failure.exists {
+            boardTap(app, "manage-someday-order-retry")
+            let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["manage-back"])
+            let recovered = XCTWaiter.wait(for: [back], timeout: 20) == .completed
+            probeAttach(app, "manage order after second retry back enabled=\(recovered)", ids)
+        }
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         task85Move(app, index: 1, up: true)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
@@ -18279,7 +18314,7 @@ final class FoundationUITests: XCTestCase {
 
     private func projectNotesAutosave(seed: String) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
         let input = app.textViews["project-notes-input"]
@@ -18315,7 +18350,15 @@ final class FoundationUITests: XCTestCase {
         }
         projects(); open(); raw("")
         let first = "  # Notes autosave\n\nraw line  \n"
-        edit(first); tap("project-notes-mode-preview")
+        edit(first)
+        let probeIDs = ["project-notes-mode-preview", "project-detail-scroll", "project-notes-input", "inbox-scroll"]
+        probeAttach(app, "notes autosave after typeText", probeIDs)
+        revealPagedElement(app, app.buttons["project-notes-mode-preview"], in: pageScroll(app))
+        probeAttach(app, "notes autosave after reveal", probeIDs)
+        Thread.sleep(forTimeInterval: 1)
+        probeAttach(app, "notes autosave 1 s after reveal", probeIDs)
+        tap("project-notes-mode-preview")
+        probeAttach(app, "notes autosave after coordinate tap on preview input gone=\(!input.exists)", probeIDs)
         XCTAssertFalse(input.exists)
         let heading = app.staticTexts["Notes autosave"]
         revealPagedElement(app, heading, in: pageScroll(app))
@@ -20800,7 +20843,7 @@ final class FoundationUITests: XCTestCase {
     func testProjectTagFilterReadFailureRetainsViewAndRetriesIntendedSelection() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed()),
-                               "--native-project-tag-read-failure"]
+                               "--native-project-tag-read-failure", "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -20816,7 +20859,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(draft.value as? String, "Retained failed filter draft")
         XCTAssertTrue(app.buttons["projects-create-area-af884128-31d5-41eb-978c-2fd1a44b62e8"].isSelected)
         let previous = app.buttons["project-open-53b2bd73-6240-4998-b0fc-4f3af333dc01"]
+        let probeIDs = ["project-open-53b2bd73-6240-4998-b0fc-4f3af333dc01", "projects-scroll", "inbox-scroll", "inbox-process-primary", "inbox-sort-open"]
+        probeAttach(app, "project tag failure before reveal", probeIDs)
         revealPagedElement(app, previous, in: app.scrollViews["projects-scroll"])
+        probeAttach(app, "project tag failure after reveal", probeIDs)
         XCTAssertTrue(previous.exists)
         projectManagerTap(app, "projects-create-read-retry")
         boardEnabled(app.buttons["projects-tag-filter-4"])
@@ -20826,6 +20872,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(previous.exists)
         XCTAssertEqual(draft.value as? String, "Retained failed filter draft")
         XCTAssertTrue(app.buttons["projects-create-area-af884128-31d5-41eb-978c-2fd1a44b62e8"].isSelected)
+        let list = app.scrollViews["projects-scroll"]
+        if let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-")).allElementsBoundByIndex
+            .first(where: { list.frame.contains($0.frame) && app.frame.contains($0.frame) }) {
+            probeAttach(app, "project tag coordinate tap target", [row.identifier, "inbox-scroll"])
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let opened = app.buttons["project-details-toggle"].waitForExistence(timeout: 10)
+            probeAttach(app, "project tag coordinate tap on \(row.identifier) opened project=\(opened)", ["project-details-toggle"])
+        }
         app.terminate()
     }
 
