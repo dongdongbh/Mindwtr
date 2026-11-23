@@ -1,0 +1,44 @@
+{
+  "backupPrepare": {
+    "keys": ["planJSON", "recoveryJSON"],
+    "mirrors": "apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift:14255"
+  },
+  "backupPlan": {
+    "keys": ["version", "requestId", "mode", "preparedAt", "expectedCurrent", "data", "reply"],
+    "mirrors": "apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift:14480"
+  },
+  "backupReply": {
+    "keys": ["version", "operation", "snapshotName", "added", "updated"],
+    "mirrors": "apps/ios-native/App/CoreModel.swift:15563"
+  },
+  "importReply": {
+    "keys": ["version", "operation", "snapshotName", "result"],
+    "mirrors": "apps/ios-native/App/CoreModel.swift:15557"
+  },
+  "importReplyResult": {
+    "csv": {
+      "keys": ["importedAreaCount", "importedChecklistItemCount", "importedProjectCount", "importedSectionCount", "importedStandaloneTaskCount", "importedTaskCount", "warnings"],
+      "mirrors": "apps/ios-native/App/CoreModel.swift:15553"
+    },
+    "omnifocus": {
+      "keys": ["importedAreaCount", "importedChecklistItemCount", "importedProjectCount", "importedSectionCount", "importedStandaloneTaskCount", "importedTaskCount", "warnings"],
+      "mirrors": "apps/ios-native/App/CoreModel.swift:15553"
+    },
+    "todoist": {
+      "keys": ["importedChecklistItemCount", "importedProjectCount", "importedSectionCount", "importedTaskCount", "warnings"],
+      "mirrors": "apps/ios-native/App/CoreModel.swift:15549"
+    },
+    "ticktick": {
+      "keys": ["importedAreaCount", "importedChecklistItemCount", "importedProjectCount", "importedSectionCount", "importedTaskCount", "warnings"],
+      "mirrors": "apps/ios-native/App/CoreModel.swift:15551"
+    },
+    "dgt": {
+      "keys": ["importedAreaCount", "importedChecklistItemCount", "importedProjectCount", "importedSectionCount", "importedTaskCount", "warnings"],
+      "mirrors": "apps/ios-native/App/CoreModel.swift:15551"
+    }
+  },
+  "backupResultModel": {
+    "keys": ["title", "message", "undoLabel", "doneLabel", "durationMs"],
+    "mirrors": "apps/ios-native/Sources/MindwtrNativeCore/NativeBackupResultModel.swift:8"
+  }
+}
