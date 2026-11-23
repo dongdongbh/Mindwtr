@@ -33249,11 +33249,13 @@ extension FoundationUITests {
         let title = "Task497 full captured task " + suffix
         task497Capture(app, title: title + " @home #capture497")
         let addAnother = app.switches["capture-add-another"]
+        revealPagedElement(app, addAnother, in: app.scrollViews["capture-scroll"], outerEdge: true)
         if addAnother.value as? String != "1" { boardEnabled(addAnother); addAnother.tap() }
-        boardTap(app, "capture-options")
+        captureCopilotTap(app, "capture-options")
         let note = app.descendants(matching: .any).matching(identifier: "capture-note").firstMatch
         boardEnabled(note); note.tap(); note.typeText("Task497 full note")
         let save = app.buttons["capture-save-edit"]; boardEnabled(save)
+        revealPagedElement(app, save, in: app.scrollViews["capture-scroll"], outerEdge: true)
         XCTAssertTrue(save.isHittable); XCTAssertGreaterThanOrEqual(save.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(app.buttons["capture-save"].frame.height, 44 - 0.01)
         save.tap(); task497Editor(app, title: title)
@@ -33398,13 +33400,13 @@ extension FoundationUITests {
     }
 
     private func task500Capture(_ app: XCUIApplication) {
-        boardTap(app, "capture-open"); boardTap(app, "capture-lines-fixture-paste")
+        boardTap(app, "capture-open"); captureCopilotTap(app, "capture-lines-fixture-paste")
         boardEnabled(app.buttons["capture-save"], timeout: 30)
     }
 
     private func task500Question(_ app: XCUIApplication, edit: Bool = false, count: Int = 2,
                                  title: String? = nil, createLabel: String = "Create tasks", cancelLabel: String = "Cancel") {
-        boardTap(app, edit ? "capture-save-edit" : "capture-save")
+        captureCopilotTap(app, edit ? "capture-save-edit" : "capture-save")
         let create = app.buttons["capture-lines-create"]
         boardEnabled(create, timeout: 30)
         XCTAssertEqual(app.staticTexts["capture-lines-title"].label, title ?? "Create \(count) tasks?")
@@ -33459,6 +33461,7 @@ extension FoundationUITests {
         let app = try task500App(suffix, largest: largest); defer { app.terminate() }
         boardTap(app, "tab-focus"); task500Capture(app)
         let addAnother = app.switches["capture-add-another"]
+        revealPagedElement(app, addAnother, in: app.scrollViews["capture-scroll"], outerEdge: true)
         if addAnother.value as? String != "1" { boardEnabled(addAnother); addAnother.tap() }
         task500Question(app, edit: edit)
         XCTAssertEqual(app.staticTexts["capture-lines-message"].label, "Task500 first @home\nTask500 second")
