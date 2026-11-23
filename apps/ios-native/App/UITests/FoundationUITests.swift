@@ -33346,7 +33346,7 @@ extension FoundationUITests {
     }
 
     private func task500App(_ suffix: String, paste: String = "basic", mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
-        let library = try freshOrStagedLibrary(suffix, prefix: "MINDWTR_CAPTURE_LINES_UI_", fresh: ["BYTES", "COLD", "COUNT", "HOST", "INVALID", "PARAGRAPH", "READ", "SHEET"])
+        let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-capture-lines-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
