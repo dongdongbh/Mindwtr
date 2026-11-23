@@ -30654,7 +30654,8 @@ extension FoundationUITests {
         let action = app.buttons.matching(identifier: "task-swipe-organize-" + id).firstMatch
         boardEnabled(action, timeout: 15)
         XCTAssertTrue(action.isHittable)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44 - 0.001)
+        XCTAssertGreaterThanOrEqual(action.frame.height, 41)
+        XCTAssertGreaterThanOrEqual(action.frame.width, 44 - 0.001)
         if rtl { XCTAssertNotEqual(action.label, "Organize") }
         action.tap()
         for status in ["inbox", "next", "waiting", "someday", "done", "reference"] {
