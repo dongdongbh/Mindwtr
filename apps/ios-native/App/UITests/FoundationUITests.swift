@@ -33225,6 +33225,16 @@ extension FoundationUITests {
         waitForExpectations(timeout: 30)
         XCTAssertEqual(task497State(app)["submissions"] as? Int, 1)
     }
+    private func task497ReleaseAfterActivate(_ app: XCUIApplication) {
+        let released = NSPredicate { [weak self] _, _ in
+            !app.staticTexts["capture-save-edit-fixture-state"].exists || self?.task497State(app)["held"] as? Bool == false
+        }
+        for _ in 0..<2 {
+            boardTap(app, "capture-save-edit-fixture-release")
+            if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: released, object: nil)], timeout: 5) == .completed { return }
+        }
+        XCTFail("The capture fixture stayed held after two Release taps")
+    }
     private func task497SavedOnce(_ app: XCUIApplication, title: String) {
         boardTap(app, "tab-inbox")
         let task = app.buttons[title]; XCTAssertTrue(task.waitForExistence(timeout: 30))
@@ -33322,7 +33332,7 @@ extension FoundationUITests {
         let title = "Task497 background saved task"
         task497Capture(app, title: title); boardTap(app, "capture-save-edit"); task497Held(app)
         XCUIDevice.shared.press(.home); app.activate()
-        boardTap(app, "capture-save-edit-fixture-release")
+        task497ReleaseAfterActivate(app)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textViews["capture-input"])
         waitForExpectations(timeout: 30)
         XCTAssertFalse(app.buttons["task-editor-save"].exists); task497SavedOnce(app, title: title)
@@ -33336,7 +33346,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.textViews["capture-input"].exists, "The acknowledgement already closed CaptureSheet")
         XCTAssertFalse(app.buttons["task-editor-save"].exists)
         XCUIDevice.shared.press(.home); app.activate()
-        boardTap(app, "capture-save-edit-fixture-release")
+        task497ReleaseAfterActivate(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         XCTAssertFalse(app.buttons["task-editor-save"].exists)
         task497SavedOnce(app, title: title)
