@@ -25136,7 +25136,8 @@ final class FoundationUITests: XCTestCase {
 
     private func task146Normal() {
         continueAfterFailure = false
-        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        let detailsOpen: [String: Any] = ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]]
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: detailsOpen))]
         app.launch(); task144Open(app)
         for group in ["basic", "scheduling", "organization", "details"] { task144Group(app, group, expanded: false) }
         task146Reset(app); task146VerifyReset(app)
