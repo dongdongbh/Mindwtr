@@ -35267,11 +35267,18 @@ extension FoundationUITests {
 
     private func legacyTokenFilters(_ role: String, largest: Bool = false) throws {
         continueAfterFailure = false
-        guard let library = ProcessInfo.processInfo.environment["MINDWTR_LEGACY_TOKENS_UI_" + role + "_LIBRARY"],
-              UUID(uuidString: library)?.uuidString.lowercased() == library else {
-            throw XCTSkip("A fresh externally seeded legacy-token library is required")
-        }
         let app = uiApp()
+        let tasks = ["inbox", "done"].flatMap { prefix -> [[String: Any]] in
+            let completed: [String: Any] = prefix == "done" ? ["completedAt": seedRecent(3_600), "updatedAt": seedRecent(3_600)] : [:]
+            return [
+                seedTask("legacy-" + prefix + "-target", "Legacy " + prefix + " target", status: prefix, completed.merging([
+                    "contexts": [" office/desk ", "@office/desk"], "tags": [" admin/team ", "#admin/team"]]) { $1 }),
+                seedTask("legacy-" + prefix + "-other", "Legacy " + prefix + " other", status: prefix,
+                    completed.merging(["contexts": ["@home"], "tags": ["#other"]]) { $1 }),
+                seedTask("legacy-" + prefix + "-empty", "Legacy " + prefix + " empty", status: prefix, completed),
+            ]
+        }
+        let library = seedLibrary(app, seedDocument(tasks: tasks))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)",
             "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
