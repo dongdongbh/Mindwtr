@@ -254,6 +254,12 @@ export function resolveGtdPomodoroDurations(settings: AppSettings, focusText: st
 }
 
 
+const unknownSectionOpen = (sectionOpen: unknown): TaskEditorPresetConfig['sectionOpen'] =>
+    sectionOpen && typeof sectionOpen === 'object' && !Array.isArray(sectionOpen)
+        ? Object.fromEntries(Object.entries(sectionOpen).filter(([section]) => !isTaskEditorSectionId(section)))
+        : {};
+
+
 export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsEdit): Partial<AppSettings> | null {
     const gtd = settings.gtd ?? {};
     const withGtd = (partial: NonNullable<AppSettings['gtd']>): Partial<AppSettings> => ({ gtd: { ...gtd, ...partial } });
@@ -308,8 +314,10 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
             return withGtd({ defaultAreaMode: 'none', defaultAreaId: null });
         case 'taskOpenMode':
             return null;
-        case 'taskEditorPreset':
-            return withTaskEditor(buildTaskEditorPresetConfig(edit.value, resolveTaskEditorLayout(settings).featureHiddenFields));
+        case 'taskEditorPreset': {
+            const preset = buildTaskEditorPresetConfig(edit.value, resolveTaskEditorLayout(settings).featureHiddenFields);
+            return withTaskEditor({ ...preset, sectionOpen: { ...unknownSectionOpen(gtd.taskEditor?.sectionOpen), ...preset.sectionOpen } });
+        }
         case 'taskEditorFieldVisible': {
             const { order, hidden } = resolveTaskEditorLayout(settings);
             const nextHidden = new Set(hidden);
@@ -339,7 +347,7 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
         case 'taskEditorReset': {
             const { defaultHidden } = resolveTaskEditorLayout(settings);
             return withTaskEditor(
-                { order: [...DEFAULT_TASK_EDITOR_ORDER], hidden: [...defaultHidden], sections: {}, sectionOpen: {} },
+                { order: [...DEFAULT_TASK_EDITOR_ORDER], hidden: [...defaultHidden], sections: {}, sectionOpen: unknownSectionOpen(gtd.taskEditor?.sectionOpen) },
                 { ...(settings.features ?? {}), priorities: !defaultHidden.includes('priority'), timeEstimates: !defaultHidden.includes('timeEstimate') },
             );
         }

@@ -240,9 +240,8 @@ const presetSections = (value: unknown): value is Partial<Record<TaskEditorField
         (DEFAULT_TASK_EDITOR_ORDER.includes(field as TaskEditorFieldId) || field === 'textDirection')
         && TASK_EDITOR_SECTION_ORDER.includes(section as TaskEditorSectionId));
 const presetSectionOpen = (value: unknown): value is Partial<Record<TaskEditorSectionId, boolean>> =>
-    plain(value) && Object.keys(value).length <= TASK_EDITOR_SECTION_ORDER.length
-    && Object.entries(value).every(([section, open]) =>
-        TASK_EDITOR_SECTION_ORDER.includes(section as TaskEditorSectionId) && typeof open === 'boolean');
+    plain(value) && Object.entries(value).every(([section, open]) =>
+        !TASK_EDITOR_SECTION_ORDER.includes(section as TaskEditorSectionId) || typeof open === 'boolean');
 const presetRaw = <T>(parent: Record<string, unknown> | undefined, field: string,
     valid: (value: unknown) => value is T): GtdWorkflowPresetRaw<T> | null => {
     const present = parent !== undefined && owns(parent, field) && parent[field] !== undefined;
