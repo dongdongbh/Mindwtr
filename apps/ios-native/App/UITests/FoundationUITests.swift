@@ -31387,8 +31387,9 @@ extension FoundationUITests {
         func visibleViewport() -> CGRect {
             var viewport = list.frame.intersection(app.frame).intersection(clippingScroll?.frame ?? app.frame)
             guard scrollID == "reference-scroll" else { return viewport }
-            for barID in ["reference-active-filters", "reference-clear-filters"] {
-                let bar = app.buttons[barID]
+            let bars = app.buttons.matching(NSPredicate(format: "identifier IN %@ OR identifier BEGINSWITH %@",
+                                                         ["reference-active-filters", "reference-clear-filters"], "reference-chip-"))
+            for bar in bars.allElementsBoundByIndex {
                 guard bar.exists, bar.frame.maxY + 8 > viewport.minY, bar.frame.minY < viewport.maxY else { continue }
                 viewport = CGRect(x: viewport.minX, y: bar.frame.maxY + 8, width: viewport.width, height: max(0, viewport.maxY - bar.frame.maxY - 8))
             }
