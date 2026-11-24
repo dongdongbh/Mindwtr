@@ -19968,7 +19968,7 @@ private final class Engine: @unchecked Sendable {
                 if field == "sections" {
                     return map.count <= 19 && map.allSatisfy { (fields.contains($0.key) || $0.key == "textDirection") && sections.contains($0.value as? String ?? "") }
                 }
-                return map.count <= 4 && map.allSatisfy { sections.contains($0.key) && isBoolean($0.value) }
+                return map.allSatisfy { !sections.contains($0.key) || isBoolean($0.value) }
             }
         }
         if type == "taskEditorSectionOpen" {
