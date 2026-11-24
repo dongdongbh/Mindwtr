@@ -40452,7 +40452,7 @@ extension FoundationUITests {
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, fixture.seed)
-        app.launchArguments = task192Arguments(library, largest: true)
+        app.launchArguments = task192Arguments(library, largest: true) + ["--native-ui-test-kept-tab-accessibility"]
         app.launch(); defer { app.terminate() }
         calendarAllDayOpen(app, day: dayA)
         let toggle = calendarAllDayRevealOuter(app, "calendar-all-day-more", buttons: true)
@@ -40497,7 +40497,12 @@ extension FoundationUITests {
         boardTap(app, "calendar-action-cancel")
         let today = calendarAllDayRevealOuter(app, "calendar-today", buttons: true)
         XCTAssertGreaterThanOrEqual(today.frame.height, 44 - 0.5)
-        XCTAssertTrue(today.isHittable)
+        let now = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let todayKey = String(format: "%04d-%02d-%02d", now.year!, now.month!, now.day!)
+        let todaySlot = app.descendants(matching: .any).matching(identifier: "calendar-day-free-slot-" + todayKey).firstMatch
+        XCTAssertFalse(todaySlot.exists)
+        provenTap(app, today, "calendar landscape Today", appears: todaySlot)
+        XCTAssertTrue(todaySlot.waitForExistence(timeout: 10), "Today must move the landscape Day view to today")
         processEditorObserve(app, "UI21 largest landscape controls and timed lane independently reachable")
         XCTAssertFalse(app.staticTexts["calendar-error"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
