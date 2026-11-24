@@ -35529,7 +35529,8 @@ extension FoundationUITests {
                     XCTAssertGreaterThanOrEqual(token.frame.height, 44 - 1e-6)
                     provenTap(app, token, "legacy " + prefix + " token state \(state)", sheet: app.scrollViews[prefix + "-filter-picker-scroll"])
                     task738TokenState(token, selected: state == 1, value: state == 2 ? "Excluded" : "")
-                    boardTap(app, prefix + "-filters-close")
+                    provenTap(app, app.buttons[prefix + "-filters-close"], "legacy " + prefix + " filters close",
+                              sheet: app.buttons[prefix == "inbox" ? "inbox-filters-dismiss" : "done-panel-dismiss"])
                     rows(prefix, target: state != 2, others: state != 1)
                 }
             }
