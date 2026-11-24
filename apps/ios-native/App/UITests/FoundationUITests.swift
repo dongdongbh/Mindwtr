@@ -33714,10 +33714,12 @@ extension FoundationUITests {
             }
             return seedDocument(tasks: tasks, settings: settings)
         }
+        var independent: [String: Any] = ["projectId": "task503-project"]
+        if suffix != "OVERLAP" { independent["deletedAt"] = seedRecent(30) }
         var tasks = [
             seedTask("task503-child", "Task503 child", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
             seedTask("task503-cascade", "Task503 cascade", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
-            seedTask("task503-independent", "Task503 independent", status: "next", ["projectId": "task503-project", "deletedAt": seedRecent(30)]),
+            seedTask("task503-independent", "Task503 independent", status: "next", independent),
         ]
         tasks += (0..<135).map { index in
             seedTask(String(format: "task503-zz-paged-%03d", index), String(format: "Task503 paged %03d", index),
@@ -33733,8 +33735,8 @@ extension FoundationUITests {
                             areas: [seedArea(areaA, "Task503 Area A"), seedArea(areaB, "Task503 Area B", order: 1)], settings: settings)
     }
 
-    private func task503App(_ suffix: String, mode: String = "", largest: Bool = false,
-                            terminal: Bool = false, language: String = "en-US") throws -> XCUIApplication {
+    private func task503App(_ suffix: String, mode: String = "", largest: Bool = false, terminal: Bool = false,
+                            language: String = "en-US", beforeTrash: (XCUIApplication) -> Void = { _ in }) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
         let library = seedLibrary(app, task503Seed(suffix))
@@ -33743,9 +33745,19 @@ extension FoundationUITests {
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if terminal { app.launchArguments.append("--native-capture-terminal-failure-once") }
         app.launchEnvironment["MINDWTR_TRASH_BULK_DELIVERY"] = mode
-        app.launch(); task149OpenTrash(app)
+        app.launch(); beforeTrash(app); task149OpenTrash(app)
         boardEnabled(app.buttons["trash-select-toggle"], timeout: 30)
         return app
+    }
+
+    private func task503DeleteIndependent(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
+        let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task503 independent")
+        boardTap(app, "search-task-task503-independent"); boardTap(app, "task-mode-edit")
+        taskMoreTap(app, "task-delete")
+        boardEnabled(app.buttons["task-delete-undo"], timeout: 30)
+        XCTAssertTrue(app.buttons["search-task-task503-independent"].waitForNonExistence(timeout: 30))
+        boardTap(app, "search-close")
     }
 
     private func task503State(_ app: XCUIApplication) -> [String: Any] {
@@ -33850,7 +33862,7 @@ extension FoundationUITests {
     }
 
     func testTask503SelectedChildAndDeletedParentRestoreAsOneAction() throws {
-        let app = try task503App("OVERLAP"); defer { app.terminate() }
+        let app = try task503App("OVERLAP", beforeTrash: task503DeleteIndependent); defer { app.terminate() }
         boardTap(app, "trash-select-toggle")
         task503TapRow(app, "trash-select-task-task503-child"); task503TapRow(app, "trash-select-project-task503-project")
         task503Count(app, 2); boardTap(app, "trash-bulk-restore")
