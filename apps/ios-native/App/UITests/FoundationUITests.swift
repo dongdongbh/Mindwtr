@@ -40313,7 +40313,7 @@ extension FoundationUITests {
         let seed = seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
             "calendar": ["viewMode": "day", "showCompleted": false, "weekVisibleDays": 7]])
         return (dayA, dayB, aIDs.map { "scheduled-" + $0 }, bIDs.map { "scheduled-" + $0 },
-                "completed-" + completedID, "scheduled-" + timedID, seed)
+                "completed-" + completedID, timedID, seed)
     }
 
     private func calendarAllDayOpen(_ app: XCUIApplication, day: String) {
