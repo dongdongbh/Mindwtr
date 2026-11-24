@@ -34840,28 +34840,18 @@ extension FoundationUITests {
     }
     private func task601RetryReopensAI(_ app: XCUIApplication) {
         let retry = app.buttons["persistence-retry"], title = app.staticTexts["ai-summary-title"]
-        var record: [String] = []
-        func report(_ secondTapNeeded: Bool) {
-            let text = "PROBE ai-retry second-tap-needed=\(secondTapNeeded)\n" + record.joined(separator: "\n")
-            print(text)
-            let note = XCTAttachment(string: text); note.name = "PROBE ai-retry second-tap-needed=\(secondTapNeeded)"
-            note.lifetime = .keepAlways; add(note)
-        }
-        for attempt in 1...2 {
-            boardEnabled(retry, timeout: 30)
-            record.append("attempt \(attempt) before: appState=\(app.state.rawValue) titleShown=\(title.exists) "
-                + "retryEnabled=\(retry.isEnabled) retryHittable=\(retry.isHittable) admission=\(retry.value as? String ?? "nil")")
-            boardTap(app, "persistence-retry")
-            let reopened = title.waitForExistence(timeout: 5)
-            let admission = retry.exists ? retry.value as? String ?? "" : "retry-control-absent"
-            record.append("attempt \(attempt) after: reopened=\(reopened) appState=\(app.state.rawValue) admission=\(admission)")
-            if reopened { report(attempt > 1); return }
-            guard admission.isEmpty || admission == "not-invoked" else {
-                report(attempt > 1); XCTFail("The retry ran without reopening AI settings; admission: " + admission); return
-            }
-        }
-        report(true)
-        XCTFail("Two retry taps after returning to the foreground did not reopen AI settings")
+        boardEnabled(retry, timeout: 30)
+        let before = "before: appState=\(app.state.rawValue) titleShown=\(title.exists) "
+            + "retryEnabled=\(retry.isEnabled) retryHittable=\(retry.isHittable) admission=\(retry.value as? String ?? "nil")"
+        boardTap(app, "persistence-retry")
+        let reopened = title.waitForExistence(timeout: 5)
+        let admission = retry.exists ? retry.value as? String ?? "" : "retry-control-absent"
+        let text = "PROBE ai-retry second-tap-needed=\(!reopened)\n" + before
+            + "\nafter: reopened=\(reopened) appState=\(app.state.rawValue) admission=\(admission)"
+        print(text)
+        let note = XCTAttachment(string: text); note.name = "PROBE ai-retry second-tap-needed=\(!reopened)"
+        note.lifetime = .keepAlways; add(note)
+        XCTAssertTrue(reopened, "One retry tap after returning to the foreground reopens AI settings; admission: " + admission)
     }
     private func task601State(_ app: XCUIApplication, _ expected: String) {
         let state = app.staticTexts["ai-timeout-fixture-state"]
