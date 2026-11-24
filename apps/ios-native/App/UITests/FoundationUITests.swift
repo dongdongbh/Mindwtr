@@ -3842,11 +3842,16 @@ final class FoundationUITests: XCTestCase {
         let row = app.buttons["project-open-stale-pull-project"]
         revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
         boardEnabled(row); row.tap(); boardTap(app, "project-details-toggle")
-        let download = app.buttons["project-attachment-download-" + fileID]
-        revealPagedElement(app, download, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-        boardEnabled(download, timeout: 30); download.tap()
-        XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
-        boardEnabled(app.buttons["project-attachment-open-" + fileID], timeout: 30)
+        let download = app.buttons["project-attachment-download-" + fileID], open = app.buttons["project-attachment-open-" + fileID]
+        let detail = app.scrollViews["project-detail-scroll"]
+        revealPagedElement(app, open, in: detail, outerEdge: true)
+        if download.exists {
+            boardEnabled(download, timeout: 30); download.tap()
+            XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
+        }
+        boardEnabled(open, timeout: 30)
+        XCTAssertFalse(detail.staticTexts.matching(NSPredicate(format: "label == %@", "Missing file")).firstMatch.exists,
+                       "The WebDAV attachment pass already fetched the file, so it must stay available after the stale pull")
         for error in ["project-attachment-open-error", "project-attachments-error", "project-attachment-add-error"] {
             XCTAssertFalse(app.staticTexts[error].exists)
         }
