@@ -31406,11 +31406,21 @@ extension FoundationUITests {
         XCTAssertTrue(list.waitForExistence(timeout: 20))
         let clippingScroll = clippingScrollID.map { app.scrollViews[$0] }
         if let clippingScroll { XCTAssertTrue(clippingScroll.waitForExistence(timeout: 20)) }
+        func visibleViewport() -> CGRect {
+            var viewport = list.frame.intersection(app.frame).intersection(clippingScroll?.frame ?? app.frame)
+            guard scrollID == "reference-scroll" else { return viewport }
+            for barID in ["reference-active-filters", "reference-clear-filters"] {
+                let bar = app.buttons[barID]
+                guard bar.exists, bar.frame.maxY + 8 > viewport.minY, bar.frame.minY < viewport.maxY else { continue }
+                viewport = CGRect(x: viewport.minX, y: bar.frame.maxY + 8, width: viewport.width, height: max(0, viewport.maxY - bar.frame.maxY - 8))
+            }
+            return viewport
+        }
         var previousVisibleRows: String?
         var stalledScans = 0
         var searchUp = false
         for _ in 0..<scans {
-            let viewport = list.frame.intersection(app.frame).intersection(clippingScroll?.frame ?? app.frame), element = task192Exact(app, id, buttons: buttons)
+            let viewport = visibleViewport(), element = task192Exact(app, id, buttons: buttons)
             if element.exists && task192Inside(element.frame, viewport) { return element }
             guard !viewport.isEmpty else { break }
             let frame = element.exists ? element.frame : .zero
@@ -31441,7 +31451,7 @@ extension FoundationUITests {
                     withVelocity: .slow, thenHoldForDuration: 0.15)
             }
         }
-        let element = task192Exact(app, id, buttons: buttons), viewport = list.frame.intersection(app.frame).intersection(clippingScroll?.frame ?? app.frame)
+        let element = task192Exact(app, id, buttons: buttons), viewport = visibleViewport()
         if !element.exists || !task192Inside(element.frame, viewport) {
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task192 measured visibility failure"; shot.lifetime = .keepAlways; add(shot)
             let tree = XCTAttachment(string: app.debugDescription); tree.name = "Task192 visibility hierarchy"; tree.lifetime = .keepAlways; add(tree)
