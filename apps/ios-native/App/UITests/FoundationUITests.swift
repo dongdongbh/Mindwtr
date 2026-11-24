@@ -9120,6 +9120,9 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "review-scope")
         boardEnabled(app.buttons["review-scope-done"])
         XCTAssertEqual(app.buttons["review-scope-done"].label, "Done tasks")
+        let cancel = app.buttons["review-scope-cancel"]
+        let menuScroll = app.scrollViews.containing(.button, identifier: "review-scope-cancel").firstMatch
+        if !cancel.isHittable, menuScroll.exists { revealPagedElement(app, cancel, in: menuScroll) }
         boardTap(app, "review-scope-cancel")
         XCTAssertTrue(app.buttons["review-scope-done"].waitForNonExistence(timeout: 10))
     }
