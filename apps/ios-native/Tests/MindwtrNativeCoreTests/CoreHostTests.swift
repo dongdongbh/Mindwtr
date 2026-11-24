@@ -39451,7 +39451,7 @@ extension CoreHostTests {
             _ = try await core.call("menuRead", argumentsJSON: json(["contexts", json(["tokens": ["@home"], "filters": [String: Any](),
                 "selectedIds": shown, "offset": 0, "limit": 50])]))
         }
-        for extra in [["rangeSelectMode": true], ["organize": [String: Any]()], ["picker": ["kind": "removeTag"]]] as [[String: Any]] {
+        for extra in [["rangeSelectMode": true], ["organize": ["bogus": 1]], ["picker": ["kind": "removeTag"]]] as [[String: Any]] {
             var input: [String: Any] = ["list": "contexts", "params": params, "taskIds": shown]
             input.merge(extra) { _, new in new }
             await expectFailure("INVALID_INPUT") { _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(input)])) }
