@@ -36933,6 +36933,13 @@ extension FoundationUITests {
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
             let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
             boardTap(app, "task-mode-edit")
+            let sectionIDs = ["task-editor-section-scheduling", "task-editor-section-organization"]
+            let sectionsOnOpen = sectionIDs.map { $0 + "=" + (app.buttons[$0].value as? String ?? "missing") }.joined(separator: " ")
+            boardTap(app, "task-view-close")
+            let dirtyOnOpen = app.buttons["task-editor-discard"].waitForExistence(timeout: 3)
+            probeAttach(app, "task743 cold \(index) dirty-on-open=\(dirtyOnOpen) \(sectionsOnOpen)", sectionIDs)
+            if dirtyOnOpen { boardTap(app, "task-editor-keep-editing") }
+            else { task740InboxStatusReady(result); result.tap(); boardTap(app, "task-mode-edit") }
             let status = app.buttons["task-editor-status-" + (index < 3 ? "waiting" : "inbox")]
             revealPagedElement(app, status, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
             XCTAssertTrue(status.isSelected)
