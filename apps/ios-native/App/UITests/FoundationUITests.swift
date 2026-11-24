@@ -3746,7 +3746,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(), library = seedLibrary(app, seedDocument())
         print("Stale pull isolated library: " + library
             + " log=<data container>/Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log")
-        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once")
+        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once") + ["--native-sync-change-delay-once"]
         app.launch(); defer { app.terminate() }
 
         task197Data(app)
@@ -3778,7 +3778,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(input); input.typeText("Stale pull pending capture")
         boardTap(app, "capture-save")
         XCTAssertTrue(input.waitForNonExistence(timeout: 10))
-        pull()
+        withoutIdleWait(app, reason: "The first pull-to-refresh drag skips XCUITest's post-event idle wait. Run y28: the refresh spinner stays until the delayed pull ends, because pullToRefresh awaits the sync task, so the drag returned after 10.25 s, after the 8 s pull delay hook and the sync, and busy had already cleared. The test still waits explicitly for busy.") { pull() }
         expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: capture)
         waitForExpectations(timeout: 5)
 
@@ -3814,17 +3814,15 @@ final class FoundationUITests: XCTestCase {
         checks.name = "Stale pull release checks"; checks.lifetime = .keepAlways; add(checks)
         let cancelled = try XCTUnwrap(staleSyncLogIndex(lines, ["v1.3.9/ios-sync-clean-cancel", "\"syncPull\""]),
             "The delayed pull must go stale before it reaches its sync command")
-        let stale = try XCTUnwrap(staleSyncLogIndex(lines, stalePull, after: cancelled),
-            "The stale pull must run the normal operation finish and log operation=syncPull")
-        guard let leaveRan = staleSyncLogIndex(lines, leave, after: stale) else {
-            let saved = lines.indices.last(where: { lines[$0].contains("\"saveSyncBackend\"") }) ?? -1
-            if let raced = staleSyncLogIndex(lines, ["v1.3.9/ios-change-sync"], after: saved), raced < cancelled {
-                XCTFail("Test design race, not an app result: the capture's change sync (v1.3.9/ios-change-sync) uploaded it before the delayed pull was admitted, so no leave sync was owed; rerun")
-            } else {
-                XCTFail("The leave sync refused while the pull ran must run once the stale pull finishes")
-            }
+        let saved = lines.indices.last(where: { lines[$0].contains("\"saveSyncBackend\"") }) ?? -1
+        if let raced = staleSyncLogIndex(lines, ["v1.3.9/ios-change-sync"], after: saved), raced < cancelled {
+            XCTFail("App fault: --native-sync-change-delay-once holds the capture's change sync, yet a change sync (v1.3.9/ios-change-sync) ran before the delayed pull went stale")
             return
         }
+        let stale = try XCTUnwrap(staleSyncLogIndex(lines, stalePull, after: cancelled),
+            "The stale pull must run the normal operation finish and log operation=syncPull")
+        let leaveRan = try XCTUnwrap(staleSyncLogIndex(lines, leave, after: stale),
+            "The leave sync refused while the pull ran must run once the stale pull finishes")
         XCTAssertFalse(lines[leaveRan].contains("\"failed\""), "The released leave sync must not fail")
         XCTAssertFalse(gate.exists)
 
@@ -3835,6 +3833,8 @@ final class FoundationUITests: XCTestCase {
             self.staleSyncLogIndex(self.staleSyncAppLog(library) ?? [], ["v1.3.9/ios-pull-sync", "\"syncPull\""]) != nil
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [pulled], timeout: 60), .completed, "The next pull must run its sync")
+        XCTAssertNotNil(staleSyncLogIndex(staleSyncAppLog(library) ?? [], ["v1.3.9/ios-pull-sync", "\"syncPull\""], after: leaveRan),
+                        "The next pull must run after the leave sync")
         boardEnabled(capture, timeout: 60)
         XCTAssertFalse(gate.exists)
 
@@ -9058,23 +9058,36 @@ final class FoundationUITests: XCTestCase {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = reason + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
     }
 
-    private func hittableOrProbe(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
-                                 ids: [String] = [], appears: XCUIElement? = nil) {
+    private func provenTap(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
+                           sheet: XCUIElement? = nil, appears: XCUIElement? = nil, at offset: CGVector? = nil) {
         boardEnabled(element)
-        if element.isHittable { return }
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        if XCTWaiter.wait(for: [hittable], timeout: 10) == .completed { return }
-        let value = element.value as? String, selected = element.isSelected, label = element.label
-        let watched = [element.identifier] + ids
-        probeAttach(app, step + " not hittable", watched)
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        if element.isHittable || XCTWaiter.wait(for: [hittable], timeout: 2) == .completed {
+            if let offset { element.coordinate(withNormalizedOffset: offset).tap() } else { element.tap() }
+            return
+        }
+        let id = element.identifier, value = element.value as? String, selected = element.isSelected, label = element.label
+        XCTAssertTrue(app.frame.contains(element.frame), step + ": " + id + " is on screen")
+        if let sheet {
+            XCTAssertTrue(sheet.exists && sheet.frame.contains(element.frame), step + ": " + id + " sits inside its open sheet " + sheet.identifier)
+        }
+        let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
+        if keptTab.exists {
+            let probe = keptTab.label
+            let shown = probe.components(separatedBy: " ").first?.replacingOccurrences(of: "shown=", with: "") ?? ""
+            let reachable = probe.components(separatedBy: "reachable=").last?.split(separator: ",").map(String.init) ?? []
+            let hidden = reachable.filter { reached in ["inbox", "focus", "review"].contains { $0 != shown && reached.hasPrefix($0 + "-") } }
+            XCTAssertEqual(hidden, [], step + ": no hidden kept-tab control is reachable over " + id + ": " + probe)
+        } else {
+            XCTAssertNotNil(sheet, step + ": a real touch on " + id + " needs the kept-tab probe or its open sheet as proof")
+        }
+        element.coordinate(withNormalizedOffset: offset ?? CGVector(dx: 0.5, dy: 0.5)).tap()
         let changed = NSPredicate { _, _ in
             !element.exists || element.value as? String != value || element.isSelected != selected
                 || element.label != label || appears?.exists == true
         }
-        let worked = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10) == .completed
-        probeAttach(app, step + " coordinate tap worked=\(worked)", watched)
-        XCTFail("PROBE \(step): \(element.identifier) is on screen but not hittable; coordinate tap worked=\(worked)")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10), .completed,
+                       step + ": a real touch on " + id + " takes effect")
     }
 
     private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
@@ -9193,7 +9206,9 @@ final class FoundationUITests: XCTestCase {
         func fullyVisible(_ item: XCUIElement) -> Bool {
             guard item.exists else { return false }
             let frame = visibleViewport()
-
+            if item.frame.height > frame.height + 0.001 {
+                return item.frame.intersection(frame).height >= min(44, frame.height) - 0.001
+            }
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
         }
         var indicatorOnLeft: Bool?
@@ -9337,7 +9352,11 @@ final class FoundationUITests: XCTestCase {
         let composer = app.buttons["calendar-composer-mode-new"].waitForExistence(timeout: 10)
         probeAttach(app, "calendar landscape coordinate tap on \(rowID) row opened composer=\(composer)", ["calendar-composer-cancel"])
         XCTAssertTrue(composer, "A touch on the hour row below the all-day section must open the composer")
-        boardTap(app, "calendar-composer-cancel")
+        let composerCancel = app.buttons["calendar-composer-cancel"]
+        let composerScroll = app.scrollViews.containing(.button, identifier: "calendar-composer-cancel").firstMatch
+        revealPagedElement(app, composerCancel, in: composerScroll, requireHittable: false)
+        XCTAssertGreaterThanOrEqual(composerCancel.frame.height, 44 - 0.01)
+        provenTap(app, composerCancel, "calendar landscape composer cancel", sheet: composerScroll)
         XCUIDevice.shared.orientation = .portrait
         expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width }, evaluatedWith: app)
         waitForExpectations(timeout: 10)
@@ -15965,50 +15984,22 @@ final class FoundationUITests: XCTestCase {
         let library = seedLibrary(app, task85Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-someday-order-options-failure"]
         app.launch()
-        task197Data(app)
-        let debugLogging = app.switches["diagnostics-debug-logging"]
-        if debugLogging.value as? String != "1" { debugLogging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
-        let debugLoggingValue = debugLogging.value as? String ?? "nil"
-        boardTap(app, "diagnostics-back")
-        let clock = ISO8601DateFormatter(); clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var timeline = ["PROBE busy library=\(library) debugLogging=\(debugLoggingValue) log=<native.dev data>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log"]
-        func mark(_ event: String) { let line = "PROBE busy \(event) at=\(clock.string(from: Date()))"; print(line); timeline.append(line) }
         task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
-        mark("home")
         XCUIDevice.shared.press(.home); app.activate()
-        let activated = Date()
-        mark("activate-returned")
         XCTAssertTrue(failure.exists)
-        mark("first-retry-tap-start")
         boardTap(app, "manage-someday-order-retry")
-        mark("first-retry-tap-done after-activate=\(Int(Date().timeIntervalSince(activated) * 1000))ms")
         Thread.sleep(forTimeInterval: 2)
         let ids = ["manage-back", "manage-someday-order-error", "manage-someday-order-retry"]
-        mark("first-retry dropped=\(failure.exists) back-enabled=\(app.buttons["manage-back"].isEnabled)")
         probeAttach(app, "manage order after first retry dropped=\(failure.exists)", ids)
         if failure.exists {
-            mark("second-retry-tap-start")
             boardTap(app, "manage-someday-order-retry")
-            mark("second-retry-tap-done")
             let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["manage-back"])
             let recovered = XCTWaiter.wait(for: [back], timeout: 20) == .completed
-            mark("second-retry back-enabled=\(recovered) error-shown=\(failure.exists)")
             probeAttach(app, "manage order after second retry back enabled=\(recovered)", ids)
-            if failure.exists {
-                let retryButton = app.buttons["manage-someday-order-retry"]
-                let polled = Date()
-                var lastEnabled: Bool?
-                while Date().timeIntervalSince(polled) < 5 {
-                    let enabled = retryButton.exists && retryButton.isEnabled
-                    if enabled != lastEnabled { mark("poll t=\(Int(Date().timeIntervalSince(polled) * 1000))ms retry-enabled=\(enabled)"); lastEnabled = enabled }
-                    Thread.sleep(forTimeInterval: 0.05)
-                }
-            }
         }
-        let note = XCTAttachment(string: timeline.joined(separator: "\n")); note.name = "PROBE busy timeline"; note.lifetime = .keepAlways; add(note)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         task85Move(app, index: 1, up: true)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
@@ -18556,6 +18547,7 @@ final class FoundationUITests: XCTestCase {
         }
         func edit(_ text: String) {
             if !input.exists { tap("project-notes-mode-edit") }
+            revealPagedElement(app, app.buttons["project-notes-mode-preview"], in: pageScroll(app))
             revealPagedElement(app, input, in: pageScroll(app))
             boardEnabled(input)
             replaceProjectNotesText(input, with: text)
@@ -21083,7 +21075,10 @@ final class FoundationUITests: XCTestCase {
         let keptTabProbe = app.staticTexts["kept-tab-accessibility-probe"].label
         XCTAssertTrue(keptTabProbe.contains(previous.identifier), keptTabProbe)
         XCTAssertFalse(keptTabProbe.contains("inbox-process-primary") || keptTabProbe.contains("inbox-sort-open"), keptTabProbe)
-        projectManagerTap(app, "projects-create-read-retry")
+        let retry = app.buttons["projects-create-read-retry"]
+        revealPagedElement(app, retry, in: app.scrollViews["projects-scroll"], requireHittable: false)
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.001); XCTAssertGreaterThanOrEqual(retry.frame.width, 44 - 0.001)
+        provenTap(app, retry, "project tag read retry")
         boardEnabled(app.buttons["projects-tag-filter-4"])
         XCTAssertTrue(app.buttons["projects-tag-filter-4"].isSelected)
         XCTAssertFalse(app.buttons["projects-tag-filter-all"].isSelected)
@@ -21094,10 +21089,11 @@ final class FoundationUITests: XCTestCase {
         let list = app.scrollViews["projects-scroll"]
         if let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-")).allElementsBoundByIndex
             .first(where: { list.frame.contains($0.frame) && app.frame.contains($0.frame) }) {
-            probeAttach(app, "project tag coordinate tap target", [row.identifier, "inbox-scroll"])
+            let rowID = row.identifier
+            probeAttach(app, "project tag coordinate tap target", [rowID, "inbox-scroll"])
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let opened = app.buttons["project-details-toggle"].waitForExistence(timeout: 10)
-            probeAttach(app, "project tag coordinate tap on \(row.identifier) opened project=\(opened)", ["project-details-toggle"])
+            probeAttach(app, "project tag coordinate tap on \(rowID) opened project=\(opened)", ["project-details-toggle"])
             XCTAssertTrue(opened, "A real touch on a Projects row over the hidden kept Inbox tab opens the project")
         } else { XCTFail("No Projects row inside the visible list after Retry") }
         app.terminate()
@@ -24827,22 +24823,8 @@ final class FoundationUITests: XCTestCase {
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count))
         } else { replaceTextView(input, with: value, tapOffset: CGVector(dx: 0.5, dy: 0.5)) }
         let done = app.buttons["gtd-time-done"]
-        probeAttach(app, "gtd time before Done value=\(value)", ["gtd-time-done", "gtd-defaultScheduleTime"])
         if done.exists { boardTap(app, "gtd-time-done") }
         else { app.keyboards.buttons["Done"].tap() }
-        Thread.sleep(forTimeInterval: 1)
-        if app.keyboards.firstMatch.exists {
-            let frame = done.exists ? done.frame : .zero
-            let point = frame.width > 0 && frame.height > 0 && app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
-                ? CGVector(dx: frame.midX, dy: frame.midY)
-                : CGVector(dx: app.frame.width * 345 / 402, dy: app.frame.height * 549 / 874)
-            app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
-            Thread.sleep(forTimeInterval: 1)
-            probeAttach(app, "gtd time coordinate Done at \(point) keyboard dropped=\(!app.keyboards.firstMatch.exists) field=\(input.value as? String ?? "")",
-                ["gtd-time-done", "gtd-defaultScheduleTime"])
-        } else {
-            probeAttach(app, "gtd time existing Done keyboard dropped=true field=\(input.value as? String ?? "")", ["gtd-defaultScheduleTime"])
-        }
         let displayed = expected.isEmpty ? (input.placeholderValue ?? "") : expected
         expectation(for: NSPredicate(format: "(value == %@ OR value == %@) AND enabled == true", expected, displayed), evaluatedWith: input)
         waitForExpectations(timeout: 20)
@@ -25913,7 +25895,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["taskEditor": layout]]))]
         app.launch(); task108Open(app)
         XCTAssertFalse(app.staticTexts["gtd-taskEditorPreset-error"].exists)
-        XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].exists)
+        XCTAssertTrue(task109RevealSimple(app).exists)
         XCTAssertTrue(app.buttons["gtd-taskEditorFieldVisible-status"].exists)
         task108Toggle(app, "scheduling", on: true)
         XCTAssertFalse(app.staticTexts["gtd-taskEditorPreset-error"].exists)
@@ -27317,9 +27299,10 @@ final class FoundationUITests: XCTestCase {
             areas: [seedArea("task158-area", "Task158 Area")])
     }
 
-    private func task158ReviewOverviewIdentity() {
+    private func task158ReviewOverviewIdentity(largest: Bool) {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task158Seed())]
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -27343,9 +27326,7 @@ final class FoundationUITests: XCTestCase {
             for _ in 0..<24 {
                 if enoughVisible() { break }
                 let frame = viewport()
-
-
-                let above = movedAbove
+                let above = element.exists && !element.frame.isEmpty ? element.frame.midY < frame.midY : movedAbove
                 let origin = app.coordinate(withNormalizedOffset: .zero)
                 let start = origin.withOffset(CGVector(dx: frame.minX + 8, dy: frame.minY + frame.height * (above ? 0.25 : 0.75)))
                 let end = origin.withOffset(CGVector(dx: frame.minX + 8, dy: frame.minY + frame.height * (above ? 0.75 : 0.25)))
@@ -27407,8 +27388,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity() }
-    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity() }
+    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity(largest: false) }
+    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity(largest: true) }
 
     private func task161ReviewControlsScroll(largestText: Bool) {
         continueAfterFailure = false
@@ -30746,6 +30727,13 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["reference-destination-error"].exists)
     }
 
+    private func task190Viewport(_ app: XCUIApplication) -> CGRect {
+        var viewport = app.scrollViews["reference-destination-scroll"].frame.intersection(app.frame)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.minY < viewport.maxY { viewport.size.height = max(0, keyboard.frame.minY - viewport.minY) }
+        return viewport
+    }
+
     private func task190Choice(_ app: XCUIApplication, label: String?, index: Int? = nil) -> XCUIElement {
         let scroll = app.scrollViews["reference-destination-scroll"]
         let choice: XCUIElement
@@ -30755,21 +30743,12 @@ extension FoundationUITests {
             choice = matches.allElementsBoundByIndex.first { $0.label.utf8.elementsEqual((label ?? "").utf8) } ?? matches.firstMatch
         }
         revealPagedElement(app, choice, in: scroll, outerEdge: true, requireHittable: false)
-        if choice.exists && !choice.isHittable {
-            let choiceID = choice.identifier
-            let ids = [choiceID, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
-            let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
-            let keptTabBefore = keptTab.exists ? keptTab.label : "missing"
-            probeAttach(app, "task190 choice not hittable \(choiceID)", ids)
-            choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let closed = app.textFields["reference-destination-search"].waitForNonExistence(timeout: 10)
-            let keptTabAfter = keptTab.exists ? keptTab.label : "missing"
-            print("PROBE task190 kept-tab before-tap=\(keptTabBefore)\nPROBE task190 kept-tab after-tap=\(keptTabAfter)\n"
-                + "PROBE task190 kept-tab limit=sampled only 1 s and 2 s after a tab change, never while the destination sheet is open")
-            probeAttach(app, "task190 coordinate tap on \(choiceID) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
-            XCTFail("PROBE task190 choice was not hittable; coordinate tap closed the sheet=\(closed)")
-        }
         XCTAssertTrue(choice.exists)
+        let viewport = task190Viewport(app)
+        if choice.frame.height > viewport.height + 0.001 {
+            XCTAssertGreaterThanOrEqual(choice.frame.intersection(viewport).height, 44 - 0.01, "\(choice.frame) in \(viewport)")
+        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame)) }
+        XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
     }
@@ -30789,7 +30768,8 @@ extension FoundationUITests {
     private func task190Choose(_ app: XCUIApplication, fixture: String, suffix: String, destination: [String: String], label: String?, index: Int? = nil, edge: Bool = false) {
         let choice = task190Choice(app, label: label, index: index)
         task190Observe(app, fixture: fixture, suffix: suffix, destination: destination, choice: choice)
-        if edge { choice.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() } else { choice.tap() }
+        let shown = choice.frame.intersection(task190Viewport(app))
+        choice.coordinate(withNormalizedOffset: CGVector(dx: edge ? 0.95 : 0.5, dy: (shown.midY - choice.frame.minY) / choice.frame.height)).tap()
         XCTAssertTrue(app.textFields["reference-destination-search"].waitForNonExistence(timeout: 30))
         let row = app.descendants(matching: .any).matching(identifier: "task-title-task190-" + suffix).firstMatch
         task190Reveal(app, row); XCTAssertTrue(row.exists)
@@ -30903,7 +30883,8 @@ extension FoundationUITests {
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
         let choice = task190Choice(app, label: "Task190 Destination Project")
-        task190Observe(app, fixture: fixture, suffix: "failed", destination: ["kind": "project", "id": "task190-target"], choice: choice); choice.tap()
+        task190Observe(app, fixture: fixture, suffix: "failed", destination: ["kind": "project", "id": "task190-target"], choice: choice)
+        choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertTrue(app.textFields["reference-destination-search"].exists)
@@ -30929,7 +30910,7 @@ extension FoundationUITests {
         let app = task190FailureApp(failures: 1)
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
-        task190Choice(app, label: "Task190 Destination Project").tap()
+        task190Choice(app, label: "Task190 Destination Project").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
         clearFailCommit(app)
         for launch in 0..<2 {
@@ -31424,8 +31405,9 @@ extension FoundationUITests {
         func visibleViewport() -> CGRect {
             var viewport = list.frame.intersection(app.frame).intersection(clippingScroll?.frame ?? app.frame)
             guard scrollID == "reference-scroll" else { return viewport }
-            for barID in ["reference-active-filters", "reference-clear-filters"] {
-                let bar = app.buttons[barID]
+            let bars = app.buttons.matching(NSPredicate(format: "identifier IN %@ OR identifier BEGINSWITH %@",
+                                                         ["reference-active-filters", "reference-clear-filters"], "reference-chip-"))
+            for bar in bars.allElementsBoundByIndex {
                 guard bar.exists, bar.frame.maxY + 8 > viewport.minY, bar.frame.minY < viewport.maxY else { continue }
                 viewport = CGRect(x: viewport.minX, y: bar.frame.maxY + 8, width: viewport.width, height: max(0, viewport.maxY - bar.frame.maxY - 8))
             }
@@ -31484,8 +31466,17 @@ extension FoundationUITests {
         let pinned = task192Exact(app, id, buttons: true)
         let scroll = app.descendants(matching: .any).matching(identifier: scrollID).firstMatch
         let outsideScroll = pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
-        let button = outsideScroll ? pinned
+        var button = outsideScroll ? pinned
             : task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
+        if !outsideScroll && scrollID == "reference-scroll" {
+            for _ in 0..<4 where !button.isHittable {
+                let view = scroll.frame.intersection(app.frame), origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: view.midX, dy: view.midY)).press(forDuration: 0.05,
+                    thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.midY + 120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+                button = task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
+            }
+            XCTAssertTrue(button.isHittable, id + " must sit below the filter chip strip before its tap: \(button.frame)")
+        }
         boardEnabled(button, timeout: 20)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01)
 
@@ -32221,7 +32212,7 @@ extension FoundationUITests {
         return element
     }
 
-    private func withoutIdleWait(_ app: XCUIApplication, afterPaging: Bool = false, _ body: () -> Void) {
+    private func withoutIdleWait(_ app: XCUIApplication, afterPaging: Bool = false, reason: String? = nil, _ body: () -> Void) {
         if idleWaitBypassed { body(); return }
         let selector = NSSelectorFromString("_performWithInteractionOptions:block:")
         guard let method = class_getInstanceMethod(type(of: app), selector) else {
@@ -32230,7 +32221,7 @@ extension FoundationUITests {
         }
         typealias Perform = @convention(c) (AnyObject, Selector, UInt, @convention(block) () -> Void) -> Void
         let perform = unsafeBitCast(method_getImplementation(method), to: Perform.self)
-        let evidence = XCTAttachment(string: afterPaging ? "After paging the Remove tag options to 209, every later step skips XCUITest's idle wait. Run b24 v04: after the first query that followed paging, the chip tap waited 60 s before and 60 s after its event, and the next input tap waited 60 s again, each ending in 'App animations complete notification not received' while the app CPU stayed near 0%; the 400 s allowance ran out. Each step still waits explicitly for the state it checks." : "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck.")
+        let evidence = XCTAttachment(string: reason ?? (afterPaging ? "After paging the Remove tag options to 209, every later step skips XCUITest's idle wait. Run b24 v04: after the first query that followed paging, the chip tap waited 60 s before and 60 s after its event, and the next input tap waited 60 s again, each ending in 'App animations complete notification not received' while the app CPU stayed near 0%; the 400 s allowance ran out. Each step still waits explicitly for the state it checks." : "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck."))
         evidence.name = afterPaging ? "Idle wait bypass evidence after paging" : "Idle wait bypass evidence"
         evidence.lifetime = .keepAlways; add(evidence)
         idleWaitBypassed = true; defer { idleWaitBypassed = false }
@@ -33719,8 +33710,7 @@ extension FoundationUITests {
             }
             return seedDocument(tasks: tasks, settings: settings)
         }
-        var independent: [String: Any] = ["projectId": "task503-project"]
-        if suffix != "OVERLAP" { independent["deletedAt"] = seedRecent(30) }
+        let independent: [String: Any] = suffix == "OVERLAP" ? [:] : ["projectId": "task503-project", "deletedAt": seedRecent(30)]
         var tasks = [
             seedTask("task503-child", "Task503 child", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
             seedTask("task503-cascade", "Task503 cascade", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
@@ -34371,7 +34361,9 @@ extension FoundationUITests {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task551Seed(suffix))] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"] }
-        app.launch(); task103Open(app); boardTap(app, "gtd-pomodoroSettings")
+        app.launch(); task103Open(app)
+        revealPagedElement(app, app.buttons["gtd-pomodoroSettings"], in: app.scrollViews["gtd-scroll"])
+        boardTap(app, "gtd-pomodoroSettings")
         boardEnabled(app.buttons["gtd-pomodoro-back"], timeout: 30)
         return app
     }
@@ -34637,12 +34629,12 @@ extension FoundationUITests {
         boardTap(app, "pomodoro-toggle")
         let retry = app.buttons["pomodoro-retry"]
         revealPagedElement(app, retry, in: pageScroll(app), requireHittable: false); boardEnabled(retry, timeout: 30)
-        hittableOrProbe(app, retry, "pomodoro retry " + suffix, ids: ["focus-scroll", "inbox-scroll", "persistence-retry", "pomodoro-error"])
+        XCTAssertTrue(app.staticTexts["pomodoro-error"].exists)
         XCTAssertFalse(app.buttons["pomodoro-toggle"].isEnabled)
         if cold {
             app.terminate(); app.launchArguments.removeAll { $0 == flag }; app.launch()
             boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
-        } else { retry.tap() }
+        } else { provenTap(app, retry, "pomodoro retry " + suffix) }
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
         XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
         XCTAssertFalse(app.buttons["pomodoro-retry"].exists)
@@ -34653,14 +34645,14 @@ extension FoundationUITests {
     func testTask583ColdRecoverySettlesTimerWithoutRepeatingStart() throws { try task583Recovery("COLD", cold: true) }
 
     func testTask583RetryTakesTapsAcrossA44PointArea() throws {
-        let app = try task583App("HITAREA", flags: ["--native-pomodoro-terminal-failure-once"]); defer { app.terminate() }
+        let app = try task583App("HITAREA", flags: ["--native-pomodoro-terminal-failure-once", "--native-ui-test-kept-tab-accessibility"]); defer { app.terminate() }
         boardTap(app, "pomodoro-toggle")
         let retry = app.buttons["pomodoro-retry"]
-        revealPagedElement(app, retry, in: pageScroll(app)); boardEnabled(retry, timeout: 30)
+        revealPagedElement(app, retry, in: pageScroll(app), requireHittable: false); boardEnabled(retry, timeout: 30)
         XCTAssertTrue(app.staticTexts["pomodoro-error"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Pomodoro retry error state"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
-        retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 4)).tap()
+        provenTap(app, retry, "pomodoro retry 4 pt below its top edge", at: CGVector(dx: 0.5, dy: 4 / retry.frame.height))
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
         XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
         XCTAssertFalse(app.buttons["pomodoro-retry"].exists)
@@ -34834,28 +34826,18 @@ extension FoundationUITests {
     }
     private func task601RetryReopensAI(_ app: XCUIApplication) {
         let retry = app.buttons["persistence-retry"], title = app.staticTexts["ai-summary-title"]
-        var record: [String] = []
-        func report(_ secondTapNeeded: Bool) {
-            let text = "PROBE ai-retry second-tap-needed=\(secondTapNeeded)\n" + record.joined(separator: "\n")
-            print(text)
-            let note = XCTAttachment(string: text); note.name = "PROBE ai-retry second-tap-needed=\(secondTapNeeded)"
-            note.lifetime = .keepAlways; add(note)
-        }
-        for attempt in 1...2 {
-            boardEnabled(retry, timeout: 30)
-            record.append("attempt \(attempt) before: appState=\(app.state.rawValue) titleShown=\(title.exists) "
-                + "retryEnabled=\(retry.isEnabled) retryHittable=\(retry.isHittable) admission=\(retry.value as? String ?? "nil")")
-            boardTap(app, "persistence-retry")
-            let reopened = title.waitForExistence(timeout: 5)
-            let admission = retry.exists ? retry.value as? String ?? "" : "retry-control-absent"
-            record.append("attempt \(attempt) after: reopened=\(reopened) appState=\(app.state.rawValue) admission=\(admission)")
-            if reopened { report(attempt > 1); return }
-            guard admission.isEmpty || admission == "not-invoked" else {
-                report(attempt > 1); XCTFail("The retry ran without reopening AI settings; admission: " + admission); return
-            }
-        }
-        report(true)
-        XCTFail("Two retry taps after returning to the foreground did not reopen AI settings")
+        boardEnabled(retry, timeout: 30)
+        let before = "before: appState=\(app.state.rawValue) titleShown=\(title.exists) "
+            + "retryEnabled=\(retry.isEnabled) retryHittable=\(retry.isHittable) admission=\(retry.value as? String ?? "nil")"
+        boardTap(app, "persistence-retry")
+        let reopened = title.waitForExistence(timeout: 5)
+        let admission = retry.exists ? retry.value as? String ?? "" : "retry-control-absent"
+        let text = "PROBE ai-retry second-tap-needed=\(!reopened)\n" + before
+            + "\nafter: reopened=\(reopened) appState=\(app.state.rawValue) admission=\(admission)"
+        print(text)
+        let note = XCTAttachment(string: text); note.name = "PROBE ai-retry second-tap-needed=\(!reopened)"
+        note.lifetime = .keepAlways; add(note)
+        XCTAssertTrue(reopened, "One retry tap after returning to the foreground reopens AI settings; admission: " + admission)
     }
     private func task601State(_ app: XCUIApplication, _ expected: String) {
         let state = app.staticTexts["ai-timeout-fixture-state"]
@@ -35444,14 +35426,15 @@ extension FoundationUITests {
             let heading = app.buttons["inbox-section-" + id]
             let scroll = app.descendants(matching: .any)["inbox-scroll"].firstMatch
             for _ in 0..<45 where !heading.exists { scroll.swipeDown() }
-            revealPagedElement(app, heading, in: scroll)
+            revealPagedElement(app, heading, in: scroll, requireHittable: false)
         }
         task737ChooseGroup(app, "context")
         boardTap(app, "inbox-sort-open"); task736SortTap(app, "inbox-sort-title")
         boardEnabled(app.buttons["inbox-group-open"]); task737SelectedGroup(app, "context")
         revealHeading("context:@alpha")
-        boardTap(app, "inbox-section-context:@alpha")
-        task737ChooseGroup(app, "tag"); revealHeading("tag:alpha"); boardTap(app, "inbox-section-tag:alpha")
+        provenTap(app, app.buttons["inbox-section-context:@alpha"], "inbox context heading collapse")
+        task737ChooseGroup(app, "tag"); revealHeading("tag:alpha")
+        provenTap(app, app.buttons["inbox-section-tag:alpha"], "inbox tag heading collapse")
         task737ChooseGroup(app, "context")
         revealHeading("context:@alpha")
         XCTAssertEqual(app.buttons["inbox-section-context:@alpha"].value as? String, "Expand")
@@ -35472,9 +35455,7 @@ extension FoundationUITests {
 
     private func task737OpenGroups(_ app: XCUIApplication) {
         let open = app.buttons["inbox-group-open"]
-        hittableOrProbe(app, open, "inbox group open", ids: ["inbox-scroll", "focus-scroll", "review-scroll", "tab-inbox"],
-            appears: app.buttons["inbox-group-close"])
-        open.tap()
+        provenTap(app, open, "inbox group open", appears: app.buttons["inbox-group-close"])
     }
 
     private func task737ChooseGroup(_ app: XCUIApplication, _ axis: String) {
@@ -35530,12 +35511,8 @@ extension FoundationUITests {
             if prefix == "inbox" { boardTap(app, "inbox-filters-open") }
             else { boardTap(app, "done-overflow-button"); boardTap(app, "done-filter-action") }
             let tokens = app.buttons[prefix + "-filter-tokens"], overview = app.scrollViews[prefix + "-filter-overview-scroll"]
-            if !tokens.isHittable && tokens.exists && overview.exists && overview.frame.contains(tokens.frame) {
-                hittableOrProbe(app, tokens, "legacy " + prefix + " tokens row", ids: [overview.identifier, prefix + "-panel-dismiss", "inbox-scroll"],
-                    appears: app.textFields[prefix + "-filter-picker-search"])
-            }
-            if !tokens.isHittable { revealPagedElement(app, tokens, in: overview) }
-            boardEnabled(tokens); tokens.tap()
+            if !tokens.isHittable { revealPagedElement(app, tokens, in: overview, requireHittable: false) }
+            provenTap(app, tokens, "legacy " + prefix + " tokens row", sheet: overview, appears: app.textFields[prefix + "-filter-picker-search"])
         }
         func rows(_ prefix: String, target: Bool, others: Bool) {
             let scroll = app.descendants(matching: .any)[prefix + "-scroll"].firstMatch
@@ -35586,22 +35563,18 @@ extension FoundationUITests {
                             return
                         }
                     } else if !token.isHittable {
-                        let picker = app.scrollViews[prefix + "-filter-picker-scroll"]
-                        if token.exists && picker.exists && picker.frame.contains(token.frame) {
-                            hittableOrProbe(app, token, "legacy " + prefix + " token state \(state)", ids: [picker.identifier, "inbox-scroll"])
-                        }
-                        if !token.isHittable { revealPagedElement(app, token, in: picker) }
+                        revealPagedElement(app, token, in: app.scrollViews[prefix + "-filter-picker-scroll"], requireHittable: false)
                     }
                     boardEnabled(token)
                     XCTAssertEqual(app.buttons.matching(identifier: token.identifier).count, 1)
                     XCTAssertEqual(app.buttons.matching(identifier: prefix + "-filter-token-" + child).count, 1)
                     XCTAssertFalse(app.buttons[prefix + "-filter-token-" + bare].exists)
                     task738TokenState(token, selected: state == 2, value: state == 3 ? "Excluded" : "")
-                    XCTAssertTrue(token.isHittable)
                     XCTAssertGreaterThanOrEqual(token.frame.height, 44 - 1e-6)
-                    token.tap()
+                    provenTap(app, token, "legacy " + prefix + " token state \(state)", sheet: app.scrollViews[prefix + "-filter-picker-scroll"])
                     task738TokenState(token, selected: state == 1, value: state == 2 ? "Excluded" : "")
-                    boardTap(app, prefix + "-filters-close")
+                    provenTap(app, app.buttons[prefix + "-filters-close"], "legacy " + prefix + " filters close",
+                              sheet: app.buttons[prefix == "inbox" ? "inbox-filters-dismiss" : "done-panel-dismiss"])
                     rows(prefix, target: state != 2, others: state != 1)
                 }
             }
@@ -35807,7 +35780,7 @@ extension FoundationUITests {
         waitForExpectations(timeout: 10)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
         let tail = app.buttons["task-title-inbox-filter-110"]
-        revealPagedElement(app, tail, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
+        task738RevealTail(app, tail, pagedByMore: true)
         XCTAssertTrue(tail.isHittable)
         boardTap(app, "inbox-chip-token:@beta"); boardEnabled(app.buttons["inbox-filters-open"])
         XCTAssertFalse(app.buttons["inbox-chip-token:@beta"].exists)
@@ -35840,7 +35813,7 @@ extension FoundationUITests {
         task738OpenFilters(app); task738FilterTap(app, "inbox-filter-tokens")
         task738FilterTap(app, "inbox-filter-match-tag-any", picker: true)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
-        revealPagedElement(app, tail, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
+        task738RevealTail(app, tail, pagedByMore: true)
         XCTAssertTrue(tail.isHittable)
         task738Clear(app)
 
@@ -35881,7 +35854,7 @@ extension FoundationUITests {
         let groupedTail = app.descendants(matching: .any).matching(identifier: "inbox-item-context:@alpha-inbox-filter-110")
             .containing(.button, identifier: "task-title-inbox-filter-110").firstMatch
         let groupedTitle = groupedTail.buttons["task-title-inbox-filter-110"]
-        revealPagedElement(app, groupedTitle, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch)
+        task738RevealTail(app, groupedTitle, pagedByMore: false)
         XCTAssertTrue(groupedTail.exists); XCTAssertTrue(groupedTitle.isHittable)
         XCTAssertTrue(!app.buttons["inbox-more"].exists || !app.buttons["inbox-more"].isHittable)
         groupedTitle.tap(); boardEnabled(app.buttons["task-view-close"])
@@ -35903,6 +35876,22 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    private func task738RevealTail(_ app: XCUIApplication, _ tail: XCUIElement, pagedByMore: Bool) {
+        let scroll = app.descendants(matching: .any)["inbox-scroll"].firstMatch, more = app.buttons["inbox-more"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let view = scroll.frame.intersection(app.frame), origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<30 where !tail.exists {
+            if pagedByMore && more.exists && view.contains(more.frame) {
+                guard more.isHittable else { break }
+                more.tap(); boardEnabled(app.buttons["inbox-filters-open"]); continue
+            }
+            origin.withOffset(CGVector(dx: view.midX, dy: view.minY + view.height * 0.85)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.minY + view.height * 0.15)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        if pagedByMore { revealPagedElement(app, tail, in: scroll, more: "inbox-more", ready: app.buttons["inbox-filters-open"]) }
+        else { revealPagedElement(app, tail, in: scroll) }
+    }
+
     private func task738OpenFilters(_ app: XCUIApplication) {
         boardEnabled(app.buttons["inbox-filters-open"]); boardTap(app, "inbox-filters-open")
         boardEnabled(app.buttons["inbox-filters-close"])
@@ -35915,13 +35904,10 @@ extension FoundationUITests {
     private func task738FilterTap(_ app: XCUIApplication, _ identifier: String, picker: Bool = false) {
         let button = app.buttons[identifier]
         let scroll = app.scrollViews[picker ? "inbox-filter-picker-scroll" : "inbox-filter-overview-scroll"]
-        if !button.isHittable && button.exists && scroll.exists && scroll.frame.contains(button.frame) {
-            hittableOrProbe(app, button, "inbox filter " + identifier, ids: [scroll.identifier, "inbox-filters-dismiss", "inbox-scroll"])
-        }
-        if !button.isHittable { revealPagedElement(app, button, in: scroll) }
-        boardEnabled(button); XCTAssertTrue(button.isHittable)
+        if !button.isHittable { revealPagedElement(app, button, in: scroll, requireHittable: false) }
+        boardEnabled(button)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 1e-6)
-        button.tap()
+        provenTap(app, button, "inbox filter " + identifier, sheet: scroll)
     }
 
     private func task738TokenState(_ token: XCUIElement, selected: Bool, value: String = "") {
@@ -37009,6 +36995,13 @@ extension FoundationUITests {
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
             let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
             boardTap(app, "task-mode-edit")
+            let sectionIDs = ["task-editor-section-scheduling", "task-editor-section-organization"]
+            let sectionsOnOpen = sectionIDs.map { $0 + "=" + (app.buttons[$0].value as? String ?? "missing") }.joined(separator: " ")
+            boardTap(app, "task-view-close")
+            let dirtyOnOpen = app.buttons["task-editor-discard"].waitForExistence(timeout: 3)
+            probeAttach(app, "task743 cold \(index) dirty-on-open=\(dirtyOnOpen) \(sectionsOnOpen)", sectionIDs)
+            if dirtyOnOpen { boardTap(app, "task-editor-keep-editing") }
+            else { task740InboxStatusReady(result); result.tap(); boardTap(app, "task-mode-edit") }
             let status = app.buttons["task-editor-status-" + (index < 3 ? "waiting" : "inbox")]
             revealPagedElement(app, status, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
             XCTAssertTrue(status.isSelected)
@@ -37022,6 +37015,7 @@ extension FoundationUITests {
                 task743Section(app, "task-editor-section-scheduling")
                 for (field, day) in [("startTime", "3/10/31"), ("dueDate", "3/12/31"), ("reviewAt", "3/14/31")] {
                     let date = app.buttons["task-editor-" + field]
+                    if !date.exists { task743Section(app, "task-editor-section-scheduling") }
                     revealPagedElement(app, date, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
                     if date.value as? String != day {
                         probeAttach(app, "task743 cold \(index) \(field) value=\(date.value as? String ?? "nil")",
@@ -40332,7 +40326,7 @@ extension FoundationUITests {
         let seed = seedDocument(tasks: tasks, settings: ["language": "en", "theme": "light", "weekStart": "monday",
             "calendar": ["viewMode": "day", "showCompleted": false, "weekVisibleDays": 7]])
         return (dayA, dayB, aIDs.map { "scheduled-" + $0 }, bIDs.map { "scheduled-" + $0 },
-                "completed-" + completedID, "scheduled-" + timedID, seed)
+                "completed-" + completedID, timedID, seed)
     }
 
     private func calendarAllDayOpen(_ app: XCUIApplication, day: String) {
@@ -40479,7 +40473,7 @@ extension FoundationUITests {
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         let library = seedLibrary(app, fixture.seed)
-        app.launchArguments = task192Arguments(library, largest: true)
+        app.launchArguments = task192Arguments(library, largest: true) + ["--native-ui-test-kept-tab-accessibility"]
         app.launch(); defer { app.terminate() }
         calendarAllDayOpen(app, day: dayA)
         let toggle = calendarAllDayRevealOuter(app, "calendar-all-day-more", buttons: true)
@@ -40524,7 +40518,12 @@ extension FoundationUITests {
         boardTap(app, "calendar-action-cancel")
         let today = calendarAllDayRevealOuter(app, "calendar-today", buttons: true)
         XCTAssertGreaterThanOrEqual(today.frame.height, 44 - 0.5)
-        XCTAssertTrue(today.isHittable)
+        let now = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let todayKey = String(format: "%04d-%02d-%02d", now.year!, now.month!, now.day!)
+        let todaySlot = app.descendants(matching: .any).matching(identifier: "calendar-day-free-slot-" + todayKey).firstMatch
+        XCTAssertFalse(todaySlot.exists)
+        provenTap(app, today, "calendar landscape Today", appears: todaySlot)
+        XCTAssertTrue(todaySlot.waitForExistence(timeout: 10), "Today must move the landscape Day view to today")
         processEditorObserve(app, "UI21 largest landscape controls and timed lane independently reachable")
         XCTAssertFalse(app.staticTexts["calendar-error"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -41916,56 +41915,6 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    func testProbeProjectNotesHoldDragThenTap() {
-        continueAfterFailure = true
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
-        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        let scroll = app.scrollViews["project-detail-scroll"]
-        func openNotes() {
-            boardTap(app, "project-open-task123-source")
-            XCTAssertTrue(scroll.waitForExistence(timeout: 30))
-            if app.links["Task123 target project"].waitForExistence(timeout: 2) { return }
-            let toggle = app.buttons["project-notes-toggle"]
-            if !toggle.exists { boardTap(app, "project-details-toggle") }
-            revealPagedElement(app, toggle, in: scroll, outerEdge: true)
-            boardEnabled(toggle); toggle.tap()
-            let preview = app.buttons["project-notes-mode-preview"]
-            if preview.exists && preview.isEnabled {
-                revealPagedElement(app, preview, in: scroll, outerEdge: true)
-                preview.tap()
-            }
-        }
-        openNotes()
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        for (name, hold) in [("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0)] {
-            let link = app.links["Task123 target project"]
-            revealPagedElement(app, link, in: scroll, outerEdge: true, requireHittable: false)
-            let startY = min(link.frame.midY + 120, scroll.frame.maxY - 40)
-            origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY)).press(forDuration: 0.05,
-                thenDragTo: origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: hold)
-            boardEnabled(link)
-            let frame = link.frame
-            let wall = Date().timeIntervalSince1970
-            link.tap()
-            let opened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
-            print("PROBE-HOLD \(name) frame=\(frame) opened=\(opened) wall=\(wall) selectionMenus=\(app.menuItems.count)")
-            if opened { boardTap(app, "project-back"); openNotes() }
-            else {
-                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "PROBE-HOLD miss " + name; shot.lifetime = .keepAlways; add(shot)
-                attachHierarchy("PROBE-HOLD miss " + name)
-                link.tap()
-                let second = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
-                print("PROBE-HOLD \(name) secondTap opened=\(second)")
-                if second { boardTap(app, "project-back"); openNotes() }
-            }
-        }
-        app.terminate()
-    }
-}
-
-extension FoundationUITests {
     func testChecklistRowSlowDragScrollsWithoutTicking() {
         continueAfterFailure = true
         let app = uiApp()
@@ -42079,6 +42028,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-2"].value as? String, unticked)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Checklist row ticked by one tap" + (rtl ? " (Arabic)" : ""); shot.lifetime = .keepAlways; add(shot)
+        revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"])
         row.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.95 : 0.05, dy: 0.5)).tap()
         expectation(for: NSPredicate(format: "value == %@", unticked), evaluatedWith: row)
         waitForExpectations(timeout: 10)
