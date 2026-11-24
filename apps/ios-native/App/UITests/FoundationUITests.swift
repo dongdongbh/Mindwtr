@@ -34821,9 +34821,10 @@ extension FoundationUITests {
         task442Reveal(app, app.buttons[id], in: app.scrollViews["ai-summary-scroll"])
         boardTap(app, id)
     }
-    private func task601RetryReopensAI(_ app: XCUIApplication) {
+    private func task601RetryReopensAI(_ app: XCUIApplication, fullSize: CGSize? = nil) {
         let retry = app.buttons["persistence-retry"], title = app.staticTexts["ai-summary-title"]
         boardEnabled(retry, timeout: 30)
+        task601SettledRetry(retry, fullSize: fullSize)
         let before = "before: appState=\(app.state.rawValue) titleShown=\(title.exists) "
             + "retryEnabled=\(retry.isEnabled) retryHittable=\(retry.isHittable) admission=\(retry.value as? String ?? "nil")"
         boardTap(app, "persistence-retry")
@@ -34841,9 +34842,23 @@ extension FoundationUITests {
         expectation(for: NSPredicate { _, _ in state.exists && state.label == expected }, evaluatedWith: state)
         waitForExpectations(timeout: 30)
     }
-    private func task601Background(_ app: XCUIApplication) {
+    private func task601SettledRetry(_ retry: XCUIElement, fullSize: CGSize?) {
+        let deadline = Date().addingTimeInterval(10)
+        var previous: CGRect?, settled = false
+        while !settled && Date() < deadline {
+            let frame = retry.exists ? retry.frame : .null
+            settled = !frame.isNull && frame == previous && (fullSize == nil || frame.size == fullSize)
+            previous = frame
+            if !settled { Thread.sleep(forTimeInterval: 0.3) }
+        }
+        XCTAssertTrue(settled, "persistence Retry settled after the return animation")
+    }
+    @discardableResult
+    private func task601Background(_ app: XCUIApplication) -> CGSize? {
         let before = app.state.rawValue
         let window = app.windows.firstMatch, settledFrame = window.frame
+        let retry = app.buttons["persistence-retry"]
+        let retrySize = retry.exists ? retry.frame.size : nil
         XCUIApplication(bundleIdentifier: "com.apple.springboard").activate()
         let after = app.state.rawValue
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -34857,6 +34872,7 @@ extension FoundationUITests {
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 10), .completed,
             "The app window is back at \(settledFrame) after the return animation, not \(window.frame)")
+        return retrySize
     }
     func testNativeAITimeoutAllChoicesWhileAIDisabledAndColdSaved() throws {
         let app = try task601App("CHOICES"); defer { app.terminate() }
@@ -34932,9 +34948,9 @@ extension FoundationUITests {
 
         task601State(app, "failure=true;exact=false;commits=5;retired=false")
         XCTAssertEqual(app.staticTexts["ai-summary-timeout"].label, "30 seconds")
-        if retirement == "background" { task601Background(app) }
+        let retrySize = retirement == "background" ? task601Background(app) : nil
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        task601RetryReopensAI(app)
+        task601RetryReopensAI(app, fullSize: retrySize)
         task601State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
@@ -35072,9 +35088,9 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["ai-effort-save-error"].waitForExistence(timeout: 20))
         task680State(app, "failure=true;exact=false;commits=5;retired=false")
         XCTAssertEqual(app.staticTexts["ai-summary-effort"].label, "Low")
-        if retirement == "background" { task601Background(app) }
+        let retrySize = retirement == "background" ? task601Background(app) : nil
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        task601RetryReopensAI(app)
+        task601RetryReopensAI(app, fullSize: retrySize)
         task680State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
@@ -35232,9 +35248,9 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["ai-gemini-save-error"].waitForExistence(timeout: 20))
         task701State(app, "failure=true;exact=false;commits=5;retired=false")
         XCTAssertEqual(app.staticTexts["ai-summary-gemini-budget"].label, "Low")
-        if retirement == "background" { task601Background(app) }
+        let retrySize = retirement == "background" ? task601Background(app) : nil
         if retirement != nil { XCTAssertFalse(app.staticTexts["ai-summary-title"].exists) }
-        task601RetryReopensAI(app)
+        task601RetryReopensAI(app, fullSize: retrySize)
         task701State(app, "failure=true;exact=true;commits=6;retired=true")
         if refreshFailure {
             XCTAssertTrue(app.staticTexts["ai-summary-error"].waitForExistence(timeout: 20))
