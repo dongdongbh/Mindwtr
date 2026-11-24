@@ -14907,9 +14907,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 content["openMode"] = presets.object("taskEditor").object("openMode")
                 expected["taskEditorPreset"] = presetExpected
                 expected["taskEditorReset"] = presetExpected
+            } catch {
+                guard isDefiniteRejection(error), error.localizedDescription.hasPrefix("INVALID_INPUT:") else { throw error }
+                gtdTaskEditorPresetError = error.localizedDescription
+            }
+            do {
                 let fieldOptions = try await query("gtdTaskEditorFieldOptions", ["{}"])
                 let fieldExpected = fieldOptions.object("expected")
-                guard try json(fieldExpected) == json(presetExpected) else { throw CocoaError(.coderReadCorrupt) }
+                guard fields.allSatisfy({ field in
+                    let witness = expected.object(field)
+                    return witness.flag("stampPresent") == fieldExpected.flag("stampPresent")
+                        && witness.text("stamp") == fieldExpected.text("stamp")
+                }) else { throw CocoaError(.coderReadCorrupt) }
                 let openGroups = content.objects("groups")
                 content["groups"] = fieldOptions.object("taskEditor").objects("groups").map { group in
                     var merged = group
@@ -14921,19 +14930,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 expected["taskEditorFieldVisible"] = fieldExpected
                 expected["taskEditorFieldSection"] = fieldExpected
                 expected["taskEditorOrder"] = fieldExpected
-                let editor = fieldOptions.object("taskEditor")
-                let resetKey = editor.text("expandedResetKey")
-                if gtdTaskEditorExpandedResetKey != resetKey {
-
-                    if gtdTaskEditorExpandedResetKey != nil { gtdTaskEditorFieldId = nil }
-                    let defaults = editor.object("initiallyExpanded")
-                    gtdTaskEditorExpanded = defaults.mapValues { $0 as? Bool ?? false }
-                    gtdTaskEditorExpandedResetKey = resetKey
-                }
             } catch {
 
                 guard isDefiniteRejection(error), error.localizedDescription.hasPrefix("INVALID_INPUT:") else { throw error }
-                gtdTaskEditorPresetError = error.localizedDescription
+                if gtdTaskEditorPresetError == nil { gtdTaskEditorPresetError = error.localizedDescription }
+            }
+            let sectionOpen = fields.map { expected.object($0) }
+            let resetKey = try json(sectionOpen.map { $0.flag("present") ? $0.flag("value") as Any : NSNull() as Any })
+            if gtdTaskEditorExpandedResetKey != resetKey {
+                if gtdTaskEditorExpandedResetKey != nil { gtdTaskEditorFieldId = nil }
+                var defaults = ["basic": true]
+                for (section, witness) in zip(fields, sectionOpen) { defaults[section] = witness.flag("value") }
+                gtdTaskEditorExpanded = defaults
+                gtdTaskEditorExpandedResetKey = resetKey
             }
             gtdTaskEditor = content
         }
