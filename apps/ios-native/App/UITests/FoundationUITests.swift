@@ -36978,6 +36978,7 @@ extension FoundationUITests {
                 task743Section(app, "task-editor-section-scheduling")
                 for (field, day) in [("startTime", "3/10/31"), ("dueDate", "3/12/31"), ("reviewAt", "3/14/31")] {
                     let date = app.buttons["task-editor-" + field]
+                    if !date.exists { task743Section(app, "task-editor-section-scheduling") }
                     revealPagedElement(app, date, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
                     if date.value as? String != day {
                         probeAttach(app, "task743 cold \(index) \(field) value=\(date.value as? String ?? "nil")",
