@@ -34375,7 +34375,9 @@ extension FoundationUITests {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task551Seed(suffix))] + flags
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"] }
-        app.launch(); task103Open(app); boardTap(app, "gtd-pomodoroSettings")
+        app.launch(); task103Open(app)
+        revealPagedElement(app, app.buttons["gtd-pomodoroSettings"], in: app.scrollViews["gtd-scroll"])
+        boardTap(app, "gtd-pomodoroSettings")
         boardEnabled(app.buttons["gtd-pomodoro-back"], timeout: 30)
         return app
     }
