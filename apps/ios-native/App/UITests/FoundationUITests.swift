@@ -3746,7 +3746,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(), library = seedLibrary(app, seedDocument())
         print("Stale pull isolated library: " + library
             + " log=<data container>/Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log")
-        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once")
+        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once") + ["--native-sync-change-delay-once"]
         app.launch(); defer { app.terminate() }
 
         task197Data(app)
@@ -3814,17 +3814,15 @@ final class FoundationUITests: XCTestCase {
         checks.name = "Stale pull release checks"; checks.lifetime = .keepAlways; add(checks)
         let cancelled = try XCTUnwrap(staleSyncLogIndex(lines, ["v1.3.9/ios-sync-clean-cancel", "\"syncPull\""]),
             "The delayed pull must go stale before it reaches its sync command")
-        let stale = try XCTUnwrap(staleSyncLogIndex(lines, stalePull, after: cancelled),
-            "The stale pull must run the normal operation finish and log operation=syncPull")
-        guard let leaveRan = staleSyncLogIndex(lines, leave, after: stale) else {
-            let saved = lines.indices.last(where: { lines[$0].contains("\"saveSyncBackend\"") }) ?? -1
-            if let raced = staleSyncLogIndex(lines, ["v1.3.9/ios-change-sync"], after: saved), raced < cancelled {
-                XCTFail("Test design race, not an app result: the capture's change sync (v1.3.9/ios-change-sync) uploaded it before the delayed pull was admitted, so no leave sync was owed; rerun")
-            } else {
-                XCTFail("The leave sync refused while the pull ran must run once the stale pull finishes")
-            }
+        let saved = lines.indices.last(where: { lines[$0].contains("\"saveSyncBackend\"") }) ?? -1
+        if let raced = staleSyncLogIndex(lines, ["v1.3.9/ios-change-sync"], after: saved), raced < cancelled {
+            XCTFail("App fault: --native-sync-change-delay-once holds the capture's change sync, yet a change sync (v1.3.9/ios-change-sync) ran before the delayed pull went stale")
             return
         }
+        let stale = try XCTUnwrap(staleSyncLogIndex(lines, stalePull, after: cancelled),
+            "The stale pull must run the normal operation finish and log operation=syncPull")
+        let leaveRan = try XCTUnwrap(staleSyncLogIndex(lines, leave, after: stale),
+            "The leave sync refused while the pull ran must run once the stale pull finishes")
         XCTAssertFalse(lines[leaveRan].contains("\"failed\""), "The released leave sync must not fail")
         XCTAssertFalse(gate.exists)
 
@@ -3835,6 +3833,8 @@ final class FoundationUITests: XCTestCase {
             self.staleSyncLogIndex(self.staleSyncAppLog(library) ?? [], ["v1.3.9/ios-pull-sync", "\"syncPull\""]) != nil
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [pulled], timeout: 60), .completed, "The next pull must run its sync")
+        XCTAssertNotNil(staleSyncLogIndex(staleSyncAppLog(library) ?? [], ["v1.3.9/ios-pull-sync", "\"syncPull\""], after: leaveRan),
+                        "The next pull must run after the leave sync")
         boardEnabled(capture, timeout: 60)
         XCTAssertFalse(gate.exists)
 
