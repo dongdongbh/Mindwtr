@@ -18545,6 +18545,7 @@ final class FoundationUITests: XCTestCase {
         }
         func edit(_ text: String) {
             if !input.exists { tap("project-notes-mode-edit") }
+            revealPagedElement(app, app.buttons["project-notes-mode-preview"], in: pageScroll(app))
             revealPagedElement(app, input, in: pageScroll(app))
             boardEnabled(input)
             replaceProjectNotesText(input, with: text)
