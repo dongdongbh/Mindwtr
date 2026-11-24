@@ -35365,6 +35365,26 @@ extension FoundationUITests {
     func testInboxGroupNormalAndColdRead() throws { try task737InboxGroup("NORMAL") }
     func testInboxGroupLargestTextAndColdRead() throws { try task737InboxGroup("LARGEST", largest: true) }
 
+    func testInboxToolbarButtonsTakeTapsAcrossA44PointAreaAtLargestText() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task737Seed()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        for id in ["inbox-group-open", "inbox-sort-open", "inbox-filters-open"] {
+            let button = app.buttons[id]
+            boardEnabled(button)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, id + " width \(button.frame)")
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, id + " height \(button.frame)")
+        }
+        XCTAssertGreaterThanOrEqual(app.buttons["area-open"].frame.height, 44 - 0.01, "area-open height \(app.buttons["area-open"].frame)")
+        let group = app.buttons["inbox-group-open"]
+        group.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 3, dy: 3)).tap()
+        XCTAssertTrue(app.buttons["inbox-group-close"].waitForExistence(timeout: 10), "A tap 3 pt inside the 44 pt corner opens Group")
+        boardTap(app, "inbox-group-close")
+    }
+
     private func task737Seed() -> String {
         let tasks = (1...55).map { index -> [String: Any] in
             let contexts: [String] = index == 1 ? ["@alpha", "@beta"] : index <= 44 ? ["@alpha"] : index <= 54 ? ["@beta"] : []
