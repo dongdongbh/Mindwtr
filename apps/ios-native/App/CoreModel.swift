@@ -2776,6 +2776,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var startupSyncTestThrowOnce = false
     private var resumeSyncTestThrowOnce = false
     private var pullSyncTestDelayOnce = false
+    private var changeSyncTestDelayOnce = false
+    private var changeSyncTestHeldUntil: Date?
     #endif
 
     @ObservationIgnored private weak var inboxViewBoundaryRecordedHost: CoreHost?
@@ -7997,6 +7999,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     startupSyncTestThrowOnce = arguments.contains("--native-startup-sync-command-throw-once")
                     resumeSyncTestThrowOnce = arguments.contains("--native-resume-sync-command-throw-once")
                     pullSyncTestDelayOnce = arguments.contains("--native-sync-pull-delay-once")
+                    changeSyncTestDelayOnce = arguments.contains("--native-sync-change-delay-once")
                     projectAttachmentDownloadTestThrowOnce = arguments.contains("--native-project-download-command-throw-once")
                     projectAttachmentDownloadTestDelayOnce = arguments.contains("--native-project-download-delay-reply-once")
                     projectAttachmentDownloadTestMalformedOnce = arguments.contains("--native-project-download-malformed-reply-once")
@@ -11518,6 +11521,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func admitChangeSync(_ currentHost: CoreHost) {
         guard automaticSyncGate.open, syncTriggerHost === currentHost else { return }
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if changeSyncTestDelayOnce {
+            changeSyncTestDelayOnce = false
+            changeSyncTestHeldUntil = Date().addingTimeInterval(30)
+        }
+        if let heldUntil = changeSyncTestHeldUntil {
+            let remainingMs = Int(heldUntil.timeIntervalSinceNow * 1000)
+            if remainingMs > 0 {
+                syncChangeTicket &+= 1
+                armChangeSync(after: remainingMs, host: currentHost, ticket: syncChangeTicket)
+                return
+            }
+            changeSyncTestHeldUntil = nil
+        }
+        #endif
         startAutomaticSync("syncChange", host: currentHost)
     }
 
