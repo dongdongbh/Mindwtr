@@ -21072,7 +21072,10 @@ final class FoundationUITests: XCTestCase {
         let keptTabProbe = app.staticTexts["kept-tab-accessibility-probe"].label
         XCTAssertTrue(keptTabProbe.contains(previous.identifier), keptTabProbe)
         XCTAssertFalse(keptTabProbe.contains("inbox-process-primary") || keptTabProbe.contains("inbox-sort-open"), keptTabProbe)
-        projectManagerTap(app, "projects-create-read-retry")
+        let retry = app.buttons["projects-create-read-retry"]
+        revealPagedElement(app, retry, in: app.scrollViews["projects-scroll"], requireHittable: false)
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.001); XCTAssertGreaterThanOrEqual(retry.frame.width, 44 - 0.001)
+        provenTap(app, retry, "project tag read retry")
         boardEnabled(app.buttons["projects-tag-filter-4"])
         XCTAssertTrue(app.buttons["projects-tag-filter-4"].isSelected)
         XCTAssertFalse(app.buttons["projects-tag-filter-all"].isSelected)
