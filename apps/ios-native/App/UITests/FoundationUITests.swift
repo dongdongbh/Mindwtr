@@ -34649,6 +34649,21 @@ extension FoundationUITests {
     func testTask583RealTerminalFailureRetriesExactTimerCommand() throws { try task583Recovery("RETRY", cold: false) }
     func testTask583ColdRecoverySettlesTimerWithoutRepeatingStart() throws { try task583Recovery("COLD", cold: true) }
 
+    func testTask583RetryTakesTapsAcrossA44PointArea() throws {
+        let app = try task583App("HITAREA", flags: ["--native-pomodoro-terminal-failure-once"]); defer { app.terminate() }
+        boardTap(app, "pomodoro-toggle")
+        let retry = app.buttons["pomodoro-retry"]
+        revealPagedElement(app, retry, in: pageScroll(app)); boardEnabled(retry, timeout: 30)
+        XCTAssertTrue(app.staticTexts["pomodoro-error"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Pomodoro retry error state"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
+        retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 4)).tap()
+        boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
+        XCTAssertFalse(app.buttons["pomodoro-retry"].exists)
+        XCTAssertFalse(app.staticTexts["pomodoro-error"].exists)
+    }
+
     private func task586App(_ suffix: String, flags: [String] = []) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
