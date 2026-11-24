@@ -18456,7 +18456,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if heldWhileBusy({ [weak self] in await self?.retrySomedaySectionOrder() }) { return }
         if retryNeeded { await retry(); return }
         guard selectedSurface == .settings, settingsManagePresented, !busy,
-              !somedaySectionOrderPending, somedaySectionOrderActive else { return }
+              !somedaySectionOrderPending, somedaySectionOrderActive else {
+            let reason = selectedSurface != .settings ? "selectedSurface"
+                : !settingsManagePresented ? "settingsManagePresented"
+                : busy ? "busy" : somedaySectionOrderPending ? "pending" : "orderInactive"
+            if let currentHost = host {
+                Task {
+                    _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                        "Native iOS Someday order retry returned",
+                        try self.json(["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": reason]),
+                    ]))
+                }
+            }
+            return
+        }
         busy = true
         defer { finishOperation() }
         if somedaySectionOrderAwaitingRefresh {
