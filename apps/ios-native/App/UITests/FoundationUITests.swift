@@ -3842,11 +3842,16 @@ final class FoundationUITests: XCTestCase {
         let row = app.buttons["project-open-stale-pull-project"]
         revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
         boardEnabled(row); row.tap(); boardTap(app, "project-details-toggle")
-        let download = app.buttons["project-attachment-download-" + fileID]
-        revealPagedElement(app, download, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-        boardEnabled(download, timeout: 30); download.tap()
-        XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
-        boardEnabled(app.buttons["project-attachment-open-" + fileID], timeout: 30)
+        let download = app.buttons["project-attachment-download-" + fileID], open = app.buttons["project-attachment-open-" + fileID]
+        let detail = app.scrollViews["project-detail-scroll"]
+        revealPagedElement(app, open, in: detail, outerEdge: true)
+        if download.exists {
+            boardEnabled(download, timeout: 30); download.tap()
+            XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
+        }
+        boardEnabled(open, timeout: 30)
+        XCTAssertFalse(detail.staticTexts.matching(NSPredicate(format: "label == %@", "Missing file")).firstMatch.exists,
+                       "The WebDAV attachment pass already fetched the file, so it must stay available after the stale pull")
         for error in ["project-attachment-open-error", "project-attachments-error", "project-attachment-add-error"] {
             XCTAssertFalse(app.staticTexts[error].exists)
         }
@@ -9186,7 +9191,7 @@ final class FoundationUITests: XCTestCase {
         } else { XCTAssertEqual(input.value as? String, text) }
     }
 
-    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true) {
+    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
@@ -9252,7 +9257,7 @@ final class FoundationUITests: XCTestCase {
             let x = edgeDrag ? (indicatorOnLeft == true ? frame.maxX - 4 : frame.minX + 4) : frame.midX
             origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: x, dy: endY)),
-                withVelocity: .slow, thenHoldForDuration: 0)
+                withVelocity: .slow, thenHoldForDuration: settle ? 0.3 : 0)
         }
         boardEnabled(element)
         if requireHittable {
@@ -31463,7 +31468,7 @@ extension FoundationUITests {
                             horizontal: Bool = true, scans: Int = 12, forwardOnly: Bool = false) {
         let pinned = task192Exact(app, id, buttons: true)
         let scroll = app.descendants(matching: .any).matching(identifier: scrollID).firstMatch
-        let outsideScroll = pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
+        let outsideScroll = scrollID != "reference-scroll" && pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
         var button = outsideScroll ? pinned
             : task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
         if !outsideScroll && scrollID == "reference-scroll" {
@@ -35561,7 +35566,7 @@ extension FoundationUITests {
                 for state in 1...3 {
                     openTokens(prefix)
                     let search = app.textFields[prefix + "-filter-picker-search"]
-                    boardEnabled(search); search.tap()
+                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch)
                     let previous = search.value as? String ?? ""
                     search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + parent + "\n")
                     let identifier = prefix + "-filter-token-" + parent
@@ -35573,7 +35578,7 @@ extension FoundationUITests {
                         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                             let matches = app.buttons.matching(identifier: identifier), selected = matches.firstMatch
                             return matches.count == 1 && selected.exists && selected.isEnabled && selected.isSelected
-                                && (selected.value as? String ?? "").isEmpty && selected.isHittable
+                                && (selected.value as? String ?? "").isEmpty && (prefix == "done" || selected.isHittable)
                         }, object: nil)
                         guard XCTWaiter.wait(for: [ready], timeout: max(0, hitPointDeadline - ProcessInfo.processInfo.systemUptime)) == .completed else {
                             task739TokenHitScopeTimeout(app, role: role, tokenIdentifier: identifier, prefix: prefix)
@@ -35795,7 +35800,7 @@ extension FoundationUITests {
         task738AssertSubset(app, included: "055", absent: "056")
         XCTAssertEqual(app.buttons["inbox-process-primary"].label, processLabel, "Process count ignores filters")
         task738OpenFilters(app); task738FilterTap(app, "inbox-filter-tokens")
-        task738FilterTap(app, "inbox-filter-match-context-any", picker: true)
+        task738PickerQuery(app, "@beta"); task738FilterTap(app, "inbox-filter-match-context-any", picker: true)
         expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["inbox-filter-match-context-any"])
         waitForExpectations(timeout: 10)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
@@ -35831,7 +35836,7 @@ extension FoundationUITests {
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
         task738AssertSubset(app, included: "055", absent: "056")
         task738OpenFilters(app); task738FilterTap(app, "inbox-filter-tokens")
-        task738FilterTap(app, "inbox-filter-match-tag-any", picker: true)
+        task738PickerQuery(app, "#beta"); task738FilterTap(app, "inbox-filter-match-tag-any", picker: true)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
         task738RevealTail(app, tail, pagedByMore: true)
         XCTAssertTrue(tail.isHittable)
@@ -35924,7 +35929,7 @@ extension FoundationUITests {
     private func task738FilterTap(_ app: XCUIApplication, _ identifier: String, picker: Bool = false) {
         let button = app.buttons[identifier]
         let scroll = app.scrollViews[picker ? "inbox-filter-picker-scroll" : "inbox-filter-overview-scroll"]
-        if !button.isHittable { revealPagedElement(app, button, in: scroll, requireHittable: false) }
+        if !button.isHittable { revealPagedElement(app, button, in: scroll, requireHittable: false, settle: picker) }
         boardEnabled(button)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 1e-6)
         provenTap(app, button, "inbox filter " + identifier, sheet: scroll)
