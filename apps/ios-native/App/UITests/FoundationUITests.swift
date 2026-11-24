@@ -21069,9 +21069,12 @@ final class FoundationUITests: XCTestCase {
         let previous = app.buttons["project-open-53b2bd73-6240-4998-b0fc-4f3af333dc01"]
         let probeIDs = ["project-open-53b2bd73-6240-4998-b0fc-4f3af333dc01", "projects-scroll", "inbox-scroll", "inbox-process-primary", "inbox-sort-open"]
         probeAttach(app, "project tag failure before reveal", probeIDs)
-        revealPagedElement(app, previous, in: app.scrollViews["projects-scroll"])
+        revealPagedElement(app, previous, in: app.scrollViews["projects-scroll"], requireHittable: false)
         probeAttach(app, "project tag failure after reveal", probeIDs)
         XCTAssertTrue(previous.exists)
+        let keptTabProbe = app.staticTexts["kept-tab-accessibility-probe"].label
+        XCTAssertTrue(keptTabProbe.contains(previous.identifier), keptTabProbe)
+        XCTAssertFalse(keptTabProbe.contains("inbox-process-primary") || keptTabProbe.contains("inbox-sort-open"), keptTabProbe)
         projectManagerTap(app, "projects-create-read-retry")
         boardEnabled(app.buttons["projects-tag-filter-4"])
         XCTAssertTrue(app.buttons["projects-tag-filter-4"].isSelected)
@@ -21087,7 +21090,8 @@ final class FoundationUITests: XCTestCase {
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let opened = app.buttons["project-details-toggle"].waitForExistence(timeout: 10)
             probeAttach(app, "project tag coordinate tap on \(row.identifier) opened project=\(opened)", ["project-details-toggle"])
-        }
+            XCTAssertTrue(opened, "A real touch on a Projects row over the hidden kept Inbox tab opens the project")
+        } else { XCTFail("No Projects row inside the visible list after Retry") }
         app.terminate()
     }
 
