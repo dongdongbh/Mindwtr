@@ -9274,7 +9274,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-details-close"].waitForExistence(timeout: 10))
     }
 
-    func testCalendarLandscapeTimelineIsReachableBelowAllDayTasks() {
+    func testCalendarLandscapeTimelineIsReachableBelowAllDayTasks() throws {
         let originalOrientation = XCUIDevice.shared.orientation
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
@@ -9319,15 +9319,17 @@ final class FoundationUITests: XCTestCase {
         let shownHours = hours.allElementsBoundByIndex.filter { $0.frame.minY >= visibleTimeline.minY && $0.frame.minY + 20 <= visibleTimeline.maxY }
         probeAttach(app, "calendar landscape hour labels", shownHours.map(\.identifier)
             + ["calendar-day-timeline", "calendar-layout-scroll", "inbox-scroll", "inbox-mind-sweep-primary", "inbox-sort-open"])
-        if let row = shownHours.first {
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.frame.maxX + 60, dy: row.frame.midY + 20)).tap()
-            let composer = app.buttons["calendar-composer-mode-new"].waitForExistence(timeout: 10)
-            probeAttach(app, "calendar landscape coordinate tap on \(row.identifier) row opened composer=\(composer)", ["calendar-composer-cancel"])
-            if composer { boardTap(app, "calendar-composer-cancel") }
-        }
-        XCTAssertTrue(hours.allElementsBoundByIndex.contains {
-            $0.isHittable && $0.frame.minY >= visibleTimeline.minY && $0.frame.minY + 20 <= visibleTimeline.maxY
-        }, "An hour label must be reachable below the all-day section")
+        let row = try XCTUnwrap(shownHours.first, "An hour label must be shown below the all-day section")
+        let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
+        let reachable = keptTab.exists ? keptTab.label.components(separatedBy: CharacterSet(charactersIn: "=,")) : []
+        XCTAssertTrue(reachable.contains { $0.hasPrefix("calendar-hour-label-") }, "Hour labels must be reachable to VoiceOver")
+        XCTAssertFalse(reachable.contains { $0.hasPrefix("inbox-") }, "No hidden Inbox control may be reachable over the Calendar")
+        let rowID = row.identifier, rowTap = CGVector(dx: row.frame.maxX + 60, dy: row.frame.midY + 20)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(rowTap).tap()
+        let composer = app.buttons["calendar-composer-mode-new"].waitForExistence(timeout: 10)
+        probeAttach(app, "calendar landscape coordinate tap on \(rowID) row opened composer=\(composer)", ["calendar-composer-cancel"])
+        XCTAssertTrue(composer, "A touch on the hour row below the all-day section must open the composer")
+        boardTap(app, "calendar-composer-cancel")
         XCUIDevice.shared.orientation = .portrait
         expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width }, evaluatedWith: app)
         waitForExpectations(timeout: 10)
