@@ -32905,6 +32905,7 @@ extension FoundationUITests {
         }
         task197Observe(app, "Data enabled settled")
         task197ShareCancel(app)
+        _ = task192Reveal(app, "diagnostics-clear", buttons: true, scrollID: "diagnostics-scroll")
         boardTap(app, "diagnostics-clear")
         let message = app.staticTexts["diagnostics-message"]
         XCTAssertTrue(message.waitForExistence(timeout: 20))
