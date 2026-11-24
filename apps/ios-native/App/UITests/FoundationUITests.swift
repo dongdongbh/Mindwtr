@@ -29510,6 +29510,14 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task184OpenTag(_ app: XCUIApplication, _ value: String) {
+        let actions = app.scrollViews["done-bulk-actions-scroll"]
+        if actions.exists {
+            for _ in 0..<6 {
+                if app.buttons["done-bulk-add-tag"].isHittable { break }
+                actions.swipeLeft()
+            }
+            XCTAssertTrue(app.buttons["done-bulk-add-tag"].isHittable)
+        }
         boardTap(app, "done-bulk-add-tag")
         let input = app.textFields["done-bulk-tag-input"]
         XCTAssertTrue(input.waitForExistence(timeout: 15))
