@@ -9350,7 +9350,11 @@ final class FoundationUITests: XCTestCase {
         let composer = app.buttons["calendar-composer-mode-new"].waitForExistence(timeout: 10)
         probeAttach(app, "calendar landscape coordinate tap on \(rowID) row opened composer=\(composer)", ["calendar-composer-cancel"])
         XCTAssertTrue(composer, "A touch on the hour row below the all-day section must open the composer")
-        boardTap(app, "calendar-composer-cancel")
+        let composerCancel = app.buttons["calendar-composer-cancel"]
+        let composerScroll = app.scrollViews.containing(.button, identifier: "calendar-composer-cancel").firstMatch
+        revealPagedElement(app, composerCancel, in: composerScroll, requireHittable: false)
+        XCTAssertGreaterThanOrEqual(composerCancel.frame.height, 44 - 0.01)
+        provenTap(app, composerCancel, "calendar landscape composer cancel", sheet: composerScroll)
         XCUIDevice.shared.orientation = .portrait
         expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width }, evaluatedWith: app)
         waitForExpectations(timeout: 10)
