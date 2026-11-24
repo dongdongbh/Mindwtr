@@ -28074,12 +28074,10 @@ final class FoundationUITests: XCTestCase {
             openUnscheduleCalendar(app)
             XCTAssertTrue(app.buttons["calendar-mode-month"].isSelected)
             boardTap(app, "calendar-today")
-            let layout = app.scrollViews["calendar-layout-scroll"]
-            for _ in 0..<12 {
-                if calendarItem().isHittable { break }
-                (layout.exists ? layout : app.scrollViews["calendar-details"]).swipeUp()
-            }
+            let details = app.scrollViews["calendar-details"], layout = app.scrollViews["calendar-layout-scroll"]
+            if layout.exists { task467Reveal(app, details, in: layout, requireHittable: false) }
             boardEnabled(calendarItem(), timeout: 30)
+            task467Reveal(app, calendarItem(), in: details)
             XCTAssertTrue(calendarItem().isHittable)
         }
         app.launch()
