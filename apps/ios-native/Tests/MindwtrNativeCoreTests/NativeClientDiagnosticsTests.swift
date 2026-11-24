@@ -77,6 +77,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),
             ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),
             ("Native iOS Someday order retry returned", ["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": "synthetic-reason"]),
+            ("Native iOS Retry tap returned", ["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": "synthetic-reason"]),
             ("Native iOS attachment refusal shown", ["releaseCheck": "v1.3.10/ios-attachment-refused-message", "source": "synthetic-source", "outcome": "shown"]),
             ("Native Reminders foreground import stopped", ["releaseCheck": "v1.3.5/ios-reminders-foreground", "outcome": "stopped"]),
             ("Native iOS ordinary project next action confirmed", ["releaseCheck": "v1.3.9/ios-ordinary-project-next-action", "completionSource": "synthetic-completionsource", "outcome": "synthetic-outcome", "scope": "synthetic-scope"]),

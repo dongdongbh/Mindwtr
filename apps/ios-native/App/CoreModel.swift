@@ -2138,6 +2138,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return true
     }
 
+    private func logRetryTapReturned(_ reason: String) {
+        guard let currentHost = host else { return }
+        Task {
+            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS Retry tap returned",
+                try self.json(["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": reason]),
+            ]))
+        }
+    }
+
     private func replayHeldTap() {
         guard heldTap.isHolding else { return }
         Task { [weak self] in
@@ -13441,7 +13451,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let write = settingsAIWrite, let capturedHost = settingsAIWriteHost,
               host === capturedHost, ready, !appLock.concealed, UIApplication.shared.applicationState == .active,
               !settingsSyncPresented, !settingsCalendarPresented, !settingsDataPresented,
-              !taskRecoveryGateVisible, !settingsSyncRestartRequired else { return }
+              !taskRecoveryGateVisible, !settingsSyncRestartRequired else {
+            let checks: [(String, Bool)] = [
+                ("busy", busy), ("ai-task", settingsAITask != nil), ("ai-operation", settingsAIWriteOperationID != nil),
+                ("write-missing", settingsAIWrite == nil), ("host-replaced", settingsAIWriteHost == nil || host !== settingsAIWriteHost),
+                ("not-ready", !ready), ("concealed", appLock.concealed),
+                ("application-inactive", UIApplication.shared.applicationState != .active),
+                ("sync-presented", settingsSyncPresented), ("calendar-presented", settingsCalendarPresented),
+                ("data-presented", settingsDataPresented), ("recovery-visible", taskRecoveryGateVisible),
+            ]
+            logRetryTapReturned("ai-" + (checks.first(where: { $0.1 })?.0 ?? "sync-restart-required"))
+            return
+        }
 
         if !settingsAIPresented {
             selectedSurface = .settings; settingsAdvancedPresented = true
@@ -45620,6 +45641,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retry() async {
+        if busy, ready, !appLockConcealed, !appLockAuthenticating {
+            heldTap.hold({ [weak self] in await self?.retry() }, context: heldTapContext, now: .now, replaying: CoreModel.heldTapOrigin)
+            logRetryTapReturned("held-busy")
+            return
+        }
         if rowSwipeMutationPending { await retryRowSwipeMutation(); return }
         if rowTaskDatesPending { await retryRowTaskDates(); return }
         if rowTaskDestinationPending { await retryRowTaskDestination(); return }

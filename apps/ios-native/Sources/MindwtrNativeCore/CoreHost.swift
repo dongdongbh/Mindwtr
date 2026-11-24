@@ -27000,6 +27000,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-backup-result-model", fixed: ["outcome": "shown"], tokens: ["operation"])
         case "Native iOS Someday order retry returned":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-someday-order-retry-dropped", tokens: ["reason"])
+        case "Native iOS Retry tap returned":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-retry-tap-returned", tokens: ["reason"])
         case "Native iOS attachment refusal shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":

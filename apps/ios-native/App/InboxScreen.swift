@@ -3126,7 +3126,7 @@ struct FailureBanner: View {
                 Text(model.label("common.retry").isEmpty ? "Retry" : model.label("common.retry"))
                     .rnFont(14, .semibold).frame(minHeight: 44).contentShape(Rectangle())
             }
-            .disabled(model.busy)
+            .modifier(ModelDisabled { model.busyShown })
             .accessibilityIdentifier("persistence-retry")
             #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
             .accessibilityValue(model.settingsAIGeminiRetryFixtureValue)
