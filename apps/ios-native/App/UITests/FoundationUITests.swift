@@ -33731,8 +33731,7 @@ extension FoundationUITests {
             }
             return seedDocument(tasks: tasks, settings: settings)
         }
-        var independent: [String: Any] = ["projectId": "task503-project"]
-        if suffix != "OVERLAP" { independent["deletedAt"] = seedRecent(30) }
+        let independent: [String: Any] = suffix == "OVERLAP" ? [:] : ["projectId": "task503-project", "deletedAt": seedRecent(30)]
         var tasks = [
             seedTask("task503-child", "Task503 child", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
             seedTask("task503-cascade", "Task503 cascade", status: "next", ["projectId": "task503-project", "deletedAt": projectDeleted]),
