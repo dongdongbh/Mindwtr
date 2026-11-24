@@ -39982,9 +39982,12 @@ extension FoundationUITests {
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
         boardTap(app, "review-start"); boardTap(app, "review-start-weekly")
         boardEnabled(app.buttons["review-guide-close"], timeout: 30)
+        print("PROBE stale weekly opened step=\(app.staticTexts["review-guide-step"].label)")
+        attachHierarchy("PROBE stale weekly opened")
         for _ in 0..<8 where !app.scrollViews["review-guide-content-stale"].exists {
             boardEnabled(app.buttons["review-guide-next"], timeout: 30)
             boardTap(app, "review-guide-next")
+            print("PROBE stale weekly after Next step=\(app.staticTexts["review-guide-step"].label)")
         }
         XCTAssertTrue(app.scrollViews["review-guide-content-stale"].exists)
     }
