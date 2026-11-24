@@ -3778,7 +3778,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(input); input.typeText("Stale pull pending capture")
         boardTap(app, "capture-save")
         XCTAssertTrue(input.waitForNonExistence(timeout: 10))
-        pull()
+        withoutIdleWait(app, reason: "The first pull-to-refresh drag skips XCUITest's post-event idle wait. Run y28: the refresh spinner stays until the delayed pull ends, because pullToRefresh awaits the sync task, so the drag returned after 10.25 s, after the 8 s pull delay hook and the sync, and busy had already cleared. The test still waits explicitly for busy.") { pull() }
         expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: capture)
         waitForExpectations(timeout: 5)
 
@@ -32226,7 +32226,7 @@ extension FoundationUITests {
         return element
     }
 
-    private func withoutIdleWait(_ app: XCUIApplication, afterPaging: Bool = false, _ body: () -> Void) {
+    private func withoutIdleWait(_ app: XCUIApplication, afterPaging: Bool = false, reason: String? = nil, _ body: () -> Void) {
         if idleWaitBypassed { body(); return }
         let selector = NSSelectorFromString("_performWithInteractionOptions:block:")
         guard let method = class_getInstanceMethod(type(of: app), selector) else {
@@ -32235,7 +32235,7 @@ extension FoundationUITests {
         }
         typealias Perform = @convention(c) (AnyObject, Selector, UInt, @convention(block) () -> Void) -> Void
         let perform = unsafeBitCast(method_getImplementation(method), to: Perform.self)
-        let evidence = XCTAttachment(string: afterPaging ? "After paging the Remove tag options to 209, every later step skips XCUITest's idle wait. Run b24 v04: after the first query that followed paging, the chip tap waited 60 s before and 60 s after its event, and the next input tap waited 60 s again, each ending in 'App animations complete notification not received' while the app CPU stayed near 0%; the 400 s allowance ran out. Each step still waits explicitly for the state it checks." : "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck.")
+        let evidence = XCTAttachment(string: reason ?? (afterPaging ? "After paging the Remove tag options to 209, every later step skips XCUITest's idle wait. Run b24 v04: after the first query that followed paging, the chip tap waited 60 s before and 60 s after its event, and the next input tap waited 60 s again, each ending in 'App animations complete notification not received' while the app CPU stayed near 0%; the 400 s allowance ran out. Each step still waits explicitly for the state it checks." : "The typing step skips XCUITest's post-event idle wait. Probe b23q: busy, busyShown and referenceBulkRemoveReading stay false and referenceCurrent true before and after typing; typing returns in 0.64 s and the options appear; the only ActivityIndicator records are stale cells of the covered Inbox list and the Reference list behind the dialog, so XCUITest's animation idle wait never completes although nothing a user sees is stuck."))
         evidence.name = afterPaging ? "Idle wait bypass evidence after paging" : "Idle wait bypass evidence"
         evidence.lifetime = .keepAlways; add(evidence)
         idleWaitBypassed = true; defer { idleWaitBypassed = false }
