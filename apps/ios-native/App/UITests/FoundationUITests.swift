@@ -15982,50 +15982,22 @@ final class FoundationUITests: XCTestCase {
         let library = seedLibrary(app, task85Seed())
         app.launchArguments = ["--native-ui-test-library", library, "--native-someday-order-options-failure"]
         app.launch()
-        task197Data(app)
-        let debugLogging = app.switches["diagnostics-debug-logging"]
-        if debugLogging.value as? String != "1" { debugLogging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
-        let debugLoggingValue = debugLogging.value as? String ?? "nil"
-        boardTap(app, "diagnostics-back")
-        let clock = ISO8601DateFormatter(); clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var timeline = ["PROBE busy library=\(library) debugLogging=\(debugLoggingValue) log=<native.dev data>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log"]
-        func mark(_ event: String) { let line = "PROBE busy \(event) at=\(clock.string(from: Date()))"; print(line); timeline.append(line) }
         task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
-        mark("home")
         XCUIDevice.shared.press(.home); app.activate()
-        let activated = Date()
-        mark("activate-returned")
         XCTAssertTrue(failure.exists)
-        mark("first-retry-tap-start")
         boardTap(app, "manage-someday-order-retry")
-        mark("first-retry-tap-done after-activate=\(Int(Date().timeIntervalSince(activated) * 1000))ms")
         Thread.sleep(forTimeInterval: 2)
         let ids = ["manage-back", "manage-someday-order-error", "manage-someday-order-retry"]
-        mark("first-retry dropped=\(failure.exists) back-enabled=\(app.buttons["manage-back"].isEnabled)")
         probeAttach(app, "manage order after first retry dropped=\(failure.exists)", ids)
         if failure.exists {
-            mark("second-retry-tap-start")
             boardTap(app, "manage-someday-order-retry")
-            mark("second-retry-tap-done")
             let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["manage-back"])
             let recovered = XCTWaiter.wait(for: [back], timeout: 20) == .completed
-            mark("second-retry back-enabled=\(recovered) error-shown=\(failure.exists)")
             probeAttach(app, "manage order after second retry back enabled=\(recovered)", ids)
-            if failure.exists {
-                let retryButton = app.buttons["manage-someday-order-retry"]
-                let polled = Date()
-                var lastEnabled: Bool?
-                while Date().timeIntervalSince(polled) < 5 {
-                    let enabled = retryButton.exists && retryButton.isEnabled
-                    if enabled != lastEnabled { mark("poll t=\(Int(Date().timeIntervalSince(polled) * 1000))ms retry-enabled=\(enabled)"); lastEnabled = enabled }
-                    Thread.sleep(forTimeInterval: 0.05)
-                }
-            }
         }
-        let note = XCTAttachment(string: timeline.joined(separator: "\n")); note.name = "PROBE busy timeline"; note.lifetime = .keepAlways; add(note)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         task85Move(app, index: 1, up: true)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
@@ -24844,22 +24816,8 @@ final class FoundationUITests: XCTestCase {
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count))
         } else { replaceTextView(input, with: value, tapOffset: CGVector(dx: 0.5, dy: 0.5)) }
         let done = app.buttons["gtd-time-done"]
-        probeAttach(app, "gtd time before Done value=\(value)", ["gtd-time-done", "gtd-defaultScheduleTime"])
         if done.exists { boardTap(app, "gtd-time-done") }
         else { app.keyboards.buttons["Done"].tap() }
-        Thread.sleep(forTimeInterval: 1)
-        if app.keyboards.firstMatch.exists {
-            let frame = done.exists ? done.frame : .zero
-            let point = frame.width > 0 && frame.height > 0 && app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
-                ? CGVector(dx: frame.midX, dy: frame.midY)
-                : CGVector(dx: app.frame.width * 345 / 402, dy: app.frame.height * 549 / 874)
-            app.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
-            Thread.sleep(forTimeInterval: 1)
-            probeAttach(app, "gtd time coordinate Done at \(point) keyboard dropped=\(!app.keyboards.firstMatch.exists) field=\(input.value as? String ?? "")",
-                ["gtd-time-done", "gtd-defaultScheduleTime"])
-        } else {
-            probeAttach(app, "gtd time existing Done keyboard dropped=true field=\(input.value as? String ?? "")", ["gtd-defaultScheduleTime"])
-        }
         let displayed = expected.isEmpty ? (input.placeholderValue ?? "") : expected
         expectation(for: NSPredicate(format: "(value == %@ OR value == %@) AND enabled == true", expected, displayed), evaluatedWith: input)
         waitForExpectations(timeout: 20)
@@ -41874,56 +41832,6 @@ extension FoundationUITests {
         expectation(for: NSPredicate(format: "value == %@", "See [[task:ref-target|Call Lee]]"), evaluatedWith: note)
         waitForExpectations(timeout: 10)
         XCTAssertFalse(app.buttons["markdown-reference-0"].exists)
-    }
-}
-
-extension FoundationUITests {
-    func testProbeProjectNotesHoldDragThenTap() {
-        continueAfterFailure = true
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
-        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        let scroll = app.scrollViews["project-detail-scroll"]
-        func openNotes() {
-            boardTap(app, "project-open-task123-source")
-            XCTAssertTrue(scroll.waitForExistence(timeout: 30))
-            if app.links["Task123 target project"].waitForExistence(timeout: 2) { return }
-            let toggle = app.buttons["project-notes-toggle"]
-            if !toggle.exists { boardTap(app, "project-details-toggle") }
-            revealPagedElement(app, toggle, in: scroll, outerEdge: true)
-            boardEnabled(toggle); toggle.tap()
-            let preview = app.buttons["project-notes-mode-preview"]
-            if preview.exists && preview.isEnabled {
-                revealPagedElement(app, preview, in: scroll, outerEdge: true)
-                preview.tap()
-            }
-        }
-        openNotes()
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        for (name, hold) in [("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0), ("hold", 0.2), ("noHold", 0.0)] {
-            let link = app.links["Task123 target project"]
-            revealPagedElement(app, link, in: scroll, outerEdge: true, requireHittable: false)
-            let startY = min(link.frame.midY + 120, scroll.frame.maxY - 40)
-            origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY)).press(forDuration: 0.05,
-                thenDragTo: origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: hold)
-            boardEnabled(link)
-            let frame = link.frame
-            let wall = Date().timeIntervalSince1970
-            link.tap()
-            let opened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
-            print("PROBE-HOLD \(name) frame=\(frame) opened=\(opened) wall=\(wall) selectionMenus=\(app.menuItems.count)")
-            if opened { boardTap(app, "project-back"); openNotes() }
-            else {
-                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "PROBE-HOLD miss " + name; shot.lifetime = .keepAlways; add(shot)
-                attachHierarchy("PROBE-HOLD miss " + name)
-                link.tap()
-                let second = app.staticTexts["Task123 Target"].waitForExistence(timeout: 6)
-                print("PROBE-HOLD \(name) secondTap opened=\(second)")
-                if second { boardTap(app, "project-back"); openNotes() }
-            }
-        }
-        app.terminate()
     }
 }
 
