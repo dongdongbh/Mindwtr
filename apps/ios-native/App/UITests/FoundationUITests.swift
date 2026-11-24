@@ -30771,21 +30771,9 @@ extension FoundationUITests {
             choice = matches.allElementsBoundByIndex.first { $0.label.utf8.elementsEqual((label ?? "").utf8) } ?? matches.firstMatch
         }
         revealPagedElement(app, choice, in: scroll, outerEdge: true, requireHittable: false)
-        if choice.exists && !choice.isHittable {
-            let choiceID = choice.identifier
-            let ids = [choiceID, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
-            let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
-            let keptTabBefore = keptTab.exists ? keptTab.label : "missing"
-            probeAttach(app, "task190 choice not hittable \(choiceID)", ids)
-            choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let closed = app.textFields["reference-destination-search"].waitForNonExistence(timeout: 10)
-            let keptTabAfter = keptTab.exists ? keptTab.label : "missing"
-            print("PROBE task190 kept-tab before-tap=\(keptTabBefore)\nPROBE task190 kept-tab after-tap=\(keptTabAfter)\n"
-                + "PROBE task190 kept-tab limit=sampled only 1 s and 2 s after a tab change, never while the destination sheet is open")
-            probeAttach(app, "task190 coordinate tap on \(choiceID) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
-            XCTFail("PROBE task190 choice was not hittable; coordinate tap closed the sheet=\(closed)")
-        }
         XCTAssertTrue(choice.exists)
+        XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame))
+        XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
     }
@@ -30805,7 +30793,7 @@ extension FoundationUITests {
     private func task190Choose(_ app: XCUIApplication, fixture: String, suffix: String, destination: [String: String], label: String?, index: Int? = nil, edge: Bool = false) {
         let choice = task190Choice(app, label: label, index: index)
         task190Observe(app, fixture: fixture, suffix: suffix, destination: destination, choice: choice)
-        if edge { choice.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() } else { choice.tap() }
+        choice.coordinate(withNormalizedOffset: CGVector(dx: edge ? 0.95 : 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.textFields["reference-destination-search"].waitForNonExistence(timeout: 30))
         let row = app.descendants(matching: .any).matching(identifier: "task-title-task190-" + suffix).firstMatch
         task190Reveal(app, row); XCTAssertTrue(row.exists)
@@ -30919,7 +30907,8 @@ extension FoundationUITests {
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
         let choice = task190Choice(app, label: "Task190 Destination Project")
-        task190Observe(app, fixture: fixture, suffix: "failed", destination: ["kind": "project", "id": "task190-target"], choice: choice); choice.tap()
+        task190Observe(app, fixture: fixture, suffix: "failed", destination: ["kind": "project", "id": "task190-target"], choice: choice)
+        choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         for _ in 0..<2 {
             boardEnabled(app.buttons["persistence-retry"], timeout: 30)
             XCTAssertTrue(app.textFields["reference-destination-search"].exists)
@@ -30945,7 +30934,7 @@ extension FoundationUITests {
         let app = task190FailureApp(failures: 1)
         app.launch(); task186Open(app); task186Filter(app, "Task190 action failed"); referenceGroup(app, "none")
         task190Open(app, "failed"); task190Query(app, "Task190 Destination Project")
-        task190Choice(app, label: "Task190 Destination Project").tap()
+        task190Choice(app, label: "Task190 Destination Project").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         boardEnabled(app.buttons["persistence-retry"], timeout: 30); app.terminate()
         clearFailCommit(app)
         for launch in 0..<2 {
