@@ -1546,7 +1546,7 @@ private struct InboxHeader: View {
                         AppIcon(name: "chevron", size: 13)
                     }
                     .foregroundStyle(model.defaultAreaScope ? palette.secondary : palette.tint)
-                    .frame(minHeight: 48).padding(.horizontal, 6).frame(maxWidth: 160, alignment: .leading)
+                    .frame(minHeight: 48).padding(.horizontal, 6).frame(maxWidth: 160, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded })
                 .accessibilityLabel(model.label("projects.areaFilter") + ": " + model.area.text("summary"))
@@ -1589,7 +1589,7 @@ private struct InboxToolbar: View {
                     .background(palette.filter, in: Capsule())
                     .overlay(Capsule().stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                     .padding(.horizontal, counted ? 6 : 0)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { field == "sort" ? !model.inboxSortShown : field == "group" ? !model.inboxGroupShown : !model.inboxFiltersShown })
                 .accessibilityLabel(model.inbox.object("toolbar").object(field).text("accessibilityLabel"))
