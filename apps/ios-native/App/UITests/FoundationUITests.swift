@@ -26587,6 +26587,9 @@ final class FoundationUITests: XCTestCase {
 
     private func task151DeleteConfirmation(_ app: XCUIApplication) -> XCUIElement {
         boardTap(app, "project-actions-menu")
+        let delete = app.buttons["project-delete-button"]
+        let menu = app.collectionViews.containing(.button, identifier: "project-delete-button").firstMatch
+        for _ in 0..<4 where !(delete.waitForExistence(timeout: 2) && delete.isHittable) { menu.swipeUp() }
         boardTap(app, "project-delete-button")
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
