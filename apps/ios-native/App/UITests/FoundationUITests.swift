@@ -3739,9 +3739,11 @@ final class FoundationUITests: XCTestCase {
         try staleSyncWebDAV("MKCOL", collection + "attachments/", accepted: [201])
         try staleSyncWebDAV("PUT", collection + "attachments/" + fileID + ".txt",
                             body: Data("Native project file406 bytes\n".utf8), accepted: [200, 201, 204])
-        let file = task406File(fileID, "Stale pull file.txt", task406Blob().merging(["localStatus": "missing"]) { $1 })
-        let app = uiApp(), library = seedLibrary(app, seedDocument(projects: [
-            seedProject("stale-pull-project", "Stale pull project", ["attachments": [file]])]))
+        let file = task406File(fileID, "Stale pull file.txt", task406Blob())
+        let remote: [String: Any] = ["tasks": [Any](), "projects": [seedProject("stale-pull-project", "Stale pull project", ["attachments": [file]])],
+                                     "sections": [Any](), "areas": [Any](), "people": [Any](), "settings": [String: Any]()]
+        try staleSyncWebDAV("PUT", collection + "data.json", body: try JSONSerialization.data(withJSONObject: remote), accepted: [200, 201, 204])
+        let app = uiApp(), library = seedLibrary(app, seedDocument())
         print("Stale pull isolated library: " + library
             + " log=<data container>/Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log")
         app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-delay-once")
@@ -3759,6 +3761,7 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
         boardEnabled(app.buttons["sync-back"], timeout: 60)
+        XCTAssertFalse(app.buttons["sync-missing-files-continue"].exists, "The remote data.json lists the uploaded file, so no file is missing")
         boardTap(app, "sync-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
