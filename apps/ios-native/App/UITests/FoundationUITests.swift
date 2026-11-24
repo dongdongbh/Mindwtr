@@ -35857,10 +35857,15 @@ extension FoundationUITests {
 
     private func task738RevealTail(_ app: XCUIApplication, _ tail: XCUIElement, pagedByMore: Bool) {
         let scroll = app.descendants(matching: .any)["inbox-scroll"].firstMatch, more = app.buttons["inbox-more"]
-        for _ in 0..<40 where !tail.exists {
-            if pagedByMore && more.exists && more.isHittable {
-                more.tap(); boardEnabled(app.buttons["inbox-filters-open"])
-            } else { scroll.swipeUp(velocity: .fast) }
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let view = scroll.frame.intersection(app.frame), origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<30 where !tail.exists {
+            if pagedByMore && more.exists && view.contains(more.frame) {
+                guard more.isHittable else { break }
+                more.tap(); boardEnabled(app.buttons["inbox-filters-open"]); continue
+            }
+            origin.withOffset(CGVector(dx: view.midX, dy: view.minY + view.height * 0.85)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.minY + view.height * 0.15)), withVelocity: .fast, thenHoldForDuration: 0)
         }
         if pagedByMore { revealPagedElement(app, tail, in: scroll, more: "inbox-more", ready: app.buttons["inbox-filters-open"]) }
         else { revealPagedElement(app, tail, in: scroll) }
