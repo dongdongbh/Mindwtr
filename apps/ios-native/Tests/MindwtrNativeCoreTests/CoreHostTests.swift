@@ -15700,6 +15700,59 @@ final class CoreHostTests: XCTestCase {
         reader.close(); await core.close()
     }
 
+    func testGtdTaskEditorOpenWitnessesCarryExpansionDefaultsWhenLayoutReadsAreRefused() async throws {
+        let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
+        let sections = ["scheduling", "organization", "details"]
+        let cases: [(raw: [String: Any], supported: Bool)] = [
+            ([:], true),
+            (["scheduling": true], true),
+            (["scheduling": false, "details": true], true),
+            (["future109": true], false),
+            (["future109": true, "scheduling": true], false),
+            (["future109": true, "scheduling": false, "organization": true], false),
+        ]
+        for scenario in cases {
+            var settings = try calendarPreferenceSettings()
+            var gtd = settings["gtd"] as? [String: Any] ?? [:]
+            var editor = gtd["taskEditor"] as? [String: Any] ?? [:]
+            editor["sectionOpen"] = scenario.raw; gtd["taskEditor"] = editor; settings["gtd"] = gtd
+            try writeCalendarPreferenceSettings(settings)
+            let core = host(); _ = try await core.start()
+            let open = try object(await core.call("gtdTaskEditorOpenOptions", argumentsJSON: json(["{}"])))
+            let witnesses = try XCTUnwrap(open["expected"] as? [String: [String: Any]])
+            let openRaw: [Any] = sections.map { section -> Any in
+                guard let witness = witnesses[section], witness["present"] as? Bool == true else { return NSNull() }
+                return witness["value"] ?? NSNull()
+            }
+            let resetKey = try json(openRaw)
+            XCTAssertEqual(resetKey, try json(sections.map { scenario.raw[$0] ?? NSNull() }))
+            if scenario.supported {
+                let options = try object(await core.call("gtdTaskEditorFieldOptions", argumentsJSON: json(["{}"])))
+                let model = try XCTUnwrap(options["taskEditor"] as? [String: Any])
+                XCTAssertEqual(model["expandedResetKey"] as? String, resetKey)
+                var expanded: [String: Any] = ["basic": true]
+                for section in sections { expanded[section] = scenario.raw[section] as? Bool ?? false }
+                XCTAssertEqual(try json(XCTUnwrap(model["initiallyExpanded"])), try json(expanded))
+                let fieldExpected = try XCTUnwrap(options["expected"] as? [String: Any])
+                for section in sections {
+                    XCTAssertEqual(witnesses[section]?["stampPresent"] as? Bool, fieldExpected["stampPresent"] as? Bool)
+                    XCTAssertEqual(try json([witnesses[section]?["stamp"] ?? NSNull()]), try json([fieldExpected["stamp"] ?? NSNull()]))
+                }
+            } else {
+                for method in ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"] {
+                    do {
+                        _ = try await core.call(method, argumentsJSON: json(["{}"]))
+                        XCTFail("\(method) must refuse an unsupported saved layout")
+                    } catch {
+                        XCTAssertTrue(error is CoreHostRejection, method)
+                        XCTAssertTrue(error.localizedDescription.hasPrefix("INVALID_INPUT:"), method)
+                    }
+                }
+            }
+            await core.close()
+        }
+    }
+
     func testGtdTaskEditorPresetBoundary() async throws {
         let faults = HostIOFaults(), core = host(faults); _ = try await core.start()
         let options = try object(await core.call("gtdTaskEditorPresetOptions", argumentsJSON: json(["{}"])))
