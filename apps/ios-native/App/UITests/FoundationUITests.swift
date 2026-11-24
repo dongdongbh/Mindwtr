@@ -29447,7 +29447,9 @@ final class FoundationUITests: XCTestCase {
     }
     private func task183CheckMoved(_ app: XCUIApplication) {
         task182Filter(app, "Task183 batch")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task183-batch-01").firstMatch.waitForNonExistence(timeout: 15))
+        let done = app.collectionViews["done-scroll"]
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        XCTAssertTrue(done.descendants(matching: .any).matching(identifier: "task-title-task183-batch-01").firstMatch.waitForNonExistence(timeout: 15))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         XCTAssertFalse(app.buttons["task-doneBulkDelete-undo"].exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
