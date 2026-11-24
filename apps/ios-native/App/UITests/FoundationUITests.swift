@@ -31465,8 +31465,17 @@ extension FoundationUITests {
         let pinned = task192Exact(app, id, buttons: true)
         let scroll = app.descendants(matching: .any).matching(identifier: scrollID).firstMatch
         let outsideScroll = pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
-        let button = outsideScroll ? pinned
+        var button = outsideScroll ? pinned
             : task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
+        if !outsideScroll && scrollID == "reference-scroll" {
+            for _ in 0..<4 where !button.isHittable {
+                let view = scroll.frame.intersection(app.frame), origin = app.coordinate(withNormalizedOffset: .zero)
+                origin.withOffset(CGVector(dx: view.midX, dy: view.midY)).press(forDuration: 0.05,
+                    thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.midY + 120)), withVelocity: .slow, thenHoldForDuration: 0.3)
+                button = task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
+            }
+            XCTAssertTrue(button.isHittable, id + " must sit below the filter chip strip before its tap: \(button.frame)")
+        }
         boardEnabled(button, timeout: 20)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01)
 
