@@ -837,6 +837,9 @@ struct TaskRowBackdateDialog: View {
                                         .padding(12).frame(minHeight: 44)
                                         .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+                                        .background(GeometryReader { field in
+                                            Color.clear.onChange(of: field.size.height) { _ in scrollMinutesIntoView(reader) }
+                                        })
                                         .accessibilityLabel(options.text("timeSpentLabel"))
                                         .accessibilityIdentifier(identifierPrefix + "-time-spent").disabled(frozen)
                                         .id(identifierPrefix + "-minutes-field")
@@ -857,6 +860,7 @@ struct TaskRowBackdateDialog: View {
                         .frame(maxHeight: max(120, min(dynamicTypeSize.isAccessibilitySize ? .infinity : 420, geometry.size.height - 132)))
                         .accessibilityElement(children: .contain).accessibilityIdentifier(identifierPrefix + "-scroll")
                         .onChange(of: minutesFocused) { _ in scrollMinutesIntoView(reader) }
+                        .onChange(of: geometry.size.height) { _ in scrollMinutesIntoView(reader) }
                         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                             scrollMinutesIntoView(reader)
                         }
@@ -903,8 +907,6 @@ struct TaskRowBackdateDialog: View {
 
     private func scrollMinutesIntoView(_ reader: ScrollViewProxy) {
         guard minutesFocused, !frozen else { return }
-
-
         DispatchQueue.main.async {
             guard minutesFocused, !frozen else { return }
             reader.scrollTo(identifierPrefix + "-minutes-field", anchor: .bottom)
