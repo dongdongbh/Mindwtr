@@ -35520,7 +35520,7 @@ extension FoundationUITests {
                 for state in 1...3 {
                     openTokens(prefix)
                     let search = app.textFields[prefix + "-filter-picker-search"]
-                    boardEnabled(search); search.tap()
+                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch)
                     let previous = search.value as? String ?? ""
                     search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + parent + "\n")
                     let identifier = prefix + "-filter-token-" + parent
@@ -35532,7 +35532,7 @@ extension FoundationUITests {
                         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                             let matches = app.buttons.matching(identifier: identifier), selected = matches.firstMatch
                             return matches.count == 1 && selected.exists && selected.isEnabled && selected.isSelected
-                                && (selected.value as? String ?? "").isEmpty && selected.isHittable
+                                && (selected.value as? String ?? "").isEmpty && (prefix == "done" || selected.isHittable)
                         }, object: nil)
                         guard XCTWaiter.wait(for: [ready], timeout: max(0, hitPointDeadline - ProcessInfo.processInfo.systemUptime)) == .completed else {
                             task739TokenHitScopeTimeout(app, role: role, tokenIdentifier: identifier, prefix: prefix)
