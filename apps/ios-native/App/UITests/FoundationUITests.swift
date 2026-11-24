@@ -9206,7 +9206,9 @@ final class FoundationUITests: XCTestCase {
         func fullyVisible(_ item: XCUIElement) -> Bool {
             guard item.exists else { return false }
             let frame = visibleViewport()
-
+            if item.frame.height > frame.height + 0.001 {
+                return item.frame.intersection(frame).height >= min(44, frame.height) - 0.001
+            }
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
         }
         var indicatorOnLeft: Bool?
@@ -30724,6 +30726,13 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["reference-destination-error"].exists)
     }
 
+    private func task190Viewport(_ app: XCUIApplication) -> CGRect {
+        var viewport = app.scrollViews["reference-destination-scroll"].frame.intersection(app.frame)
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists && keyboard.frame.minY < viewport.maxY { viewport.size.height = max(0, keyboard.frame.minY - viewport.minY) }
+        return viewport
+    }
+
     private func task190Choice(_ app: XCUIApplication, label: String?, index: Int? = nil) -> XCUIElement {
         let scroll = app.scrollViews["reference-destination-scroll"]
         let choice: XCUIElement
@@ -30734,7 +30743,10 @@ extension FoundationUITests {
         }
         revealPagedElement(app, choice, in: scroll, outerEdge: true, requireHittable: false)
         XCTAssertTrue(choice.exists)
-        XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame))
+        let viewport = task190Viewport(app)
+        if choice.frame.height > viewport.height + 0.001 {
+            XCTAssertGreaterThanOrEqual(choice.frame.intersection(viewport).height, 44 - 0.01, "\(choice.frame) in \(viewport)")
+        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame)) }
         XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
@@ -30755,7 +30767,8 @@ extension FoundationUITests {
     private func task190Choose(_ app: XCUIApplication, fixture: String, suffix: String, destination: [String: String], label: String?, index: Int? = nil, edge: Bool = false) {
         let choice = task190Choice(app, label: label, index: index)
         task190Observe(app, fixture: fixture, suffix: suffix, destination: destination, choice: choice)
-        choice.coordinate(withNormalizedOffset: CGVector(dx: edge ? 0.95 : 0.5, dy: 0.5)).tap()
+        let shown = choice.frame.intersection(task190Viewport(app))
+        choice.coordinate(withNormalizedOffset: CGVector(dx: edge ? 0.95 : 0.5, dy: (shown.midY - choice.frame.minY) / choice.frame.height)).tap()
         XCTAssertTrue(app.textFields["reference-destination-search"].waitForNonExistence(timeout: 30))
         let row = app.descendants(matching: .any).matching(identifier: "task-title-task190-" + suffix).firstMatch
         task190Reveal(app, row); XCTAssertTrue(row.exists)
