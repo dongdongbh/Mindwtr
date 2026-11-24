@@ -15963,9 +15963,10 @@ final class FoundationUITests: XCTestCase {
         task197Data(app)
         let debugLogging = app.switches["diagnostics-debug-logging"]
         if debugLogging.value as? String != "1" { debugLogging.tap(); boardEnabled(app.buttons["diagnostics-share"], timeout: 30) }
+        let debugLoggingValue = debugLogging.value as? String ?? "nil"
         boardTap(app, "diagnostics-back")
         let clock = ISO8601DateFormatter(); clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var timeline = ["PROBE busy library=\(library) debugLogging=\(debugLogging.value as? String ?? "nil") log=<native.dev data>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log"]
+        var timeline = ["PROBE busy library=\(library) debugLogging=\(debugLoggingValue) log=<native.dev data>/Library/Application Support/NativeUITests/\(library)/logs/mindwtr.log"]
         func mark(_ event: String) { let line = "PROBE busy \(event) at=\(clock.string(from: Date()))"; print(line); timeline.append(line) }
         task83OpenManage(app)
         task85Arrow(app, index: 1, up: true).tap()
