@@ -21087,10 +21087,11 @@ final class FoundationUITests: XCTestCase {
         let list = app.scrollViews["projects-scroll"]
         if let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-")).allElementsBoundByIndex
             .first(where: { list.frame.contains($0.frame) && app.frame.contains($0.frame) }) {
-            probeAttach(app, "project tag coordinate tap target", [row.identifier, "inbox-scroll"])
+            let rowID = row.identifier
+            probeAttach(app, "project tag coordinate tap target", [rowID, "inbox-scroll"])
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let opened = app.buttons["project-details-toggle"].waitForExistence(timeout: 10)
-            probeAttach(app, "project tag coordinate tap on \(row.identifier) opened project=\(opened)", ["project-details-toggle"])
+            probeAttach(app, "project tag coordinate tap on \(rowID) opened project=\(opened)", ["project-details-toggle"])
             XCTAssertTrue(opened, "A real touch on a Projects row over the hidden kept Inbox tab opens the project")
         } else { XCTFail("No Projects row inside the visible list after Retry") }
         app.terminate()
