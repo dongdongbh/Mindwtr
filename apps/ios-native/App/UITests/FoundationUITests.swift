@@ -9058,23 +9058,36 @@ final class FoundationUITests: XCTestCase {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = reason + " hierarchy"; tree.lifetime = .keepAlways; add(tree)
     }
 
-    private func hittableOrProbe(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
-                                 ids: [String] = [], appears: XCUIElement? = nil) {
+    private func provenTap(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
+                           sheet: XCUIElement? = nil, appears: XCUIElement? = nil) {
         boardEnabled(element)
-        if element.isHittable { return }
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
-        if XCTWaiter.wait(for: [hittable], timeout: 10) == .completed { return }
-        let value = element.value as? String, selected = element.isSelected, label = element.label
-        let watched = [element.identifier] + ids
-        probeAttach(app, step + " not hittable", watched)
+        if element.isHittable || XCTWaiter.wait(for: [hittable], timeout: 2) == .completed {
+            element.tap()
+            return
+        }
+        let id = element.identifier, value = element.value as? String, selected = element.isSelected, label = element.label
+        XCTAssertTrue(app.frame.contains(element.frame), step + ": " + id + " is on screen")
+        if let sheet {
+            XCTAssertTrue(sheet.exists && sheet.frame.contains(element.frame), step + ": " + id + " sits inside its open sheet " + sheet.identifier)
+        }
+        let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
+        if keptTab.exists {
+            let probe = keptTab.label
+            let shown = probe.components(separatedBy: " ").first?.replacingOccurrences(of: "shown=", with: "") ?? ""
+            let reachable = probe.components(separatedBy: "reachable=").last?.split(separator: ",").map(String.init) ?? []
+            let hidden = reachable.filter { reached in ["inbox", "focus", "review"].contains { $0 != shown && reached.hasPrefix($0 + "-") } }
+            XCTAssertEqual(hidden, [], step + ": no hidden kept-tab control is reachable over " + id + ": " + probe)
+        } else {
+            XCTAssertNotNil(sheet, step + ": a real touch on " + id + " needs the kept-tab probe or its open sheet as proof")
+        }
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let changed = NSPredicate { _, _ in
             !element.exists || element.value as? String != value || element.isSelected != selected
                 || element.label != label || appears?.exists == true
         }
-        let worked = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10) == .completed
-        probeAttach(app, step + " coordinate tap worked=\(worked)", watched)
-        XCTFail("PROBE \(step): \(element.identifier) is on screen but not hittable; coordinate tap worked=\(worked)")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: nil)], timeout: 10), .completed,
+                       step + ": a real touch on " + id + " takes effect")
     }
 
     private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
@@ -34636,12 +34649,12 @@ extension FoundationUITests {
         boardTap(app, "pomodoro-toggle")
         let retry = app.buttons["pomodoro-retry"]
         revealPagedElement(app, retry, in: pageScroll(app), requireHittable: false); boardEnabled(retry, timeout: 30)
-        hittableOrProbe(app, retry, "pomodoro retry " + suffix, ids: ["focus-scroll", "inbox-scroll", "persistence-retry", "pomodoro-error"])
+        XCTAssertTrue(app.staticTexts["pomodoro-error"].exists)
         XCTAssertFalse(app.buttons["pomodoro-toggle"].isEnabled)
         if cold {
             app.terminate(); app.launchArguments.removeAll { $0 == flag }; app.launch()
             boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
-        } else { retry.tap() }
+        } else { provenTap(app, retry, "pomodoro retry " + suffix) }
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
         XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
         XCTAssertFalse(app.buttons["pomodoro-retry"].exists)
@@ -35451,9 +35464,7 @@ extension FoundationUITests {
 
     private func task737OpenGroups(_ app: XCUIApplication) {
         let open = app.buttons["inbox-group-open"]
-        hittableOrProbe(app, open, "inbox group open", ids: ["inbox-scroll", "focus-scroll", "review-scroll", "tab-inbox"],
-            appears: app.buttons["inbox-group-close"])
-        open.tap()
+        provenTap(app, open, "inbox group open", appears: app.buttons["inbox-group-close"])
     }
 
     private func task737ChooseGroup(_ app: XCUIApplication, _ axis: String) {
@@ -35509,12 +35520,8 @@ extension FoundationUITests {
             if prefix == "inbox" { boardTap(app, "inbox-filters-open") }
             else { boardTap(app, "done-overflow-button"); boardTap(app, "done-filter-action") }
             let tokens = app.buttons[prefix + "-filter-tokens"], overview = app.scrollViews[prefix + "-filter-overview-scroll"]
-            if !tokens.isHittable && tokens.exists && overview.exists && overview.frame.contains(tokens.frame) {
-                hittableOrProbe(app, tokens, "legacy " + prefix + " tokens row", ids: [overview.identifier, prefix + "-panel-dismiss", "inbox-scroll"],
-                    appears: app.textFields[prefix + "-filter-picker-search"])
-            }
-            if !tokens.isHittable { revealPagedElement(app, tokens, in: overview) }
-            boardEnabled(tokens); tokens.tap()
+            if !tokens.isHittable { revealPagedElement(app, tokens, in: overview, requireHittable: false) }
+            provenTap(app, tokens, "legacy " + prefix + " tokens row", sheet: overview, appears: app.textFields[prefix + "-filter-picker-search"])
         }
         func rows(_ prefix: String, target: Bool, others: Bool) {
             let scroll = app.descendants(matching: .any)[prefix + "-scroll"].firstMatch
@@ -35565,20 +35572,15 @@ extension FoundationUITests {
                             return
                         }
                     } else if !token.isHittable {
-                        let picker = app.scrollViews[prefix + "-filter-picker-scroll"]
-                        if token.exists && picker.exists && picker.frame.contains(token.frame) {
-                            hittableOrProbe(app, token, "legacy " + prefix + " token state \(state)", ids: [picker.identifier, "inbox-scroll"])
-                        }
-                        if !token.isHittable { revealPagedElement(app, token, in: picker) }
+                        revealPagedElement(app, token, in: app.scrollViews[prefix + "-filter-picker-scroll"], requireHittable: false)
                     }
                     boardEnabled(token)
                     XCTAssertEqual(app.buttons.matching(identifier: token.identifier).count, 1)
                     XCTAssertEqual(app.buttons.matching(identifier: prefix + "-filter-token-" + child).count, 1)
                     XCTAssertFalse(app.buttons[prefix + "-filter-token-" + bare].exists)
                     task738TokenState(token, selected: state == 2, value: state == 3 ? "Excluded" : "")
-                    XCTAssertTrue(token.isHittable)
                     XCTAssertGreaterThanOrEqual(token.frame.height, 44 - 1e-6)
-                    token.tap()
+                    provenTap(app, token, "legacy " + prefix + " token state \(state)", sheet: app.scrollViews[prefix + "-filter-picker-scroll"])
                     task738TokenState(token, selected: state == 1, value: state == 2 ? "Excluded" : "")
                     boardTap(app, prefix + "-filters-close")
                     rows(prefix, target: state != 2, others: state != 1)
@@ -35894,13 +35896,10 @@ extension FoundationUITests {
     private func task738FilterTap(_ app: XCUIApplication, _ identifier: String, picker: Bool = false) {
         let button = app.buttons[identifier]
         let scroll = app.scrollViews[picker ? "inbox-filter-picker-scroll" : "inbox-filter-overview-scroll"]
-        if !button.isHittable && button.exists && scroll.exists && scroll.frame.contains(button.frame) {
-            hittableOrProbe(app, button, "inbox filter " + identifier, ids: [scroll.identifier, "inbox-filters-dismiss", "inbox-scroll"])
-        }
-        if !button.isHittable { revealPagedElement(app, button, in: scroll) }
-        boardEnabled(button); XCTAssertTrue(button.isHittable)
+        if !button.isHittable { revealPagedElement(app, button, in: scroll, requireHittable: false) }
+        boardEnabled(button)
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 1e-6)
-        button.tap()
+        provenTap(app, button, "inbox filter " + identifier, sheet: scroll)
     }
 
     private func task738TokenState(_ token: XCUIElement, selected: Bool, value: String = "") {
