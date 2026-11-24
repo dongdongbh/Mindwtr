@@ -27503,7 +27503,11 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task162Seed())]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
-        revealPagedElement(app, app.buttons["menu-contexts"], in: pageScroll(app))
+        XCTAssertTrue(app.buttons["menu-contexts"].waitForExistence(timeout: 10))
+        let menuScroll = app.scrollViews.containing(.button, identifier: "menu-contexts").firstMatch
+        if !app.buttons["menu-contexts"].isHittable, menuScroll.exists {
+            revealPagedElement(app, app.buttons["menu-contexts"], in: menuScroll)
+        }
         boardTap(app, "menu-contexts")
         let search = app.textFields["contexts-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 30))
