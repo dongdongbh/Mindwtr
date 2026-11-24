@@ -929,6 +929,52 @@ describe('prepared GTD Task Editor presets', () => {
     });
 });
 
+describe('GTD Task Editor saved layout with unknown section keys', () => {
+    const unknownSectionOpen = { future109: true, future110: { nested: [1, 'two'] } };
+    const startWithUnknown = () => {
+        const start = initial();
+        start.settings.gtd = { ...start.settings.gtd, taskEditor: { defaultsVersion: 5, hidden: [],
+            sectionOpen: { ...unknownSectionOpen, scheduling: true } } as never };
+        return start;
+    };
+    type Env = Awaited<ReturnType<typeof open>>;
+
+    it('reads presets and known field groups like the RN screen', async () => {
+        const env = await open(startWithUnknown());
+        const presets = await env.host.getGtdTaskEditorPresetOptions({});
+        if (!presets.ok) throw new Error(JSON.stringify(presets));
+        expect(presets.value.expected.sectionOpen).toEqual({ present: true,
+            value: { ...unknownSectionOpen, scheduling: true } });
+        const fields = await env.host.getGtdTaskEditorFieldOptions({});
+        if (!fields.ok) throw new Error(JSON.stringify(fields));
+        expect(fields.value.taskEditor.groups.map((group) => group.id))
+            .toEqual(['basic', 'scheduling', 'organization', 'details']);
+        expect(fields.value.taskEditor.groups.reduce((total, group) => total + group.fields.length, 0))
+            .toBe(DEFAULT_TASK_EDITOR_ORDER.length);
+        expect(fields.value.taskEditor.expandedResetKey).toBe('[true,null,null]');
+        expect(env.saves()).toBe(0);
+    });
+
+    it.each([
+        ['simple preset', (env: Env) => plannedPreset(env, 'simple'), {}],
+        ['standard preset', (env: Env) => plannedPreset(env, 'standard'), {}],
+        ['full preset', (env: Env) => plannedPreset(env, 'full'), { scheduling: true, organization: true }],
+        ['reset', (env: Env) => plannedReset(env), {}],
+        ['field visibility', (env: Env) => plannedField(env, 'description', false), { scheduling: true }],
+        ['field section', (env: Env) => plannedSection(env, 'description', 'scheduling'), { scheduling: true }],
+        ['field order', (env: Env) => plannedOrder(env, 'description', 'moveDown'), { scheduling: true }],
+        ['section default', (env: Env) => plannedEditorSection(env, 'details', true), { scheduling: true, details: true }],
+    ] as const)('keeps unknown section keys exactly as written through a %s save', async (_name, plan, known) => {
+        const env = await open(startWithUnknown());
+        const { envelope, prepared } = await plan(env);
+        expect(await env.host.commitPreparedGtdWorkflow(envelope)).toEqual({ ok: true, value: prepared.result });
+        expect(env.data().settings.gtd?.taskEditor?.sectionOpen).toEqual({ ...unknownSectionOpen, ...known });
+        const reread = await env.host.getGtdTaskEditorPresetOptions({});
+        if (!reread.ok) throw new Error(JSON.stringify(reread));
+        expect(reread.value.expected.sectionOpen.value).toEqual({ ...unknownSectionOpen, ...known });
+    });
+});
+
 describe('prepared GTD Task Editor reset', () => {
     it('uses shared reset to restore full defaults and feature flags while retaining unknown siblings', async () => {
         const start = initial(); start.settings.gtd = { ...start.settings.gtd,
