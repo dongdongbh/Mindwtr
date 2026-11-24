@@ -3737,12 +3737,12 @@ final class FoundationUITests: XCTestCase {
         let server = try localWebDAV(), collection = try localWebDAVCollection()
         let fileID = "40600000-5555-4555-8555-555555555555"
         try staleSyncWebDAV("MKCOL", collection + "attachments/", accepted: [201])
-        try staleSyncWebDAV("PUT", collection + "attachments/" + fileID + ".txt",
-                            body: Data("Native project file406 bytes\n".utf8), accepted: [200, 201, 204])
-        let file = task406File(fileID, "Stale pull file.txt", task406Blob())
-        let remote: [String: Any] = ["tasks": [Any](), "projects": [seedProject("stale-pull-project", "Stale pull project", ["attachments": [file]])],
-                                     "sections": [Any](), "areas": [Any](), "people": [Any](), "settings": [String: Any]()]
-        try staleSyncWebDAV("PUT", collection + "data.json", body: try JSONSerialization.data(withJSONObject: remote), accepted: [200, 201, 204])
+        func putRemote(_ projects: [[String: Any]]) throws {
+            let remote: [String: Any] = ["tasks": [Any](), "projects": projects,
+                                         "sections": [Any](), "areas": [Any](), "people": [Any](), "settings": [String: Any]()]
+            try staleSyncWebDAV("PUT", collection + "data.json", body: try JSONSerialization.data(withJSONObject: remote), accepted: [200, 201, 204])
+        }
+        try putRemote([])
         let app = uiApp(), library = seedLibrary(app, seedDocument())
         print("Stale pull isolated library: " + library
             + " log=<data container>/Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log")
@@ -3761,9 +3761,11 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
         boardEnabled(app.buttons["sync-back"], timeout: 60)
-        XCTAssertFalse(app.buttons["sync-missing-files-continue"].exists, "The remote data.json lists the uploaded file, so no file is missing")
+        XCTAssertFalse(app.buttons["sync-missing-files-continue"].exists, "The remote data.json lists no attachment yet, so no file is missing")
         boardTap(app, "sync-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        try putRemote([seedProject("stale-pull-project", "Stale pull project",
+                                   ["attachments": [task406File(fileID, "Stale pull file.txt", task406Blob())]])])
         if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
 
         let capture = app.buttons["capture-open"], inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
@@ -3837,6 +3839,10 @@ final class FoundationUITests: XCTestCase {
                         "The next pull must run after the leave sync")
         boardEnabled(capture, timeout: 60)
         XCTAssertFalse(gate.exists)
+        XCTAssertNotNil(staleSyncLogIndex(staleSyncAppLog(library) ?? [], ["v1.3.8/attachment-not-found-kept", fileID]),
+                        "The attachment metadata must arrive while its file is absent, so the sync keeps the row without a local file")
+        try staleSyncWebDAV("PUT", collection + "attachments/" + fileID + ".txt",
+                            body: Data("Native project file406 bytes\n".utf8), accepted: [200, 201, 204])
 
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let row = app.buttons["project-open-stale-pull-project"]
@@ -3844,14 +3850,12 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(row); row.tap(); boardTap(app, "project-details-toggle")
         let download = app.buttons["project-attachment-download-" + fileID], open = app.buttons["project-attachment-open-" + fileID]
         let detail = app.scrollViews["project-detail-scroll"]
-        revealPagedElement(app, open, in: detail, outerEdge: true)
-        if download.exists {
-            boardEnabled(download, timeout: 30); download.tap()
-            XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
-        }
+        revealPagedElement(app, download, in: detail, outerEdge: true)
+        boardEnabled(download, timeout: 30); download.tap()
+        XCTAssertTrue(download.waitForNonExistence(timeout: 60), "Download must finish after the stale pull")
         boardEnabled(open, timeout: 30)
         XCTAssertFalse(detail.staticTexts.matching(NSPredicate(format: "label == %@", "Missing file")).firstMatch.exists,
-                       "The WebDAV attachment pass already fetched the file, so it must stay available after the stale pull")
+                       "The manual Download must leave the file available")
         for error in ["project-attachment-open-error", "project-attachments-error", "project-attachment-add-error"] {
             XCTAssertFalse(app.staticTexts[error].exists)
         }
