@@ -30720,9 +30720,14 @@ extension FoundationUITests {
         if choice.exists && !choice.isHittable {
             let choiceID = choice.identifier
             let ids = [choiceID, "reference-destination-scroll", "reference-destination-search", "inbox-scroll", "reference-scroll"]
+            let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
+            let keptTabBefore = keptTab.exists ? keptTab.label : "missing"
             probeAttach(app, "task190 choice not hittable \(choiceID)", ids)
             choice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let closed = app.textFields["reference-destination-search"].waitForNonExistence(timeout: 10)
+            let keptTabAfter = keptTab.exists ? keptTab.label : "missing"
+            print("PROBE task190 kept-tab before-tap=\(keptTabBefore)\nPROBE task190 kept-tab after-tap=\(keptTabAfter)\n"
+                + "PROBE task190 kept-tab limit=sampled only 1 s and 2 s after a tab change, never while the destination sheet is open")
             probeAttach(app, "task190 coordinate tap on \(choiceID) sheet closed=\(closed) error=\(app.staticTexts["reference-destination-error"].exists)", ids)
             XCTFail("PROBE task190 choice was not hittable; coordinate tap closed the sheet=\(closed)")
         }
