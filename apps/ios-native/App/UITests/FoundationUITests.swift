@@ -27306,7 +27306,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["review-start"], timeout: 30)
         reviewChooseScope(app, "all")
         XCTAssertTrue(reviewScopeIs(app, "all"))
-        let scroll = pageScroll(app)
+        let scroll = app.scrollViews["review-scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
 
         func reveal(_ element: XCUIElement, movedAbove: Bool = false) -> XCUICoordinate {
@@ -27376,6 +27376,8 @@ final class FoundationUITests: XCTestCase {
         let second = app.buttons["task-status-task158-second"]
         let secondPoint = reveal(second); boardEnabled(second); secondPoint.tap()
         boardTap(app, "task-complete")
+        boardTap(app, "reference-project-next-action-skip")
+        XCTAssertTrue(app.buttons["reference-project-next-action-skip"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.buttons["task-title-task158-second"].waitForNonExistence(timeout: 20),
                       "A completed Task leaves the active Review overview")
         assertTask("task158-first", title: "Task158 First", status: "Next", priority: "High", movedAbove: true)
