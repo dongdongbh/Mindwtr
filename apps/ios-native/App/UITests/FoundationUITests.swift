@@ -34843,6 +34843,7 @@ extension FoundationUITests {
     }
     private func task601Background(_ app: XCUIApplication) {
         let before = app.state.rawValue
+        let window = app.windows.firstMatch, settledFrame = window.frame
         XCUIApplication(bundleIdentifier: "com.apple.springboard").activate()
         let after = app.state.rawValue
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -34851,6 +34852,11 @@ extension FoundationUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 10), .completed,
             "Background transition states: before=\(before), after=\(after), final=\(app.state.rawValue)")
         app.activate()
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            window.exists && window.frame == settledFrame
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 10), .completed,
+            "The app window is back at \(settledFrame) after the return animation, not \(window.frame)")
     }
     func testNativeAITimeoutAllChoicesWhileAIDisabledAndColdSaved() throws {
         let app = try task601App("CHOICES"); defer { app.terminate() }
