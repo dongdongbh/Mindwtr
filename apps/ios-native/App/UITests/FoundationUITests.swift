@@ -15988,18 +15988,16 @@ final class FoundationUITests: XCTestCase {
         task85Arrow(app, index: 1, up: true).tap()
         let failure = app.staticTexts["manage-someday-order-error"]
         XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        let retry = app.buttons["manage-someday-order-retry"]
+        let settledFrame = retry.frame
         XCUIDevice.shared.press(.home); app.activate()
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in retry.exists && retry.frame == settledFrame }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 10), .completed, "Retry is back at \(settledFrame) after the return animation")
         XCTAssertTrue(failure.exists)
         boardTap(app, "manage-someday-order-retry")
-        Thread.sleep(forTimeInterval: 2)
-        let ids = ["manage-back", "manage-someday-order-error", "manage-someday-order-retry"]
-        probeAttach(app, "manage order after first retry dropped=\(failure.exists)", ids)
-        if failure.exists {
-            boardTap(app, "manage-someday-order-retry")
-            let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: app.buttons["manage-back"])
-            let recovered = XCTWaiter.wait(for: [back], timeout: 20) == .completed
-            probeAttach(app, "manage order after second retry back enabled=\(recovered)", ids)
-        }
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: failure)
+        XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 20), .completed, "the first Retry clears the order error")
+        XCTAssertTrue(app.buttons["manage-back"].isEnabled)
         task85AssertThree(app, ["Task85 Alpha", "Task85 Bravo", "Task85 Charlie"])
         task85Move(app, index: 1, up: true)
         task85AssertThree(app, ["Task85 Bravo", "Task85 Alpha", "Task85 Charlie"])
