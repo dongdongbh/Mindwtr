@@ -41960,6 +41960,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-2"].value as? String, unticked)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Checklist row ticked by one tap" + (rtl ? " (Arabic)" : ""); shot.lifetime = .keepAlways; add(shot)
+        revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"])
         row.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.95 : 0.05, dy: 0.5)).tap()
         expectation(for: NSPredicate(format: "value == %@", unticked), evaluatedWith: row)
         waitForExpectations(timeout: 10)
