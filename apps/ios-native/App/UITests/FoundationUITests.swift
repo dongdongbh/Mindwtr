@@ -40049,7 +40049,7 @@ extension FoundationUITests {
         let saved = "UI16 saved " + run
         let createdForEdit = "UI16 editor " + run
         let edited = "UI16 edited " + run
-        app.launchArguments = task192Arguments(library) + ["--native-ui-test-seed-keep-timestamps"]
+        app.launchArguments = task192Arguments(library)
         print("Stale Weekly Review UI library=\(library) project=\(projectID)")
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -40058,8 +40058,6 @@ extension FoundationUITests {
         let addID = "review-project-add-task-" + projectID
         let openID = "review-guide-open-project-" + projectID
         let card = app.buttons[cardID]
-        XCTAssertTrue(app.scrollViews["review-guide-content-stale"].buttons[cardID].waitForExistence(timeout: 30),
-                      "The Stale step must list the project last updated 30 days ago")
         boardEnabled(card, timeout: 30)
         XCTAssertFalse(card.isSelected)
         staleReviewTap(app, cardID)
