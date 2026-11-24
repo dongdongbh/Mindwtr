@@ -35759,7 +35759,7 @@ extension FoundationUITests {
         waitForExpectations(timeout: 10)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
         let tail = app.buttons["task-title-inbox-filter-110"]
-        revealPagedElement(app, tail, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
+        task738RevealTail(app, tail, pagedByMore: true)
         XCTAssertTrue(tail.isHittable)
         boardTap(app, "inbox-chip-token:@beta"); boardEnabled(app.buttons["inbox-filters-open"])
         XCTAssertFalse(app.buttons["inbox-chip-token:@beta"].exists)
@@ -35792,7 +35792,7 @@ extension FoundationUITests {
         task738OpenFilters(app); task738FilterTap(app, "inbox-filter-tokens")
         task738FilterTap(app, "inbox-filter-match-tag-any", picker: true)
         boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
-        revealPagedElement(app, tail, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
+        task738RevealTail(app, tail, pagedByMore: true)
         XCTAssertTrue(tail.isHittable)
         task738Clear(app)
 
@@ -35833,7 +35833,7 @@ extension FoundationUITests {
         let groupedTail = app.descendants(matching: .any).matching(identifier: "inbox-item-context:@alpha-inbox-filter-110")
             .containing(.button, identifier: "task-title-inbox-filter-110").firstMatch
         let groupedTitle = groupedTail.buttons["task-title-inbox-filter-110"]
-        revealPagedElement(app, groupedTitle, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch)
+        task738RevealTail(app, groupedTitle, pagedByMore: false)
         XCTAssertTrue(groupedTail.exists); XCTAssertTrue(groupedTitle.isHittable)
         XCTAssertTrue(!app.buttons["inbox-more"].exists || !app.buttons["inbox-more"].isHittable)
         groupedTitle.tap(); boardEnabled(app.buttons["task-view-close"])
@@ -35853,6 +35853,17 @@ extension FoundationUITests {
         XCTAssertFalse(app.textFields["inbox-filter-location"].exists)
         boardTap(app, "inbox-filters-close")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    private func task738RevealTail(_ app: XCUIApplication, _ tail: XCUIElement, pagedByMore: Bool) {
+        let scroll = app.descendants(matching: .any)["inbox-scroll"].firstMatch, more = app.buttons["inbox-more"]
+        for _ in 0..<40 where !tail.exists {
+            if pagedByMore && more.exists && more.isHittable {
+                more.tap(); boardEnabled(app.buttons["inbox-filters-open"])
+            } else { scroll.swipeUp(velocity: .fast) }
+        }
+        if pagedByMore { revealPagedElement(app, tail, in: scroll, more: "inbox-more", ready: app.buttons["inbox-filters-open"]) }
+        else { revealPagedElement(app, tail, in: scroll) }
     }
 
     private func task738OpenFilters(_ app: XCUIApplication) {
