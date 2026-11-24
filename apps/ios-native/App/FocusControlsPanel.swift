@@ -68,7 +68,7 @@ struct FocusControlsPanel: View {
             HStack(spacing: 8) {
                 if picker {
                     Button { endInput(); model.closeFocusPicker() } label: {
-                        Text(text.text("back")).rnFont(13, .semibold).padding(.horizontal, 8).frame(minHeight: 44)
+                        Text(text.text("back")).rnFont(13, .semibold).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(palette.tint).accessibilityIdentifier("focus-filter-picker-back")
                 }
@@ -208,7 +208,7 @@ struct FocusControlsPanel: View {
                         }
                         if items.count < model.focusPicker.number("total") {
                             Button { endInput(); model.loadMoreFocusControls() } label: {
-                                Text(model.label("common.more")).rnFont(14, .semibold).frame(minHeight: 44)
+                                Text(model.label("common.more")).rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(!model.focusPickerActionsEnabled)
                             .accessibilityIdentifier("focus-filter-picker-more")
@@ -275,7 +275,7 @@ struct FocusControlsPanel: View {
             Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
                 .accessibilityIdentifier("focus-filter-error")
             Button { endInput(); model.retryFocus() } label: {
-                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .disabled(model.busy || model.retryNeeded).accessibilityIdentifier("focus-filter-retry")
         } else if model.focusLoading { ProgressView().frame(maxWidth: .infinity).padding(12) }
@@ -521,8 +521,10 @@ struct PomodoroTimerPanel: View {
                 }
                 if let error = model.pomodoroError {
                     Text(error).rnFont(13).foregroundStyle(palette.danger).accessibilityIdentifier("pomodoro-error")
-                    Button(model.label("common.retry")) { Task { await model.retryPomodoro() } }
-                        .disabled(model.busy).accessibilityIdentifier("pomodoro-retry")
+                    Button { Task { await model.retryPomodoro() } } label: {
+                        Text(model.label("common.retry")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .disabled(model.busy).accessibilityIdentifier("pomodoro-retry")
                 }
             }
             .padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 14))
