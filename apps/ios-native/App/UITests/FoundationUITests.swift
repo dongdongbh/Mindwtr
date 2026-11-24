@@ -25892,7 +25892,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["taskEditor": layout]]))]
         app.launch(); task108Open(app)
         XCTAssertFalse(app.staticTexts["gtd-taskEditorPreset-error"].exists)
-        XCTAssertTrue(app.buttons["gtd-taskEditorPreset-simple"].exists)
+        XCTAssertTrue(task109RevealSimple(app).exists)
         XCTAssertTrue(app.buttons["gtd-taskEditorFieldVisible-status"].exists)
         task108Toggle(app, "scheduling", on: true)
         XCTAssertFalse(app.staticTexts["gtd-taskEditorPreset-error"].exists)
