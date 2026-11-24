@@ -35382,14 +35382,15 @@ extension FoundationUITests {
             let heading = app.buttons["inbox-section-" + id]
             let scroll = app.descendants(matching: .any)["inbox-scroll"].firstMatch
             for _ in 0..<45 where !heading.exists { scroll.swipeDown() }
-            revealPagedElement(app, heading, in: scroll)
+            revealPagedElement(app, heading, in: scroll, requireHittable: false)
         }
         task737ChooseGroup(app, "context")
         boardTap(app, "inbox-sort-open"); task736SortTap(app, "inbox-sort-title")
         boardEnabled(app.buttons["inbox-group-open"]); task737SelectedGroup(app, "context")
         revealHeading("context:@alpha")
-        boardTap(app, "inbox-section-context:@alpha")
-        task737ChooseGroup(app, "tag"); revealHeading("tag:alpha"); boardTap(app, "inbox-section-tag:alpha")
+        provenTap(app, app.buttons["inbox-section-context:@alpha"], "inbox context heading collapse")
+        task737ChooseGroup(app, "tag"); revealHeading("tag:alpha")
+        provenTap(app, app.buttons["inbox-section-tag:alpha"], "inbox tag heading collapse")
         task737ChooseGroup(app, "context")
         revealHeading("context:@alpha")
         XCTAssertEqual(app.buttons["inbox-section-context:@alpha"].value as? String, "Expand")
