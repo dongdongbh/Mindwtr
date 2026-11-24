@@ -33854,6 +33854,8 @@ extension FoundationUITests {
         XCTAssertFalse(app.alerts.firstMatch.exists)
         task503Wait(app) { $0["confirmedCount"] as? Int == 2 && $0["pending"] as? Bool == false && $0["busy"] as? Bool == false }
         XCTAssertFalse(app.buttons["trash-bulk-restore"].exists)
+        print("PROBE task503 overlap state=\(task503State(app)) header=\(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tasks")).firstMatch.label)")
+        attachHierarchy("PROBE task503 overlap after restore")
         for id in ["trash-task-task503-child", "trash-project-task503-project", "trash-task-task503-cascade"] {
             XCTAssertFalse(app.descendants(matching: .any).matching(identifier: id).firstMatch.exists)
         }
