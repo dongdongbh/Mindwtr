@@ -27234,7 +27234,7 @@ final class FoundationUITests: XCTestCase {
             seedTask("task157-medium", "Task157 Medium", ["priority": "medium"]),
             seedTask("task157-low", "Task157 Low", ["priority": "low"])]))]
         app.launch(); boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
-        let scroll = pageScroll(app)
+        let scroll = app.collectionViews["inbox-scroll"]
         XCTAssertTrue(scroll.waitForExistence(timeout: 30))
 
         func reveal(_ id: String, survivorMovedAbove: Bool = false) {
