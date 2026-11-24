@@ -36649,7 +36649,18 @@ extension FoundationUITests {
 
 extension FoundationUITests {
     func testInboxBulkOrganize743NormalCancelCreateApplyAndColdRead() throws { try task743InboxOrganize("NORMAL") }
-    func testInboxBulkOrganize743LargestCancelCreateApplyAndColdRead() throws { try task743InboxOrganize("LARGEST", largest: true) }
+    func testInboxBulkOrganize743LargestCancelAndCreate() throws {
+        try task743InboxOrganize("LARGEST", largest: true, apply: false, coldRead: [])
+    }
+    func testInboxBulkOrganize743LargestApplyAndColdReadFirst() throws {
+        try task743InboxOrganize("LARGEST", largest: true, createdProject: true, cancelAndCreate: false, coldRead: [1])
+    }
+    func testInboxBulkOrganize743LargestApplyAndColdReadSecond() throws {
+        try task743InboxOrganize("LARGEST", largest: true, createdProject: true, cancelAndCreate: false, coldRead: [2])
+    }
+    func testInboxBulkOrganize743LargestApplyAndColdReadSentinel() throws {
+        try task743InboxOrganize("LARGEST", largest: true, createdProject: true, cancelAndCreate: false, coldRead: [3])
+    }
 
     @discardableResult private func task743Control(_ app: XCUIApplication, _ id: String, text: Bool = false, prefix: String = "inbox-organize") -> XCUIElement {
         let element = text ? app.textFields[id] : app.buttons[id]
@@ -36776,7 +36787,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func task743Seed() -> String {
+    private func task743Seed(createdProject: Bool = false) -> String {
         let contexts = ["@old", "@shared", "@sentinel"], tags = ["#alpha", "#beta", "#keep"]
         let tasks = (1...3).map { index -> [String: Any] in
             var fields: [String: Any] = ["description": "Task743 preserved description " + String(index),
@@ -36787,26 +36798,16 @@ extension FoundationUITests {
         }
         return seedDocument(tasks: tasks,
             projects: [seedProject("project743-a", "Task743 Project A", ["areaId": "area743-a", "tagIds": [String](), "isSequential": false]),
-                       seedProject("project743-old", "Task743 Old Project", ["areaId": "area743-b", "order": 1, "tagIds": [String](), "isSequential": false])],
+                       seedProject("project743-old", "Task743 Old Project", ["areaId": "area743-b", "order": 1, "tagIds": [String](), "isSequential": false])]
+                + (createdProject ? [seedProject("project743-created", "Task743 Created Project",
+                                                 ["areaId": "area743-a", "order": 2, "tagIds": [String](), "isSequential": false])] : []),
             sections: [["id": "section743-old", "projectId": "project743-old", "title": "Task743 Old Section", "order": 0,
                         "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]],
             areas: [seedArea("area743-a", "Task743 Area A"), seedArea("area743-b", "Task743 Area B", order: 1)],
             settings: ["taskSortBy": "title", "features": ["priorities": true, "timeEstimates": false]])
     }
 
-    private func task743InboxOrganize(_ role: String, largest: Bool = false) throws {
-        continueAfterFailure = false
-        let app = uiApp(), library = seedLibrary(app, task743Seed())
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
-        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
-        app.launch(); defer { app.terminate() }
-        task736OpenInbox(app); task737ChooseGroup(app, "none")
-        task738OpenFilters(app); task740SetSearch(app, "Task743 organize batch")
-        boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
-        let first = task192Reveal(app, "task-title-task743-organize-01", buttons: true, scrollID: "inbox-scroll", scans: 120)
-        task740InboxStatusReady(first); first.press(forDuration: 0.8); task739Count(app, 1)
-        let second = task192Reveal(app, "inbox-select-none-task743-organize-02", buttons: true, scrollID: "inbox-scroll", scans: 120)
-        task740InboxStatusReady(second); second.tap(); task739Count(app, 2)
+    private func task743CancelAndCreate(_ app: XCUIApplication, step: (String) -> Void) {
         task743Open(app)
         task743Control(app, "inbox-organize-status-waiting").tap()
         _ = task743Control(app, "inbox-organize-delegateWho", text: true)
@@ -36814,6 +36815,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["inbox-organize-validation"].exists)
         boardTap(app, "inbox-organize-cancel"); task739Count(app, 2)
         XCTAssertFalse(app.staticTexts["task-inboxBulkOrganize-notice"].exists)
+        step("validation-cancel")
 
         task743Open(app)
         XCTAssertTrue(task743Control(app, "inbox-organize-status-__KEEP__").isSelected)
@@ -36839,7 +36841,33 @@ extension FoundationUITests {
         XCTAssertEqual(task743Control(app, "inbox-organize-project").label, "Project: Task743 Created Project")
         boardTap(app, "inbox-organize-cancel"); task739Count(app, 2)
         XCTAssertFalse(app.staticTexts["task-inboxBulkOrganize-notice"].exists)
+        step("choices-create-cancel")
+    }
 
+    private func task743InboxOrganize(_ role: String, largest: Bool = false, createdProject: Bool = false,
+                                      cancelAndCreate: Bool = true, apply: Bool = true, coldRead: [Int] = [1, 2, 3]) throws {
+        continueAfterFailure = false
+        let started = Date()
+        var mark = started
+        func step(_ name: String) {
+            let now = Date(), seconds = now.timeIntervalSince(mark)
+            mark = now
+            print("STEP \(role) \(name) " + String(format: "%.1f", seconds)
+                + " total=" + String(format: "%.1f", now.timeIntervalSince(started)) + (seconds > 60 ? " SLOW" : ""))
+        }
+        let app = uiApp(), library = seedLibrary(app, task743Seed(createdProject: createdProject))
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app); task737ChooseGroup(app, "none")
+        task738OpenFilters(app); task740SetSearch(app, "Task743 organize batch")
+        boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
+        let first = task192Reveal(app, "task-title-task743-organize-01", buttons: true, scrollID: "inbox-scroll", scans: 120)
+        task740InboxStatusReady(first); first.press(forDuration: 0.8); task739Count(app, 1)
+        let second = task192Reveal(app, "inbox-select-none-task743-organize-02", buttons: true, scrollID: "inbox-scroll", scans: 120)
+        task740InboxStatusReady(second); second.tap(); task739Count(app, 2)
+        step("launch-and-select")
+        if cancelAndCreate { task743CancelAndCreate(app, step: step) }
 
         task743Open(app); task743Control(app, "inbox-organize-project").tap()
         task743Text(app, "inbox-organize-picker-search", "Task743 Created Project")
@@ -36849,6 +36877,13 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["inbox-organize-picker-create"].exists)
         app.textFields["inbox-organize-picker-search"].typeText("\n")
         XCTAssertTrue(app.textFields["inbox-organize-picker-search"].waitForNonExistence(timeout: 15))
+        XCTAssertEqual(task743Control(app, "inbox-organize-project").label, "Project: Task743 Created Project")
+        step("created-project-offered")
+        guard apply else {
+            boardTap(app, "inbox-organize-cancel"); task739Count(app, 2)
+            XCTAssertFalse(app.staticTexts["task-inboxBulkOrganize-notice"].exists)
+            return
+        }
         task743Control(app, "inbox-organize-status-waiting").tap()
         task743Text(app, "inbox-organize-delegateWho", "Task743 Team")
         task743Text(app, "inbox-organize-startDate", "2031-03-10", shown: "3/10/31")
@@ -36865,9 +36900,11 @@ extension FoundationUITests {
         let notice = app.staticTexts["task-inboxBulkOrganize-notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 15)); XCTAssertEqual(notice.label, "Done: 2 tasks")
         XCTAssertFalse(app.buttons["task-inboxBulkOrganize-undo"].exists); XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        step("apply")
         app.terminate(); app.launch(); task736OpenInbox(app)
         XCTAssertFalse(app.staticTexts["inbox-bulk-count"].exists); XCTAssertFalse(app.buttons["inbox-organize-apply"].exists)
-        for index in 1...3 {
+        step("relaunch")
+        for index in coldRead {
             let id = String(format: "task743-organize-%02d", index)
             boardTap(app, "search-open"); let search = app.textFields["search-input"]; boardEnabled(search)
             search.tap(); let prior = search.value as? String ?? ""
@@ -36897,6 +36934,7 @@ extension FoundationUITests {
             }
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
             boardTap(app, "search-close"); boardEnabled(app.buttons["inbox-filters-open"])
+            step("cold-read-\(index)")
         }
     }
 }
