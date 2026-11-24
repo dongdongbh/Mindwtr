@@ -31464,7 +31464,7 @@ extension FoundationUITests {
                             horizontal: Bool = true, scans: Int = 12, forwardOnly: Bool = false) {
         let pinned = task192Exact(app, id, buttons: true)
         let scroll = app.descendants(matching: .any).matching(identifier: scrollID).firstMatch
-        let outsideScroll = pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
+        let outsideScroll = scrollID != "reference-scroll" && pinned.exists && scroll.exists && !scroll.frame.intersects(pinned.frame) && app.frame.contains(pinned.frame)
         var button = outsideScroll ? pinned
             : task192Reveal(app, id, buttons: true, scrollID: scrollID, horizontal: horizontal, scans: scans, forwardOnly: forwardOnly)
         if !outsideScroll && scrollID == "reference-scroll" {
