@@ -9059,11 +9059,11 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func provenTap(_ app: XCUIApplication, _ element: XCUIElement, _ step: String,
-                           sheet: XCUIElement? = nil, appears: XCUIElement? = nil) {
+                           sheet: XCUIElement? = nil, appears: XCUIElement? = nil, at offset: CGVector? = nil) {
         boardEnabled(element)
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: element)
         if element.isHittable || XCTWaiter.wait(for: [hittable], timeout: 2) == .completed {
-            element.tap()
+            if let offset { element.coordinate(withNormalizedOffset: offset).tap() } else { element.tap() }
             return
         }
         let id = element.identifier, value = element.value as? String, selected = element.isSelected, label = element.label
@@ -9081,7 +9081,7 @@ final class FoundationUITests: XCTestCase {
         } else {
             XCTAssertNotNil(sheet, step + ": a real touch on " + id + " needs the kept-tab probe or its open sheet as proof")
         }
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        element.coordinate(withNormalizedOffset: offset ?? CGVector(dx: 0.5, dy: 0.5)).tap()
         let changed = NSPredicate { _, _ in
             !element.exists || element.value as? String != value || element.isSelected != selected
                 || element.label != label || appears?.exists == true
@@ -34621,14 +34621,14 @@ extension FoundationUITests {
     func testTask583ColdRecoverySettlesTimerWithoutRepeatingStart() throws { try task583Recovery("COLD", cold: true) }
 
     func testTask583RetryTakesTapsAcrossA44PointArea() throws {
-        let app = try task583App("HITAREA", flags: ["--native-pomodoro-terminal-failure-once"]); defer { app.terminate() }
+        let app = try task583App("HITAREA", flags: ["--native-pomodoro-terminal-failure-once", "--native-ui-test-kept-tab-accessibility"]); defer { app.terminate() }
         boardTap(app, "pomodoro-toggle")
         let retry = app.buttons["pomodoro-retry"]
-        revealPagedElement(app, retry, in: pageScroll(app)); boardEnabled(retry, timeout: 30)
+        revealPagedElement(app, retry, in: pageScroll(app), requireHittable: false); boardEnabled(retry, timeout: 30)
         XCTAssertTrue(app.staticTexts["pomodoro-error"].exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Pomodoro retry error state"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
-        retry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 4)).tap()
+        provenTap(app, retry, "pomodoro retry 4 pt below its top edge", at: CGVector(dx: 0.5, dy: 4 / retry.frame.height))
         boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
         XCTAssertEqual(app.buttons["pomodoro-toggle"].label, "Pause")
         XCTAssertFalse(app.buttons["pomodoro-retry"].exists)
