@@ -30481,7 +30481,8 @@ extension FoundationUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 10), .completed, "The tapped minutes field takes keyboard focus")
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             input.frame.minY >= scroll.frame.minY - 1 && input.frame.maxY <= scroll.frame.maxY + 1
-        }, object: nil)], timeout: 10) == .completed, "Focused minutes must remain inside the keyboard-adjusted viewport")
+        }, object: nil)], timeout: 10) == .completed,
+            "Focused minutes must remain inside the keyboard-adjusted viewport: field \(input.frame), scroll \(scroll.frame), keyboard \(app.keyboards.firstMatch.frame)")
         if let old = input.value as? String, old != input.placeholderValue, !old.isEmpty {
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
         }
