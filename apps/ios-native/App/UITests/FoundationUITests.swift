@@ -27292,9 +27292,10 @@ final class FoundationUITests: XCTestCase {
             areas: [seedArea("task158-area", "Task158 Area")])
     }
 
-    private func task158ReviewOverviewIdentity() {
+    private func task158ReviewOverviewIdentity(largest: Bool) {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task158Seed())]
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -27318,9 +27319,7 @@ final class FoundationUITests: XCTestCase {
             for _ in 0..<24 {
                 if enoughVisible() { break }
                 let frame = viewport()
-
-
-                let above = movedAbove
+                let above = element.exists && !element.frame.isEmpty ? element.frame.midY < frame.midY : movedAbove
                 let origin = app.coordinate(withNormalizedOffset: .zero)
                 let start = origin.withOffset(CGVector(dx: frame.minX + 8, dy: frame.minY + frame.height * (above ? 0.25 : 0.75)))
                 let end = origin.withOffset(CGVector(dx: frame.minX + 8, dy: frame.minY + frame.height * (above ? 0.75 : 0.25)))
@@ -27382,8 +27381,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity() }
-    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity() }
+    func testTask158ReviewOverviewIdentityNormal() { task158ReviewOverviewIdentity(largest: false) }
+    func testTask158ReviewOverviewIdentityLargest() { task158ReviewOverviewIdentity(largest: true) }
 
     private func task161ReviewControlsScroll(largestText: Bool) {
         continueAfterFailure = false
