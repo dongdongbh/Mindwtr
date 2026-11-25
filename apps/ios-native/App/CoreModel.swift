@@ -9871,7 +9871,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 case "calendar": await self.openCalendar()
                 case "contexts": await self.openContextsSavedFilter(route.text("savedFilterId"))
                 case "focusFilter": await self.openFocusSavedFilter(route.text("savedFilterId"))
-                case "widgetList": await self.openWidgetList(route.text("listId"))
+                case "widgetList":
+                    if let token = CoreModel.widgetListContextToken(route.text("listId")) { await self.openWidgetContext(token) }
+                    else { await self.openWidgetList(route.text("listId")) }
                 case "notice":
                     await self.selectSurface(.inbox)
                     guard self.entityLinkCurrent(owner), self.selectedSurface == .inbox else { return }
@@ -9901,6 +9903,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 case "capture": acknowledged = self.capturePresented
                 case "contextAutomation": acknowledged = contextAutomationHandled
                 case "shortcutCapture": acknowledged = shortcutCaptureHandled
+                case "widgetList" where CoreModel.widgetListContextToken(route.text("listId")) != nil:
+                    acknowledged = self.selectedSurface == .contexts && self.contextsCurrent && self.contextsIntents.isEmpty
+                        && self.contextsError == nil
                 case "widgetList": acknowledged = self.selectedSurface == .widgetList && self.widgetListCurrent
                     && self.widgetList.text("id") == route.text("listId") && self.widgetListError == nil
                 default: acknowledged = CoreModel.routeSurfaces[type] == self.selectedSurface && !self.busy && self.error == nil
@@ -33331,6 +33336,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         morePresented = false
         selectedSurface = .widgetList
         await refresh()
+    }
+
+    private static func widgetListContextToken(_ id: String) -> String? {
+        guard id.hasPrefix("context:") else { return nil }
+        let token = String(id.dropFirst("context:".count))
+        return token.isEmpty ? nil : token
+    }
+
+    private func openWidgetContext(_ token: String) async {
+        guard ready, !busy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
+        contextsSearchText = ""
+        contextsIntents.append(["kind": "focus", "value": token])
+        contextsLoadedDepth = pageSize
+        await openContexts()
     }
 
     func closeWidgetList() async {

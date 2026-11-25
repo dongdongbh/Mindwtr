@@ -1661,6 +1661,27 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testNativeWidgetContextLinkOpensContextsWithTheTokenSelected() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [
+            seedTask("task1485-phone", "Task1485 phone call", status: "next", ["contexts": ["@task1485phone"]]),
+            seedTask("task1485-desk", "Task1485 desk work", status: "next", ["contexts": ["@task1485desk"]]),
+        ])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/context%3A%40task1485phone")
+        let list = app.scrollViews["contexts-scroll"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30))
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["contexts-chip-@task1485phone"])
+        waitForExpectations(timeout: 30)
+        boardEnabled(list.buttons["Task1485 phone call"], timeout: 30)
+        XCTAssertFalse(list.buttons["Task1485 desk work"].exists)
+        XCTAssertFalse(app.scrollViews["widget-list-scroll"].exists)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     func testNativeCaptureLinkTagsSurviveTitleEditAndSave() throws {
         continueAfterFailure = false
         let app = uiApp(), library = UUID().uuidString.lowercased()
