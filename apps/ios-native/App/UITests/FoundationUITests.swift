@@ -31600,6 +31600,8 @@ extension FoundationUITests {
     }
 
     private func task192Start(_ app: XCUIApplication, _ id: String) {
+        task192Reveal(app, "task-title-" + id)
+        boardEnabled(app.buttons["reference-overflow-button"], timeout: 30)
         let title = task192Reveal(app, "task-title-" + id)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.8)
         task192Count(app, 1)
@@ -32136,12 +32138,21 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    func testTask193ReferenceBulkMoveAllStatusesNormal() { task193Flow() }
-    func testTask193ReferenceBulkMoveAllStatusesLargestDark() { task193Flow(largest: true) }
-    func testTask193ReferenceBulkMoveAllStatusesArabicRTL() { task193Flow(rtl: true) }
-    func testTask193ReferenceBulkMoveLargestDarkNextGestureRegression() {
-        task193Flow(largest: true, movedStatuses: ["next"])
-    }
+    func testTask193ReferenceBulkMoveToInboxNormal() { task193Flow(movedStatuses: ["inbox"]) }
+    func testTask193ReferenceBulkMoveToNextNormal() { task193Flow(movedStatuses: ["next"]) }
+    func testTask193ReferenceBulkMoveToWaitingNormal() { task193Flow(movedStatuses: ["waiting"]) }
+    func testTask193ReferenceBulkMoveToSomedayNormal() { task193Flow(movedStatuses: ["someday"]) }
+    func testTask193ReferenceBulkMoveToDoneNormal() { task193Flow(movedStatuses: ["done"]) }
+    func testTask193ReferenceBulkMoveToInboxLargestDark() { task193Flow(largest: true, movedStatuses: ["inbox"]) }
+    func testTask193ReferenceBulkMoveToNextLargestDark() { task193Flow(largest: true, movedStatuses: ["next"]) }
+    func testTask193ReferenceBulkMoveToWaitingLargestDark() { task193Flow(largest: true, movedStatuses: ["waiting"]) }
+    func testTask193ReferenceBulkMoveToSomedayLargestDark() { task193Flow(largest: true, movedStatuses: ["someday"]) }
+    func testTask193ReferenceBulkMoveToDoneLargestDark() { task193Flow(largest: true, movedStatuses: ["done"]) }
+    func testTask193ReferenceBulkMoveToInboxArabicRTL() { task193Flow(rtl: true, movedStatuses: ["inbox"]) }
+    func testTask193ReferenceBulkMoveToNextArabicRTL() { task193Flow(rtl: true, movedStatuses: ["next"]) }
+    func testTask193ReferenceBulkMoveToWaitingArabicRTL() { task193Flow(rtl: true, movedStatuses: ["waiting"]) }
+    func testTask193ReferenceBulkMoveToSomedayArabicRTL() { task193Flow(rtl: true, movedStatuses: ["someday"]) }
+    func testTask193ReferenceBulkMoveToDoneArabicRTL() { task193Flow(rtl: true, movedStatuses: ["done"]) }
 
     func testTask193ReferenceBulkMoveArabicRTLNextHeaderRegression() {
         task193Flow(rtl: true, movedStatuses: ["next"], holdSelectionAcrossMinute: true)
