@@ -112,6 +112,25 @@ describe('native host contract: the capture popup', () => {
         expect(host.getQuickCaptureView({ text: 'x', options: { ...options, status: 'waiting' as 'next' } })).toMatchObject({ ok: false });
     });
 
+    it('keeps a captured bare link as an attachment so its page title can be looked up (#1606)', async () => {
+        const { host } = await openHost();
+        const options = value(host.openQuickCapture()).options;
+        const url = 'https://news.mindwtr.app/story';
+        const preparedId = generateUUID();
+        const prepared = value(host.prepareQuickCapture({ text: url, options, captureId: preparedId }));
+        if (prepared.kind !== 'prepared') throw new Error(prepared.kind);
+        expect(prepared.prepared.task).toMatchObject({ title: url, attachments: [expect.objectContaining({ kind: 'link', uri: url, title: 'news.mindwtr.app/story' })] });
+        const captureId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: url, options, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
+        await flushPendingSave();
+        expect(useTaskStore.getState()._tasksById.get(captureId)?.attachments).toEqual([expect.objectContaining({ kind: 'link', uri: url })]);
+        expect(value(host.getLinkTitleTarget({ kind: 'capture', taskId: captureId, text: url })).target?.url).toBe(url);
+        const plainId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: `Read ${url}`, options, captureId: plainId }))).toMatchObject({ kind: 'saved' });
+        await flushPendingSave();
+        expect(useTaskStore.getState()._tasksById.get(plainId)?.attachments ?? []).toEqual([]);
+    });
+
     it('moves a kept global draft into a project as a Next action', async () => {
         const { host } = await openHost();
         const kept = value(host.getQuickCaptureView({ text: 'Stale draft 1600', options: value(host.openQuickCapture()).options })).options;
