@@ -5281,6 +5281,52 @@ final class FoundationUITests: XCTestCase {
         saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Stale draft 1600")
     }
 
+    func testProjectSectionsCollapseAndAddTaskInPlace() {
+        let app = uiApp()
+        func section(_ id: String, _ title: String, order: Int) -> [String: Any] {
+            ["id": id, "projectId": "task1611-project", "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let seed = seedDocument(tasks: [seedTask("task1611-alpha-task", "Task1611 alpha task", status: "next",
+                                                 ["projectId": "task1611-project", "sectionId": "task1611-alpha"])],
+                                projects: [seedProject("task1611-project", "Task1611 Project")],
+                                sections: [section("task1611-alpha", "Task1611 Alpha", order: 0),
+                                           section("task1611-empty", "Task1611 Empty", order: 1)])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1611-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        let scroll = app.scrollViews["project-detail-scroll"]
+        let alphaTask = scroll.buttons["Task1611 alpha task"]
+        boardEnabled(alphaTask, timeout: 30)
+        boardEnabled(app.buttons["project-section-toggle-task1611-empty"], timeout: 30)
+        boardTap(app, "project-section-toggle-task1611-alpha")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: alphaTask)
+        waitForExpectations(timeout: 30)
+        XCTAssertTrue(app.buttons["project-section-toggle-task1611-alpha"].exists)
+        boardTap(app, "project-section-toggle-task1611-alpha")
+        boardEnabled(alphaTask, timeout: 30)
+        boardTap(app, "project-section-add-task-task1611-empty")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 30)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1611 Project / Task1611 Empty"),
+                    evaluatedWith: app.buttons["capture-destination"])
+        waitForExpectations(timeout: 30)
+        capture.tap(); capture.typeText("Task1611 section capture")
+        boardTap(app, "capture-save")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
+        waitForExpectations(timeout: 30)
+        let saved = scroll.buttons["Task1611 section capture"]
+        boardEnabled(saved, timeout: 30)
+        boardTap(app, "project-section-toggle-task1611-empty")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: saved)
+        waitForExpectations(timeout: 30)
+        boardEnabled(alphaTask, timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
         let title = app.staticTexts["project-detail-title"]
         boardTap(app, "capture-save")

@@ -2776,16 +2776,17 @@ export function createNativeHostContract(options: {
         getProjectDetailFilterOptions(input: {
             projectId: string; showCompleted: boolean; completedCollapsed: boolean;
             filters: Partial<ListFilterState>; picker: 'tokens'; query: string;
-            offset: number; limit: number; revision?: string;
+            offset: number; limit: number; revision?: string; collapsedSectionIds?: string[];
         }): NativeHostResult<NativeProjectDetailFilterOptions> {
             const ready = readiness();
             if (!ready.ok) return ready;
             if (!isObjectRecord(input) || !isNativeJsonWithinBytes(input)
                 || !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit'].every((key) => Object.prototype.hasOwnProperty.call(input, key))
-                || Object.keys(input).some((key) => !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit', 'revision'].includes(key))
+                || Object.keys(input).some((key) => !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit', 'revision', 'collapsedSectionIds'].includes(key))
                 || typeof input.projectId !== 'string' || !input.projectId.trim() || input.projectId.length > 500
                 || typeof input.showCompleted !== 'boolean' || typeof input.completedCollapsed !== 'boolean'
                 || !isObjectRecord(input.filters) || input.picker !== 'tokens'
+                || (input.collapsedSectionIds !== undefined && !isProjectSectionIdList(input.collapsedSectionIds))
                 || typeof input.query !== 'string' || input.query.length > 500
                 || !Number.isSafeInteger(input.offset) || input.offset < 0
                 || !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > NATIVE_HOST_MAX_WINDOW
@@ -2797,8 +2798,9 @@ export function createNativeHostContract(options: {
             if (!filters || filters.projects.length || filters.timeEstimates.length) {
                 return fail('INVALID_INPUT', 'Project and Time Estimate filters are not offered by this list');
             }
+            const collapsedSectionIds = input.collapsedSectionIds === undefined ? undefined : [...new Set(input.collapsedSectionIds)].sort();
             const data = projectFilterData(input.projectId, input.showCompleted, input.completedCollapsed,
-                filters, undefined, true, new Date());
+                filters, undefined, true, new Date(), collapsedSectionIds);
             if (!data) return fail('TASK_NOT_FOUND', 'Project not found');
             const pickerRevision = JSON.stringify([data.viewRevision, input.query]);
             if (input.revision !== undefined && input.revision !== pickerRevision) {

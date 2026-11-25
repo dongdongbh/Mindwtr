@@ -263,6 +263,27 @@ describe('native Project task filters', () => {
         expect(saveData).not.toHaveBeenCalled();
     });
 
+    it('matches token choices to the view revision of collapsed sections', async () => {
+        const host = createNativeHostContract();
+        expect(await host.activate({ writeSafetyReady: true })).toMatchObject({ ok: true });
+        useTaskStore.setState({ _allProjects: [project], _allTasks: [task('row', { contexts: ['@desk'] })] });
+        const view = { projectId: 'p', offset: 0, limit: 1, showCompleted: false, completedCollapsed: false,
+            filters: {}, filterSheetOpen: true };
+        const picker = { projectId: 'p', showCompleted: false, completedCollapsed: false,
+            filters: {}, picker: 'tokens' as const, query: '', offset: 0, limit: 100 };
+        const open = host.getProjectDetailFilterView({ ...view, collapsedSectionIds: ['s2', 's1', 's2'] });
+        const options = host.getProjectDetailFilterOptions({ ...picker, collapsedSectionIds: ['s1', 's2'] });
+        const plain = host.getProjectDetailFilterOptions(picker);
+        if (!open.ok || !options.ok || !plain.ok) throw new Error('read failed');
+        expect(open.value.controls.collapsedSectionIds).toEqual(['s1', 's2']);
+        expect(options.value.viewRevision).toBe(open.value.revision);
+        expect(plain.value.viewRevision).not.toBe(open.value.revision);
+        for (const collapsedSectionIds of [[''], ['x'.repeat(501)], 's1', [1]]) {
+            expect(host.getProjectDetailFilterOptions({ ...picker, collapsedSectionIds } as never))
+                .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
+    });
+
     it('rejects malformed, unsupported, oversized, and unrevisioned requests', async () => {
         const host = createNativeHostContract();
         expect(await host.activate({ writeSafetyReady: true })).toMatchObject({ ok: true });

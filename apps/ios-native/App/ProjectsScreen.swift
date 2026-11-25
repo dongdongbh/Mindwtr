@@ -2402,7 +2402,9 @@ private struct ProjectDetailList: View {
                         ForEach(items.map { ProjectDetailDisplayItem(value: $0) }) { entry in
                             let item = entry.value
                             if item.text("type") == "section" {
-                                if item.flag("collapsible") {
+                                if !item.text("sectionId").isEmpty {
+                                    ProjectSectionHeading(model: model, palette: palette, item: item, onResign: onResign)
+                                } else if item.flag("collapsible") {
                                     Button {
                                         onResign()
                                         Task { await model.toggleProjectCompletedSection(item.text("id")) }
@@ -2460,6 +2462,60 @@ private struct ProjectDetailList: View {
         .accessibilityIdentifier("project-detail-scroll")
         .refreshable { onResign(); await model.pullToRefresh() }
         .allowsHitTesting(!model.projectRenameEditing)
+    }
+}
+
+private struct ProjectSectionHeading: View {
+    let model: CoreModel
+    let palette: AppPalette
+    let item: CoreObject
+    let onResign: () -> Void
+
+    var body: some View {
+        let sectionID = item.text("sectionId")
+        let collapsed = item.flag("collapsed")
+        let title = item.text("title")
+        let flowLabel = item.text("flowLabel")
+        HStack(spacing: 0) {
+            Button {
+                onResign()
+                Task { await model.toggleProjectSection(sectionID) }
+            } label: {
+                HStack(spacing: 8) {
+                    AppIcon(name: "chevron", size: 16)
+                        .rotationEffect(.degrees(collapsed ? -90 : 0)).accessibilityHidden(true)
+                        .foregroundStyle(palette.secondary)
+                    Text(title).rnFont(13, .bold)
+                        .foregroundStyle(item.flag("muted") ? palette.secondary : palette.text)
+                    if !flowLabel.isEmpty {
+                        Text(flowLabel).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                            .accessibilityIdentifier("project-section-flow-label-" + item.text("id"))
+                    }
+                    Spacer(minLength: 0)
+                    Text(String(item.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+            .accessibilityLabel([title, flowLabel, String(item.number("count"))].filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityValue(model.label(collapsed ? "markdown.expand" : "markdown.collapse"))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("project-section-toggle-" + sectionID)
+            if !model.projectDetail.flag("readOnly") {
+                Button {
+                    onResign()
+                    Task { await model.openProjectCapture(sectionID: sectionID) }
+                } label: {
+                    AppIcon(name: "plus", size: 20).foregroundStyle(palette.tint)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded || model.projectSelectionMode })
+                .accessibilityLabel(model.label("viewSections.addTask").replacingOccurrences(of: "{section}", with: title))
+                .accessibilityIdentifier("project-section-add-task-" + sectionID)
+            }
+        }
+        .padding(.top, 4)
     }
 }
 

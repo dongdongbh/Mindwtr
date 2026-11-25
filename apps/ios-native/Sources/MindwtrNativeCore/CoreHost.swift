@@ -22100,10 +22100,11 @@ private final class Engine: @unchecked Sendable {
         guard request["source"] as? String == "project",
               ["inbox", "next", "waiting", "someday", "done", "reference"].contains(request["status"] as? String ?? ""),
               let params = request["params"] as? [String: Any],
-              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]),
+              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]),
               let projectID = params["projectId"] as? String, !projectID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               projectID.utf16.count <= 500,
               isBoolean(params["showCompleted"]), isBoolean(params["completedCollapsed"]),
+              isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
               params["filters"] is [String: Any],
               params["filterSheetOpen"] == nil || isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else { return false }
         var selection = request
@@ -26605,6 +26606,13 @@ private final class Engine: @unchecked Sendable {
         return true
     }
 
+    private static func isOptionalProjectSectionIDList(_ value: Any?) -> Bool {
+        guard let value else { return true }
+        return (value as? [String])?.allSatisfy({
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 500
+        }) == true
+    }
+
     private static func isBoolean(_ value: Any?) -> Bool {
         guard let number = value as? NSNumber else { return false }
         return CFGetTypeID(number) == CFBooleanGetTypeID()
@@ -29483,7 +29491,7 @@ private final class Engine: @unchecked Sendable {
                     if contextsSelection { try Self.validateContextsFilters(params["filters"] as Any) }
                 } else if let params = input["params"] {
                     let parameterKeys: Set<String> = projectSelection
-                        ? ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]
+                        ? ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]
                         : referenceSelection ? ["groupBy", "includeArchivedProjects", "collapsedGroupIds", "filters"]
                         : inboxSelection ? ["groupBy", "collapsedGroupIds", "filters"]
                         : waitingSelection ? ["person"]
@@ -29498,6 +29506,7 @@ private final class Engine: @unchecked Sendable {
                     guard try NativeJSON.hasUniqueObjectKeys(json), let params = input["params"] as? [String: Any],
                           let id = params["projectId"] as? String, !id.isEmpty, id.utf16.count <= 500,
                           Self.isBoolean(params["showCompleted"]), Self.isBoolean(params["completedCollapsed"]),
+                          Self.isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
                           params["filters"] is [String: Any],
                           params["filterSheetOpen"] == nil || Self.isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else {
                         throw HostFailure("INVALID_INPUT: Project selection requires the accepted project view context")
@@ -29665,7 +29674,7 @@ private final class Engine: @unchecked Sendable {
                 let picker = name == "projectDetailFilterOptions"
                 let required: Set<String> = ["projectId", "offset", "limit", "showCompleted", "completedCollapsed", "filters"]
                 let requiredFields = picker ? required.union(["picker", "query"]) : required
-                let allowed = requiredFields.union(picker ? ["revision"] : ["revision", "filterEdit", "filterSheetOpen"])
+                let allowed = requiredFields.union(picker ? ["revision", "collapsedSectionIds"] : ["revision", "filterEdit", "filterSheetOpen", "collapsedSectionIds"])
                 guard json.utf8.count <= 2_000_000,
                       requiredFields.isSubset(of: Set(input.keys)), Set(input.keys).isSubset(of: allowed),
                       let id = input["projectId"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -29677,7 +29686,8 @@ private final class Engine: @unchecked Sendable {
                       input["revision"] == nil || input["revision"] is String,
                       offset.doubleValue == 0 || input["revision"] is String,
                       input["filterEdit"] == nil || input["filterEdit"] is [String: Any],
-                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]) else {
+                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]),
+                      Self.isOptionalProjectSectionIDList(input["collapsedSectionIds"]) else {
                     throw HostFailure("Unsupported native Project task filter input")
                 }
                 if picker {
