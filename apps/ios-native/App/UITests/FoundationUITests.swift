@@ -31535,7 +31535,7 @@ extension FoundationUITests {
         return args
     }
 
-    private func task192Exact(_ app: XCUIApplication, _ id: String, buttons: Bool = false) -> XCUIElement {
+    private func task192Exact(_ app: XCUIElement, _ id: String, buttons: Bool = false) -> XCUIElement {
         let matches = buttons ? app.buttons.matching(identifier: id) : app.descendants(matching: .any).matching(identifier: id)
 
 
@@ -32115,8 +32115,13 @@ extension FoundationUITests {
 
     private func task193MovedRows(_ app: XCUIApplication, status: String, rtl: Bool = false) {
         task193Filter(app, task193Query(status), rtl: rtl)
-        for id in task193IDs(status) { XCTAssertTrue(task192Exact(app, "task-title-" + id).waitForNonExistence(timeout: 20)) }
-        XCTAssertTrue(task192Reveal(app, "task-title-task193-" + status + "-05", scans: 80).exists)
+        let list = app.descendants(matching: .any).matching(identifier: "reference-scroll").firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 20))
+        for id in task193IDs(status) { XCTAssertTrue(task192Exact(list, "task-title-" + id).waitForNonExistence(timeout: 20)) }
+        let kept = "task-title-task193-" + status + "-05"
+        XCTAssertTrue(task192Reveal(app, kept, scans: 80).exists)
+        let rows = list.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "task-title-task193-" + status + "-"))
+        XCTAssertEqual(Set(rows.allElementsBoundByIndex.map(\.identifier)), [kept], "Only the unmoved row stays in the Reference list")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         XCTAssertFalse(app.staticTexts["reference-error"].exists)
         task193NoCompletionExtras(app)
@@ -41473,6 +41478,42 @@ extension FoundationUITests {
                 XCTAssertEqual(app.keyboards.count, 0)
             }
         }
+    }
+
+    func testKeptInboxStaysOutOfVoiceOverReachUnderReference() { keptInboxUnderReference(largest: false) }
+    func testKeptInboxStaysOutOfVoiceOverReachUnderReferenceLargestDark() { keptInboxUnderReference(largest: true) }
+
+    private func keptInboxUnderReference(largest: Bool) {
+        continueAfterFailure = false
+        let inboxIDs = (1...3).map { String(format: "kept-a11y-inbox-%02d", $0) }
+        let seed = seedDocument(tasks: inboxIDs.map { seedTask($0, "Kept a11y inbox \($0.suffix(2))") }
+            + [seedTask("kept-a11y-reference", "Kept a11y reference", status: "reference")])
+        let app = uiApp()
+        app.launchArguments = task192Arguments(seedLibrary(app, seed), largest: largest) + ["--native-ui-test-kept-tab-accessibility"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40)
+        boardTap(app, "tab-inbox")
+        let probe = app.staticTexts["kept-tab-accessibility-probe"]
+        func settled(_ shown: String) -> Set<String> {
+            let ready = expectation(for: NSPredicate(format: "label BEGINSWITH %@", "shown=" + shown + " "), evaluatedWith: probe)
+            wait(for: [ready], timeout: 15)
+            sleep(4)
+            return Set(probe.label.components(separatedBy: "reachable=").last?.split(separator: ",").map(String.init) ?? [])
+        }
+        func leaked(_ reachable: Set<String>) -> [String] {
+            reachable.filter { id in id.hasPrefix("inbox-") || inboxIDs.contains { id.hasSuffix($0) } }.sorted()
+        }
+        let inbox = settled("inbox")
+        XCTAssertTrue(inbox.contains("inbox-scroll"), "The shown Inbox list is reachable: " + probe.label)
+        XCTAssertTrue(inbox.contains { $0.hasSuffix(inboxIDs[0]) }, "The probe reaches the shown Inbox rows: " + probe.label)
+        openReferenceSortTest(app)
+        let reference = settled("calendar")
+        XCTAssertTrue(reference.contains("reference-scroll"), "The Reference list is reachable: " + probe.label)
+        XCTAssertEqual(leaked(reference), [], "No kept Inbox element is reachable under Reference: " + probe.label)
+        task186Filter(app, "Kept a11y")
+        let filtered = settled("calendar")
+        XCTAssertTrue(filtered.contains("reference-scroll"), "The Reference list is reachable after filtering: " + probe.label)
+        XCTAssertEqual(leaked(filtered), [], "No kept Inbox element is reachable under filtered Reference: " + probe.label)
     }
 
     func testTaskNoteMarkdownToolbarPairingAndListContinuationMatchRN() {

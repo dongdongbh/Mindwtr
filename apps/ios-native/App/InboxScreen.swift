@@ -21,6 +21,7 @@ struct InboxScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var bottomSafeInset: CGFloat = 0
+    @State private var keptTabAccessibilityProbe = ""
     private var palette: AppPalette { AppPalette(theme: model.theme, system: systemScheme) }
     private var menuListPrefix: String {
         model.selectedSurface == .savedSearch ? "saved-search" : model.selectedSurface == .widgetList ? "widget-list" : model.selectedSurface == .contexts ? "contexts" : model.selectedSurface == .trash ? "trash" : model.selectedSurface == .history ? "history" : model.selectedSurface == .reference ? "reference" : model.selectedSurface == .someday ? "someday" : "waiting"
@@ -95,12 +96,13 @@ struct InboxScreen: View {
 
     private var primarySurfaceContent: AnyView {
         let fullScreen = fullScreenSurfaceShown
+        let keptTabSelected: CoreModel.Surface = fullScreen ? .calendar : model.selectedSurface
         return AnyView(ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 if !fullScreen { InboxHeader(model: model, palette: palette) }
                 if model.ready {
                     ZStack(alignment: .top) {
-                        KeptTabSurfaces(model: model, palette: palette, selected: fullScreen ? .calendar : model.selectedSurface)
+                        KeptTabSurfaces(model: model, palette: palette, selected: keptTabSelected)
                             .id(model.hostIdentity)
                         if !fullScreen {
                             if model.selectedSurface == .calendar { CalendarScreen(model: model, palette: palette) }
@@ -120,6 +122,17 @@ struct InboxScreen: View {
                 VStack(spacing: 0) { fullScreenSurfaceContent }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(palette.bg)
+            }
+            if KeptTabAccessibilityProbe.enabled {
+                Text(keptTabAccessibilityProbe).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
+                    .accessibilityIdentifier("kept-tab-accessibility-probe")
+                    .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+                    .task(id: "\(keptTabSelected) \(model.menuPanelPresented)") {
+                        for delay: UInt64 in [1_000_000_000, 2_000_000_000] {
+                            do { try await Task.sleep(nanoseconds: delay) } catch { return }
+                            keptTabAccessibilityProbe = "shown=\(keptTabSelected) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
+                        }
+                    }
             }
         })
     }
@@ -630,7 +643,6 @@ private struct KeptTabSurfaces: View {
     let palette: AppPalette
     let selected: CoreModel.Surface
     @State private var visited: Set<CoreModel.Surface> = []
-    @State private var accessibilityProbe = ""
     private static let kept: [CoreModel.Surface] = [.inbox, .review, .focus]
 
     var body: some View {
@@ -638,12 +650,6 @@ private struct KeptTabSurfaces: View {
             tab(.inbox) { InboxSurface(model: model, palette: palette) }
             tab(.review) { ReviewScreen(model: model, palette: palette) }
             tab(.focus) { FocusSurface(model: model, palette: palette) }
-        }
-        .overlay(alignment: .topLeading) {
-            if KeptTabAccessibilityProbe.enabled {
-                Text(accessibilityProbe).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
-                    .accessibilityIdentifier("kept-tab-accessibility-probe")
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             visited = [selected]
@@ -654,15 +660,6 @@ private struct KeptTabSurfaces: View {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
             if surface == .inbox { Task { await model.recordInboxViewBoundaryRendered() } }
-            if KeptTabAccessibilityProbe.enabled {
-                Task {
-                    for delay: UInt64 in [1_000_000_000, 2_000_000_000] {
-                        try? await Task.sleep(nanoseconds: delay)
-                        guard surface == selected else { return }
-                        accessibilityProbe = "shown=\(surface) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
-                    }
-                }
-            }
         }
     }
 
