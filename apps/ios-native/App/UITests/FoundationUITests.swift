@@ -11,10 +11,11 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en-US)"]
-        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]; XCUIDevice.shared.appearance = .dark }
         print("Preview completion isolated library: " + library)
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 40)
+        assertScreenScheme(app, dark: largest)
         boardTap(app, "capture-open")
         app.textViews["capture-input"].typeText("Preview completion original")
         boardTap(app, "capture-save")
@@ -1133,7 +1134,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(),
             "--native-apple-reminders-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
-        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]; XCUIDevice.shared.appearance = .dark }
         app.launch(); task578Open(app); return app
     }
     private func task578Open(_ app: XCUIApplication) {
@@ -4506,6 +4507,28 @@ final class FoundationUITests: XCTestCase {
         try super.setUpWithError()
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
+        restoreLightAppearance()
+    }
+
+    private func restoreLightAppearance() {
+        if XCUIDevice.shared.appearance != .light { XCUIDevice.shared.appearance = .light }
+    }
+
+    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        guard let image = app.screenshot().image.cgImage,
+              let context = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixels = context.data else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        let bytes = pixels.bindMemory(to: UInt8.self, capacity: 1024)
+        var total = 0.0
+        for index in stride(from: 0, to: 1024, by: 4) {
+            total += 0.2126 * Double(bytes[index]) + 0.7152 * Double(bytes[index + 1]) + 0.0722 * Double(bytes[index + 2])
+        }
+        let luminance = total / 256 / 255
+        XCTAssertEqual(luminance < 0.5, dark, "screen luminance \(luminance)", file: file, line: line)
     }
 
     override func tearDownWithError() throws {
@@ -4524,6 +4547,7 @@ final class FoundationUITests: XCTestCase {
         task701Application?.terminate(); task701Application = nil
         task586Application?.terminate()
         task586Application = nil
+        restoreLightAppearance()
         try super.tearDownWithError()
     }
 
@@ -8796,7 +8820,8 @@ final class FoundationUITests: XCTestCase {
         let library = boardSeedLibrary(app, [boardDraftTask()])
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"] + flags
         if largest {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            XCUIDevice.shared.appearance = .dark
         }
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardSelectAllAreas(app); boardOpen(app); if !largest { task730Search(app) }
@@ -8808,7 +8833,8 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp()
         let library = boardSeedLibrary(app, boardOrderTasks())
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"]
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        XCUIDevice.shared.appearance = .dark
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardSelectAllAreas(app); boardOpen(app)
@@ -13533,7 +13559,7 @@ final class FoundationUITests: XCTestCase {
         let library = seedLibrary(app, seedDocument(settings: ["language": "en", "notificationsEnabled": false,
             "weeklyReviewEnabled": true, "weeklyReviewDay": 0, "dailyDigestMorningEnabled": true, "dailyDigestEveningEnabled": true]))
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]; XCUIDevice.shared.appearance = .dark }
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
         let settings = app.buttons["menu-settings"]
@@ -31474,7 +31500,7 @@ extension FoundationUITests {
 
     private func task192Arguments(_ library: String, rtl: Bool = false, largest: Bool = false) -> [String] {
         var args = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en-US)", "-AppleLocale", rtl ? "ar_SA" : "en_US"]
-        if largest { args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-AppleInterfaceStyle", "Dark"] }
+        if largest { args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]; XCUIDevice.shared.appearance = .dark }
         return args
     }
 
