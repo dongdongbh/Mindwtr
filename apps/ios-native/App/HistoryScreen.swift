@@ -300,9 +300,6 @@ struct HistoryScreen: View {
                         }
                         if !model.history.object("empty").isEmpty { archiveEmpty }
                     }
-                    if model.busy || (!model.historyCurrent && model.historyError == nil) {
-                        ProgressView().frame(maxWidth: .infinity).padding(12)
-                    }
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 .listRowSeparator(.hidden)
@@ -313,6 +310,11 @@ struct HistoryScreen: View {
             .accessibilityIdentifier("archive-scroll")
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.pullToRefresh() }
+            .overlay(alignment: .bottom) {
+                if model.busy || (!model.historyCurrent && model.historyError == nil) {
+                    ProgressView().frame(maxWidth: .infinity).padding(12).allowsHitTesting(false)
+                }
+            }
         }
     }
 

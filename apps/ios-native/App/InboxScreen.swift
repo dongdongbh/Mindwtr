@@ -830,7 +830,6 @@ private struct InboxSurface: View {
                         .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded || model.menuPanelPresented })
                         .accessibilityIdentifier("inbox-more")
                     }
-                    ModelShown { model.busyShown && !model.capturePresented } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
                 .listRowSeparator(.hidden)
@@ -840,6 +839,11 @@ private struct InboxSurface: View {
             .scrollContentBackground(.hidden)
             .accessibilityIdentifier("inbox-scroll")
             .refreshable { await model.pullToRefresh() }
+            .overlay(alignment: .bottom) {
+                ModelShown { model.busyShown && !model.capturePresented } content: {
+                    ProgressView().frame(maxWidth: .infinity).padding(12).allowsHitTesting(false)
+                }
+            }
             .background { InboxAutomaticPageReplay(model: model) }
         }
         .background {

@@ -413,9 +413,10 @@ struct StatusListContent: View {
                 .scrollContentBackground(.hidden)
                 .accessibilityIdentifier(prefix + "-scroll")
                 .refreshable { await model.pullToRefresh() }
+                .overlay(alignment: .bottom) { loadingIndicator.allowsHitTesting(false) }
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) { contentRows }
+                    LazyVStack(alignment: .leading, spacing: 8) { contentRows; loadingIndicator }
                         .padding(16)
                 }
                 .accessibilityIdentifier(prefix + "-scroll")
@@ -667,6 +668,9 @@ struct StatusListContent: View {
             }
             if items.isEmpty { emptyState }
         }
+    }
+
+    @ViewBuilder private var loadingIndicator: some View {
         if model.busy || (!current && error == nil) {
             ProgressView().frame(maxWidth: .infinity).padding(12)
         }
