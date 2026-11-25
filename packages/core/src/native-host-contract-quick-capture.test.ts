@@ -120,6 +120,10 @@ describe('native host contract: the capture popup', () => {
         const prepared = value(host.prepareQuickCapture({ text: url, options, captureId: preparedId }));
         if (prepared.kind !== 'prepared') throw new Error(prepared.kind);
         expect(prepared.prepared.task).toMatchObject({ title: url, attachments: [expect.objectContaining({ kind: 'link', uri: url, title: 'news.mindwtr.app/story' })] });
+        const committed = value(await host.commitPreparedQuickCapture(JSON.parse(JSON.stringify({ request: prepared.prepared.request, prepared: prepared.prepared }))));
+        expect(committed).toMatchObject({ kind: 'saved', taskId: preparedId });
+        await flushPendingSave();
+        expect(value(host.getLinkTitleTarget({ kind: 'capture', taskId: preparedId, text: url })).target?.url).toBe(url);
         const captureId = generateUUID();
         expect(value(await host.submitQuickCapture({ text: url, options, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
         await flushPendingSave();
