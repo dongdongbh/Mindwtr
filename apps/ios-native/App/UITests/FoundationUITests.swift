@@ -9376,7 +9376,7 @@ final class FoundationUITests: XCTestCase {
             let edgeDrag = outerEdge || app.keyboards.firstMatch.exists
             if edgeDrag && indicatorOnLeft == nil {
                 indicatorOnLeft = scroll.children(matching: .other).allElementsBoundByIndex.contains {
-                    $0.exists && $0.frame.width <= 30 && $0.frame.height >= scroll.frame.height - 1 && $0.frame.midX < scroll.frame.midX
+                    $0.exists && $0.frame.width <= 30 && $0.frame.height >= scroll.frame.height / 2 && $0.frame.midX < scroll.frame.midX
                 }
             }
             let x = edgeDrag ? (indicatorOnLeft == true ? frame.maxX - 4 : frame.minX + 4) : frame.midX
@@ -15489,6 +15489,34 @@ final class FoundationUITests: XCTestCase {
         task101Normal(app, seedLibrary(app, seedDocument(settings: ["language": "legacy-language"])), initial: "es", values: ["es", "en"])
     }
     func testGeneralLanguageRTLDevice() { let app = uiApp(); task101Normal(app, seedLibrary(app, task101Seed()), rtl: true, values: ["fa", "ar", "en"]) }
+
+    func testGeneralLanguagePickerDragNeverChooses() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed()), "-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]
+        app.launch(); defer { app.terminate() }
+        task97Open(app); task97Picker(app, "language")
+        let scroll = app.scrollViews.containing(.button, identifier: "general-option-en").firstMatch
+        let options = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "general-option-"))
+        let selected = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "general-option-"))
+        let cancel = app.buttons["general-picker-cancel"]
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for drag in 1...6 {
+            let view = scroll.frame.intersection(app.frame)
+            XCTAssertGreaterThan(view.height, 290, "The picker must leave room for a 200 pt drag")
+            let onRow = drag % 2 == 1
+            let x = onRow ? view.midX : view.minX + 4
+            let lowest = view.minY + view.height * 0.7
+            let rowY = options.allElementsBoundByIndex.map { $0.frame.midY }.filter { $0 >= lowest && $0 <= view.maxY - 20 }.min()
+            let startY = try onRow ? XCTUnwrap(rowY, "Drag \(drag) must start on a language row") : lowest
+            origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: onRow ? 0.3 : 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - 200)), withVelocity: .slow, thenHoldForDuration: 0)
+            XCTAssertFalse(cancel.waitForNonExistence(timeout: 1.5), "Drag \(drag) at x \(x) must keep the language picker open")
+            XCTAssertEqual(selected.count, 1, "Drag \(drag) at x \(x) must not choose a language")
+            XCTAssertEqual(selected.firstMatch.identifier, "general-option-en", "Drag \(drag) at x \(x) must keep English selected")
+        }
+        task97Choose(app, "en")
+    }
 
     func testGeneralLanguageReadFailure() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed())] + ["--native-general-preference-language-read-failure"]

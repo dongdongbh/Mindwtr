@@ -2329,7 +2329,7 @@ struct SettingsScreen: View {
     }
 
     private func generalPreferenceOption(_ option: CoreObject) -> some View {
-        Button { Task { await model.saveGeneralPreference(option.object("edit")) } } label: {
+        PickerRowButton { Task { await model.saveGeneralPreference(option.object("edit")) } } label: {
             HStack {
                 if !option.text("icon").isEmpty {
                     Image(systemName: settingsSymbol(option.text("icon")))
@@ -2342,7 +2342,7 @@ struct SettingsScreen: View {
                 }
             }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
         .disabled(!model.generalPreferenceEnabled)
         .accessibilityAddTraits(option["selected"] as? Bool == true ? .isSelected : [])
         .accessibilityIdentifier("general-option-" + (option.object("edit").text("type") == "appLockRelockDelay"
