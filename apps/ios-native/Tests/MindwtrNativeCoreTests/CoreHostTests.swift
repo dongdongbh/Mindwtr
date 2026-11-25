@@ -331,6 +331,32 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(saved["status"] as? String, "next")
     }
 
+    func testCapturedBareLinkOffersItsPageTitleLookupThroughTheRealBundle() async throws {
+        let core = host()
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpen"))
+        let options = try XCTUnwrap(opened["options"] as? [String: Any])
+        let id = UUID().uuidString.lowercased(), url = "https://news.mindwtr.app/story"
+        let saved = try object(await core.call("captureSubmit", argumentsJSON: json([json([
+            "text": url, "options": options, "captureId": id, "openAfterSave": false])])))
+        XCTAssertEqual(saved["kind"] as? String, "saved")
+        XCTAssertEqual(saved["taskId"] as? String, id)
+        let reply = try object(await core.call("menuRead", argumentsJSON: json(["linkTitleTarget",
+            json(["kind": "capture", "taskId": id, "text": url])])))
+        let target = try XCTUnwrap(reply["target"] as? [String: Any])
+        XCTAssertEqual(target["url"] as? String, url)
+        let change = try XCTUnwrap(target["change"] as? [String: Any])
+        XCTAssertEqual(change["uri"] as? String, url)
+        let written = try object(await core.call("iosLinkTitleWrite", argumentsJSON: json([json([
+            "requestId": UUID().uuidString.lowercased(), "change": change,
+            "html": "<html><head><title>Morning &amp; News</title></head></html>"])])))
+        XCTAssertEqual(written["applied"] as? Bool, true)
+        await core.close()
+        let stored = try storedTask(id)
+        XCTAssertEqual(stored["title"] as? String, "Morning & News")
+        XCTAssertTrue((stored["attachments"] as? String ?? "").contains(url))
+    }
+
     func testDurableEditorSavesReminderPolicyAndAdvanceLeadsOnOneTask() async throws {
         let id = try await seedDestinationTask()
         let otherWriter = host()
