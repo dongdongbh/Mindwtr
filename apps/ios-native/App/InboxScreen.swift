@@ -1403,7 +1403,7 @@ private struct AreaOptionRow: View {
         let included = option.text("state") == "included"
         let excluded = option.text("state") == "excluded"
         let tone = excluded ? palette.danger : included ? palette.tint : palette.text
-        Button { Task { await model.selectArea(option.object("next")) } } label: {
+        PickerRowButton { Task { await model.selectArea(option.object("next")) } } label: {
             HStack(spacing: 12) {
                 if !option.text("color").isEmpty {
                     Circle().fill(palette.einkSafe(Color(hex: option.text("color")))).frame(width: 8, height: 8)
@@ -1428,7 +1428,7 @@ private struct AreaOptionRow: View {
             .background(included || excluded ? tone.opacity(0.094) : palette.card, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(included || excluded ? tone : palette.border, lineWidth: 1))
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+        .modifier(ModelDisabled { model.busy || model.retryNeeded })
         .accessibilityLabel(excluded ? option.text("label") + " (" + model.label("filters.excluded") + ")" : option.text("label"))
         .accessibilityAddTraits(included ? .isSelected : [])
         .accessibilityValue(excluded ? model.label("filters.excluded") : "")
@@ -3888,7 +3888,7 @@ private struct InboxBulkOrganizeDialog: View {
             LazyVStack(alignment: .leading, spacing: 4) {
                 ForEach(items.indices, id: \.self) { index in
                     let item = items[index]
-                    Button { model.chooseInboxOrganizePicker(item) } label: {
+                    PickerRowButton { model.chooseInboxOrganizePicker(item) } label: {
                         HStack {
                             Text(item.text("label")).rnFont(16).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -3896,7 +3896,7 @@ private struct InboxBulkOrganizeDialog: View {
                         }
                         .padding(10).frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(locked || !model.inboxBulkOrganizePickerCurrent || model.inboxBulkOrganizePickerReading)
+                    .disabled(locked || !model.inboxBulkOrganizePickerCurrent || model.inboxBulkOrganizePickerReading)
                     .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-picker-choice-" + String(index))
                 }

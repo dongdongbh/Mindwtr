@@ -971,7 +971,7 @@ struct TaskRowDestinationDialog: View {
                                     Text(labels.text(kind == "project" ? "projects" : "areas")).rnFont(13, .semibold)
                                         .foregroundStyle(palette.secondary).padding(.top, 8).accessibilityAddTraits(.isHeader)
                                 }
-                                Button {
+                                PickerRowButton {
                                     guard !frozen, !loading, readError == nil else { return }
                                     confirming = true
                                     searchFocused = false
@@ -985,7 +985,7 @@ struct TaskRowDestinationDialog: View {
                                     }
                                     .padding(10).frame(minHeight: 44).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain).disabled(frozen || loading || readError != nil)
+                                .disabled(frozen || loading || readError != nil)
                                 .accessibilityLabel(choice.text("label"))
                                 .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                                 .accessibilityIdentifier(identifierPrefix + "-choice-" + String(index))
@@ -1219,7 +1219,7 @@ struct TaskListSortChoices: View {
             let choices = model.referenceSortOptions.objects("choices")
             ForEach(choices.indices, id: \.self) { index in
                 let option = choices[index]
-                Button {
+                PickerRowButton {
                     Task {
                         switch caller {
                         case .inbox: await model.setInboxSort(option.text("value"))
@@ -1234,7 +1234,7 @@ struct TaskListSortChoices: View {
                     }
                     .padding(10).frame(minHeight: 52).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.taskListSortActionsEnabled)
+                .disabled(!model.taskListSortActionsEnabled)
                 .accessibilityLabel(option.text("label"))
                 .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                 .accessibilityIdentifier(prefix + "-sort-" + option.text("value"))

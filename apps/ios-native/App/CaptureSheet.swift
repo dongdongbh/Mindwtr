@@ -539,7 +539,7 @@ private struct CaptureDestinationPicker: View {
     }
 
     private func destination(_ item: CoreObject, identifier: String) -> some View {
-        Button {
+        PickerRowButton {
             Task { await model.editCapture(item.object("edit"), clearContextQuery: true, closeContextPicker: true) }
         } label: {
             HStack {
@@ -549,7 +549,7 @@ private struct CaptureDestinationPicker: View {
             }
             .frame(minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { !model.contextPickerReady })
+        .modifier(ModelDisabled { !model.contextPickerReady })
         .accessibilityLabel(item.text("label")).accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
         .accessibilityIdentifier("capture-destination-option-" + identifier)
     }
@@ -632,7 +632,7 @@ private struct ContextPicker: View {
                     let items = picker.objects("items")
                     ForEach(items.indices, id: \.self) { index in
                         let item = items[index]
-                        Button {
+                        PickerRowButton {
                             Task { await model.editCapture(item.object("edit"), clearContextQuery: true) }
                         } label: {
                             HStack {
@@ -645,7 +645,7 @@ private struct ContextPicker: View {
                             .frame(minHeight: 44).padding(.horizontal, 12)
                             .background(item.flag("selected") ? palette.filter : .clear, in: RoundedRectangle(cornerRadius: 8))
                         }
-                        .buttonStyle(.plain).modifier(ModelDisabled { !model.contextPickerReady })
+                        .modifier(ModelDisabled { !model.contextPickerReady })
                         .accessibilityLabel(item.text("accessibilityLabel"))
                         .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                         .accessibilityIdentifier("capture-context-option-" + item.text("label"))

@@ -1322,7 +1322,7 @@ struct ProjectDetailScreen: View {
                     if model.projectTaskSortPresented {
                         projectTaskSortErrors
                         ForEach(Array(model.projectTaskSortOptions.objects("choices").enumerated()), id: \.offset) { _, choice in
-                            Button { Task { await model.setProjectTaskSort(choice.text("id")) } } label: {
+                            PickerRowButton { Task { await model.setProjectTaskSort(choice.text("id")) } } label: {
                                 HStack(spacing: 12) {
                                     Text(choice.text("label")).rnFont(16).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
@@ -1333,7 +1333,7 @@ struct ProjectDetailScreen: View {
                                 .background(choice.flag("selected") ? palette.filter : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 8))
                             }
-                            .buttonStyle(.plain).disabled(!model.projectTaskSortInputEnabled)
+                            .disabled(!model.projectTaskSortInputEnabled)
                             .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                             .accessibilityIdentifier("project-sort-option-" + choice.text("id"))
                         }
@@ -1392,7 +1392,7 @@ struct ProjectDetailScreen: View {
                             .accessibilityIdentifier("project-view-order-option")
                         }
                         if model.projectDetail.object("controls").flag("canToggleCompleted") {
-                            Button { Task { await model.toggleProjectShowCompleted() } } label: {
+                            PickerRowButton { Task { await model.toggleProjectShowCompleted() } } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: model.projectDetail.object("controls").flag("showCompleted") ? "eye" : "eye.slash")
                                         .accessibilityHidden(true)
@@ -1406,7 +1406,7 @@ struct ProjectDetailScreen: View {
                                 .foregroundStyle(palette.text)
                                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).disabled(!model.projectViewOpenEnabled)
+                            .disabled(!model.projectViewOpenEnabled)
                             .accessibilityAddTraits(model.projectDetail.object("controls").flag("showCompleted") ? .isSelected : [])
                             .accessibilityIdentifier("project-view-completed-option")
                         }
@@ -1598,7 +1598,7 @@ struct ProjectDetailScreen: View {
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(["parallel", "sequential", "perSection"], id: \.self) { mode in
-                        Button { Task { await model.chooseProjectFlowMode(mode) } } label: {
+                        PickerRowButton { Task { await model.chooseProjectFlowMode(mode) } } label: {
                             HStack(spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(model.label("projects." + mode)).rnFont(16, .semibold).foregroundStyle(palette.text)
@@ -1613,7 +1613,7 @@ struct ProjectDetailScreen: View {
                             .padding(12).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                             .background(palette.card, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(model.busy || model.retryNeeded)
+                        .disabled(model.busy || model.retryNeeded)
                         .accessibilityAddTraits(model.projectFlowMode == mode ? .isSelected : [])
                         .accessibilityIdentifier("project-flow-mode-" + mode)
                     }
@@ -2624,7 +2624,7 @@ private struct ProjectToSectionDialog: View {
         ForEach(options.objects("destinations").map { $0.text("id") }, id: \.self) { id in
             let row = options.objects("destinations").first { $0.text("id") == id } ?? [:]
             let selected = model.projectConvertDestinationID == id
-            Button { model.selectProjectConvertDestination(id) } label: {
+            PickerRowButton { model.selectProjectConvertDestination(id) } label: {
                 HStack(spacing: 10) {
                     Circle().fill(row.text("color").isEmpty ? palette.secondary : palette.einkSafe(Color(hex: row.text("color"))))
                         .frame(width: 12, height: 12).accessibilityHidden(true)
@@ -2635,7 +2635,7 @@ private struct ProjectToSectionDialog: View {
                 }
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(frozen)
+            .disabled(frozen)
             .accessibilityAddTraits(selected ? [.isSelected] : [])
             .accessibilityIdentifier("project-convert-destination-" + id)
         }
@@ -3060,7 +3060,7 @@ private struct ProjectStatusMetadata: View {
                 if model.projectStatusOpen {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(["active", "waiting", "someday"], id: \.self) { status in
-                            Button {
+                            PickerRowButton {
                                 onInteraction()
                                 Task { await model.changeProjectStatus(status) }
                             } label: {
@@ -3076,7 +3076,7 @@ private struct ProjectStatusMetadata: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).disabled(!model.projectStatusPickTapEnabled)
+                            .disabled(!model.projectStatusPickTapEnabled)
                             .accessibilityAddTraits(model.projectStatusSelectedStatus == status ? .isSelected : [])
                             .accessibilityIdentifier("project-status-" + status)
                         }
@@ -3673,7 +3673,7 @@ private struct ProjectTagsSelectionSheet: View {
                     .accessibilityIdentifier("project-tags-add")
                     let suggestions = model.projectTagsOptions["suggestions"] as? [String] ?? []
                     ForEach(suggestions.indices, id: \.self) { index in
-                        Button { Task { await model.toggleProjectTag(index) } } label: {
+                        PickerRowButton { Task { await model.toggleProjectTag(index) } } label: {
                             HStack(spacing: 10) {
                                 Text(suggestions[index]).rnFont(16).foregroundStyle(palette.text)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -3688,7 +3688,7 @@ private struct ProjectTagsSelectionSheet: View {
                             .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(!model.projectTagsChoiceEnabled)
+                        .disabled(!model.projectTagsChoiceEnabled)
                         .accessibilityLabel(suggestions[index])
                         .accessibilityAddTraits(model.projectTagsChoiceSelected(index) ? .isSelected : [])
                         .accessibilityIdentifier("project-tags-choice-" + String(index))
@@ -3942,7 +3942,7 @@ private struct ProjectAreaSelectionSheet: View {
 
     private func areaChoice(_ label: String, color: String?, selected: Bool,
                             identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        PickerRowButton(action: action) {
             HStack(spacing: 10) {
                 if let color, !color.isEmpty {
                     Circle().fill(palette.einkSafe(Color(hex: color))).frame(width: 12, height: 12)
@@ -3962,7 +3962,7 @@ private struct ProjectAreaSelectionSheet: View {
             .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!model.projectAreaChoiceEnabled)
+        .disabled(!model.projectAreaChoiceEnabled)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }

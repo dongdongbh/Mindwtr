@@ -241,7 +241,7 @@ struct SavedSearchWriteDialog: View {
             let choices = model.savedSearchWriteOptions.objects("choices")
             ForEach(choices.indices, id: \.self) { index in
                 let choice = choices[index]
-                Button { Task { await model.chooseSavedSearchSort(choice) } } label: {
+                PickerRowButton { Task { await model.chooseSavedSearchSort(choice) } } label: {
                     HStack {
                         Text(choice.text("label")).rnFont(15, .semibold)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,7 +249,7 @@ struct SavedSearchWriteDialog: View {
                     }
                     .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.savedSearchWriteCanConfirm)
+                .disabled(!model.savedSearchWriteCanConfirm)
                 .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                 .accessibilityIdentifier("saved-search-sort-" + (choice["value"] is NSNull ? "global" : choice.text("value")))
             }

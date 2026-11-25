@@ -296,7 +296,7 @@ private struct AITextConfigurationCard: View {
                         .accessibilityIdentifier("ai-text-anthropic-thinking-budget-value")
                     ForEach(thinking.options.indices, id: \.self) { index in
                         let option = thinking.options[index]
-                        Button {
+                        PickerRowButton {
                             dismissKeyboard(); model.saveAITextConfiguration(.thinkingBudget(option.value))
                         } label: {
                             HStack {
@@ -304,7 +304,7 @@ private struct AITextConfigurationCard: View {
                                 Spacer(minLength: 8)
                                 if option.value == thinking.value { Image(systemName: "checkmark").accessibilityHidden(true) }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(palette.text).disabled(!model.settingsAITextCanEdit)
+                        }.foregroundStyle(palette.text).disabled(!model.settingsAITextCanEdit)
                             .accessibilityAddTraits(option.value == thinking.value ? .isSelected : [])
                             .accessibilityIdentifier("ai-text-anthropic-thinking-budget-choice-" + String(option.value))
                     }
@@ -662,13 +662,13 @@ private struct SpeechSettingsCard: View {
             .accessibilityIdentifier("voice-settings-" + id)
     }
     private func choice(_ key: String, selected: Bool, id: String, perform: @escaping () -> Void) -> some View {
-        Button { dismissKeyboard(); perform() } label: {
+        PickerRowButton { dismissKeyboard(); perform() } label: {
             HStack {
                 Text(model.label(key)).rnFont(15).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
             }.frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(palette.text).disabled(!model.settingsVoiceCanEdit)
+        }.foregroundStyle(palette.text).disabled(!model.settingsVoiceCanEdit)
             .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier("voice-settings-" + id)
     }
     private func heading(_ key: String) -> some View {
@@ -1081,7 +1081,7 @@ struct SettingsScreen: View {
                     Text(backend.text("title")).rnFont(16, .semibold).foregroundStyle(palette.text)
                     ForEach(backend.objects("options").indices, id: \.self) { index in
                         let option = backend.objects("options")[index]
-                        Button {
+                        PickerRowButton {
                             guard !option.flag("selected") else { return }
                             syncField = nil
                             if model.settingsSyncDraftDirty {
@@ -1094,7 +1094,7 @@ struct SettingsScreen: View {
                                 Spacer()
                                 if option.flag("selected") { Image(systemName: "checkmark").accessibilityHidden(true) }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(palette.text)
+                        }.foregroundStyle(palette.text)
                             .disabled(!model.settingsSyncCanEdit || model.settingsSyncChecking)
                             .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                             .accessibilityIdentifier("sync-option-" + option.text("option"))
@@ -1239,7 +1239,7 @@ struct SettingsScreen: View {
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(Array(model.appleRemindersLists.enumerated()), id: \.offset) { index, list in
-                        Button {
+                        PickerRowButton {
                             model.saveAppleRemindersPreference(["type": "selectedList", "id": list.text("id"),
                                 "sourceId": list.text("sourceId"), "title": list.text("title")])
                         } label: {
@@ -1250,7 +1250,7 @@ struct SettingsScreen: View {
                                     Image(systemName: "checkmark").accessibilityHidden(true)
                                 }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).disabled(!model.appleRemindersCanEdit)
+                        }.disabled(!model.appleRemindersCanEdit)
                             .accessibilityIdentifier("apple-reminders-list-" + String(index))
                     }
                     if model.appleRemindersNeedsRetry {
@@ -1647,7 +1647,7 @@ struct SettingsScreen: View {
                     let options = model.gtdArchive.objects("options")
                     ForEach(options.indices, id: \.self) { index in
                         let option = options[index]
-                        Button { Task { await model.chooseGtdWorkflow(option.object("edit")) } } label: {
+                        PickerRowButton { Task { await model.chooseGtdWorkflow(option.object("edit")) } } label: {
                             HStack {
                                 Text(option.text("label")).rnFont(16).fixedSize(horizontal: false, vertical: true)
                                 Spacer()
@@ -1655,7 +1655,7 @@ struct SettingsScreen: View {
                             }.foregroundStyle(option.flag("selected") ? palette.tint : palette.text)
                                 .padding(14).frame(maxWidth: .infinity, minHeight: 48)
                                 .contentShape(Rectangle())
-                        }.buttonStyle(.plain).disabled(!model.gtdWorkflowEnabled)
+                        }.disabled(!model.gtdWorkflowEnabled)
                             .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                             .accessibilityIdentifier("gtd-autoArchiveDays-" + String(option.number("value")))
                     }
@@ -1936,13 +1936,13 @@ struct SettingsScreen: View {
                             .accessibilityAddTraits(.isHeader)
                         ForEach(sections.objects("options").indices, id: \.self) { index in
                             let option = sections.objects("options")[index]
-                            Button { Task { await model.chooseGtdWorkflow(option.object("edit")) } } label: {
+                            PickerRowButton { Task { await model.chooseGtdWorkflow(option.object("edit")) } } label: {
                                 HStack {
                                     Text(option.text("label")).rnFont(16).foregroundStyle(palette.text)
                                         .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                                     if option.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint) }
                                 }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
-                            }.buttonStyle(.plain).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                            }.background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                                 .disabled(!model.gtdWorkflowEnabled)
                                 .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                                 .accessibilityIdentifier("gtd-field-section-" + option.text("value"))
@@ -2023,13 +2023,13 @@ struct SettingsScreen: View {
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach(Array(model.gtdCaptureAreaOptions.enumerated()), id: \.offset) { _, option in
-                        Button { Task { await model.chooseGtdCaptureArea(option.object("edit")) } } label: {
+                        PickerRowButton { Task { await model.chooseGtdCaptureArea(option.object("edit")) } } label: {
                             HStack {
                                 Text(option.text("label")).rnFont(16).foregroundStyle(palette.text)
                                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                                 if option.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
                             }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
-                        }.buttonStyle(.plain).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                        }.background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                             .disabled(!model.gtdWorkflowEnabled)
                             .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                             .accessibilityIdentifier("gtd-area-option-" + option.text("value"))
@@ -2484,7 +2484,7 @@ struct SettingsScreen: View {
                     let options = target.objects("options")
                     ForEach(options.indices, id: \.self) { index in
                         let option = options[index]
-                        Button { model.saveCalendarPushSetting(option.object("edit")) } label: {
+                        PickerRowButton { model.saveCalendarPushSetting(option.object("edit")) } label: {
                             HStack(spacing: 10) {
                                 if !option.text("color").isEmpty {
                                     Circle().fill(Color(hex: option.text("color"))).frame(width: 16, height: 16).accessibilityHidden(true)
@@ -2496,7 +2496,7 @@ struct SettingsScreen: View {
                                 if option.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
                             }.frame(minHeight: 48).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(!model.calendarPushSettingEnabled || option.object("edit").isEmpty)
+                        .disabled(!model.calendarPushSettingEnabled || option.object("edit").isEmpty)
                         .accessibilityLabel(option.text("accessibilityLabel"))
                         .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                         .accessibilityIdentifier("calendar-push-target-" + String(index))
@@ -2892,7 +2892,7 @@ struct SettingsScreen: View {
                     VStack(spacing: 8) {
                         ForEach(Array((row["options"] as? [CoreObject] ?? []).enumerated()), id: \.offset) { _, option in
                             let selected = type == "taskReminderDefault" ? notificationDefaultDraft == option.text("value") : notificationDayDraft == option.number("value")
-                            Button {
+                            PickerRowButton {
                                 if type == "taskReminderDefault" { notificationDefaultDraft = option.text("value") }
                                 else { notificationDayDraft = option.number("value") }
                             } label: {
@@ -2904,7 +2904,7 @@ struct SettingsScreen: View {
                                     }
                                 }.padding(14).frame(minHeight: 48).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                            .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                             .accessibilityAddTraits(selected ? .isSelected : [])
                             .accessibilityIdentifier(type == "taskReminderDefault" ? "notifications-default-" + option.text("value") : "notifications-day-" + String(option.number("value")))
                         }
@@ -3075,14 +3075,14 @@ struct SettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let options = model.settingsAIEffortOptions {
                     ForEach([NativeAIReasoningEffortValue.low, .medium, .high], id: \.rawValue) { value in
-                        Button { model.saveAIReasoningEffort(value) } label: {
+                        PickerRowButton { model.saveAIReasoningEffort(value) } label: {
                             HStack {
                                 Text(model.label(value == .low ? "settings.aiEffortLow"
                                     : value == .medium ? "settings.aiEffortMedium" : "settings.aiEffortHigh")).rnFont(15)
                                 Spacer()
                                 if options.value.rawValue == value.rawValue { Image(systemName: "checkmark") }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(palette.text)
+                        }.foregroundStyle(palette.text)
                             .disabled(!model.settingsAIReasoningCanChoose)
                             .accessibilityAddTraits(options.value.rawValue == value.rawValue ? .isSelected : [])
                             .accessibilityIdentifier("ai-effort-choice-" + value.rawValue)
@@ -3102,13 +3102,13 @@ struct SettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let options = model.settingsAIGeminiOptions {
                     ForEach([NativeAIGeminiThinkingBudgetValue.off, .low, .medium, .high], id: \.rawValue) { value in
-                        Button { model.saveAIGeminiThinkingBudget(value) } label: {
+                        PickerRowButton { model.saveAIGeminiThinkingBudget(value) } label: {
                             HStack {
                                 Text(model.aiGeminiThinkingBudgetLabel(value.rawValue)).rnFont(15)
                                 Spacer()
                                 if options.value == value.rawValue { Image(systemName: "checkmark") }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(palette.text)
+                        }.foregroundStyle(palette.text)
                             .disabled(!model.settingsAIGeminiCanChoose)
                             .accessibilityAddTraits(options.value == value.rawValue ? .isSelected : [])
                             .accessibilityIdentifier("ai-gemini-choice-" + String(value.rawValue))
@@ -3143,14 +3143,14 @@ struct SettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let options = model.settingsAIOptions {
                     ForEach([30, 60, 120, 300], id: \.self) { seconds in
-                        Button { model.saveAIRequestTimeout(seconds) } label: {
+                        PickerRowButton { model.saveAIRequestTimeout(seconds) } label: {
                             HStack {
                                 Text(model.label("settings.aiRequestTimeoutSeconds")
                                     .replacingOccurrences(of: "{{seconds}}", with: String(seconds))).rnFont(15)
                                 Spacer()
                                 if options.value == seconds { Image(systemName: "checkmark") }
                             }.frame(minHeight: 44).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(palette.text)
+                        }.foregroundStyle(palette.text)
                             .disabled(!model.settingsAITimeoutCanChoose)
                             .accessibilityAddTraits(options.value == seconds ? .isSelected : [])
                             .accessibilityIdentifier("ai-timeout-choice-" + String(seconds))
@@ -5126,12 +5126,12 @@ private struct FeedbackSettingsForm: View {
         Text(model.label(key)).rnFont(15, .semibold).foregroundStyle(palette.text).accessibilityAddTraits(.isHeader)
     }
     private func choice(_ text: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        PickerRowButton(action: action) {
             HStack(spacing: 8) {
                 Text(text).rnFont(15).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
             }.foregroundStyle(selected ? palette.tint : palette.text).padding(12).frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(!model.settingsFeedbackEditable)
+        }.disabled(!model.settingsFeedbackEditable)
             .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
     }
 }

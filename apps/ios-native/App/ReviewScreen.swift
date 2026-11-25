@@ -216,7 +216,7 @@ private struct ReviewScopeOption: View {
     let id: String
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
+        PickerRowButton(action: action) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).rnFont(15, .bold).foregroundStyle(palette.text)
@@ -230,7 +230,7 @@ private struct ReviewScopeOption: View {
             .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? palette.tint : palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
