@@ -29816,9 +29816,10 @@ final class FoundationUITests: XCTestCase {
                     let value = input.value as? String ?? ""
                     return value == input.placeholderValue ? "" : value
                 }
-                for side in [0.98, 0.02, 0.98, 0.02] where !currentText().isEmpty {
-                    input.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.5)).tap()
-                    input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentText().count))
+                for trailing in [true, false, true, false, true, false] where !currentText().isEmpty {
+                    input.coordinate(withNormalizedOffset: CGVector(dx: trailing ? 1 : 0, dy: 0.5))
+                        .withOffset(CGVector(dx: trailing ? -20 : 20, dy: 0)).tap()
+                    input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentText().count + 4))
                 }
                 let cleared = NSPredicate { _, _ in
                     let value = input.value as? String ?? ""
