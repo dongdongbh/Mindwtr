@@ -42196,6 +42196,28 @@ private final class LinkTitleFixtureServer: @unchecked Sendable {
 }
 
 extension FoundationUITests {
+    func testShortcutCaptureLinkTakesItsPageTitle() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<title>Task1606 Shortcut Page</title>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev:///capture?title=https%3A%2F%2Fnews.mindwtr.app%2Fshortcut")!)
+        let input = app.textViews["capture-input"]
+        let prefilled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (input.value as? String) == "https://news.mindwtr.app/shortcut" }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [prefilled], timeout: 30), .completed)
+        boardTap(app, "capture-save")
+        boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["Task1606 Shortcut Page"], timeout: 40)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     func testCapturedLinkTakesItsPageTitleAndTheSwitchStopsLookups() throws {
         continueAfterFailure = false
         let server = try LinkTitleFixtureServer(html: "<html><head><title>Task1606 Fixture &amp; Page</title></head><body>x</body></html>")
