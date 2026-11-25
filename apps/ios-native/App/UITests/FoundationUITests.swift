@@ -35519,7 +35519,7 @@ extension FoundationUITests {
                 for state in 1...3 {
                     openTokens(prefix)
                     let search = app.textFields[prefix + "-filter-picker-search"]
-                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch)
+                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch, at: CGVector(dx: 0.5, dy: 0.5))
                     let previous = search.value as? String ?? ""
                     search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + parent + "\n")
                     let identifier = prefix + "-filter-token-" + parent
