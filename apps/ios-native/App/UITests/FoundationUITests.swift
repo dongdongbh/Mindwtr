@@ -35478,6 +35478,53 @@ extension FoundationUITests {
 
 
     func testInboxFiltersNormalAndColdRead() throws { try task738InboxFilters("NORMAL") }
+
+    func testFilterPickerRowDragNeverTogglesAndSearchPaddingFocuses() throws {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, task738Seed())
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+            "-AppleInterfaceStyle", "Light"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task738OpenFilters(app); task738FilterTap(app, "inbox-filter-tokens")
+        let scroll = app.scrollViews["inbox-filter-picker-scroll"], clear = app.buttons["inbox-filters-clear"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        let tokens = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inbox-filter-token-"))
+        let selectedTokens = scroll.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "inbox-filter-token-"))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for drag in 1...10 {
+            let view = scroll.frame.intersection(app.frame)
+            XCTAssertGreaterThan(view.height, 230, "The picker must leave room for a 200 pt drag")
+            let startY = view.maxY - 20
+            guard let row = tokens.allElementsBoundByIndex.first(where: { $0.frame.minY <= startY && $0.frame.maxY >= startY }) else {
+                XCTFail("Drag \(drag) must start on a token row at y \(startY)"); return
+            }
+            let id = row.identifier
+            XCTAssertFalse(row.isSelected, id)
+            origin.withOffset(CGVector(dx: view.midX, dy: startY)).press(forDuration: 0.3,
+                thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: startY - 200)), withVelocity: .slow, thenHoldForDuration: 0)
+            XCTAssertFalse(clear.waitForExistence(timeout: 1.5), "Drag \(drag) from \(id) must not add a filter")
+            XCTAssertEqual(selectedTokens.count, 0, "Drag \(drag) from \(id) must not select a token")
+            XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isSelected, id)
+        }
+        let row = tokens.allElementsBoundByIndex.first { $0.isHittable && scroll.frame.contains($0.frame) }
+        let tapped = try XCTUnwrap(row, "A token row must be visible after the drags")
+        let id = tapped.identifier
+        tapped.tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "One tap must add the filter")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons[id])
+        waitForExpectations(timeout: 10)
+        XCTAssertEqual(selectedTokens.count, 1)
+
+        let search = app.textFields["inbox-filter-picker-search"]
+        boardEnabled(search)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        search.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 6, dy: 0)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "A tap in the left padding must focus the search field")
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: search)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 10), .completed)
+    }
+
     func testLegacyTokenFiltersNormalAndColdRead() throws { try legacyTokenFilters("NORMAL") }
     func testLegacyTokenFiltersLargestAndColdRead() throws { try legacyTokenFilters("LARGEST", largest: true) }
 

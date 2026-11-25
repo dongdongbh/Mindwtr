@@ -240,7 +240,7 @@ struct FocusControlsPanel: View {
         let excluded = token ? item.text("state") == "excluded" : item.flag("excluded")
         let label = item.text(token ? "value" : "title")
 
-        return Button { model.editFocusControl(item.object("edit")) } label: {
+        return PickerRowButton { model.editFocusControl(item.object("edit")) } label: {
             HStack(spacing: 12) {
                 Text(label).rnFont(14).strikethrough(excluded).frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -250,7 +250,7 @@ struct FocusControlsPanel: View {
             .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
             .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
         }
-        .buttonStyle(.plain).disabled(!model.focusPickerActionsEnabled)
+        .disabled(!model.focusPickerActionsEnabled)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? text.text("excluded") : "")
         .accessibilityIdentifier("focus-filter-" + (token ? "token-" + label : "project-" + item.text("id")))
     }
@@ -287,6 +287,7 @@ struct FocusControlsPanel: View {
             .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
             .background(palette.bg, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8)).onTapGesture { if !model.retryNeeded { focusedField = id } }
             .disabled(model.retryNeeded).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 

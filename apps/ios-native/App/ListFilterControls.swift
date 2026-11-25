@@ -239,7 +239,7 @@ struct ListFilterControls: View {
         let selected = token ? item.text("state") == "included" : item.flag("selected")
         let excluded = token ? item.text("state") == "excluded" : item.flag("excluded")
         let label = item.text(token ? "value" : "title")
-        return Button { apply(item.object("edit")) } label: {
+        return PickerRowButton { apply(item.object("edit")) } label: {
             HStack(spacing: 12) {
                 Text(label).rnFont(14).strikethrough(excluded).frame(maxWidth: .infinity, alignment: .leading)
                 if selected { PickerCheckmark() }
@@ -249,7 +249,7 @@ struct ListFilterControls: View {
             .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
             .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
         }
-        .buttonStyle(.plain).disabled(!pickerEnabled)
+        .disabled(!pickerEnabled)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? localized("filters.excluded") : "")
         .accessibilityIdentifier(prefix + "-filter-" + (token ? "token-" + label : "project-" + item.text("id")))
@@ -260,6 +260,7 @@ struct ListFilterControls: View {
             .submitLabel(.search).focused($focusedField, equals: id).onSubmit { focusedField = nil }
             .padding(.horizontal, 12).frame(minHeight: 44).background(palette.bg, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8)).onTapGesture { if !frozen { focusedField = id } }
             .disabled(frozen).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
@@ -371,5 +372,51 @@ struct PickerCheckmark: View {
         .frame(width: 24, height: 24)
         .scaleEffect(16.0 / 24.0)
         .frame(width: 16, height: 16)
+    }
+}
+
+struct PickerRowButton<Label: View>: View {
+    let action: () -> Void
+    let label: Label
+    @State private var rowMinY: CGFloat = 0
+    @State private var pressedAtMinY: CGFloat?
+    @State private var scrolledWhilePressed = false
+
+    init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.action = action
+        self.label = label()
+    }
+
+    var body: some View {
+        Button {
+            let scrolled = scrolledWhilePressed
+            scrolledWhilePressed = false
+            if !scrolled { action() }
+        } label: { label }
+        .buttonStyle(PickerRowButtonStyle(onPressedChange: pressedChanged))
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { minY in
+            rowMinY = minY
+            if let pressedAtMinY, abs(minY - pressedAtMinY) > 1 { scrolledWhilePressed = true }
+        }
+    }
+
+    private func pressedChanged(_ pressed: Bool) {
+        if pressed {
+            pressedAtMinY = rowMinY
+            scrolledWhilePressed = false
+        } else {
+            pressedAtMinY = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if pressedAtMinY == nil { scrolledWhilePressed = false } }
+        }
+    }
+}
+
+private struct PickerRowButtonStyle: ButtonStyle {
+    let onPressedChange: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.2 : 1)
+            .onChange(of: configuration.isPressed) { _, pressed in onPressedChange(pressed) }
     }
 }
