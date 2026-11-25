@@ -3,7 +3,7 @@ import { isCaptureDestinationAvailable, readCaptureDestination, readCaptureDesti
 import { freezeQuickCaptureAudioDestination } from './quick-capture-model';
 import { applyPreparedCaptureData, applyPreparedCaptureLinesData } from './prepared-capture-data';
 import { serializeBackupData } from './backup-transfer';
-import { applyCapturedProject, resolveCaptureAreaQuery, resolveCaptureProjectQuery, type CaptureTaskPlan } from './capture';
+import { applyCapturedProject, resolveCaptureAreaQuery, resolveCaptureProjectQuery, withCapturedWebLink, type CaptureTaskPlan } from './capture';
 import { safeParseDate, type DateFormatter } from './date';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './due-reminder-lead';
 import type { TranslateFn } from './i18n';
@@ -747,7 +747,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         const device = ensureDeviceId(state.settings);
         const now = ctx.now.toISOString();
         let project: Project | null = null;
-        let props = planned.props;
+        let props = withCapturedWebLink(planned.props, plan.text, planned.title, ctx.now);
         if (planned.projectToCreate) {
             const create = planned.projectToCreate;
             const duplicate = findSelectableProjectByTitleAndArea(state._allProjects, create.title, create.initialProps?.areaId);

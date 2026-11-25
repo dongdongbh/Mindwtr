@@ -1,5 +1,5 @@
 import { captureDestinationProps, isCaptureDestinationAvailable, type CaptureDestination } from './capture-destination';
-import type { Area, Project, Section, Task } from './types';
+import type { Area, Attachment, Project, Section, Task } from './types';
 import type { QuickAddResult } from './quick-add';
 import type { StoreActionResult } from './store-types';
 import { getQuickAddProjectInitialProps } from './quick-add';
@@ -356,6 +356,13 @@ export function planCaptureTask(
 }
 
 
+export function withCapturedWebLink<T extends { attachments?: Attachment[] }>(props: T, rawInput: string, title: string, now = new Date()): T {
+    const bareUrl = getBareHttpUrl(rawInput);
+    if (bareUrl !== title || props.attachments?.some((item) => item.kind === 'link' && item.uri === bareUrl && !item.deletedAt)) return props;
+    return { ...props, attachments: [...(props.attachments ?? []), createCapturedWebLinkAttachment(bareUrl, now)] };
+}
+
+
 export async function prepareCaptureTask(
     input: CaptureAssemblyInput,
     actions: Pick<CaptureTransactionActions, 'addProject'>,
@@ -364,11 +371,7 @@ export async function prepareCaptureTask(
     const plan = planCaptureTask(input, options);
     if (!plan.success) return plan;
 
-    let props = plan.props;
-    const bareUrl = getBareHttpUrl(input.rawInput);
-    if (bareUrl === plan.title && !props.attachments?.some((item) => item.kind === 'link' && item.uri === bareUrl && !item.deletedAt)) {
-        props = { ...props, attachments: [...(props.attachments ?? []), createCapturedWebLinkAttachment(bareUrl)] };
-    }
+    let props = withCapturedWebLink(plan.props, input.rawInput, plan.title);
     let createdProject: Project | undefined;
     if (plan.projectToCreate) {
         try {
