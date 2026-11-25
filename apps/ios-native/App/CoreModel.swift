@@ -1717,7 +1717,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var projectShowCompleted = false
     private var projectCompletedCollapsed = true
     private var pendingProjectView: (showCompleted: Bool, collapsed: Bool)?
-    private var projectCollapsedSections: [String: [String]] = [:]
+    private var projectFolds: (map: CoreObject, writable: Bool)?
+    private var initialProjectCollapsedGroupsRaw: String?
     private var pendingProjectSections: [String]?
     private var projectShowCompletedPreference = "nativeFoundation.project.showCompleted"
     private var initialProjectShowCompleted = false
@@ -2825,6 +2826,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inboxPreferencesLoaded = false; inboxCollapsedGroups = [:]
                 inboxPendingFold = nil; inboxGroupingOperation = nil
                 if oldValue != nil { initialInboxCollapsedGroupsRaw = nil }
+                projectFolds = nil
+                if oldValue != nil { initialProjectCollapsedGroupsRaw = nil }
                 pomodoroWork?.cancel(); pomodoroWake?.cancel()
                 pomodoroWork = nil; pomodoroWake = nil; pomodoroWorkHost = nil
                 pomodoroCommand = nil; pomodoroFeedback = nil; pomodoroPanel = [:]
@@ -7728,6 +7731,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         initialFocusExpandedSections = preferences.focusExpandedSections
         initialReferenceGroupBy = preferences.referenceGroupBy
         initialInboxCollapsedGroupsRaw = preferences.inboxCollapsedGroupsRaw
+        initialProjectCollapsedGroupsRaw = preferences.projectCollapsedGroupsRaw
         initialReferenceCollapsedGroups = preferences.referenceCollapsedGroups
         initialHistoryViews = preferences.historyViews
     }
@@ -37562,6 +37566,42 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await readProjectDetail()
     }
 
+    private var projectFoldPreference: String { devicePreferencePrefix + "mindwtr:view:group-collapse:all:v1" }
+
+    private func loadedProjectFolds() -> (map: CoreObject, writable: Bool) {
+        if let projectFolds { return projectFolds }
+        let stored = preferenceDefaults.object(forKey: projectFoldPreference)
+        let raw = stored == nil ? initialProjectCollapsedGroupsRaw : stored as? String
+        let loaded: (map: CoreObject, writable: Bool)
+        if let raw, let data = raw.data(using: .utf8),
+           let map = (try? JSONSerialization.jsonObject(with: data)) as? CoreObject {
+            loaded = (map, true)
+        } else {
+            loaded = ([:], stored == nil && raw == nil)
+        }
+        projectFolds = loaded
+        return loaded
+    }
+
+    private func storedProjectCollapsedSections(_ projectID: String) -> [String] {
+        let values = loadedProjectFolds().map["project:" + projectID] as? [Any] ?? []
+        let ids = values.compactMap { $0 as? String }.filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 500
+        }
+        return Array(Set(ids).prefix(500))
+    }
+
+    private func rememberProjectCollapsedSections(_ ids: [String], projectID: String) {
+        var folds = loadedProjectFolds()
+        let key = "project:" + projectID
+        let previous = (folds.map[key] as? [Any])?.compactMap { $0 as? String } ?? []
+        guard Set(previous) != Set(ids) || previous.count != ids.count else { return }
+        if ids.isEmpty { folds.map.removeValue(forKey: key) } else { folds.map[key] = ids }
+        projectFolds = folds
+        guard folds.writable, let encoded = try? json(folds.map) else { return }
+        preferenceDefaults.set(encoded, forKey: projectFoldPreference)
+    }
+
     func toggleProjectSection(_ sectionID: String) async {
         guard await flushProjectNotesEdit(), projectViewOpenEnabled,
               projectDetail.objects("items").contains(where: {
@@ -37745,7 +37785,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let edit = projectFilterPendingEdit
         let showCompleted = pendingProjectView?.showCompleted ?? projectShowCompleted
         var collapsed = pendingProjectView?.collapsed ?? projectCompletedCollapsed
-        let collapsedSections = pendingProjectSections ?? projectCollapsedSections[id] ?? []
+        let collapsedSections = pendingProjectSections ?? storedProjectCollapsedSections(id)
         for attempt in 0..<2 {
             do {
                 guard ownedGuard?() != false && selectionCurrent() else { return false }
@@ -37871,7 +37911,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 projectShowCompleted = showCompleted
                 projectCompletedCollapsed = collapsed
-                projectCollapsedSections[id] = shownProjectCollapsedSections(next)
+                rememberProjectCollapsedSections(shownProjectCollapsedSections(next), projectID: id)
                 pendingProjectView = nil
                 pendingProjectSections = nil
                 projectFilterPendingEdit = nil

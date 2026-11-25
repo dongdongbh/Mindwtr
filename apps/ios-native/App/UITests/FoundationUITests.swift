@@ -5325,6 +5325,19 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
         boardEnabled(alphaTask, timeout: 30)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        app.terminate()
+        app.launch()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1611-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        boardEnabled(alphaTask, timeout: 30)
+        boardEnabled(app.buttons["project-section-toggle-task1611-empty"], timeout: 30)
+        XCTAssertEqual(app.buttons["project-section-toggle-task1611-empty"].value as? String, "Expand")
+        XCTAssertFalse(saved.exists)
+        boardTap(app, "project-section-toggle-task1611-empty")
+        boardEnabled(saved, timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
     private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
