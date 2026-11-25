@@ -988,7 +988,7 @@ struct BoardFiltersSheet: View {
                     let selected = token ? item.text("state") == "included" : item.flag("selected")
                     let excluded = token && item.text("state") == "excluded"
                     let value = item.text(token ? "value" : "id")
-                    Button { model.editBoardFilters(["type": token ? "toggleToken" : "toggleProject", "value": value]) } label: {
+                    PickerRowButton { model.editBoardFilters(["type": token ? "toggleToken" : "toggleProject", "value": value]) } label: {
                         HStack(spacing: 12) {
                             Text(item.text(token ? "value" : "title")).rnFont(14).strikethrough(excluded)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -999,7 +999,7 @@ struct BoardFiltersSheet: View {
                         .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
                         .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
                     }
-                    .buttonStyle(.plain).disabled(!model.boardControlsEnabled)
+                    .disabled(!model.boardControlsEnabled)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityValue(excluded ? model.label("filters.excluded") : selected ? "1" : "0")
                     .accessibilityIdentifier("board-filter-" + (token ? "token-" : "project-") + value)
