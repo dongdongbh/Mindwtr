@@ -7670,6 +7670,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "process-inbox-mode")
         let title = app.descendants(matching: .any).matching(identifier: "process-inbox-title").firstMatch
         let scroll = app.scrollViews["process-inbox-scroll"]
+        let undoWindowReason = "Each decision tap and its Undo tap skip XCUITest's idle wait. Run b34 c11 (and b4, b9, b27r): after the first Reference tap the post-event idle wait ran 60 s and ended in 'App animations complete notification not received'; the app's Undo offer lives 5.2 s, so it had expired before the 3 s existence check began, and the failure hierarchy showed the expected expired state (toast in the scroll, no Undo, busy cleared). Each step still waits explicitly for the state it checks."
         for (index, choice) in ["reference", "done", "trash"].enumerated() {
             boardEnabled(title)
             XCTAssertEqual(title.value as? String, titles[index])
@@ -7678,12 +7679,15 @@ final class FoundationUITests: XCTestCase {
             }
             let button = app.buttons["process-inbox-choice-" + choice]
             revealPagedElement(app, button, in: scroll)
-            boardTap(app, button.identifier)
             let undo = app.buttons["process-inbox-undo"]
-            XCTAssertTrue(undo.waitForExistence(timeout: 3))
-            XCTAssertTrue(undo.isEnabled)
-            XCTAssertTrue(undo.isHittable, "Undo stays visible above the scrolling next task")
-            undo.tap()
+            withoutIdleWait(app, reason: undoWindowReason) {
+                boardTap(app, button.identifier)
+                XCTAssertTrue(undo.waitForExistence(timeout: 3))
+                expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: undo)
+                waitForExpectations(timeout: 2)
+                XCTAssertTrue(undo.isHittable, "Undo stays visible above the scrolling next task")
+                undo.tap()
+            }
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: undo)
             waitForExpectations(timeout: 10)
             XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
@@ -7692,9 +7696,11 @@ final class FoundationUITests: XCTestCase {
         }
         let reference = app.buttons["process-inbox-choice-reference"]
         revealPagedElement(app, reference, in: scroll)
-        boardTap(app, reference.identifier)
         let undo = app.buttons["process-inbox-undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 3), "The final decision still offers Undo")
+        withoutIdleWait(app, reason: undoWindowReason) {
+            boardTap(app, reference.identifier)
+            XCTAssertTrue(undo.waitForExistence(timeout: 3), "The final decision still offers Undo")
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: undo)
         waitForExpectations(timeout: 8)
         XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
@@ -9604,6 +9610,7 @@ final class FoundationUITests: XCTestCase {
 
     func testCalendarBlankDayAndWeekEntryPreserveScroll() {
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-calendar")
