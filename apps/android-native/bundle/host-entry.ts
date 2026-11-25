@@ -1609,6 +1609,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     projectTagsOptions: (input) => contract.getProjectTagsEditOptions(input),
     projectDateOptions: (input) => contract.getProjectDateOptions(input),
     projectRepeatOptions: (input) => contract.getProjectRepeatOptions(input),
+    linkTitleTarget: (input) => contract.getLinkTitleTarget(input),
     projectSectionOrderOptions: (input: { projectId: string }) => contract.getProjectSectionOrderOptions({ ...input, sectionFlow: true }),
     projectNotesPreview: (input) => contract.getProjectNotesPreview(input),
 
@@ -7275,6 +7276,25 @@ globalThis.MindwtrHost = {
                     context: { releaseCheck: 'v1.3.9/ios-shortcut-capture-ingest', operation: 'ingest', outcome: 'saved', count: String(result.ingested) } });
             } catch {}
             return result;
+        });
+    },
+    iosLinkTitleWrite(json: string): string {
+        const argumentCount = arguments.length;
+        return submit(async () => {
+            if (argumentCount !== 1 || typeof json !== 'string' || json.length > 1_000_000) throw new Error('INVALID_INPUT: Link title write takes one request');
+            iosPersonalStorageReadiness();
+            return unwrap(await contract.applyLinkTitle(JSON.parse(json)));
+        });
+    },
+    iosLinkTitleSetting(json: string): string {
+        const argumentCount = arguments.length;
+        return submit(async () => {
+            if (argumentCount !== 1 || typeof json !== 'string' || json.length > 1_000) throw new Error('INVALID_INPUT: Link title setting takes one request');
+            iosPersonalStorageReadiness();
+            const input = JSON.parse(json) as Record<string, unknown>;
+            if (!input || typeof input !== 'object' || Object.keys(input).sort().join() !== 'requestId,value' || typeof input.value !== 'boolean')
+                throw new Error('INVALID_INPUT: Link title setting takes a request ID and a boolean');
+            return unwrap(await contract.setGeneralSetting({ requestId: input.requestId as string, edit: { type: 'fetchLinkTitles', value: input.value } }));
         });
     },
     iosProjectRepeatWrite(json: string): string {

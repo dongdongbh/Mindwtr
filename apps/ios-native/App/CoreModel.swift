@@ -1496,6 +1496,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private(set) var generalPreferenceError: String?
     private(set) var generalPreferenceReadError: String?
+    private(set) var linkTitleSettingError: String?
     private(set) var generalPreferenceAwaitingRefresh = false
     private(set) var appLockDelayRow: CoreObject = [:]
     private var appLockDelayExpected: CoreObject = [:]
@@ -45443,6 +45444,61 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { notice = error.localizedDescription }
     }
 
+    private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
+        if case .lines = submission.kind { return }
+        guard let request = try? decode(submission.request) else { return }
+        let text = (request["capture"] as? CoreObject ?? request).text("text").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !taskID.isEmpty, text.utf16.count <= 10_000, text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        else { return }
+        let owner = submission.host
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome = await self.capturedLinkTitleOutcome(owner, taskID: taskID, text: text)
+            _ = try? await owner.call("logLine", argumentsJSON: self.json([
+                "Native iOS link title lookup",
+                try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "capture", "outcome": outcome])]))
+            if outcome == "applied", self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        }
+    }
+
+    private func capturedLinkTitleOutcome(_ owner: CoreHost, taskID: String, text: String) async -> String {
+        do {
+            let input = try json(["kind": "capture", "taskId": taskID, "text": text])
+            let reply = try decode(try await owner.call("menuRead", argumentsJSON: json(["linkTitleTarget", input])))
+            guard let target = reply["target"] as? CoreObject, !target.text("url").isEmpty,
+                  !target.object("change").isEmpty else { return "skipped" }
+            var address = target.text("url")
+            #if DEBUG && targetEnvironment(simulator)
+            if let origin = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"],
+               origin.hasPrefix("http://127.0.0.1:"), let fixture = URLComponents(string: origin),
+               var parts = URLComponents(string: address) {
+                parts.scheme = fixture.scheme; parts.host = fixture.host; parts.port = fixture.port
+                address = parts.string ?? address
+            }
+            #endif
+            guard case .page(let html) = await NativeLinkTitleFetch.page(address) else { return "unavailable" }
+            let result = try decode(try await owner.call("iosLinkTitleWrite", argumentsJSON: json([try json([
+                "requestId": UUID().uuidString.lowercased(), "change": target.object("change"), "html": html])])))
+            return result.flag("applied") ? "applied" : "unchanged"
+        } catch {
+            return "failed"
+        }
+    }
+
+    func saveLinkTitleLookup(_ enabled: Bool) async {
+        guard ready, !busy, !retryNeeded, !generalPreferenceActive else { return }
+        busy = true
+        linkTitleSettingError = nil
+        defer { finishOperation() }
+        do {
+            let result = try await query("iosLinkTitleSetting", [try json(["requestId": UUID().uuidString.lowercased(), "value": enabled])])
+            guard result["changed"] is Bool else { throw CocoaError(.coderReadCorrupt) }
+            try await readGeneralSettings()
+        } catch {
+            linkTitleSettingError = error.localizedDescription
+        }
+    }
+
     private func submitCapture(_ submission: CaptureSubmission) async {
         let currentHost = submission.host
         captureSubmission = submission
@@ -45488,6 +45544,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
             guard captureSubmissionCurrent(submission) else { return }
             try acknowledgeCaptureResult(result, submission: submission)
+            if result.text("kind") == "saved" { enrichCapturedLinkTitle(submission, taskID: result.text("taskId")) }
             if let owner = shareCaptureOwner, owner.outcome != nil { try await finishShareCapture(owner) }
             #if DEBUG && targetEnvironment(simulator)
             if result.text("kind") == "saved", captureSaveEditTestMode == "read-failure" {

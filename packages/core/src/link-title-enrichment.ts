@@ -11,7 +11,7 @@ import { fetchWebPageTitle, getWebPageTitleRequestUrl, normalizeWebPageTitle } f
 
 type AttachmentWitness = Pick<Attachment, 'id' | 'title' | 'uri' | 'updatedAt'>;
 type PageTitleLoader = (url: string) => Promise<string | null>;
-type LinkTitleChange = {
+export type LinkTitleChange = {
     kind: 'capture';
     id: string;
     uri: string;
@@ -30,7 +30,7 @@ const sameLink = (row: Attachment, expected: AttachmentWitness): boolean =>
 const findCapturedLink = (task: Task, uri: string): Attachment | undefined =>
     task.attachments?.find((row) => row.kind === 'link' && !row.deletedAt && row.uri === uri);
 
-const isStillEligible = (row: Task | undefined, change: LinkTitleChange): row is Task => {
+export const isStillEligible = (row: Task | undefined, change: LinkTitleChange): row is Task => {
     if (!row || row.deletedAt || row.purgedAt) return false;
     return change.kind === 'capture'
         ? row.title === change.uri && row.attachments?.some((item) =>
@@ -38,21 +38,29 @@ const isStillEligible = (row: Task | undefined, change: LinkTitleChange): row is
         : row.attachments?.some((attachment) => sameLink(attachment, change.attachment)) === true;
 };
 
-function applyTitle(current: AppData, change: LinkTitleChange, title: string): AppData {
-    if (current.settings.fetchLinkTitles === false) return current;
-    const task = current.tasks.find((row) => row.id === change.id);
-    if (!isStillEligible(task, change)) return current;
-    if ((change.kind === 'capture' ? task.title : change.attachment.title) === title) return current;
-    const device = ensureDeviceId(current.settings);
-    const updatedAt = new Date().toISOString();
+export function linkTitlePatch(task: Task, change: LinkTitleChange, title: string, updatedAt: string): Pick<Task, 'title' | 'attachments'> | null {
+    if ((change.kind === 'capture' ? task.title : change.attachment.title) === title) return null;
     const attachments = task.attachments?.map((attachment) =>
         sameLink(attachment, change.attachment) && (change.kind === 'attachment'
             || (attachment.title === createCompactLinkTitle(change.uri) && attachment.updatedAt === attachment.createdAt))
             ? { ...attachment, title, updatedAt } : attachment);
-    const updated = {
-        ...task, attachments, title: change.kind === 'capture' ? title : task.title,
-        updatedAt, rev: nextRevision(task.rev), revBy: device.deviceId,
-    };
+    return { attachments, title: change.kind === 'capture' ? title : task.title };
+}
+
+export function capturedLinkTitleChange(task: Task, uri: string): LinkTitleChange | null {
+    const attachment = findCapturedLink(task, uri);
+    return attachment ? { kind: 'capture', id: task.id, uri, attachment } : null;
+}
+
+function applyTitle(current: AppData, change: LinkTitleChange, title: string): AppData {
+    if (current.settings.fetchLinkTitles === false) return current;
+    const task = current.tasks.find((row) => row.id === change.id);
+    if (!isStillEligible(task, change)) return current;
+    const updatedAt = new Date().toISOString();
+    const patch = linkTitlePatch(task, change, title, updatedAt);
+    if (!patch) return current;
+    const device = ensureDeviceId(current.settings);
+    const updated = { ...task, ...patch, updatedAt, rev: nextRevision(task.rev), revBy: device.deviceId };
     return { ...current, tasks: current.tasks.map((row) => row === task ? updated : row), settings: device.settings };
 }
 
@@ -116,8 +124,8 @@ async function enrichLinkTitle(change: LinkTitleChange, loadTitle: PageTitleLoad
 
 export function enrichCapturedTaskLinkTitle(id: string, uri: string, loadTitle: PageTitleLoader = fetchWebPageTitle): Promise<boolean> {
     const task = useTaskStore.getState()._tasksById.get(id);
-    const attachment = task && findCapturedLink(task, uri);
-    return attachment ? enrichLinkTitle({ kind: 'capture', id, uri, attachment }, loadTitle) : Promise.resolve(false);
+    const change = task && capturedLinkTitleChange(task, uri);
+    return change ? enrichLinkTitle(change, loadTitle) : Promise.resolve(false);
 }
 
 export function enrichAttachmentLinkTitle(owner: { kind: 'task'; id: string }, attachment: AttachmentWitness, loadTitle: PageTitleLoader = fetchWebPageTitle): Promise<boolean> {

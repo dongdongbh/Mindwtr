@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 private func pageScroll(_ app: XCUIApplication) -> XCUIElement {
@@ -42157,3 +42158,91 @@ extension FoundationUITests {
     }
 }
 
+
+private final class LinkTitleFixtureServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "link-title-fixture")
+    private let lock = NSLock()
+    private var count = 0
+    var requests: Int { lock.lock(); defer { lock.unlock() }; return count }
+
+    init(html: String) throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        let body = Data(html.utf8)
+        listener.newConnectionHandler = { [weak self, queue] connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                if let self { self.lock.lock(); self.count += 1; self.lock.unlock() }
+                let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+                connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+    }
+
+    func start() throws -> String {
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { ready.signal() }
+            if case .failed = state { ready.signal() }
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 10) == .success, let port = listener.port?.rawValue else { throw CocoaError(.fileReadUnknown) }
+        return "http://127.0.0.1:\(port)"
+    }
+
+    func stop() { listener.cancel() }
+}
+
+extension FoundationUITests {
+    func testCapturedLinkTakesItsPageTitleAndTheSwitchStopsLookups() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<html><head><title>Task1606 Fixture &amp; Page</title></head><body>x</body></html>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        func capture(_ text: String) {
+            boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+            let input = app.textViews["capture-input"]
+            boardEnabled(input, timeout: 30)
+            input.typeText(text)
+            boardTap(app, "capture-save")
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: input)
+            waitForExpectations(timeout: 30)
+            boardTap(app, "tab-inbox")
+        }
+        capture("https://news.mindwtr.app/task1606")
+        boardEnabled(app.buttons["Task1606 Fixture & Page"], timeout: 40)
+        XCTAssertEqual(server.requests, 1)
+
+        boardTap(app, "tab-menu")
+        let settings = app.buttons["menu-settings"]
+        boardEnabled(settings)
+        if !settings.isHittable, app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch.exists {
+            task442Reveal(app, settings, in: app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch)
+        }
+        boardTap(app, "menu-settings")
+        task442Reveal(app, app.buttons["settings-general"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-general")
+        let lookup = app.switches["general-fetch-link-titles"]
+        revealPagedElement(app, lookup, in: app.scrollViews["general-scroll"])
+        boardEnabled(lookup)
+        XCTAssertEqual(lookup.value as? String, "1")
+        XCTAssertTrue(lookup.label.contains("Look up page titles"))
+        lookup.tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "0"), evaluatedWith: lookup)
+        waitForExpectations(timeout: 30)
+
+        app.terminate(); app.launch()
+        capture("https://news.mindwtr.app/task1606-off")
+        boardEnabled(app.buttons["https://news.mindwtr.app/task1606-off"], timeout: 30)
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertTrue(app.buttons["https://news.mindwtr.app/task1606-off"].exists)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+}

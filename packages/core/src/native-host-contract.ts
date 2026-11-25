@@ -295,6 +295,7 @@ import { createMindSweepMethods } from './native-host-contract-mind-sweep';
 import { createProjectNextActionPromptMethods } from './native-host-contract-project-next-action-prompt';
 import { createTaskBackdateMethods } from './native-host-contract-task-backdate';
 import { createTaskSwipeMethods } from './native-host-contract-task-swipe';
+import { createLinkTitleMethods } from './native-host-contract-link-title';
 import { createReviewProjectTaskMethods } from './native-host-contract-review-project-task';
 import { createChecklistMoveMethods } from './native-host-contract-checklist-move';
 import { createTaskRowChecklistMethods } from './native-host-contract-task-row-checklist';
@@ -2016,6 +2017,7 @@ export function createNativeHostContract(options: {
         ...createTaskBackdateMethods({ readiness, save, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()), requestIdPattern: CAPTURE_ID_PATTERN }),
 
         ...createTaskSwipeMethods({ readiness, save, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()), requestIdPattern: CAPTURE_ID_PATTERN }),
+        ...createLinkTitleMethods({ readiness, save, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createChecklistMoveMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createTaskRowChecklistMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createCaptureIngestMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),

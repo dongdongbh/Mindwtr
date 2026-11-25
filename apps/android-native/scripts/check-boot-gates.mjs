@@ -1468,7 +1468,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     const iosPreparedCommits = ['captureCommit', 'captureLinesCommit', 'draftCommit'];
 
 
-    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment'];
+    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment', 'applyLinkTitle'];
 
 
     const unwiredWrites = [];
@@ -1551,7 +1551,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     assert.deepEqual([...new Set(writeCalls)].sort(), [...coreWrites].sort(), 'the journaled methods call exactly core\'s write commands');
 
 
-    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'] };
+    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'], iosLinkTitleSetting: ['setGeneralSetting'] };
     {
         const registry = readFileSync(resolve(app, '../ios-native/Sources/MindwtrNativeCore/HostMethod.swift'), 'utf8');
         for (const [name, shared] of Object.entries(iosJournaledSharedWrites)) {
