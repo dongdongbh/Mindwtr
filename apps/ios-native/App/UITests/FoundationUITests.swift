@@ -29814,20 +29814,14 @@ final class FoundationUITests: XCTestCase {
         let actual = previous == input.placeholderValue ? "" : previous
         if actual != query {
             if selectAllBeforeReplacing && !actual.isEmpty {
-
-
-                input.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1)
-                let allLabels = ["Select All", "تحديد الكل"]
-                let nextLabels = ["Next Page", "الصفحة التالية", "التالي"]
-                let selectAll = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@ OR identifier IN %@", allLabels, allLabels)).firstMatch
-                for _ in 0..<4 {
-                    if selectAll.waitForExistence(timeout: 1), selectAll.isHittable { break }
-                    let next = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", nextLabels, nextLabels)).firstMatch
-                    guard next.exists && next.isHittable else { break }
-                    next.tap()
+                func currentText() -> String {
+                    let value = input.value as? String ?? ""
+                    return value == input.placeholderValue ? "" : value
                 }
-                guard selectAll.exists && selectAll.isHittable else { XCTFail("Task193 search Select All unavailable"); return }
-                selectAll.tap(); input.typeText(XCUIKeyboardKey.delete.rawValue)
+                for side in [0.98, 0.02, 0.98, 0.02] where !currentText().isEmpty {
+                    input.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.5)).tap()
+                    input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentText().count))
+                }
                 let cleared = NSPredicate { _, _ in
                     let value = input.value as? String ?? ""
                     return value.isEmpty || value == input.placeholderValue
@@ -35570,7 +35564,7 @@ extension FoundationUITests {
                 for state in 1...3 {
                     openTokens(prefix)
                     let search = app.textFields[prefix + "-filter-picker-search"]
-                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch)
+                    provenTap(app, search, "legacy " + prefix + " picker search", appears: app.keyboards.firstMatch, at: CGVector(dx: 0.5, dy: 0.5))
                     let previous = search.value as? String ?? ""
                     search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + parent + "\n")
                     let identifier = prefix + "-filter-token-" + parent
