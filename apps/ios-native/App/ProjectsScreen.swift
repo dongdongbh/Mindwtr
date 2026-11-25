@@ -947,6 +947,7 @@ struct ProjectFileAddRecoveryPanel: View {
 
 struct ProjectDetailScreen: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let model: CoreModel
     let palette: AppPalette
     @FocusState private var renameFocused: Bool
@@ -1163,7 +1164,8 @@ struct ProjectDetailScreen: View {
                 if model.projectFiltersPresented { projectFiltersSheet }
                 else { projectTaskViewSheet }
             }
-            .presentationDetents(model.projectTaskSortPresented || model.projectFiltersPresented ? [.large] : [.medium, .large])
+            .presentationDetents(model.projectTaskSortPresented || model.projectFiltersPresented
+                || dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
             .interactiveDismissDisabled(model.retryNeeded || model.projectTaskSortPending
                 || (!model.projectFiltersPresented && model.busy))
         }
@@ -2883,7 +2885,7 @@ private struct ProjectNotesPreview: View {
                 }
                 .buttonStyle(.plain).disabled(!model.projectActionsEnabled)
                 .accessibilityIdentifier("project-notes-retry")
-            } else if model.projectNotesCurrent {
+            } else if model.projectNotesCurrent || model.projectNotesPaging {
                 let notes = model.projectNotes
                 let blocks = notes.objects("blocks")
                 if let message = model.projectNotesReferenceError {
@@ -2911,7 +2913,9 @@ private struct ProjectNotesPreview: View {
                         .environment(\.layoutDirection, notes.text("direction") == "rtl" ? .rightToLeft : .leftToRight)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("project-notes-content")
-                    if blocks.count < notes.number("total") {
+                    if model.projectNotesPaging {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+                    } else if blocks.count < notes.number("total") {
                         Button { Task { await model.loadMoreProjectNotes() } } label: {
                             Text(model.label("common.more")).rnFont(14, .semibold)
                                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())

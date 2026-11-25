@@ -1737,6 +1737,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectNotes: CoreObject = [:]
     private(set) var projectNotesExpanded = false
     private(set) var projectNotesCurrent = false
+    private(set) var projectNotesPaging = false
     private(set) var projectNotesError: String?
     private(set) var projectNotesReferenceError: String?
     private(set) var projectNotesReferenceOpening = false
@@ -39439,6 +39440,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let limit = min(pageSize, projectNotes.number("total") - offset)
         projectNotesLoadedDepth = offset + limit
         projectNotesCurrent = false
+        projectNotesPaging = true
+        defer { projectNotesPaging = false }
         do {
             let window = try await query("projectNotes", [projectHeader.text("id"), offset, limit, projectNotes.text("revision")])
             try validateProjectNotesWindow(window, against: projectNotes, count: limit)

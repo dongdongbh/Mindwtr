@@ -13516,7 +13516,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task97Choose(_ app: XCUIApplication, _ value: String, closes: Bool = true) {
         let option = app.buttons["general-option-" + value]
-        revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-" + value).firstMatch)
+        revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-" + value).firstMatch, outerEdge: true)
         XCTAssertGreaterThanOrEqual(option.frame.height, 44 - 0.001)
         boardTap(app, "general-option-" + value)
         if closes {
@@ -15455,7 +15455,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", rtl ? "(ar)" : "(en)", "-AppleLocale", rtl ? "ar_SA" : "en_US"]
         app.launch(); task97Open(app); task97Picker(app, "language")
         let initialOption = app.buttons["general-option-" + initial]
-        revealPagedElement(app, initialOption, in: app.scrollViews.containing(.button, identifier: "general-option-" + initial).firstMatch)
+        revealPagedElement(app, initialOption, in: app.scrollViews.containing(.button, identifier: "general-option-" + initial).firstMatch, outerEdge: true)
         XCTAssertTrue(initialOption.isSelected)
         boardTap(app, "general-picker-cancel")
         for value in values {
@@ -15467,7 +15467,7 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "general-regional-toggle")
             task97Picker(app, "language")
             let option = app.buttons["general-option-" + value]
-            revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-" + value).firstMatch)
+            revealPagedElement(app, option, in: app.scrollViews.containing(.button, identifier: "general-option-" + value).firstMatch, outerEdge: true)
             XCTAssertTrue(option.isSelected)
             XCTAssertEqual(app.buttons["general-picker-cancel"].label == "Cancel", value == "en")
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Language " + value; shot.lifetime = .keepAlways; add(shot)
@@ -15475,7 +15475,7 @@ final class FoundationUITests: XCTestCase {
         }
         app.terminate(); app.launch(); task97Open(app); task97Picker(app, "language")
         let selected = app.buttons["general-option-en"]
-        revealPagedElement(app, selected, in: app.scrollViews.containing(.button, identifier: "general-option-en").firstMatch)
+        revealPagedElement(app, selected, in: app.scrollViews.containing(.button, identifier: "general-option-en").firstMatch, outerEdge: true)
         XCTAssertTrue(selected.isSelected); XCTAssertEqual(app.buttons["general-picker-cancel"].label, "Cancel")
         boardTap(app, "general-picker-cancel"); app.terminate()
     }
@@ -18353,7 +18353,8 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); projects()
         open("776dd5c5-1926-4da1-96ff-5d5096971050")
         tap("project-review-date-open"); day("28"); close("project-date-cancel")
-        boardTap(app, "project-notes-toggle")
+        revealPagedElement(app, app.buttons["project-notes-toggle"], in: pageScroll(app), outerEdge: true)
+        boardTap(app, "project-notes-toggle"); boardEnabled(notes)
         XCTAssertEqual(notes.value as? String, "Notes before Review Date opens\n")
         app.terminate()
     }
