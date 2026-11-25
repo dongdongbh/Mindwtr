@@ -80,6 +80,8 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Destination is always visible, showing the contextual project/section, default Area, or None. A picker choice overrides title syntax without changing status; defaults stay fixed for the draft. An unavailable destination preserves the draft/audio for correction. Typing `@`, `+`, or `#` offers local suggestions at the caret; accepting a project selects its ID and replaces the whole token.
 - Autocomplete code and checks: `apps/mobile/components/quick-capture-sheet/QuickCaptureTitleInput.tsx`, `apps/mobile/components/quick-capture-sheet/QuickCaptureTitleInput.test.tsx`, `packages/core/src/capture-autocomplete.test.ts`
 
+- Saving one HTTP(S) URL keeps its link and looks up its page title after capture. The full-screen share and capture form uses the same lookup. A supplied article title takes precedence. Settings › General › Privacy › Look up page titles controls requests to linked websites. Adding a bare URL in the task editor looks up its attachment label after Save.
+
 ## Voice capture and Whisper
 
 - Reach: Long press Add Task (or tap it when voice is the default) › Start recording › Stop recording.
@@ -90,6 +92,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 ## Queued Android capture
 
 - Reach: Android Quick capture widget, Quick Settings tile, or capture shortcut.
+- Android home-screen capture: type `#` or `@` to search used and saved tokens, including while composing text. Type `!` to choose an existing Area by name.
 - Code: `apps/mobile/modules/android-widget/android/src/main/java/tech/dongdongbh/mindwtr/androidwidget/QuickCaptureActivity.kt`, `packages/core/src/pending-captures.ts`
 - Checks: `packages/core/src/pending-captures.test.ts`, `apps/mobile/lib/pending-captures.test.ts`
 - Notes: The standalone screen shows editable Status and Destination, a one-line expanding title, and local `@`, `+`, `#` suggestions. Save and Cancel stay labelled. The displayed destination is frozen into text/audio queue entries, including explicit None; later settings changes cannot redirect them. Missing destinations keep the draft or queued capture for recovery. Older queue entries without destination metadata retain legacy default-area handling. IME composition confirmation must not submit the title.
@@ -113,7 +116,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Notes: Destination lists None, Areas, active Projects, then Someday / Waiting projects, preserving order within each group and direct project selection. Edits stay in the Task draft until Save. Sending a draft back to Inbox drops its Focus star. Field order and visibility come from Settings › GTD › Task editor layout.
 - Reference contexts: Menu › Reference › open an item › Edit › Contexts. Existing contexts remain visible in rows and Preview; edit or clear them and Save while keeping Reference status. An empty Contexts field follows the task editor layout. The shared editor and preview models also supply native Android and iOS. Frozen parity fixtures retain their original observations; parity tests apply only the approved Reference-context visibility delta (#1565), backed by current RN editor, preview, and row render tests.
 
-- Preview completion: Mark Done appears inside the visible Status card for editable active tasks. On Android, long-press Mark Done to choose a completion time. Both actions save the complete current draft, including pending checklist input, through one normal completion write. Repeated taps and competing Save/Close are blocked until persistence finishes; a failed barrier keeps the Done draft/files with inline error and Retry in Preview/header. Retry actively persists the applied state without creating another recurring successor. iOS sheet swipe attempts run the same Save/Discard/Cancel decision as Close before the sheet can disappear; Cancel and failed saves keep the draft visible. Close is blocked while submitting or retrying. Reference, terminal, Trash, projected and archived-project previews have no action.
+- Preview completion: For editable active tasks, Mark Done sits beside the status in the Status card when both controls fit. It wraps below the status when space is limited. On Android, long-press Mark Done to choose a completion time. Both actions save the complete current draft, including pending checklist input, through one normal completion write. Repeated taps and competing Save/Close are blocked until persistence finishes; a failed barrier keeps the Done draft/files with inline error and Retry in Preview/header. Retry actively persists the applied state without creating another recurring successor. iOS sheet swipe attempts run the same Save/Discard/Cancel decision as Close before the sheet can disappear; Cancel and failed saves keep the draft visible. Close is blocked while submitting or retrying. Reference, terminal, Trash, projected and archived-project previews have no action.
 
 ## Completion time
 
@@ -134,6 +137,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 
 ## AI clarify and breakdown
 
+- On an unassigned task, configured-provider Clarify and inline suggestions can offer an existing Area. Tap the Area name to apply it to the draft.
 - Reach: Task editor › AI clarify or AI breakdown. Needs Settings › Advanced › AI assistant › Enable AI assistant.
 - Code: `apps/mobile/components/task-edit/use-task-edit-copilot.ts`, `apps/mobile/components/ai-response-modal.tsx`
 - Checks: `apps/mobile/components/task-edit/use-task-edit-copilot.test.tsx`, `apps/mobile/components/ai-actions.parity.test.tsx`
@@ -180,9 +184,11 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Repeat after completion: In project details, enter the count in `project-repeat-after-count`, choose days, weeks, months, or years in `project-repeat-after-unit`, then use `project-repeat-after-save`. Clear the count and save to turn repeating off. Turn off repeats on active tasks in the project before enabling it. Select Complete in project actions to schedule its next run.
 - Reach: Projects › tap a project. Controls cover status, area, tags, dates, sections, flow mode, and the project task list.
 - Shortcuts: Reorder › long press and drag a task handle.
+- Project sections: Tap a section heading to collapse or expand its tasks. Tap `+` beside a section to open Add Task with that project and section selected. Empty sections show their add button when task filters are clear. Reorder shows all eligible tasks and section drop targets.
 - Selectors: `project-calendar-reference`, `project-calendar-link`, `project-calendar-unlink`, `project-calendar-event-` (+ index), `project-actions-menu-button`, `project-add-task-button`, `project-status-picker`, `project-status-menu-item-` (+ status), `project-area-picker`, `project-tag-picker`, `project-due-date-picker`, `project-start-date-picker`, `project-review-date-picker`, `project-sections-button`, `project-section-add-button`, `project-section-title-input`, `project-section-save-button`, `project-flow-mode-options`, `project-convert-to-section-button`, `project-duplicate-button`, `project-delete-button`, `project-task-reorder-toggle`, `project-task-drag-handle-` (+ task id), `project-task-view-options-button`
+- Section selectors: `project-section-toggle-` and `project-section-add-task-` (+ section id), `capture-project-section-destination`.
 - Code: `apps/mobile/components/projects-screen/ProjectDetailModal.tsx`, `apps/mobile/components/projects-screen/ProjectCalendarReference.tsx`, `apps/mobile/components/projects-screen/ProjectTaskList.tsx`, `apps/mobile/components/projects-screen/ProjectToSectionModal.tsx`
-- Checks: `apps/mobile/components/projects-screen/ProjectCalendarReference.test.tsx`, `apps/mobile/components/projects-screen/ProjectDetailModal.test.tsx`, `apps/mobile/components/projects-screen/ProjectToSectionModal.test.tsx`, `apps/mobile/components/project-next-action-prompt.test.tsx`
+- Checks: `apps/mobile/components/projects-screen/ProjectCalendarReference.test.tsx`, `apps/mobile/components/projects-screen/ProjectDetailModal.test.tsx`, `apps/mobile/components/projects-screen/ProjectToSectionModal.test.tsx`, `apps/mobile/components/project-next-action-prompt.test.tsx`, `apps/mobile/components/task-list.test.tsx`, `apps/mobile/tests/capture-modal.test.tsx`
 - Notes: Details › Link calendar event selects an existing read-only event from the next 90 days as the scheduled next step. Search by event title or calendar name across the full upcoming list; at most 200 matches are displayed. Replace and Unlink change only the reference. Elapsed events invite an outcome review; unavailable calendars preserve last known details.
 - Notes: An Archived project is read-only and accepts no new tasks. Tasks moved in land at the end of the Unsectioned group.
 
@@ -417,9 +423,13 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 
 ## Android widgets
 
+- Android Tasks widget: select a context directly, then tap the header to open Contexts with that context selected.
+
 - Background sync: After a background save, Tasks and Compact refresh from local data. If publication fails, Mindwtr retries once. If both attempts fail, a later successful background sync can republish the saved data. Export Diagnostics to see the retry outcome. Android controls when background sync runs.
 
 - List scope: The compact built-in list is named Today (stored list ID `focus`) and contains Today’s Focus plus today’s schedule. Saved Focus filters use the app’s shared Focus task sections, including Next Actions, Review Due and Upcoming; unrelated Inbox/Someday tasks and blocked sequential successors remain excluded. This shared projection also serves iOS widgets. Check: `packages/core/src/widget-focus-filter.test.ts`.
+- Opening a saved Focus list through a Shortcut or widget keeps its filter local to that screen. The built-in Today widget continues using the main Focus screen’s filter.
+- Saved Focus widget grouping applies only to Next Actions. Group headings show both the section and group name, such as “Next Actions · @desk”. Today’s Focus, Today, Review Due, and Upcoming keep their own headings when they have visible tasks.
 
 - Reach: Home screen › add widget: Tasks (list chooser), Compact, Quick Capture. Tap the title to open the shown list. Tap the chevron to choose a list. Tap a ring to check off a task. Tap plus to capture.
 - Shortcuts: Widget links open `mindwtr:///focus`, `mindwtr:///inbox`, `mindwtr:///waiting`, `mindwtr:///someday`, or `mindwtr:///widget-list/<list-id>`.

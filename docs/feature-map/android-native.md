@@ -150,7 +150,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Typing help: With Settings › Editor typing help on, the description (inline and full screen) pairs `[`, `(` and a backtick typed at a plain caret (Backspace right after the pair appears removes the closer, and a second Backspace removes the opener, as in RN), wraps selected text in the Markdown mark typed over it, continues a list on Enter, turns a URL pasted over selected text into a link, and lists up to six tasks and projects after `[[` (the edited task is left out). Core's `markdownTextChange` and the bundle's `markdownReferences` read do the work. The suggestion card sits above the keyboard, or above the typed line when the space below it is too small; it never covers the typed line. A rewrite lands only if the editor is still open and the text and caret are still the ones it was computed for. The tab highlight follows a swipe as the page passes halfway.
 - Notes: The draft survives rotation and process death. If a save was in flight at a death, the relaunch sends that same save again and closes the editor. Destination lists None, Areas, active Projects, then Someday / Waiting projects under their own heading, preserving existing order within each group and direct project selection. Destination has RN's search field: it filters projects and areas by title, ignoring case and outer spaces.
 
-- View completion: Mark Done in the visible Status card queues pending checklist text before draft Done, then sends one normal owned Save. Long-press Mark Done to choose a completion time and save through the same path. The draft queue and retained save request survive recovery; a refused draft edit cancels queued completion. Repeat taps, draft changes and Close are blocked during completion. A failed save retains the draft and existing Retry; acknowledgement precedes closing. Reference, terminal, Trash, projected and read-only/archived-project previews have no action.
+- View completion: Mark Done sits beside the status in the Status card when both controls fit. It wraps below the status when space is limited. The action queues pending checklist text before draft Done, then sends one normal owned Save. Long-press Mark Done to choose a completion time and save through the same path. The draft queue and retained save request survive recovery; a refused draft edit cancels queued completion. Repeat taps, draft changes and Close are blocked during completion. A failed save retains the draft and existing Retry; acknowledgement precedes closing. Reference, terminal, Trash, projected and read-only/archived-project previews have no action.
 
 ## Task View tab and checklist
 
@@ -315,11 +315,11 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Project details
 
-- Add task keeps the current project open while the capture form is visible.
+- Add Task keeps the current project open while the capture form is visible. Each project section heading collapses or expands its tasks while the project is open. The section's Add Task button opens capture with that section selected, including when the section is folded or empty. Archived projects allow folding and hide Add Task.
 
 - Reach: Projects › a project › Details. It holds status, area, dates (Review date), a repeat interval (Repeat every N days, weeks, months or years after completion, with Save), scope (Sequential, Parallel), notes with Preview, tags, sections, and attachments. The ⋯ sheet has Duplicate, Archive, Convert to section, and Delete.
 - Shortcuts: Link `mindwtr-native-dev:///open?project=<id>`.
-- Selectors: `project-title-input`, `project-details-toggle`, `project-details-status`, `project-area-sheet`, `project-notes-input`, `project-notes-preview`, `project-tag-input`, `project-section-manager`, `project-section-title-input`, `project-details-attachments`, `project-convert-sheet`, `project-delete-button`, `project-repeat-after-count`, `project-repeat-after-unit`, `project-repeat-after-save`, `project-repeat-error`
+- Selectors: `project-title-input`, `project-details-toggle`, `project-details-status`, `project-area-sheet`, `project-notes-input`, `project-notes-preview`, `project-tag-input`, `project-section-manager`, `project-section-title-input`, `project-section-heading-`, `project-section-add-`, `project-details-attachments`, `project-convert-sheet`, `project-delete-button`, `project-repeat-after-count`, `project-repeat-after-unit`, `project-repeat-after-save`, `project-repeat-error`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectDetails.kt`, `packages/core/src/native-host-contract-project-edit.ts`, `packages/core/src/store-projects/project-actions.ts`
 - Checks: `apps/android-native/scripts/check-project-details-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectDetailsTest.kt`, `apps/android-native/bundle/host-project-repeat.test.ts`, `packages/core/src/native-host-contract-project-lifecycle.test.ts`
 - Notes: Typing help follows RN: inline notes only continue lists; full-screen notes also pair `[`, `(` and a backtick (Backspace right after the pair appears removes the closer first), wrap a selection and link a pasted URL; both list `[[` task and project suggestions in a card that never covers the typed line. Preview shows the typed notes and stores nothing. Review date stores the picked hour and minute with seconds at 0. Completing a repeating project (⋯ › Complete, or Weekly Review) archives it and saves one next run that starts the interval later, as in RN; a replay saves no second run. Each unit option has the selector `project-repeat-after-unit-` plus the unit (day, week, month, year). Saving a repeat interval is refused while an active task in the project repeats.
@@ -366,9 +366,11 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Home-screen widgets and Quick Settings tile
 
+- Android Tasks widget: select a context directly, then tap the header to open Contexts with that context selected.
+
 - Notes: Queued text/audio captures use the configured default area at ingestion; explicit area/project choices take precedence.
 - Reach: Home screen › Widgets › Mindwtr (Tasks, Compact, Quick capture). Quick Settings › the Mindwtr capture tile (RN's tile class).
-- Shortcuts: Tap a widget row's ring to complete it. The widget header opens the app or a widget list.
+- Shortcuts: Tap a widget row's ring to complete it. The widget header opens the app or a widget list. Tap the Tasks widget's arrow to switch lists or change **Group by** for the current list. Today keeps its built-in sections.
 - Code: `apps/android-native/android/widget/src/main/java/tech/dongdongbh/mindwtr/androidwidget/CaptureSyncHeadlessService.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostWidgets.kt`, `apps/android-native/bundle/host-widgets.ts`, `apps/android-native/scripts/build-widgets.mjs`, `apps/mobile/modules/android-widget`
 - Checks: `apps/android-native/scripts/check-widgets-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetRefreshGateTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetAudioDrainTest.kt`, `apps/android-native/android/widget/src/test/java/tech/dongdongbh/mindwtr/androidwidget/CaptureSyncHeadlessServiceTest.kt`
 - Notes: The widget chooser requests fresh published options on open and updates them without clearing search or pending choices. The built-in compact list is named Today; saved Focus filters use the shared Focus task sections.
@@ -487,6 +489,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## AI assistant
 
+- In Clarify or the inline task-editor suggestions, tap the suggested Area to apply it to an unassigned draft.
 - Reach: Settings › Advanced › AI assistant › Enable AI assistant. It has the provider, model suggestions, and the API key. AI also shows in Process Inbox (clarify) and Weekly Review.
 - Selectors: `ai-enabled`, `ai-picker`, `ai-consent-agree`, `ai-consent-cancel`, `ai-answer`, `ai-applied`, `ai-apply-all`, `ai-alert-ok`, `process-ai-clarify`, `review-ai-run`, `review-ai-suggestion`, `review-ai-apply`, `review-ai-error`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AISettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIActions.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIRules.kt`, `apps/android-native/bundle/host-ai.ts`
