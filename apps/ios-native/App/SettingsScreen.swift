@@ -2135,6 +2135,20 @@ struct SettingsScreen: View {
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("general-app-lock-delay")
             }
+            let linkTitles = privacy.object("fetchLinkTitles")
+            if !linkTitles.isEmpty {
+                Toggle(isOn: Binding(get: { linkTitles.flag("value") },
+                                     set: { value in Task { await model.saveLinkTitleLookup(value) } })) {
+                    generalSettingLabel(linkTitles, description: "description")
+                }
+                .tint(palette.tint).padding(14).disabled(!model.generalPreferenceEnabled)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("general-fetch-link-titles")
+                if let failure = model.linkTitleSettingError {
+                    Text(failure).rnFont(13).foregroundStyle(palette.danger)
+                        .accessibilityIdentifier("general-fetch-link-titles-error")
+                }
+            }
             if let failure = model.appLockError {
                 Text(failure).rnFont(13).foregroundStyle(palette.danger)
                     .accessibilityIdentifier("general-app-lock-error")

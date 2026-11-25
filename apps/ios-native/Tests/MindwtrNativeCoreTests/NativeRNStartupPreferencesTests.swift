@@ -29,6 +29,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
             "mindwtr:view:reference:groupBy:v1": "project",
             "mindwtr:view:group-collapse:reference:v1": "{\"project\":[\"legacy-project\"],\"area\":[]}",
             "mindwtr:view:group-collapse:inbox:v1": "{\"project\":[\"legacy-project\"]}",
+            "mindwtr:view:group-collapse:all:v1": "{\"project:legacy-project\":[\"legacy-section\"]}",
             "mindwtr:view:done:v1": "{\"groupBy\":\"completedDate\",\"sortBy\":\"title\"}",
             "mindwtr:view:group-collapse:done:v1": "{\"completedDate\":[\"legacy-day\"]}",
             "mindwtr:view:archived:v1": "{\"groupBy\":\"project\",\"sortBy\":\"due\"}",
@@ -64,6 +65,18 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.manageOpenSectionsFallback, "[\"people\"]")
         XCTAssertEqual(result.historyViews["done"]?["sortBy"] as? String, "title")
         XCTAssertEqual(result.historyViews["done"]?["collapsedGroups"] as? [String: [String]], ["completedDate": ["legacy-day"]])
+        XCTAssertEqual(result.names.projectFolds, "mindwtr:view:group-collapse:all:v1")
+        XCTAssertEqual(result.projectCollapsedGroupsRaw, "{\"project:legacy-project\":[\"legacy-section\"]}")
+    }
+
+    func testNativeProjectFoldsWinOverRNAndEmptyOrMalformedPresenceSuppressesThem() throws {
+        let names = try load().names
+        defaults.set("{\"project:native\":[\"kept\"]}", forKey: names.projectFolds)
+        XCTAssertEqual(try load().projectCollapsedGroupsRaw, "{\"project:native\":[\"kept\"]}")
+        defaults.set("{}", forKey: names.projectFolds)
+        XCTAssertEqual(try load().projectCollapsedGroupsRaw, "{}")
+        defaults.set(7, forKey: names.projectFolds)
+        XCTAssertNil(try load().projectCollapsedGroupsRaw)
     }
 
     func testRehearsalKeepsItsNamesAndNeverUsesProductionNativeOverrides() throws {

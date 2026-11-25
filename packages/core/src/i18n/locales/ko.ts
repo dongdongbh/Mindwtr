@@ -1,5 +1,7 @@
 
 export const koOverrides: Record<string, string> = {
+    "settings.fetchLinkTitles": "페이지 제목 가져오기",
+    "settings.fetchLinkTitlesHint": "연결된 웹사이트에 접속하여 이 기기에 저장한 링크에 이름을 붙입니다.",
     "projects.calendarLimit": "처음 200개의 결과를 표시합니다. 다른 일정을 찾으려면 검색하세요.",
     "projects.calendarTitle": "캘린더",
     "projects.calendarLink": "캘린더 일정 연결",
@@ -1990,7 +1992,7 @@ export const koOverrides: Record<string, string> = {
         'settings.showTray': '시스템 트레이 아이콘 표시',
         'settings.showTrayDesc': '빠른 액세스를 위해 시스템 트레이에 앱 아이콘을 표시합니다.',
         'settings.aiConsentTitle': 'AI 기능을 활성화하시겠습니까?',
-        'settings.aiConsentDescription': '이 기능을 사용하려면 처리를 위해 할 일 데이터가 {provider}로 전송됩니다. 이 데이터는 해당 서비스의 개인정보 처리방침을 따릅니다. Mindwtr는 이 데이터를 수집하지 않습니다. 계속하시겠습니까?',
+        'settings.aiConsentDescription': '영역을 제안할 때는 선택 가능한 영역의 이름과 ID도 전송됩니다. 이 기능을 사용하려면 처리를 위해 할 일 데이터가 {provider}로 전송됩니다. 이 데이터는 해당 서비스의 개인정보 처리방침을 따릅니다. Mindwtr는 이 데이터를 수집하지 않습니다. 계속하시겠습니까?',
         'settings.aiConsentCancel': '취소',
         'settings.aiConsentAgree': '동의',
         'settings.on': '켜기',
@@ -2184,8 +2186,8 @@ export const koOverrides: Record<string, string> = {
         'settings.aiMobile.offlineModelPathIsFolder': '오프라인 모델 경로가 폴더입니다 ({{path}}). 제거하고 다시 시도해 주세요.',
         'settings.aiMobile.offlineModelPathIsUnsafe': '오프라인 모델 경로는 수정하기에 안전하지 않습니다 ({{path}}).',
         'settings.aiMobile.suggestions': '제안',
-        'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes': 'AI 어시스턴트를 사용하기 위해 할 일 텍스트 및 선택적 노트가 API 키를 사용하여 구성된 OpenAI 호환 엔드포인트(예: 로컬 또는 자체 호스팅 LLM 서버)로 직접 전송됩니다. Mindwtr는 이 데이터를 수집하지 않습니다. 계속하시겠습니까?',
-        'settings.aiMobile.aiAssistantPrivacyPromptForProvider': 'AI 어시스턴트를 사용하기 위해 할 일 텍스트 및 선택적 노트가 API 키를 사용하여 {{provider}}로 직접 전송됩니다. Mindwtr는 이 데이터를 수집하지 않습니다. 제공자 개인정보 보호정책: {{privacyUrl}}. 계속하시겠습니까?',
+        'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes': '영역을 제안할 때는 선택 가능한 영역의 이름과 ID도 전송됩니다. AI 어시스턴트를 사용하기 위해 할 일 텍스트 및 선택적 노트가 API 키를 사용하여 구성된 OpenAI 호환 엔드포인트(예: 로컬 또는 자체 호스팅 LLM 서버)로 직접 전송됩니다. Mindwtr는 이 데이터를 수집하지 않습니다. 계속하시겠습니까?',
+        'settings.aiMobile.aiAssistantPrivacyPromptForProvider': '영역을 제안할 때는 선택 가능한 영역의 이름과 ID도 전송됩니다. AI 어시스턴트를 사용하기 위해 할 일 텍스트 및 선택적 노트가 API 키를 사용하여 {{provider}}로 직접 전송됩니다. Mindwtr는 이 데이터를 수집하지 않습니다. 제공자 개인정보 보호정책: {{privacyUrl}}. 계속하시겠습니까?',
         'settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted': 'API 키가 필요한 경우 로컬 또는 자체 호스팅 OpenAI 호환 서버용 API 키를 사용하세요.',
         'settings.aiMobile.taskTextSentToProvider': '활성화되면 할 일 텍스트가 API 키를 사용하여 {{provider}}로 직접 전송됩니다.',
         'settings.aiMobile.whisperDownloadsRequireADevBuildOrProductionBuildNot': 'Whisper 다운로드는 개발 빌드 또는 프로덕션 빌드가 필요합니다 (Expo Go 아님).',

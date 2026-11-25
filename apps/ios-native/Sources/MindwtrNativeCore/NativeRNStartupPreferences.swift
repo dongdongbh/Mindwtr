@@ -17,6 +17,7 @@ public struct NativeRNStartupPreferences {
         public var theme: String { devicePrefix + "@mindwtr_theme" }
         public var taskOpenMode: String { devicePrefix + "mindwtr:view:taskOpenMode:v1" }
         public var inboxFolds: String { devicePrefix + "mindwtr:view:group-collapse:inbox:v1" }
+        public var projectFolds: String { devicePrefix + "mindwtr:view:group-collapse:all:v1" }
 
         fileprivate init(prefix: String, devicePrefix: String, manage: String) {
             self.devicePrefix = devicePrefix
@@ -43,6 +44,7 @@ public struct NativeRNStartupPreferences {
     public let referenceGroupBy: String?
     public let referenceCollapsedGroups: [String: [String]]
     public let inboxCollapsedGroupsRaw: String?
+    public let projectCollapsedGroupsRaw: String?
     public let historyViews: [String: [String: Any]]
     public let manageOpenSectionsFallback: String?
 
@@ -77,6 +79,7 @@ public struct NativeRNStartupPreferences {
         projectShowCompleted = try boolean("mindwtr:view:project-detail:show-completed:v1", names.projectShowCompleted)
         pomodoroCollapsed = try boolean("@mindwtr_pomodoro_collapsed", names.pomodoroCollapsed)
         inboxCollapsedGroupsRaw = try string("mindwtr:view:group-collapse:inbox:v1", names.inboxFolds)
+        projectCollapsedGroupsRaw = try string("mindwtr:view:group-collapse:all:v1", names.projectFolds)
         if defaults.object(forKey: names.manageOpenSections) == nil {
             manageOpenSectionsFallback = try legacy.value(forKey: "mindwtr:settings:manage:openSections")
         } else { manageOpenSectionsFallback = nil }

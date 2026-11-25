@@ -267,6 +267,7 @@ function readGeneralEdit(value: unknown, calendarSystemShown: boolean): GeneralS
             case 'showTaskAge':
             case 'appLock':
             case 'appSearch':
+            case 'fetchLinkTitles':
                 return typeof v === 'boolean';
             default: return false;
         }

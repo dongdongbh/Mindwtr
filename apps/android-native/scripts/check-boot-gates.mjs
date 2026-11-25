@@ -1468,7 +1468,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     const iosPreparedCommits = ['captureCommit', 'captureLinesCommit', 'draftCommit'];
 
 
-    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment'];
+    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment', 'applyLinkTitle'];
 
 
     const unwiredWrites = [];
@@ -1551,7 +1551,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     assert.deepEqual([...new Set(writeCalls)].sort(), [...coreWrites].sort(), 'the journaled methods call exactly core\'s write commands');
 
 
-    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'] };
+    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'], iosLinkTitleSetting: ['setGeneralSetting'] };
     {
         const registry = readFileSync(resolve(app, '../ios-native/Sources/MindwtrNativeCore/HostMethod.swift'), 'utf8');
         for (const [name, shared] of Object.entries(iosJournaledSharedWrites)) {
@@ -1945,7 +1945,7 @@ assert.match(model, /error = editRefusal\s+saveQueued = false/);
 assert.match(editorUi, /LaunchedEffect\(coreValue\) \{ if \(!pending\) text = coreValue \}/);
 assert.match(editorUi, /RetryButton\(model::reloadEditor, !busy && !failed && !editsPending\)/);
 assert.match(model, /\.put\("amount", amount \?: latest\?\.get\("amount"\) \?: shown\.getInt\("amount"\)\)/);
-assert.match(model, /fun editFields\(values: Map<String, Any\?>\) =\s*editDraft\(JSONObject\(\)\.put\("type", "fields"\)/);
+assert.match(model, /fun editFields\(values: Map<String, Any\?>\) \{\s*if \("projectId" in values \|\| "areaId" in values\) ai\.destinationEdited\(\)\s*editDraft\(JSONObject\(\)\.put\("type", "fields"\)/);
 assert.match(editorUi, /if \(\(current\[field\] \?: "null"\) != \(sent\[field\] \?: "null"\)\) current\[field\] \?: "null" else reply\.draft\[field\] \?: "null"/);
 
 assert.match(editorUi, /DateButton\(part\.label, label, !locked, Modifier\.weight\(1f\)\) \{ pickDate\(id\) \}/);
@@ -2464,7 +2464,7 @@ assert.equal(model.match(/runtime\.projects\(projectTagFilter\)/g).length, 2, 'r
 
 
 assert.equal(model.match(/projectWindow\(runtime, /g).length, 3, 'the first window, the next, and a filter edit\'s first window');
-assert.match(model, /runtime\.menuRead\("projectDetailFilterView", JSONObject\(\)\.put\("projectId", id\)[\s\S]{0,200}\.put\("showCompleted", projectShowCompleted\)\.put\("completedCollapsed", projectCompletedCollapsed\)\s+\.put\("filters", projectDetails\.listFilterState\)\.put\("filterSheetOpen", projectDetails\.listFilterSheet != null\)/);
+assert.match(model, /runtime\.menuRead\("projectDetailFilterView", JSONObject\(\)\.put\("projectId", id\)[\s\S]{0,200}\.put\("showCompleted", projectShowCompleted\)\.put\("completedCollapsed", projectCompletedCollapsed\)\s+\.put\("collapsedSectionIds", JSONArray\(collapsedProjectSectionIds\)\)\s+\.put\("filters", projectDetails\.listFilterState\)\.put\("filterSheetOpen", projectDetails\.listFilterSheet != null\)/);
 assert.match(source('ViewState.kt'), /const val PROJECT_SHOW_COMPLETED_KEY = "mindwtr:view:project-detail:show-completed:v1"/);
 assert.match(model, /prefs\.edit\(\)\.putString\(PROJECT_SHOW_COMPLETED_KEY, on\.toString\(\)\)\.apply\(\)/);
 assert.equal([activity, owner, editorUi, focusUi, projectsUi].join('\n').match(/\.projects\(\)|projectDetail\(/g), null);
@@ -2496,7 +2496,7 @@ assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) k
 assert.match(model, /if \(failure\.message\?\.startsWith\("TASK_NOT_FOUND"\) != true\) throw failure\s+null/);
 
 assert.match(projectsUi, /LaunchedEffect\(owner\) \{\s*owner\.repeatOnLifecycle\(Lifecycle\.State\.RESUMED\) \{ model\.refreshProjects\(\) \}/);
-assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 7, 'the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
+assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 8, 'section collapse, the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
 assert.match(hostEntry, /projectList\(tagFilter = '__all__'\): string \{\s+return submit\(async \(\) => \{\s+requireSaved\(\);\s+return unwrap\(contract\.getFilteredProjects\(\{ tagFilter, moves: true \}\)\);/,
     'the Projects list asks core to match the Tag filter (RN buildProjectGroups), with the moves');
 assert.match(projectsUi, /val heading = if \(active\) "\$\{t\("projects\.tagFilter"\)\}: \$\{projectTagLabel\(projectTagFilter\)\}" else t\("projects\.tagFilter"\)\s+val action = t\(if \(projectTagFilterOpen\) "filters\.hide" else "filters\.show"\)/,
@@ -4061,7 +4061,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert(gtd.includes('<SettingToggleRow') && !/trackColor|thumbColor/.test(gtd), 'RN\'s GTD switches keep SettingToggleRow\'s default');
 
     const general = rnSource('components/settings/general-settings-screen.tsx');
-    assert.equal(general.match(/trackColor=\{\{ false: tc\.secondaryText, true: tc\.tint \}\}/g)?.length, 3);
+    const generalSwitches = general.match(/<(?:Switch|SettingToggleRow)\b[\s\S]*?\/>/g) ?? [];
+    assert.ok(generalSwitches.length > 0);
+    for (const control of generalSwitches) assert.match(control, /trackColor=\{\{ false: tc\.secondaryText, true: tc\.tint \}\}/);
     assert.doesNotMatch(general, /thumbColor/);
     assert.equal(props('generalSwitch'), 'colors.secondaryText, colors.tint');
 
@@ -10287,8 +10289,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(source('StartupPrompts.kt'), /shell\.menu\.whenIdle \{ shell\.menu\.openProjects\(projectId\) \}/);
 
 
-    assert.match(header, /\{ openProjectId\?\.let\(::openProjectCapture\) \}[\s\S]{0,200}testTag\("project-add-task-button"\)/);
-    assert.match(source('InboxViewModel.kt'), /fun openProjectCapture\(projectId: String\) \{[\s\S]{0,200}put\("initialProps", JSONObject\(\)\.put\("projectId", projectId\)\.put\("status", "next"\)\.toString\(\)\)\s+\.put\("returnTo", "\/projects-screen\?projectId=\$\{android\.net\.Uri\.encode\(projectId\)\}"\)[\s\S]{0,300}ui \{ captureModal\.opened\(params, reply\) \}/);
+    assert.match(header, /\{ openProjectId\?\.let \{ openProjectCapture\(it\) \} \}[\s\S]{0,200}testTag\("project-add-task-button"\)/);
+    assert.match(source('InboxViewModel.kt'), /fun openProjectCapture\(projectId: String, sectionId: String\? = null\) \{[\s\S]{0,200}val initialProps = JSONObject\(\)\.put\("projectId", projectId\)\.put\("status", "next"\)\.put\("sectionId", sectionId\)\s+val params = JSONObject\(\)\.put\("initialProps", initialProps\.toString\(\)\)\s+\.put\("returnTo", "\/projects-screen\?projectId=\$\{android\.net\.Uri\.encode\(projectId\)\}"\)[\s\S]{0,300}ui \{ captureModal\.opened\(params, reply\) \}/);
     assert.match(source('CaptureModalModel.kt'), /private fun end\(close: JSONObject, leave: Boolean = true\) \{\s+keep\(null\)\s+inFlight = null\s+close\.menuText\("returnToProjectId"\)\?\.let \{ id -> shell\.menu\.whenIdle \{ shell\.openProject\(id\) \} \}/);
 
     assert.doesNotMatch(source('CaptureScreen.kt') + source('InboxViewModel.kt'), /presetPatch|withPreset|val preset: JSONObject/);
@@ -10299,7 +10301,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const header = source('ProjectsScreen.kt'), details = source('ProjectDetails.kt');
     assert.match(header, /\{ projectDetails\.openViewOptions\(\) \}[\s\S]{0,200}testTag\("project-task-view-options-button"\)/);
     assert.match(header, /val active = projectShowCompleted \|\| projectDetails\.customSort/);
-    assert.match(header, /if \(entry\.collapsible\) CompletedHeading\(entry, enabled = !busy && failedAction == null, toggle = model::toggleProjectCompleted\)/);
+    assert.match(header, /val enabled = !busy && failedAction == null[\s\S]{0,600}entry\.collapsible -> CompletedHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)/);
     assert.match(details, /"project-view-sort-option"[\s\S]{0,600}"project-view-completed-option"/);
     assert.match(details, /edit\(projectId, "sort", answer = \{ readSort\(\) \}\) \{ put\("sortBy", sortBy\) \}/);
     assert.match(hostEntry, /projectTaskSortOptions: \(input\) => contract\.getProjectTaskSortOptions\(input\)/);

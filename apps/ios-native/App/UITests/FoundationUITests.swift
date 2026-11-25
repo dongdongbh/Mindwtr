@@ -1,3 +1,4 @@
+import Network
 import XCTest
 
 private func pageScroll(_ app: XCUIApplication) -> XCUIElement {
@@ -26,7 +27,20 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-mode-view")
         let complete = app.buttons["task-preview-mark-done"]
         boardEnabled(complete)
-        XCTAssertGreaterThanOrEqual(complete.frame.height, 44)
+        let status = app.staticTexts["task-preview-status-value"]
+        XCTAssertTrue(status.exists)
+        let statusFrame = status.frame
+        let completionFrame = complete.frame
+        let statusCenter = CGPoint(x: statusFrame.midX, y: statusFrame.midY)
+        let completionCenter = CGPoint(x: completionFrame.midX, y: completionFrame.midY)
+        XCTAssertFalse(completionFrame.contains(statusCenter))
+        XCTAssertFalse(statusFrame.contains(completionCenter))
+        if !largest {
+            XCTAssertLessThan(statusCenter.x, completionFrame.minX)
+            XCTAssertTrue((completionFrame.minY...completionFrame.maxY).contains(statusCenter.y))
+        }
+        XCTAssertGreaterThanOrEqual(completionFrame.width, 44)
+        XCTAssertGreaterThanOrEqual(completionFrame.height, 44)
         let picture = XCTAttachment(screenshot: app.screenshot()); picture.name = "Preview Mark Done"; picture.lifetime = .keepAlways; add(picture)
         complete.tap()
         XCTAssertTrue(complete.waitForNonExistence(timeout: 40))
@@ -1645,6 +1659,27 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["link-notice"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["tab-inbox"].isSelected)
         XCTAssertFalse(app.textViews["capture-input"].exists)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testNativeWidgetContextLinkOpensContextsWithTheTokenSelected() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [
+            seedTask("task1485-phone", "Task1485 phone call", status: "next", ["contexts": ["@task1485phone"]]),
+            seedTask("task1485-desk", "Task1485 desk work", status: "next", ["contexts": ["@task1485desk"]]),
+        ])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/context%3A%40task1485phone")
+        let list = app.scrollViews["contexts-scroll"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30))
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["contexts-chip-@task1485phone"])
+        waitForExpectations(timeout: 30)
+        boardEnabled(list.buttons["Task1485 phone call"], timeout: 30)
+        XCTAssertFalse(list.buttons["Task1485 desk work"].exists)
+        XCTAssertFalse(app.scrollViews["widget-list-scroll"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
@@ -5245,6 +5280,65 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
         waitForExpectations(timeout: 30)
         saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Stale draft 1600")
+    }
+
+    func testProjectSectionsCollapseAndAddTaskInPlace() {
+        let app = uiApp()
+        func section(_ id: String, _ title: String, order: Int) -> [String: Any] {
+            ["id": id, "projectId": "task1611-project", "title": title, "order": order,
+             "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        }
+        let seed = seedDocument(tasks: [seedTask("task1611-alpha-task", "Task1611 alpha task", status: "next",
+                                                 ["projectId": "task1611-project", "sectionId": "task1611-alpha"])],
+                                projects: [seedProject("task1611-project", "Task1611 Project")],
+                                sections: [section("task1611-alpha", "Task1611 Alpha", order: 0),
+                                           section("task1611-empty", "Task1611 Empty", order: 1)])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1611-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        let scroll = app.scrollViews["project-detail-scroll"]
+        let alphaTask = scroll.buttons["Task1611 alpha task"]
+        boardEnabled(alphaTask, timeout: 30)
+        boardEnabled(app.buttons["project-section-toggle-task1611-empty"], timeout: 30)
+        boardTap(app, "project-section-toggle-task1611-alpha")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: alphaTask)
+        waitForExpectations(timeout: 30)
+        XCTAssertTrue(app.buttons["project-section-toggle-task1611-alpha"].exists)
+        boardTap(app, "project-section-toggle-task1611-alpha")
+        boardEnabled(alphaTask, timeout: 30)
+        boardTap(app, "project-section-add-task-task1611-empty")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 30)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1611 Project / Task1611 Empty"),
+                    evaluatedWith: app.buttons["capture-destination"])
+        waitForExpectations(timeout: 30)
+        capture.tap(); capture.typeText("Task1611 section capture")
+        boardTap(app, "capture-save")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
+        waitForExpectations(timeout: 30)
+        let saved = scroll.buttons["Task1611 section capture"]
+        boardEnabled(saved, timeout: 30)
+        boardTap(app, "project-section-toggle-task1611-empty")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: saved)
+        waitForExpectations(timeout: 30)
+        boardEnabled(alphaTask, timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        app.terminate()
+        app.launch()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1611-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        boardEnabled(alphaTask, timeout: 30)
+        boardEnabled(app.buttons["project-section-toggle-task1611-empty"], timeout: 30)
+        XCTAssertEqual(app.buttons["project-section-toggle-task1611-empty"].value as? String, "Expand")
+        XCTAssertFalse(saved.exists)
+        boardTap(app, "project-section-toggle-task1611-empty")
+        boardEnabled(saved, timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
     private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
@@ -42105,3 +42199,113 @@ extension FoundationUITests {
     }
 }
 
+
+private final class LinkTitleFixtureServer: @unchecked Sendable {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "link-title-fixture")
+    private let lock = NSLock()
+    private var count = 0
+    var requests: Int { lock.lock(); defer { lock.unlock() }; return count }
+
+    init(html: String) throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        let body = Data(html.utf8)
+        listener.newConnectionHandler = { [weak self, queue] connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { _, _, _, _ in
+                if let self { self.lock.lock(); self.count += 1; self.lock.unlock() }
+                let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+                connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+    }
+
+    func start() throws -> String {
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { ready.signal() }
+            if case .failed = state { ready.signal() }
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 10) == .success, let port = listener.port?.rawValue else { throw CocoaError(.fileReadUnknown) }
+        return "http://127.0.0.1:\(port)"
+    }
+
+    func stop() { listener.cancel() }
+}
+
+extension FoundationUITests {
+    func testShortcutCaptureLinkTakesItsPageTitle() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<title>Task1606 Shortcut Page</title>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument()), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev:///capture?title=https%3A%2F%2Fnews.mindwtr.app%2Fshortcut")!)
+        let input = app.textViews["capture-input"]
+        let prefilled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (input.value as? String) == "https://news.mindwtr.app/shortcut" }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [prefilled], timeout: 30), .completed)
+        boardTap(app, "capture-save")
+        boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["Task1606 Shortcut Page"], timeout: 40)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testCapturedLinkTakesItsPageTitleAndTheSwitchStopsLookups() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<html><head><title>Task1606 Fixture &amp; Page</title></head><body>x</body></html>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        func capture(_ text: String) {
+            boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+            let input = app.textViews["capture-input"]
+            boardEnabled(input, timeout: 30)
+            input.typeText(text)
+            boardTap(app, "capture-save")
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: input)
+            waitForExpectations(timeout: 30)
+            boardTap(app, "tab-inbox")
+        }
+        capture("https://news.mindwtr.app/task1606")
+        boardEnabled(app.buttons["Task1606 Fixture & Page"], timeout: 40)
+        XCTAssertEqual(server.requests, 1)
+
+        boardTap(app, "tab-menu")
+        let settings = app.buttons["menu-settings"]
+        boardEnabled(settings)
+        if !settings.isHittable, app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch.exists {
+            task442Reveal(app, settings, in: app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch)
+        }
+        boardTap(app, "menu-settings")
+        task442Reveal(app, app.buttons["settings-general"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-general")
+        let lookup = app.switches["general-fetch-link-titles"]
+        revealPagedElement(app, lookup, in: app.scrollViews["general-scroll"])
+        boardEnabled(lookup)
+        XCTAssertEqual(lookup.value as? String, "1")
+        XCTAssertTrue(lookup.label.contains("Look up page titles"))
+        lookup.tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "0"), evaluatedWith: lookup)
+        waitForExpectations(timeout: 30)
+
+        app.terminate(); app.launch()
+        capture("https://news.mindwtr.app/task1606-off")
+        boardEnabled(app.buttons["https://news.mindwtr.app/task1606-off"], timeout: 30)
+        Thread.sleep(forTimeInterval: 6)
+        XCTAssertTrue(app.buttons["https://news.mindwtr.app/task1606-off"].exists)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+}

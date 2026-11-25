@@ -9497,7 +9497,8 @@ private final class Engine: @unchecked Sendable {
 
     private func readTaskAICanonicalWitness(_ raw: String) throws -> [String: Any] {
         let value = try NativeTaskAIJSON.object(invoke("iosTaskAIWitness", arguments: [raw]))
-        guard Set(value.keys) == Set(["language", "projectContext", "contextTaskIDs"]),
+        _ = try NativeTaskAIJSON.areaIDs(value)
+        guard Set(value.keys).subtracting(["areaIds"]) == Set(["language", "projectContext", "contextTaskIDs"]),
               NativeTaskAIJSON.text(value["language"], maximum: 100, nonempty: true),
               let ids = value["contextTaskIDs"] as? [String], ids.count <= 20, Set(ids.map { Data($0.utf8) }).count == ids.count,
               ids.allSatisfy({ NativeTaskAIJSON.text($0, maximum: 500, nonempty: true) }) else { throw NativeTaskAIJSON.invalid }
@@ -9509,7 +9510,17 @@ private final class Engine: @unchecked Sendable {
         return value
     }
 
-    private func taskAIWitness(_ request: [String: Any], contextIDs: [String]) throws -> Any {
+    private func taskAIAreas(_ ids: [String]) throws -> [[String: Any]] {
+        guard !ids.isEmpty else { return [] }
+        let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let raw = try requireDatabase().execute("SELECT id,name FROM areas WHERE id IN (\(slots)) AND deletedAt IS NULL ORDER BY id", parametersJSON: Self.ownedJSON(ids))
+        guard let areas = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [[String: Any]], areas.count == ids.count else {
+            throw NativeTaskAIJSON.unavailable
+        }
+        return areas
+    }
+
+    private func taskAIWitness(_ request: [String: Any], contextIDs: [String], areaIDs: [String]) throws -> Any {
         guard let id = request["id"] as? String, let draft = request["draft"] as? [String: Any] else { throw NativeTaskAIJSON.invalid }
         let sqlite = try requireDatabase()
         let rows = try NativeJSON.jsonObject(with: Data(sqlite.execute("SELECT rowid AS _rowid,* FROM tasks WHERE id=?", parametersJSON: Self.ownedJSON([id])).utf8)) as? [[String: Any]]
@@ -9527,7 +9538,7 @@ private final class Engine: @unchecked Sendable {
             siblings.append(try NativeJSON.jsonObject(with: Data(raw.utf8)))
         }
         let features = settings["features"] as? [String: Any] ?? [:]
-        return ["task": task, "projects": projects, "siblings": siblings, "ai": settings["ai"] ?? [:],
+        return ["task": task, "areas": try taskAIAreas(areaIDs), "projects": projects, "siblings": siblings, "ai": settings["ai"] ?? [:],
                 "timeEstimates": features["timeEstimates"] ?? NSNull(), "language": settings["language"] ?? NSNull()] as [String: Any]
     }
 
@@ -9560,9 +9571,10 @@ private final class Engine: @unchecked Sendable {
         guard let provider = NativeAISettingsProjection.Provider(rawValue: configuration["provider"] as? String ?? "openai") else { throw NativeTaskAIJSON.unavailable }
         let canonical = try readTaskAICanonicalWitness(optionsRaw)
         let contextIDs = canonical["contextTaskIDs"] as! [String]
+        let areaIDs = input["operation"] as? String == "clarify" ? try NativeTaskAIJSON.areaIDs(canonical) : []
         let language = canonical["language"] as! String
         taskAIRuntimeLanguage = language
-        let witness = try taskAIWitness(input, contextIDs: contextIDs), generation = attachmentGeneration
+        let witness = try taskAIWitness(input, contextIDs: contextIDs, areaIDs: areaIDs), generation = attachmentGeneration
         let legacy = try storage.get("mindwtr-ai-key:" + provider.rawValue)
         let registry = NativeAttachmentLocalRequests()
         #if DEBUG
@@ -9583,7 +9595,7 @@ private final class Engine: @unchecked Sendable {
                       self.aiReadmittedSettingTurn == nil,
                       self.captureAITurn == nil, !self.cleanupOwed, !self.foregroundCleanupActive,
                       try Self.bindingIdentity(self.databaseURL) == library,
-                      try Self.taskAIEqual(self.taskAIWitness(input, contextIDs: contextIDs), witness) else { throw NativeTaskAIJSON.unavailable }
+                      try Self.taskAIEqual(self.taskAIWitness(input, contextIDs: contextIDs, areaIDs: areaIDs), witness) else { throw NativeTaskAIJSON.unavailable }
                 let current = try self.editorDrafts.readOwnedCheckpoint()
                 guard current?.attempt == nil, Self.taskAIEditorEqual(current?.snapshot, editor),
                       checkpoint.map({ before in current.map { before.matches($0) } ?? false }) ?? (current == nil) else { throw NativeTaskAIJSON.unavailable }
@@ -10011,7 +10023,7 @@ private final class Engine: @unchecked Sendable {
         try NativeInboxAIJSON.witness(invoke("iosInboxAIWitness", arguments: [raw]))
     }
 
-    private func inboxAIDurableWitness(_ id: String) throws -> Any {
+    private func inboxAIDurableWitness(_ id: String, areaIDs: [String]) throws -> Any {
         let sqlite = try requireDatabase()
         let raw = try sqlite.execute("SELECT rowid AS _rowid,* FROM tasks WHERE id=?", parametersJSON: Self.ownedJSON([id]))
         guard let rows = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [[String: Any]], rows.count == 1,
@@ -10023,7 +10035,7 @@ private final class Engine: @unchecked Sendable {
         }
         let settings = try taskAISettings()
         let contexts = try NativeJSON.jsonObject(with: Data(sqlite.execute("SELECT id,contexts FROM tasks WHERE deletedAt IS NULL AND purgedAt IS NULL AND status<>'archived' AND contexts IS NOT NULL AND contexts<>'[]' ORDER BY id").utf8))
-        return ["task": task, "project": project, "contexts": contexts, "ai": settings["ai"] ?? [:],
+        return ["task": task, "areas": try taskAIAreas(areaIDs), "project": project, "contexts": contexts, "ai": settings["ai"] ?? [:],
                 "features": (settings["features"] as? [String: Any])?["timeEstimates"] ?? NSNull(),
                 "language": settings["language"] ?? NSNull()] as [String: Any]
     }
@@ -10039,7 +10051,8 @@ private final class Engine: @unchecked Sendable {
         let language = canonical["language"] as! String; taskAIRuntimeLanguage = language
         let settings = try taskAISettings(), configuration = settings["ai"] as? [String: Any] ?? [:]
         guard let provider = NativeAISettingsProjection.Provider(rawValue: configuration["provider"] as? String ?? "openai") else { throw NativeTaskAIJSON.unavailable }
-        let witness = try inboxAIDurableWitness(id), generation = attachmentGeneration
+        let areaIDs = try NativeTaskAIJSON.areaIDs(canonical)
+        let witness = try inboxAIDurableWitness(id, areaIDs: areaIDs), generation = attachmentGeneration
         let legacy = try storage.get("mindwtr-ai-key:" + provider.rawValue)
         let registry = NativeAttachmentLocalRequests()
         #if DEBUG
@@ -10061,7 +10074,7 @@ private final class Engine: @unchecked Sendable {
                       self.captureAITurn == nil,
                       !self.cleanupOwed, !self.foregroundCleanupActive, try self.editorDrafts.read() == nil,
                       try Self.bindingIdentity(self.databaseURL) == library,
-                      try Self.taskAIEqual(self.inboxAIDurableWitness(id), witness) else { throw NativeTaskAIJSON.unavailable }
+                      try Self.taskAIEqual(self.inboxAIDurableWitness(id, areaIDs: areaIDs), witness) else { throw NativeTaskAIJSON.unavailable }
                 try storage.validateAIProviderDeviceMetadataRead()
             })
         return TaskAIPreload(secrets: secrets, provider: provider, legacy: legacy, http: http)
@@ -22087,10 +22100,11 @@ private final class Engine: @unchecked Sendable {
         guard request["source"] as? String == "project",
               ["inbox", "next", "waiting", "someday", "done", "reference"].contains(request["status"] as? String ?? ""),
               let params = request["params"] as? [String: Any],
-              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]),
+              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]),
               let projectID = params["projectId"] as? String, !projectID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               projectID.utf16.count <= 500,
               isBoolean(params["showCompleted"]), isBoolean(params["completedCollapsed"]),
+              isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
               params["filters"] is [String: Any],
               params["filterSheetOpen"] == nil || isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else { return false }
         var selection = request
@@ -25126,7 +25140,7 @@ private final class Engine: @unchecked Sendable {
             guard command.version == 2, command.editorDraft == nil, !retainedOrdinary else { throw NativeShortcutCaptureBatch.invalid }
             return try arguments(command.method, command.argumentsJSON)
         }
-        if ["iosSiriReminderApply", "iosProjectRepeatWrite"].contains(command.method) {
+        if ["iosSiriReminderApply", "iosProjectRepeatWrite", "iosLinkTitleWrite", "iosLinkTitleSetting"].contains(command.method) {
             guard command.version == 2, command.editorDraft == nil else { throw HostFailure("Malformed native write journal") }
             return try arguments(command.method, command.argumentsJSON)
         }
@@ -26590,6 +26604,13 @@ private final class Engine: @unchecked Sendable {
         guard let offset = value as? [String: Any], Set(offset.keys) == Set(["amount", "unit"]),
               isInteger(offset["amount"]), offset["unit"] is String else { return false }
         return true
+    }
+
+    private static func isOptionalProjectSectionIDList(_ value: Any?) -> Bool {
+        guard let value else { return true }
+        return (value as? [String])?.allSatisfy({
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 500
+        }) == true
     }
 
     private static func isBoolean(_ value: Any?) -> Bool {
@@ -29401,7 +29422,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "syncBadge", "moveDialog"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -29470,7 +29491,7 @@ private final class Engine: @unchecked Sendable {
                     if contextsSelection { try Self.validateContextsFilters(params["filters"] as Any) }
                 } else if let params = input["params"] {
                     let parameterKeys: Set<String> = projectSelection
-                        ? ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]
+                        ? ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]
                         : referenceSelection ? ["groupBy", "includeArchivedProjects", "collapsedGroupIds", "filters"]
                         : inboxSelection ? ["groupBy", "collapsedGroupIds", "filters"]
                         : waitingSelection ? ["person"]
@@ -29485,6 +29506,7 @@ private final class Engine: @unchecked Sendable {
                     guard try NativeJSON.hasUniqueObjectKeys(json), let params = input["params"] as? [String: Any],
                           let id = params["projectId"] as? String, !id.isEmpty, id.utf16.count <= 500,
                           Self.isBoolean(params["showCompleted"]), Self.isBoolean(params["completedCollapsed"]),
+                          Self.isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
                           params["filters"] is [String: Any],
                           params["filterSheetOpen"] == nil || Self.isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else {
                         throw HostFailure("INVALID_INPUT: Project selection requires the accepted project view context")
@@ -29652,7 +29674,7 @@ private final class Engine: @unchecked Sendable {
                 let picker = name == "projectDetailFilterOptions"
                 let required: Set<String> = ["projectId", "offset", "limit", "showCompleted", "completedCollapsed", "filters"]
                 let requiredFields = picker ? required.union(["picker", "query"]) : required
-                let allowed = requiredFields.union(picker ? ["revision"] : ["revision", "filterEdit", "filterSheetOpen"])
+                let allowed = requiredFields.union(picker ? ["revision", "collapsedSectionIds"] : ["revision", "filterEdit", "filterSheetOpen", "collapsedSectionIds"])
                 guard json.utf8.count <= 2_000_000,
                       requiredFields.isSubset(of: Set(input.keys)), Set(input.keys).isSubset(of: allowed),
                       let id = input["projectId"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -29664,7 +29686,8 @@ private final class Engine: @unchecked Sendable {
                       input["revision"] == nil || input["revision"] is String,
                       offset.doubleValue == 0 || input["revision"] is String,
                       input["filterEdit"] == nil || input["filterEdit"] is [String: Any],
-                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]) else {
+                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]),
+                      Self.isOptionalProjectSectionIDList(input["collapsedSectionIds"]) else {
                     throw HostFailure("Unsupported native Project task filter input")
                 }
                 if picker {

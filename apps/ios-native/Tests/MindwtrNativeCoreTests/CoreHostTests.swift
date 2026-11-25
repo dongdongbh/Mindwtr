@@ -41273,6 +41273,66 @@ extension CoreHostTests {
         XCTAssertEqual(writes, 0); XCTAssertEqual(journals, 0)
         await core.close()
     }
+
+    func testProjectSectionCollapseHostReadsHideTasksAndKeepPickerRevisionWithoutWrites() async throws {
+        let id = try await seedInlineChecklistHost()
+        let projectID = try XCTUnwrap(storedTask(id)["projectId"] as? String)
+        let at = "2026-10-01T12:00:00.000Z"
+        let sql = try SQLiteBridge(url: database)
+        _ = try sql.execute("INSERT INTO sections (id, projectId, title, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            parametersJSON: json(["task1611-section", projectID, "Plan", 0, at, at, 1]))
+        _ = try sql.execute("UPDATE tasks SET sectionId = 'task1611-section' WHERE id = ?", parametersJSON: json([id]))
+        sql.close()
+        let faults = HostIOFaults(), core = host(faults, bundleURL: try dateBundle(at: "2026-10-02T13:00:00.000Z"))
+        _ = try await core.start()
+        var writes = 0, journals = 0
+        faults.beforeSQL = { sql in
+            if sql.range(of: #"(?i)^\s*(INSERT|UPDATE|DELETE)\b"#, options: .regularExpression) != nil { writes += 1 }
+        }
+        faults.journalWrite = { journals += 1 }
+        func view(_ collapsed: [String], sheetOpen: Bool = false) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["projectDetailFilterView", json([
+                "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+                "filters": [:] as [String: Any], "filterSheetOpen": sheetOpen, "collapsedSectionIds": collapsed])])))
+        }
+        func rows(_ page: [String: Any]) -> [String] {
+            (page["items"] as? [[String: Any]] ?? []).compactMap { ($0["row"] as? [String: Any])?["id"] as? String }
+        }
+        func heading(_ page: [String: Any]) throws -> [String: Any] {
+            try XCTUnwrap((page["items"] as? [[String: Any]])?.first { $0["sectionId"] as? String == "task1611-section" })
+        }
+        let open = try await view([])
+        XCTAssertEqual(rows(open), [id])
+        XCTAssertEqual(try heading(open)["collapsed"] as? Bool, false)
+        XCTAssertEqual((open["controls"] as? [String: Any])?["collapsedSectionIds"] as? [String], [])
+        let folded = try await view(["task1611-section"])
+        XCTAssertEqual(rows(folded), [])
+        XCTAssertEqual(try heading(folded)["collapsed"] as? Bool, true)
+        XCTAssertEqual(try heading(folded)["count"] as? Int, 1)
+        XCTAssertEqual((folded["controls"] as? [String: Any])?["collapsedSectionIds"] as? [String], ["task1611-section"])
+        let sheet = try await view(["task1611-section"], sheetOpen: true)
+        let picker = try object(await core.call("menuRead", argumentsJSON: json(["projectDetailFilterOptions", json([
+            "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+            "filters": [:] as [String: Any], "picker": "tokens", "query": "", "collapsedSectionIds": ["task1611-section"]])])))
+        XCTAssertEqual(picker["viewRevision"] as? String, sheet["revision"] as? String)
+        let filters = try XCTUnwrap(open["filters"] as? [String: Any])
+        let params: [String: Any] = ["projectId": projectID, "showCompleted": false, "completedCollapsed": true,
+                                     "collapsedSectionIds": ["other-section"], "filters": try XCTUnwrap(filters["state"])]
+        let request: [String: Any] = ["list": "project", "params": params, "taskIds": [id]]
+        let selected = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(request)])))
+        XCTAssertEqual(selected["selectedIds"] as? [String], [id])
+        for bad in [[""] as Any, "task1611-section", [1], [String(repeating: "x", count: 501)]] {
+            let malformed = request.merging(["params": params.merging(["collapsedSectionIds": bad]) { _, new in new }]) { _, new in new }
+            await expectFailure("INVALID_INPUT") { _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(malformed)])) }
+            await expectFailure {
+                _ = try await core.call("menuRead", argumentsJSON: json(["projectDetailFilterView", json([
+                    "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+                    "filters": [:] as [String: Any], "collapsedSectionIds": bad])]))
+            }
+        }
+        XCTAssertEqual(writes, 0); XCTAssertEqual(journals, 0)
+        await core.close()
+    }
 }
 
 

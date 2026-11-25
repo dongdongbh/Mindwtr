@@ -598,6 +598,11 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
         shell.readSucceeded()
         if (list == "widgetList") widgetContextsFilterId(next.view)?.let { return openWidgetContextsFilter(it) }
         if (list == "widgetList") widgetFocusFilterId(next.view)?.let { return openWidgetFocusFilter(it) }
+        if (list == "widgetList") next.view.menuText("contextToken")?.let { token ->
+            keepOwn("contexts", JSONObject().put("tokens", JSONArray().put(token)))
+            open(MenuScreen.Contexts)
+            return
+        }
 
         loaded = if (list in BULK_LISTS && own(list).optJSONObject("bulk") == null) next.withBulk(null) else next
         editOwn(list) {

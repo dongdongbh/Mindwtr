@@ -1496,6 +1496,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private(set) var generalPreferenceError: String?
     private(set) var generalPreferenceReadError: String?
+    private(set) var linkTitleSettingError: String?
     private(set) var generalPreferenceAwaitingRefresh = false
     private(set) var appLockDelayRow: CoreObject = [:]
     private var appLockDelayExpected: CoreObject = [:]
@@ -1717,6 +1718,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var projectShowCompleted = false
     private var projectCompletedCollapsed = true
     private var pendingProjectView: (showCompleted: Bool, collapsed: Bool)?
+    private var projectFolds: (map: CoreObject, writable: Bool)?
+    private var initialProjectCollapsedGroupsRaw: String?
+    private var pendingProjectSections: [String]?
     private var projectShowCompletedPreference = "nativeFoundation.project.showCompleted"
     private var initialProjectShowCompleted = false
     private var focusShowDetailsPreference = "nativeFoundation.focus.showDetails"
@@ -2823,6 +2827,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inboxPreferencesLoaded = false; inboxCollapsedGroups = [:]
                 inboxPendingFold = nil; inboxGroupingOperation = nil
                 if oldValue != nil { initialInboxCollapsedGroupsRaw = nil }
+                projectFolds = nil
+                if oldValue != nil { initialProjectCollapsedGroupsRaw = nil }
                 pomodoroWork?.cancel(); pomodoroWake?.cancel()
                 pomodoroWork = nil; pomodoroWake = nil; pomodoroWorkHost = nil
                 pomodoroCommand = nil; pomodoroFeedback = nil; pomodoroPanel = [:]
@@ -7726,6 +7732,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         initialFocusExpandedSections = preferences.focusExpandedSections
         initialReferenceGroupBy = preferences.referenceGroupBy
         initialInboxCollapsedGroupsRaw = preferences.inboxCollapsedGroupsRaw
+        initialProjectCollapsedGroupsRaw = preferences.projectCollapsedGroupsRaw
         initialReferenceCollapsedGroups = preferences.referenceCollapsedGroups
         initialHistoryViews = preferences.historyViews
     }
@@ -9871,7 +9878,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 case "calendar": await self.openCalendar()
                 case "contexts": await self.openContextsSavedFilter(route.text("savedFilterId"))
                 case "focusFilter": await self.openFocusSavedFilter(route.text("savedFilterId"))
-                case "widgetList": await self.openWidgetList(route.text("listId"))
+                case "widgetList":
+                    if let token = CoreModel.widgetListContextToken(route.text("listId")) { await self.openWidgetContext(token) }
+                    else { await self.openWidgetList(route.text("listId")) }
                 case "notice":
                     await self.selectSurface(.inbox)
                     guard self.entityLinkCurrent(owner), self.selectedSurface == .inbox else { return }
@@ -9901,6 +9910,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 case "capture": acknowledged = self.capturePresented
                 case "contextAutomation": acknowledged = contextAutomationHandled
                 case "shortcutCapture": acknowledged = shortcutCaptureHandled
+                case "widgetList" where CoreModel.widgetListContextToken(route.text("listId")) != nil:
+                    acknowledged = self.selectedSurface == .contexts && self.contextsCurrent && self.contextsIntents.isEmpty
+                        && self.contextsError == nil
                 case "widgetList": acknowledged = self.selectedSurface == .widgetList && self.widgetListCurrent
                     && self.widgetList.text("id") == route.text("listId") && self.widgetListError == nil
                 default: acknowledged = CoreModel.routeSurfaces[type] == self.selectedSurface && !self.busy && self.error == nil
@@ -30064,7 +30076,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func projectTaskBulkParams(_ snapshot: CoreObject) -> CoreObject {
         ["projectId": snapshot.text("projectId"), "showCompleted": snapshot.object("controls").flag("showCompleted"),
          "completedCollapsed": snapshot.object("controls").flag("completedCollapsed"),
+         "collapsedSectionIds": shownProjectCollapsedSections(snapshot),
          "filters": snapshot.object("filters").object("state"), "filterSheetOpen": false]
+    }
+    private func shownProjectCollapsedSections(_ snapshot: CoreObject) -> [String] {
+        snapshot.object("controls")["collapsedSectionIds"] as? [String] ?? []
     }
     private func projectTaskBulkInput(params: CoreObject) -> CoreObject {
         ["list": "project", "params": params, "taskIds": projectSelectedIDs,
@@ -33331,6 +33347,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         morePresented = false
         selectedSurface = .widgetList
         await refresh()
+    }
+
+    private static func widgetListContextToken(_ id: String) -> String? {
+        guard id.hasPrefix("context:") else { return nil }
+        let token = String(id.dropFirst("context:".count))
+        return token.isEmpty ? nil : token
+    }
+
+    private func openWidgetContext(_ token: String) async {
+        guard ready, !busy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
+        contextsSearchText = ""
+        contextsIntents.append(["kind": "focus", "value": token])
+        contextsLoadedDepth = pageSize
+        await openContexts()
     }
 
     func closeWidgetList() async {
@@ -36841,6 +36871,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectTaskSortReadError = nil
         projectCompletedCollapsed = true
         pendingProjectView = nil
+        pendingProjectSections = nil
         projectLoadedDepth = pageSize
         projectCurrent = false
         projectError = nil
@@ -37536,6 +37567,56 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await readProjectDetail()
     }
 
+    private var projectFoldPreference: String { devicePreferencePrefix + "mindwtr:view:group-collapse:all:v1" }
+
+    private func loadedProjectFolds() -> (map: CoreObject, writable: Bool) {
+        if let projectFolds { return projectFolds }
+        let stored = preferenceDefaults.object(forKey: projectFoldPreference)
+        let raw = stored == nil ? initialProjectCollapsedGroupsRaw : stored as? String
+        let loaded: (map: CoreObject, writable: Bool)
+        if let raw, let data = raw.data(using: .utf8),
+           let map = (try? JSONSerialization.jsonObject(with: data)) as? CoreObject {
+            loaded = (map, true)
+        } else {
+            loaded = ([:], stored == nil && raw == nil)
+        }
+        projectFolds = loaded
+        return loaded
+    }
+
+    private func storedProjectCollapsedSections(_ projectID: String) -> [String] {
+        let values = loadedProjectFolds().map["project:" + projectID] as? [Any] ?? []
+        let ids = values.compactMap { $0 as? String }.filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 500
+        }
+        return Array(Set(ids).prefix(500))
+    }
+
+    private func rememberProjectCollapsedSections(_ ids: [String], projectID: String) {
+        var folds = loadedProjectFolds()
+        let key = "project:" + projectID
+        let previous = (folds.map[key] as? [Any])?.compactMap { $0 as? String } ?? []
+        guard Set(previous) != Set(ids) || previous.count != ids.count else { return }
+        if ids.isEmpty { folds.map.removeValue(forKey: key) } else { folds.map[key] = ids }
+        projectFolds = folds
+        guard folds.writable, let encoded = try? json(folds.map) else { return }
+        preferenceDefaults.set(encoded, forKey: projectFoldPreference)
+    }
+
+    func toggleProjectSection(_ sectionID: String) async {
+        guard await flushProjectNotesEdit(), projectViewOpenEnabled,
+              projectDetail.objects("items").contains(where: {
+                  $0.text("type") == "section" && $0.text("sectionId") == sectionID
+              }) else { return }
+        let collapsed = shownProjectCollapsedSections(projectDetail)
+        pendingProjectSections = collapsed.contains(sectionID)
+            ? collapsed.filter { $0 != sectionID } : collapsed + [sectionID]
+        pendingProjectView = (projectShowCompleted, projectCompletedCollapsed)
+        busy = true
+        defer { finishOperation() }
+        await readProjectDetail()
+    }
+
     func toggleProjectCompletedSection(_ id: String) async {
         guard await flushProjectNotesEdit(), projectViewOpenEnabled,
               projectDetail.objects("items").contains(where: {
@@ -37548,10 +37629,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func projectDetailWindow(projectID: String, offset: Int, limit: Int, revision: String? = nil,
-                                     showCompleted: Bool, collapsed: Bool, filters: CoreObject,
+                                     showCompleted: Bool, collapsed: Bool, collapsedSections: [String], filters: CoreObject,
                                      sheetOpen: Bool, edit: CoreObject? = nil) async throws -> CoreObject {
         var input: CoreObject = ["projectId": projectID, "offset": offset, "limit": limit,
                                  "showCompleted": showCompleted, "completedCollapsed": collapsed,
+                                 "collapsedSectionIds": collapsedSections,
                                  "filters": filters, "filterSheetOpen": sheetOpen]
         if let revision { input["revision"] = revision }
         if let edit { input["filterEdit"] = edit }
@@ -37569,6 +37651,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var input: CoreObject = ["projectId": snapshot.text("projectId"),
                                  "showCompleted": snapshot.object("controls").flag("showCompleted"),
                                  "completedCollapsed": snapshot.object("controls").flag("completedCollapsed"),
+                                 "collapsedSectionIds": shownProjectCollapsedSections(snapshot),
                                  "filters": snapshot.object("filters").object("state"),
                                  "picker": "tokens", "query": text, "offset": offset, "limit": limit]
         if let revision { input["revision"] = revision }
@@ -37656,8 +37739,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             let window = try await projectDetailWindow(projectID: snapshot.text("projectId"), offset: offset, limit: limit,
                 revision: snapshot.text("revision"), showCompleted: projectShowCompleted,
-                collapsed: projectCompletedCollapsed, filters: snapshot.object("filters").object("state"),
-                sheetOpen: sheetOpen)
+                collapsed: projectCompletedCollapsed, collapsedSections: shownProjectCollapsedSections(snapshot),
+                filters: snapshot.object("filters").object("state"), sheetOpen: sheetOpen)
             guard current() else { return }
             try validateProjectWindow(window, against: snapshot, count: limit)
             var next = snapshot; next["items"] = snapshot.objects("items") + window.objects("items")
@@ -37703,6 +37786,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let edit = projectFilterPendingEdit
         let showCompleted = pendingProjectView?.showCompleted ?? projectShowCompleted
         var collapsed = pendingProjectView?.collapsed ?? projectCompletedCollapsed
+        let collapsedSections = pendingProjectSections ?? storedProjectCollapsedSections(id)
         for attempt in 0..<2 {
             do {
                 guard ownedGuard?() != false && selectionCurrent() else { return false }
@@ -37711,8 +37795,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard ownedGuard?() != false && selectionCurrent() else { return false }
                 }
                 var next = try await projectDetailWindow(projectID: id, offset: 0, limit: pageSize,
-                    showCompleted: showCompleted, collapsed: collapsed, filters: filters,
-                    sheetOpen: sheetOpen, edit: edit)
+                    showCompleted: showCompleted, collapsed: collapsed, collapsedSections: collapsedSections,
+                    filters: filters, sheetOpen: sheetOpen, edit: edit)
                 guard ownedGuard?() != false && selectionCurrent(), session == projectFilterSession, selectedSurface == .project,
                       id == projectHeader.text("id"), sheetOpen == projectFiltersPresented else { return false }
 
@@ -37722,8 +37806,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     collapsed = true
 
                     next = try await projectDetailWindow(projectID: id, offset: 0, limit: pageSize,
-                        showCompleted: showCompleted, collapsed: collapsed, filters: filters,
-                        sheetOpen: sheetOpen, edit: edit)
+                        showCompleted: showCompleted, collapsed: collapsed, collapsedSections: collapsedSections,
+                        filters: filters, sheetOpen: sheetOpen, edit: edit)
                     guard ownedGuard?() != false && selectionCurrent() else { return false }
                 }
                 let metadata = next.object("metadata")
@@ -37750,6 +37834,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                           (controls[key] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true
                       }), controls.flag("showCompleted") == showCompleted,
                       controls.flag("completedCollapsed") == collapsed, !controls.text("label").isEmpty,
+                      Set(shownProjectCollapsedSections(next)) == Set(collapsedSections),
                       ["hasStartDate", "hasDueDate", "hasReviewDate"].allSatisfy({ key in
                           (metadata[key] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true
                       }),
@@ -37762,7 +37847,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     let limit = min(pageSize, target - items.count)
                     let window = try await projectDetailWindow(projectID: id, offset: items.count, limit: limit,
                         revision: next.text("revision"), showCompleted: showCompleted, collapsed: collapsed,
-                        filters: resolved, sheetOpen: sheetOpen)
+                        collapsedSections: collapsedSections, filters: resolved, sheetOpen: sheetOpen)
                     guard ownedGuard?() != false && selectionCurrent() else { return false }
                     try validateProjectWindow(window, against: next, count: limit)
                     items += window.objects("items")
@@ -37827,7 +37912,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 projectShowCompleted = showCompleted
                 projectCompletedCollapsed = collapsed
+                rememberProjectCollapsedSections(shownProjectCollapsedSections(next), projectID: id)
                 pendingProjectView = nil
+                pendingProjectSections = nil
                 projectFilterPendingEdit = nil
                 projectFilterPublishedSheetOpen = sheetOpen
                 projectFilterError = nil
@@ -43785,13 +43872,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func openProjectCapture() async {
+    func openProjectCapture(sectionID: String? = nil) async {
         guard selectedSurface == .project, !projectHeader.text("id").isEmpty, !projectDetail.flag("readOnly") else { return }
-        await openCapture(projectNextAction: true)
+        if let sectionID {
+            guard projectDetail.objects("items").contains(where: {
+                $0.text("type") == "section" && $0.text("sectionId") == sectionID
+            }) else { return }
+        }
+        await openCapture(projectNextAction: true, projectSectionID: sectionID)
     }
 
-    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectNextAction: Bool = false) async {
-        if heldWhileBusy({ [weak self] in await self?.openCapture(admission: admission, projectNextAction: projectNextAction) }) { return }
+    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectNextAction: Bool = false, projectSectionID: String? = nil) async {
+        if heldWhileBusy({ [weak self] in
+            await self?.openCapture(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID)
+        }) { return }
         guard admission?() != false, shareCaptureOwner == nil else { return }
         observeDiagnosticsConcealment()
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
@@ -43817,16 +43911,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         if !capture.isEmpty {
-            if projectNextAction { guard await moveCaptureDraftToProjectNextAction() else { return } }
+            if projectNextAction { guard await moveCaptureDraftToProjectNextAction(sectionID: projectSectionID) else { return } }
             presentCapture()
             Task { await refreshCaptureCopilotOptions() }
             return
         }
-        guard await openCaptureView(admission: admission, projectNextAction: projectNextAction) else { return }
+        guard await openCaptureView(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID) else { return }
         await refreshCaptureCopilotOptions()
     }
 
-    private func moveCaptureDraftToProjectNextAction() async -> Bool {
+    private func moveCaptureDraftToProjectNextAction(sectionID: String?) async -> Bool {
         let projectId = projectHeader.text("id")
         guard !projectId.isEmpty else { return false }
         var options = capture.object("options")
@@ -43838,7 +43932,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             let result = try await query("captureEdit", [try json([
                 "text": draft, "options": options,
-                "edit": ["type": "selectDestination", "destination": ["kind": "project", "id": projectId]]])])
+                "edit": ["type": "selectDestination", "destination": projectCaptureDestination(projectId, sectionID: sectionID)]])])
             capture = result.object("view")
             previewedText = draft
             return true
@@ -43848,10 +43942,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool) async -> Bool {
+    private func projectCaptureDestination(_ projectID: String, sectionID: String?) -> CoreObject {
+        var destination: CoreObject = ["kind": "project", "id": projectID]
+        if let sectionID { destination["sectionId"] = sectionID }
+        return destination
+    }
+
+    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool, projectSectionID: String?) async -> Bool {
         var initialProps: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
             ? ["projectId": projectHeader.text("id")] : [:]
         if projectNextAction && !initialProps.isEmpty { initialProps["status"] = "next" }
+        if let projectSectionID, !initialProps.isEmpty { initialProps["sectionId"] = projectSectionID }
         dropCapturePreread()
         busy = true
         defer { finishOperation() }
@@ -45343,6 +45444,61 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { notice = error.localizedDescription }
     }
 
+    private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
+        if case .lines = submission.kind { return }
+        guard let request = try? decode(submission.request) else { return }
+        let text = (request["capture"] as? CoreObject ?? request).text("text").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !taskID.isEmpty, text.utf16.count <= 10_000, text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        else { return }
+        let owner = submission.host
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome = await self.capturedLinkTitleOutcome(owner, taskID: taskID, text: text)
+            _ = try? await owner.call("logLine", argumentsJSON: self.json([
+                "Native iOS link title lookup",
+                try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "capture", "outcome": outcome])]))
+            if outcome == "applied", self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        }
+    }
+
+    private func capturedLinkTitleOutcome(_ owner: CoreHost, taskID: String, text: String) async -> String {
+        do {
+            let input = try json(["kind": "capture", "taskId": taskID, "text": text])
+            let reply = try decode(try await owner.call("menuRead", argumentsJSON: json(["linkTitleTarget", input])))
+            guard let target = reply["target"] as? CoreObject, !target.text("url").isEmpty,
+                  !target.object("change").isEmpty else { return "skipped" }
+            var address = target.text("url")
+            #if DEBUG && targetEnvironment(simulator)
+            if let origin = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"],
+               origin.hasPrefix("http://127.0.0.1:"), let fixture = URLComponents(string: origin),
+               var parts = URLComponents(string: address) {
+                parts.scheme = fixture.scheme; parts.host = fixture.host; parts.port = fixture.port
+                address = parts.string ?? address
+            }
+            #endif
+            guard case .page(let html) = await NativeLinkTitleFetch.page(address) else { return "unavailable" }
+            let result = try decode(try await owner.call("iosLinkTitleWrite", argumentsJSON: json([try json([
+                "requestId": UUID().uuidString.lowercased(), "change": target.object("change"), "html": html])])))
+            return result.flag("applied") ? "applied" : "unchanged"
+        } catch {
+            return "failed"
+        }
+    }
+
+    func saveLinkTitleLookup(_ enabled: Bool) async {
+        guard ready, !busy, !retryNeeded, !generalPreferenceActive else { return }
+        busy = true
+        linkTitleSettingError = nil
+        defer { finishOperation() }
+        do {
+            let result = try await query("iosLinkTitleSetting", [try json(["requestId": UUID().uuidString.lowercased(), "value": enabled])])
+            guard result["changed"] is Bool else { throw CocoaError(.coderReadCorrupt) }
+            try await readGeneralSettings()
+        } catch {
+            linkTitleSettingError = error.localizedDescription
+        }
+    }
+
     private func submitCapture(_ submission: CaptureSubmission) async {
         let currentHost = submission.host
         captureSubmission = submission
@@ -45388,6 +45544,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
             guard captureSubmissionCurrent(submission) else { return }
             try acknowledgeCaptureResult(result, submission: submission)
+            if result.text("kind") == "saved" { enrichCapturedLinkTitle(submission, taskID: result.text("taskId")) }
             if let owner = shareCaptureOwner, owner.outcome != nil { try await finishShareCapture(owner) }
             #if DEBUG && targetEnvironment(simulator)
             if result.text("kind") == "saved", captureSaveEditTestMode == "read-failure" {
