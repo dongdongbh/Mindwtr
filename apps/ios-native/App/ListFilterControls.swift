@@ -375,12 +375,16 @@ struct PickerCheckmark: View {
     }
 }
 
+final class PickerRowPressTracker {
+    var rowMinY: CGFloat = 0
+    var pressedAtMinY: CGFloat?
+    var scrolledWhilePressed = false
+}
+
 struct PickerRowButton<Label: View>: View {
     let action: () -> Void
     let label: Label
-    @State private var rowMinY: CGFloat = 0
-    @State private var pressedAtMinY: CGFloat?
-    @State private var scrolledWhilePressed = false
+    @State private var tracker = PickerRowPressTracker()
 
     init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
@@ -388,25 +392,26 @@ struct PickerRowButton<Label: View>: View {
     }
 
     var body: some View {
+        let press = tracker
         Button {
-            let scrolled = scrolledWhilePressed
-            scrolledWhilePressed = false
+            let scrolled = press.scrolledWhilePressed
+            press.scrolledWhilePressed = false
             if !scrolled { action() }
         } label: { label }
-        .buttonStyle(PickerRowButtonStyle(onPressedChange: pressedChanged))
+        .buttonStyle(PickerRowButtonStyle { pressed in
+            if pressed {
+                press.pressedAtMinY = press.rowMinY
+                press.scrolledWhilePressed = false
+            } else {
+                press.pressedAtMinY = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if press.pressedAtMinY == nil { press.scrolledWhilePressed = false }
+                }
+            }
+        })
         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { minY in
-            rowMinY = minY
-            if let pressedAtMinY, abs(minY - pressedAtMinY) > 1 { scrolledWhilePressed = true }
-        }
-    }
-
-    private func pressedChanged(_ pressed: Bool) {
-        if pressed {
-            pressedAtMinY = rowMinY
-            scrolledWhilePressed = false
-        } else {
-            pressedAtMinY = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if pressedAtMinY == nil { scrolledWhilePressed = false } }
+            press.rowMinY = minY
+            if let pressedAtMinY = press.pressedAtMinY, abs(minY - pressedAtMinY) > 1 { press.scrolledWhilePressed = true }
         }
     }
 }
