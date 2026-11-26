@@ -41865,8 +41865,14 @@ extension FoundationUITests {
         boardTap(app, "task-mode-edit")
         let scroll = app.scrollViews["task-editor-scroll"]
         let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll)
-        if details.value as? String == "Expand" { details.tap() }
+        boardEnabled(details)
+        for _ in 0..<3 where details.value as? String == "Expand" {
+            revealPagedElement(app, details, in: scroll)
+            details.tap()
+            let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapse"), object: details)
+            if XCTWaiter.wait(for: [opened], timeout: 5) != .completed { scroll.swipeUp() }
+        }
+        XCTAssertEqual(details.value as? String, "Collapse", "The Details section must open before the checklist is reachable")
         let add = app.buttons["task-checklist-add"]
         revealPagedElement(app, add, in: scroll)
         add.tap()
