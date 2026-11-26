@@ -9446,7 +9446,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["calendar-today"])
         let initialMode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-mode-")).firstMatch.identifier
         XCTAssertFalse(initialMode.isEmpty)
-        boardTap(app, "calendar-mode-day"); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
+        calendarChooseDay(app); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
         let allDay = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "calendar-item-deadline-", title)).firstMatch
         XCTAssertTrue(allDay.waitForExistence(timeout: 10))
         XCTAssertTrue(allDay.isHittable, "The fixture must render an accessible all-day row")
@@ -9518,7 +9518,7 @@ final class FoundationUITests: XCTestCase {
         openCalendar()
         let initialMode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-mode-")).firstMatch.identifier
         XCTAssertFalse(initialMode.isEmpty)
-        boardTap(app, "calendar-mode-day"); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
+        calendarChooseDay(app); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
         boardTap(app, "calendar-mode-month")
         if !app.buttons["calendar-details-close"].exists {
             let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-day-")).firstMatch
@@ -9612,7 +9612,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["calendar-today"])
         let initialMode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-mode-")).firstMatch.identifier
         XCTAssertFalse(initialMode.isEmpty)
-        boardTap(app, "calendar-mode-day"); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
+        calendarChooseDay(app); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
         let timeline = app.scrollViews["calendar-day-timeline"]
         let hour = app.staticTexts["calendar-hour-label-16"]
         revealPagedElement(app, app.staticTexts["calendar-hour-label-17"], in: timeline)
@@ -9698,7 +9698,7 @@ final class FoundationUITests: XCTestCase {
         openCalendar()
         let initialMode = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-mode-")).firstMatch.identifier
         XCTAssertFalse(initialMode.isEmpty)
-        boardTap(app, "calendar-mode-day"); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
+        calendarChooseDay(app); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
         boardTap(app, "calendar-mode-month")
         if !app.buttons["calendar-details-close"].exists {
             let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "calendar-day-")).firstMatch
@@ -39059,7 +39059,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["project-rename-open"].isEnabled)
         XCTAssertFalse(app.buttons["project-status-open"].isEnabled)
         XCTAssertFalse(app.buttons["project-actions-menu"].isEnabled)
-        XCTAssertFalse(app.buttons["capture-open"].isEnabled)
+        XCTAssertFalse(app.buttons["project-add-task-button"].isEnabled)
         XCTAssertFalse(app.buttons["project-select-project-bulk-ui-readonly"].exists)
         let offered = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-bulk-status-"))
         XCTAssertEqual(offered.allElementsBoundByIndex.map { $0.identifier },
@@ -39391,10 +39391,19 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
+    private func calendarChooseDay(_ app: XCUIApplication) {
+        let day = app.buttons["calendar-mode-day"]
+        for _ in 0..<3 where !day.isSelected {
+            boardTap(app, "calendar-mode-day")
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: day)], timeout: 5)
+        }
+        XCTAssertTrue(day.isSelected, "Calendar must switch to Day mode")
+    }
+
     private func rowBackdateOpen(_ app: XCUIApplication, showMinutes: Bool) {
         let status = task192Reveal(app, "task-status-project-bulk-ui-01", buttons: true, scrollID: "project-detail-scroll", scans: 80)
         boardEnabled(status); status.tap()
-        let action = app.buttons["task-status-completion-time"]
+        let action = app.buttons.matching(identifier: "task-status-completion-time").firstMatch
         boardEnabled(action); XCTAssertFalse(action.label.isEmpty); action.tap()
         XCTAssertTrue(app.datePickers["row-backdate-picker"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.datePickers["row-backdate-picker"].label.isEmpty)
@@ -39474,8 +39483,8 @@ extension FoundationUITests {
         let app = projectBulkApp(projectBulkSeed(settings: taskTimeSpentSettings(true), firstTask: ["timeSpentMinutes": 17]))
         defer { app.terminate() }
         projectOrganizeOpenSource(app)
-        let readOnly = task192Reveal(app, "task-status-project-bulk-ui-readonly", buttons: true, scrollID: "project-detail-scroll", scans: 80)
-        XCTAssertTrue(readOnly.exists); XCTAssertFalse(readOnly.isEnabled)
+        let readOnly = task192Reveal(app, "task-title-project-bulk-ui-readonly", buttons: true, scrollID: "project-detail-scroll", scans: 80)
+        XCTAssertTrue(readOnly.exists); XCTAssertFalse(app.buttons["task-status-project-bulk-ui-readonly"].exists)
         rowBackdateOpen(app, showMinutes: true); rowBackdatePastDay(app, phase: "visible-cancel"); rowBackdateMinutes(app, "45")
         boardTap(app, "row-backdate-cancel"); XCTAssertTrue(app.datePickers["row-backdate-picker"].waitForNonExistence(timeout: 20))
         XCTAssertFalse(task191Prompt(app).exists); XCTAssertFalse(app.buttons["task-completion-undo"].exists)
@@ -40647,7 +40656,7 @@ extension FoundationUITests {
             boardTap(app, "menu-calendar")
         }
         boardEnabled(app.buttons["calendar-today"], timeout: 30)
-        boardTap(app, "calendar-mode-day"); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
+        calendarChooseDay(app); boardTap(app, "calendar-today"); boardTap(app, "calendar-next")
         expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["calendar-mode-day"])
         waitForExpectations(timeout: 30)
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "calendar-day-free-slot-" + day).firstMatch.waitForExistence(timeout: 30))

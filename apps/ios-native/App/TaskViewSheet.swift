@@ -3467,14 +3467,14 @@ private struct TaskTokenField: View {
                         if !matches.isEmpty { Divider().overlay(palette.border) }
                     }
                     ForEach(matches.indices, id: \.self) { index in
-                        Button {
+                        PickerRowButton {
                             model.chooseTaskToken(field, kind: "matches", value: matches[index].text("value"))
                         } label: {
                             Text(matches[index].text("value")).rnFont(14, .medium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.text)
+                        foregroundStyle(palette.text)
                         .accessibilityIdentifier("task-" + field + "-suggestion-" + matches[index].text("value"))
                         if index < matches.count - 1 { Divider().overlay(palette.border) }
                     }
@@ -3488,7 +3488,7 @@ private struct TaskTokenField: View {
                     ForEach(quick.indices, id: \.self) { index in
                         let token = quick[index]
                         let selected = token.flag("selected")
-                        Button {
+                        PickerRowButton {
                             model.chooseTaskToken(field, kind: "quick", value: token.text("value"))
                         } label: {
                             Text(token.text("value")).rnFont(13, .medium)
@@ -3498,7 +3498,7 @@ private struct TaskTokenField: View {
                                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                                 .contentShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        .buttonStyle(.plain).disabled(!current)
+                        disabled(!current)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("task-" + field + "-quick-" + token.text("value"))
                     }
