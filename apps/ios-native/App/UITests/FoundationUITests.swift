@@ -25060,15 +25060,21 @@ final class FoundationUITests: XCTestCase {
         let input = app.textFields["gtd-defaultScheduleTime"]
         revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
         let keyboard = app.keyboards.firstMatch
-        for typed in ["25:99", "930"] {
-            replaceTextView(input, with: typed, tapOffset: CGVector(dx: 0.5, dy: 0.5))
+        func keyboardTrail(_ seconds: TimeInterval) -> [String] {
             var samples: [String] = []
             let start = Date()
-            while Date().timeIntervalSince(start) < 2.5 {
+            while Date().timeIntervalSince(start) < seconds {
                 samples.append(keyboard.exists ? String(Int(keyboard.frame.minY)) : "hidden")
                 Thread.sleep(forTimeInterval: 0.1)
             }
-            let trail = "After \(typed): " + samples.joined(separator: " ")
+            return samples
+        }
+        for typed in ["25:99", "930"] {
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let before = keyboardTrail(1.5)
+            replaceTextView(input, with: typed, tapOffset: CGVector(dx: 0.5, dy: 0.5))
+            let samples = keyboardTrail(2.5)
+            let trail = "Before \(typed): " + before.joined(separator: " ") + " After: " + samples.joined(separator: " ")
             add(XCTAttachment(string: trail))
             XCTAssertEqual(Set(samples).count, 1, "The keyboard must stay still. " + trail)
             XCTAssertFalse(samples.contains("hidden"), "The keyboard must stay up. " + trail)
@@ -39461,7 +39467,7 @@ extension FoundationUITests {
         revealPagedElement(app, picker, in: app.scrollViews["row-backdate-scroll"])
         let past = Calendar.current.date(byAdding: .day, value: -3, to: Date())!
         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEE MMM d"; let value = formatter.string(from: past)
+        formatter.dateFormat = "MMM d"; let value = formatter.string(from: past)
         formatter.dateFormat = "yyyy-MM-dd"; let expectedLocalDate = formatter.string(from: past)
         let day = app.pickerWheels.element(boundBy: 0)
         boardEnabled(day); day.adjust(toPickerWheelValue: value)
