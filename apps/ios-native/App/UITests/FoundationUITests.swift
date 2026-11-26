@@ -25052,6 +25052,33 @@ final class FoundationUITests: XCTestCase {
     func testGtdWorkflowNormal() { task103Normal() }
     func testGtdWorkflowLargest() { task103Normal() }
 
+    func testGtdScheduleTimeLargestKeyboardHoldsAndDoneCommits() {
+        continueAfterFailure = false
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        app.launch(); defer { app.terminate() }
+        task103Open(app)
+        let input = app.textFields["gtd-defaultScheduleTime"]
+        revealPagedElement(app, input, in: app.scrollViews["gtd-scroll"])
+        let keyboard = app.keyboards.firstMatch
+        for typed in ["25:99", "930"] {
+            replaceTextView(input, with: typed, tapOffset: CGVector(dx: 0.5, dy: 0.5))
+            var samples: [String] = []
+            let start = Date()
+            while Date().timeIntervalSince(start) < 2.5 {
+                samples.append(keyboard.exists ? String(Int(keyboard.frame.minY)) : "hidden")
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            let trail = "After \(typed): " + samples.joined(separator: " ")
+            add(XCTAttachment(string: trail))
+            XCTAssertEqual(Set(samples).count, 1, "The keyboard must stay still. " + trail)
+            XCTAssertFalse(samples.contains("hidden"), "The keyboard must stay up. " + trail)
+        }
+        boardTap(app, "gtd-time-done")
+        expectation(for: NSPredicate(format: "value == %@", "09:30"), evaluatedWith: input)
+        waitForExpectations(timeout: 20)
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+    }
+
     func testGtdWorkflowAcknowledgedReadRetry() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(settings: ["gtd": ["focusTaskLimit": 5]])), "--native-gtd-workflow-read-failure"]
