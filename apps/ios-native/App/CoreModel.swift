@@ -7798,7 +7798,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    #if DEBUG && targetEnvironment(simulator)
+    #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     private func seedIsolatedLibraryOnce(_ seed: String, in directory: URL, host currentHost: CoreHost) async throws {
         let marker = directory.appendingPathComponent("ui-test-seed.done")
         guard !FileManager.default.fileExists(atPath: marker.path) else { return }
@@ -8164,7 +8164,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
             stageTaskStartupSaveReceipt(startup)
             guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
-            #if DEBUG && targetEnvironment(simulator)
+            #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
             if case let .isolated(_, directory, _, _) = selection,
                let seed = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SEED"] {
                 do { try await seedIsolatedLibraryOnce(seed, in: directory, host: currentHost) }
