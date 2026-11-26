@@ -39537,7 +39537,7 @@ extension FoundationUITests {
         boardTap(app, "search-close"); XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
     func testOrdinaryRowBackdateCancelMinutesPromptAndColdRead() throws {
-        let app = projectBulkApp(projectBulkSeed(settings: taskTimeSpentSettings(true), firstTask: ["timeSpentMinutes": 17]))
+        let app = projectBulkApp(projectBulkSeed(settings: taskTimeSpentSettings(true), firstTask: ["timeSpentMinutes": 17, "timeEstimate": "30min"]))
         defer { app.terminate() }
         projectOrganizeOpenSource(app)
         let readOnly = task192Reveal(app, "task-title-project-bulk-ui-readonly", buttons: true, scrollID: "project-detail-scroll", scans: 80)
