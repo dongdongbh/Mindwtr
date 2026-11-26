@@ -801,7 +801,7 @@ struct TaskViewSheet: View {
                 AppChipFlow {
                     ForEach(model.taskEditor.object("options")["statuses"] as? [String] ?? [], id: \.self) { status in
                         let selected = model.taskEditor.object("draft").text("status") == status
-                        Button {
+                        PickerRowButton {
                             guard model.taskStatusEditable(status) else { return }
                             if status == "waiting" && !selected {
                                 let current = model.taskTokenInputs["assignedTo"] ?? model.taskEditor.object("draft").text("assignedTo")
@@ -820,7 +820,7 @@ struct TaskViewSheet: View {
                                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen)
+                        .disabled(frozen)
                         .accessibilityLabel(strings.text("taskEdit.statusLabel") + ": " + strings.text("status." + status))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("task-editor-status-" + status)
@@ -1282,7 +1282,7 @@ struct TaskViewSheet: View {
     private func metadataChip(_ field: String, value: String, title: String, custom: Bool = false) -> some View {
         let selected = custom ? estimate.flag("customSelected") : model.taskEditor.object("draft").text(field) == value
         let foreground = selected ? palette.onTint : palette.secondary
-        return Button {
+        return PickerRowButton {
             endEditingBeforeAction()
             Task { await model.editTaskMetadata(field, value: value) }
         } label: {
@@ -1304,7 +1304,7 @@ struct TaskViewSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain).disabled(frozen)
+        .disabled(frozen)
         .accessibilityLabel(title).accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("task-editor-" + field + "-" + (custom ? "custom" : value.isEmpty ? "none" : value))
     }
@@ -2476,7 +2476,7 @@ private struct TaskScheduleField: View {
     }
 
     private func chip(_ text: String, selected: Bool, id: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
-        Button { beforeAction(); action() } label: {
+        PickerRowButton { beforeAction(); action() } label: {
             Text(text).rnFont(compact ? 12 : 14).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(selected ? palette.onTint : palette.secondary)
                 .padding(.horizontal, compact ? 10 : 12).padding(.vertical, 10).frame(minWidth: 44, minHeight: 44)
@@ -2484,7 +2484,7 @@ private struct TaskScheduleField: View {
                 .overlay(RoundedRectangle(cornerRadius: compact ? 10 : 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
     }
 
     private func openPicker(_ mode: String) {
@@ -2874,7 +2874,7 @@ private struct TaskRecurrenceField: View {
     }
 
     private func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button { beforeAction(); action() } label: {
+        PickerRowButton { beforeAction(); action() } label: {
             Text(title).rnFont(14).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(selected ? palette.onTint : palette.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 10).frame(minWidth: 44, minHeight: 44)
@@ -2882,7 +2882,7 @@ private struct TaskRecurrenceField: View {
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("task-recurrence-" + id)
     }
 

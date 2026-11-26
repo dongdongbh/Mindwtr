@@ -15518,6 +15518,44 @@ final class FoundationUITests: XCTestCase {
         task97Choose(app, "en")
     }
 
+    func testTaskEditorLargestMetadataChipDragNeverChooses() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("chip-drag-probe", "Chip drag probe", ["timeEstimate": "15min"])]),
+            arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+                        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        app.launch(); defer { app.terminate() }
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-chip-drag-probe"]
+        boardEnabled(row, timeout: 40); row.tap()
+        boardTap(app, "task-mode-edit")
+        let scroll = app.scrollViews["task-editor-scroll"]
+        let organization = app.buttons["task-editor-section-organization"]
+        revealPagedElement(app, organization, in: scroll, outerEdge: true)
+        if organization.value as? String == "Expand" { organization.tap() }
+        let keptEstimate = app.buttons["task-editor-timeEstimate-15min"], keptStatus = app.buttons["task-editor-status-inbox"]
+        let draftSaved = app.staticTexts["task-recovery-protected"]
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for id in ["task-editor-timeEstimate-30min", "task-editor-status-next"] {
+            for (hold, edge) in [(0.05, true), (0.3, false), (0.3, true), (0.05, false)] {
+                let chip = app.buttons[id]
+                revealPagedElement(app, chip, in: scroll, outerEdge: true)
+                let view = scroll.frame.intersection(app.frame)
+                XCTAssertGreaterThan(view.height, 440, "The editor must leave room for a 200 pt drag")
+                let x = edge ? chip.frame.minX + 4 : chip.frame.midX, startY = chip.frame.midY
+                let endY = startY - 200 > view.minY + 20 ? startY - 200 : startY + 200
+                origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: hold,
+                    thenDragTo: origin.withOffset(CGVector(dx: x, dy: endY)), withVelocity: .slow, thenHoldForDuration: 0)
+                let drag = "Drag on \(id) held \(hold) s at x \(x)"
+                XCTAssertFalse(draftSaved.waitForExistence(timeout: 1.5), drag + " must not dirty the draft")
+                XCTAssertFalse(chip.isSelected, drag + " must not choose the chip")
+                XCTAssertTrue(keptEstimate.isSelected, drag + " must keep the 15 min estimate")
+                XCTAssertTrue(keptStatus.isSelected, drag + " must keep the Inbox status")
+            }
+        }
+        boardTap(app, "task-view-close")
+        XCTAssertFalse(app.buttons["task-editor-discard"].waitForExistence(timeout: 2), "Closing an unchanged task must not ask to discard")
+        XCTAssertTrue(app.textFields["task-editor-title"].waitForNonExistence(timeout: 15))
+    }
+
     func testGeneralLanguageReadFailure() {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task101Seed())] + ["--native-general-preference-language-read-failure"]
         app.launch(); task97Open(app); task97Picker(app, "language"); task97Choose(app, "es", closes: false)
@@ -24980,9 +25018,7 @@ final class FoundationUITests: XCTestCase {
             input.tap()
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count))
         } else { replaceTextView(input, with: value, tapOffset: CGVector(dx: 0.5, dy: 0.5)) }
-        let done = app.buttons["gtd-time-done"]
-        if done.exists { boardTap(app, "gtd-time-done") }
-        else { app.keyboards.buttons["Done"].tap() }
+        input.typeText("\n")
         let displayed = expected.isEmpty ? (input.placeholderValue ?? "") : expected
         expectation(for: NSPredicate(format: "(value == %@ OR value == %@) AND enabled == true", expected, displayed), evaluatedWith: input)
         waitForExpectations(timeout: 20)
@@ -37818,13 +37854,22 @@ extension FoundationUITests {
             XCTFail("Owned task-AI recovery cleanup requires its exact dedicated fixture namespace")
             return
         }
-        expectation(for: NSPredicate { _, _ in app.buttons["capture-open"].exists || app.buttons["task-recovery-discard"].exists }, evaluatedWith: app)
+        let captureOpen = app.buttons["capture-open"], close = app.buttons["task-view-close"]
+        expectation(for: NSPredicate { _, _ in
+            captureOpen.isHittable || app.buttons["task-recovery-discard"].exists || close.exists
+        }, evaluatedWith: app)
         waitForExpectations(timeout: 30)
         if app.buttons["task-recovery-discard"].exists {
             boardTap(app, "task-recovery-discard")
             boardTap(app, "task-recovery-discard-confirm")
         }
-        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        if close.waitForExistence(timeout: 3) {
+            boardTap(app, "task-view-close")
+            if app.buttons["task-editor-discard"].waitForExistence(timeout: 5) { boardTap(app, "task-editor-discard") }
+        }
+        boardEnabled(captureOpen, timeout: 30)
+        expectation(for: NSPredicate { _, _ in captureOpen.isHittable && !close.exists }, evaluatedWith: app)
+        waitForExpectations(timeout: 30)
     }
 
     private func taskAITap(_ app: XCUIApplication, _ identifier: String, dialog: Bool = false) {
