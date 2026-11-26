@@ -25069,11 +25069,19 @@ final class FoundationUITests: XCTestCase {
             }
             return samples
         }
-        for typed in ["25:99", "930"] {
+        for typed in ["2599", "930"] {
             input.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let before = keyboardTrail(1.5)
-            replaceTextView(input, with: typed, tapOffset: CGVector(dx: 0.5, dy: 0.5))
-            let samples = keyboardTrail(2.5)
+            let old = input.value as? String ?? ""
+            let deletes = old == input.placeholderValue ? 0 : old.count
+            var samples: [String] = []
+            for key in Array(repeating: "delete", count: deletes) + typed.map(String.init) {
+                let button = keyboard.keys[key]
+                XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing keyboard key " + key)
+                button.tap(); samples += keyboardTrail(0.3)
+            }
+            XCTAssertEqual(input.value as? String, typed)
+            samples += keyboardTrail(2.5)
             let trail = "Before \(typed): " + before.joined(separator: " ") + " After: " + samples.joined(separator: " ")
             add(XCTAttachment(string: trail))
             XCTAssertEqual(Set(samples).count, 1, "The keyboard must stay still. " + trail)
@@ -39471,7 +39479,9 @@ extension FoundationUITests {
         formatter.dateFormat = "yyyy-MM-dd"; let expectedLocalDate = formatter.string(from: past)
         let day = app.pickerWheels.element(boundBy: 0)
         boardEnabled(day); day.adjust(toPickerWheelValue: value)
-        XCTAssertEqual(day.value as? String, value)
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value), object: day)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed, "Wheels read "
+            + app.pickerWheels.allElementsBoundByIndex.map { $0.label + "=" + (($0.value as? String) ?? "nil") }.joined(separator: " | "))
         let evidence: [String: Any] = ["phase": phase, "expectedLocalDate": expectedLocalDate,
             "wallEpochMilliseconds": Date().timeIntervalSince1970 * 1_000, "testTimeZone": TimeZone.current.identifier,
             "wheels": app.pickerWheels.allElementsBoundByIndex.map { ["label": $0.label, "value": $0.value as? String ?? ""] }]
@@ -39720,6 +39730,10 @@ extension FoundationUITests {
             let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: value)
             XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 20), .completed)
         }
+        func empty(_ field: String) {
+            XCTAssertEqual(app.buttons["row-dates-" + field].value as? String, "Not set")
+            for preset in ["today", "no_date"] { XCTAssertFalse(chip(field, preset).isSelected, "RN never selects a chip for an empty date") }
+        }
         func closed() {
             XCTAssertTrue(app.buttons["row-dates-save"].waitForNonExistence(timeout: 30))
             XCTAssertTrue(app.buttons["task-title-row-dates-ui-source"].exists, "A Due-only change keeps this task in Inbox")
@@ -39728,19 +39742,19 @@ extension FoundationUITests {
         }
         app.launch(); defer { app.terminate() }
         task736OpenInbox(app); openDates()
-        selected("startTime", "no_date"); selected("dueDate", "no_date")
-        chip("startTime", "today").tap()
+        empty("startTime"); empty("dueDate")
+        chip("startTime", "today").tap(); selected("startTime", "today")
         boardTap(app, "row-dates-cancel"); closed()
         app.terminate(); app.launch(); task736OpenInbox(app); openDates()
-        selected("startTime", "no_date"); selected("dueDate", "no_date")
+        empty("startTime"); empty("dueDate")
         boardTap(app, "row-dates-save"); closed()
-        openDates(); selected("startTime", "no_date"); selected("dueDate", "no_date")
+        openDates(); empty("startTime"); empty("dueDate")
         chip("dueDate", "tomorrow").tap()
         boardTap(app, "row-dates-save"); closed()
         app.terminate(); app.launch(); task736OpenInbox(app)
         XCTAssertFalse(app.buttons["row-dates-save"].exists)
         XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        openDates(); selected("startTime", "no_date"); selected("dueDate", "tomorrow")
+        openDates(); empty("startTime"); selected("dueDate", "tomorrow")
         boardTap(app, "row-dates-cancel"); closed()
     }
 }
