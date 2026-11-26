@@ -41875,6 +41875,7 @@ extension FoundationUITests {
         XCTAssertEqual(details.value as? String, "Collapse", "The Details section must open before the checklist is reachable")
         let add = app.buttons["task-checklist-add"]
         revealPagedElement(app, add, in: scroll)
+        for _ in 0..<3 where add.frame.maxY > app.frame.maxY - 44 { scroll.swipeUp() }
         add.tap()
         let first = app.textFields["task-checklist-input-0"]
         boardEnabled(first, timeout: 20); first.typeText("Alpha\n")
