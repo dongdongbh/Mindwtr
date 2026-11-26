@@ -32713,6 +32713,47 @@ extension FoundationUITests {
     func testTask196ReferenceBulkRemoveTagLargestDark() { task196Flow(largest: true) }
     func testTask196ReferenceBulkRemoveTagArabicRTL() { task196Flow(rtl: true) }
 
+    func testTask196ReferenceBulkRemoveTagHandDragKeepsAppIdle() {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, task196Seed())
+        app.launchArguments = task192Arguments(library, rtl: false, largest: false)
+        app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: false)
+        task196OpenRemove(app)
+        task196Control(app, "reference-bulk-remove-tag-more").tap()
+        boardEnabled(app.buttons["reference-bulk-remove-tag-option-199"], timeout: 20)
+        task196Query(app, "Task196 pool 0")
+        let keyboard = app.keyboards.firstMatch, scroll = app.scrollViews["reference-bulk-remove-tag-scroll"]
+        let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            keyboard.exists && keyboard.frame.intersection(app.frame).height >= 44
+        }, object: keyboard)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            origin.withOffset(CGVector(dx: x - app.frame.minX, dy: y - app.frame.minY))
+        }
+        for _ in 0..<3 {
+            var viewport = scroll.frame.intersection(app.frame)
+            if keyboard.exists && keyboard.frame.intersects(viewport) { viewport.size.height = max(0, keyboard.frame.minY - viewport.minY) }
+            XCTAssertGreaterThan(viewport.height, 88)
+            point(viewport.midX, viewport.minY + viewport.height * 0.25).press(forDuration: 0.3,
+                thenDragTo: point(viewport.midX, viewport.maxY + 80), withVelocity: .slow, thenHoldForDuration: 0)
+            viewport = scroll.frame.intersection(app.frame)
+            if keyboard.exists && keyboard.frame.intersects(viewport) { viewport.size.height = max(0, keyboard.frame.minY - viewport.minY) }
+            XCTAssertGreaterThan(viewport.height, 88)
+            point(viewport.midX, viewport.minY + viewport.height * 0.75).press(forDuration: 0.3,
+                thenDragTo: point(viewport.midX, viewport.minY + viewport.height * 0.2), withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task196 after hand drags with keyboard up"
+        shot.lifetime = .keepAlways; add(shot)
+        let start = Date()
+        task196Query(app, "Task196 pool 00")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20,
+                          "The app never went idle after a hand drag on the remove-tag options with the keyboard up")
+        task196Control(app, "reference-bulk-remove-tag-cancel").tap()
+        XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 15))
+        task192Count(app, 4); task196Clean(app); app.terminate()
+    }
+
     func testIdleProbeTask196RemoveTagQuery() throws {
         guard ProcessInfo.processInfo.environment["MINDWTR_UI_IDLE_PROBE"] == "1" else { throw XCTSkip("Idle CPU probe runs only with MINDWTR_UI_IDLE_PROBE=1") }
         let app = uiApp(), library = seedLibrary(app, task196Seed(language: nil))
