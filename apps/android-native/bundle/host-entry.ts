@@ -1522,9 +1522,9 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     inboxTokens: (input) => contract.getInboxFilterTokens(input),
     archiveTokens: (input) => contract.getArchiveFilterTokens(input),
     bulk: (input) => contract.getBulkActions(input),
-    focus: (input) => {
+    focus: ({ todayWidgetFilter, ...input }: Parameters<typeof contract.getFocus>[0] & { todayWidgetFilter?: unknown }) => {
         const reply = contract.getFocus(input);
-        if (reply.ok) cacheIOSFocusWidgetFilter(reply.value);
+        if (reply.ok && todayWidgetFilter !== 'hold') cacheIOSFocusWidgetFilter(reply.value);
         return reply;
     },
     focusSection: (input) => contract.getFocusSectionWindow(input),

@@ -294,6 +294,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 cancelProjectFileImport()
             }
             if oldValue == .calendar && selectedSurface != .calendar { retireCalendarFeed() }
+            if oldValue == .focus && selectedSurface != .focus { returnToMainFocusControls() }
             if oldValue == .trash && selectedSurface != .trash { retireTrashPresentation(clearSelection: true) }
             if oldValue == .settings && selectedSurface != .settings {
                 retireAppleRemindersSettings()
@@ -3367,6 +3368,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var taskViewReadOwedSession: String?
     private var taskDestinationDraftIdentity = ""
     private var focusState: CoreObject = [:]
+    @ObservationIgnored private var focusMainControls: CoreObject?
     private var focusEdits: [CoreObject] = []
     @ObservationIgnored private var focusEditSequence = 0
     private var focusRefusedLocationID: Int?
@@ -8975,6 +8977,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func openFocusSavedFilter(_ id: String) async {
         guard ready, !busy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
+        if focusMainControls == nil { focusMainControls = focusState }
+        if let currentHost = host {
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS saved list kept Today widget filter",
+                    try self.json(["releaseCheck": "v1.4.0/ios-widget-saved-list-filter", "outcome": "preserved"]),
+                ]))
+            }
+        }
         focusGeneration += 1
         focusState = [:]
         focusEdits = []
@@ -12190,6 +12201,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !somedayMovePending, !somedayMoveAwaitingRefresh, !somedayMoveUndoAwaitingRefresh,
               somedayMoveCreatedSectionID == nil else { return }
         if morePresented { morePresented = false }
+        if surface == .focus, selectedSurface == .focus, focusMainControls != nil {
+            returnToMainFocusControls()
+            await refresh(keepsPreferences: true)
+            return
+        }
         guard selectedSurface != surface else { return }
         if projectTaskOrderPresented { projectTaskOrderPresented = false }
         if projectTaskOrderCurrent { projectTaskOrderCurrent = false }
@@ -48693,7 +48709,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         #endif
         var input: CoreObject = ["limit": pageSize, "controls": state]
         if let edit { input["controlEdit"] = edit }
+        if focusMainControls != nil { input["todayWidgetFilter"] = "hold" }
         return try await query("menuRead", ["focus", try json(input)])
+    }
+
+    private func returnToMainFocusControls() {
+        guard let main = focusMainControls else { return }
+        focusMainControls = nil
+        focusGeneration += 1
+        focusState = main
+        focusEdits = []
+        focusLoadedDepth = [:]
+        focusCurrent = false
     }
 
     private func focusControlList(_ name: String, snapshot: CoreObject, query text: String? = nil,

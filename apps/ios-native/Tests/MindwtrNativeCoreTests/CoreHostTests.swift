@@ -4803,6 +4803,22 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(reorder["screenHint"] as? String, "Opens a focused screen for reordering these tasks")
     }
 
+    func testFocusReadAdmitsOnlyTheTodayWidgetFilterHold() async throws {
+        let core = host()
+        _ = try await core.start()
+        let held: [String: Any] = ["limit": 50, "controls": [String: Any](), "todayWidgetFilter": "hold"]
+        let view = try object(await core.call("menuRead", argumentsJSON: json(["focus", json(held)])))
+        XCTAssertNotNil(view["controls"] as? [String: Any])
+        let refusals: [Any] = ["release", true]
+        for value in refusals {
+            var refused = held
+            refused["todayWidgetFilter"] = value
+            await expectFailure("Unsupported native Focus read") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["focus", json(refused)]))
+            }
+        }
+    }
+
     func testFocusControlsFilterSortAndSavedApplyReadWithoutWrites() async throws {
         let source = try dateBundle(at: "2026-09-27T12:00:00.000Z")
         let initializer = host(bundleURL: source)

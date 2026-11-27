@@ -27025,6 +27025,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-retry-tap-returned", tokens: ["reason"])
         case "Native iOS link title lookup":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-link-title-fetch", tokens: ["kind", "outcome"])
+        case "Native iOS saved list kept Today widget filter":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-widget-saved-list-filter", fixed: ["outcome": "preserved"])
         case "Native iOS attachment refusal shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":
@@ -29732,12 +29734,13 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             let focusFields: [String: Set<String>] = [
-                "focus": ["limit", "controls", "controlEdit"],
+                "focus": ["limit", "controls", "controlEdit", "todayWidgetFilter"],
                 "focusSection": ["key", "offset", "limit", "revision", "controls"],
                 "focusControls": ["list", "offset", "limit", "revision", "controls", "query"],
             ]
             if let fields = focusFields[name] {
-                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields) else {
+                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields),
+                      input["todayWidgetFilter"] == nil || input["todayWidgetFilter"] as? String == "hold" else {
                     throw HostFailure("Unsupported native Focus read or missing controls object")
                 }
             }

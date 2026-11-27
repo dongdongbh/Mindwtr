@@ -1684,6 +1684,35 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testNativeWidgetSavedFocusListReturnsToTheMainFocusFilterFromTheFocusTab() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [
+            seedTask("task1485-errand", "Task1485 errand run", status: "next", ["contexts": ["@task1485errand"]]),
+            seedTask("task1485-desk", "Task1485 desk work", status: "next", ["contexts": ["@task1485desk"]]),
+        ], settings: ["savedFilters": [focusSavedFilter("task1485-errands", "Task1485 errands", ["contexts": ["@task1485errand"]])]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        openFocusSavedFilterTest(app)
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/filter%3Atask1485-errands")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["focus-saved-task1485-errands"])
+        waitForExpectations(timeout: 30)
+        boardEnabled(app.buttons["Task1485 errand run"], timeout: 30)
+        XCTAssertFalse(app.buttons["Task1485 desk work"].exists)
+        boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        XCTAssertFalse(app.buttons["focus-saved-task1485-errands"].isSelected)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/filter%3Atask1485-errands")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["focus-saved-task1485-errands"])
+        waitForExpectations(timeout: 30)
+        boardTap(app, "tab-inbox")
+        boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        XCTAssertFalse(app.buttons["focus-saved-task1485-errands"].isSelected)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     func testTaskEditorBrowseRowsMatchRNChecksAndNoMatches() throws {
         continueAfterFailure = false
         let app = uiApp()
