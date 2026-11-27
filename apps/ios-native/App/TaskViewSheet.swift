@@ -3454,7 +3454,7 @@ struct TokenBrowsePicker: View {
                                     let option = visible[index]
                                     let token = option.text("token")
                                     let selected = option.flag("selected")
-                                    Button { onToggle(token) } label: {
+                                    PickerRowButton { onToggle(token) } label: {
                                         HStack(spacing: 8) {
                                             Text(token).rnFont(14).foregroundStyle(palette.text).frame(maxWidth: .infinity, alignment: .leading)
                                             if selected { AppIcon(name: "check", size: 18).foregroundStyle(palette.tint) }
@@ -3464,7 +3464,7 @@ struct TokenBrowsePicker: View {
                                         .background(selected ? palette.filter : palette.card, in: RoundedRectangle(cornerRadius: 6))
                                         .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain).disabled(!enabled)
+                                    .disabled(!enabled)
                                     .accessibilityLabel(token)
                                     .accessibilityAddTraits(selected ? .isSelected : [])
                                     .accessibilityIdentifier(id + "-browse-option-" + token)

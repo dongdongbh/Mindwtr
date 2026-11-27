@@ -3745,13 +3745,13 @@ private struct InboxBulkOrganizeDialog: View {
                 let statusRows = view.objects("statuses")
                 ForEach(statusRows.indices, id: \.self) { index in
                     let item = statusRows[index]
-                    Button { model.editInboxBulkOrganize(item.object("edit")) } label: {
+                    PickerRowButton { model.editInboxBulkOrganize(item.object("edit")) } label: {
                         Text(item.text("label")).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
                             .frame(minHeight: 44).foregroundStyle(item.flag("selected") ? palette.onTint : palette.text)
                             .background(item.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(locked)
+                    .disabled(locked)
                     .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-status-" + item.text("value"))
                 }
@@ -3803,13 +3803,13 @@ private struct InboxBulkOrganizeDialog: View {
         }
     }
     private func organizeChip(_ label: String, selected: Bool, id: String, edit: CoreObject) -> some View {
-        Button { model.editInboxBulkOrganize(edit) } label: {
+        PickerRowButton { model.editInboxBulkOrganize(edit) } label: {
             Text(label).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
                 .frame(minHeight: 44).foregroundStyle(selected ? palette.onTint : palette.text)
                 .background(selected ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(locked)
+        .disabled(locked)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(prefix + "-" + id)
     }
@@ -3878,7 +3878,7 @@ private struct InboxBulkOrganizeDialog: View {
             HStack(spacing: 6) {
                 ForEach(Array(quickDates.enumerated()), id: \.offset) { _, quick in
                     let selected = quick.flag("selected")
-                    Button { model.editInboxBulkOrganize(quick.object("edit")) } label: {
+                    PickerRowButton { model.editInboxBulkOrganize(quick.object("edit")) } label: {
                         Text(quick.text("label")).rnFont(12, .semibold).multilineTextAlignment(.center).lineLimit(2)
                             .foregroundStyle(selected ? palette.onTint : palette.secondary)
                             .padding(.horizontal, 10).padding(.vertical, 7)
@@ -3887,7 +3887,7 @@ private struct InboxBulkOrganizeDialog: View {
                             .overlay(Capsule().stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
+                    .disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-" + field + "-" + quick.text("preset"))
                 }
