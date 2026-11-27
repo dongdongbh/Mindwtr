@@ -46,7 +46,6 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
-    @State private var checklistViewport = CGRect.zero
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -429,14 +428,10 @@ struct TaskViewSheet: View {
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
                 .scrollDismissesKeyboard(.interactively)
-                .background(GeometryReader { geometry in
-                    Color.clear.preference(key: ChecklistViewportPreference.self, value: geometry.frame(in: .global))
-                })
-                .onPreferenceChange(ChecklistViewportPreference.self) { checklistViewport = $0 }
                 .onPreferenceChange(ChecklistRowFramesPreference.self) { checklistFrames = $0 }
                 .task(id: checklistDragRow != nil) {
                     while checklistDragRow != nil, !Task.isCancelled {
-                        scrollChecklistDrag(reader)
+                        if !frozen { checklistDragTarget = checklistDropTarget() }
                         try? await Task.sleep(nanoseconds: 50_000_000)
                     }
                 }
@@ -1091,19 +1086,6 @@ struct TaskViewSheet: View {
             guard let frame = checklistFrames[row.identity] else { return nil }
             return (row.identity, abs(frame.midY - checklistDragPointer))
         }.min(by: { $0.1 < $1.1 })?.0
-    }
-
-    private func scrollChecklistDrag(_ reader: ScrollViewProxy) {
-        guard checklistDragRow != nil, !frozen, checklistViewport.height > 0 else { return }
-        checklistDragTarget = checklistDropTarget()
-        let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-        guard let index = rows.firstIndex(where: { $0.identity == checklistDragTarget }) else { return }
-        let edge = min(CGFloat(72), checklistViewport.height / 4)
-        if checklistDragPointer > checklistViewport.maxY - edge, index + 1 < rows.count {
-            reader.scrollTo("task-checklist-row-\(rows[index + 1].identity)", anchor: .bottom)
-        } else if checklistDragPointer < checklistViewport.minY + edge, index > 0 {
-            reader.scrollTo("task-checklist-row-\(rows[index - 1].identity)", anchor: .top)
-        }
     }
 
     private func moveChecklistItem(from: Int, to: Int, dragged: Bool = false) {
@@ -3832,11 +3814,6 @@ private struct ChecklistRowFramesPreference: PreferenceKey {
     }
 }
 
-private struct ChecklistViewportPreference: PreferenceKey {
-    static var defaultValue = CGRect.zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
-}
-
 struct NativeMarkdownTextEditor: UIViewRepresentable {
     @Binding var text: String
     let enabled: Bool
@@ -4389,6 +4366,10 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: ChecklistHandleDrag
         private var start: CGFloat = 0
+        private var lastPointer: CGFloat = 0
+        private weak var activePan: UIPanGestureRecognizer?
+        private weak var scrollView: UIScrollView?
+        private var edgeLink: CADisplayLink?
 
         init(_ parent: ChecklistHandleDrag) { self.parent = parent }
 
@@ -4396,15 +4377,52 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
 
         @objc func pan(_ pan: UIPanGestureRecognizer) {
             let pointer = pan.location(in: nil).y
+            lastPointer = pointer
             switch pan.state {
             case .began:
                 start = pointer - pan.translation(in: nil).y
                 parent.moved(start, pointer)
+                beginEdgeScroll(pan)
             case .changed: parent.moved(start, pointer)
-            case .ended: parent.ended(true)
-            case .cancelled, .failed: parent.ended(false)
+            case .ended: stopEdgeScroll(); parent.ended(true)
+            case .cancelled, .failed: stopEdgeScroll(); parent.ended(false)
             default: break
             }
+        }
+
+        private func beginEdgeScroll(_ pan: UIPanGestureRecognizer) {
+            stopEdgeScroll()
+            var ancestor = pan.view?.superview
+            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+            activePan = pan
+            scrollView = ancestor as? UIScrollView
+            let link = CADisplayLink(target: self, selector: #selector(edgeScroll))
+            link.add(to: .main, forMode: .common)
+            edgeLink = link
+        }
+
+        private func stopEdgeScroll() {
+            edgeLink?.invalidate(); edgeLink = nil
+        }
+
+        @objc private func edgeScroll() {
+            guard let pan = activePan, pan.state == .began || pan.state == .changed else { stopEdgeScroll(); return }
+            guard parent.enabled, let scrollView, scrollView.window != nil else { return }
+            let viewport = scrollView.convert(scrollView.bounds, to: nil)
+            let delta = Self.edgeScrollDelta(pointer: lastPointer, top: viewport.minY, bottom: viewport.maxY)
+            guard delta != 0 else { return }
+            let inset = scrollView.adjustedContentInset
+            let lowest = -inset.top
+            let highest = max(lowest, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
+            let next = min(highest, max(lowest, scrollView.contentOffset.y + delta))
+            if next != scrollView.contentOffset.y { scrollView.contentOffset.y = next }
+        }
+
+        static func edgeScrollDelta(pointer: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+            let edge = min(72, (bottom - top) / 4)
+            if pointer < top + edge { return -min(16, max(0, top + edge - pointer) / 4) }
+            if pointer > bottom - edge { return min(16, max(0, pointer - bottom + edge) / 4) }
+            return 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
