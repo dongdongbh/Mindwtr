@@ -1116,6 +1116,11 @@ struct SettingsScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }.padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             }
+            #if DEBUG && targetEnvironment(simulator)
+            if !model.dropboxAuthorizationFixtureState.isEmpty {
+                Text(model.dropboxAuthorizationFixtureState).rnFont(12).accessibilityIdentifier("dropbox-authorization-fixture-state")
+            }
+            #endif
             if model.settingsSync.object("panel").text("kind") == "file" { AnyView(syncDirectoryContent) }
             if model.settingsSync.object("panel").text("kind") == "cloudkit" { AnyView(syncCloudKitContent) }
             if model.settingsSync.object("panel").text("kind") == "dropbox" { AnyView(syncDropboxContent) }
@@ -1502,11 +1507,6 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            #if DEBUG && targetEnvironment(simulator)
-            if !model.dropboxAuthorizationFixtureState.isEmpty {
-                Text(model.dropboxAuthorizationFixtureState).rnFont(12).accessibilityIdentifier("dropbox-authorization-fixture-state")
-            }
-            #endif
         }.padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
     }
 

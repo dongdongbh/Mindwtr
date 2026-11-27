@@ -38947,6 +38947,8 @@ extension FoundationUITests {
         task186Open(app); referenceGroup(app, "none")
         task190Filter(app, "Task191 action choose")
         task187NextAction(app, "task191-source-choose").tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-title-task191-source-choose").firstMatch.waitForNonExistence(timeout: 30))
+        boardTap(app, "reference-back")
         boardEnabled(app.buttons["tab-focus"]); boardTap(app, "tab-focus")
         boardEnabled(app.buttons["focus-view-options"])
         func completeSource() {
@@ -39837,20 +39839,14 @@ extension FoundationUITests {
         app.launch(); defer { app.terminate() }
         task736OpenInbox(app)
         task371OpenSync(app, openFlow: false, backend: "off")
-        boardTap(app, "sync-option-dropbox")
         let scroll = app.scrollViews["sync-screen"]
-        let unavailable = app.staticTexts["sync-dropbox-not-configured"]
-        XCTAssertTrue(unavailable.waitForExistence(timeout: 30))
-        revealPagedElement(app, unavailable, in: scroll)
-        XCTAssertFalse(unavailable.label.isEmpty)
-        let connect = app.buttons["sync-dropbox-connect"]
-        revealPagedElement(app, connect, in: scroll); XCTAssertFalse(connect.isEnabled)
-        XCTAssertFalse(app.buttons["sync-test"].isEnabled); XCTAssertFalse(app.buttons["sync-now"].isEnabled)
+        boardEnabled(app.buttons["sync-option-off"], timeout: 30); XCTAssertTrue(app.buttons["sync-option-off"].isSelected)
+        XCTAssertFalse(app.buttons["sync-option-dropbox"].exists, "A build without a Dropbox app key offers no Dropbox backend")
+        XCTAssertFalse(app.staticTexts["sync-dropbox-connection-status"].exists)
         let fixture = app.staticTexts["dropbox-authorization-fixture-state"]
-        revealPagedElement(app, fixture, in: scroll)
+        XCTAssertTrue(fixture.waitForExistence(timeout: 30)); revealPagedElement(app, fixture, in: scroll)
         XCTAssertEqual(fixture.label, "passed", "Controlled PKCE/callback/cancel/readmission checks use no OS browser or provider")
         XCTAssertFalse(app.textFields["sync-url"].exists); XCTAssertFalse(app.secureTextFields["sync-password"].exists)
-        boardTap(app, "sync-option-off")
         boardTap(app, "sync-back")
         XCTAssertTrue(app.scrollViews["sync-screen"].waitForNonExistence(timeout: 30))
         app.terminate(); app.launch(); task736OpenInbox(app)
