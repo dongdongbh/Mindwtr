@@ -434,8 +434,11 @@ struct TaskViewSheet: View {
                 })
                 .onPreferenceChange(ChecklistViewportPreference.self) { checklistViewport = $0 }
                 .onPreferenceChange(ChecklistRowFramesPreference.self) { checklistFrames = $0 }
-                .onReceive(Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()) { _ in
-                    scrollChecklistDrag(reader)
+                .task(id: checklistDragRow != nil) {
+                    while checklistDragRow != nil, !Task.isCancelled {
+                        scrollChecklistDrag(reader)
+                        try? await Task.sleep(nanoseconds: 50_000_000)
+                    }
                 }
                 .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
                 .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus(reader) }
