@@ -103,8 +103,8 @@ public struct NativeMarkdownHistory: Sendable {
     public static func referenceInsertion(_ text: String, start: Int, end: Int, token: String) -> NativeMarkdownEdit? {
         let units = Array(text.utf16)
         guard start >= 0, start <= end, end <= units.count else { return nil }
-        let closer = Array("]]".utf16)
-        let rest = units[end...].starts(with: closer) ? units[(end + closer.count)...] : units[end...]
+        let closing = units[end...].prefix(2).prefix(while: { $0 == UInt16(ascii: "]") }).count
+        let rest = units[(end + closing)...]
         let inserted = Array(token.utf16)
         let value = String(decoding: Array(units[..<start]) + inserted + Array(rest), as: UTF16.self)
         return NativeMarkdownEdit(text: value, start: start + inserted.count, end: start + inserted.count)

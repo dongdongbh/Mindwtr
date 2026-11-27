@@ -126,6 +126,9 @@ final class NativeMarkdownHistoryTests: XCTestCase {
         XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("See [[Ca now", start: 4, end: 8, token: token),
                        NativeMarkdownEdit(text: "See " + token + " now", start: 4 + token.utf16.count, end: 4 + token.utf16.count))
         XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("😀[[C]]", start: 2, end: 5, token: token)?.text, "😀" + token)
+        XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("See [[Ca] now", start: 4, end: 8, token: token),
+                       NativeMarkdownEdit(text: "See " + token + " now", start: 4 + token.utf16.count, end: 4 + token.utf16.count))
+        XCTAssertEqual(NativeMarkdownHistory.referenceInsertion("See [[Ca]]] now", start: 4, end: 8, token: token)?.text, "See " + token + "] now")
         XCTAssertNil(NativeMarkdownHistory.referenceInsertion("ab", start: 1, end: 3, token: token))
     }
 
