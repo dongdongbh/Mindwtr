@@ -95,6 +95,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Inbox bulk selection
 
+- Bulk organize can set or clear a person or priority independently while keeping each task’s status. Priority requires priorities to be enabled.
 - Reach: Inbox › long-press a task card. A bar shows the count and Next, Waiting, Someday, Done, Reference, Add tag, Remove tag, Organize and Delete.
 - Shortcuts: Long-press a card to start selecting. Use the range control to select a range.
 - Selectors: `inbox-bulk-count`, `inbox-bulk-range`, `inbox-bulk-exit`, `inbox-bulk-delete`, `inbox-bulk-confirm`, `inbox-bulk-tag-open`, `inbox-bulk-remove-tag-open`, `inbox-bulk-organize-open`
@@ -104,6 +105,8 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Process Inbox
 
+- During Inbox project conversion, Project name and Next action are separately editable. Back restores the task title from before conversion.
+- In task editing and Inbox processing, open Browse beside Contexts or Tags to search or toggle multiple saved and in-use values. An empty search shows the full list.
 - Reach: Inbox › Process Inbox (N). The sheet walks one item at a time.
 - Selectors: `process-inbox-sheet`, `process-inbox-title`, `process-inbox-next-action`, `process-inbox-skip`, `process-inbox-delegate-who`, `process-inbox-project-search`, `process-inbox-deferred-projects`, `process-inbox-close`, `process-inbox-toast`
 - Code: `apps/ios-native/App/ProcessInboxSheet.swift`
@@ -442,12 +445,13 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Compatibility: older clients skip these selective reminders and cannot edit or preserve the new policy reliably. Update every device before using the new modes.
 
 ## Project calendar reference
+- On iPhone, enabled Apple device calendars can supply read-only project links. A unique calendar and event occurrence must match; unavailable or ambiguous matches retain the saved title and date.
 
 - Reach: Projects › open a Project › expand Details › the calendar card (first in Details, as in RN) › Link calendar event, Replace linked event, or Unlink calendar event. The picker opens inside the card. Search the upcoming 90-day events by event title or calendar name.
 - Selectors: `project-calendar-reference`, `project-calendar-link`, `project-calendar-unlink`, `project-calendar-search`, `project-calendar-cancel`, `project-calendar-title`, `project-calendar-date`, `project-calendar-status`, `project-calendar-picker-status`, `project-calendar-save-failed`; each picker row is `project-calendar-event-` plus its index
 - Code: `apps/ios-native/App/ProjectsScreen.swift`, `apps/ios-native/App/CoreModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`, `packages/core/src/native-host-contract-project-calendar-reference.ts`
 - Checks: `packages/core/src/native-host-contract-project-calendar-reference.test.ts`, `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testProjectCalendarReference…)
-- Notes: One read-only ICS event reference belongs to the Project. Linking creates no task and changes no calendar event. Ambiguous identities and incomplete feed reads offer no candidates; unavailable feeds show last-known details. Expanding Details reads the stored link first with `summary: true`, which never downloads feeds; feeds download only when a link exists or the picker is open. Dates show "start – end". Archived Projects are read-only. Explicit unlink persists a null marker. Native writes freeze the selected candidate and Project snapshot before journaling, retain exact retries, and acknowledge only after durable storage.
+- Notes: One read-only ICS event reference belongs to the Project. Linking creates no task and changes no calendar event. If only the device calendar read fails, the picker reports that source and still offers identifiable events from successfully loaded subscriptions. Ambiguous identities and unqualified incomplete reads yield no candidates. Unavailable feeds show last-known details. Expanding Details reads the stored link first with `summary: true`, which never downloads feeds; feeds download only when a link exists or the picker is open. Dates show "start – end". Archived Projects are read-only. Explicit unlink persists a null marker. Native writes freeze the selected candidate and Project snapshot before journaling, retain exact retries, and acknowledge only after durable storage.
 
 ## Date-only task reminders (#1570)
 

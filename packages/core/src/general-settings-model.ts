@@ -180,7 +180,7 @@ export type GeneralSettingsModel = {
 
         appLockRelockDelay: GeneralSettingsPicker<MobileAppLockRelockDelayMinutes> | null;
 
-        fetchLinkTitles: GeneralSettingsToggle;
+        fetchLinkTitles?: GeneralSettingsToggle;
 
         appSearch: GeneralSettingsToggle | null;
     };
@@ -210,6 +210,7 @@ export function buildGeneralSettingsModel(input: {
 
     systemDateSample: string;
     appSearch: { supported: boolean; enabled: boolean };
+    fetchLinkTitlesRow?: boolean;
     t: Translate;
 }): GeneralSettingsModel {
     const { settings, themeMode, language, systemLocale, t } = input;
@@ -339,12 +340,12 @@ export function buildGeneralSettingsModel(input: {
                 pickerTitle: tr('settings.mobile.appLockRelock'),
                 options: relockDelayOptions,
             } : null,
-            fetchLinkTitles: {
+            ...(input.fetchLinkTitlesRow ? { fetchLinkTitles: {
                 label: tr('settings.fetchLinkTitles'),
                 description: tr('settings.fetchLinkTitlesHint'),
                 value: fetchLinkTitles,
                 edit: { type: 'fetchLinkTitles', value: !fetchLinkTitles },
-            },
+            } } : {}),
             appSearch: input.appSearch.supported ? {
                 label: tr('settings.appSearchLabel'),
                 description: tr('settings.appSearchDesc'),

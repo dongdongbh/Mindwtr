@@ -73,7 +73,7 @@ describe('iOS link title bridge', () => {
     it('turns the lookup off and on through the shared General setting', async () => {
         const { contract, port } = await fixture([captured()]);
         const general = () => {
-            const reply = contract.getGeneralSettings();
+            const reply = contract.getGeneralSettings({ fetchLinkTitlesRow: true });
             if (!reply.ok) throw new Error(reply.error.code);
             return reply.value.privacy.fetchLinkTitles;
         };
