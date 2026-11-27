@@ -42707,3 +42707,26 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 }
+
+extension FoundationUITests {
+    func testCaptureTitleKeepsTypedOrderWhenTypingStartsAtOnce() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument())
+        defer { app.terminate() }
+        app.launch()
+        let open = app.buttons["capture-open"], input = app.textViews["capture-input"]
+        let runs = 10
+        var mismatches: [String] = []
+        for run in 0..<runs {
+            boardEnabled(open, timeout: 40); open.tap()
+            XCTAssertTrue(input.waitForExistence(timeout: 20))
+            let typed = String(format: "%02d", run) + " k2m9 x4z8 p3r1 w5"
+            input.typeText(typed)
+            let read = input.value as? String ?? ""
+            if read != typed { mismatches.append("run \(run): typed '\(typed)' read '\(read)'") }
+            boardTap(app, "capture-close")
+            XCTAssertTrue(input.waitForNonExistence(timeout: 15))
+        }
+        XCTAssertTrue(mismatches.isEmpty, "\(mismatches.count)/\(runs) capture titles lost their typed order: " + mismatches.joined(separator: " | "))
+    }
+}

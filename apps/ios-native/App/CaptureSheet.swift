@@ -728,24 +728,30 @@ private struct CaptureTextInput: UIViewRepresentable {
                   view.window != nil else { return }
             coordinator.requestedInitialFocus = true
             view.becomeFirstResponder()
+            Self.probe("focus-request", view)
         }
         return view
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
-        if view.text != text { view.text = text }
+        if view.text != text { view.text = text; Self.probe("model-text", view) }
         if context.coordinator.selectionRevision != selectionRevision {
             context.coordinator.selectionRevision = selectionRevision
             view.selectedRange = selection
+            Self.probe("model-selection", view)
         }
         if view.isEditable != enabled || !context.coordinator.requestedInitialFocus {
             DispatchQueue.main.async { [weak view, weak coordinator = context.coordinator] in
                 guard let view, let coordinator else { return }
-                if view.isEditable != coordinator.parent.enabled { view.isEditable = coordinator.parent.enabled }
+                if view.isEditable != coordinator.parent.enabled {
+                    view.isEditable = coordinator.parent.enabled
+                    Self.probe(coordinator.parent.enabled ? "editable-on" : "editable-off", view)
+                }
                 if coordinator.parent.enabled && !coordinator.requestedInitialFocus && view.window != nil {
                     coordinator.requestedInitialFocus = true
                     view.becomeFirstResponder()
+                    Self.probe("focus-request", view)
                 }
             }
         }
@@ -761,6 +767,13 @@ private struct CaptureTextInput: UIViewRepresentable {
         return CGSize(width: width, height: min(120, max(44, measured.height)))
     }
 
+    static func probe(_ source: String, _ view: UITextView) {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        let range = view.selectedRange
+        NSLog("Capture title selection probe source=\(source) location=\(range.location) length=\(range.length) textLength=\((view.text ?? "").utf16.count) focused=\(view.isFirstResponder)")
+        #endif
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: CaptureTextInput
@@ -772,6 +785,7 @@ private struct CaptureTextInput: UIViewRepresentable {
             parent.selectionChanged(view.selectedRange, view.markedTextRange != nil)
         }
         func textViewDidChangeSelection(_ view: UITextView) {
+            CaptureTextInput.probe("delegate-selection", view)
             parent.selectionChanged(view.selectedRange, view.markedTextRange != nil)
         }
         func textViewDidBeginEditing(_ view: UITextView) { parent.focusChanged(true) }
