@@ -30350,7 +30350,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let request: CoreObject = ["list": "project", "params": try decode(context.params), "taskIds": ids, "picker": picker]
                 let bulk = try await query("menuRead", ["bulk", try json(request)], beforeDispatch: current)
                 guard current() else { return }
-                try validateProjectTaskBulk(bulk, snapshot: projectDetail)
+                guard !bulk.text("revision").isEmpty else { throw CocoaError(.coderReadCorrupt) }
+                try validateProjectTaskBulk(bulk, snapshot: ["revision": bulk.text("revision")])
                 guard inboxExactJSON(bulk["selectedIds"] ?? NSNull(), ids), inboxExactJSON(bulk.object("taskRevisions"), revisions) else {
                     throw CocoaError(.coderReadCorrupt)
                 }

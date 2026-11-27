@@ -711,7 +711,7 @@ struct TaskViewSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !section.text("titleKey").isEmpty {
                     HStack(spacing: 4) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             sectionExpanded[id] = !open
                         } label: {
@@ -723,7 +723,7 @@ struct TaskViewSheet: View {
                             }
                             .frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen).layoutPriority(1)
+                        .disabled(frozen).layoutPriority(1)
                         .accessibilityLabel(strings.text(section.text("titleKey")))
                         .accessibilityValue(strings.text(open ? "markdown.collapse" : "markdown.expand"))
                         .accessibilityIdentifier("task-editor-section-" + id)
@@ -741,7 +741,7 @@ struct TaskViewSheet: View {
                             .accessibilityValue(strings.text(sectionHelpExpanded.contains(id) ? "markdown.collapse" : "markdown.expand"))
                             .accessibilityIdentifier("task-editor-section-help-" + id)
                         }
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             sectionExpanded[id] = !open
                         } label: {
@@ -754,7 +754,7 @@ struct TaskViewSheet: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen).accessibilityHidden(true)
+                        .disabled(frozen).accessibilityHidden(true)
                     }
                     .padding(.top, 8).overlay(alignment: .top) { palette.border.frame(height: 1) }
                 }
