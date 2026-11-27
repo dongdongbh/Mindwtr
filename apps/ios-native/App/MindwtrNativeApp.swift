@@ -6,6 +6,9 @@ import UIKit
 import MindwtrNativeCore
 import MindwtrWatchPayloadValidation
 import UserNotifications
+#if DEBUG && targetEnvironment(simulator)
+import os
+#endif
 
 
 enum NativeAppLaunch {
@@ -1090,9 +1093,245 @@ enum NativeAppEntry {
             return
         }
         #endif
+        #if DEBUG && targetEnvironment(simulator)
+        NativeAnimationProbe.startIfRequested()
+        #endif
         MindwtrNativeApp.main()
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+@MainActor
+enum NativeAnimationProbe {
+    private static let log = Logger(subsystem: "tech.dongdongbh.mindwtr", category: "anim-probe")
+    private static var timer: Timer?
+    private static var tick = 0
+
+    private struct RunningAnimation {
+        let animation: CAAnimation
+        let state: String
+        let startedAt: Date
+    }
+
+    private final class AnimationOwner: NSObject {
+        weak var layer: CALayer?
+        let key: String
+        let layerClass: String
+
+        init(layer: CALayer, key: String) {
+            self.layer = layer
+            self.key = key
+            layerClass = String(String(describing: type(of: layer)).prefix(160))
+        }
+    }
+
+    private static let animationStateClass: AnyClass? = NSClassFromString("UIViewAnimationState")
+    private static let owners = NSMapTable<CAAnimation, AnimationOwner>(keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: [.strongMemory])
+    private static var running: [ObjectIdentifier: RunningAnimation] = [:]
+    private static var startedAnimations = 0
+    private static var stoppedAnimations = 0
+    private static var unmatchedStops = 0
+    private static var duplicateStarts = 0
+    private static var tickStartsByOwner: [String: Int] = [:]
+    private static let probeStarted = Date()
+    private static var keyboardEvents: [String] = []
+    private static var summaryLabel: UILabel?
+
+    static func startIfRequested() {
+        guard timer == nil, NativeAppLaunch.arguments.contains("--native-ui-test-animation-probe") else { return }
+        emit("animation-state tracking installed=\(installAnimationStateTracking())")
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification, UIResponder.keyboardWillChangeFrameNotification] {
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
+                let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .null
+                let duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? -1
+                let local = (note.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? NSNumber)?.boolValue
+                MainActor.assumeIsolated {
+                    emit("tick=\(tick) keyboard=\(name.rawValue) end=\(NSCoder.string(for: end)) duration=\(duration)"
+                        + " local=\(local.map { String($0) } ?? "-") running=\(running.count)")
+                    let short = name.rawValue.replacingOccurrences(of: "UIKeyboard", with: "").replacingOccurrences(of: "Notification", with: "")
+                    keyboardEvents.append(short + "@" + String(Int(Date().timeIntervalSince(probeStarted) * 1000)) + "ms/dup" + String(duplicateStarts))
+                    publishSummary()
+                }
+            }
+        }
+        let timer = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { sample() } }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private static func sample() {
+        tick += 1
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let names = windows.map { typeName($0) + ($0.isHidden ? "(hidden)" : "") }.joined(separator: ",")
+        emit("tick=\(tick) animationsEnabled=\(UIView.areAnimationsEnabled) windows=\(windows.count) [\(names)]")
+        for window in windows { visit(window.layer, window: window) }
+        reportRunningAnimations()
+    }
+
+    nonisolated private static func installAnimationStateTracking() -> Bool {
+        let addSelector = NSSelectorFromString("addAnimation:forKey:")
+        if let add = class_getInstanceMethod(CALayer.self, addSelector) {
+            typealias Add = @convention(c) (CALayer, Selector, CAAnimation?, NSString?) -> Void
+            let originalAdd = unsafeBitCast(method_getImplementation(add), to: Add.self)
+            let addBlock: @convention(block) (CALayer, CAAnimation?, NSString?) -> Void = { layer, animation, key in
+                originalAdd(layer, addSelector, animation, key)
+                guard Thread.isMainThread, let key else { return }
+                MainActor.assumeIsolated { added(layer, key: key as String) }
+            }
+            method_setImplementation(add, imp_implementationWithBlock(addBlock))
+        }
+        guard let stateClass = NSClassFromString("UIViewAnimationState"),
+              let start = class_getInstanceMethod(stateClass, NSSelectorFromString("animationDidStart:")),
+              let stop = class_getInstanceMethod(stateClass, NSSelectorFromString("animationDidStop:finished:")) else { return false }
+        typealias Start = @convention(c) (AnyObject, Selector, CAAnimation?) -> Void
+        typealias Stop = @convention(c) (AnyObject, Selector, CAAnimation?, Bool) -> Void
+        let startSelector = method_getName(start), stopSelector = method_getName(stop)
+        let originalStart = unsafeBitCast(method_getImplementation(start), to: Start.self)
+        let originalStop = unsafeBitCast(method_getImplementation(stop), to: Stop.self)
+        let startBlock: @convention(block) (AnyObject, CAAnimation?) -> Void = { state, animation in
+            if Thread.isMainThread, let animation { MainActor.assumeIsolated { began(animation, state: state) } }
+            originalStart(state, startSelector, animation)
+        }
+        let stopBlock: @convention(block) (AnyObject, CAAnimation?, Bool) -> Void = { state, animation, finished in
+            if Thread.isMainThread, let animation { MainActor.assumeIsolated { ended(animation) } }
+            originalStop(state, stopSelector, animation, finished)
+        }
+        method_setImplementation(start, imp_implementationWithBlock(startBlock))
+        method_setImplementation(stop, imp_implementationWithBlock(stopBlock))
+        return true
+    }
+
+    private static func added(_ layer: CALayer, key: String) {
+        guard let stateClass = animationStateClass, let stored = layer.animation(forKey: key),
+              stored.delegate?.isKind(of: stateClass) == true else { return }
+        owners.setObject(AnimationOwner(layer: layer, key: key), forKey: stored)
+    }
+
+    private static func began(_ animation: CAAnimation, state: AnyObject) {
+        startedAnimations += 1
+        let now = Date()
+        let layer = owners.object(forKey: animation)?.layer
+        let view = layer.flatMap { owningView($0) }
+        let owner = (view.map { String(typeName($0).prefix(60)) } ?? "unknown") + "@"
+            + (view.flatMap { nearestIdentifier($0) }?.replacingOccurrences(of: "[0-9]+", with: "N", options: .regularExpression) ?? "-")
+        tickStartsByOwner[owner, default: 0] += 1
+        if let first = running[ObjectIdentifier(animation)] {
+            duplicateStarts += 1
+            emit(describe(first, now: now, label: "duplicate-start") + " layerInWindowNow=\(view?.window != nil)")
+        }
+        running[ObjectIdentifier(animation)] = RunningAnimation(animation: animation, state: typeName(state), startedAt: now)
+    }
+
+    private static func ended(_ animation: CAAnimation) {
+        stoppedAnimations += 1
+        if running.removeValue(forKey: ObjectIdentifier(animation)) == nil { unmatchedStops += 1 }
+    }
+
+    private static func reportRunningAnimations() {
+        let now = Date()
+        let stale = running.values.filter { now.timeIntervalSince($0.startedAt) >= 2 }.sorted { $0.startedAt < $1.startedAt }
+        emit("tick=\(tick) uiViewAnimations running=\(running.count) stale=\(stale.count) started=\(startedAnimations)"
+            + " stopped=\(stoppedAnimations) unmatchedStops=\(unmatchedStops) duplicateStarts=\(duplicateStarts)")
+        if !tickStartsByOwner.isEmpty {
+            let top = tickStartsByOwner.sorted { $0.value > $1.value }.prefix(6).map { "\($0.key)=\($0.value)" }.joined(separator: " ")
+            emit("tick=\(tick) startsByOwner \(top)")
+            tickStartsByOwner = [:]
+        }
+        for entry in stale.prefix(20) { emit(describe(entry, now: now, label: "stale")) }
+        publishSummary()
+    }
+
+    private static func publishSummary() {
+        let text = "tick=\(tick) started=\(startedAnimations) stopped=\(stoppedAnimations) running=\(running.count)"
+            + " unmatchedStops=\(unmatchedStops) duplicateStarts=\(duplicateStarts) keyboard=" + keyboardEvents.suffix(16).joined(separator: ",")
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let window = windows.first(where: { $0.isKeyWindow }) else { return }
+        if summaryLabel?.window !== window {
+            summaryLabel?.removeFromSuperview()
+            let label = UILabel(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+            label.alpha = 0.02
+            label.isUserInteractionEnabled = false
+            label.isAccessibilityElement = true
+            label.accessibilityIdentifier = "anim-probe-summary"
+            window.addSubview(label)
+            summaryLabel = label
+        }
+        summaryLabel?.accessibilityLabel = text
+    }
+
+    private static func describe(_ entry: RunningAnimation, now: Date, label: String) -> String {
+        let animation = entry.animation
+        let keyPath = (animation as? CAPropertyAnimation)?.keyPath ?? "-"
+        let line = "tick=\(tick) \(label) age=\(String(format: "%.3f", now.timeIntervalSince(entry.startedAt))) state=\(entry.state) animation=\(typeName(animation))"
+            + " keyPath=\(keyPath) duration=\(animation.duration) repeatCount=\(animation.repeatCount)"
+        guard let owner = owners.object(forKey: animation) else { return line + " owner=unknown" }
+        let ownerLine = line + " key=\(owner.key) layerClass=\(owner.layerClass)"
+        guard let layer = owner.layer else { return ownerLine + " layer=released" }
+        let view = owningView(layer)
+        return ownerLine + " attached=\(layer.animation(forKey: owner.key) === animation)"
+            + " view=\(view.map { typeName($0) } ?? "-") id=\(view.flatMap { nearestIdentifier($0) } ?? "-")"
+            + " window=\(view?.window.map { typeName($0) } ?? "none") effectivelyHidden=\(effectivelyHidden(layer))"
+    }
+
+    private static func visit(_ layer: CALayer, window: UIWindow) {
+        if let keys = layer.animationKeys(), !keys.isEmpty { report(layer, keys: keys, window: window) }
+        for sublayer in layer.sublayers ?? [] { visit(sublayer, window: window) }
+    }
+
+    private static func report(_ layer: CALayer, keys: [String], window: UIWindow) {
+        let animations = keys.map { key -> String in
+            guard let animation = layer.animation(forKey: key) else { return key + "{missing}" }
+            let keyPath = (animation as? CAPropertyAnimation)?.keyPath ?? "-"
+            let delegate = animation.delegate.map { typeName($0) } ?? "-"
+            return key + "{class=\(typeName(animation)) keyPath=\(keyPath) repeatCount=\(animation.repeatCount)"
+                + " repeatDuration=\(animation.repeatDuration) duration=\(animation.duration)"
+                + " removedOnCompletion=\(animation.isRemovedOnCompletion) delegate=\(delegate)}"
+        }.joined(separator: " ")
+        let view = owningView(layer)
+        let identifier = view.flatMap { nearestIdentifier($0) } ?? "-"
+        let frame = layer.convert(layer.bounds, to: window.layer)
+        emit("tick=\(tick) window=\(typeName(window)) layer=\(typeName(layer)) layerDelegate=\(layer.delegate.map { typeName($0) } ?? "-")"
+            + " view=\(view.map { typeName($0) } ?? "-") id=\(identifier) frame=\(NSCoder.string(for: frame))"
+            + " hidden=\(layer.isHidden) opacity=\(layer.opacity) effectivelyHidden=\(effectivelyHidden(layer)) animations=\(animations)")
+    }
+
+    private static func owningView(_ layer: CALayer) -> UIView? {
+        var current: CALayer? = layer
+        while let candidate = current {
+            if let view = candidate.delegate as? UIView { return view }
+            current = candidate.superlayer
+        }
+        return nil
+    }
+
+    private static func nearestIdentifier(_ view: UIView) -> String? {
+        var current: UIView? = view
+        while let candidate = current {
+            if let identifier = candidate.accessibilityIdentifier, !identifier.isEmpty { return identifier }
+            current = candidate.superview
+        }
+        return nil
+    }
+
+    private static func effectivelyHidden(_ layer: CALayer) -> Bool {
+        var current: CALayer? = layer
+        while let candidate = current {
+            if candidate.isHidden || candidate.opacity == 0 { return true }
+            current = candidate.superlayer
+        }
+        return false
+    }
+
+    private static func typeName(_ value: Any) -> String {
+        String(String(describing: type(of: value)).prefix(160))
+    }
+
+    private static func emit(_ line: String) {
+        log.notice("\(line, privacy: .public)")
+    }
+}
+#endif
+
 
 #if DEBUG || NATIVE_DEVICE_TEST
 private struct NativeShareMailboxExportApp: App {
