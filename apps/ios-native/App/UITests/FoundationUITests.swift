@@ -42594,3 +42594,113 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 }
+
+extension FoundationUITests {
+    func testTaskEditorDragSafeButtonsAcceptTapsWhileSettling() {
+        continueAfterFailure = false
+        let steps: [[String: Any]] = (0..<12).map { ["id": "drag-safe-step-\($0)", "title": "Drag safe step \($0)", "isCompleted": false] }
+        let (app, _) = seededApp(seedDocument(tasks: [
+            seedTask("drag-safe-done", "Drag safe done", ["orderNum": 0]),
+            seedTask("drag-safe-edit", "Drag safe edit", ["checklist": steps, "orderNum": 1])]))
+        defer { app.terminate() }
+        app.launch()
+        let scroll = app.scrollViews["task-editor-scroll"]
+        func open(_ id: String) {
+            let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-" + id]
+            boardEnabled(row, timeout: 40); row.tap()
+        }
+        func changes(_ element: XCUIElement, from before: String?, _ message: String) {
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in element.value as? String != before }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, message)
+        }
+        func settle(_ element: XCUIElement) {
+            var last: CGRect?
+            for _ in 0..<50 {
+                let frame = element.exists ? element.frame : .null
+                if let last, last == frame { return }
+                last = frame
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            XCTFail("The editor never stopped scrolling")
+        }
+        func flingUntilHittable(_ element: XCUIElement, up: Bool) {
+            for _ in 0..<8 where !(element.exists && element.isHittable) {
+                if up { scroll.swipeUp(velocity: .fast) } else { scroll.swipeDown(velocity: .fast) }
+                settle(element.exists ? element : scroll)
+            }
+            settle(element)
+            XCTAssertTrue(element.isHittable, "\(element) must come to rest on screen")
+        }
+        func firstHittableToggle() -> XCUIElement? {
+            (0..<steps.count).map { app.buttons["task-checklist-toggle-\($0)"] }.first { $0.exists && $0.isHittable }
+        }
+        func backdateOpensThenCancel() {
+            let picker = app.descendants(matching: .any).matching(identifier: "task-backdate-picker").firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: 10), "A Completion time tap must open its dialog")
+            boardTap(app, "task-backdate-cancel")
+            XCTAssertTrue(picker.waitForNonExistence(timeout: 10))
+        }
+        func spaceKey() {
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+            let space = keyboard.keys["space"]
+            XCTAssertTrue(space.waitForExistence(timeout: 5)); space.tap()
+        }
+
+        open("drag-safe-done")
+        if !app.buttons["task-preview-mark-done"].waitForExistence(timeout: 3) { boardTap(app, "task-mode-view") }
+        let complete = app.buttons["task-preview-mark-done"]
+        XCTAssertTrue(complete.waitForExistence(timeout: 10)); complete.tap()
+        XCTAssertTrue(complete.waitForNonExistence(timeout: 30), "(a) Mark done tapped as the sheet opens must complete the task")
+        if app.buttons["task-view-close"].exists { boardTap(app, "task-view-close") }
+        XCTAssertTrue(app.buttons["task-title-drag-safe-done"].waitForNonExistence(timeout: 30))
+
+        open("drag-safe-edit")
+        if !app.buttons["task-editor-status-done"].waitForExistence(timeout: 3) { boardTap(app, "task-mode-edit") }
+        let backdate = app.buttons["task-editor-backdate"]
+        XCTAssertTrue(backdate.waitForExistence(timeout: 10)); backdate.tap()
+        backdateOpensThenCancel()
+
+        let title = app.textFields["task-editor-title"]
+        revealPagedElement(app, title, in: scroll, outerEdge: true)
+        title.tap(); spaceKey()
+        backdate.tap()
+        backdateOpensThenCancel()
+
+        let firstInput = app.textFields["task-checklist-input-0"]
+        flingUntilHittable(firstInput, up: true)
+        firstInput.tap(); spaceKey()
+        let firstToggle = app.buttons["task-checklist-toggle-0"], firstBefore = firstToggle.value as? String
+        firstToggle.tap()
+        changes(firstToggle, from: firstBefore, "(b) A toggle tapped as the keyboard opens must toggle")
+
+        let addLink = app.buttons["task-attachment-add-link"]
+        flingUntilHittable(addLink, up: false)
+        addLink.tap()
+        let linkInput = app.textViews["task-attachment-link-input"]
+        XCTAssertTrue(linkInput.waitForExistence(timeout: 10), "(c) Add link tapped after a fling settles must open the link sheet")
+
+        linkInput.tap(); linkInput.typeText("Drag safe | https://example.com/drag-safe")
+        boardTap(app, "task-attachment-link-save")
+        XCTAssertTrue(linkInput.waitForNonExistence(timeout: 15))
+        guard let movedToggle = firstHittableToggle() else { return XCTFail("A checklist toggle must be on screen after the link appears") }
+        let movedBefore = movedToggle.value as? String
+        movedToggle.tap()
+        changes(movedToggle, from: movedBefore, "(d) A toggle pushed down by the new link must still toggle")
+
+        let lastToggle = app.buttons["task-checklist-toggle-\(steps.count - 1)"]
+        flingUntilHittable(lastToggle, up: true)
+        let lastBefore = lastToggle.value as? String
+        lastToggle.tap()
+        changes(lastToggle, from: lastBefore, "(c) A toggle tapped after a fling settles must toggle")
+        let add = app.buttons["task-checklist-add"]
+        flingUntilHittable(add, up: true)
+        add.tap()
+        XCTAssertTrue(app.textFields["task-checklist-input-\(steps.count)"].waitForExistence(timeout: 10),
+                      "(c) Add item tapped after a fling settles must add a row")
+
+        boardTap(app, "task-view-close")
+        if app.buttons["task-editor-discard"].waitForExistence(timeout: 5) { boardTap(app, "task-editor-discard") }
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+}
