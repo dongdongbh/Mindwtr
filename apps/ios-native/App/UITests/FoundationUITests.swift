@@ -42000,8 +42000,12 @@ extension FoundationUITests {
         XCTAssertTrue(second.waitForExistence(timeout: 20)); second.typeText("Beta\n")
         let third = app.textFields["task-checklist-input-2"]
         XCTAssertTrue(third.waitForExistence(timeout: 20)); third.typeText("Gamma")
+        boardTap(app, "task-mode-edit")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
         let handle = app.buttons["task-checklist-drag-0"], last = app.buttons["task-checklist-drag-2"]
         boardEnabled(handle); boardEnabled(last)
+        var settledFrame = CGRect.null
+        for _ in 0..<25 where handle.frame != settledFrame { settledFrame = handle.frame; Thread.sleep(forTimeInterval: 0.2) }
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Beta"), object: app.textFields["task-checklist-input-0"])
