@@ -41857,11 +41857,56 @@ extension FoundationUITests {
         XCTAssertEqual(app.staticTexts["task-inboxBulkDelete-notice"].label, "1 task")
     }
 
+    func testUIBatchChecklistHandleDragAutoScrollsAtEdge() {
+        let app = uiBatchApp()
+        app.launch(); defer { app.terminate() }
+        uiBatchCapture(app, "UI batch checklist edge")
+        app.buttons["UI batch checklist edge"].tap()
+        let scroll = uiBatchOpenChecklist(app)
+        let count = 14
+        for index in 0..<count {
+            let field = app.textFields["task-checklist-input-\(index)"]
+            XCTAssertTrue(field.waitForExistence(timeout: 20))
+            field.typeText(index + 1 < count ? "Row \(index)\n" : "Row \(index)")
+        }
+        boardTap(app, "task-mode-edit")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        for _ in 0..<12 where !app.buttons["task-checklist-drag-0"].isHittable { scroll.swipeDown() }
+        let handle = app.buttons["task-checklist-drag-0"]
+        boardEnabled(handle)
+        let lastVisible = (0..<count).last { app.buttons["task-checklist-drag-\($0)"].isHittable } ?? 0
+        XCTAssertLessThan(lastVisible, count - 1, "The checklist must be taller than the screen")
+        let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 3)
+        let landed = (0..<count).first { app.textFields["task-checklist-input-\($0)"].value as? String == "Row 0" }
+        XCTAssertNotNil(landed)
+        XCTAssertGreaterThan(landed ?? 0, lastVisible, "Holding a dragged row at the bottom edge scrolls the checklist further")
+    }
+
     func testUIBatchChecklistHandleDragReorders() {
         let app = uiBatchApp()
         app.launch(); defer { app.terminate() }
         uiBatchCapture(app, "UI batch checklist")
         app.buttons["UI batch checklist"].tap()
+        uiBatchOpenChecklist(app)
+        let first = app.textFields["task-checklist-input-0"]
+        boardEnabled(first, timeout: 20); first.typeText("Alpha\n")
+        let second = app.textFields["task-checklist-input-1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 20)); second.typeText("Beta\n")
+        let third = app.textFields["task-checklist-input-2"]
+        XCTAssertTrue(third.waitForExistence(timeout: 20)); third.typeText("Gamma")
+        let handle = app.buttons["task-checklist-drag-0"], last = app.buttons["task-checklist-drag-2"]
+        boardEnabled(handle); boardEnabled(last)
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Beta"), object: app.textFields["task-checklist-input-0"])
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, "Dragging the handle reorders the checklist, as in RN")
+        XCTAssertEqual(app.textFields["task-checklist-input-2"].value as? String, "Alpha")
+    }
+
+    @discardableResult
+    private func uiBatchOpenChecklist(_ app: XCUIApplication) -> XCUIElement {
         boardTap(app, "task-mode-edit")
         let scroll = app.scrollViews["task-editor-scroll"]
         let details = app.buttons["task-editor-section-details"]
@@ -41877,19 +41922,7 @@ extension FoundationUITests {
         revealPagedElement(app, add, in: scroll)
         for _ in 0..<3 where add.frame.maxY > app.frame.maxY - 44 { scroll.swipeUp() }
         add.tap()
-        let first = app.textFields["task-checklist-input-0"]
-        boardEnabled(first, timeout: 20); first.typeText("Alpha\n")
-        let second = app.textFields["task-checklist-input-1"]
-        XCTAssertTrue(second.waitForExistence(timeout: 20)); second.typeText("Beta\n")
-        let third = app.textFields["task-checklist-input-2"]
-        XCTAssertTrue(third.waitForExistence(timeout: 20)); third.typeText("Gamma")
-        let handle = app.buttons["task-checklist-drag-0"], last = app.buttons["task-checklist-drag-2"]
-        boardEnabled(handle); boardEnabled(last)
-        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Beta"), object: app.textFields["task-checklist-input-0"])
-        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, "Dragging the handle reorders the checklist, as in RN")
-        XCTAssertEqual(app.textFields["task-checklist-input-2"].value as? String, "Alpha")
+        return scroll
     }
 
     func testUIBatchExternalCalendarShowsNoErrorOnFirstOpen() {
