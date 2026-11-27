@@ -5281,7 +5281,7 @@ final class FoundationUITests: XCTestCase {
         saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Task1600 project capture")
     }
 
-    func testProjectAddTaskButtonMovesKeptDraftIntoProjectAsNextAction() {
+    func testProjectAddTaskButtonOpensEmptyAfterAnUnsavedDraftIsClosed() {
         let app = uiApp()
         let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
                                                  ["projectId": "task1600-project"])],
@@ -5299,11 +5299,14 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "project-open-task1600-project")
         XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
         boardTap(app, "project-add-task-button")
-        boardEnabled(capture, timeout: 30)
-        XCTAssertEqual(capture.value as? String, "Stale draft 1600")
+        XCTAssertTrue(capture.waitForExistence(timeout: 30))
+        let leftover = capture.value as? String ?? ""
+        XCTAssertTrue(leftover.isEmpty || leftover == capture.placeholderValue, "Closing Capture without saving discards the draft, as in RN")
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
         waitForExpectations(timeout: 30)
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Stale draft 1600")
+        capture.tap(); capture.typeText("Fresh project task 1600")
+        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Fresh project task 1600")
+        XCTAssertFalse(app.buttons["Stale draft 1600"].exists)
     }
 
     func testProjectSectionsCollapseAndAddTaskInPlace() {
