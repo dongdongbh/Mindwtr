@@ -41954,12 +41954,11 @@ extension FoundationUITests {
         let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 3)
-        let dragEnd = app.staticTexts["task-checklist-drag-debug"]
-        let report = dragEnd.waitForExistence(timeout: 5) ? dragEnd.label : "drag-end report missing"
-        print("CHECKLIST-DRAG-END " + report)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Row 0"), object: app.textFields["task-checklist-input-0"])
+        _ = XCTWaiter.wait(for: [moved], timeout: 10)
         let landed = (0..<count).first { app.textFields["task-checklist-input-\($0)"].value as? String == "Row 0" }
         XCTAssertNotNil(landed)
-        XCTAssertGreaterThan(landed ?? 0, lastVisible, "Holding a dragged row at the bottom edge scrolls the checklist further. " + report)
+        XCTAssertGreaterThan(landed ?? 0, lastVisible, "Holding a dragged row at the bottom edge scrolls the checklist further")
     }
 
     func testUIBatchChecklistHandleDragReorders() {
