@@ -2486,17 +2486,17 @@ private struct ProjectSectionHeading: View {
                 Task { await model.toggleProjectSection(sectionID) }
             } label: {
                 HStack(spacing: 8) {
-                    AppIcon(name: "chevron", size: 16)
+                    AppIcon(name: "chevron", size: 15)
                         .rotationEffect(.degrees(collapsed ? -90 : 0)).accessibilityHidden(true)
                         .foregroundStyle(palette.secondary)
-                    Text(title).rnFont(13, .bold)
+                    Text(title.uppercased()).rnFont(13, .bold).tracking(0.6)
                         .foregroundStyle(item.flag("muted") ? palette.secondary : palette.text)
                     if !flowLabel.isEmpty {
-                        Text(flowLabel).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                        Text(flowLabel).rnFont(11, .semibold).foregroundStyle(palette.secondary)
                             .accessibilityIdentifier("project-section-flow-label-" + item.text("id"))
                     }
                     Spacer(minLength: 0)
-                    Text(String(item.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                    Text(String(item.number("count"))).rnFont(11, .semibold).foregroundStyle(palette.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }

@@ -96,6 +96,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Inbox bulk selection
 
 - Bulk organize can set or clear a person or priority independently while keeping each task’s status. Priority requires priorities to be enabled.
+- Bulk organize lists its sections in RN's order: Status, Priority, Time estimate, Project, Area, Person, dates, Contexts, Tags. Each date has its calendar button beside the field and Today and Tomorrow sharing one row, as in RN. The card is at most 440 points wide and 86% of the window high.
 - Reach: Inbox › long-press a task card. A bar shows the count and Next, Waiting, Someday, Done, Reference, Add tag, Remove tag, Organize and Delete.
 - Shortcuts: Long-press a card to start selecting. Use the range control to select a range.
 - Selectors: `inbox-bulk-count`, `inbox-bulk-range`, `inbox-bulk-exit`, `inbox-bulk-delete`, `inbox-bulk-confirm`, `inbox-bulk-tag-open`, `inbox-bulk-remove-tag-open`, `inbox-bulk-organize-open`
@@ -106,7 +107,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Process Inbox
 
 - During Inbox project conversion, Project name and Next action are separately editable. Back restores the task title from before conversion.
-- In task editing and Inbox processing, open Browse beside Contexts or Tags to search or toggle multiple saved and in-use values. An empty search shows the full list.
+- In task editing and Inbox processing, open Browse beside Contexts or Tags to search or toggle multiple saved and in-use values. An empty search shows the full list. As in RN, each row shows the value with a check at the end, a selected row is tinted, and No matches is announced. Selectors: `<field id>-browse`, `<field id>-browse-search`, `<field id>-browse-option-<token>`, `<field id>-browse-no-matches`.
 - Reach: Inbox › Process Inbox (N). The sheet walks one item at a time.
 - Selectors: `process-inbox-sheet`, `process-inbox-title`, `process-inbox-next-action`, `process-inbox-skip`, `process-inbox-delegate-who`, `process-inbox-project-search`, `process-inbox-deferred-projects`, `process-inbox-close`, `process-inbox-toast`
 - Code: `apps/ios-native/App/ProcessInboxSheet.swift`

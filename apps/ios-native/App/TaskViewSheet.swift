@@ -3443,7 +3443,10 @@ struct TokenBrowsePicker: View {
                         .accessibilityIdentifier(id + "-browse-search")
 
                     if visible.isEmpty {
-                        Text(noMatchesLabel).rnFont(13).foregroundStyle(palette.secondary).padding(8)
+                        Text(noMatchesLabel).rnFont(14).foregroundStyle(palette.secondary)
+                            .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44, alignment: .leading)
+                            .accessibilityIdentifier(id + "-browse-no-matches")
+                            .onAppear { UIAccessibility.post(notification: .announcement, argument: noMatchesLabel) }
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 0) {
@@ -3453,16 +3456,18 @@ struct TokenBrowsePicker: View {
                                     let selected = option.flag("selected")
                                     Button { onToggle(token) } label: {
                                         HStack(spacing: 8) {
-                                            Image(systemName: selected ? "checkmark.square.fill" : "square")
-                                                .foregroundStyle(selected ? palette.tint : palette.secondary)
-                                                .accessibilityHidden(true)
-                                            Text(token).rnFont(14).frame(maxWidth: .infinity, alignment: .leading)
+                                            Text(token).rnFont(14).foregroundStyle(palette.text).frame(maxWidth: .infinity, alignment: .leading)
+                                            if selected { AppIcon(name: "check", size: 18).foregroundStyle(palette.tint) }
                                         }
-                                        .padding(.horizontal, 8).padding(.vertical, 4)
-                                        .frame(minHeight: 44).contentShape(Rectangle())
+                                        .padding(.horizontal, 10).padding(.vertical, 8)
+                                        .frame(minHeight: 44)
+                                        .background(selected ? palette.filter : palette.card, in: RoundedRectangle(cornerRadius: 6))
+                                        .contentShape(Rectangle())
                                     }
-                                    .buttonStyle(.plain).foregroundStyle(palette.text).disabled(!enabled)
+                                    .buttonStyle(.plain).disabled(!enabled)
+                                    .accessibilityLabel(token)
                                     .accessibilityAddTraits(selected ? .isSelected : [])
+                                    .accessibilityIdentifier(id + "-browse-option-" + token)
                                 }
                             }
                         }
