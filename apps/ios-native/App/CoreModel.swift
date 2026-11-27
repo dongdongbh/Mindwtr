@@ -43954,41 +43954,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         if !capture.isEmpty {
-            if projectNextAction { guard await moveCaptureDraftToProjectNextAction(sectionID: projectSectionID) else { return } }
             presentCapture()
             Task { await refreshCaptureCopilotOptions() }
             return
         }
         guard await openCaptureView(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID) else { return }
         await refreshCaptureCopilotOptions()
-    }
-
-    private func moveCaptureDraftToProjectNextAction(sectionID: String?) async -> Bool {
-        let projectId = projectHeader.text("id")
-        guard !projectId.isEmpty else { return false }
-        var options = capture.object("options")
-        options["note"] = noteDraft
-        options["status"] = "next"
-        invalidatePreview()
-        busy = true
-        defer { finishOperation() }
-        do {
-            let result = try await query("captureEdit", [try json([
-                "text": draft, "options": options,
-                "edit": ["type": "selectDestination", "destination": projectCaptureDestination(projectId, sectionID: sectionID)]])])
-            capture = result.object("view")
-            previewedText = draft
-            return true
-        } catch {
-            self.error = error.localizedDescription
-            return false
-        }
-    }
-
-    private func projectCaptureDestination(_ projectID: String, sectionID: String?) -> CoreObject {
-        var destination: CoreObject = ["kind": "project", "id": projectID]
-        if let sectionID { destination["sectionId"] = sectionID }
-        return destination
     }
 
     private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool, projectSectionID: String?) async -> Bool {
@@ -44001,9 +43972,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         do {
             guard let opened = try await readCaptureOpenView(addAnother: captureAddAnotherDefault, admission: admission,
-                                                           initialProps: initialProps) else { return false }
+                                                           initialProps: initialProps),
+                  admission?() != false else { return false }
             applyCaptureOpenView(opened)
-            guard admission?() != false else { return false }
             presentCapture()
             return true
         } catch {
