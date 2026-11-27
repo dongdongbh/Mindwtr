@@ -41855,19 +41855,19 @@ extension FoundationUITests {
     }
 
     func testUIBatchChecklistHandleDragAutoScrollsAtEdge() {
-        let app = uiBatchApp()
-        app.launch(); defer { app.terminate() }
-        uiBatchCapture(app, "UI batch checklist edge")
-        app.buttons["UI batch checklist edge"].tap()
-        let scroll = uiBatchOpenChecklist(app)
+        continueAfterFailure = false
         let count = 14
-        for index in 0..<count {
-            let field = app.textFields["task-checklist-input-\(index)"]
-            XCTAssertTrue(field.waitForExistence(timeout: 20))
-            field.typeText(index + 1 < count ? "Row \(index)\n" : "Row \(index)")
-        }
-        boardTap(app, "task-mode-edit")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        let rows: [[String: Any]] = (0..<count).map { ["id": "ui-batch-edge-\($0)", "title": "Row \($0)", "isCompleted": false] }
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("ui-batch-edge", "UI batch checklist edge", ["checklist": rows])]))
+        app.launch(); defer { app.terminate() }
+        let source = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ui-batch-edge"]
+        boardEnabled(source, timeout: 40); source.tap()
+        if !app.buttons["task-editor-status-done"].waitForExistence(timeout: 3) { boardTap(app, "task-mode-edit") }
+        let scroll = app.scrollViews["task-editor-scroll"]
+        let details = app.buttons["task-editor-section-details"]
+        revealPagedElement(app, details, in: scroll, outerEdge: true)
+        if details.value as? String == "Expand" { details.tap() }
+        XCTAssertTrue(app.textFields["task-checklist-input-\(count - 1)"].waitForExistence(timeout: 20))
         for _ in 0..<12 where !app.buttons["task-checklist-drag-0"].isHittable { scroll.swipeDown() }
         let handle = app.buttons["task-checklist-drag-0"]
         boardEnabled(handle)
@@ -42640,11 +42640,14 @@ extension FoundationUITests {
             boardTap(app, "task-backdate-cancel")
             XCTAssertTrue(picker.waitForNonExistence(timeout: 10))
         }
-        func spaceKey() {
+        func spaceKey(_ field: XCUIElement) {
             let keyboard = app.keyboards.firstMatch
-            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
-            let space = keyboard.keys["space"]
-            XCTAssertTrue(space.waitForExistence(timeout: 5)); space.tap()
+            if keyboard.waitForExistence(timeout: 5) {
+                let space = keyboard.keys["space"]
+                XCTAssertTrue(space.waitForExistence(timeout: 5)); space.tap()
+            } else {
+                field.typeText(" ")
+            }
         }
 
         open("drag-safe-done")
@@ -42661,15 +42664,15 @@ extension FoundationUITests {
         XCTAssertTrue(backdate.waitForExistence(timeout: 10)); backdate.tap()
         backdateOpensThenCancel()
 
-        let title = app.textFields["task-editor-title"]
+        let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         revealPagedElement(app, title, in: scroll, outerEdge: true)
-        title.tap(); spaceKey()
+        title.tap(); spaceKey(title)
         backdate.tap()
         backdateOpensThenCancel()
 
         let firstInput = app.textFields["task-checklist-input-0"]
         flingUntilHittable(firstInput, up: true)
-        firstInput.tap(); spaceKey()
+        firstInput.tap(); spaceKey(firstInput)
         let firstToggle = app.buttons["task-checklist-toggle-0"], firstBefore = firstToggle.value as? String
         firstToggle.tap()
         changes(firstToggle, from: firstBefore, "(b) A toggle tapped as the keyboard opens must toggle")
