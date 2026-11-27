@@ -45408,7 +45408,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retireCaptureCopilot(clearApplied: true)
             capturePresented = false; capture = [:]; draft = ""; noteDraft = ""
             shareCaptureWakePending = true; admitShareCapture()
-        } else { capturePresented = false }
+        } else {
+            retireCaptureCopilot(clearApplied: true)
+            capture = [:]; draft = ""; noteDraft = ""
+            capturePresented = false
+        }
     }
 
     func cancelCaptureLinesConfirmation() {

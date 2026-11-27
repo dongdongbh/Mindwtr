@@ -33840,8 +33840,12 @@ extension FoundationUITests {
         }
         boardTap(app, "capture-close"); boardTap(app, "tab-inbox")
         XCTAssertFalse(app.buttons["Task500 first"].exists); XCTAssertFalse(app.buttons["Task500 second"].exists)
-        boardTap(app, "capture-open"); boardEnabled(app.buttons["capture-save"])
-        XCTAssertEqual(app.textViews["capture-input"].value as? String, "Task500 first @home\nTask500 second")
+        boardTap(app, "capture-open")
+        let reopened = app.textViews["capture-input"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 30))
+        let leftover = reopened.value as? String ?? ""
+        XCTAssertTrue(leftover.isEmpty || leftover == reopened.placeholderValue, "Closing Capture without saving discards the draft, as in RN")
+        captureCopilotTap(app, "capture-lines-fixture-paste"); boardEnabled(app.buttons["capture-save"], timeout: 30)
         task500Question(app); boardTap(app, "capture-lines-create"); task500SavedOnce(app)
     }
 
