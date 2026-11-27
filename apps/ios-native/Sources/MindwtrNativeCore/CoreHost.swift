@@ -22321,9 +22321,13 @@ private final class Engine: @unchecked Sendable {
         guard !complete || required.isSubset(of: draft.keys) else { return false }
         return draft.allSatisfy { field, raw in
             guard let value = raw as? String else { return false }
+            if field == "priorityChoice" { return Self.bulkOrganizePriorityChoices.contains(value) }
+            if field == "personChoice" { return Self.bulkOrganizePersonChoices.union(["set"]).contains(value) }
             return estimates.contains(field) ? value.utf16.count <= 100 : required.contains(field) && value.utf16.count <= 2_000_000
         }
     }
+    private static let bulkOrganizePriorityChoices: Set<String> = ["__KEEP__", "__NONE__", "low", "medium", "high", "urgent"]
+    private static let bulkOrganizePersonChoices: Set<String> = ["__KEEP__", "__NONE__"]
 
     private static func validTaskListOrganizeRequest(_ request: [String: Any], source: String = "inbox") -> Bool {
         guard Set(request.keys) == Set(["requestId", "taskIds", "taskRevisions", "draft", "params", "source"]),
@@ -29535,10 +29539,12 @@ private final class Engine: @unchecked Sendable {
                     }
                     if let edit = value["edit"] {
                         guard let edit = edit as? [String: Any], let type = edit["type"] as? String,
-                              ["setStatus", "setProject", "setArea", "setEstimate", "setText"].contains(type),
+                              ["setStatus", "setProject", "setArea", "setEstimate", "setPriority", "setPerson", "setText"].contains(type),
                               Set(edit.keys) == Set(type == "setText" ? ["type", "field", "value"] : ["type", "value"]),
                               let text = edit["value"] as? String, text.utf16.count <= 2_000_000,
                               (type != "setEstimate" && edit["field"] as? String != "estimateText") || text.utf16.count <= 100,
+                              type != "setPriority" || Self.bulkOrganizePriorityChoices.contains(text),
+                              type != "setPerson" || Self.bulkOrganizePersonChoices.contains(text),
                               type != "setText" || ["contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho", "estimateText"].contains(edit["field"] as? String ?? "") else {
                             throw HostFailure("INVALID_INPUT: Inbox Organize edit must match a core control")
                         }

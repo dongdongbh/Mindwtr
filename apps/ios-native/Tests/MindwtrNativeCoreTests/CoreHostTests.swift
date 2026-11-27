@@ -40328,6 +40328,34 @@ extension CoreHostTests {
         let unproven = try object(await cold.call("inboxTasksOrganizeRetryOutcome", argumentsJSON: json([json(wrong)])))
         XCTAssertEqual(unproven["kind"] as? String, "unproven"); await cold.close()
     }
+    func testInboxOrganizeAdmitsCorePriorityAndPersonChoices() async throws {
+        let ids = try await seedInboxRemove742(), core = host()
+        _ = try await core.start()
+        func read(_ draft: [String: Any], _ edit: [String: Any]) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["bulk", json([
+                "list": "inbox", "params": ["groupBy": "none"], "taskIds": ids, "organize": ["draft": draft, "edit": edit]])])))
+        }
+        var typed = organize743EmptyDraft
+        typed["status"] = "waiting"; typed["delegateWho"] = "Task1622 Team"; typed["personChoice"] = "set"; typed["priorityChoice"] = "high"
+        let edited = try await read(typed, ["type": "setText", "field": "startDate", "value": "2031-03-10"])
+        let draft = try XCTUnwrap((edited["organize"] as? [String: Any])?["draft"] as? [String: Any])
+        XCTAssertEqual(draft["personChoice"] as? String, "set")
+        XCTAssertEqual(draft["priorityChoice"] as? String, "high")
+        XCTAssertEqual(draft["startDate"] as? String, "2031-03-10")
+        let priority = try await read(organize743EmptyDraft, ["type": "setPriority", "value": "urgent"])
+        XCTAssertEqual(((priority["organize"] as? [String: Any])?["draft"] as? [String: Any])?["priorityChoice"] as? String, "urgent")
+        let person = try await read(typed, ["type": "setPerson", "value": "__NONE__"])
+        XCTAssertEqual(((person["organize"] as? [String: Any])?["draft"] as? [String: Any])?["personChoice"] as? String, "__NONE__")
+        var unknownPriority = typed
+        unknownPriority["priorityChoice"] = "huge"
+        await expectFailure("Inbox Organize draft must contain only bounded text fields") {
+            _ = try await read(unknownPriority, ["type": "setStatus", "value": "next"])
+        }
+        await expectFailure("Inbox Organize edit must match a core control") {
+            _ = try await read(typed, ["type": "setPerson", "value": "set"])
+        }
+        await core.close()
+    }
     func testInboxOrganize743DestinationCreationIsSeparateAndReceiptSurvivesDeletion() async throws {
         let ids = try await seedInboxRemove742(), faults = HostIOFaults(), core = host(faults)
         _ = try await core.start()

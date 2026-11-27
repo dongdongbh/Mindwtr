@@ -37227,7 +37227,8 @@ extension FoundationUITests {
             XCTFail("Task743 scroll drag must dismiss the keyboard without submitting"); return
         }
         XCTAssertTrue(input.exists)
-        XCTAssertTrue((input.value as? String ?? "").utf8.elementsEqual(value.utf8), "Keyboard dismissal must preserve exact field intent")
+        let kept = input.value as? String ?? ""
+        XCTAssertTrue(kept.utf8.elementsEqual(value.utf8), "Keyboard dismissal must preserve exact field intent: expected \(value), found \(kept)")
         if preservingCreate {
             XCTAssertTrue(app.textFields[prefix + "-picker-search"].exists)
             XCTAssertTrue(app.buttons[prefix + "-picker-create"].exists)
