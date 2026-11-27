@@ -23834,9 +23834,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(noteInput.value as? String, "Keep this note ")
         noteInput.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         noteInput.typeText("after choosing a context.")
-        app.buttons["capture-close"].tap()
-        capture.tap()
-        app.buttons["capture-options"].tap()
         XCTAssertEqual(noteInput.value as? String, note)
         XCTAssertEqual(input.value as? String, title)
         let save = app.buttons["capture-save"]
@@ -23850,8 +23847,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["@" + token].exists)
 
-
         capture.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.typeText("Discarded " + suffix)
+        app.buttons["capture-close"].tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 10))
+        capture.tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        let leftover = input.value as? String ?? ""
+        XCTAssertTrue(leftover.isEmpty || leftover == input.placeholderValue, "Closing Capture without saving discards the draft, as in RN")
         app.buttons["capture-contexts"].tap()
         XCTAssertTrue(query.waitForExistence(timeout: 5))
         query.typeText(token)
@@ -26400,33 +26404,30 @@ final class FoundationUITests: XCTestCase {
     func testGtdCaptureParseConsumerAfterRestart() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
-        func capture(due: Bool, fill: Bool) {
+        func capture(due: Bool) {
             task106Root(app); boardTap(app, "capture-open")
             let input = app.textViews["capture-input"]; boardEnabled(input)
             let date = app.scrollViews["capture-preview"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Due Date:")).firstMatch
-            if fill {
-                if due { input.typeText("Task107 parser tomorrow") }
-                else {
-                    input.typeText("Task107 parser /due:tomorrow")
-                    XCTAssertTrue(date.waitForExistence(timeout: 20))
-                    input.typeKey("a", modifierFlags: .command)
-                    input.typeText("Task107 parser tomorrow")
-                    XCTAssertEqual(input.value as? String, "Task107 parser tomorrow")
-                }
+            if due { input.typeText("Task107 parser tomorrow") }
+            else {
+                input.typeText("Task107 parser /due:tomorrow")
+                XCTAssertTrue(date.waitForExistence(timeout: 20))
+                input.typeKey("a", modifierFlags: .command)
+                input.typeText("Task107 parser tomorrow")
+                XCTAssertEqual(input.value as? String, "Task107 parser tomorrow")
             }
             expectation(for: NSPredicate(format: "exists == %@", NSNumber(value: due)), evaluatedWith: date)
             waitForExpectations(timeout: 20)
         }
-        app.launch(); capture(due: true, fill: true)
+        app.launch(); capture(due: true)
         boardTap(app, "capture-close"); task106Open(app)
         task107Toggle(app, "quickAddAutoClean", on: true)
         task107Toggle(app, "naturalLanguageDates", on: false)
-        capture(due: true, fill: false)
-        boardTap(app, "capture-close"); app.terminate(); app.launch()
-        capture(due: false, fill: true)
+        app.terminate(); app.launch()
+        capture(due: false)
         boardTap(app, "capture-close"); task106Open(app)
         task107Toggle(app, "naturalLanguageDates", on: true)
-        app.terminate(); app.launch(); capture(due: true, fill: true)
+        app.terminate(); app.launch(); capture(due: true)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture date parsing preview"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "capture-save")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textViews["capture-input"])
@@ -41886,7 +41887,7 @@ extension FoundationUITests {
         XCTAssertTrue(handle.isHittable, "Row 0 must start in the top part of the editor")
         let lastVisible = (0..<count).last { app.buttons["task-checklist-drag-\($0)"].isHittable } ?? 0
         XCTAssertLessThan(lastVisible, count - 1, "The checklist must be taller than the screen")
-        let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
+        let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 3)
         let landed = (0..<count).first { app.textFields["task-checklist-input-\($0)"].value as? String == "Row 0" }
@@ -42677,9 +42678,9 @@ extension FoundationUITests {
         XCTAssertTrue(backdate.waitForExistence(timeout: 10)); backdate.tap()
         backdateOpensThenCancel()
 
-        let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
-        revealPagedElement(app, title, in: scroll, outerEdge: true)
-        title.tap(); spaceKey(title)
+        let contexts = app.textFields["task-editor-contexts"]
+        revealPagedElement(app, contexts, in: scroll, outerEdge: true)
+        contexts.tap(); spaceKey(contexts)
         backdate.tap()
         backdateOpensThenCancel()
 
