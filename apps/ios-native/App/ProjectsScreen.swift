@@ -2056,18 +2056,20 @@ private struct ProjectDetailTopBar: View {
                     }
             }
             Menu {
-                Button {
-                    let id = model.projectHeader.text("id")
-                    let revision = model.projectDetail.text("projectRevision")
-                    let action = model.projectLifecycleAction
-                    Task { await model.changeProjectLifecycle(expectedID: id, expectedRevision: revision, action: action) }
-                } label: {
-                    Label(model.label(model.projectLifecycleAction == "complete" ? "projects.complete" : "projects.reactivate"),
-                          systemImage: model.projectLifecycleAction == "complete" ? "archivebox" : "arrow.uturn.backward")
+                if model.projectLifecycleActionVisible {
+                    Button {
+                        let id = model.projectHeader.text("id")
+                        let revision = model.projectDetail.text("projectRevision")
+                        let action = model.projectLifecycleAction
+                        Task { await model.changeProjectLifecycle(expectedID: id, expectedRevision: revision, action: action) }
+                    } label: {
+                        Label(model.label(model.projectLifecycleAction == "complete" ? "projects.complete" : "projects.reactivate"),
+                              systemImage: model.projectLifecycleAction == "complete" ? "archivebox" : "arrow.uturn.backward")
+                    }
+                    .disabled(!model.projectLifecycleOpenEnabled)
+                    .accessibilityHint(model.projectLifecycleAction == "complete" ? model.label("projects.archiveHelp") : "")
+                    .accessibilityIdentifier(model.projectLifecycleAction == "complete" ? "project-archive-button" : "project-reactivate-button")
                 }
-                .disabled(!model.projectLifecycleOpenEnabled)
-                .accessibilityHint(model.projectLifecycleAction == "complete" ? model.label("projects.archiveHelp") : "")
-                .accessibilityIdentifier(model.projectLifecycleAction == "complete" ? "project-archive-button" : "project-reactivate-button")
                 if model.projectLifecycleAction == "complete" {
                     Button(role: .destructive) {
                         guard model.projectLifecycleOpenEnabled else { return }
@@ -2484,17 +2486,17 @@ private struct ProjectSectionHeading: View {
                 Task { await model.toggleProjectSection(sectionID) }
             } label: {
                 HStack(spacing: 8) {
-                    AppIcon(name: "chevron", size: 16)
+                    AppIcon(name: "chevron", size: 15)
                         .rotationEffect(.degrees(collapsed ? -90 : 0)).accessibilityHidden(true)
                         .foregroundStyle(palette.secondary)
-                    Text(title).rnFont(13, .bold)
+                    Text(title.uppercased()).rnFont(13, .bold).tracking(0.6)
                         .foregroundStyle(item.flag("muted") ? palette.secondary : palette.text)
                     if !flowLabel.isEmpty {
-                        Text(flowLabel).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                        Text(flowLabel).rnFont(11, .semibold).foregroundStyle(palette.secondary)
                             .accessibilityIdentifier("project-section-flow-label-" + item.text("id"))
                     }
                     Spacer(minLength: 0)
-                    Text(String(item.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                    Text(String(item.number("count"))).rnFont(11, .semibold).foregroundStyle(palette.secondary)
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
@@ -3284,7 +3286,9 @@ private struct ProjectCalendarReferenceCard: View {
                         .accessibilityIdentifier("project-calendar-picker-status")
                 }
             } else if !options.flag("available") {
-                Text(model.label("projects.calendarLoadFailed")).rnFont(14).foregroundStyle(palette.secondary)
+                let message = candidates.isEmpty ? model.label("projects.calendarLoadFailed")
+                    : model.label("settings.deviceCalendars") + " · " + model.label("settings.calendarMobile.failedToLoadEvents")
+                Text(message).rnFont(14).foregroundStyle(palette.secondary)
                     .accessibilityIdentifier("project-calendar-picker-status")
             } else if candidates.isEmpty {
                 Text(model.label(query.isEmpty ? "projects.calendarEmpty" : "common.noMatches")).rnFont(14).foregroundStyle(palette.secondary)

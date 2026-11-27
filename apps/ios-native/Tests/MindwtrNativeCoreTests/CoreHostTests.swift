@@ -4803,6 +4803,45 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(reorder["screenHint"] as? String, "Opens a focused screen for reordering these tasks")
     }
 
+    func testLinkTitleTargetAdmitsCaptureAndEditorLinkKindsOnly() async throws {
+        let core = host()
+        _ = try await core.start()
+        let attachment: [String: Any] = ["kind": "attachment", "taskId": "task-1606", "attachmentId": "link-1606"]
+        let capture: [String: Any] = ["kind": "capture", "taskId": "task-1606", "text": "https://example.org/a"]
+        for input in [attachment, capture] {
+            let reply = try object(await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)])))
+            XCTAssertTrue(reply["target"] is NSNull)
+        }
+        var extra = attachment
+        extra["text"] = "https://example.org/a"
+        var unknown = attachment
+        unknown["kind"] = "project"
+        var numeric = attachment
+        numeric["attachmentId"] = 7
+        let refusals: [[String: Any]] = [extra, unknown, numeric, ["kind": "attachment", "taskId": "task-1606"]]
+        for input in refusals {
+            await expectFailure("Unsupported native link title target") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)]))
+            }
+        }
+    }
+
+    func testFocusReadAdmitsOnlyTheTodayWidgetFilterHold() async throws {
+        let core = host()
+        _ = try await core.start()
+        let held: [String: Any] = ["limit": 50, "controls": [String: Any](), "todayWidgetFilter": "hold"]
+        let view = try object(await core.call("menuRead", argumentsJSON: json(["focus", json(held)])))
+        XCTAssertNotNil(view["controls"] as? [String: Any])
+        let refusals: [Any] = ["release", true]
+        for value in refusals {
+            var refused = held
+            refused["todayWidgetFilter"] = value
+            await expectFailure("Unsupported native Focus read") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["focus", json(refused)]))
+            }
+        }
+    }
+
     func testFocusControlsFilterSortAndSavedApplyReadWithoutWrites() async throws {
         let source = try dateBundle(at: "2026-09-27T12:00:00.000Z")
         let initializer = host(bundleURL: source)
@@ -40288,6 +40327,34 @@ extension CoreHostTests {
         var wrong = request; draft["tags"] = "#other"; wrong["draft"] = draft
         let unproven = try object(await cold.call("inboxTasksOrganizeRetryOutcome", argumentsJSON: json([json(wrong)])))
         XCTAssertEqual(unproven["kind"] as? String, "unproven"); await cold.close()
+    }
+    func testInboxOrganizeAdmitsCorePriorityAndPersonChoices() async throws {
+        let ids = try await seedInboxRemove742(), core = host()
+        _ = try await core.start()
+        func read(_ draft: [String: Any], _ edit: [String: Any]) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["bulk", json([
+                "list": "inbox", "params": ["groupBy": "none"], "taskIds": ids, "organize": ["draft": draft, "edit": edit]])])))
+        }
+        var typed = organize743EmptyDraft
+        typed["status"] = "waiting"; typed["delegateWho"] = "Task1622 Team"; typed["personChoice"] = "set"; typed["priorityChoice"] = "high"
+        let edited = try await read(typed, ["type": "setText", "field": "startDate", "value": "2031-03-10"])
+        let draft = try XCTUnwrap((edited["organize"] as? [String: Any])?["draft"] as? [String: Any])
+        XCTAssertEqual(draft["personChoice"] as? String, "set")
+        XCTAssertEqual(draft["priorityChoice"] as? String, "high")
+        XCTAssertEqual(draft["startDate"] as? String, "2031-03-10")
+        let priority = try await read(organize743EmptyDraft, ["type": "setPriority", "value": "urgent"])
+        XCTAssertEqual(((priority["organize"] as? [String: Any])?["draft"] as? [String: Any])?["priorityChoice"] as? String, "urgent")
+        let person = try await read(typed, ["type": "setPerson", "value": "__NONE__"])
+        XCTAssertEqual(((person["organize"] as? [String: Any])?["draft"] as? [String: Any])?["personChoice"] as? String, "__NONE__")
+        var unknownPriority = typed
+        unknownPriority["priorityChoice"] = "huge"
+        await expectFailure("Inbox Organize draft must contain only bounded text fields") {
+            _ = try await read(unknownPriority, ["type": "setStatus", "value": "next"])
+        }
+        await expectFailure("Inbox Organize edit must match a core control") {
+            _ = try await read(typed, ["type": "setPerson", "value": "set"])
+        }
+        await core.close()
     }
     func testInboxOrganize743DestinationCreationIsSeparateAndReceiptSurvivesDeletion() async throws {
         let ids = try await seedInboxRemove742(), faults = HostIOFaults(), core = host(faults)

@@ -294,6 +294,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 cancelProjectFileImport()
             }
             if oldValue == .calendar && selectedSurface != .calendar { retireCalendarFeed() }
+            if oldValue == .focus && selectedSurface != .focus { returnToMainFocusControls() }
             if oldValue == .trash && selectedSurface != .trash { retireTrashPresentation(clearSelection: true) }
             if oldValue == .settings && selectedSurface != .settings {
                 retireAppleRemindersSettings()
@@ -3367,6 +3368,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var taskViewReadOwedSession: String?
     private var taskDestinationDraftIdentity = ""
     private var focusState: CoreObject = [:]
+    @ObservationIgnored private var focusMainControls: CoreObject?
     private var focusEdits: [CoreObject] = []
     @ObservationIgnored private var focusEditSequence = 0
     private var focusRefusedLocationID: Int?
@@ -3899,6 +3901,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectConvertOpenEnabled: Bool { projectDuplicateOpenEnabled && projectConvertRequest == nil && !projectConvertPresented }
     var projectLifecycleOpenEnabled: Bool { projectDeleteOpenEnabled && projectLifecycleRequest == nil }
     var projectLifecycleAction: String { projectDetail.flag("readOnly") ? "reactivate" : "complete" }
+    var projectLifecycleActionVisible: Bool { projectLifecycleAction != "complete" || !projectDetail.flag("completionBlocked") }
     var projectAttachmentScopeCurrent: Bool {
         selectedSurface == .project && projectCurrent
             && projectAttachmentProjectID == projectHeader.text("id")
@@ -8974,6 +8977,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func openFocusSavedFilter(_ id: String) async {
         guard ready, !busy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
+        if focusMainControls == nil { focusMainControls = focusState }
+        if let currentHost = host {
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS saved list kept Today widget filter",
+                    try self.json(["releaseCheck": "v1.4.0/ios-widget-saved-list-filter", "outcome": "preserved"]),
+                ]))
+            }
+        }
         focusGeneration += 1
         focusState = [:]
         focusEdits = []
@@ -11160,6 +11172,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         try await receiver.retirePendingCommand(source, checklistOutcome: outcomes[source.name])
                     }
                 }
+                lookUpLinkTitles(Self.queuedLinkTitleTargets(sources.filter { settled.contains($0.name) }.map(\.body)),
+                                 kind: "queued", owner: owner.host)
                 searchWakeTicket &+= 1
                 guard watchIntakeCurrent(owner), lease.isCurrent else { return }
                 try await readSelectedSurface()
@@ -12189,6 +12203,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !somedayMovePending, !somedayMoveAwaitingRefresh, !somedayMoveUndoAwaitingRefresh,
               somedayMoveCreatedSectionID == nil else { return }
         if morePresented { morePresented = false }
+        if surface == .focus, selectedSurface == .focus, focusMainControls != nil {
+            returnToMainFocusControls()
+            await refresh(keepsPreferences: true)
+            return
+        }
         guard selectedSurface != surface else { return }
         if projectTaskOrderPresented { projectTaskOrderPresented = false }
         if projectTaskOrderCurrent { projectTaskOrderCurrent = false }
@@ -27564,7 +27583,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func weeklyReviewCompletionCurrent(_ id: String) -> Bool {
         ready && selectedSurface == .review && reviewGuidePresented && reviewKind == "weekly"
             && reviewGuide.object("content").text("step") == "projects" && reviewExpandedProject == id
-            && reviewGuide.objects("items").contains(where: { $0.text("type") == "project" && $0.text("id") == id && $0.flag("expanded") })
+            && reviewGuide.objects("items").contains(where: {
+                $0.text("type") == "project" && $0.text("id") == id && $0.flag("expanded") && !$0.flag("completionBlocked")
+            })
     }
 
     func requestWeeklyReviewProjectCompletion(_ id: String) async {
@@ -37145,7 +37166,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func changeProjectLifecycle(expectedID: String, expectedRevision: String, action: String) async {
-        guard projectLifecycleOpenEnabled, ["complete", "cancel", "reactivate"].contains(action) else { return }
+        guard projectLifecycleOpenEnabled, ["complete", "cancel", "reactivate"].contains(action),
+              action != "complete" || projectLifecycleActionVisible else { return }
         let id = projectHeader.text("id")
         let revision = projectDetail.text("projectRevision")
         guard !id.isEmpty, !revision.isEmpty, projectDetail.text("projectId") == id,
@@ -41692,6 +41714,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         taskError = nil
         var cancellationResult: CoreObject?
+        var addedLinkIDs: [String] = []
         defer { finishOperation() }
         do {
             try await resolveTaskEditorInputs()
@@ -41766,6 +41789,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             let checklistChanged = !taskDraftValuesEqual(taskChecklist, taskOriginalChecklist)
             let attachmentsChanged = !taskDraftValuesEqual(taskAttachments, taskOriginalAttachments)
+            let originalAttachmentIDs = Set(taskOriginalAttachments.map { $0.text("id") })
+            addedLinkIDs = taskAttachments.filter {
+                $0.text("kind") == "link" && $0["deletedAt"] == nil && !originalAttachmentIDs.contains($0.text("id"))
+            }.map { $0.text("id") }
             let checklistSave = checklistChanged || lifecycleChanged || intent != nil
             guard !patch.isEmpty || checklistSave || attachmentsChanged || ownedSave else {
                 taskRecoverySaving = false
@@ -41799,6 +41826,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard self.host === host, taskRecoverySession == snapshot.sessionID else { throw CancellationError() }
                 try requireOwnedSaveClaim()
                 try await acceptTaskAttachmentSave(result, request: payload, currentHost: host)
+                lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: host)
                 return
             } else if let snapshot = taskRecoverySnapshot {
                 guard let host else { throw CocoaError(.coderInvalidValue) }
@@ -41868,6 +41896,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskRecoverySaving = false
         if let cancellationResult { showTaskAction(cancellationResult) }
         recordTaskPreviewCompletionSaved()
+        lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: attachmentHost)
         dismissTask()
         do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
     }
@@ -42644,6 +42673,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let text = choice["text"] as? String else { return }
 
         setTaskTokenInput(field, text: text)
+    }
+
+    func toggleTaskBrowseToken(_ field: String, token: String) {
+        guard taskTokenChoicesCurrent(field), let suggestions = taskTokenSuggestions[field],
+              let tokens = suggestions["draftTokens"] as? [String],
+              let option = suggestions.objects("browse").first(where: { $0.text("token") == token }),
+              let text = option["text"] as? String else { return }
+        let next = option.flag("selected") ? tokens.filter { $0 != text } : tokens + [text]
+        setTaskTokenInput(field, text: next.joined(separator: ", "))
     }
 
     private func resetTaskTokens() {
@@ -45455,24 +45493,53 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
         if case .lines = submission.kind { return }
-        guard let request = try? decode(submission.request) else { return }
-        let text = (request["capture"] as? CoreObject ?? request).text("text").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !taskID.isEmpty, text.utf16.count <= 10_000, text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil
-        else { return }
-        let owner = submission.host
-        Task { [weak self] in
-            guard let self else { return }
-            let outcome = await self.capturedLinkTitleOutcome(owner, taskID: taskID, text: text)
-            _ = try? await owner.call("logLine", argumentsJSON: self.json([
-                "Native iOS link title lookup",
-                try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "capture", "outcome": outcome])]))
-            if outcome == "applied", self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        guard let request = try? decode(submission.request), !taskID.isEmpty,
+              let target = Self.captureLinkTitleTarget(taskID: taskID,
+                  text: (request["capture"] as? CoreObject ?? request).text("text")) else { return }
+        lookUpLinkTitles([target], kind: "capture", owner: submission.host)
+    }
+
+    nonisolated static func captureLinkTitleTarget(taskID: String, text raw: String) -> CoreObject? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !taskID.isEmpty, text.utf16.count <= 10_000,
+              text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
+        return ["kind": "capture", "taskId": taskID, "text": text]
+    }
+
+    nonisolated static func queuedLinkTitleTargets(_ bodies: [String]) -> [CoreObject] {
+        bodies.compactMap { body in
+            guard let value = (try? NativeJSON.jsonObject(with: Data(body.utf8))) as? [String: Any],
+                  (value["kind"] as? String ?? "text") == "text",
+                  let raw = value["id"] as? String, let id = UUID(uuidString: raw),
+                  let title = value["title"] as? String else { return nil }
+            return captureLinkTitleTarget(taskID: id.uuidString.lowercased(), text: title)
         }
     }
 
-    private func capturedLinkTitleOutcome(_ owner: CoreHost, taskID: String, text: String) async -> String {
+    private func lookUpEditorLinkTitles(taskID: String, attachmentIDs: [String], owner: CoreHost?) {
+        guard let owner, !taskID.isEmpty else { return }
+        lookUpLinkTitles(attachmentIDs.map { id -> CoreObject in ["kind": "attachment", "taskId": taskID, "attachmentId": id] }, kind: "attachment", owner: owner)
+    }
+
+    private func lookUpLinkTitles(_ targets: [CoreObject], kind: String, owner: CoreHost) {
+        guard !targets.isEmpty else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            var applied = false
+            for target in targets {
+                let outcome = await self.linkTitleOutcome(owner, target: target)
+                if outcome == "applied" { applied = true }
+                _ = try? await owner.call("logLine", argumentsJSON: self.json([
+                    "Native iOS link title lookup",
+                    try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": kind, "outcome": outcome])]))
+            }
+            if applied, self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        }
+    }
+
+    private func linkTitleOutcome(_ owner: CoreHost, target request: CoreObject) async -> String {
         do {
-            let input = try json(["kind": "capture", "taskId": taskID, "text": text])
+            let input = try json(request)
             let reply = try decode(try await owner.call("menuRead", argumentsJSON: json(["linkTitleTarget", input])))
             guard let target = reply["target"] as? CoreObject, !target.text("url").isEmpty,
                   !target.object("change").isEmpty else { return "skipped" }
@@ -48684,7 +48751,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         #endif
         var input: CoreObject = ["limit": pageSize, "controls": state]
         if let edit { input["controlEdit"] = edit }
+        if focusMainControls != nil { input["todayWidgetFilter"] = "hold" }
         return try await query("menuRead", ["focus", try json(input)])
+    }
+
+    private func returnToMainFocusControls() {
+        guard let main = focusMainControls else { return }
+        focusMainControls = nil
+        focusGeneration += 1
+        focusState = main
+        focusEdits = []
+        focusLoadedDepth = [:]
+        focusCurrent = false
     }
 
     private func focusControlList(_ name: String, snapshot: CoreObject, query text: String? = nil,
@@ -49648,6 +49726,8 @@ extension CoreModel {
             })
             dispatched = false
             for entry in batch.entries where completed.contains(entry.name) { try queue.retire(name: entry.name, body: entry.body) }
+            lookUpLinkTitles(Self.queuedLinkTitleTargets(batch.entries.filter { completed.contains($0.name) }.map(\.body)),
+                             kind: "queued", owner: owner.host)
             searchWakeTicket &+= 1; widgetFamilyForceSnapshot = true
             guard shortcutIntakeCurrent(owner), lease.isCurrent else { return }
             try await readSelectedSurface()

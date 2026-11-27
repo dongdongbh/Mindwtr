@@ -1684,6 +1684,69 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testNativeWidgetSavedFocusListReturnsToTheMainFocusFilterFromTheFocusTab() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [
+            seedTask("task1485-errand", "Task1485 errand run", status: "next", ["contexts": ["@task1485errand"]]),
+            seedTask("task1485-desk", "Task1485 desk work", status: "next", ["contexts": ["@task1485desk"]]),
+        ], settings: ["savedFilters": [focusSavedFilter("task1485-errands", "Task1485 errands", ["contexts": ["@task1485errand"]])]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        openFocusSavedFilterTest(app)
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/filter%3Atask1485-errands")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["focus-saved-task1485-errands"])
+        waitForExpectations(timeout: 30)
+        boardEnabled(app.buttons["Task1485 errand run"], timeout: 30)
+        XCTAssertFalse(app.buttons["Task1485 desk work"].exists)
+        boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        XCTAssertFalse(app.buttons["focus-saved-task1485-errands"].isSelected)
+        task454OpenInRunningApp("mindwtr-native-dev:///widget-list/filter%3Atask1485-errands")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["focus-saved-task1485-errands"])
+        waitForExpectations(timeout: 30)
+        boardTap(app, "tab-inbox")
+        boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["Task1485 desk work"], timeout: 30)
+        XCTAssertFalse(app.buttons["focus-saved-task1485-errands"].isSelected)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testTaskEditorBrowseRowsMatchRNChecksAndNoMatches() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [
+            seedTask("task1619-home", "Task1619 browse home", status: "inbox", ["contexts": ["@task1619home"]]),
+            seedTask("task1619-desk", "Task1619 browse desk", status: "next", ["contexts": ["@task1619desk"]]),
+        ])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+            boardEnabled(element, timeout: 15)
+        }
+        let row = app.buttons["Task1619 browse home"]
+        boardEnabled(row, timeout: 30); row.tap()
+        boardTap(app, "task-mode-edit")
+        if !app.textFields["task-editor-contexts"].exists { boardTap(app, "task-editor-section-organization") }
+        let browse = app.buttons["task-editor-contexts-browse"]
+        reveal(browse); browse.tap()
+        let home = app.buttons["task-editor-contexts-browse-option-@task1619home"]
+        let desk = app.buttons["task-editor-contexts-browse-option-@task1619desk"]
+        reveal(desk)
+        XCTAssertTrue(home.isSelected)
+        XCTAssertFalse(desk.isSelected)
+        desk.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: desk)
+        waitForExpectations(timeout: 15)
+        let search = app.textFields["task-editor-contexts-browse-search"]
+        reveal(search); search.tap(); search.typeText("zzz-task1619")
+        XCTAssertTrue(app.staticTexts["task-editor-contexts-browse-no-matches"].waitForExistence(timeout: 10))
+        XCTAssertFalse(desk.exists)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     func testNativeCaptureLinkTagsSurviveTitleEditAndSave() throws {
         continueAfterFailure = false
         let app = uiApp(), library = UUID().uuidString.lowercased()
@@ -37198,7 +37261,8 @@ extension FoundationUITests {
             XCTFail("Task743 scroll drag must dismiss the keyboard without submitting"); return
         }
         XCTAssertTrue(input.exists)
-        XCTAssertTrue((input.value as? String ?? "").utf8.elementsEqual(value.utf8), "Keyboard dismissal must preserve exact field intent")
+        let kept = input.value as? String ?? ""
+        XCTAssertTrue(kept.utf8.elementsEqual(value.utf8), "Keyboard dismissal must preserve exact field intent: expected \(value), found \(kept)")
         if preservingCreate {
             XCTAssertTrue(app.textFields[prefix + "-picker-search"].exists)
             XCTAssertTrue(app.buttons[prefix + "-picker-create"].exists)
@@ -42580,6 +42644,42 @@ extension FoundationUITests {
         boardTap(app, "capture-save")
         boardTap(app, "tab-inbox")
         boardEnabled(app.buttons["Task1606 Shortcut Page"], timeout: 40)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testEditorBareLinkTakesItsPageTitleAfterSave() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<title>Task1606 Editor Page</title>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("task1606-editor", "Task1606 editor links")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        let row = app.buttons["Task1606 editor links"]
+        func openDetails() {
+            let details = app.buttons["task-editor-section-details"]
+            revealPagedElement(app, details, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
+            if details.value as? String == "Expand" { details.tap() }
+        }
+        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        openDetails()
+        addTask119Links(app, "https://news.mindwtr.app/task1606-editor")
+        XCTAssertEqual(server.requests, 0)
+        boardTap(app, "task-editor-save")
+        let fetched = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in server.requests == 1 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fetched], timeout: 40), .completed)
+        let titled = task119LinkTitle(app, "Task1606 Editor Page")
+        for _ in 0..<5 where !titled.exists {
+            boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            openDetails()
+            revealTask119(app, app.buttons["task-attachment-add-link"])
+            if titled.waitForExistence(timeout: 3) { break }
+            boardTap(app, "task-view-close")
+        }
+        XCTAssertTrue(titled.exists)
         XCTAssertEqual(server.requests, 1)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }

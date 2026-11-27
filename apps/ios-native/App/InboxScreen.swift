@@ -3695,7 +3695,6 @@ private struct InboxBulkOrganizeDialog: View {
                         }
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(maxHeight: max(120, geometry.size.height - 230))
                     .accessibilityIdentifier(prefix + "-scroll")
                     if model.inboxBulkOrganizeReading || model.busy { ProgressView().frame(maxWidth: .infinity) }
                     if let error = model.inboxBulkOrganizeReadError {
@@ -3729,7 +3728,8 @@ private struct InboxBulkOrganizeDialog: View {
                         }
                     }
                 }
-                .padding(16).frame(maxWidth: 480).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                .padding(16).frame(maxWidth: 440).frame(maxHeight: geometry.size.height * 0.86)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(16)
             }
             .foregroundStyle(palette.text).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
@@ -3745,21 +3745,34 @@ private struct InboxBulkOrganizeDialog: View {
                 let statusRows = view.objects("statuses")
                 ForEach(statusRows.indices, id: \.self) { index in
                     let item = statusRows[index]
-                    Button { model.editInboxBulkOrganize(item.object("edit")) } label: {
+                    PickerRowButton { model.editInboxBulkOrganize(item.object("edit")) } label: {
                         Text(item.text("label")).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
                             .frame(minHeight: 44).foregroundStyle(item.flag("selected") ? palette.onTint : palette.text)
                             .background(item.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(locked)
+                    .disabled(locked)
                     .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-status-" + item.text("value"))
                 }
             }
+            if view["priority"] is CoreObject {
+                let priority = view.object("priority")
+                Text(priority.text("label")).rnFont(14, .semibold)
+                organizeChoices(priority.objects("options"), field: "priority")
+            }
             if view["estimate"] is CoreObject { estimate(view.object("estimate")) }
             destination("project"); destination("area")
-            if view["waitingFor"] is CoreObject {
-                input("delegateWho", part: view.object("waitingFor"))
+            if view["person"] is CoreObject {
+                let person = view.object("person")
+                input("delegateWho", part: person, maxLength: 500)
+                organizeChoices(person.objects("options"), field: "person")
+                AppChipFlow {
+                    ForEach(Array(person.objects("suggestions").enumerated()), id: \.offset) { index, suggestion in
+                        organizeChip(suggestion.text("name"), selected: false, id: "person-suggestion-\(index)",
+                                     edit: suggestion.object("edit"))
+                    }
+                }
             }
             ForEach(Array(view.objects("dates").enumerated()), id: \.offset) { _, dateField in
                 AnyView(date(dateField))
@@ -3776,23 +3789,29 @@ private struct InboxBulkOrganizeDialog: View {
     private func estimate(_ part: CoreObject) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(part.text("label")).rnFont(14, .semibold)
-            AppChipFlow {
-                let options = part.objects("options")
-                ForEach(options.indices, id: \.self) { index in
-                    let option = options[index]
-                    Button { model.editInboxBulkOrganize(option.object("edit")) } label: {
-                        Text(option.text("label")).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
-                            .frame(minHeight: 44).foregroundStyle(option.flag("selected") ? palette.onTint : palette.text)
-                            .background(option.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(locked)
-                    .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
-                    .accessibilityIdentifier(prefix + "-estimate-" + option.text("value"))
-                }
-            }
+            organizeChoices(part.objects("options"), field: "estimate")
             if part["custom"] is CoreObject { input("estimateText", part: part.object("custom"), maxLength: 100) }
         }
+    }
+    private func organizeChoices(_ options: [CoreObject], field: String) -> some View {
+        AppChipFlow {
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
+                organizeChip(option.text("label"), selected: option.flag("selected"),
+                             id: field + "-" + option.text("value"), edit: option.object("edit"))
+            }
+        }
+    }
+    private func organizeChip(_ label: String, selected: Bool, id: String, edit: CoreObject) -> some View {
+        PickerRowButton { model.editInboxBulkOrganize(edit) } label: {
+            Text(label).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(minHeight: 44).foregroundStyle(selected ? palette.onTint : palette.text)
+                .background(selected ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+        }
+        .disabled(locked)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(prefix + "-" + id)
     }
     private func destination(_ kind: String) -> some View {
         let part = view.object(kind)
@@ -3813,18 +3832,21 @@ private struct InboxBulkOrganizeDialog: View {
     private func input(_ field: String, part: CoreObject, maxLength: Int? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(part.text("label")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
-            TextField(part.text("placeholder"), text: Binding(
-                get: { shownText(field, part: part) },
-                set: { value in
-                    let bounded = maxLength.map { String(decoding: value.utf16.prefix($0), as: UTF16.self) } ?? value
-                    if !isDisplayEcho(field, bounded, part: part) { model.setInboxBulkOrganizeText(field, value: bounded) }
-                }))
-                .focused($editingField, equals: field)
-                .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).disabled(locked)
-                .accessibilityLabel(part.text("label")).accessibilityIdentifier(prefix + "-" + field)
+            inputField(field, part: part, maxLength: maxLength)
         }
+    }
+    private func inputField(_ field: String, part: CoreObject, maxLength: Int? = nil) -> some View {
+        TextField(part.text("placeholder"), text: Binding(
+            get: { shownText(field, part: part) },
+            set: { value in
+                let bounded = maxLength.map { String(decoding: value.utf16.prefix($0), as: UTF16.self) } ?? value
+                if !isDisplayEcho(field, bounded, part: part) { model.setInboxBulkOrganizeText(field, value: bounded) }
+            }))
+            .focused($editingField, equals: field)
+            .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
+            .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).disabled(locked)
+            .accessibilityLabel(part.text("label")).accessibilityIdentifier(prefix + "-" + field)
     }
     private func shownText(_ field: String, part: CoreObject) -> String {
         let typed = model.inboxBulkOrganizeInputs[field] ?? part.text("value")
@@ -3837,27 +3859,40 @@ private struct InboxBulkOrganizeDialog: View {
     }
     private func date(_ part: CoreObject) -> some View {
         let field = part.text("field")
+        let quickDates = part.objects("quickDates")
         return VStack(alignment: .leading, spacing: 8) {
-            input(field, part: part)
-            AppChipFlow {
-                ForEach(part.objects("quickDates").indices, id: \.self) { index in
-                    let quick = part.objects("quickDates")[index]
-                    Button { model.editInboxBulkOrganize(quick.object("edit")) } label: {
-                        Text(quick.text("label")).rnFont(14).padding(.horizontal, 12).frame(minHeight: 44)
-                            .foregroundStyle(quick.flag("selected") ? palette.onTint : palette.text)
-                            .background(quick.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 10))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
-                    .accessibilityIdentifier(prefix + "-" + field + "-" + quick.text("preset"))
-                }
+            Text(part.text("label")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
+            HStack(spacing: 8) {
+                inputField(field, part: part)
                 Button {
                     guard let date = TaskDatePickerComponents.date(["date": part.text("pickerStart"), "time": "12:00"]) else { return }
                     pickerDate = date; dateField = field
-                } label: { AppIcon(name: "calendar", size: 18).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                } label: {
+                    AppIcon(name: "calendar", size: 18).foregroundStyle(palette.secondary).frame(width: 44, height: 44)
+                        .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+                }
                 .buttonStyle(.plain).disabled(locked).accessibilityLabel(part.text("calendarAccessibilityLabel"))
                 .accessibilityIdentifier(prefix + "-" + field + "-calendar")
             }
+            HStack(spacing: 6) {
+                ForEach(Array(quickDates.enumerated()), id: \.offset) { _, quick in
+                    let selected = quick.flag("selected")
+                    PickerRowButton { model.editInboxBulkOrganize(quick.object("edit")) } label: {
+                        Text(quick.text("label")).rnFont(12, .semibold).multilineTextAlignment(.center).lineLimit(2)
+                            .foregroundStyle(selected ? palette.onTint : palette.secondary)
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(selected ? palette.tint : palette.filter, in: Capsule())
+                            .overlay(Capsule().stroke(selected ? palette.tint : palette.border, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier(prefix + "-" + field + "-" + quick.text("preset"))
+                }
+            }
+            .padding(.trailing, 4)
             if dateField == field {
                 DatePicker(part.text("label"), selection: Binding(get: { pickerDate }, set: { value in
                     let next = TaskDatePickerComponents.string(value, time: false)

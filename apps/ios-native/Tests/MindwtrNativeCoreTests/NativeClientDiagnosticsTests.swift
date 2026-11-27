@@ -79,6 +79,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS Someday order retry returned", ["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": "synthetic-reason"]),
             ("Native iOS Retry tap returned", ["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": "synthetic-reason"]),
             ("Native iOS link title lookup", ["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "synthetic-kind", "outcome": "synthetic-outcome"]),
+            ("Native iOS saved list kept Today widget filter", ["releaseCheck": "v1.4.0/ios-widget-saved-list-filter", "outcome": "preserved"]),
             ("Native iOS attachment refusal shown", ["releaseCheck": "v1.3.10/ios-attachment-refused-message", "source": "synthetic-source", "outcome": "shown"]),
             ("Native Reminders foreground import stopped", ["releaseCheck": "v1.3.5/ios-reminders-foreground", "outcome": "stopped"]),
             ("Native iOS ordinary project next action confirmed", ["releaseCheck": "v1.3.9/ios-ordinary-project-next-action", "completionSource": "synthetic-completionsource", "outcome": "synthetic-outcome", "scope": "synthetic-scope"]),

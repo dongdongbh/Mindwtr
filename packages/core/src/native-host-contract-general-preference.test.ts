@@ -58,6 +58,13 @@ async function planned(env: Awaited<ReturnType<typeof open>>,
 afterEach(async () => { await flushPendingSave(); resetForTests(); });
 
 describe('prepared General preferences', () => {
+    it('offers the Look up page titles row in the native iOS General model', async () => {
+        const env = await open(initial());
+        const options = await env.host.getGeneralPreferenceOptions({});
+        if (!options.ok) throw new Error(JSON.stringify(options));
+        expect(options.value.model.privacy.fetchLinkTitles).toMatchObject({ value: true, edit: { type: 'fetchLinkTitles', value: false } });
+    });
+
     it('reads the default delay from an existing enabled App lock with no delay field', async () => {
         const data = initial(); data.settings.security = { mobileAppLockEnabled: true };
         const env = await open(data);

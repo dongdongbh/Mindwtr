@@ -22321,9 +22321,13 @@ private final class Engine: @unchecked Sendable {
         guard !complete || required.isSubset(of: draft.keys) else { return false }
         return draft.allSatisfy { field, raw in
             guard let value = raw as? String else { return false }
+            if field == "priorityChoice" { return Self.bulkOrganizePriorityChoices.contains(value) }
+            if field == "personChoice" { return Self.bulkOrganizePersonChoices.union(["set"]).contains(value) }
             return estimates.contains(field) ? value.utf16.count <= 100 : required.contains(field) && value.utf16.count <= 2_000_000
         }
     }
+    private static let bulkOrganizePriorityChoices: Set<String> = ["__KEEP__", "__NONE__", "low", "medium", "high", "urgent"]
+    private static let bulkOrganizePersonChoices: Set<String> = ["__KEEP__", "__NONE__"]
 
     private static func validTaskListOrganizeRequest(_ request: [String: Any], source: String = "inbox") -> Bool {
         guard Set(request.keys) == Set(["requestId", "taskIds", "taskRevisions", "draft", "params", "source"]),
@@ -27025,6 +27029,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-retry-tap-returned", tokens: ["reason"])
         case "Native iOS link title lookup":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-link-title-fetch", tokens: ["kind", "outcome"])
+        case "Native iOS saved list kept Today widget filter":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-widget-saved-list-filter", fixed: ["outcome": "preserved"])
         case "Native iOS attachment refusal shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":
@@ -29533,10 +29539,12 @@ private final class Engine: @unchecked Sendable {
                     }
                     if let edit = value["edit"] {
                         guard let edit = edit as? [String: Any], let type = edit["type"] as? String,
-                              ["setStatus", "setProject", "setArea", "setEstimate", "setText"].contains(type),
+                              ["setStatus", "setProject", "setArea", "setEstimate", "setPriority", "setPerson", "setText"].contains(type),
                               Set(edit.keys) == Set(type == "setText" ? ["type", "field", "value"] : ["type", "value"]),
                               let text = edit["value"] as? String, text.utf16.count <= 2_000_000,
                               (type != "setEstimate" && edit["field"] as? String != "estimateText") || text.utf16.count <= 100,
+                              type != "setPriority" || Self.bulkOrganizePriorityChoices.contains(text),
+                              type != "setPerson" || Self.bulkOrganizePersonChoices.contains(text),
                               type != "setText" || ["contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho", "estimateText"].contains(edit["field"] as? String ?? "") else {
                             throw HostFailure("INVALID_INPUT: Inbox Organize edit must match a core control")
                         }
@@ -29583,6 +29591,14 @@ private final class Engine: @unchecked Sendable {
             }
             if name == "generalSettings" {
                 guard input.isEmpty, json.utf8.count <= 4_096 else { throw HostFailure("Unsupported native General Settings input") }
+            }
+            if name == "linkTitleTarget" {
+                let kind = input["kind"] as? String ?? ""
+                let keys: Set<String> = kind == "capture" ? ["kind", "taskId", "text"] : ["kind", "taskId", "attachmentId"]
+                guard ["capture", "attachment"].contains(kind), Set(input.keys) == keys,
+                      input.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 10_000 } == true }) else {
+                    throw HostFailure("INVALID_INPUT: Unsupported native link title target")
+                }
             }
             if name == "settingsMenu" {
                 guard json.utf8.count <= 2_000_000,
@@ -29732,12 +29748,13 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             let focusFields: [String: Set<String>] = [
-                "focus": ["limit", "controls", "controlEdit"],
+                "focus": ["limit", "controls", "controlEdit", "todayWidgetFilter"],
                 "focusSection": ["key", "offset", "limit", "revision", "controls"],
                 "focusControls": ["list", "offset", "limit", "revision", "controls", "query"],
             ]
             if let fields = focusFields[name] {
-                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields) else {
+                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields),
+                      input["todayWidgetFilter"] == nil || input["todayWidgetFilter"] as? String == "hold" else {
                     throw HostFailure("Unsupported native Focus read or missing controls object")
                 }
             }

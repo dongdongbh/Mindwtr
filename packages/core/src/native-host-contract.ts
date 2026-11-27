@@ -30,8 +30,8 @@ import { isCustomTimeEstimate, TIME_ESTIMATE_OPTIONS } from './calendar-scheduli
 import { isRecurrenceRule, parseRRuleString } from './recurrence';
 import { createTaskDraft, isTaskDraftDateInputBaseline, resolveTaskDraftTitle, serializeTaskDraftTokens, TASK_DRAFT_FIELD_KEYS, type TaskDraft, type TaskDraftField } from './task-draft';
 import { getTaskReminderPolicy, normalizeTaskReminderPolicy } from './task-reminder-policy';
-import { getRetainedTaskContexts, getUsedTaskTokens } from './task-token-usage';
-import { getSavedTaxonomyTokens } from './taxonomy-catalog';
+import { getTaskTokenCatalog, getUsedTaskTokens } from './task-token-usage';
+import { formatTaskTokenInput } from './task-token-input';
 import type { AppSettings, FilterCriteria } from './types';
 import {
     applyTaskDraftPatch,
@@ -646,6 +646,7 @@ export type NativeProjectDetail = {
 
     projectRevision: string;
     readOnly: boolean;
+    completionBlocked?: true;
     metadata: ProjectDetailsMetadata;
 
     gettingStarted?: NativeGettingStartedActions;
@@ -1153,13 +1154,12 @@ export function createNativeHostContract(options: {
     let cachedFilteredProjects: NativeFilteredProjectsView | null = null;
     let cachedProjectDetailKey = '';
     let cachedProjectDetail: ProjectDetailCache | null = null;
-    let cachedContextHistory: { tasks: Task[]; taxonomy: AppSettings['taxonomy']; tokens: string[] } | null = null;
+    let cachedTokenCatalog: { tasks: Task[]; taxonomy: AppSettings['taxonomy']; tokens: ReturnType<typeof getTaskTokenCatalog> } | null = null;
     let cachedMarkdownLookup: { tasks: Task[]; projects: Project[]; lookup: ReturnType<typeof createMarkdownLinkLookup> } | null = null;
-    const retainedContexts = (tasks: Task[]): string[] => {
-        const { taxonomy } = useTaskStore.getState().settings;
-        if (cachedContextHistory?.tasks === tasks && cachedContextHistory.taxonomy === taxonomy) return cachedContextHistory.tokens;
-        const tokens = [...new Set([...getRetainedTaskContexts(tasks), ...getSavedTaxonomyTokens({ taxonomy }, 'context')])];
-        cachedContextHistory = { tasks, taxonomy, tokens };
+    const retainedTokenCatalog = (tasks: Task[], taxonomy: AppSettings['taxonomy']) => {
+        if (cachedTokenCatalog?.tasks === tasks && cachedTokenCatalog.taxonomy === taxonomy) return cachedTokenCatalog.tokens;
+        const tokens = getTaskTokenCatalog(tasks, taxonomy);
+        cachedTokenCatalog = { tasks, taxonomy, tokens };
         return tokens;
     };
     let cachedProjectNotesKey = '';
@@ -1478,6 +1478,9 @@ export function createNativeHostContract(options: {
     };
 
 
+    const canCompleteProject = (project: Pick<Project, 'repeatAfterCount'>) =>
+        !project.repeatAfterCount || options.repeatingProjectCompletion === true;
+
     const projectTaskSources = (projectId: string, showCompleted: boolean) => {
         const state = useTaskStore.getState();
         const data = { tasks: state._allTasks, projects: state._allProjects, sections: state._allSections,
@@ -1542,6 +1545,7 @@ export function createNativeHostContract(options: {
                 projectId,
                 projectRevision: revisionOf(savedProject),
                 readOnly: detail.readOnly,
+                ...(!detail.readOnly && !canCompleteProject(savedProject) ? { completionBlocked: true } : {}),
                 metadata: detail.metadata,
 
                 ...(detail.gettingStarted ? { gettingStarted: detail.gettingStarted } : {}),
@@ -1805,6 +1809,7 @@ export function createNativeHostContract(options: {
     const inboxProcessingMethods = createInboxProcessingMethods({
         readiness, save, receipts, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()),
         revision: (now) => `${revision()}:${displayRevision(now)}`, groupDeferredProjects: options.projectPickerGroups === true,
+        retainedTokenCatalog,
     });
 
     const taskChecklistMethods = createTaskChecklistSaveMethods({ readiness, save, receipts, language: () => language,
@@ -1830,8 +1835,7 @@ export function createNativeHostContract(options: {
         ...taskChecklistMethods,
         ...createNativeWidgetCompletionMethods({ readiness, save, receipts, language: () => language,
             validateField: (field, value) => DRAFT_VALUE_CHECKS[field](value), isReadOnly: isInArchivedProject }),
-        ...createReferenceProjectNextActionMethods({ readiness, save, t: () => translate, originMethods: taskChecklistMethods,
-            repeatingProjectCompletion: options.repeatingProjectCompletion === true }),
+        ...createReferenceProjectNextActionMethods({ readiness, save, t: () => translate, originMethods: taskChecklistMethods, canCompleteProject }),
         ...createTaskPromotionMethods({ readiness, save, isReadOnly: isInArchivedProject, t: () => translate }),
 
         ...createTaskToSectionMethods({ readiness, receipts, isReadOnly: isInArchivedProject }),
@@ -1863,6 +1867,7 @@ export function createNativeHostContract(options: {
         ...createReviewViewMethods({
             readiness,
             save,
+            canCompleteProject,
             t: () => translate,
             formatDate: () => createDateFormatter(dateFormatting()),
             revision: (now) => `${revision()}:${displayRevision(now)}`,
@@ -2096,7 +2101,7 @@ export function createNativeHostContract(options: {
         ...createProjectDeleteMethods({ readiness, save, t: () => translate }),
         ...createProjectDuplicateMethods({ readiness, save, t: () => translate }),
         ...createProjectToSectionMethods({ readiness, save, t: () => translate }),
-        ...createProjectLifecycleMethods({ readiness, save, repeatingProjectCompletion: options.repeatingProjectCompletion === true }),
+        ...createProjectLifecycleMethods({ readiness, save, canCompleteProject }),
         ...createArchivedTaskRestoreMethods({ readiness, save }),
         ...createArchivedTasksRestoreMethods({ readiness, save }),
         ...createReferenceTasksMoveMethods({ readiness, save }),
@@ -2147,7 +2152,7 @@ export function createNativeHostContract(options: {
             model: (settings, deviceTheme) => buildNativeGeneralSettingsModel(settings, {
                 t: () => translate, language: () => language,
                 systemLocale: () => systemLocale, dateFormatting,
-            }, deviceTheme) }),
+            }, deviceTheme, undefined, true) }),
         ...createGtdWorkflowMethods({ readiness, save, t: () => translate }),
         ...createNotificationSettingsMethods({ readiness, save,
             model: (settings) => buildNotificationSettingsModel({ settings, language, systemLocale, t: translate }) }),
@@ -3246,13 +3251,14 @@ export function createNativeHostContract(options: {
             const task = state._tasksById.get(input.id);
             if (!task || task.deletedAt) return fail('TASK_NOT_FOUND', 'Task not found');
             const derived = state.getDerivedState();
+            const tokenCatalog = retainedTokenCatalog(state._allTasks, state.settings.taxonomy);
             return {
                 ok: true,
                 value: getTaskEditorSuggestions({
                     field: input.field,
                     text: input.query,
                     limit: input.limit,
-                    knownTokens: input.field === 'tags' ? derived.allTags : retainedContexts(state._allTasks),
+                    knownTokens: input.field === 'tags' ? tokenCatalog.tags : tokenCatalog.contexts,
                     usage: input.field === 'tags' ? derived.tagTokenUsage : derived.contextTokenUsage,
                     people: state.people,
                     tasks: state.tasks,
@@ -3365,7 +3371,7 @@ export function createNativeHostContract(options: {
 
                     const isTokenField = field === 'contexts' || field === 'tags';
                     const nextValue = field === 'title' ? nextTitle
-                        : isTokenField ? serializeTaskDraftTokens(patch[field] as string, field).join(', ')
+                        : isTokenField ? formatTaskTokenInput(serializeTaskDraftTokens(patch[field] as string, field))
                             : patch[field];
                     const matches = isSameDraftValue(current[field], nextValue);
                     if (isTokenField && matches && !isSameDraftValue(patch[field], nextValue)) {
@@ -3718,6 +3724,7 @@ type InboxProcessingDeps = {
     t: () => (key: string) => string;
     formatDate: () => DateFormatter;
     groupDeferredProjects: boolean;
+    retainedTokenCatalog: typeof getTaskTokenCatalog;
 };
 
 type InboxProcessingEntry = {
@@ -3897,6 +3904,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 plan,
                 settings: state.settings,
                 tasks: state.tasks,
+                tokenCatalog: deps.retainedTokenCatalog(state._allTasks, state.settings.taxonomy),
                 projects: state.projects,
                 sections: state.sections,
                 areas: state.areas,
@@ -4177,10 +4185,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 entry.session = advanceProcessInboxSession(entry.session, queue);
                 if (!openCurrent(entry, queue)) entry.ended = true;
             } else if (inboxTaskRevision(latest) !== entry.taskRevision) {
-                const previous = entry.draft;
-                entry.draft = { ...createProcessInboxDraft(latest, processInboxDefaultAreaId()), delegateWho: previous.delegateWho,
-                    followUp: previous.followUp, convertToProject: previous.convertToProject,
-                    nextAction: previous.nextAction, extraActions: previous.extraActions };
+                entry.draft = reloadProcessInboxDraft(entry.draft, latest, processInboxDefaultAreaId());
                 entry.taskRevision = inboxTaskRevision(latest);
             }
             return { ok: true, value: result(entry, null, null) };

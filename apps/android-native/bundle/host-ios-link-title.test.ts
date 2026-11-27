@@ -70,10 +70,36 @@ describe('iOS link title bridge', () => {
         expect(useTaskStore.getState()._tasksById.get('t1')?.title).toBe('Renamed by hand');
     });
 
+    it('names a bare link added in the editor without touching the task title', async () => {
+        const later = '2026-11-02T00:00:00.000Z';
+        const added = { id: 'a2', kind: 'link' as const, title: createCompactLinkTitle(url), uri: url, createdAt: later, updatedAt: later };
+        const edited = { id: 'a3', kind: 'link' as const, title: 'My label', uri: url, createdAt: later, updatedAt: later };
+        const { contract, port } = await fixture([captured({ title: 'Read later', attachments: [added, edited] })]);
+        const linkTarget = (attachmentId: string) => {
+            const reply = contract.getLinkTitleTarget({ kind: 'attachment', taskId: 't1', attachmentId });
+            if (!reply.ok) throw new Error(reply.error.code);
+            return reply.value.target;
+        };
+        expect(linkTarget('a3')).toBeNull();
+        expect(linkTarget('missing')).toBeNull();
+        const shown = linkTarget('a2')!;
+        expect(shown).toEqual({ url, change: { kind: 'attachment', id: 't1',
+            attachment: { id: 'a2', title: added.title, uri: url, updatedAt: later } } });
+        expect(await port.iosLinkTitleWrite(JSON.stringify({ requestId, change: shown.change, html }))).toEqual({ applied: true });
+        const task = useTaskStore.getState()._tasksById.get('t1');
+        expect(task?.title).toBe('Read later');
+        expect(task?.attachments?.find((row) => row.id === 'a2')?.title).toBe('Morning & News');
+        expect(task?.attachments?.find((row) => row.id === 'a3')?.title).toBe('My label');
+        expect(linkTarget('a2')).toBeNull();
+        expect(contract.getLinkTitleTarget({ kind: 'attachment', taskId: 't1', attachmentId: 'a2', text: url } as never).ok).toBe(false);
+        await expect(port.iosLinkTitleWrite(JSON.stringify({ requestId: '2f8fad5b-d9cb-469f-a165-70867728950e',
+            change: { ...shown.change, uri: url }, html }))).rejects.toThrow('INVALID_INPUT');
+    });
+
     it('turns the lookup off and on through the shared General setting', async () => {
         const { contract, port } = await fixture([captured()]);
         const general = () => {
-            const reply = contract.getGeneralSettings();
+            const reply = contract.getGeneralSettings({ fetchLinkTitlesRow: true });
             if (!reply.ok) throw new Error(reply.error.code);
             return reply.value.privacy.fetchLinkTitles;
         };
