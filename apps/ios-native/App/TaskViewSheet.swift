@@ -41,6 +41,9 @@ struct TaskViewSheet: View {
     @State private var checklistReordering = false
     @State private var checklistRowSession = ChecklistRowSession()
     @State private var checklistDragRow: String?
+    #if DEBUG || NATIVE_DEVICE_TEST
+    @State private var checklistDragDebug = ""
+    #endif
     @State private var checklistDragTarget: String?
     @State private var checklistDragPointer: CGFloat = 0
     @State private var checklistDragStartPointer: CGFloat = 0
@@ -1014,6 +1017,7 @@ struct TaskViewSheet: View {
                 .accessibilityIdentifier("task-checklist-reset")
             }
         }
+        .overlay(alignment: .topLeading) { checklistDragDebugLabel }
         .onChange(of: model.taskEditorSession) { _ in
             checklistReordering = false; checklistRowSession = ChecklistRowSession()
             checklistDragRow = nil; checklistDragTarget = nil; checklistActionRow = nil
@@ -1035,6 +1039,13 @@ struct TaskViewSheet: View {
         }
     }
 
+    @ViewBuilder private var checklistDragDebugLabel: some View {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        Text(checklistDragDebug).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
+            .accessibilityIdentifier("task-checklist-drag-debug")
+        #endif
+    }
+
     private func checklistHandle(_ identity: String, index: Int, labels: CoreObject) -> some View {
         Image(systemName: "line.3.horizontal")
             .foregroundStyle(palette.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -1054,7 +1065,16 @@ struct TaskViewSheet: View {
                 }
                 checklistDragPointer = pointer
                 checklistDragTarget = checklistDropTarget()
-            }, ended: { finished in
+            }, ended: { finished, detail in
+                #if DEBUG || NATIVE_DEVICE_TEST
+                let endRows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
+                let endTarget = checklistDropTarget()
+                let report = "Checklist handle drag end finished=\(finished) frozen=\(frozen) dragging=\(checklistDragRow == identity)"
+                    + " from=\(endRows.firstIndex { $0.identity == identity } ?? -1) target=\(endRows.firstIndex { $0.identity == endTarget } ?? -1)"
+                    + " frames=\(checklistFrames.count) " + detail
+                NSLog("%@", report)
+                checklistDragDebug = report
+                #endif
                 guard finished, !frozen, checklistDragRow == identity else {
                     checklistDragRow = nil; checklistDragTarget = nil
                     return
@@ -4429,7 +4449,7 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
     let enabled: Bool
     let tap: () -> Void
     let moved: (_ start: CGFloat, _ pointer: CGFloat) -> Void
-    let ended: (_ finished: Bool) -> Void
+    let ended: (_ finished: Bool, _ detail: String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -4471,8 +4491,8 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
                 parent.moved(start, pointer)
                 beginEdgeScroll(pan)
             case .changed: parent.moved(start, pointer)
-            case .ended: stopEdgeScroll(); parent.ended(true)
-            case .cancelled, .failed: stopEdgeScroll(); parent.ended(false)
+            case .ended: stopEdgeScroll(); parent.ended(true, endDetail("ended", pointer))
+            case .cancelled, .failed: stopEdgeScroll(); parent.ended(false, endDetail(pan.state == .cancelled ? "cancelled" : "failed", pointer))
             default: break
             }
         }
@@ -4486,6 +4506,10 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
             let link = CADisplayLink(target: self, selector: #selector(edgeScroll))
             link.add(to: .main, forMode: .common)
             edgeLink = link
+        }
+
+        private func endDetail(_ state: String, _ pointer: CGFloat) -> String {
+            "state=\(state) pointer=\(Int(pointer)) offset=\(Int(scrollView?.contentOffset.y ?? -1))"
         }
 
         private func stopEdgeScroll() {

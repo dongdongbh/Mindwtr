@@ -384,8 +384,15 @@ struct CaptureSheet: View {
         }
     }
 
+    private func submit(openAfterSave: Bool) {
+        if model.draft.contains("\n") {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+        Task { await model.saveCapture(openAfterSave: openAfterSave) }
+    }
+
     @ViewBuilder private var saveButtons: some View {
-        Button { Task { await model.saveCapture(openAfterSave: true) } } label: {
+        Button { submit(openAfterSave: true) } label: {
             Text(copy.text("saveAndEdit")).rnFont(13, .bold)
                 .frame(minWidth: 80, minHeight: 44).padding(.horizontal, 16)
                 .overlay(Capsule().stroke(palette.border, lineWidth: 1))
@@ -393,7 +400,7 @@ struct CaptureSheet: View {
         .buttonStyle(.plain).modifier(ModelDisabled { model.captureVoiceIsRecording ? !model.captureVoiceCanStop : (!model.canSave || model.captureVoiceWorking) })
         .accessibilityIdentifier("capture-save-edit")
         if !model.captureVoiceIsRecording {
-        Button { Task { await model.saveCapture() } } label: {
+        Button { submit(openAfterSave: false) } label: {
             Text(copy.text("save")).rnFont(13, .bold)
                 .foregroundStyle(palette.captureForeground)
                 .frame(minWidth: 72, minHeight: 44).padding(.horizontal, 16)
@@ -695,6 +702,9 @@ private struct CaptureDraftInput: View {
             selectionChanged: { model.captureSelectionChanged($0, composing: $1) },
             focusChanged: { model.captureTitleFocusChanged($0) },
             color: UIColor(palette.text), label: copy.text("inputLabel"), hint: copy.text("inputHint")) {
+            if model.draft.contains("\n") {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
             Task { await model.saveCapture() }
         }
     }
