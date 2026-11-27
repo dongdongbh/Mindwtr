@@ -42619,7 +42619,13 @@ extension FoundationUITests {
         app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
         app.launch(); defer { app.terminate() }
         let row = app.buttons["Task1606 editor links"]
+        func openDetails() {
+            let details = app.buttons["task-editor-section-details"]
+            revealPagedElement(app, details, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
+            if details.value as? String == "Expand" { details.tap() }
+        }
         boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        openDetails()
         addTask119Links(app, "https://news.mindwtr.app/task1606-editor")
         XCTAssertEqual(server.requests, 0)
         boardTap(app, "task-editor-save")
@@ -42628,6 +42634,7 @@ extension FoundationUITests {
         let titled = task119LinkTitle(app, "Task1606 Editor Page")
         for _ in 0..<5 where !titled.exists {
             boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            openDetails()
             revealTask119(app, app.buttons["task-attachment-add-link"])
             if titled.waitForExistence(timeout: 3) { break }
             boardTap(app, "task-view-close")

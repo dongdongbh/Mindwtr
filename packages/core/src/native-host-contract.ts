@@ -2152,7 +2152,7 @@ export function createNativeHostContract(options: {
             model: (settings, deviceTheme) => buildNativeGeneralSettingsModel(settings, {
                 t: () => translate, language: () => language,
                 systemLocale: () => systemLocale, dateFormatting,
-            }, deviceTheme) }),
+            }, deviceTheme, undefined, true) }),
         ...createGtdWorkflowMethods({ readiness, save, t: () => translate }),
         ...createNotificationSettingsMethods({ readiness, save,
             model: (settings) => buildNotificationSettingsModel({ settings, language, systemLocale, t: translate }) }),
