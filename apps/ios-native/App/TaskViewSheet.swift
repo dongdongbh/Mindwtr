@@ -724,14 +724,14 @@ struct TaskViewSheet: View {
                         .accessibilityIdentifier("task-editor-section-" + id)
                         let help = model.taskEditorSectionHelp.object(id)
                         if !help.isEmpty {
-                            Button {
+                            PickerRowButton {
                                 if sectionHelpExpanded.contains(id) { sectionHelpExpanded.remove(id) }
                                 else { sectionHelpExpanded.insert(id) }
                             } label: {
                                 Image(systemName: "questionmark.circle").font(.system(size: 16))
                                     .foregroundStyle(palette.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).disabled(frozen)
+                            .disabled(frozen)
                             .accessibilityLabel(model.taskEditorSectionHelp.text("help") + ": " + help.text("title"))
                             .accessibilityValue(strings.text(sectionHelpExpanded.contains(id) ? "markdown.collapse" : "markdown.expand"))
                             .accessibilityIdentifier("task-editor-section-help-" + id)
@@ -769,7 +769,7 @@ struct TaskViewSheet: View {
             Text(help.object(id).text("body")).rnFont(13).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task-editor-section-help-body-" + id)
-            Button {
+            PickerRowButton {
                 sectionGuideErrors.remove(id)
                 let attempt = UUID()
                 sectionGuideAttempts[id] = attempt
@@ -782,7 +782,7 @@ struct TaskViewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+            .foregroundStyle(palette.tint).disabled(frozen)
             .accessibilityAddTraits(.isLink).accessibilityIdentifier("task-editor-section-guide-" + id)
             if sectionGuideErrors.contains(id) {
                 Text(help.text("guideError")).rnFont(13).foregroundStyle(palette.danger)
@@ -825,13 +825,13 @@ struct TaskViewSheet: View {
                     }
                 }
                 if (model.taskEditor.object("options")["statuses"] as? [String] ?? []).contains("done") {
-                    Button {
+                    PickerRowButton {
                         openTaskBackdatedCompletion()
                     } label: {
                         Text(strings.text("task.completedAtPromptTitle")).rnFont(14, .semibold)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint)
+                    .foregroundStyle(palette.tint)
                     .disabled(!model.taskStatusEditable("done"))
                     .accessibilityIdentifier("task-editor-backdate")
                 }
@@ -951,7 +951,7 @@ struct TaskViewSheet: View {
                 label(field.text("label"))
                 Spacer(minLength: 4)
                 if field.flag("canReorder") {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         checklistReordering.toggle()
                     } label: {
@@ -959,7 +959,7 @@ struct TaskViewSheet: View {
                             .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                    .foregroundStyle(palette.tint).disabled(frozen)
                     .accessibilityIdentifier("task-checklist-reorder")
                 }
             }
@@ -990,7 +990,7 @@ struct TaskViewSheet: View {
                 .zIndex(checklistDragRow == row.identity ? 1 : 0)
             }
             if !checklistReordering, field.flag("canAdd") {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.editTaskChecklist(["kind": "add"]) }
                 } label: {
@@ -998,11 +998,11 @@ struct TaskViewSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                .foregroundStyle(palette.tint).disabled(frozen)
                 .accessibilityIdentifier("task-checklist-add")
             }
             if field.flag("canReset") {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.resetTaskChecklist() }
                 } label: {
@@ -1010,7 +1010,7 @@ struct TaskViewSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                .foregroundStyle(palette.tint).disabled(frozen)
                 .accessibilityIdentifier("task-checklist-reset")
             }
         }
@@ -1109,14 +1109,14 @@ struct TaskViewSheet: View {
                 Text("•").rnFont(18).foregroundStyle(palette.secondary)
                     .frame(width: 44, height: 44).accessibilityHidden(true)
             } else {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.editTaskChecklist(["kind": "toggle", "index": index]) }
                 } label: {
                     NativeMarkdownChecklistMarker(bullet: false, completed: item.flag("completed"), palette: palette)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(frozen)
+                .disabled(frozen)
                 .accessibilityLabel(item.text("checkboxLabel"))
                 .accessibilityValue(strings.text(item.flag("completed") ? "common.done" : "status.active"))
                 .accessibilityIdentifier("task-checklist-toggle-\(index)")
@@ -1133,7 +1133,7 @@ struct TaskViewSheet: View {
                 .accessibilityLabel(item.text("inputLabel"))
                 .accessibilityIdentifier("task-checklist-input-\(index)")
                 .disabled(frozen)
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 checklistRowSession.expectRemove(index)
                 Task {
@@ -1143,7 +1143,7 @@ struct TaskViewSheet: View {
             } label: {
                 AppIcon(name: "x", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary).disabled(frozen)
+            .foregroundStyle(palette.secondary).disabled(frozen)
             .accessibilityLabel(strings.text("common.remove"))
             .accessibilityIdentifier("task-checklist-remove-\(index)")
         }
@@ -1155,20 +1155,20 @@ struct TaskViewSheet: View {
         return HStack(spacing: 8) {
             Text(item.text("orderTitle")).rnFont(14)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            Button {
+            PickerRowButton {
                 moveChecklistItem(from: index, to: index - 1)
             } label: {
                 Image(systemName: "arrow.up").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(frozen || !item.flag("canMoveUp"))
+            .disabled(frozen || !item.flag("canMoveUp"))
             .accessibilityLabel(item.text("moveUpLabel"))
             .accessibilityIdentifier("task-checklist-up-\(index)")
-            Button {
+            PickerRowButton {
                 moveChecklistItem(from: index, to: index + 1)
             } label: {
                 Image(systemName: "arrow.down").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(frozen || !item.flag("canMoveDown"))
+            .disabled(frozen || !item.flag("canMoveDown"))
             .accessibilityLabel(item.text("moveDownLabel"))
             .accessibilityIdentifier("task-checklist-down-\(index)")
         }
@@ -1390,7 +1390,7 @@ struct TaskViewSheet: View {
         if completeLabel.isEmpty {
             status
         } else {
-            let complete = Button {
+            let complete = PickerRowButton {
                 endEditingBeforeAction()
                 Task { await model.completeTaskFromPreview() }
             } label: {
@@ -1400,7 +1400,7 @@ struct TaskViewSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.tint, lineWidth: 1))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || modalPresented || discardConfirm || !model.taskPreviewCompletionEnabled)
             .accessibilityIdentifier("task-preview-mark-done")
 
@@ -1437,10 +1437,10 @@ struct TaskViewSheet: View {
             if item.text("field") == "project" && !item.object("project").text("id").isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     if model.taskReferenceSection == "project" { referenceError }
-                    Button {
+                    PickerRowButton {
                         Task { await model.openTaskViewReference(sourceID: sourceID, revision: revision, position: ["field": "project"]) }
                     } label: { content.frame(minHeight: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
+                    .disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
                     .accessibilityLabel(item.text("label") + ": " + item.text("value"))
                     .accessibilityIdentifier("task-view-project-open")
                 }
@@ -1479,14 +1479,14 @@ struct TaskViewSheet: View {
                     checklistEntry(entries[index], bullets: item.flag("bullets"), tappable: item.flag("tappable"))
                 }
                 if entries.count < item.number("total") {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         Task { await model.readTaskView(more: true) }
                     } label: {
                         Text(strings.text("common.more")).rnFont(14, .semibold)
                             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                    .foregroundStyle(palette.tint).disabled(frozen)
                     .accessibilityIdentifier("task-view-more")
                 }
                 if !item.object("add").isEmpty {
@@ -1510,11 +1510,11 @@ struct TaskViewSheet: View {
                 ForEach(entries.indices, id: \.self) { index in
                     let entry = entries[index]
                     if ["link", "file"].contains(entry.text("kind")) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.openTaskAttachment(entry.text("id")) }
                         } label: { attachmentPreviewContent(entry) }
-                            .buttonStyle(.plain).foregroundStyle(palette.tint)
+                            .foregroundStyle(palette.tint)
                             .disabled(frozen || entry.flag("disabled"))
                             .accessibilityLabel(entry.text("title"))
                             .accessibilityIdentifier("task-view-attachment-open-" + entry.text("id"))
@@ -1537,7 +1537,7 @@ struct TaskViewSheet: View {
         let queuedHint = strings.text("agenda.focusWhenAvailable")
         let available = star.flag("queued") ? (focused ? action + ". " + queuedHint : queuedHint) : action
         let blocked = star["blockedText"] as? String ?? ""
-        return Button {
+        return PickerRowButton {
             endEditingBeforeAction()
             Task { _ = await model.editTaskFocusStar() }
         } label: {
@@ -1547,7 +1547,7 @@ struct TaskViewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(palette.border, lineWidth: 1))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(frozen || !enabled)
+        .disabled(frozen || !enabled)
         .accessibilityLabel(blocked.isEmpty ? available : blocked)
         .accessibilityAddTraits(focused ? .isSelected : [])
         .accessibilityIdentifier("task-editor-focus-star")
@@ -1586,7 +1586,7 @@ struct TaskViewSheet: View {
                     Image(systemName: entry.text("kind") == "link" ? "link" : "paperclip")
                         .foregroundStyle(palette.secondary).accessibilityHidden(true)
                     if ["link", "file"].contains(entry.text("kind")) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.openTaskAttachment(entry.text("id")) }
                         } label: {
@@ -1594,7 +1594,7 @@ struct TaskViewSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.tint)
+                        .foregroundStyle(palette.tint)
                         .disabled(frozen || entry.flag("disabled"))
                         .accessibilityLabel(entry.text("title"))
                         .accessibilityIdentifier("task-attachment-open-" + entry.text("id"))
@@ -1612,48 +1612,47 @@ struct TaskViewSheet: View {
                             .accessibilityLabel(strings.text("common.loading"))
                             .accessibilityIdentifier("task-attachment-downloading-" + entry.text("id"))
                         } else {
-                            Button {
+                            PickerRowButton {
                                 endEditingBeforeAction()
                                 model.downloadTaskAttachment(entry.text("id"))
                             } label: {
                                 Text(strings.text("attachments.download")).rnFont(13, .semibold)
                                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).foregroundStyle(palette.tint)
+                            .foregroundStyle(palette.tint)
                             .disabled(frozen || !model.canDownloadTaskAttachment(entry.text("id")))
                             .accessibilityLabel(strings.text("attachments.download") + " " + entry.text("title"))
                             .accessibilityIdentifier("task-attachment-download-" + entry.text("id"))
                         }
                     }
                     if entry.text("kind") == "link" {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             model.openTaskLinkSheet(entry.text("id"))
                         } label: {
                             Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
                         .disabled(frozen || !model.taskAttachmentListChangesAllowed || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("common.edit") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-edit-" + entry.text("id"))
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.removeTaskLink(entry.text("id")) }
                         } label: {
                             Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.danger)
+                        .foregroundStyle(palette.danger)
                         .disabled(frozen || !model.taskAttachmentListChangesAllowed || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("attachments.remove") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-remove-" + entry.text("id"))
                     } else if entry.text("kind") == "file" {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.removeTaskFile(entry.text("id")) }
                         } label: {
                             Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.danger)
+                        .foregroundStyle(palette.danger)
                         .disabled(frozen || !model.canRemoveTaskFile || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("attachments.remove") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-remove-" + entry.text("id"))
@@ -1670,7 +1669,7 @@ struct TaskViewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("task-attachment-settlement-hint")
             }
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 model.openTaskLinkSheet()
             } label: {
@@ -1678,10 +1677,10 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.taskAttachmentListChangesAllowed)
             .accessibilityIdentifier("task-attachment-add-link")
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task {
                     guard let id = await model.prepareTaskFileImport(), id == model.taskFileImporterID else { return }
@@ -1692,10 +1691,10 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.canAddTaskFile)
             .accessibilityIdentifier("task-attachment-add-file")
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task {
                     guard let id = await model.prepareTaskPhotoImport(), id == model.taskFileImporterID else { return }
@@ -1706,7 +1705,7 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.canAddTaskFile)
             .accessibilityIdentifier("task-attachment-add-photo")
         }
@@ -1777,7 +1776,7 @@ struct TaskViewSheet: View {
     @ViewBuilder private func pills(_ items: [CoreObject], field: String, fieldLabel: String) -> some View {
         let sourceID = value.text("id"), revision = value.text("revision")
         ForEach(items.indices, id: \.self) { index in
-            Button {
+            PickerRowButton {
                 Task { await model.openTaskViewReference(sourceID: sourceID, revision: revision,
                                                         position: ["field": field, "tokenIndex": index]) }
             } label: {
@@ -1787,7 +1786,7 @@ struct TaskViewSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
+            .disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
             .accessibilityLabel(fieldLabel + ": " + items[index].text("value"))
             .accessibilityIdentifier("task-view-\(field)-\(index)")
         }
