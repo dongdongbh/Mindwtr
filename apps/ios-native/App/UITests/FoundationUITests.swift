@@ -41868,9 +41868,15 @@ extension FoundationUITests {
         revealPagedElement(app, details, in: scroll, outerEdge: true)
         if details.value as? String == "Expand" { details.tap() }
         XCTAssertTrue(app.textFields["task-checklist-input-\(count - 1)"].waitForExistence(timeout: 20))
-        for _ in 0..<12 where !app.buttons["task-checklist-drag-0"].isHittable { scroll.swipeDown() }
         let handle = app.buttons["task-checklist-drag-0"]
+        func nudge(from: CGFloat, to: CGFloat) {
+            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: from))
+                .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: to)))
+        }
+        for _ in 0..<12 where !handle.exists || handle.frame.minY > scroll.frame.minY + scroll.frame.height * 0.3 { nudge(from: 0.8, to: 0.5) }
+        for _ in 0..<6 where handle.frame.minY < scroll.frame.minY { nudge(from: 0.4, to: 0.55) }
         boardEnabled(handle)
+        XCTAssertTrue(handle.isHittable, "Row 0 must start in the top part of the editor")
         let lastVisible = (0..<count).last { app.buttons["task-checklist-drag-\($0)"].isHittable } ?? 0
         XCTAssertLessThan(lastVisible, count - 1, "The checklist must be taller than the screen")
         let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97))
