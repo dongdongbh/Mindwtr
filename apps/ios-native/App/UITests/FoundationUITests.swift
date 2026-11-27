@@ -40443,6 +40443,7 @@ extension FoundationUITests {
         let createdForEdit = "UI16 editor " + run
         let edited = "UI16 edited " + run
         app.launchArguments = task192Arguments(library)
+        app.launchEnvironment["MINDWTR_UI_TEST_SEED_KEEP_TIMESTAMPS"] = "1"
         print("Stale Weekly Review UI library=\(library) project=\(projectID)")
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["capture-open"], timeout: 30)

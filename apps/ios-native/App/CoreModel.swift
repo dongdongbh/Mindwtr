@@ -7822,7 +7822,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         let source = directory.appendingPathComponent("ui-test-seed.json")
         try Data(document.utf8).write(to: source, options: .atomic)
-        let prepared = try await currentHost.prepareBackupImport(source, action: .replace)
+        let keepTimestamps = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SEED_KEEP_TIMESTAMPS"] == "1"
+        let prepared = try await currentHost.prepareBackupImport(source, action: keepTimestamps ? .merge : .replace)
         guard try decode(prepared.json).flag("valid") else {
             await currentHost.discardBackupImport(prepared.id)
             throw CocoaError(.coderReadCorrupt)
