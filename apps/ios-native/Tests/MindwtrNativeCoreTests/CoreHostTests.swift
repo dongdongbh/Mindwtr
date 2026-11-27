@@ -4803,6 +4803,29 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(reorder["screenHint"] as? String, "Opens a focused screen for reordering these tasks")
     }
 
+    func testLinkTitleTargetAdmitsCaptureAndEditorLinkKindsOnly() async throws {
+        let core = host()
+        _ = try await core.start()
+        let attachment: [String: Any] = ["kind": "attachment", "taskId": "task-1606", "attachmentId": "link-1606"]
+        let capture: [String: Any] = ["kind": "capture", "taskId": "task-1606", "text": "https://example.org/a"]
+        for input in [attachment, capture] {
+            let reply = try object(await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)])))
+            XCTAssertTrue(reply["target"] is NSNull)
+        }
+        var extra = attachment
+        extra["text"] = "https://example.org/a"
+        var unknown = attachment
+        unknown["kind"] = "project"
+        var numeric = attachment
+        numeric["attachmentId"] = 7
+        let refusals: [[String: Any]] = [extra, unknown, numeric, ["kind": "attachment", "taskId": "task-1606"]]
+        for input in refusals {
+            await expectFailure("Unsupported native link title target") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)]))
+            }
+        }
+    }
+
     func testFocusReadAdmitsOnlyTheTodayWidgetFilterHold() async throws {
         let core = host()
         _ = try await core.start()

@@ -1,31 +1,45 @@
-import { getBareHttpUrl } from './attachment-link-utils';
+import { createCompactLinkTitle, getBareHttpUrl } from './attachment-link-utils';
 import { capturedLinkTitleChange, isStillEligible, linkTitlePatch, type LinkTitleChange } from './link-title-enrichment';
 import type { NativeHostResult } from './native-host-contract';
 import { fail, isObjectRecord, isText } from './native-host-contract-menu-views';
 import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './native-request-receipts';
 import { isSandboxMode, isWorkspaceTransitionActive } from './sandbox';
 import { useTaskStore } from './store';
-import type { Task } from './types';
+import type { Attachment, Task } from './types';
 import { extractWebPageTitle, getWebPageTitleRequestUrl } from './web-page-title';
 
 export const NATIVE_LINK_TITLE_HTML_LIMIT = 128 * 1024;
 
 export type NativeLinkTitleTarget = { target: { url: string; change: LinkTitleChange } | null };
+export type NativeLinkTitleTargetInput =
+    | { kind: 'capture'; taskId: string; text: string }
+    | { kind: 'attachment'; taskId: string; attachmentId: string };
 export type NativeLinkTitleResult = { applied: boolean };
 
 const id = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim()) && value.length <= 500;
 const hasKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
     Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 
-function readChange(value: unknown): LinkTitleChange | null {
-    if (!isObjectRecord(value) || value.kind !== 'capture' || !hasKeys(value, ['kind', 'id', 'uri', 'attachment'])
-        || !id(value.id) || !isText(value.uri, 10_000) || !getBareHttpUrl(value.uri)) return null;
-    const attachment = value.attachment;
-    if (!isObjectRecord(attachment) || !id(attachment.id) || !isText(attachment.title, 10_000)
-        || attachment.uri !== value.uri || !isText(attachment.updatedAt, 100)) return null;
-    return { kind: 'capture', id: value.id, uri: value.uri,
-        attachment: { id: attachment.id, title: attachment.title, uri: attachment.uri, updatedAt: attachment.updatedAt } };
+const witness = (attachment: Pick<Attachment, 'id' | 'title' | 'uri' | 'updatedAt'>) =>
+    ({ id: attachment.id, title: attachment.title, uri: attachment.uri, updatedAt: attachment.updatedAt });
+
+function readWitness(value: unknown): ReturnType<typeof witness> | null {
+    if (!isObjectRecord(value) || !id(value.id) || !isText(value.title, 10_000) || !isText(value.uri, 10_000)
+        || !getBareHttpUrl(value.uri) || !isText(value.updatedAt, 100)) return null;
+    return witness(value as Pick<Attachment, 'id' | 'title' | 'uri' | 'updatedAt'>);
 }
+
+function readChange(value: unknown): LinkTitleChange | null {
+    if (!isObjectRecord(value) || !id(value.id)) return null;
+    const attachment = readWitness(value.attachment);
+    if (!attachment) return null;
+    if (value.kind === 'attachment' && hasKeys(value, ['kind', 'id', 'attachment'])) return { kind: 'attachment', id: value.id, attachment };
+    if (value.kind !== 'capture' || !hasKeys(value, ['kind', 'id', 'uri', 'attachment']) || attachment.uri !== value.uri) return null;
+    return { kind: 'capture', id: value.id, uri: attachment.uri, attachment };
+}
+
+const isBareLinkAddition = (attachment: Attachment): boolean => attachment.kind === 'link' && !attachment.deletedAt
+    && getBareHttpUrl(attachment.uri) !== null && attachment.title === createCompactLinkTitle(attachment.uri);
 
 const fetchAllowed = (): boolean => {
     const state = useTaskStore.getState();
@@ -44,9 +58,19 @@ export function createLinkTitleMethods(deps: {
     };
 
     return {
-        getLinkTitleTarget(input: { kind: 'capture'; taskId: string; text: string }): NativeHostResult<NativeLinkTitleTarget> {
+        getLinkTitleTarget(input: NativeLinkTitleTargetInput): NativeHostResult<NativeLinkTitleTarget> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
+            if (isObjectRecord(input) && input.kind === 'attachment') {
+                if (!hasKeys(input, ['kind', 'taskId', 'attachmentId']) || !id(input.taskId) || !id(input.attachmentId)) {
+                    return fail('INVALID_INPUT', 'A task ID and its link attachment ID are required');
+                }
+                const task = liveTask(input.taskId);
+                const attachment = task?.attachments?.find((row) => row.id === input.attachmentId);
+                const url = attachment && isBareLinkAddition(attachment) ? getWebPageTitleRequestUrl(attachment.uri) : null;
+                if (!task || !attachment || !url || !fetchAllowed()) return { ok: true, value: { target: null } };
+                return { ok: true, value: { target: { url, change: { kind: 'attachment', id: task.id, attachment: witness(attachment) } } } };
+            }
             if (!isObjectRecord(input) || !hasKeys(input, ['kind', 'taskId', 'text']) || input.kind !== 'capture'
                 || !id(input.taskId) || !isText(input.text, 10_000)) {
                 return fail('INVALID_INPUT', 'A captured task ID and its text are required');
@@ -57,8 +81,7 @@ export function createLinkTitleMethods(deps: {
             const url = change && change.kind === 'capture' ? getWebPageTitleRequestUrl(change.uri) : null;
             if (!change || !url || !fetchAllowed() || !isStillEligible(task, change)) return { ok: true, value: { target: null } };
             const { attachment } = change;
-            return { ok: true, value: { target: { url, change: { ...change,
-                attachment: { id: attachment.id, title: attachment.title, uri: attachment.uri, updatedAt: attachment.updatedAt } } } } };
+            return { ok: true, value: { target: { url, change: { ...change, attachment: witness(attachment) } } } };
         },
 
         async applyLinkTitle(input: { requestId: string; change: LinkTitleChange; html: string }): Promise<NativeHostResult<NativeLinkTitleResult>> {

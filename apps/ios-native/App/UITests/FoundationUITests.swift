@@ -42607,6 +42607,35 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testEditorBareLinkTakesItsPageTitleAfterSave() throws {
+        continueAfterFailure = false
+        let server = try LinkTitleFixtureServer(html: "<title>Task1606 Editor Page</title>")
+        let origin = try server.start()
+        defer { server.stop() }
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("task1606-editor", "Task1606 editor links")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
+        app.launch(); defer { app.terminate() }
+        let row = app.buttons["Task1606 editor links"]
+        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        addTask119Links(app, "https://news.mindwtr.app/task1606-editor")
+        XCTAssertEqual(server.requests, 0)
+        boardTap(app, "task-editor-save")
+        let fetched = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in server.requests == 1 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fetched], timeout: 40), .completed)
+        let titled = task119LinkTitle(app, "Task1606 Editor Page")
+        for _ in 0..<5 where !titled.exists {
+            boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            revealTask119(app, app.buttons["task-attachment-add-link"])
+            if titled.waitForExistence(timeout: 3) { break }
+            boardTap(app, "task-view-close")
+        }
+        XCTAssertTrue(titled.exists)
+        XCTAssertEqual(server.requests, 1)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     func testCapturedLinkTakesItsPageTitleAndTheSwitchStopsLookups() throws {
         continueAfterFailure = false
         let server = try LinkTitleFixtureServer(html: "<html><head><title>Task1606 Fixture &amp; Page</title></head><body>x</body></html>")

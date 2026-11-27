@@ -29586,6 +29586,14 @@ private final class Engine: @unchecked Sendable {
             if name == "generalSettings" {
                 guard input.isEmpty, json.utf8.count <= 4_096 else { throw HostFailure("Unsupported native General Settings input") }
             }
+            if name == "linkTitleTarget" {
+                let kind = input["kind"] as? String ?? ""
+                let keys: Set<String> = kind == "capture" ? ["kind", "taskId", "text"] : ["kind", "taskId", "attachmentId"]
+                guard ["capture", "attachment"].contains(kind), Set(input.keys) == keys,
+                      input.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 10_000 } == true }) else {
+                    throw HostFailure("INVALID_INPUT: Unsupported native link title target")
+                }
+            }
             if name == "settingsMenu" {
                 guard json.utf8.count <= 2_000_000,
                       Set(input.keys).isSubset(of: ["query", "syncBadge", "updateAvailable"]),

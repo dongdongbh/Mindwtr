@@ -11172,6 +11172,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         try await receiver.retirePendingCommand(source, checklistOutcome: outcomes[source.name])
                     }
                 }
+                lookUpLinkTitles(Self.queuedLinkTitleTargets(sources.filter { settled.contains($0.name) }.map(\.body)),
+                                 kind: "queued", owner: owner.host)
                 searchWakeTicket &+= 1
                 guard watchIntakeCurrent(owner), lease.isCurrent else { return }
                 try await readSelectedSurface()
@@ -41712,6 +41714,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         taskError = nil
         var cancellationResult: CoreObject?
+        var addedLinkIDs: [String] = []
         defer { finishOperation() }
         do {
             try await resolveTaskEditorInputs()
@@ -41786,6 +41789,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             let checklistChanged = !taskDraftValuesEqual(taskChecklist, taskOriginalChecklist)
             let attachmentsChanged = !taskDraftValuesEqual(taskAttachments, taskOriginalAttachments)
+            let originalAttachmentIDs = Set(taskOriginalAttachments.map { $0.text("id") })
+            addedLinkIDs = taskAttachments.filter {
+                $0.text("kind") == "link" && $0["deletedAt"] == nil && !originalAttachmentIDs.contains($0.text("id"))
+            }.map { $0.text("id") }
             let checklistSave = checklistChanged || lifecycleChanged || intent != nil
             guard !patch.isEmpty || checklistSave || attachmentsChanged || ownedSave else {
                 taskRecoverySaving = false
@@ -41819,6 +41826,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard self.host === host, taskRecoverySession == snapshot.sessionID else { throw CancellationError() }
                 try requireOwnedSaveClaim()
                 try await acceptTaskAttachmentSave(result, request: payload, currentHost: host)
+                lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: host)
                 return
             } else if let snapshot = taskRecoverySnapshot {
                 guard let host else { throw CocoaError(.coderInvalidValue) }
@@ -41888,6 +41896,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskRecoverySaving = false
         if let cancellationResult { showTaskAction(cancellationResult) }
         recordTaskPreviewCompletionSaved()
+        lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: attachmentHost)
         dismissTask()
         do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
     }
@@ -45480,24 +45489,53 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
         if case .lines = submission.kind { return }
-        guard let request = try? decode(submission.request) else { return }
-        let text = (request["capture"] as? CoreObject ?? request).text("text").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !taskID.isEmpty, text.utf16.count <= 10_000, text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil
-        else { return }
-        let owner = submission.host
-        Task { [weak self] in
-            guard let self else { return }
-            let outcome = await self.capturedLinkTitleOutcome(owner, taskID: taskID, text: text)
-            _ = try? await owner.call("logLine", argumentsJSON: self.json([
-                "Native iOS link title lookup",
-                try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "capture", "outcome": outcome])]))
-            if outcome == "applied", self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        guard let request = try? decode(submission.request), !taskID.isEmpty,
+              let target = Self.captureLinkTitleTarget(taskID: taskID,
+                  text: (request["capture"] as? CoreObject ?? request).text("text")) else { return }
+        lookUpLinkTitles([target], kind: "capture", owner: submission.host)
+    }
+
+    nonisolated static func captureLinkTitleTarget(taskID: String, text raw: String) -> CoreObject? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !taskID.isEmpty, text.utf16.count <= 10_000,
+              text.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
+        return ["kind": "capture", "taskId": taskID, "text": text]
+    }
+
+    nonisolated static func queuedLinkTitleTargets(_ bodies: [String]) -> [CoreObject] {
+        bodies.compactMap { body in
+            guard let value = (try? NativeJSON.jsonObject(with: Data(body.utf8))) as? [String: Any],
+                  (value["kind"] as? String ?? "text") == "text",
+                  let raw = value["id"] as? String, let id = UUID(uuidString: raw),
+                  let title = value["title"] as? String else { return nil }
+            return captureLinkTitleTarget(taskID: id.uuidString.lowercased(), text: title)
         }
     }
 
-    private func capturedLinkTitleOutcome(_ owner: CoreHost, taskID: String, text: String) async -> String {
+    private func lookUpEditorLinkTitles(taskID: String, attachmentIDs: [String], owner: CoreHost?) {
+        guard let owner, !taskID.isEmpty else { return }
+        lookUpLinkTitles(attachmentIDs.map { id -> CoreObject in ["kind": "attachment", "taskId": taskID, "attachmentId": id] }, kind: "attachment", owner: owner)
+    }
+
+    private func lookUpLinkTitles(_ targets: [CoreObject], kind: String, owner: CoreHost) {
+        guard !targets.isEmpty else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            var applied = false
+            for target in targets {
+                let outcome = await self.linkTitleOutcome(owner, target: target)
+                if outcome == "applied" { applied = true }
+                _ = try? await owner.call("logLine", argumentsJSON: self.json([
+                    "Native iOS link title lookup",
+                    try self.json(["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": kind, "outcome": outcome])]))
+            }
+            if applied, self.host === owner, !self.taskPresented { await self.refresh(keepsPreferences: true) }
+        }
+    }
+
+    private func linkTitleOutcome(_ owner: CoreHost, target request: CoreObject) async -> String {
         do {
-            let input = try json(["kind": "capture", "taskId": taskID, "text": text])
+            let input = try json(request)
             let reply = try decode(try await owner.call("menuRead", argumentsJSON: json(["linkTitleTarget", input])))
             guard let target = reply["target"] as? CoreObject, !target.text("url").isEmpty,
                   !target.object("change").isEmpty else { return "skipped" }
@@ -49684,6 +49722,8 @@ extension CoreModel {
             })
             dispatched = false
             for entry in batch.entries where completed.contains(entry.name) { try queue.retire(name: entry.name, body: entry.body) }
+            lookUpLinkTitles(Self.queuedLinkTitleTargets(batch.entries.filter { completed.contains($0.name) }.map(\.body)),
+                             kind: "queued", owner: owner.host)
             searchWakeTicket &+= 1; widgetFamilyForceSnapshot = true
             guard shortcutIntakeCurrent(owner), lease.isCurrent else { return }
             try await readSelectedSurface()
