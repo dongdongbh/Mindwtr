@@ -1179,7 +1179,7 @@ struct TaskViewSheet: View {
         let destination = model.taskDestination.object("destination")
         return VStack(alignment: .leading, spacing: 8) {
             destinationLabel(destination.text("label")).accessibilityAddTraits(.isHeader)
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task { await model.openTaskDestination("destination") }
             } label: {
@@ -1188,7 +1188,7 @@ struct TaskViewSheet: View {
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.text).disabled(frozen || model.taskDestination.flag("readOnly"))
+            .foregroundStyle(palette.text).disabled(frozen || model.taskDestination.flag("readOnly"))
             .accessibilityLabel(destination.text("label")).accessibilityValue(destination.text("value"))
             .accessibilityIdentifier("task-editor-destination")
         }
@@ -1211,7 +1211,7 @@ struct TaskViewSheet: View {
             }
             .foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.openTaskDestination("section") }
                 } label: {
@@ -1219,11 +1219,11 @@ struct TaskViewSheet: View {
                         .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(frozen || model.taskDestination.flag("readOnly"))
+                .disabled(frozen || model.taskDestination.flag("readOnly"))
                 .accessibilityLabel(section.text("label")).accessibilityValue(section.text("value"))
                 .accessibilityIdentifier("task-editor-project-section")
                 if !model.taskEditor.object("draft").text("sectionId").isEmpty {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         Task { await model.clearTaskSection() }
                     } label: {
@@ -1231,7 +1231,7 @@ struct TaskViewSheet: View {
                             .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(frozen || model.taskDestination.flag("readOnly"))
+                    .disabled(frozen || model.taskDestination.flag("readOnly"))
                     .accessibilityLabel(strings.text("common.clear")).accessibilityIdentifier("task-editor-project-section-clear")
                 }
             }
@@ -2319,7 +2319,7 @@ private struct TaskScheduleField: View {
     private func advanceReminder(enabled: Bool, label: String, value: String, hint: String, options: [CoreObject],
                                  id: String, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
+            PickerRowButton {
                 beforeAction()
                 advanceExpanded.toggle()
             } label: {
@@ -2328,7 +2328,7 @@ private struct TaskScheduleField: View {
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.text).opacity(enabled ? 1 : 0.5).disabled(!enabled)
+            .foregroundStyle(palette.text).opacity(enabled ? 1 : 0.5).disabled(!enabled)
             .accessibilityLabel(label).accessibilityValue(value)
             .accessibilityAddTraits(advanceExpanded && enabled ? .isSelected : [])
             .accessibilityIdentifier(id)
@@ -2360,13 +2360,13 @@ private struct TaskScheduleField: View {
     }
 
     private var dateButton: some View {
-        Button { openPicker("date") } label: {
+        PickerRowButton { openPicker("date") } label: {
             Text(part.text("label")).rnFont(14).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12).frame(minHeight: 44)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(palette.text)
+        .foregroundStyle(palette.text)
         .accessibilityLabel(label).accessibilityValue(part.text("label"))
         .accessibilityIdentifier("task-editor-" + field)
     }
@@ -2380,12 +2380,12 @@ private struct TaskScheduleField: View {
 
     @ViewBuilder private var dateActions: some View {
         if !part.text("value").isEmpty {
-            Button { openPicker("time") } label: {
+            PickerRowButton { openPicker("time") } label: {
                 Image(systemName: "clock").font(.system(size: 14)).frame(width: 44, height: 44)
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary)
+            .foregroundStyle(palette.secondary)
             .accessibilityLabel(part.flag("hasTime") && !part.text("time").isEmpty
                 ? model.label(field == "startTime" ? "task.aria.startTime" : field == "dueDate" ? "task.aria.dueTime" : "task.aria.reviewTime") + ": " + part.text("time")
                 : model.label("calendar.changeTime"))
@@ -2396,7 +2396,7 @@ private struct TaskScheduleField: View {
                     model.editTaskDate(field, action: "dateOnly")
                 }
             }
-            Button {
+            PickerRowButton {
                 beforeAction()
                 pickerID = ""
                 model.editTaskDate(field, action: "clear")
@@ -2405,7 +2405,7 @@ private struct TaskScheduleField: View {
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary)
+            .foregroundStyle(palette.secondary)
             .accessibilityLabel(model.label("common.clear") + " " + label).accessibilityIdentifier(prefix + "-clear")
         }
     }
