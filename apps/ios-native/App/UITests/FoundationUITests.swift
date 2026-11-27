@@ -33801,14 +33801,13 @@ extension FoundationUITests {
         boardTap(app, "capture-close"); task497SavedOnce(app, title: title)
     }
 
-    private func task500App(_ suffix: String, paste: String = "basic", mode: String = "", largest: Bool = false, retry: Bool = false, probe: Bool = false) throws -> XCUIApplication {
+    private func task500App(_ suffix: String, paste: String = "basic", mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
         let library = UUID().uuidString.lowercased()
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "--native-capture-lines-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         if retry { app.launchArguments.append("--native-capture-terminal-failure-once") }
-        if probe { app.launchArguments.append("--native-ui-test-animation-probe") }
         app.launchEnvironment["MINDWTR_CAPTURE_LINES_DELIVERY"] = mode
         app.launchEnvironment["MINDWTR_CAPTURE_LINES_PASTE"] = paste
         app.launch(); boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -34030,31 +34029,6 @@ extension FoundationUITests {
         boardTap(app, "persistence-retry")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["persistence-retry"])
         waitForExpectations(timeout: 30); task500SavedOnce(app)
-    }
-
-    func testTask500AnimationProbeLinesQuestion() throws {
-        let app = try task500App("ANIMATION_PROBE", probe: true); defer { app.terminate() }
-        var lines: [String] = []
-        func record(_ phase: String) {
-            let summary = app.descendants(matching: .any).matching(identifier: "anim-probe-summary").firstMatch
-            let line = "ANIM-PROBE " + phase + " t=" + String(Int(Date().timeIntervalSince1970 * 1000)) + " " + (summary.exists ? summary.label : "summary=missing")
-            print(line); lines.append(line)
-        }
-        record("launched")
-        boardTap(app, "capture-open"); captureCopilotTap(app, "capture-lines-fixture-paste")
-        boardEnabled(app.buttons["capture-save"], timeout: 30)
-        Thread.sleep(forTimeInterval: 2); record("before-save")
-        withoutIdleWait(app, reason: "The probe taps Save without the post-event idle wait so it can sample the stuck state.") {
-            app.buttons["capture-save"].tap()
-        }
-        for second in 1...5 { Thread.sleep(forTimeInterval: 1); record("after-save-\(second)s") }
-        let idleActionStarted = Date()
-        boardTap(app, "capture-lines-cancel")
-        let waited = Date().timeIntervalSince(idleActionStarted)
-        record("after-cancel idleWaitSeconds=" + String(format: "%.1f", waited))
-        let note = XCTAttachment(string: lines.joined(separator: "\n")); note.name = "ANIM-PROBE Task500 lines question"
-        note.lifetime = .keepAlways; add(note)
-        boardTap(app, "capture-close")
     }
 
     func testTask500BackgroundRetiresQuestionAndKeepsAcceptedBatchDurable() throws {
