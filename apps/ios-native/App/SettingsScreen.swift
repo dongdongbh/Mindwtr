@@ -495,12 +495,6 @@ private struct SpeechSettingsCard: View {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
                 modelDraft = ""; languageDraft = ""; clearSensitiveDrafts(); model.closeVoiceSettings()
             }
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(model.label("common.done")) { dismissKeyboard() }.accessibilityIdentifier("voice-settings-keyboard-done")
-                }
-            }
     }
     private func modelEditor(_ options: NativeVoiceSettingsOptions) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1628,13 +1622,6 @@ struct SettingsScreen: View {
         .accessibilityIdentifier("gtd-scroll")
         .onChange(of: gtdTimeFocused) { focused in
             if !focused && !model.appLock.concealed { Task { await model.commitGtdScheduleDraft() } }
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(model.label("common.done")) { gtdTimeFocused = false; Task { await model.commitGtdScheduleDraft() } }
-                    .accessibilityIdentifier("gtd-time-done")
-            }
         }
     }
 
@@ -3773,13 +3760,6 @@ struct SettingsScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(copy.text("title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(model.label("common.done")) { taxonomyNameFocused = false }
-                        .frame(minHeight: 44).accessibilityIdentifier("manage-taxonomy-keyboard-done")
-                }
-            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -3881,11 +3861,13 @@ struct SettingsScreen: View {
             .navigationTitle(copy.text("title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(model.label("common.done")) { endPersonEditing() }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier(prefix + "keyboard-done")
+                if personEditorFocused == .note {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(model.label("common.done")) { endPersonEditing() }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier(prefix + "keyboard-done")
+                    }
                 }
             }
         }
@@ -5115,9 +5097,11 @@ private struct FeedbackSettingsForm: View {
                 Button(model.label("settings.feedbackSendWithoutEmail")) { model.submitFeedbackSettings() }
             } message: { Text(model.label("settings.feedbackNoEmailDesc")) }
             .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button(model.label("common.done")) { field = nil }.accessibilityIdentifier("feedback-keyboard-done")
+                if field == "message" {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button(model.label("common.done")) { field = nil }.accessibilityIdentifier("feedback-keyboard-done")
+                    }
                 }
             }
     }

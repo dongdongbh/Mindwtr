@@ -25231,7 +25231,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(Set(samples).count, 1, "The keyboard must stay still. " + trail)
             XCTAssertFalse(samples.contains("hidden"), "The keyboard must stay up. " + trail)
         }
-        boardTap(app, "gtd-time-done")
+        input.typeText("\n")
         expectation(for: NSPredicate(format: "value == %@", "09:30"), evaluatedWith: input)
         waitForExpectations(timeout: 20)
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
@@ -25327,6 +25327,36 @@ final class FoundationUITests: XCTestCase {
         if control.value as? String != (on ? "1" : "0") { control.tap() }
         expectation(for: NSPredicate(format: "value == %@ AND enabled == true", on ? "1" : "0"), evaluatedWith: control)
         waitForExpectations(timeout: 30)
+    }
+
+    func testGtdReviewStepsOpensOnFirstTapAboveTheTimeKeyboard() {
+        continueAfterFailure = false
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        app.launch(); defer { app.terminate() }
+        task103Open(app)
+        let scroll = app.scrollViews["gtd-scroll"]
+        let input = app.textFields["gtd-defaultScheduleTime"]
+        revealPagedElement(app, input, in: scroll)
+        replaceTextView(input, with: "930", tapOffset: CGVector(dx: 0.5, dy: 0.5))
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let inputView = app.otherElements["inputView"].firstMatch
+        let keysTop = min(inputView.exists ? inputView.frame.minY : keyboard.frame.minY, keyboard.frame.minY - 48)
+        let row = app.buttons["gtd-review"]
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<12 {
+            XCTAssertTrue(row.exists)
+            let gap = row.frame.maxY - (keysTop - 4)
+            if gap <= 0 && gap > -60 { break }
+            let startY = scroll.frame.minY + 150
+            let shift = max(-200, min(200, gap > 0 ? gap + 2 : gap + 30))
+            origin.withOffset(CGVector(dx: 4, dy: startY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: 4, dy: startY - shift)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertLessThanOrEqual(row.frame.maxY, keysTop - 4, "Review steps sits just above the keyboard keys")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["gtd-review-back"].waitForExistence(timeout: 10),
+                      "Review steps opens on the first tap while the time keyboard is up")
     }
 
     private func task104Normal() {
@@ -33641,7 +33671,7 @@ extension FoundationUITests {
 
     private func task433FinishTyping(_ app: XCUIApplication) {
         let done = app.buttons["feedback-keyboard-done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5)); done.tap()
+        if done.waitForExistence(timeout: 2) { done.tap() } else { app.typeText("\n") }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.keyboards.firstMatch)
         waitForExpectations(timeout: 5)
     }
