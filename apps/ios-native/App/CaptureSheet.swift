@@ -19,14 +19,13 @@ struct CaptureSheet: View {
                             .background(GeometryReader { content in
                                 Color.clear.preference(key: CaptureSheetHeight.self, value: content.size.height)
                             })
+                            .onPreferenceChange(CaptureSheetHeight.self) { sheetHeight = $0 }
                     }
+                    .accessibilityIdentifier("capture-scroll")
                     .safeAreaInset(edge: .bottom, spacing: 0) { footer }
                     .frame(height: min(sheetHeight > 0 ? sheetHeight + footerHeight : geometry.size.height, geometry.size.height))
                     .frame(maxHeight: .infinity, alignment: .bottom)
-                    .accessibilityIdentifier("capture-scroll")
                     .scrollDismissesKeyboard(.immediately)
-                    .onPreferenceChange(CaptureSheetHeight.self) { sheetHeight = $0 }
-                    .onPreferenceChange(CaptureFooterHeight.self) { footerHeight = $0 }
                 }
                 .accessibilityHidden(model.contextPickerPresented)
             }
@@ -325,6 +324,7 @@ struct CaptureSheet: View {
         .background(GeometryReader { footer in
             Color.clear.preference(key: CaptureFooterHeight.self, value: footer.size.height)
         })
+        .onPreferenceChange(CaptureFooterHeight.self) { footerHeight = $0 }
     }
 
     @ViewBuilder private var captureCopilot: some View {
