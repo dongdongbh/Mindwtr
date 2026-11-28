@@ -7520,12 +7520,17 @@ final class FoundationUITests: XCTestCase {
         func input(_ index: Int) -> XCUIElement { app.textFields["task-checklist-input-\(index)"] }
         func assertFocusedRowVisible(_ index: Int) {
             let field = input(index)
-            expectation(for: NSPredicate { _, _ in
+            let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 guard field.exists, field.isHittable, app.keyboards.firstMatch.exists else { return false }
                 let bottom = min(scroll.frame.maxY, app.keyboards.firstMatch.frame.minY)
                 return field.frame.minY >= scroll.frame.minY && field.frame.maxY <= bottom
-            }, evaluatedWith: field)
-            waitForExpectations(timeout: 10)
+            }, object: field)
+            if XCTWaiter.wait(for: [visible], timeout: 10) != .completed {
+                let keyboard = app.keyboards.firstMatch
+                XCTFail("Checklist row \(index) is not visible above the keyboard: exists=\(field.exists)"
+                    + " hittable=\(field.exists && field.isHittable) field=\(field.exists ? field.frame : .zero)"
+                    + " keyboard=\(keyboard.exists ? keyboard.frame : .zero) scroll=\(scroll.frame)")
+            }
         }
         func setItem(_ index: Int, _ title: String) {
             revealPagedElement(app, input(index), in: scroll)

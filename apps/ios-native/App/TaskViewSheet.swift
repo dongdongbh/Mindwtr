@@ -465,6 +465,7 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     checklistKeyboardHeight = 0
                 }
+                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
                 .accessibilityIdentifier("task-editor-scroll")
             }
         }
@@ -553,6 +554,8 @@ struct TaskViewSheet: View {
             reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
         DispatchQueue.main.async(execute: scroll)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
