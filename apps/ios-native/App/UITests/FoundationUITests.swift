@@ -41854,6 +41854,30 @@ extension FoundationUITests {
                       "A Menu tap while work is visibly running opens the menu when the work ends")
     }
 
+    func testLaunchHousekeepingNeverShowsBusyOnAFreshLibrary() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-visible-busy-probe",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let capture = app.buttons["capture-open"], probe = app.staticTexts["visible-busy-probe"]
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        var disabledSamples = 0, samples = 0
+        withoutIdleWait(app, reason: "Launch housekeeping must not show busy; the idle wait would hide a short spell.") {
+            XCTAssertTrue(inbox.waitForExistence(timeout: 40), "Inbox appears")
+            let end = Date().addingTimeInterval(5)
+            while Date() < end {
+                samples += 1
+                if !capture.isEnabled { disabledSamples += 1 }
+                usleep(100_000)
+            }
+        }
+        XCTAssertGreaterThan(samples, 10)
+        XCTAssertEqual(disabledSamples, 0, "Capture stays enabled for 5 s after the Inbox first appears")
+        XCTAssertTrue(probe.exists, "The visible-busy probe is on screen")
+        XCTAssertEqual(probe.label, "ready=1 visible-busy-after-ready=0", "The probe saw the ready Inbox, and no busy spinner armed after it")
+    }
+
     func testKeptTabsKeepCoveredTabsOutOfVoiceOverReach() {
         continueAfterFailure = false
         let app = uiApp(), library = UUID().uuidString.lowercased()

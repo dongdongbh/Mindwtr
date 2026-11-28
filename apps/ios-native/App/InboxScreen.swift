@@ -135,6 +135,13 @@ struct InboxScreen: View {
                         }
                     }
             }
+            #if DEBUG || NATIVE_DEVICE_TEST
+            if VisibleBusyProbe.enabled {
+                Text("ready=\(model.ready ? 1 : 0) visible-busy-after-ready=\(model.visibleBusyAfterReadyCount)").font(.system(size: 1)).frame(width: 1, height: 1).clipped()
+                    .accessibilityIdentifier("visible-busy-probe")
+                    .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
+            }
+            #endif
         })
     }
 
@@ -747,6 +754,12 @@ final class KeptTabListAccessibilityView: UIView {
         return nil
     }
 }
+
+#if DEBUG || NATIVE_DEVICE_TEST
+enum VisibleBusyProbe {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-visible-busy-probe")
+}
+#endif
 
 @MainActor enum KeptTabAccessibilityProbe {
     #if DEBUG || NATIVE_DEVICE_TEST

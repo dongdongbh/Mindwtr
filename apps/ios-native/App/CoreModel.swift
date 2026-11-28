@@ -2044,7 +2044,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var capturePrereadTask: Task<Void, Never>?
     @ObservationIgnored private var capturePrereadGeneration = 0
     private(set) var capturePrereadConfirming = false
-    private(set) var ready = false { didSet { refreshNativeDropboxAuthorization() } }
+    private(set) var ready = false { didSet { refreshNativeDropboxAuthorization(); noteVisibleBusyAfterReady() } }
     private(set) var busy = false {
         didSet {
             if busy && !oldValue, calendarPushLifecycleOwner != nil {
@@ -2064,7 +2064,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if busy != oldValue { busyChangedForShownState() }
         }
     }
-    private(set) var busyShown = false
+    private(set) var busyShown = false { didSet { noteVisibleBusyAfterReady() } }
+    #if DEBUG || NATIVE_DEVICE_TEST
+    @ObservationIgnored private var visibleBusyAfterReadyNoted = false
+    private(set) var visibleBusyAfterReadyCount = 0
+    #endif
+
+    private func noteVisibleBusyAfterReady() {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        let visible = ready && busyShown
+        if visible && !visibleBusyAfterReadyNoted { visibleBusyAfterReadyCount += 1 }
+        visibleBusyAfterReadyNoted = visible
+        #endif
+    }
     private(set) var inboxCurrentShown = false
     private(set) var focusCurrentShown = false
     private(set) var focusLoadingShown = false
