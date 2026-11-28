@@ -30149,11 +30149,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(input.value as? String, query)
         let toggle = app.switches["reference-include-archived-projects"]
         XCTAssertTrue(toggle.exists)
-        for _ in 0..<8 {
-            if app.frame.contains(toggle.frame) { break }
-            panel.swipeUp()
-        }
-        XCTAssertTrue(app.frame.contains(toggle.frame))
+        revealPagedElement(app, toggle, in: panel)
         if (toggle.value as? String == "1") != archived {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.08 : 0.92, dy: 0.5)).tap()
         }
