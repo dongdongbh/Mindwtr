@@ -310,6 +310,7 @@ class CoreHost(
 
 
     @Volatile private var bundleOutcome = ""
+    @Volatile private var shippedCheck = BytecodeCache.Read(null, "absent")
     @Volatile private var bundleSource: CoreBundle? = null
     private var cacheWriter: Thread? = null
 
@@ -317,10 +318,12 @@ class CoreHost(
     private fun load(first: QuickJSContext, database: () -> SqliteBridge, bundle: CoreBundle) {
         var engine = first
         val cached = bundle.cache?.let { cache -> bundle.hash.takeIf { it.isNotEmpty() }?.let(cache::read) }
-        bundleOutcome = cached?.outcome ?: "off"
+        val shipped = if (cached != null && cached.bytecode == null) bundle.shipped() else null
+        shippedCheck = BytecodeCache.Read(null, shipped?.outcome ?: "absent", shipped?.digest)
+        bundleOutcome = if (shipped?.bytecode != null) "shipped" else cached?.outcome ?: "off"
         Trace.beginSection("core:evaluate")
         try {
-            cached?.bytecode?.let { compiled ->
+            (cached?.bytecode ?: shipped?.bytecode)?.let { compiled ->
                 val ran = runCatching { engine.execute(compiled) }
                 if (ran.isSuccess) return
                 bundleOutcome = "failed:${ran.exceptionOrNull()?.javaClass?.simpleName}"
@@ -348,6 +351,10 @@ class CoreHost(
         Log.i(TAG, "Native Android SQL rows releaseCheck=v1.3.9/sql-rows-direct outcome=direct rows=$rows")
         logLine("Native Android SQL rows releaseCheck=v1.3.9/sql-rows-direct", JSONObject().put("releaseCheck", "v1.3.9/sql-rows-direct")
             .put("outcome", "direct").put("rows", rows))
+        val arrays = sqlArrayReplies.get()
+        Log.i(TAG, "Native Android SQL array rows releaseCheck=v1.4.0/sql-array-rows replies=$arrays")
+        logLine("Native Android SQL array rows releaseCheck=v1.4.0/sql-array-rows", JSONObject().put("releaseCheck", "v1.4.0/sql-array-rows")
+            .put("replies", arrays))
     }
 
 
@@ -363,6 +370,7 @@ class CoreHost(
                     check(BytecodeCache.bodyMatches(bytes, bundle.hash)) { "the bundle does not match its key" }
                     val compiler = QuickJSContext.create()
                     val compiled = try { compiler.compile(String(bytes, Charsets.UTF_8), "core-host.js") } finally { compiler.destroy() }
+                    logShippedBytecode(shippedCheck, compiled)
                     if (cache.write(bundle.hash, compiled)) "written bytes=${compiled.size}" else "write-failed"
                 }.getOrElse { "failed:${it.javaClass.simpleName}" }
                 Log.i(TAG, "Native Android bytecode cache releaseCheck=v1.3.4/native-android-bytecode-cache outcome=$outcome")
@@ -372,10 +380,19 @@ class CoreHost(
     }
 
 
+    private fun logShippedBytecode(shipped: BytecodeCache.Read, compiled: ByteArray) {
+        val outcome = shippedBytecodeOutcome(shipped, compiled)
+        Log.i(TAG, "Native Android shipped bytecode releaseCheck=v1.3.10/android-shipped-bytecode outcome=$outcome load=$bundleOutcome")
+        logLine("Native Android shipped bytecode releaseCheck=v1.3.10/android-shipped-bytecode", JSONObject()
+            .put("releaseCheck", "v1.3.10/android-shipped-bytecode").put("outcome", outcome).put("load", bundleOutcome))
+    }
+
+
     private fun install(engine: QuickJSContext, database: () -> SqliteBridge) {
         val bridge = engine.createNewJSObject()
         bridge.setProperty("sqlRun", guarded { args -> traced("sql:run") { database().run(args[0] as String, args[1] as String) }; null })
         bridge.setProperty("sqlAll", guarded { args -> traced("sql:all") { database().all(args[0] as String, args[1] as String) } })
+        bridge.setProperty("sqlAllArrays", guarded { args -> traced("sql:all") { database().allArrays(args[0] as String, args[1] as String) } })
         bridge.setProperty("sqlExec", guarded { args -> traced("sql:exec") { database().exec(args[0] as String) }; null })
 
         bridge.setProperty("trace", guarded { args ->
@@ -703,6 +720,12 @@ class CoreHost(
 
     fun logLinkHandoff(outcome: String, surface: String) {
         runCatching { callAsync("logLinkHandoff", outcome, surface) }
+    }
+
+    fun benchmarkMemoryProbe() {
+        val quickjsUsedBytes = onEngine { checkNotNull(context).run { runGC(); memoryUsedSize } }
+        Runtime.getRuntime().gc()
+        Log.i(TAG, "Native Android benchmark memory probe quickjsUsedBytes=$quickjsUsedBytes")
     }
 
     fun logLine(message: String, context: JSONObject) {
@@ -1401,6 +1424,7 @@ internal inline fun <T> traced(name: String, work: () -> T): T {
 
 fun engineCacheOutcome(load: String): String = when {
     load == "hit" -> "hit"
+    load == "shipped" -> "shipped"
     load == "other-engine" -> "miss-version"
     load == "absent" || load == "stale-bundle" -> "miss-new"
     load.startsWith("failed:") -> "failed"
@@ -1408,6 +1432,18 @@ fun engineCacheOutcome(load: String): String = when {
 }
 
 
-class CoreBundle(val hash: String, val cache: BytecodeCache?, val bytes: () -> ByteArray) {
+fun shippedBytecodeOutcome(shipped: BytecodeCache.Read, compiled: ByteArray): String = when {
+    shipped.digest == null -> "unused-${shipped.outcome}"
+    shipped.digest.contentEquals(BytecodeCache.sha256(compiled)) -> "match"
+    else -> "mismatch"
+}
+
+
+class CoreBundle(
+    val hash: String,
+    val cache: BytecodeCache?,
+    val shipped: () -> BytecodeCache.Read = { BytecodeCache.Read(null, "absent") },
+    val bytes: () -> ByteArray,
+) {
     fun source(): String = String(bytes(), Charsets.UTF_8)
 }

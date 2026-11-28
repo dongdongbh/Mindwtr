@@ -936,6 +936,101 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     ['BulkBar.kt', /private fun OrganizePicker[\s\S]{0,400}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.pickerScrim\)/]]) {
     assert.match(source(file), opener, `${file}: the scrim dims the whole window and centers the card on it, as RN's Modal does`);
 }
+{
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    const fullWindowHosts = new Set(['AboutSettings.kt:FeedbackModal', 'AreaOrderSheet.kt:AreaOrderSheet', 'Attachments.kt:LinkSheetDialog', 'Attachments.kt:ImagePreview',
+        'Attachments.kt:AudioPlayer', 'CompletedAtFlow.kt:TimeSpentCard', 'MoreSheet.kt:MoreSheet', 'NextActionPrompt.kt:NextActionPrompt', 'ProjectDetails.kt:Overlay',
+        'SearchScreen.kt:FilterSheet', 'SearchScreen.kt:SaveSearchDialog', 'StartupPrompts.kt:PromptWindow', 'StartupPrompts.kt:WelcomeSheet',
+        'TaskEditor.kt:WaitingPrompt', 'TaskEditor.kt:MonthlyCustomDialog', 'ThemedAlert.kt:ThemedAlert']);
+    const plainScrims = new Set();
+    for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
+        const text = readFileSync(resolve(pilot, file), 'utf8');
+        for (const scrim of text.matchAll(/\.background\((?:theme|LocalTheme\.current)\.(?:scrim|\w+Scrim)\)/g)) {
+            const owner = [...text.slice(0, scrim.index).matchAll(/^(?:private |internal )?fun (?:Modifier\.)?(\w+)\(/gm)].at(-1)?.[1];
+            plainScrims.add(`${file}:${owner}`);
+        }
+    }
+    for (const modal of plainScrims) {
+        assert(fullWindowHosts.has(modal),
+            `${modal}: a modal hosted below the app header dims the whole window and centers on it with windowScrim, as RN's Modal does`);
+    }
+    for (const modal of fullWindowHosts) assert(plainScrims.has(modal), `${modal} no longer has a plain scrim: drop it from the full-window list`);
+    for (const file of ['BulkBar.kt', 'ContextsScreen.kt', 'ReviewScreen.kt', 'WeeklyReviewScreen.kt', 'FocusControls.kt', 'CaptureScreen.kt', 'MenuWidgets.kt', 'SettingsScreen.kt', 'CalendarScreen.kt', 'BoardScreen.kt']) {
+        assert.doesNotMatch(source(file), /windowScrim\([^\n]*\.imePadding\(\)|windowScrim[\s\S]{0,400}?Alignment\.BottomCenter\)\.imePadding\(\)/, `${file}: a window-wide modal pads by the whole keyboard height, since its host already took the navigation bar`);
+    }
+    const calendarUi = source('CalendarScreen.kt');
+    assert.doesNotMatch(calendarUi.slice(calendarUi.indexOf('fun CalendarList('), calendarUi.indexOf('fun CalendarSheets(')), /ItemSheet\(|ComposerSheet\(/,
+        'the calendar sheets are not drawn inside the clipped tab content, so they can dim the whole window like RN\'s Modal');
+    assert.match(activity, /if \(screen == Screen\.Focus\) FocusDialogs\(model\)\s+if \(quick && menu\.list == "calendar"\) CalendarSheets\(model\)/);
+    assert.match(source('MenuWidgets.kt'), /MenuDialogs\(model\)\s+if \(menu\.list == "calendar"\) CalendarSheets\(model\)/);
+    assert.match(source('MenuWidgets.kt'), /val bottom = max\(12\.dp, windowNavigationBottom\(\) \+ 8\.dp\)\s+BoxWithConstraints\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.overflowScrim\)[\s\S]{0,400}?heightIn\(max = maxHeight \* 0\.82f\)/,
+        'the list overflow sheet copies RN: 82% of the space under its 24 dp top padding, bottom padding max(12, nav + 8)');
+    for (const file of ['SettingsScreen.kt', 'GmailCapture.kt', 'AISettings.kt']) {
+        assert.doesNotMatch(source(file), /windowScrim\(theme\.settingsScrim\)[\s\S]{0,300}?screenHeightDp \* 0\.7f/, `${file}: a settings picker caps at 70% of the padded overlay, as RN's pickerCard does`);
+    }
+    assert.match(source('CaptureScreen.kt'), /val sheetMax = max\(260\.dp, maxHeight - max\(statusTop, 12\.dp\) - 8\.dp\)/, 'quick capture caps its sheet like RN: window height minus the status bar and 8 dp');
+}
+{
+    const capture = source('CaptureScreen.kt');
+    assert.match(capture, /if \(kind == "destination"\) return CaptureDestinationPicker\(draft, picker, locked\)/, 'quick capture opens RN\'s Destination picker, not the generic capture picker card');
+    assert.match(capture, /fun InboxViewModel\.CaptureDestinationPicker[\s\S]{0,300}?PickerDialog\(picker\.getString\("title"\), this::closeCapturePicker, search = \{[\s\S]{0,900}?listOf\("area" to areaLabel, "project" to projectsLabel, "deferred" to t\("projects\.deferredSection"\)\)[\s\S]{0,200}?PickerHeading\(heading\)/,
+        'the capture Destination picker groups Area, Projects and Someday / Waiting under RN\'s headings, with RN\'s Cancel button');
+    assert.match(capture, /Row\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 10\.dp\)[^\n]*\n[^\n]*copy\.getString\("title"\)[^\n]*\n[^\n]*\n\s+Box\(Modifier\.height\(36\.dp\)\.requiredSize\(48\.dp\)\.clip\(CircleShape\)/,
+        'the capture header is RN\'s: the 48 dp close button takes 36 dp of height (marginVertical -6)');
+    assert.match(capture, /TitleField\(draft\.text, copy\.getString\("inputLabel"\), !locked, Modifier\.weight\(1f\)\.overhangVertically\(2\.dp\)/,
+        'the 44 dp title field takes 40 dp of row height and overhangs 2 dp above and below, as RN\'s inputRow measures on the phone');
+    assert.match(capture, /private fun Modifier\.overhangVertically\(overhang: Dp\) = layout \{[\s\S]{0,200}?placeable\.height - 2 \* overhang\.roundToPx\(\)[\s\S]{0,120}?placeable\.place\(0, \(height - placeable\.height\) \/ 2\)/);
+    const rnTitleInput = readFileSync(resolve(app, '../mobile/components/quick-capture-sheet/QuickCaptureTitleInput.tsx'), 'utf8');
+    assert.match(rnTitleInput, /<View style=\{\{ flex: 1, minWidth: 0 \}\}>\s+<CompactTextInput \{\.\.\.props\} ref=\{inputRef\} value=\{value\} style=\{style\}/,
+        'RN wraps its flex: 1 title input in a column, so Yoga keeps it at its 44 dp minHeight and the text scrolls inside');
+    assert.match(capture, /\}\.fillMaxWidth\(\)\.height\(44\.dp\)\.clip\(shape\)\.background\(c\.inputBg\)/, 'the capture title field stays 44 dp and scrolls a long title, as RN\'s does on the phone');
+    assert.doesNotMatch(capture, /heightIn\(min = 44\.dp, max = 120\.dp\)/, 'the capture title field does not grow with its text');
+    assert.match(capture, /Row\(Modifier\.padding\(top = 8\.dp\)\) \{\s+OptionChip\(Lucide\.Folder,[^\n]*\n[^\n]*fill = false,/, 'the Destination chip fits its text, as RN\'s destinationChip (alignSelf flex-start) does');
+    const focus = source('FocusControls.kt');
+    const viewOptions = focus.slice(focus.indexOf('private fun ViewOptionsSheet('), focus.indexOf('private fun FocusFilterSheet('));
+    assert.equal(viewOptions.match(/GrowingChipRows\(/g)?.length, 3, 'Focus View options lays out its Sort, Group and Details chips as RN\'s growing FilterChips');
+    assert.doesNotMatch(viewOptions, /ChipFlow\(|FlowRow\(|spacedBy\(10\.dp\)/, 'Focus View options has no fit-to-text chips and no gaps RN\'s sheet lacks');
+    const menuWidgets = source('MenuWidgets.kt');
+    assert.match(menuWidgets, /private val RN_FILTER_CHIP_BASIS = 104\.dp[\s\S]{0,800}?for \(row in \(0 until count\)\.chunked\(columns\)\)[^\n]*\n\s+for \(index in row\) Box\(Modifier\.weight\(1f\)\.fillMaxHeight\(\), propagateMinConstraints = true\)/,
+        'a growing chip row puts as many chips on a line as RN\'s 104 dp FilterChip flexBasis allows, whatever their text, and fills the line like RN\'s flexGrow');
+    assert.doesNotMatch(focus, /fun GrowingChipRows\(/, 'one growing chip row, shared from MenuWidgets.kt');
+    assert.match(menuWidgets, /internal fun SheetChip\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s+Row\(Modifier\.heightIn\(min = 44\.dp\)\.clip\(shape\)/,
+        'a strip chip (Focus active filters, Contexts saved filters) fits its text, as RN\'s FilterChip does in a horizontal scroll; growing rows set the 104 dp basis themselves');
+    assert.doesNotMatch(menuWidgets, /widthIn\(min = 104\.dp\)/, 'no chip carries its own 104 dp minimum width');
+    assert.match(menuWidgets, /internal fun ChipFlow\(options: List<JSONObject>, enabled: Boolean, onEdit: \(JSONObject\) -> Unit\) = GrowingChipRows\(options\.size\)/,
+        'filter sheet chips (status, task dates, time, energy, priority) grow like RN\'s FilterChip, not fit their text');
+    assert.match(menuWidgets, /SheetLabel\(t\("filters\.active"\)\)\s+GrowingChipRows\(it\.size\)/, 'the list filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(focus, /SheetLabel\(text\.getString\("active"\)\)\s+val remove = text\.getString\("removeFilter"\)\s+GrowingChipRows\(chips\.size \+ advanced\.size\)/, 'the Focus filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(menuWidgets, /summary: String\? = null, onEdit: \(JSONObject\) -> Unit\) = Column \{\s+OverviewRow\(label,/,
+        'a disclosure row and its chips sit in one block, so the chips start 10 dp under the row as in RN, without the sheet\'s 8 dp row gap');
+    for (const [file, text] of [['MenuWidgets.kt', menuWidgets], ['FocusControls.kt', focus]]) {
+        assert.match(text, /if \(visibility\.optBoolean\("priority"\) \|\| visibility\.optBoolean\("location"\)\) Column \{/, `${file}: More filters and its panel sit in one block, as RN's wrapper View does`);
+        assert.doesNotMatch(text, /FlowRow\(/, `${file}: no filter sheet chip row fits its text`);
+    }
+    const board = source('BoardScreen.kt');
+    assert.match(board, /DueSection\(model, sheetView\.getJSONObject\("due"\), open\)\s+Column\(verticalArrangement = Arrangement\.spacedBy\(8\.dp\)\) \{\s+TaskDates\(model, filters, open\)/, 'Board filters show RN\'s Task dates row first in the overview rows');
+    assert.match(board, /put\("type", "setAnyDateRange"\)[\s\S]{0,900}?OverviewRow\(t\("filters\.taskDates"\)[\s\S]{0,400}?GrowingChipRows\(options\.size\)[\s\S]{0,300}?board\.filterEdit\(option\.getJSONObject\("edit"\)\)/,
+        'the Board Task dates row edits core\'s board filter through setAnyDateRange, with RN\'s growing chips');
+    assert.match(board, /if \(expanded\) GrowingChipRows\(presets\.size\)/, 'the Board Due date chips grow like RN\'s FilterChips');
+    assert.match(board, /SheetLabel\(t\("filters\.active"\)\)\s+val active = chips \+ extra\s+GrowingChipRows\(active\.size\)/, 'the Board filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(source('CalendarScreen.kt'), /val primary = buttons\.indexOfLast \{ it\.getString\("style"\) == "default" \}\.takeIf \{ it == buttons\.lastIndex \} \?: -1/,
+        'a calendar sheet fills only a last default button, as RN\'s themed alert does');
+    const contexts = source('ContextsScreen.kt');
+    assert.match(contexts, /Icon\(Lucide\.SlidersHorizontal, null, tint = c\.tint, modifier = Modifier\.size\(20\.dp\)\)\s+\}\s+view\.optJSONObject\("sort"\)\?\.let \{ sort ->\s+DirectControl\(Lucide\.ArrowUpDown/,
+        'the Contexts header shows RN\'s sliders Filter button before Sort');
+    assert.doesNotMatch(contexts, /Lucide\.Filter\b/, 'the Contexts header uses RN\'s sliders icon, not a funnel');
+    assert.match(contexts, /item\(key = "saved-filters"\) \{\s+Row\(Modifier\.horizontalScroll\(rememberScrollState\(\)\)\.padding\(8\.dp\), horizontalArrangement = Arrangement\.spacedBy\(8\.dp\)\)/,
+        'the Contexts saved-filter strip pads 8 dp on every side, as RN\'s ScrollView padding: 8 does');
+    assert.doesNotMatch(contexts, /openContextsSave/, 'the Contexts header has no Save button; RN puts Save in the Filters sheet');
+    assert.match(menuWidgets, /onSave = if \(list == "contexts" && it\.optBoolean\("canSave"\)\) \(\{ openContextsSave\(\) \}\) else null/,
+        'the Contexts Filters sheet offers Save under RN\'s canSave rule');
+    assert.match(menuWidgets, /if \(picker == null && onSave != null\) Text\(t\("common\.save"\)[^\n]*Modifier\.padding\(end = 8\.dp\)\.heightIn\(min = 44\.dp\)\n[^\n]*\{ onSave\(\) \}[^\n]*\n\s+if \(filters\.getBoolean\("hasActive"\)/,
+        'Save sits in the Filters sheet header on the overview page, 8 dp before Clear (RN\'s action gap), as in RN');
+    assert.match(source('MenuModel.kt'), /open\.optString\("kind"\) == "contextsSave" -> \{ openDialog\("filters"\); reload\(\) \}/,
+        'cancelling the Contexts save name returns to the Filters sheet, as RN\'s overlay does');
+    assert.match(source('MenuModel.kt'), /put\("kind", "contextsSave"\)\.put\("text", own\("contexts"\)\.optJSONArray\("tokens"\)\.ids\(\)\.joinToString\(" \+ "\)\)/,
+        'the Contexts save name starts as the selected contexts joined by " + ", as RN\'s does');
+}
 assert.match(rowUi, /Box\(if \(offset\.value != 0f\) Modifier\.clipToBounds\(\) else Modifier\) \{/, 'an open tray clips the moved row at the row bounds, as RN\'s Swipeable does');
 assert.match(rowUi, /background\(theme\.einkSafe\(coreColorOrNull\(part\.dotColor\) \?: c\.tint\)\)/, 'a row\'s project and area dot goes through einkSafe, as RN\'s row does');
 assert.match(rowUi, /if \(details\) meta\.description\?\.let \{ json ->[\s\S]{0,700}?maxLines = if \(task\.status == "reference"\) 3 else 1/, 'a row with details shows RN\'s one-line description preview');
@@ -950,7 +1045,10 @@ assert.match(editorUi, /"destination" -> PickerDialog\(t\("task\.destination"\),
 assert.match(editorUi, /internal fun PickerHeading\(text: String\) \{\s+Text\(text, style = rnText\(16, 700\), color = LocalTheme\.current\.colors\.secondaryText\)/, 'picker headings sit at the list\'s left edge, as RN\'s do');
 assert.match(activity, /if \(capture == null && !railed\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does');
 assert.match(activity, /if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}\s+if \(capture == null && railed\) Box\(Modifier\.fillMaxSize\(\)\.navigationBarsPadding\(\)\) \{\s+ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'beside the rail the toast draws above the More card, as RN\'s does');
-assert.match(activity, /quick\) && \(!landscape \|\| railed\)\) TopBar\(/, 'a window with the rail keeps the top bar in landscape, as RN always shows its header');
+assert.match(activity, /if \(screen != Screen\.Projects \|\| openProjectId == null \|\| quick\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
+assert.doesNotMatch(activity, /ORIENTATION_LANDSCAPE/, 'no tab screen hides its header in landscape');
+assert.match(activity, /private fun TopBar\(model: InboxViewModel, title: String\) \{\s+val c = LocalTheme\.current\.colors\s+Box\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.background\(c\.cardBg\)\.hairline\(c\.border, top = false\)\s+\.windowInsetsPadding\(WindowInsets\.displayCutout\.only\(WindowInsetsSides\.Horizontal\)\)/,
+    'the tab top bar moves its area switcher, title and Search clear of a side camera cutout, as RN\'s header pads by the safe-area insets; the list rows do not');
 assert.match(activity, /return \(if \(railed\) rnToastBottom\(navigation\) else rnTabToastBottom\(navigation\)\) - navigation/, 'beside the rail a tab toast sits where RN\'s overlay puts it with no tab bar');
 assert.match(activity, /internal fun tabBarHeight\(navigation: Dp\): Dp = 66\.dp \+ if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp[\s\S]{0,2000}?val inset = if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp\s+Row\(Modifier\.fillMaxWidth\(\)\.height\(66\.dp \+ inset\)/, 'the toast reads the tab bar\'s own height rule');
 assert.match(menuUi, /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = toastBottomAboveNavigationBar\(\)\)\)/, 'a menu screen toast sits where RN\'s overlay puts it');
@@ -1256,8 +1354,12 @@ assert.doesNotMatch(owner, /SharedPreferences|SavedStateHandle|File\(app\.filesD
 assert.match(model, /ProcessCoreHost\.get\(/);
 
 assert.equal(coreHost.match(/JSCallFunction \{/g).length, 1, 'the only JS callback constructor is guarded');
+assert.match(coreHost, /bridge\.setProperty\("sqlAllArrays", guarded \{ args -> traced\("sql:all"\) \{ database\(\)\.allArrays\(args\[0\] as String, args\[1\] as String\) \} \}\)/,
+    'the array reply is a guarded, traced SQL read');
+assert.match(hostEntry, /return bridge\.sqlAllArrays \? rowsFromArrayReply<T>\(checked\(bridge\.sqlAllArrays\(sql, values\)\)\) : JSON\.parse\(checked\(bridge\.sqlAll\(sql, values\)\)\) as T\[\];/,
+    'SQL reads use the array reply when the host has it and the object reply otherwise (native iOS, an older host)');
 const bridgeCallbacks = coreHost.match(/bridge\.setProperty\([^\n]*/g);
-assert.equal(bridgeCallbacks.length, 56, 'the SQL calls, trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret and sync crypto calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), Gmail\'s authorization call, receipts file call and receipts SQL (G2), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
+assert.equal(bridgeCallbacks.length, 57, 'the SQL calls (with the array reply), trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret and sync crypto calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), Gmail\'s authorization call, receipts file call and receipts SQL (G2), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
 
 
 assert(bridgeCallbacks.includes('bridge.setProperty("gmailCall", guarded { args -> io.gmail(args[0] as String, authorization) }) }'));
@@ -2229,6 +2331,12 @@ assert.match(source('CoreWork.kt'), /fun retryDrain\(context: Context\) = enqueu
     assert.equal(coreWork.match(/enqueueUniqueWork\(SYNC_WORK/g).length, 2, 'the sync job is queued only by core\'s decision and by its own run');
     assert.match(coreWork, /syncAgain = \{ isStopped \|\| runCatching \{ syncAgain\(app\)\.result\.get\(STORE_WAIT_SECONDS, TimeUnit\.SECONDS\) \}/, 'a cancelled run queues no next one; a next run not stored retries this one (review S4a 3)');
     assert.match(source('MindwtrApplication.kt'), /runCatching \{ CoreWork\.cancelRnSync\(this\) \}/);
+    const application = source('MindwtrApplication.kt');
+    assert.deepEqual(application.match(/.*registerBenchmarkMemoryProbe\(\)$/gm), ['        if (BuildConfig.BUILD_TYPE.startsWith("benchmark")) registerBenchmarkMemoryProbe()'],
+        'only Benchmark builds register the exported memory probe receiver');
+    const probeAction = /BENCHMARK_MEMORY_PROBE = "([\w.]+)"/.exec(application)?.[1];
+    assert.ok(probeAction && readFileSync(resolve(app, 'scripts/measure-memory-soak-device.mjs'), 'utf8').includes(`am broadcast -a ${probeAction} `),
+        'the soak script sends the probe action the app listens for');
     assert.match(hostEntry, /scheduleBackgroundSync: \(on\) => \{ const bridge = native\(\); if \(bridge\.bgSyncSchedule\) checked\(bridge\.bgSyncSchedule\(on\)\); \},/);
     const tested = spawnSync('bun', ['test', 'apps/android-native/bundle/host-sync.test.ts'], { cwd: resolve(app, '../..'), encoding: 'utf8' });
     assert.equal(tested.status, 0, `bundle/host-sync.test.ts: ${tested.stderr.slice(-1500)}`);
@@ -3741,6 +3849,33 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
         assert.doesNotMatch(gradle, /wang\.harlon\.quickjs/, 'the engine is built from the vendored source');
         assert.match(readFileSync(resolve(wrapper, 'quickjs/VERSION'), 'utf8'), /^\d{4}-\d{2}-\d{2}\n$/);
         assert.match(source('ProcessCoreHost.kt'), /BytecodeCache\(File\(app\.codeCacheDir, "core-host\.qjsc"\), BuildConfig\.QUICKJS_ENGINE\)/);
+        assert.match(source('ProcessCoreHost.kt'), /BytecodeCache\.readShipped\(BuildConfig\.QUICKJS_ENGINE, hash\) \{ app\.assets\.open\("core-host\.qjsc"\) \}/, 'shipped bytecode is keyed like the cache');
+        assert.match(coreHost, /val shipped = if \(cached != null && cached\.bytecode == null\) bundle\.shipped\(\) else null/, 'shipped bytecode runs only when the device cache missed');
+        assert.match(coreHost, /shippedCheck = BytecodeCache\.Read\(null, shipped\?\.outcome \?: "absent", shipped\?\.digest\)/);
+        assert.match(coreHost, /logShippedBytecode\(shippedCheck, compiled\)/, 'the device compile checks the shipped bytes');
+        assert.match(gradle, /"\$assets\/core-host\.qjsc", "quickjs-\$quickjsVersion"\)/, 'the shipped container names the engine built into the app');
+        assert.match(gradle, /tasks\.named\("preBuild"\) \{ dependsOn\(buildShippedBytecode\) \}/);
+        const compiler = readFileSync(resolve(app, 'scripts/compile-bytecode.c'), 'utf8');
+        const cmake = readFileSync(resolve(wrapper, 'CMakeLists.txt'), 'utf8');
+        const wrapperCompile = /jbyteArray QuickJSWrapper::compile[\s\S]*?\n\}\n/.exec(readFileSync(resolve(wrapper, 'native/cpp/quickjs_wrapper.cpp'), 'utf8'))?.[0] ?? assert.fail('the wrapper has no compile');
+        const appRuntime = readFileSync(resolve(wrapper, 'native/cpp/quickjs_context_jni.cpp'), 'utf8');
+        const hostCommand = /val buildBytecodeCompiler by tasks\.registering\(Exec::class\) \{[\s\S]*?commandLine\(([\s\S]*?)\)\n    inputs/.exec(gradle)?.[1] ?? assert.fail('no host bytecode compiler command');
+        const hostSources = /val engineSources = listOf\(([^)]*)\)/.exec(gradle)?.[1] ?? assert.fail('no host engine sources');
+        const appDefines = (/target_compile_definitions\(\s*quickjs-android-wrapper\s+PRIVATE\s+([^)]*)\)/.exec(cmake)?.[1] ?? assert.fail('no engine defines'))
+            .trim().split(/\s+/).filter((define) => define !== 'IS_ANDROID=TRUE').map((define) => define.replace('"${QUICKJS_VERSION}"', '"<quickjs VERSION>"'));
+        const hostDefines = [...hostCommand.matchAll(/"-D((?:[^"\\]|\\.)*)"/g)].map(([, define]) => define.replace('\\"$quickjsVersion\\"', '"<quickjs VERSION>"'));
+        assert.deepEqual([...hostDefines].sort(), [...appDefines, 'NDEBUG'].sort(), 'the shipped bytecode is compiled with the app engine defines (CMake defines plus Release NDEBUG)');
+        for (const name of readdirSync(resolve(wrapper, 'quickjs')).filter((name) => /\.[ch]$/.test(name))) {
+            assert.doesNotMatch(readFileSync(resolve(wrapper, 'quickjs', name), 'utf8'), /IS_ANDROID/, `QuickJS ${name} reads IS_ANDROID, which the host bytecode compiler does not define`);
+        }
+        assert.deepEqual([...hostSources.matchAll(/"(\w+\.c)"/g)].map(([, file]) => file).sort(),
+            [...cmake.matchAll(/^\s+quickjs\/(\w+\.c)$/gm)].map(([, file]) => file).sort(), 'the host bytecode compiler builds the app engine sources');
+        const flag = (text, pattern, what) => pattern.exec(text)?.[1] ?? assert.fail(`no ${what}`);
+        assert.equal(flag(compiler, /JS_SetStripInfo\(runtime, (\w+)\);/, 'host strip setting'), flag(appRuntime, /auto \*rt = JS_NewRuntime\(\);\s+JS_SetStripInfo\(rt, (\w+)\);/, 'app strip setting'), 'the build strips like the app runtime');
+        assert.equal(flag(compiler, /JS_Eval\(context, source, strlen\(source\), argv\[2\], ([^)]+)\);/, 'host eval flags'), flag(wrapperCompile, /auto eval_flags = +([^;]+);/, 'app eval flags'), 'the build parses the bundle like the app');
+        assert.equal(flag(compiler, /JS_WriteObject\(context, &size, compiled, ([^)]+)\);/, 'host write flags'), flag(wrapperCompile, /JS_WriteObject\(context, &bufferLength, compiled, ([^)]+)\);/, 'app write flags'), 'the build writes bytecode like the app');
+        assert.match(coreHost, /compiler\.compile\(String\(bytes, Charsets\.UTF_8\), "core-host\.js"\)/, 'the app compiles the bundle as a script named core-host.js');
+        assert.match(readFileSync(resolve(app, 'scripts/build-bytecode.mjs'), 'utf8'), /execFileSync\(compiler, \[bundlePath, 'core-host\.js', raw\]/, 'the build names the bundle core-host.js like the app');
         assert.match(readFileSync(resolve(wrapper, 'native/cpp/quickjs_context_jni.cpp'), 'utf8'), /auto \*rt = JS_NewRuntime\(\);\s+JS_SetStripInfo\(rt, JS_STRIP_SOURCE\);/, 'cached bytecode carries no function source');
         const toJava = /QuickJSWrapper::toJavaObject[\s\S]*?default:/.exec(readFileSync(resolve(wrapper, 'native/cpp/quickjs_wrapper.cpp'), 'utf8'))?.[0] ?? assert.fail('toJavaObject has no tag switch');
         assert.match(toJava, /case JS_TAG_STRING_ROPE:\s+case JS_TAG_STRING: \{\s+result = toJavaString\(env, value\);/, 'a rope string reaches Kotlin as a string, not null');
@@ -10796,14 +10931,18 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         'quick date labels are centered RN CompactText in secondaryText');
 
     const rnTabs = readFileSync(resolve(app, '../mobile/components/task-edit/TaskEditTabs.tsx'), 'utf8');
-    assert.match(rnTabs, /width: containerWidth \/ 2,[\s\S]{0,300}?outputRange: \[0, containerWidth \/ 2\]/, 'RN sizes the editor tab indicator from the pager width, not the track');
+    assert.match(rnTabs, /onLayout=\{\(event\) => setTrackWidth\(event\.nativeEvent\.layout\.width\)\}/, 'RN measures the editor tab track');
+    assert.match(rnTabs, /const indicatorWidth = \(trackWidth - 2 \* TRACK_BORDER_WIDTH\) \/ 2;/, 'RN sizes the editor tab indicator to half the track inside its border');
+    assert.match(rnTabs, /width: indicatorWidth,[\s\S]{0,300}?outputRange: \[0, indicatorWidth\]/, 'RN slides the indicator by one half of the track');
+    assert.doesNotMatch(rnTabs, /containerWidth \/ 2/, 'RN no longer sizes the indicator from the pager width');
     assert.match(rnTabs, /modeTabs: \{[^}]*paddingHorizontal: 16,/);
     const tabs = code(source('TaskView.kt').slice(source('TaskView.kt').indexOf('fun EditorTabs('), source('TaskView.kt').indexOf('fun TaskViewTab(')));
-    assert.match(tabs, /BoxWithConstraints\(Modifier\.fillMaxWidth\(\)\.background\(c\.cardBg\)\.rnBorderBottom\(c\.border\)\) \{\s+val indicatorWidth = maxWidth \/ 2/,
-        'the editor tab indicator is half the editor width, like RN\'s containerWidth / 2');
+    assert.match(tabs, /BoxWithConstraints\(Modifier\.padding\(horizontal = 16\.dp, vertical = 10\.dp\)\.fillMaxWidth\(\)\.clip\(shape\)\.background\(c\.filterBg\)\.rnBorder\(1\.dp, c\.border, shape\)\) \{\s+val indicatorWidth = maxWidth \/ 2/,
+        'the editor tab indicator is half the track inside its border, like RN\'s measured track');
+    assert.doesNotMatch(tabs, /unbounded = true/, 'the indicator fits inside the track');
     assert.match(tabs, /offset\(x = indicatorOffset\)\.width\(indicatorWidth\)\.clip\(shape\)\.background\(c\.tint\)/, 'one sliding indicator, clipped by the track');
     assert.doesNotMatch(tabs, /background\(if \(open\) c\.tint/, 'tabs do not paint their own half of the track');
-    console.log('Bulk organize centers on the window, its quick dates share the row, and the editor tab indicator matches RN');
+    console.log('Bulk organize centers on the window, its quick dates share the row, and the editor tab indicator covers one half of the track like RN');
 }
 {
     const { hostGateGaps } = await import('../../ios-native/scripts/check-host-gates.mjs');

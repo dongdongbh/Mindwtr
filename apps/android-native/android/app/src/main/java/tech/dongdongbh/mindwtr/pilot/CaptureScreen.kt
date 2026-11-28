@@ -1,6 +1,9 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.unit.max
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,11 +29,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.shadow
@@ -92,6 +97,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -258,16 +265,18 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
     }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("quick-capture")) {
-        val sheetMax = maxHeight - 8.dp
-        Box(Modifier.fillMaxSize().background(theme.scrim).pointerInput(closable) { detectTapGestures { if (closable) closeCapture() } })
-        Column(Modifier.align(Alignment.BottomCenter).imePadding().widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navigation = windowNavigationBottom()
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.scrim).testTag("quick-capture")) {
+        val sheetMax = max(260.dp, maxHeight - max(statusTop, 12.dp) - 8.dp)
+        Box(Modifier.fillMaxSize().pointerInput(closable) { detectTapGestures { if (closable) closeCapture() } })
+        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().widthIn(max = 860.dp).fillMaxWidth().heightIn(max = sheetMax)
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.cardBg).pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (draft.expanded) 20.dp else 12.dp)) {
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (draft.expanded) max(20.dp, navigation + 12.dp) else max(12.dp, navigation + 6.dp))) {
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(copy.getString("title"), style = rnText(16, 700), color = c.text, maxLines = 2, modifier = Modifier.weight(1f).semantics { heading() })
                 val close = copy.getString("close")
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = closable, role = Role.Button) { closeCapture() }
+                Box(Modifier.height(36.dp).requiredSize(48.dp).clip(CircleShape).clickable(enabled = closable, role = Role.Button) { closeCapture() }
                     .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
                     Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
                 }
@@ -305,7 +314,7 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                 else Modifier.weight(1f, fill = false)) {
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TitleField(draft.text, copy.getString("inputLabel"), !locked, Modifier.weight(1f).focusRequester(titleFocus)) { typed -> typeCapture(typed) }
+                    TitleField(draft.text, copy.getString("inputLabel"), !locked, Modifier.weight(1f).overhangVertically(2.dp).focusRequester(titleFocus)) { typed -> typeCapture(typed) }
                     MicButton(voice.state) { voice.toggle(draft.text, draft.options) }
                 }
 
@@ -315,9 +324,9 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                 val preview = view.items("preview")
                 if (preview.isNotEmpty()) PreviewStrip(preview, Modifier.padding(top = 8.dp))
                 RecordingRows(voice.state)
-                view.optJSONObject("destination")?.let { destination -> FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth()) {
+                view.optJSONObject("destination")?.let { destination -> Row(Modifier.padding(top = 8.dp)) {
                     OptionChip(Lucide.Folder, t("task.destination") + ": " + destination.getString("label"),
-                        t("task.destination") + ": " + destination.getString("accessibilityLabel"), !locked,
+                        t("task.destination") + ": " + destination.getString("accessibilityLabel"), !locked, fill = false,
                         iconTint = if (destination.getBoolean("available")) null else c.warning,
                         modifier = Modifier.testTag("capture-destination"),
                         onLongClick = { openCapturePicker("destination") }) { openCapturePicker("destination") }
@@ -420,6 +429,13 @@ private fun RecordingRows(state: VoiceUi) {
 }
 
 
+private fun Modifier.overhangVertically(overhang: Dp) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val height = (placeable.height - 2 * overhang.roundToPx()).coerceAtLeast(0)
+    layout(placeable.width, height) { placeable.place(0, (height - placeable.height) / 2) }
+}
+
+
 @Composable
 private fun InboxViewModel.TitleField(value: String, label: String, enabled: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
     val c = LocalTheme.current.colors
@@ -446,7 +462,7 @@ private fun InboxViewModel.TitleField(value: String, label: String, enabled: Boo
                 val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (enter && event.type == KeyEventType.KeyDown) saveCapture(openAfterSave = false)
                 enter
-            }.fillMaxWidth().heightIn(min = 44.dp, max = 120.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
+            }.fillMaxWidth().height(44.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
                 .testTag("capture-title").semantics { contentDescription = label },
             decorationBox = { inner ->
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
@@ -535,11 +551,11 @@ internal fun PreviewStrip(entries: List<JSONObject>, modifier: Modifier) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.OptionChip(icon: ImageVector, label: String?, description: String, enabled: Boolean, collapsed: Boolean = false,
-                                iconOnly: Boolean = false, iconTint: Color? = null, modifier: Modifier = Modifier,
+                                iconOnly: Boolean = false, fill: Boolean = !collapsed && !iconOnly, iconTint: Color? = null, modifier: Modifier = Modifier,
                                 onLongClick: () -> Unit, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val pill = RoundedCornerShape(999.dp)
-    Row(modifier.then(if (collapsed || iconOnly) Modifier else Modifier.weight(1f).widthIn(min = 120.dp))
+    Row(modifier.then(if (fill) Modifier.weight(1f).widthIn(min = 120.dp) else Modifier)
         .heightIn(min = if (collapsed) 40.dp else 44.dp).clip(pill).background(c.filterBg).rnBorder(1.dp, c.border, pill)
         .combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
         .semantics { contentDescription = description }.padding(horizontal = if (collapsed) 12.dp else 10.dp, vertical = 8.dp),
@@ -601,7 +617,7 @@ private fun DueDates(due: JSONObject, enabled: Boolean, send: (JSONObject) -> Un
 internal fun PickerCard(title: String, dismiss: () -> Unit, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
     val c = theme.colors
-    Box(Modifier.fillMaxSize().imePadding().background(theme.scrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = 20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).windowImePadding().pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
@@ -637,13 +653,13 @@ private fun InboxViewModel.CapturePicker(model: InboxViewModel, draft: CaptureDr
         Column(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(max = 220.dp).clip(listShape).rnBorder(1.dp, c.border, listShape)
             .verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) { rows() }
     }
+    if (kind == "destination") return CaptureDestinationPicker(draft, picker, locked)
     PickerCard(picker.getString("title"), this::closeCapturePicker) {
         if (kind != "priority") {
             val query = draft.picker?.optString("query").orEmpty()
             val submit = {
                 when (kind) {
                     "context" -> picker.child("add")?.let { add -> pickCapture(add.getJSONObject("edit"), close = false, clearQuery = true) }
-                    "destination" -> Unit
                     else -> if (query.isNotBlank()) submitCapturePicker()
                 }
             }
@@ -703,6 +719,34 @@ private fun InboxViewModel.CapturePicker(model: InboxViewModel, draft: CaptureDr
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun InboxViewModel.CaptureDestinationPicker(draft: CaptureDraft, picker: JSONObject, locked: Boolean) {
+    val pick = { edit: JSONObject -> if (!locked) pickCapture(edit, close = true, clearQuery = true) }
+    PickerDialog(picker.getString("title"), this::closeCapturePicker, search = {
+        ModalInput(draft.picker?.optString("query").orEmpty(), picker.getString("placeholder"), picker.getString("title"),
+            Modifier.testTag("capture-destination-search"), enabled = !locked) { captureQuery(it) }
+    }) {
+        val none = picker.getJSONObject("none")
+        PickerItem(none.getString("label"), selected = none.getBoolean("selected")) { pick(none.getJSONObject("edit")) }
+        val items = picker.items("items")
+        val areaLabel = t("taskEdit.areaLabel")
+        val projectsLabel = t("nav.projects")
+        for ((group, heading) in listOf("area" to areaLabel, "project" to projectsLabel, "deferred" to t("projects.deferredSection"))) {
+            val rows = items.filter { it.getString("group") == group }
+            if (group != "deferred" || rows.isNotEmpty()) PickerHeading(heading)
+            for (row in rows) {
+                val label = row.getString("label")
+                PickerItem(label, "capture-destination-$group", "${if (group == "area") areaLabel else projectsLabel}: $label", row.getBoolean("selected")) {
+                    pick(row.getJSONObject("edit"))
+                }
+            }
+        }
+        if (items.isEmpty()) Text(t("common.noMatches"), style = rnText(16, 400), color = LocalTheme.current.colors.secondaryText,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 
