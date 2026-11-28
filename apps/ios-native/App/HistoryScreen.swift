@@ -99,6 +99,9 @@ struct HistoryScreen: View {
         } message: {
             Text(model.history.object("confirmations").object("trashTask").text("message"))
         }
+        .onChange(of: archiveDeletePresented) { presented in
+            if presented { model.startHistoryRefreshHoldFixture() }
+        }
         .alert(archiveProjectDeleteConfirmation.text("title"), isPresented: $archiveProjectDeletePresented) {
             Button(archiveProjectDeleteConfirmation.text("cancelLabel"), role: .cancel) {}
             Button(archiveProjectDeleteConfirmation.text("confirmLabel"), role: .destructive) {

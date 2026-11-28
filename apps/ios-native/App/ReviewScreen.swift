@@ -358,7 +358,7 @@ struct ReviewGuideScreen: View {
         .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } }
         .alert(model.reviewProjectCompletionOptions.text("title"), isPresented: Binding(
             get: { !model.reviewProjectCompletionOptions.isEmpty },
-            set: { if !$0 { model.cancelWeeklyReviewProjectCompletion() } }
+            set: { if !$0 && !model.busy { model.cancelWeeklyReviewProjectCompletion() } }
         )) {
             Button(model.label("common.cancel"), role: .cancel) { model.cancelWeeklyReviewProjectCompletion() }
                 .accessibilityIdentifier("review-project-complete-cancel")
@@ -514,7 +514,7 @@ struct ReviewGuideScreen: View {
     private func somedayProject(_ project: CoreObject) -> some View {
         let id = project.text("id")
         return SwipeActionCard(
-            palette: palette, enabled: model.reviewActionsEnabled, id: "weekly-someday-project-" + id,
+            palette: palette, enabled: model.reviewActionsEnabled, busy: model.busy, id: "weekly-someday-project-" + id,
             leftLabel: labels.text("reactivate"), rightLabel: "", leftSystemImage: "arrow.uturn.backward",
             open: { Task { await model.openProject(project) } },
             swipe: { _ in Task { await model.activateDeferredProject(id) } },

@@ -462,7 +462,7 @@ struct BoardScreen: View {
         let filters = model.boardView.object("filters")
         let orderActions = model.boardOrderActions(item, column: column, filters: filters)
         let actionCard = SwipeActionCard(
-            palette: palette, enabled: model.boardActionsEnabled, id: "board-task-" + id,
+            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, id: "board-task-" + id,
             leftLabel: model.boardSwipeAction("left") == nil ? "" : swipes.object("left").text("label"),
             rightLabel: model.boardSwipeAction("right") == nil ? "" : swipes.object("right").text("label"),
             leftSystemImage: "doc.on.doc",
@@ -732,6 +732,7 @@ struct BoardScreen: View {
 struct SwipeActionCard<Content: View>: View {
     let palette: AppPalette
     let enabled: Bool
+    var busy: Bool = false
     let id: String
     let leftLabel: String
     let rightLabel: String
@@ -755,11 +756,11 @@ struct SwipeActionCard<Content: View>: View {
 
         content
             .contentShape(Rectangle())
-            .onTapGesture { if enabled { open() } }
+            .onTapGesture { if enabled || busy { open() } }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default) { if enabled { open() } }
-            .disabled(!enabled)
+            .accessibilityAction(.default) { if enabled || busy { open() } }
+            .disabled(!enabled && !busy)
             .accessibilityIdentifier(id)
             .accessibilityActions {
                 if !completeLabel.isEmpty { Button(completeLabel) { complete() }.disabled(!enabled) }

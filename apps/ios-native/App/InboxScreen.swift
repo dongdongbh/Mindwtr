@@ -2750,6 +2750,7 @@ struct TaskCard: View {
     }
 
     private func activateSwipe(_ action: CoreObject, identity: String) {
+        if model.heldWhileBusy({ activateSwipe(action, identity: identity) }) { return }
         let displayed = row, actions = swipeActions
         guard identity == swipeReadIdentity, swipeEnabled, action.flag("enabled"),
               (actions.objects("swipeRight") + actions.objects("swipeLeft")).contains(where: {

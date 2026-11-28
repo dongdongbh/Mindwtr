@@ -960,6 +960,18 @@ struct SettingsScreen: View {
                 if !personDeleteConfirmAnswered && !personDeleteConfirmPresented { model.cancelSettingsPersonDelete() }
             }
         }
+        .onChange(of: model.busy) { busy in
+            guard !busy else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { representUnfinishedDeleteConfirmations() }
+        }
+    }
+
+    private func representUnfinishedDeleteConfirmations() {
+        guard !model.busy else { return }
+        if deleteConfirmAnswered && !deleteConfirmPresented { presentSomedayDeleteConfirmationIfReady() }
+        if areaDeleteConfirmAnswered && !areaDeleteConfirmPresented { presentAreaDeleteConfirmationIfReady() }
+        if taxonomyDeleteConfirmAnswered && !taxonomyDeleteConfirmPresented { presentTaxonomyDeleteConfirmationIfReady() }
+        if personDeleteConfirmAnswered && !personDeleteConfirmPresented { presentPersonDeleteConfirmationIfReady() }
     }
 
     private var settingsPresentation: some View {

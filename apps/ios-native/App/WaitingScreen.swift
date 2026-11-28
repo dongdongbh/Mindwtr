@@ -158,7 +158,7 @@ struct WaitingScreen: View {
                     ForEach(entries.indices, id: \.self) { index in
                         let project = entries[index]
                         SwipeActionCard(
-                            palette: palette, enabled: model.waitingActionsEnabled,
+                            palette: palette, enabled: model.waitingActionsEnabled, busy: model.busy,
                             id: "waiting-project-" + project.text("id"),
                             leftLabel: deferred.text("activateLabel"), rightLabel: "",
                             leftSystemImage: "arrow.uturn.backward",

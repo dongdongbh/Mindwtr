@@ -28832,6 +28832,27 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task174-completed-archived")).firstMatch.exists); app.terminate()
     }
 
+    func testArchivedTaskDeleteConfirmedDuringRefreshDeletesWhenTheRefreshEnds() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [task172Completed("task174-completed-archived", "Task174 Completed archived")])),
+                               "--native-history-refresh-hold-once"]
+        app.launch(); defer { app.terminate() }
+        task172OpenArchive(app)
+        task174RevealDelete(app, "task174-completed-archived").tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        let confirm = alert.buttons.matching(identifier: "archive-delete-confirm").firstMatch
+        withoutIdleWait(app, reason: "The delete confirm must land while the held History refresh keeps the app busy.") {
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+            confirm.tap()
+        }
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task174-completed-archived")).firstMatch
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15), "A delete confirmed during a refresh deletes when the refresh ends")
+        app.terminate(); app.launch(); task174OpenTrash(app)
+        task174CheckTrash(app, ids: ["task174-completed-archived"])
+    }
+
     private func task174TrashFailureApp(failures: Int) -> XCUIApplication {
         task172FailureApp(seedDocument(tasks: [task172Completed("task174-completed-archived", "Task174 Completed archived")]),
                           "taskDeleteCommit", failures: failures)

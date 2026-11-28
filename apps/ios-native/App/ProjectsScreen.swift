@@ -366,7 +366,7 @@ struct ProjectsScreen: View {
             .onTapGesture { _ = open() }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
             .accessibilityAction { _ = open() }
-            .disabled(model.busy || model.retryNeeded)
+            .disabled(model.retryNeeded)
             .accessibilityActions {
                 ForEach(moves, id: \.self) { direction in
                     Button(rowMoveLabel(direction)) { Task { await model.moveProjectRow(row, direction: direction) } }

@@ -223,7 +223,7 @@ struct SomedayScreen: View {
 
     private func projectRow(_ project: CoreObject, activateLabel: String, sectionItem: CoreObject? = nil) -> some View {
         SwipeActionCard(
-            palette: palette, enabled: model.somedayActionsEnabled,
+            palette: palette, enabled: model.somedayActionsEnabled, busy: model.busy,
             id: "someday-project-" + project.text("id"),
             leftLabel: activateLabel, rightLabel: "",
             leftSystemImage: "arrow.uturn.backward",

@@ -2128,6 +2128,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
+    @ObservationIgnored private var historyRefreshTestHoldArmed = false
+    @ObservationIgnored private var historyRefreshTestHoldOnce = false
     @TaskLocal private static var heldTapOrigin: NativeHeldTapOrigin<HeldTapContext>?
 
     private var heldTapContext: HeldTapContext {
@@ -2139,7 +2141,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ])
     }
 
-    private func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
+    func startHistoryRefreshHoldFixture() {
+        guard historyRefreshTestHoldArmed else { return }
+        historyRefreshTestHoldArmed = false
+        historyRefreshTestHoldOnce = true
+        Task { await refresh() }
+    }
+
+    func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
         guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
         heldTap.hold(action, context: heldTapContext, now: .now, replaying: CoreModel.heldTapOrigin)
         return true
@@ -7999,6 +8008,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
+                    historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
                     settingsAITestDelayOnce = arguments.contains("--native-ai-summary-delay-once")
                     settingsAITestFailureOnce = arguments.contains("--native-ai-summary-read-failure-once")
@@ -12184,6 +12194,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if heldTapTestBusyHoldOnce, selectedSurface == .focus {
             heldTapTestBusyHoldOnce = false
             try? await Task.sleep(nanoseconds: heldTapTestSession ? 900_000_000 : 2_500_000_000)
+        }
+        if historyRefreshTestHoldOnce, selectedSurface == .history {
+            historyRefreshTestHoldOnce = false
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
         }
         do {
             if !(keepsPreferences && preferencesReadHost === host) { try await readPreferences() }
@@ -18378,6 +18392,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func cancelSomedaySectionDelete() {
+        if somedaySectionDeleteActive, heldWhileBusy({ [weak self] in self?.cancelSomedaySectionDelete() }) { return }
         guard !busy, !retryNeeded, !somedaySectionDeletePending,
               !somedaySectionDeleteAwaitingRefresh else { return }
         clearSomedaySectionDelete()
@@ -18391,6 +18406,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func confirmSomedaySectionDelete() async {
+        if somedaySectionDeleteActive, heldWhileBusy({ [weak self] in await self?.confirmSomedaySectionDelete() }) { return }
         guard somedaySectionDeleteCanConfirm, let id = somedaySectionDeleteID else { return }
         busy = true
         somedaySectionDeleteError = nil
@@ -20830,6 +20846,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func moveProjectRow(_ row: CoreObject, direction: String) async {
+        if heldWhileBusy({ [weak self] in await self?.moveProjectRow(row, direction: direction) }) { return }
         let id = row.text("id")
         guard projectRowActionsEnabled, projectRowCanMove(row, direction: direction),
               let group = ["active", "deferred", "archived"].flatMap({ projects.objects($0) })
@@ -20901,6 +20918,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func deleteProjectRow(_ row: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.deleteProjectRow(row) }) { return }
         let id = row.text("id")
         let revision = row.text("projectRevision")
         guard projectRowActionsEnabled, !id.isEmpty, !revision.isEmpty else { return }
@@ -21130,6 +21148,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func closeProjectFlowMode() {
+        if projectFlowModePresented, heldWhileBusy({ [weak self] in self?.closeProjectFlowMode() }) { return }
         guard !busy, !retryNeeded else { return }
         projectFlowModePresented = false
     }
@@ -22152,6 +22171,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func confirmProjectSectionDelete() async {
+        if projectSectionDeleteReadyID != nil, heldWhileBusy({ [weak self] in await self?.confirmProjectSectionDelete() }) { return }
         guard let sectionID = projectSectionDeleteReadyID else { return }
         let id = projectHeader.text("id")
         guard projectSectionsPresented, !projectSectionEditing, projectSectionCloseEnabled,
@@ -23648,6 +23668,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func cancelSettingsTaxonomy() {
+        if settingsTaxonomyActive, heldWhileBusy({ [weak self] in self?.cancelSettingsTaxonomy() }) { return }
         guard settingsTaxonomyCanCancel else { return }
         dismissSettingsTaxonomy()
     }
@@ -23709,6 +23730,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func saveSettingsTaxonomy() async {
+        if settingsTaxonomyActive, heldWhileBusy({ [weak self] in await self?.saveSettingsTaxonomy() }) { return }
         guard settingsTaxonomyCanSave || settingsTaxonomyCanConfirm, let kind = settingsTaxonomyKind,
               let currentHost = host else { return }
         settingsTaxonomyNameGeneration += 1
@@ -25044,6 +25066,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func cancelSettingsPersonDelete() {
+        if settingsPersonDeleteActive, heldWhileBusy({ [weak self] in self?.cancelSettingsPersonDelete() }) { return }
         guard settingsPersonDeleteCanCancel else { return }
         clearSettingsPersonDelete()
     }
@@ -25055,6 +25078,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func confirmSettingsPersonDelete() async {
+        if settingsPersonDeleteActive, heldWhileBusy({ [weak self] in await self?.confirmSettingsPersonDelete() }) { return }
         guard settingsPersonDeleteCanConfirm, let id = settingsPersonDeleteID, let currentHost = host else { return }
         settingsPersonDeleteError = nil
         do {
@@ -25168,6 +25192,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func cancelSettingsAreaDelete() {
+        if settingsAreaDeleteActive, heldWhileBusy({ [weak self] in self?.cancelSettingsAreaDelete() }) { return }
         guard settingsAreaDeleteCanCancel else { return }
         clearSettingsAreaDelete()
     }
@@ -25181,6 +25206,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func confirmSettingsAreaDelete() async {
+        if settingsAreaDeleteActive, heldWhileBusy({ [weak self] in await self?.confirmSettingsAreaDelete() }) { return }
         guard settingsAreaDeleteCanConfirm, let id = settingsAreaDeleteID else { return }
         busy = true
         settingsAreaDeleteError = nil
@@ -27380,6 +27406,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openReviewPicker(_ picker: ReviewPicker = .start) {
+        if heldWhileBusy({ [weak self] in self?.openReviewPicker(picker) }) { return }
         guard reviewActionsEnabled else { return }
         reviewPicker = picker
     }
@@ -27630,11 +27657,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func cancelWeeklyReviewProjectCompletion() {
+        if !reviewProjectCompletionOptions.isEmpty, heldWhileBusy({ [weak self] in self?.cancelWeeklyReviewProjectCompletion() }) { return }
         guard !busy, !retryNeeded else { return }
         reviewProjectCompletionOptions = [:]
     }
 
     func confirmWeeklyReviewProjectCompletion() {
+        if !reviewProjectCompletionOptions.isEmpty, heldWhileBusy({ [weak self] in self?.confirmWeeklyReviewProjectCompletion() }) { return }
         let options = reviewProjectCompletionOptions
         guard !busy, !retryNeeded, !options.isEmpty, weeklyReviewCompletionCurrent(options.text("projectId")) else { return }
         reviewProjectCompletionOptions = [:]
@@ -29769,6 +29798,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryInboxGrouping() async {
+        if heldWhileBusy({ [weak self] in await self?.retryInboxGrouping() }) { return }
         guard ready, let owner = host, selectedSurface == .inbox, !busy, !retryNeeded,
               !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked,
               !taskPresented, !capturePresented, !areaPickerPresented, !inboxSortPresented, !inboxFiltersPresented else { return }
@@ -30448,6 +30478,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectBulkDeleteConfirmationOwner = nil; projectBulkDeleteConfirmation = [:]
     }
     func confirmProjectBulkDelete() async {
+        if projectBulkDeleteConfirmationOwner != nil, heldWhileBusy({ [weak self] in await self?.confirmProjectBulkDelete() }) { return }
         guard let confirmation = projectBulkDeleteConfirmationOwner else { return }
         cancelProjectBulkDeleteConfirmation()
         func current() -> Bool {
@@ -35320,6 +35351,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func confirmDeleteSelectedArchiveTasks() async {
+        if archiveBulkDeleteConfirmationRequest != nil, heldWhileBusy({ [weak self] in await self?.confirmDeleteSelectedArchiveTasks() }) { return }
         guard let request = archiveBulkDeleteConfirmationRequest else { return }
         let referenceContext = referenceBulkDeleteConfirmationContext
         let inboxContext = inboxBulkConfirmation
@@ -36175,6 +36207,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func deleteArchivedTask(expectedID: String, expectedRevision: String) async {
+        if heldWhileBusy({ [weak self] in await self?.deleteArchivedTask(expectedID: expectedID, expectedRevision: expectedRevision) }) { return }
         guard selectedSurface == .history, historyArchived, !historyArchiveSelectionMode, !busy, !retryNeeded, !taskPresented else { return }
         guard historyCurrent, let item = history.objects("items").first(where: {
                   $0.text("type") == "task" && $0.object("row").text("id") == expectedID
@@ -36198,6 +36231,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func deleteArchivedProject(expectedID: String, expectedRevision: String) async {
+        if heldWhileBusy({ [weak self] in await self?.deleteArchivedProject(expectedID: expectedID, expectedRevision: expectedRevision) }) { return }
         guard historyActionsEnabled, historyArchived else { return }
         guard let item = history.objects("items").first(where: {
                   $0.text("type") == "project" && $0.text("id") == expectedID
@@ -36798,6 +36832,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProject(_ row: CoreObject, descriptionSourceID: String? = nil) async {
+        if heldWhileBusy({ [weak self] in await self?.openProject(row, descriptionSourceID: descriptionSourceID) }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               selectedSurface != .project, selectedSurface != .trash, !row.text("id").isEmpty else { return }
         if selectedSurface == .review {
@@ -37080,6 +37115,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func deleteProject(expectedID: String, expectedRevision: String) async {
+        if heldWhileBusy({ [weak self] in await self?.deleteProject(expectedID: expectedID, expectedRevision: expectedRevision) }) { return }
         guard projectDeleteOpenEnabled else { return }
         let id = projectHeader.text("id")
         let revision = projectDetail.text("projectRevision")
@@ -37189,6 +37225,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func changeProjectLifecycle(expectedID: String, expectedRevision: String, action: String) async {
+        if heldWhileBusy({ [weak self] in await self?.changeProjectLifecycle(expectedID: expectedID, expectedRevision: expectedRevision, action: action) }) { return }
         guard projectLifecycleOpenEnabled, ["complete", "cancel", "reactivate"].contains(action),
               action != "complete" || projectLifecycleActionVisible else { return }
         let id = projectHeader.text("id")
@@ -38105,6 +38142,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func discardProjectNotesDraft() async {
+        if heldWhileBusy({ [weak self] in await self?.discardProjectNotesDraft() }) { return }
         guard projectNotesCanDiscard else { return }
         projectNotesEditLoaded = false
         projectNotesEditOptionsCurrent = false
@@ -39824,6 +39862,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func loadMore(automaticRow: [String]? = nil) async {
+        if automaticRow == nil, heldWhileBusy({ [weak self] in await self?.loadMore() }) { return }
         guard inboxActionsEnabled, let owner = host,
               items.count < inbox.number("total") else {
             if let automaticRow, !inboxActionsEnabled, items.count < inbox.number("total"),
@@ -44087,6 +44126,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProcessInbox() async {
+        if heldWhileBusy({ [weak self] in await self?.openProcessInbox() }) { return }
         if processInboxAISettingsVisit != nil { await resumeProcessInboxAISettingsVisit(); return }
 
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
@@ -44826,6 +44866,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openMindSweep() async {
+        if heldWhileBusy({ [weak self] in await self?.openMindSweep() }) { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard selectedSurface != .inbox || !inboxSelectionMode else { return }
         guard selectedSurface != .project || !projectSelectionMode else { return }
@@ -48704,6 +48745,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func retryFocus() {
+        if heldWhileBusy({ [weak self] in self?.retryFocus() }) { return }
         guard selectedSurface == .focus, !busy, !retryNeeded, !taskPresented else { return }
         requestFocusRead(delay: 0)
     }
