@@ -531,9 +531,7 @@ struct TaskViewSheet: View {
 
     private func scrollChecklistFocus(_ reader: ScrollViewProxy) {
         guard let index = focusedChecklistIndex else { return }
-
-
-        DispatchQueue.main.async {
+        let scroll = {
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
@@ -541,6 +539,8 @@ struct TaskViewSheet: View {
             guard rows.indices.contains(index) else { return }
             reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
+        DispatchQueue.main.async(execute: scroll)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: scroll)
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
