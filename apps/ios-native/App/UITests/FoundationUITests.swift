@@ -18088,6 +18088,7 @@ final class FoundationUITests: XCTestCase {
         }
         projects()
         fill("projects-create-title", "Retained Add Area project draft")
+        revealPagedElement(app, app.buttons["projects-manage-areas"], in: app.scrollViews["projects-scroll"])
         boardTap(app, "projects-manage-areas")
         fill("area-create-name", "Retained manager Area draft")
         reveal(app.buttons["area-create-color-#ef4444"])
@@ -21619,6 +21620,7 @@ final class FoundationUITests: XCTestCase {
         }
         openProjects()
         project.tap(); project.typeText("Retained Project draft")
+        revealPagedElement(app, app.buttons["projects-manage-areas"], in: app.scrollViews["projects-scroll"])
         boardTap(app, "projects-manage-areas")
         boardEnabled(create); revealAreaRenameControl(app, create)
         create.tap(); create.typeText("Retained Area draft")
