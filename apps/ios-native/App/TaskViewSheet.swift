@@ -47,6 +47,7 @@ struct TaskViewSheet: View {
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
     @State private var checklistKeyboardHeight: CGFloat = 0
+    @State private var checklistScrollProbe = ""
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -364,7 +365,7 @@ struct TaskViewSheet: View {
 
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 16) {
                         TaskAttachmentRecoveryStatus(model: model, palette: palette)
                             .id("task-attachment-recovery-status")
                         if model.taskOwnedMenuAction != nil {
@@ -425,7 +426,7 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
-                    .padding(.bottom, focusedChecklistIndex == nil ? 0 : checklistKeyboardHeight)
+                    .padding(.bottom, checklistKeyboardHeight)
                 }
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
@@ -467,6 +468,7 @@ struct TaskViewSheet: View {
                 }
                 .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
                 .accessibilityIdentifier("task-editor-scroll")
+                .overlay(alignment: .topLeading) { checklistScrollProbeLabel }
             }
         }
         .foregroundStyle(palette.text).background(palette.card)
@@ -543,15 +545,34 @@ struct TaskViewSheet: View {
         fileImporterID = nil
     }
 
+    @ViewBuilder private var checklistScrollProbeLabel: some View {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        Text(checklistScrollProbe).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
+            .accessibilityIdentifier("checklist-scroll-probe")
+        #endif
+    }
+
+    private func probeChecklistScroll(_ step: String) {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        checklistScrollProbe += step + " pad=\(Int(checklistKeyboardHeight)); "
+        #endif
+    }
+
     private func scrollChecklistFocus(_ reader: ScrollViewProxy) {
         guard let index = focusedChecklistIndex else { return }
         let scroll = {
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
-                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
+                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else {
+                probeChecklistScroll("skip row=\(index) focus=\(focusedChecklistIndex.map(String.init) ?? "nil")"
+                    + " model=\(model.taskChecklistFocusIndex.map(String.init) ?? "nil") editing=\(editing) reorder=\(checklistReordering)")
+                return
+            }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { return }
-            reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
+            guard rows.indices.contains(index) else { probeChecklistScroll("no-row row=\(index)"); return }
+            let identity = rows[index].identity
+            probeChecklistScroll("scroll row=\(index) top=\(Int(checklistFrames[identity]?.minY ?? -1))")
+            reader.scrollTo("task-checklist-row-\(identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
         DispatchQueue.main.async(execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)

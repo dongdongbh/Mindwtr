@@ -7529,7 +7529,8 @@ final class FoundationUITests: XCTestCase {
                 let keyboard = app.keyboards.firstMatch
                 XCTFail("Checklist row \(index) is not visible above the keyboard: exists=\(field.exists)"
                     + " hittable=\(field.exists && field.isHittable) field=\(field.exists ? field.frame : .zero)"
-                    + " keyboard=\(keyboard.exists ? keyboard.frame : .zero) scroll=\(scroll.frame)")
+                    + " keyboard=\(keyboard.exists ? keyboard.frame : .zero) scroll=\(scroll.frame)"
+                    + " probe=" + (app.staticTexts["checklist-scroll-probe"].exists ? app.staticTexts["checklist-scroll-probe"].label : "missing"))
             }
         }
         func setItem(_ index: Int, _ title: String) {
