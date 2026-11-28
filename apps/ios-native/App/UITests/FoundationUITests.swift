@@ -25573,7 +25573,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-area-cancel")
         app.terminate(); app.launch(); task106Capture(app, area: "Capture area A")
         task106Open(app); task106Pick(app, "")
-        task106Capture(app, area: "Capture area A")
+        task106Capture(app, area: "None")
         app.terminate(); app.launch(); task106Capture(app, area: "None")
         task106Open(app); task106Pick(app, "__active-area__"); task106Pick(app, "")
         boardTap(app, "gtd-capture-back"); boardEnabled(app.buttons["gtd-back"])
