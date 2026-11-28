@@ -27049,7 +27049,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         let copied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Task152 project (Copy)"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [copied], timeout: 30), .completed)
-        let section = app.staticTexts["Task152 section"]
+        let section = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
+                                                       "project-section-toggle-", "Task152 section,")).firstMatch
         if !section.isHittable { revealPagedElement(app, section, in: app.scrollViews["project-detail-scroll"]) }
         XCTAssertTrue(section.exists)
     }
