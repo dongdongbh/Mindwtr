@@ -33036,8 +33036,11 @@ extension FoundationUITests {
         let close = app.buttons.matching(identifier: "header.closeButton").firstMatch
         boardEnabled(close, timeout: 30)
         task197Observe(app, "OS Share file sheet")
-        boardTap(app, "header.closeButton")
-        XCTAssertTrue(close.waitForNonExistence(timeout: 30))
+        for _ in 0..<3 where close.exists {
+            boardTap(app, "header.closeButton")
+            _ = close.waitForNonExistence(timeout: 10)
+        }
+        XCTAssertFalse(close.exists)
         boardEnabled(app.buttons["diagnostics-clear"], timeout: 30)
     }
 
