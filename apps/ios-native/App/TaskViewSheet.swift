@@ -46,6 +46,7 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
+    @State private var checklistKeyboardHeight: CGFloat = 0
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -424,6 +425,7 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
+                    .padding(.bottom, focusedChecklistIndex == nil ? 0 : checklistKeyboardHeight)
                 }
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
@@ -455,6 +457,13 @@ struct TaskViewSheet: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                     scrollChecklistFocus(reader)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                    checklistKeyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    checklistKeyboardHeight = 0
                 }
                 .accessibilityIdentifier("task-editor-scroll")
             }
