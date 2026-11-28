@@ -9715,9 +9715,9 @@ final class FoundationUITests: XCTestCase {
         let columnsViewport = CGRect(x: max(week.frame.minX, gutterRight), y: week.frame.minY,
             width: max(0, week.frame.maxX - max(week.frame.minX, gutterRight)), height: week.frame.height)
         var blankWeekTarget: (day: XCUIElement, point: CGPoint)?
-        for day in choices where day.identifier != "calendar-week-add-" + selectedKey && day.isHittable {
+        for day in choices where day.identifier != "calendar-week-add-" + selectedKey {
             let visible = day.frame.intersection(columnsViewport).intersection(app.frame)
-            guard visible.width >= 40, visible.height >= 44 else { continue }
+            guard visible.width >= 40, visible.height >= 44, day.isHittable else { continue }
             for y in stride(from: visible.minY + 20, through: visible.maxY - 20, by: 12) {
                 let point = CGPoint(x: visible.midX, y: y)
                 if !itemFrames.contains(where: { $0.contains(point) }) {
