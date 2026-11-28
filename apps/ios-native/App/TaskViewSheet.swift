@@ -566,7 +566,10 @@ struct TaskViewSheet: View {
                 checklistScrollLoop.note(index, "stopped")
                 return
             }
-            let outcome = scrollFocusedChecklistInput()
+            let finder = resolveEditorScrollView()
+            checklistScrollLoop.note(index, finder.state, pass: attempt)
+            let outcome: ChecklistScrollOutcome
+            if let scrollView = finder.view { outcome = scrollFocusedChecklistInput(scrollView) } else { outcome = .missingScroll }
             if outcome == .verified || attempt >= ChecklistScrollLoop.attempts {
                 checklistScrollLoop.note(index, outcome == .verified ? "verified" : "gave-up-" + outcome.rawValue)
                 return
@@ -576,8 +579,17 @@ struct TaskViewSheet: View {
         DispatchQueue.main.async { step(0) }
     }
 
-    private func scrollFocusedChecklistInput() -> ChecklistScrollOutcome {
-        guard let scrollView = editorScrollBox.view else { return .missingScroll }
+    private func resolveEditorScrollView() -> (view: UIScrollView?, state: String) {
+        if let view = editorScrollBox.view, view.window != nil { return (view, "found") }
+        guard let anchor = editorScrollBox.anchor else { return (nil, "anchor-nil") }
+        guard anchor.window != nil else { return (nil, "anchor-detached") }
+        var ancestor = anchor.superview
+        while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+        editorScrollBox.view = ancestor as? UIScrollView
+        return (editorScrollBox.view, editorScrollBox.view == nil ? "no-scroll-ancestor" : "found-late")
+    }
+
+    private func scrollFocusedChecklistInput(_ scrollView: UIScrollView) -> ChecklistScrollOutcome {
         guard let input = Self.firstResponder(in: scrollView) else { return .missingInput }
         let row = input.convert(input.bounds, to: nil)
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
@@ -3940,6 +3952,7 @@ private struct ChecklistSessionRow {
 
 final class EnclosingScrollViewBox {
     weak var view: UIScrollView?
+    weak var anchor: UIView?
 }
 
 private enum ChecklistScrollOutcome: String {
@@ -3955,7 +3968,7 @@ private enum ChecklistScrollOutcome: String {
     private(set) var text = ""
 
     func record(_ entry: String) {
-        text = (text.split(separator: " ").suffix(11).map(String.init) + [entry]).joined(separator: " ")
+        text = (text.split(separator: " ").suffix(23).map(String.init) + [entry]).joined(separator: " ")
     }
 }
 #endif
@@ -3965,10 +3978,10 @@ private final class ChecklistScrollLoop {
     static let interval = 0.1
     var generation = 0
 
-    func note(_ index: Int, _ outcome: String) {
+    func note(_ index: Int, _ outcome: String, pass: Int? = nil) {
         #if DEBUG || NATIVE_DEVICE_TEST
         guard ChecklistScrollTrail.enabled else { return }
-        ChecklistScrollTrail.shared.record("row\(index)=\(outcome)")
+        ChecklistScrollTrail.shared.record("row\(index)" + (pass.map { ".p\($0)" } ?? "") + "=\(outcome)")
         #endif
     }
 }
@@ -3979,6 +3992,7 @@ private struct EnclosingScrollViewFinder: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView(frame: .zero)
         view.isUserInteractionEnabled = false
+        box.anchor = view
         return view
     }
 
