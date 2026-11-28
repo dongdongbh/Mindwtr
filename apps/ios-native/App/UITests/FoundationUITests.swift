@@ -33696,7 +33696,7 @@ extension FoundationUITests {
 
     private func task433FinishTyping(_ app: XCUIApplication) {
         let done = app.buttons["feedback-keyboard-done"]
-        if done.waitForExistence(timeout: 2) { done.tap() } else { app.typeText("\n") }
+        XCTAssertTrue(done.waitForExistence(timeout: 5)); done.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.keyboards.firstMatch)
         waitForExpectations(timeout: 5)
     }
