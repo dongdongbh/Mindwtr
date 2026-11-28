@@ -45,11 +45,10 @@ struct TaskViewSheet: View {
     @State private var checklistDragPointer: CGFloat = 0
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
-    @State private var editorFrames: [String: CGRect] = [:]
+    @State private var checklistFrames: [String: CGRect] = [:]
     @State private var checklistKeyboardHeight: CGFloat = 0
     @State private var keyboardFrameGeneration = 0
     @State private var editorScrollBox = EnclosingScrollViewBox()
-    @State private var pendingEditorBanner: String?
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -367,110 +366,114 @@ struct TaskViewSheet: View {
                     .accessibilityIdentifier("task-recovery-protected")
             }
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    TaskAttachmentRecoveryStatus(model: model, palette: palette)
-                        .background(EditorFrameReporter(key: "task-attachment-recovery-status"))
-                    if model.taskOwnedMenuAction != nil {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(ownedMenuTitle + " is waiting for your decision or recovery.")
-                                .rnFont(14).foregroundStyle(palette.secondary)
-                            Button("Review action") { ownedMenuPromptVisible = true }
-                                .frame(minWidth: 44, minHeight: 44)
-                                .disabled(busy || model.taskAttachmentWorking)
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        TaskAttachmentRecoveryStatus(model: model, palette: palette)
+                            .id("task-attachment-recovery-status")
+                        if model.taskOwnedMenuAction != nil {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(ownedMenuTitle + " is waiting for your decision or recovery.")
+                                    .rnFont(14).foregroundStyle(palette.secondary)
+                                Button("Review action") { ownedMenuPromptVisible = true }
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .disabled(busy || model.taskAttachmentWorking)
+                            }
                         }
-                    }
-                    if !value.text("readOnlyHint").isEmpty {
-                        Text(value.text("readOnlyHint")).rnFont(13).foregroundStyle(palette.secondary)
-                            .accessibilityIdentifier("task-view-readonly-hint")
-                    }
-                    if editing && !readOnly {
-                        editorFields
-                    } else {
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, entry in row(entry) }
-                            .background {
-                                if !busy, error == nil, !rows.isEmpty, navigationReplayUncovered,
-                                   let ticket = model.navigationReplayTicket(for: "task") {
-                                    NavigationReplayContentEntry(model: model, ticket: ticket,
-                                        uncovered: { navigationReplayUncovered })
+                        if !value.text("readOnlyHint").isEmpty {
+                            Text(value.text("readOnlyHint")).rnFont(13).foregroundStyle(palette.secondary)
+                                .accessibilityIdentifier("task-view-readonly-hint")
+                        }
+                        if editing && !readOnly {
+                            editorFields
+                        } else {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { _, entry in row(entry) }
+                                .background {
+                                    if !busy, error == nil, !rows.isEmpty, navigationReplayUncovered,
+                                       let ticket = model.navigationReplayTicket(for: "task") {
+                                        NavigationReplayContentEntry(model: model, ticket: ticket,
+                                            uncovered: { navigationReplayUncovered })
+                                    }
                                 }
+                        }
+                        if busy {
+                            ProgressView(strings.text("common.loading")).tint(palette.tint)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .accessibilityIdentifier("task-view-loading")
+                        }
+                        if let error {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(error).rnFont(14).foregroundStyle(palette.danger)
+                                    .textSelection(.enabled)
+                                    .accessibilityIdentifier("task-view-error")
+                                retryButton
+                                DiagnosticsFailureAction(model: model, palette: palette)
                             }
-                    }
-                    if busy {
-                        ProgressView(strings.text("common.loading")).tint(palette.tint)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .accessibilityIdentifier("task-view-loading")
-                    }
-                    if let error {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(error).rnFont(14).foregroundStyle(palette.danger)
-                                .textSelection(.enabled)
-                                .accessibilityIdentifier("task-view-error")
+                            .id("task-view-error")
+                        }
+                        if let protectionError = model.taskRecoveryCheckpointError {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("This draft has not been saved for recovery: " + protectionError)
+                                    .rnFont(14).foregroundStyle(palette.danger)
+                                    .accessibilityIdentifier("task-recovery-checkpoint-error")
+                                Button(strings.text("common.retry")) {
+                                    Task { await model.retryTaskDraftCheckpoint() }
+                                }
+                                .frame(minWidth: 44, minHeight: 44)
+                                .accessibilityIdentifier("task-recovery-checkpoint-retry")
+                            }
+                            .id("task-recovery-checkpoint-error")
+                        } else if rows.isEmpty && !busy {
+                            Text(strings.text("common.notSet")).rnFont(14).foregroundStyle(palette.secondary)
                             retryButton
-                            DiagnosticsFailureAction(model: model, palette: palette)
                         }
-                        .background(EditorFrameReporter(key: "task-view-error"))
                     }
-                    if let protectionError = model.taskRecoveryCheckpointError {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("This draft has not been saved for recovery: " + protectionError)
-                                .rnFont(14).foregroundStyle(palette.danger)
-                                .accessibilityIdentifier("task-recovery-checkpoint-error")
-                            Button(strings.text("common.retry")) {
-                                Task { await model.retryTaskDraftCheckpoint() }
-                            }
-                            .frame(minWidth: 44, minHeight: 44)
-                            .accessibilityIdentifier("task-recovery-checkpoint-retry")
-                        }
-                        .background(EditorFrameReporter(key: "task-recovery-checkpoint-error"))
-                    } else if rows.isEmpty && !busy {
-                        Text(strings.text("common.notSet")).rnFont(14).foregroundStyle(palette.secondary)
-                        retryButton
+                    .padding(20)
+                    .padding(.bottom, checklistKeyboardHeight)
+                    .background(EnclosingScrollViewFinder(box: editorScrollBox))
+                }
+                .id(editing)
+                .scrollDisabled(checklistDragRow != nil)
+                .scrollDismissesKeyboard(.interactively)
+                .onPreferenceChange(ChecklistRowFramesPreference.self) { frames in
+                    let rowAppeared = !Set(frames.keys).isSubset(of: Set(checklistFrames.keys))
+                    checklistFrames = frames
+                    if rowAppeared { scrollChecklistFocus() }
+                }
+                .task(id: checklistDragRow != nil) {
+                    while checklistDragRow != nil, !Task.isCancelled {
+                        if !frozen { checklistDragTarget = checklistDropTarget() }
+                        try? await Task.sleep(nanoseconds: 50_000_000)
                     }
                 }
-                .padding(20)
-                .padding(.bottom, checklistKeyboardHeight)
-                .background(EnclosingScrollViewFinder(box: editorScrollBox))
-            }
-            .id(editing)
-            .scrollDisabled(checklistDragRow != nil)
-            .scrollDismissesKeyboard(.interactively)
-            .onPreferenceChange(EditorFramesPreference.self) { frames in
-                let rowAppeared = !Set(frames.keys).isSubset(of: Set(editorFrames.keys))
-                editorFrames = frames
-                if rowAppeared { scrollChecklistFocus() }
-                revealPendingEditorBanner()
-            }
-            .task(id: checklistDragRow != nil) {
-                while checklistDragRow != nil, !Task.isCancelled {
-                    if !frozen { checklistDragTarget = checklistDropTarget() }
-                    try? await Task.sleep(nanoseconds: 50_000_000)
+                .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
+                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus() }
+                .onChange(of: error) { message in
+                    guard message != nil else { return }
+                    DispatchQueue.main.async { reader.scrollTo("task-view-error", anchor: .top) }
                 }
+                .onChange(of: model.taskAttachmentError) { message in
+                    guard message != nil else { return }
+                    DispatchQueue.main.async { reader.scrollTo("task-attachment-recovery-status", anchor: .top) }
+                }
+                .onChange(of: model.taskRecoveryCheckpointError) { message in
+                    guard message != nil else { return }
+                    DispatchQueue.main.async { reader.scrollTo("task-recovery-checkpoint-error", anchor: .top) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    scrollChecklistFocus()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                    let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    releaseKeyboardPadding()
+                }
+                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus() }
+                .accessibilityIdentifier("task-editor-scroll")
             }
-            .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
-            .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus() }
-            .onChange(of: error) { message in
-                if message != nil { revealEditorBanner("task-view-error") }
-            }
-            .onChange(of: model.taskAttachmentError) { message in
-                if message != nil { revealEditorBanner("task-attachment-recovery-status") }
-            }
-            .onChange(of: model.taskRecoveryCheckpointError) { message in
-                if message != nil { revealEditorBanner("task-recovery-checkpoint-error") }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                scrollChecklistFocus()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
-                if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                releaseKeyboardPadding()
-            }
-            .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus() }
-            .accessibilityIdentifier("task-editor-scroll")
         }
         .foregroundStyle(palette.text).background(palette.card)
         .tint(palette.tint)
@@ -562,31 +565,20 @@ struct TaskViewSheet: View {
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
             guard rows.indices.contains(index) else { return }
-            scrollEditorItem(rows[index].identity, fraction: 0.3)
+            scrollChecklistRow(rows[index].identity)
         }
         DispatchQueue.main.async(execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
     }
 
-    private func revealEditorBanner(_ key: String) {
-        pendingEditorBanner = key
-        DispatchQueue.main.async { revealPendingEditorBanner() }
-    }
-
-    private func revealPendingEditorBanner() {
-        guard let key = pendingEditorBanner, editorFrames[key] != nil else { return }
-        pendingEditorBanner = nil
-        scrollEditorItem(key, fraction: 0)
-    }
-
-    private func scrollEditorItem(_ key: String, fraction: CGFloat) {
-        guard let scrollView = editorScrollBox.view, let row = editorFrames[key] else { return }
+    private func scrollChecklistRow(_ identity: String) {
+        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
         let keyboardTop = checklistKeyboardHeight > 0 ? UIScreen.main.bounds.maxY - checklistKeyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
-        guard visibleBottom > visibleTop else { return }
-        let targetTop = visibleTop + max(0, visibleBottom - visibleTop - row.height) * fraction
+        guard visibleBottom - visibleTop > row.height else { return }
+        let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
         let inset = scrollView.adjustedContentInset
         let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
         let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
@@ -1038,7 +1030,7 @@ struct TaskViewSheet: View {
                 .offset(y: checklistDragOffset(row.identity, order: order))
                 .id("task-checklist-row-\(row.identity)")
                 .background(GeometryReader { geometry in
-                    Color.clear.preference(key: EditorFramesPreference.self,
+                    Color.clear.preference(key: ChecklistRowFramesPreference.self,
                         value: [row.identity: geometry.frame(in: .global)])
                 })
                 .zIndex(checklistDragRow == row.identity ? 1 : 0)
@@ -1103,7 +1095,7 @@ struct TaskViewSheet: View {
                 if checklistDragRow == nil {
                     endEditingBeforeAction(); focusedChecklistIndex = nil; checklistActionRow = nil
                     checklistDragStartPointer = start
-                    checklistDragOriginY = editorFrames[identity]?.minY ?? 0
+                    checklistDragOriginY = checklistFrames[identity]?.minY ?? 0
                     checklistDragRow = identity
                 }
                 checklistDragPointer = pointer
@@ -1124,7 +1116,7 @@ struct TaskViewSheet: View {
     }
 
     private func checklistDragOffset(_ identity: String, order: [String]) -> CGFloat {
-        guard let dragged = checklistDragRow, let frame = editorFrames[dragged] else { return 0 }
+        guard let dragged = checklistDragRow, let frame = checklistFrames[dragged] else { return 0 }
         if identity == dragged { return checklistDragPointer - checklistDragStartPointer + checklistDragOriginY - frame.minY }
         guard let target = checklistDragTarget, let from = order.firstIndex(of: dragged),
               let to = order.firstIndex(of: target), let index = order.firstIndex(of: identity) else { return 0 }
@@ -1137,7 +1129,7 @@ struct TaskViewSheet: View {
     private func checklistDropTarget() -> String? {
         let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
         return rows.compactMap { row -> (String, CGFloat)? in
-            guard let frame = editorFrames[row.identity] else { return nil }
+            guard let frame = checklistFrames[row.identity] else { return nil }
             return (row.identity, abs(frame.midY - checklistDragPointer))
         }.min(by: { $0.1 < $1.1 })?.0
     }
@@ -3935,16 +3927,6 @@ final class EnclosingScrollViewBox {
     weak var view: UIScrollView?
 }
 
-private struct EditorFrameReporter: View {
-    let key: String
-
-    var body: some View {
-        GeometryReader { geometry in
-            Color.clear.preference(key: EditorFramesPreference.self, value: [key: geometry.frame(in: .global)])
-        }
-    }
-}
-
 private struct EnclosingScrollViewFinder: UIViewRepresentable {
     let box: EnclosingScrollViewBox
 
@@ -4016,7 +3998,7 @@ private final class ChecklistRowSession {
     }
 }
 
-private struct EditorFramesPreference: PreferenceKey {
+private struct ChecklistRowFramesPreference: PreferenceKey {
     static var defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
