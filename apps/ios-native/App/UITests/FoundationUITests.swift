@@ -9437,6 +9437,12 @@ final class FoundationUITests: XCTestCase {
         } else { XCTAssertEqual(input.value as? String, text) }
     }
 
+    private func homeIndicatorInset(_ app: XCUIApplication) -> CGFloat {
+        let size = app.frame.size
+        guard min(size.width, size.height) > 0, max(size.width, size.height) / min(size.width, size.height) > 2 else { return 0 }
+        return size.height > size.width ? 34 : 21
+    }
+
     private func keyboardCoverTop(_ app: XCUIApplication, _ keyboard: XCUIElement) -> CGFloat {
         let inputView = app.otherElements["inputView"].firstMatch
         var top = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
@@ -9454,6 +9460,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
+            frame.size.height = max(0, min(frame.maxY, app.frame.maxY - homeIndicatorInset(app)) - frame.minY)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
                 frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
