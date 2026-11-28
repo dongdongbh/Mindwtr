@@ -9387,8 +9387,8 @@ final class FoundationUITests: XCTestCase {
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
             let keyboard = app.keyboards.firstMatch
-            if keyboard.exists && keyboard.frame.intersects(frame) {
-                frame.size.height = max(0, keyboard.frame.minY - frame.minY)
+            if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
+                frame.size.height = max(0, keyboard.frame.minY - 48 - frame.minY)
             }
             let toolbar = app.descendants(matching: .any).matching(identifier: "markdown-toolbar").firstMatch
             if toolbar.exists && toolbar.frame.intersects(frame) {
