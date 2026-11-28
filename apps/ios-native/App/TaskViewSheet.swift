@@ -57,7 +57,8 @@ struct TaskViewSheet: View {
     private var busy: Bool { model.busy }
     private var error: String? { model.taskError }
     private var readOnly: Bool { model.taskEditor.flag("readOnly") }
-    private var operationFrozen: Bool { busy || model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
+    private var operationFrozen: Bool { busy || operationFrozenBeyondBusy }
+    private var operationFrozenBeyondBusy: Bool { model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
     private var attachmentRecoveryFrozen: Bool {
         model.taskAttachmentState == .interrupted || model.taskAttachmentState == .savedCleanup
             || model.taskAttachmentState == .blocked
@@ -89,6 +90,7 @@ struct TaskViewSheet: View {
             && (model.taskAttachmentState == .none || model.taskAttachmentState == .discardedCleanup)
     }
     private var frozen: Bool { operationFrozen || attachmentRecoveryFrozen || model.taskOwnedMenuAction != nil }
+    private var frozenBeyondBusy: Bool { operationFrozenBeyondBusy || attachmentRecoveryFrozen || model.taskOwnedMenuAction != nil }
 
     private var rows: [CoreObject] { value.objects("rows") }
     private var modalPresented: Bool {
@@ -463,9 +465,11 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                     let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    probeChecklistScroll("keyboard=\(Int(height))")
                     if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    probeChecklistScroll("keyboard-hide")
                     releaseKeyboardPadding()
                 }
                 .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
@@ -615,6 +619,7 @@ struct TaskViewSheet: View {
 
     private var editorFields: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Group {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
                     label(strings.text("taskEdit.titleLabel"))
@@ -676,10 +681,12 @@ struct TaskViewSheet: View {
                 .disabled(!model.taskStatusEditable("next"))
                 .accessibilityIdentifier("task-reference-convert-to-action")
             }
+            }
+            .disabled(busy)
             let sections = model.taskEditor.object("layout").objects("sections")
             ForEach(sections.indices, id: \.self) { index in editorSection(sections[index]) }
         }
-        .disabled(frozen)
+        .disabled(frozenBeyondBusy)
         .task(id: [model.taskEditor.text("id"), String(model.taskEditorSession),
                    model.taskTitleDraft, model.taskNoteDraft, model.currentLanguage]) {
             await model.refreshTaskEditorDraftDirection()
@@ -805,7 +812,7 @@ struct TaskViewSheet: View {
                     editorSectionHelp(id)
                 }
                 if section.text("titleKey").isEmpty || open {
-                    ForEach(fields, id: \.self) { field in editorField(field) }
+                    ForEach(fields, id: \.self) { field in editorField(field).disabled(busy && field != "checklist") }
                 }
             }
         }
@@ -1023,7 +1030,7 @@ struct TaskViewSheet: View {
                 HStack(spacing: 0) {
                     checklistHandle(row.identity, index: item.number("index"), labels: labels)
                     if checklistReordering {
-                        checklistOrderRow(item)
+                        checklistOrderRow(item).disabled(frozen)
                     } else {
                         checklistEditRow(item, placeholder: labels.text("placeholder"), bullets: field.flag("bullets"))
                     }
@@ -1177,10 +1184,14 @@ struct TaskViewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                 .focused($focusedChecklistIndex, equals: index)
                 .submitLabel(.next)
-                .onSubmit { Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) } }
+                .onSubmit {
+                    focusedChecklistIndex = index
+                    DispatchQueue.main.async { if focusedChecklistIndex == nil { focusedChecklistIndex = index } }
+                    Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) }
+                }
                 .accessibilityLabel(item.text("inputLabel"))
                 .accessibilityIdentifier("task-checklist-input-\(index)")
-                .disabled(frozen)
+                .disabled(focusedChecklistIndex == index ? frozenBeyondBusy : frozen)
             PickerRowButton {
                 endEditingBeforeAction()
                 checklistRowSession.expectRemove(index)
