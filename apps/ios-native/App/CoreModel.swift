@@ -2130,6 +2130,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
+    @ObservationIgnored private var historyRefreshTestConfirmArrived = false
     @TaskLocal private static var heldTapOrigin: NativeHeldTapOrigin<HeldTapContext>?
 
     private var heldTapContext: HeldTapContext {
@@ -12197,7 +12198,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         if historyRefreshTestHoldOnce, selectedSurface == .history {
             historyRefreshTestHoldOnce = false
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            for _ in 0..<60 where !historyRefreshTestConfirmArrived { try? await Task.sleep(nanoseconds: 100_000_000) }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
         }
         do {
             if !(keepsPreferences && preferencesReadHost === host) { try await readPreferences() }
@@ -36207,6 +36209,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func deleteArchivedTask(expectedID: String, expectedRevision: String) async {
+        historyRefreshTestConfirmArrived = true
         if heldWhileBusy({ [weak self] in await self?.deleteArchivedTask(expectedID: expectedID, expectedRevision: expectedRevision) }) { return }
         guard selectedSurface == .history, historyArchived, !historyArchiveSelectionMode, !busy, !retryNeeded, !taskPresented else { return }
         guard historyCurrent, let item = history.objects("items").first(where: {

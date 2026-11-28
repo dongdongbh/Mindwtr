@@ -28842,9 +28842,11 @@ final class FoundationUITests: XCTestCase {
         task174RevealDelete(app, "task174-completed-archived").tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        let opened = Date()
         let confirm = alert.buttons.matching(identifier: "archive-delete-confirm").firstMatch
         withoutIdleWait(app, reason: "The delete confirm must land while the held History refresh keeps the app busy.") {
             XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+            XCTAssertLessThan(Date().timeIntervalSince(opened), 5, "The confirm must land inside the 6 s refresh hold")
             confirm.tap()
         }
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@", "archive-task-", "task174-completed-archived")).firstMatch
