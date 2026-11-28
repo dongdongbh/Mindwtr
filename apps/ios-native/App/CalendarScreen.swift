@@ -120,7 +120,7 @@ struct CalendarScreen: View {
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar-period-title")
                     CalendarAction(title: view.object("header").object("today").text("label"),
-                        enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-today") {
+                        enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-today") {
                         navigate(view.object("header").object("today").object("state"))
                     }
                 }.frame(maxWidth: .infinity)
@@ -131,7 +131,7 @@ struct CalendarScreen: View {
                 ForEach(modes.indices, id: \.self) { index in
                     let mode = modes[index]
                     CalendarAction(title: mode.text("label"), selected: mode.flag("selected"),
-                        enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-mode-" + mode.text("mode")) {
+                        enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-mode-" + mode.text("mode")) {
                         queryFocused = false
                         Task { await model.selectCalendarMode(mode.text("mode")) }
                     }
@@ -139,7 +139,7 @@ struct CalendarScreen: View {
             }.frame(maxWidth: .infinity, alignment: .center)
             let completed = view.object("showCompleted")
             CalendarAction(title: completed.text("label"), selected: completed.flag("on"),
-                enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-show-completed") {
+                enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-show-completed") {
                 queryFocused = false
                 Task { await model.setCalendarShowCompleted(!completed.flag("on")) }
             }
@@ -156,7 +156,7 @@ struct CalendarScreen: View {
                 Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!model.calendarActionsEnabled)
+            .buttonStyle(.plain).disabled(!model.calendarNavigationEnabled)
             .accessibilityLabel(target.text("label")).accessibilityIdentifier("calendar-" + direction)
         } else { Color.clear.frame(width: 44, height: 44).accessibilityHidden(true) }
     }
@@ -295,7 +295,7 @@ struct CalendarScreen: View {
             .background(cell.flag("selected") ? palette.tint.opacity(0.16) : cell.flag("isToday") ? palette.tint.opacity(0.08) : palette.bg)
             .overlay(Rectangle().stroke(palette.border.opacity(0.6), lineWidth: 0.5)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!model.calendarActionsEnabled)
+        .buttonStyle(.plain).disabled(!model.calendarNavigationEnabled)
         .accessibilityLabel(cell.text("accessibilityLabel")).accessibilityAddTraits(cell.flag("selected") ? .isSelected : [])
         .accessibilityIdentifier("calendar-day-" + cell.text("key"))
     }
@@ -460,7 +460,7 @@ struct CalendarScreen: View {
                 ForEach(choices.indices, id: \.self) { index in
                     let choice = choices[index]
                     CalendarAction(title: String(choice.number("days")), selected: choice.flag("selected"),
-                        enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-week-density-" + String(choice.number("days"))) {
+                        enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-week-density-" + String(choice.number("days"))) {
                         queryFocused = false
                         Task { await model.setCalendarWeekDensity(choice.number("days")) }
                     }

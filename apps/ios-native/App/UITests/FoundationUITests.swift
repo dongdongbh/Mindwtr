@@ -4955,6 +4955,35 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "calendar-today")
     }
 
+    func testCalendarTodayTapDuringFeedReadOpensToday() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(130, today: true)),
+                               "--native-calendar-read-hold-once"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        let capture = app.buttons["capture-open"]
+        boardEnabled(capture)
+        if app.buttons["tab-calendar"].exists { boardTap(app, "tab-calendar") }
+        else {
+            boardTap(app, "tab-menu")
+            let calendar = app.buttons["menu-calendar"]
+            if !calendar.isHittable, app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch.exists {
+                revealPagedElement(app, calendar, in: app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch)
+            }
+            boardTap(app, "menu-calendar")
+        }
+        let today = app.buttons["calendar-today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 30))
+        withoutIdleWait(app, reason: "The Today tap must land while the held calendar feed read keeps the app busy.") {
+            let busy = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: capture)
+            XCTAssertEqual(XCTWaiter.wait(for: [busy], timeout: 10), .completed, "The calendar feed read never went busy")
+            today.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(app.buttons["calendar-details-close"].waitForExistence(timeout: 6),
+                      "A Today tap during a calendar feed read opens today's details when the read ends")
+    }
+
     private func unscheduleItem(_ app: XCUIApplication) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "calendar-item-", "Task129 scheduled task")).firstMatch

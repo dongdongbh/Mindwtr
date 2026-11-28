@@ -2127,6 +2127,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTap = NativeHeldTap<HeldTapContext, HeldTapAction>()
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
+    @ObservationIgnored private var calendarReadTestHoldOnce = false
     @TaskLocal private static var heldTapOrigin: NativeHeldTapOrigin<HeldTapContext>?
 
     private var heldTapContext: HeldTapContext {
@@ -3808,6 +3809,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var mindSweepCapturedCount: Int { mindSweepCaptured.values.reduce(0) { $0 + $1.count } }
     var calendarActionsEnabled: Bool {
         ready && selectedSurface == .calendar && calendarCurrent && !busy && !retryNeeded
+            && !taskPresented && !areaPickerPresented && !calendarItemPresented && !calendarComposerPresented
+            && !capturePresented && !morePresented && !appLockConcealed && calendarFeedApplicationActive
+            && calendarEventOpenPresentation == nil
+    }
+    var calendarNavigationEnabled: Bool {
+        ready && selectedSurface == .calendar && (calendarCurrent || busy) && !retryNeeded
             && !taskPresented && !areaPickerPresented && !calendarItemPresented && !calendarComposerPresented
             && !capturePresented && !morePresented && !appLockConcealed && calendarFeedApplicationActive
             && calendarEventOpenPresentation == nil
@@ -7991,6 +7998,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     textInputTestBusyHoldOnce = arguments.contains("--native-text-input-busy-hold-once")
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
+                    calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     #endif
                     settingsAITestDelayOnce = arguments.contains("--native-ai-summary-delay-once")
                     settingsAITestFailureOnce = arguments.contains("--native-ai-summary-read-failure-once")
@@ -25976,6 +25984,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func navigateCalendar(_ target: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.navigateCalendar(target) }) { return }
         guard calendarActionsEnabled, !target.isEmpty else { return }
         calendarNotice = nil
         if target.text("viewMode") != calendarView.object("state").text("viewMode") {
@@ -25993,16 +26002,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectCalendarMode(_ mode: String) async {
+        if heldWhileBusy({ [weak self] in await self?.selectCalendarMode(mode) }) { return }
         guard calendarActionsEnabled, let option = calendarView.objects("modes").first(where: { $0.text("mode") == mode }) else { return }
         await saveCalendarPreference("viewMode", value: mode, target: option.object("state"))
     }
 
     func setCalendarShowCompleted(_ on: Bool) async {
+        if heldWhileBusy({ [weak self] in await self?.setCalendarShowCompleted(on) }) { return }
         guard calendarActionsEnabled else { return }
         await saveCalendarPreference("showCompleted", value: on)
     }
 
     func setCalendarWeekDensity(_ days: Int) async {
+        if heldWhileBusy({ [weak self] in await self?.setCalendarWeekDensity(days) }) { return }
         guard calendarActionsEnabled, calendarView.object("content").object("density").objects("choices")
             .contains(where: { $0.number("days") == days }) else { return }
         await saveCalendarPreference("weekVisibleDays", value: days)
@@ -26050,6 +26062,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectCalendarDay(_ key: String) async {
+        if heldWhileBusy({ [weak self] in await self?.selectCalendarDay(key) }) { return }
         guard calendarActionsEnabled, calendarView.object("content").text("mode") == "month",
               calendarView.objects("items").contains(where: { $0.text("type") == "day" && $0.text("key") == key }) else { return }
         var state = calendarView.object("state")
@@ -26085,6 +26098,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             self.calendarReadTask = nil
             self.busy = true
             defer { self.finishOperation() }
+            if self.calendarReadTestHoldOnce {
+                self.calendarReadTestHoldOnce = false
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+            }
             await self.readCalendar()
         }
     }
