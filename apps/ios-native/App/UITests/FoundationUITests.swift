@@ -42397,10 +42397,14 @@ extension FoundationUITests {
 
 final class TextSizedApplication: XCUIApplication {
     var largestText = false
+    var quietStartup = false
 
     override func launch() {
         if largestText, !launchArguments.contains("-UIPreferredContentSizeCategoryName") {
             launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        if quietStartup, !launchArguments.contains(where: { $0.hasPrefix("--native-") }) {
+            launchArguments.append("--native-no-startup-prompts")
         }
         super.launch()
     }
@@ -42410,6 +42414,7 @@ extension FoundationUITests {
     func uiApp(bundleIdentifier: String? = nil) -> XCUIApplication {
         let app = bundleIdentifier.map { TextSizedApplication(bundleIdentifier: $0) } ?? TextSizedApplication()
         app.largestText = name.contains("Largest")
+        app.quietStartup = bundleIdentifier == nil || bundleIdentifier == "tech.dongdongbh.mindwtr.native.dev"
         return app
     }
 }
