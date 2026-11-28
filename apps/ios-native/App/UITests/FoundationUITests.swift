@@ -5716,7 +5716,7 @@ final class FoundationUITests: XCTestCase {
             }
         }
         func follow(_ title: String) {
-            let link = app.links[title]
+            let link = app.links[title].waitForExistence(timeout: 2) ? app.links[title] : app.staticTexts[title]
             let scroll = app.scrollViews["project-detail-scroll"]
             revealPagedElement(app, link, in: scroll, outerEdge: true)
             if link.frame.maxY > app.frame.maxY - 60 {
