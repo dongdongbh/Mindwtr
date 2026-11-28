@@ -10381,28 +10381,38 @@ final class FoundationUITests: XCTestCase {
         start("weekly")
         goTo("waiting")
         func scheduledGroup(_ kind: String) {
-            let toggle = "review-scheduled-toggle-" + kind
+            let toggle = kind == "someday"
+                ? app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "weekly-someday-scheduled-")).firstMatch
+                : app.buttons["review-scheduled-toggle-" + kind]
+            func expanded(_ open: Bool) {
+                let predicate = kind == "someday"
+                    ? NSPredicate(format: "value == %@", open ? "Collapse" : "Expand")
+                    : NSPredicate(format: "selected == %@", NSNumber(value: open))
+                expectation(for: predicate, evaluatedWith: toggle)
+                waitForExpectations(timeout: 10)
+            }
+            func press() { reveal(toggle); toggle.tap() }
             let visible = guide.buttons[prefix + " " + kind + " visible"]
             reveal(visible)
             XCTAssertFalse(guide.buttons[prefix + " " + kind + " scheduled"].exists)
-            selection(toggle, false)
-            tap(toggle)
-            selection(toggle, true)
+            expanded(false)
+            press()
+            expanded(true)
             let scheduled = guide.buttons[prefix + " " + kind + " scheduled"]
             reveal(scheduled)
             scheduled.tap()
             tap("task-view-close")
             enabled(app.buttons["review-guide-close"])
-            selection(toggle, true)
+            expanded(true)
             searchAndReturn()
-            reveal(app.buttons[toggle])
-            selection(toggle, true)
+            reveal(toggle)
+            expanded(true)
             reveal(scheduled)
-            tap(toggle)
-            selection(toggle, false)
+            press()
+            expanded(false)
             XCTAssertFalse(scheduled.exists)
-            tap(toggle)
-            selection(toggle, true)
+            press()
+            expanded(true)
         }
         scheduledGroup("waiting")
         goTo("contexts")
