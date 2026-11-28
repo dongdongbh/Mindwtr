@@ -2061,6 +2061,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
             if !busy && oldValue { requestDeferredTextInputRevalidation() }
+            if !busy { busyQuiet = false }
             if busy != oldValue { busyChangedForShownState() }
         }
     }
@@ -2082,14 +2083,35 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focusLoadingShown = false
     private(set) var reviewCurrentShown = false
     @ObservationIgnored private var busyShownTicket = 0
+    @ObservationIgnored private var busyQuiet = false
     @ObservationIgnored private var shownStatePublishScheduled = false
     private static let busyShownDelay: UInt64 = 150_000_000
+    private static let quietBusyShownDelay: UInt64 = 3_000_000_000
+
+    private func beginQuietOperation() {
+        busyQuiet = true
+        busy = true
+    }
+
+    private func quietCurrentOperation() {
+        guard busy, !busyQuiet else { return }
+        busyQuiet = true
+        if busyShown { busyShown = false }
+        publishSurfaceShownState()
+        busyChangedForShownState()
+    }
+
+    private func showQuietOperation() {
+        guard busy, busyQuiet else { return }
+        busyQuiet = false
+        busyChangedForShownState()
+    }
 
     private func busyChangedForShownState() {
         busyShownTicket &+= 1
         guard busy else { publishShownState(); replayHeldTap(); return }
         let ticket = busyShownTicket
-        let delay = heldTapTestSession ? 3_000_000_000 : CoreModel.busyShownDelay
+        let delay = heldTapTestSession || busyQuiet ? CoreModel.quietBusyShownDelay : CoreModel.busyShownDelay
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: delay)
             guard let self, self.busy, self.busyShownTicket == ticket else { return }
@@ -2108,6 +2130,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         shownStatePublishScheduled = false
         if !busy, busyShown { busyShown = false }
         guard !busy || busyShown else { return }
+        publishSurfaceShownState()
+    }
+
+    private func publishSurfaceShownState() {
         if selectedSurface == .inbox, inboxCurrentShown != inboxCurrent { inboxCurrentShown = inboxCurrent }
         if selectedSurface == .focus {
             if focusCurrentShown != focusCurrent { focusCurrentShown = focusCurrent }
@@ -8562,6 +8588,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 NSLog("Native App lock startup awaiting authentication releaseCheck=v1.3.9/ios-app-lock-delay outcome=awaiting-unlock")
             }
             guard host === currentHost, !Task.isCancelled else { throw CancellationError() }
+            quietCurrentOperation()
             ready = true
             retryNeeded = projectFileAddPending || projectFileAvailabilityPending || settingsAIWrite != nil
             if settingsAIWrite != nil { error = label("settings.feedback.actionFailed") }
@@ -11143,7 +11170,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard watchIntakeCurrent(owner), !busy else { return }
         let receiver = MindwtrWatchConnectivityReceiver.shared
         let lease = NativeTaskAIEditorLease(); watchLifecycleLease = lease
-        busy = true
+        beginQuietOperation()
         defer {
             lease.invalidate()
             if watchLifecycleLease === lease { watchLifecycleLease = nil }
@@ -11210,6 +11237,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try await readSelectedSurface()
             }
             guard watchIntakeCurrent(owner), lease.isCurrent else { return }
+            let watchAppAbsent = await receiver.watchAppAbsent()
+            guard !watchAppAbsent, watchIntakeCurrent(owner), lease.isCurrent else { return }
             let snapshot = try await owner.host.watchSnapshot()
             guard watchIntakeCurrent(owner), lease.isCurrent else { return }
             try await receiver.updateApplicationContext(snapshot.applicationContext(), isCurrent: { lease.isCurrent })
@@ -11985,7 +12014,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let owner = ForegroundSyncOwner(id: intent.id, host: intent.host, startupToken: intent.startupToken,
             reason: intent.reason, generation: foregroundSyncGeneration)
         foregroundSyncOwner = owner
-        busy = true
+        if intent.reason == .retention { beginQuietOperation() } else { busy = true }
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
         if reminderHandoverFixtureEnabled { reminderHandoverForegroundAdmissions += 1 }
         #endif
@@ -12030,6 +12059,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     else { throw CocoaError(.coderReadCorrupt) }
                     guard value.text("outcome") != "failed" else { throw CocoaError(.fileWriteUnknown) }
                     retentionPurged = value.text("outcome") == "purged"
+                    if retentionPurged { self.showQuietOperation() }
                 } else {
                     try self.validateForegroundSyncReply(result)
                     syncSucceeded = result.flag("ok") && result.object("value").flag("success")
@@ -12177,10 +12207,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard refreshRequested, reminderCaptureHandoverOwner == nil,
               workspaceAdmissionsOpen, ready, !busy, !retryNeeded else { return }
         refreshRequested = false
-        Task { await refresh() }
+        Task { await refresh(quiet: true) }
     }
 
-    func refresh(keepsPreferences: Bool = false) async {
+    func refresh(keepsPreferences: Bool = false, quiet: Bool = false) async {
         guard workspaceAdmissionsOpen else { return }
         if let owner = reviewProjectTaskOwner, !reviewProjectTaskOwned(owner) {
             reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
@@ -12202,7 +12232,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard reminderCaptureHandoverOwner == nil else { refreshRequested = true; return }
         guard surfaceRefreshAllowed else { return }
         guard !busy else { refreshRequested = true; return }
-        busy = true
+        if quiet { beginQuietOperation() } else { busy = true }
         defer { finishOperation() }
         if heldTapTestBusyHoldOnce, selectedSurface == .focus {
             heldTapTestBusyHoldOnce = false
@@ -15253,6 +15283,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !fieldEdit || result.text("field") == gtdWorkflowEdit.text("field"),
               result.text("type") == gtdWorkflowEdit.text("type"), result["changed"] is Bool,
               try json(["value": result["value"] ?? NSNull()]) == json(["value": gtdWorkflowEdit["value"] ?? NSNull()]) else { throw CocoaError(.coderReadCorrupt) }
+        if result.text("type") == "pomodoro", result.flag("changed") { pomodoroNeedsRead = true }
         if settingsGtdPomodoroPresented, !gtdPomodoroNoticeShown, result.flag("changed"), result.flag("value"),
            ["pomodoroAutoStartBreaks", "pomodoroAutoStartFocus"].contains(result.text("type")) {
             gtdPomodoroNoticeShown = true
@@ -48390,7 +48421,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             let before = try await readPomodoroPanel(owner)
             let action: String?
-            if before.text("kind") == "uninitialized" { action = "adoptLegacy" }
+            if before.text("kind") == "uninitialized" { action = requestedAction != nil || before.flag("visible") ? "adoptLegacy" : nil }
             else if let requestedAction { action = requestedAction }
             else if before.flag("selectionMissing") { action = "selectTask" }
             else { action = before.flag("needsReconcile") ? "reconcile" : nil }
@@ -48398,7 +48429,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if !holdsBusy {
 
                     guard host === owner, writable() else { pomodoroNeedsRead = true; return }
-                    busy = true; holdsBusy = true
+                    beginQuietOperation(); holdsBusy = true
                 }
                 guard ["adoptLegacy", "reconcile", "toggle", "reset", "switchPhase", "setDurations", "selectTask"].contains(action) else { throw CocoaError(.coderInvalidValue) }
                 var input: CoreObject = ["action": action, "requestId": UUID().uuidString.lowercased(),
@@ -49490,7 +49521,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if pomodoroWorkHost == nil {
 
 
-            if pomodoroPanel.text("kind") != "ready" || pomodoroPanel.flag("visible") { pomodoroNeedsRead = true }
+            if !["ready", "uninitialized"].contains(pomodoroPanel.text("kind")) || pomodoroPanel.flag("visible") { pomodoroNeedsRead = true }
             pomodoroAlarmWakeTicket &+= 1
         }
         defer {

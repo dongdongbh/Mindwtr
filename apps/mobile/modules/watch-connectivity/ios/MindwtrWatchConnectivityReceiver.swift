@@ -91,6 +91,17 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
         Self.isFeatureEnabled && WCSession.isSupported()
     }
 
+    public func watchAppAbsent() async -> Bool {
+        guard isAvailable else { return true }
+        return await withCheckedContinuation { continuation in
+            workQueue.async {
+                let session = WCSession.default
+                continuation.resume(returning: session.activationState == .activated
+                    && !(session.isPaired && session.isWatchAppInstalled))
+            }
+        }
+    }
+
     private static var isFeatureEnabled: Bool {
         Bundle.main.object(forInfoDictionaryKey: featureFlag) as? Bool == true
     }
