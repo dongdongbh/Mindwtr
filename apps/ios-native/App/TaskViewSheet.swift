@@ -2101,7 +2101,12 @@ enum NativeMarkdownLinkURL {
 private struct NativeExternalLinkDiagnostic: EnvironmentKey { static let defaultValue: ((String, String, String) async -> Void)? = nil }
 private struct NativeExternalLinkLabels: EnvironmentKey { static let defaultValue: CoreObject = [:] }
 private struct NativeExternalLinkAdmission: EnvironmentKey { static let defaultValue: () -> Bool = { true } }
+private struct NativeMarkdownLinkProbe: EnvironmentKey { static let defaultValue: ((String) -> Void)? = nil }
 extension EnvironmentValues {
+    var nativeMarkdownLinkProbe: ((String) -> Void)? {
+        get { self[NativeMarkdownLinkProbe.self] }
+        set { self[NativeMarkdownLinkProbe.self] = newValue }
+    }
     var nativeExternalLinkAdmission: () -> Bool {
         get { self[NativeExternalLinkAdmission.self] }
         set { self[NativeExternalLinkAdmission.self] = newValue }
@@ -2158,12 +2163,14 @@ struct NativeMarkdownInline: View {
     @Environment(\.nativeExternalLinkLabels) private var linkLabels
     @Environment(\.nativeExternalLinkDiagnostic) private var linkDiagnostic
     @Environment(\.nativeExternalLinkAdmission) private var linkAdmission
+    @Environment(\.nativeMarkdownLinkProbe) private var linkProbe
 
     var body: some View {
         Text(Self.attributedText(runs, labels: labels, palette: palette, referenceLinks: onReference != nil)).rnFont(size, weight).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
+                linkProbe?("open-url \(url.scheme == "mindwtr-native-row" ? url.absoluteString : "other") admitted=\(linkAdmission()) handler=\(onReference != nil)")
                 guard linkAdmission() else { return .discarded }
                 if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
                    let index = Int(url.lastPathComponent),

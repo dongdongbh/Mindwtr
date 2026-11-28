@@ -39518,6 +39518,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { projectNotesError = error.localizedDescription }
     }
 
+    func recordProjectNotesLinkProbe(_ step: String) {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        projectNotesReferenceProbe += step + "; "
+        #endif
+    }
+
     var projectNotesReferenceEnabled: Bool {
         projectViewOpenEnabled && !appLockConcealed && projectNotesExpanded && !projectNotesEditMode
             && !projectViewOptionsPresented && !projectTaskSortPresented && !projectFiltersPresented

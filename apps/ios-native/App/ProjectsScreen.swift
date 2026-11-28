@@ -2922,6 +2922,7 @@ private struct ProjectNotesPreview: View {
                         .environment(\.layoutDirection, notes.text("direction") == "rtl" ? .rightToLeft : .leftToRight)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("project-notes-content")
+                        .environment(\.nativeMarkdownLinkProbe, { model.recordProjectNotesLinkProbe($0) })
                         .overlay(alignment: .topLeading) { projectNotesReferenceProbeLabel }
                     if model.projectNotesPaging {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 44)
