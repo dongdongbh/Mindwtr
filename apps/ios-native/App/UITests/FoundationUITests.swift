@@ -7771,6 +7771,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "process-inbox-mode")
         let title = app.descendants(matching: .any).matching(identifier: "process-inbox-title").firstMatch
         let scroll = app.scrollViews["process-inbox-scroll"]
+        let undoWindowReason = "Each decision tap and its Undo tap skip XCUITest's idle wait: after a Reference tap XCUITest can wait 60 s for idle while the 5.2 s Undo offer expires (m6gA c11, b34 c11)."
         for (index, choice) in ["reference", "done", "trash"].enumerated() {
             boardEnabled(title)
             XCTAssertEqual(title.value as? String, titles[index])
@@ -7780,12 +7781,14 @@ final class FoundationUITests: XCTestCase {
             let button = app.buttons["process-inbox-choice-" + choice]
             revealPagedElement(app, button, in: scroll)
             let undo = app.buttons["process-inbox-undo"]
-            boardTap(app, button.identifier)
-            XCTAssertTrue(undo.waitForExistence(timeout: 3))
-            expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: undo)
-            waitForExpectations(timeout: 2)
-            XCTAssertTrue(undo.isHittable, "Undo stays visible above the scrolling next task")
-            undo.tap()
+            withoutIdleWait(app, reason: undoWindowReason) {
+                boardTap(app, button.identifier)
+                XCTAssertTrue(undo.waitForExistence(timeout: 3))
+                expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: undo)
+                waitForExpectations(timeout: 2)
+                XCTAssertTrue(undo.isHittable, "Undo stays visible above the scrolling next task")
+                undo.tap()
+            }
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: undo)
             waitForExpectations(timeout: 10)
             XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
@@ -7795,8 +7798,10 @@ final class FoundationUITests: XCTestCase {
         let reference = app.buttons["process-inbox-choice-reference"]
         revealPagedElement(app, reference, in: scroll)
         let undo = app.buttons["process-inbox-undo"]
-        boardTap(app, reference.identifier)
-        XCTAssertTrue(undo.waitForExistence(timeout: 3), "The final decision still offers Undo")
+        withoutIdleWait(app, reason: undoWindowReason) {
+            boardTap(app, reference.identifier)
+            XCTAssertTrue(undo.waitForExistence(timeout: 3), "The final decision still offers Undo")
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: undo)
         waitForExpectations(timeout: 8)
         XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
@@ -9425,7 +9430,9 @@ final class FoundationUITests: XCTestCase {
             var frame = scroll.frame.intersection(app.frame)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
-                frame.size.height = max(0, keyboard.frame.minY - 48 - frame.minY)
+                let inputView = app.otherElements["inputView"].firstMatch
+                let keyboardTop = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
+                frame.size.height = max(0, keyboardTop - frame.minY)
             }
             let toolbar = app.descendants(matching: .any).matching(identifier: "markdown-toolbar").firstMatch
             if toolbar.exists && toolbar.frame.intersects(frame) {
@@ -9582,6 +9589,7 @@ final class FoundationUITests: XCTestCase {
             + ["calendar-day-timeline", "calendar-layout-scroll", "inbox-scroll", "inbox-mind-sweep-primary", "inbox-sort-open"])
         let row = try XCTUnwrap(shownHours.first, "An hour label must be shown below the all-day section")
         let keptTab = app.staticTexts["kept-tab-accessibility-probe"]
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "calendar-hour-label-"), object: keptTab)], timeout: 5)
         let reachable = keptTab.exists ? keptTab.label.components(separatedBy: CharacterSet(charactersIn: "=,")) : []
         XCTAssertTrue(reachable.contains { $0.hasPrefix("calendar-hour-label-") }, "Hour labels must be reachable to VoiceOver")
         XCTAssertFalse(reachable.contains { $0.hasPrefix("inbox-") }, "No hidden Inbox control may be reachable over the Calendar")
@@ -11257,9 +11265,10 @@ final class FoundationUITests: XCTestCase {
         }
         func replace(_ field: XCUIElement, with value: String) {
             reveal(field)
-            field.tap()
-            field.typeKey("a", modifierFlags: .command)
-            field.typeText(value)
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            let old = (field.value as? String ?? "").count
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old) + value)
+            XCTAssertEqual(field.value as? String, value)
         }
         func waitForFailure() {
             XCTAssertTrue(app.staticTexts["focus-filter-error"].waitForExistence(timeout: 10))

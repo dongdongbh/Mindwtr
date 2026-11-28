@@ -128,9 +128,10 @@ struct InboxScreen: View {
                     .accessibilityIdentifier("kept-tab-accessibility-probe")
                     .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
                     .task(id: "\(keptTabSelected) \(model.menuPanelPresented)") {
-                        for delay: UInt64 in [1_000_000_000, 2_000_000_000] {
-                            do { try await Task.sleep(nanoseconds: delay) } catch { return }
-                            keptTabAccessibilityProbe = "shown=\(keptTabSelected) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
+                        while true {
+                            do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                            let next = "shown=\(keptTabSelected) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
+                            if next != keptTabAccessibilityProbe { keptTabAccessibilityProbe = next }
                         }
                     }
             }
@@ -748,7 +749,11 @@ final class KeptTabListAccessibilityView: UIView {
 }
 
 @MainActor enum KeptTabAccessibilityProbe {
+    #if DEBUG || NATIVE_DEVICE_TEST
     static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-kept-tab-accessibility")
+    #else
+    static let enabled = false
+    #endif
 
     static func reachable() -> [String] {
         var found = Set<String>()
