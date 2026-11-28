@@ -7881,6 +7881,8 @@ final class FoundationUITests: XCTestCase {
 
     func testWeeklyReviewMindSweepReturnsToCheckpoint() {
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library",
+                               seedLibrary(app, seedDocument(tasks: [seedTask("weekly-sweep-inbox", "Weekly sweep inbox item")]))]
         app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardSelectAllAreas(app)
