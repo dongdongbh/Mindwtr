@@ -7621,6 +7621,7 @@ final class FoundationUITests: XCTestCase {
         let taskID = String(app.buttons["Checklist saved"].identifier.dropFirst("task-title-".count))
         boardTap(app, "task-status-" + taskID)
         boardTap(app, "task-complete")
+        XCTAssertTrue(app.buttons["task-complete"].waitForNonExistence(timeout: 10))
         boardTap(app, "tab-menu")
         boardTap(app, "menu-history")
         let doneRow = app.collectionViews["done-scroll"].buttons["Checklist saved"]
