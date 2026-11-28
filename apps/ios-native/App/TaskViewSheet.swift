@@ -539,7 +539,7 @@ struct TaskViewSheet: View {
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
             guard rows.indices.contains(index) else { return }
-            reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: .center)
+            reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
     }
 
