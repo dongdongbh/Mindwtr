@@ -9424,15 +9424,26 @@ final class FoundationUITests: XCTestCase {
         } else { XCTAssertEqual(input.value as? String, text) }
     }
 
+    private func keyboardCoverTop(_ app: XCUIApplication, _ keyboard: XCUIElement) -> CGFloat {
+        let inputView = app.otherElements["inputView"].firstMatch
+        var top = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
+        let host = app.windows.containing(.keyboard, identifier: nil).firstMatch
+        guard host.exists else { return top }
+        let window = host.frame
+        for band in host.otherElements.allElementsBoundByIndex {
+            let frame = band.frame
+            if frame.width >= window.width - 1, frame.minY > window.minY + 100, frame.minY < top { top = frame.minY }
+        }
+        return top
+    }
+
     private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
-                let inputView = app.otherElements["inputView"].firstMatch
-                let keyboardTop = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
-                frame.size.height = max(0, keyboardTop - frame.minY)
+                frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
             }
             let toolbar = app.descendants(matching: .any).matching(identifier: "markdown-toolbar").firstMatch
             if toolbar.exists && toolbar.frame.intersects(frame) {
