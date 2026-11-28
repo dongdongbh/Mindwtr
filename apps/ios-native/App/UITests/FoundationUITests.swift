@@ -9071,7 +9071,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(app.staticTexts["board-count-" + status].label, count)
         }
 
-        query.tap(); query.typeText(" next")
+        replaceTextView(query, with: title + " next")
         app.buttons["area-open"].tap()
         boardEnabled(app.buttons["area-option-__all__"])
         app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
