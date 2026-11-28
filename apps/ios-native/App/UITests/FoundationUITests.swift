@@ -24416,9 +24416,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task92KeyboardDone(_ app: XCUIApplication) {
-        let keyboard = app.keyboards.firstMatch
-        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: keyboard.frame.maxX - 40, dy: keyboard.frame.minY - 22)).tap()
+        let done = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@",
+                                                    "manage-person-", "keyboard-done")).firstMatch
+        boardEnabled(done, timeout: 10); done.tap()
     }
 
     private func task92OpenPersonEditor(_ app: XCUIApplication) {
