@@ -428,7 +428,11 @@ struct TaskViewSheet: View {
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
                 .scrollDismissesKeyboard(.interactively)
-                .onPreferenceChange(ChecklistRowFramesPreference.self) { checklistFrames = $0 }
+                .onPreferenceChange(ChecklistRowFramesPreference.self) { frames in
+                    let rowAppeared = !Set(frames.keys).isSubset(of: Set(checklistFrames.keys))
+                    checklistFrames = frames
+                    if rowAppeared { scrollChecklistFocus(reader) }
+                }
                 .task(id: checklistDragRow != nil) {
                     while checklistDragRow != nil, !Task.isCancelled {
                         if !frozen { checklistDragTarget = checklistDropTarget() }
@@ -540,7 +544,6 @@ struct TaskViewSheet: View {
             reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
         DispatchQueue.main.async(execute: scroll)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: scroll)
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
