@@ -48,6 +48,7 @@ struct TaskViewSheet: View {
     @State private var checklistFrames: [String: CGRect] = [:]
     @State private var checklistKeyboardHeight: CGFloat = 0
     @State private var checklistScrollProbe = ""
+    @State private var keyboardFrameGeneration = 0
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -461,10 +462,11 @@ struct TaskViewSheet: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                    checklistKeyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                    checklistKeyboardHeight = 0
+                    releaseKeyboardPadding()
                 }
                 .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
                 .accessibilityIdentifier("task-editor-scroll")
@@ -552,6 +554,14 @@ struct TaskViewSheet: View {
         #endif
     }
 
+    private func releaseKeyboardPadding() {
+        keyboardFrameGeneration &+= 1
+        let generation = keyboardFrameGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if keyboardFrameGeneration == generation { checklistKeyboardHeight = 0 }
+        }
+    }
+
     private func probeChecklistScroll(_ step: String) {
         #if DEBUG || NATIVE_DEVICE_TEST
         checklistScrollProbe += step + " pad=\(Int(checklistKeyboardHeight)); "
@@ -574,6 +584,7 @@ struct TaskViewSheet: View {
             let identity = rows[index].identity
             probeChecklistScroll("scroll row=\(index) laidOut=\(checklistFrames[identity] != nil) top=\(Int(checklistFrames[identity]?.minY ?? -1))")
             reader.scrollTo("task-checklist-row-\(identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
+            DispatchQueue.main.async { probeChecklistScroll("after row=\(index) top=\(Int(checklistFrames[identity]?.minY ?? -1))") }
         }
         DispatchQueue.main.async(execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
