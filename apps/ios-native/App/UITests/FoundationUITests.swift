@@ -22440,6 +22440,8 @@ final class FoundationUITests: XCTestCase {
             waitForExpectations(timeout: timeout)
         }
         func reveal(_ element: XCUIElement, upward: Bool = true) {
+            let editor = app.scrollViews["task-editor-scroll"]
+            if !element.isHittable && editor.exists { revealPagedElement(app, element, in: editor) }
             for _ in 0..<12 where !element.isHittable {
                 if upward { app.swipeUp() } else { app.swipeDown() }
             }

@@ -46,8 +46,7 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
-    @State private var checklistKeyboardHeight: CGFloat = 0
-    @State private var keyboardFrameGeneration = 0
+    @State private var keyboardHeight: CGFloat = 0
     @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
@@ -429,7 +428,6 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
-                    .padding(.bottom, checklistKeyboardHeight)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
                 .id(editing)
@@ -465,13 +463,11 @@ struct TaskViewSheet: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                    let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
-                    if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
+                    keyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                    releaseKeyboardPadding()
+                    keyboardHeight = 0
                 }
-                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus() }
                 .accessibilityIdentifier("task-editor-scroll")
             }
         }
@@ -549,14 +545,6 @@ struct TaskViewSheet: View {
         fileImporterID = nil
     }
 
-    private func releaseKeyboardPadding() {
-        keyboardFrameGeneration &+= 1
-        let generation = keyboardFrameGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if keyboardFrameGeneration == generation { checklistKeyboardHeight = 0 }
-        }
-    }
-
     private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
         let scroll = {
@@ -575,7 +563,7 @@ struct TaskViewSheet: View {
     private func scrollChecklistRow(_ identity: String) {
         guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
-        let keyboardTop = checklistKeyboardHeight > 0 ? UIScreen.main.bounds.maxY - checklistKeyboardHeight : viewport.maxY
+        let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
         guard visibleBottom - visibleTop > row.height else { return }
         let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
