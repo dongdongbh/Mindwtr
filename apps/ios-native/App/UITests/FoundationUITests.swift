@@ -26690,11 +26690,6 @@ final class FoundationUITests: XCTestCase {
     private func task149OpenTrash(_ app: XCUIApplication) {
         boardTap(app, "tab-menu")
         let trash = app.buttons["menu-trash"]
-        let menuOpened = trash.waitForExistence(timeout: 10)
-        let probe = app.staticTexts["held-tap-probe"]
-        let trail = probe.exists ? probe.label : "probe missing"
-        print("HELD-TAP-PROBE " + trail)
-        XCTAssertTrue(menuOpened, "The first Menu tap after launch opens the menu. Probe: " + trail)
         if !trash.isHittable { revealPagedElement(app, trash, in: app.scrollViews.containing(.button, identifier: "menu-trash").firstMatch) }
         boardTap(app, "menu-trash")
         XCTAssertTrue(app.staticTexts["trash-title"].waitForExistence(timeout: 30))

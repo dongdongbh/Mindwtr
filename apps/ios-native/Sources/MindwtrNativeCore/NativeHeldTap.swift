@@ -11,7 +11,6 @@ public struct NativeHeldTap<Context: Equatable & Sendable, Action> {
     public init() {}
 
     public var isHolding: Bool { pending != nil }
-    public var heldOrigin: NativeHeldTapOrigin<Context>? { pending?.origin }
 
     public mutating func hold(_ action: Action, context: Context, now: ContinuousClock.Instant,
                               replaying origin: NativeHeldTapOrigin<Context>?) {
