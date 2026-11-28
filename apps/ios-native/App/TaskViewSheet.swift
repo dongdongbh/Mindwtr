@@ -565,13 +565,14 @@ struct TaskViewSheet: View {
                   editing, !readOnly, !checklistReordering,
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else {
                 probeChecklistScroll("skip row=\(index) focus=\(focusedChecklistIndex.map(String.init) ?? "nil")"
-                    + " model=\(model.taskChecklistFocusIndex.map(String.init) ?? "nil") editing=\(editing) reorder=\(checklistReordering)")
+                    + " model=\(model.taskChecklistFocusIndex.map(String.init) ?? "nil") editing=\(editing) readOnly=\(readOnly)"
+                    + " reorder=\(checklistReordering) items=\(model.taskChecklistField.objects("items").map { $0.number("index") })")
                 return
             }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { probeChecklistScroll("no-row row=\(index)"); return }
+            guard rows.indices.contains(index) else { probeChecklistScroll("no-row row=\(index) rows=\(rows.count)"); return }
             let identity = rows[index].identity
-            probeChecklistScroll("scroll row=\(index) top=\(Int(checklistFrames[identity]?.minY ?? -1))")
+            probeChecklistScroll("scroll row=\(index) laidOut=\(checklistFrames[identity] != nil) top=\(Int(checklistFrames[identity]?.minY ?? -1))")
             reader.scrollTo("task-checklist-row-\(identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
         }
         DispatchQueue.main.async(execute: scroll)
