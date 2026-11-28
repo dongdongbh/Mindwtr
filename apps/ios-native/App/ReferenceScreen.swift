@@ -473,7 +473,7 @@ struct StatusListContent: View {
             .confirmationDialog(referenceStatusOptions.text("title"), isPresented: $referenceStatusMenuPresented, titleVisibility: .visible) {
                 ForEach(Array(referenceStatusOptions.objects("options").enumerated()), id: \.offset) { _, option in
                     Button((option.flag("selected") ? "✓ " : "") + option.text("label")) {
-                        guard referenceStatusIsCurrent, enabled, !model.busy, !model.retryNeeded else {
+                        guard referenceStatusIsCurrent, enabled || model.busy, !model.retryNeeded else {
                             closeReferenceStatusMenu()
                             return
                         }
@@ -481,7 +481,7 @@ struct StatusListContent: View {
                         closeReferenceStatusMenu()
                         onStatusChange?(displayed, option.text("status"))
                     }
-                    .disabled(!referenceStatusIsCurrent || !enabled || model.busy || model.retryNeeded)
+                    .disabled(!referenceStatusIsCurrent || !(enabled || model.busy) || model.retryNeeded)
                     .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier("reference-status-" + option.text("status"))
                 }

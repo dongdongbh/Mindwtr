@@ -35958,6 +35958,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func changeReferenceTaskStatus(_ displayed: CoreObject, status: String) async {
+        if heldWhileBusy({ [weak self] in await self?.changeReferenceTaskStatus(displayed, status: status) }) { return }
         guard referenceActionsEnabled, referenceTaskStatusContext(displayed) != nil else { return }
         if status == "next" {
             await moveReferenceTaskToNext(expectedID: displayed.text("id"), expectedRevision: displayed.text("taskRevision"))
