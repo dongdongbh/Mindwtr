@@ -2217,45 +2217,66 @@ struct NativeMarkdownInline: View {
     @Environment(\.nativeExternalLinkLabels) private var linkLabels
     @Environment(\.nativeExternalLinkDiagnostic) private var linkDiagnostic
     @Environment(\.nativeExternalLinkAdmission) private var linkAdmission
+    @Environment(\.openURL) private var outerOpenURL
+
+    private enum LinkRoute { case handled, discarded, system }
 
     var body: some View {
         Text(Self.attributedText(runs, labels: labels, palette: palette, referenceLinks: onReference != nil)).rnFont(size, weight).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
-                guard linkAdmission() else { return .discarded }
-                if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
-                   let index = Int(url.lastPathComponent),
-                   url.absoluteString == "mindwtr-native-row://reference/\(index)",
-                   runs.indices.contains(index), runs[index].text("type") == "link",
-                   ["task", "project"].contains(runs[index].object("target").text("kind")) {
-                    onReference(index)
-                    return .handled
+                switch route(url) {
+                case .handled: return .handled
+                case .discarded: return .discarded
+                case .system: return .systemAction
                 }
-                if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
-                   let original = NativeMarkdownLinkURL.originalHref(url, runs: runs) {
-                    Task {
-                        await NativeNoteAppLink.open(original, surface: "markdown", admission: linkAdmission) { opened in
-                            await linkDiagnostic?(opened ? "opened" : "failed", "markdown", scheme)
-                            if !opened { NativeNoteAppLink.showFailure(original, labels: linkLabels, admission: linkAdmission) }
-                        }
-                    }
-                    return .handled
-                }
-                return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "")
-                    ? .systemAction : .discarded
             })
             .accessibilityActions {
-                if let onReference {
-                    ForEach(Self.referenceIndices(runs), id: \.self) { index in
-                        Button(runs[index].text("text")) { if linkAdmission() { onReference(index) } }
-                    }
+                ForEach(Self.linkIndices(runs, referenceLinks: onReference != nil), id: \.self) { index in
+                    Button(runs[index].text("text")) { activateLink(index) }
                 }
             }
     }
 
-    static func referenceIndices(_ runs: [CoreObject]) -> [Int] {
-        runs.indices.filter { runs[$0].text("type") == "link" && ["task", "project"].contains(runs[$0].object("target").text("kind")) }
+    private func activateLink(_ index: Int) {
+        guard runs.indices.contains(index),
+              let url = Self.linkURL(runs[index], index: index, referenceLinks: onReference != nil) else { return }
+        if route(url) == .system { outerOpenURL(url) }
+    }
+
+    private func route(_ url: URL) -> LinkRoute {
+        guard linkAdmission() else { return .discarded }
+        if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
+           let index = Int(url.lastPathComponent),
+           url.absoluteString == "mindwtr-native-row://reference/\(index)",
+           runs.indices.contains(index), runs[index].text("type") == "link",
+           ["task", "project"].contains(runs[index].object("target").text("kind")) {
+            onReference(index)
+            return .handled
+        }
+        if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
+           let original = NativeMarkdownLinkURL.originalHref(url, runs: runs) {
+            Task {
+                await NativeNoteAppLink.open(original, surface: "markdown", admission: linkAdmission) { opened in
+                    await linkDiagnostic?(opened ? "opened" : "failed", "markdown", scheme)
+                    if !opened { NativeNoteAppLink.showFailure(original, labels: linkLabels, admission: linkAdmission) }
+                }
+            }
+            return .handled
+        }
+        return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") ? .system : .discarded
+    }
+
+    static func linkURL(_ run: CoreObject, index: Int, referenceLinks: Bool) -> URL? {
+        guard run.text("type") == "link" else { return nil }
+        if let external = externalURL(run) { return external }
+        guard referenceLinks, ["task", "project"].contains(run.object("target").text("kind")) else { return nil }
+        return URL(string: "mindwtr-native-row://reference/\(index)")
+    }
+
+    static func linkIndices(_ runs: [CoreObject], referenceLinks: Bool) -> [Int] {
+        runs.indices.filter { linkURL(runs[$0], index: $0, referenceLinks: referenceLinks) != nil }
     }
 
     static func attributedText(_ runs: [CoreObject], labels: CoreObject, palette: AppPalette, referenceLinks: Bool = false) -> AttributedString {
