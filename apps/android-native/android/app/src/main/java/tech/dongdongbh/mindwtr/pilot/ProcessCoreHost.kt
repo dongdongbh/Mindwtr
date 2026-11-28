@@ -198,7 +198,8 @@ internal object ProcessCoreHost {
     private fun coreBundle(app: Application): CoreBundle {
         val hash = runCatching { app.assets.open("core-host.js").use(BytecodeCache::bundleKey) }.getOrDefault("")
         val cache = BytecodeCache(File(app.codeCacheDir, "core-host.qjsc"), BuildConfig.QUICKJS_ENGINE)
-        return CoreBundle(hash, cache) { traced("boot:bundleRead") { app.assets.open("core-host.js").use { it.readBytes() } } }
+        val shipped = { traced("boot:shippedBytecode") { BytecodeCache.readShipped(BuildConfig.QUICKJS_ENGINE, hash) { app.assets.open("core-host.qjsc") } } }
+        return CoreBundle(hash, cache, shipped) { traced("boot:bundleRead") { app.assets.open("core-host.js").use { it.readBytes() } } }
     }
 
 
@@ -222,6 +223,11 @@ internal object ProcessCoreHost {
 
 
     private val engineLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+
+
+    fun benchmarkMemoryProbe() {
+        synchronized(this) { resumedRuntime() }?.let { runtime -> runCatching { runtime.benchmarkMemoryProbe() } }
+    }
 
 
     private fun resumedRuntime(): CoreHost? = boot?.takeIf { it.isDone }?.let { task -> runCatching { task.get() }.getOrNull() }

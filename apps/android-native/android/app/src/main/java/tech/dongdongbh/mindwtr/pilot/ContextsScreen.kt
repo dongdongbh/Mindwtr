@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -72,19 +73,19 @@ fun ContextsList(model: InboxViewModel) = with(model.menu) {
                 ListSearchField(own("contexts").optString("searchQuery"), view.getString("searchPlaceholder"), Modifier.weight(1f)) {
                     typeSearch("contexts", "searchQuery", it)
                 }
-
+                val filtersLabel = t("filters.label")
+                Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clickable(enabled = idle, role = Role.Button) { openDialog("filters"); reload() }
+                    .semantics { contentDescription = filtersLabel }.padding(10.dp)) {
+                    Icon(Lucide.SlidersHorizontal, null, tint = c.tint, modifier = Modifier.size(20.dp))
+                }
                 view.optJSONObject("sort")?.let { sort ->
                     DirectControl(Lucide.ArrowUpDown, sort.getString("accessibilityLabel"), null, null, idle) { openDialog("sort") }
-                }
-                DirectControl(Lucide.Filter, t("filters.label"), null, null, idle) { openDialog("filters"); reload() }
-                if (view.optBoolean("canSave")) {
-                    DirectControl(Lucide.Plus, t("common.save"), null, null, idle) { openContextsSave() }
                 }
             }
         }
         val savedFilters = view.optJSONObject("savedFilters")?.menuObjects("items").orEmpty()
         if (savedFilters.isNotEmpty()) item(key = "saved-filters") {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (filter in savedFilters) {
                     val on = filter.optBoolean("selected")
                     SheetChip(filter.getString("name"), on, excluded = false, enabled = idle) {
@@ -275,7 +276,7 @@ fun TokenPicker(model: InboxViewModel, open: JSONObject) = with(model.menu) {
             else -> act("contextsAction", editTaskTokens(ids, open.getString("field"), open.getString("mode"), values, revisions))
         }
     }
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).clickable(role = Role.Button) { keepDialog(null) }.imePadding().padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { keepDialog(null) }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(18.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }

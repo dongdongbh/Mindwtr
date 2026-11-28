@@ -91,6 +91,52 @@ large-5000 and 1k fixtures, interleaved A/B on archived APKs in quiet windows.
   `sqlite:readRows`, `sqlite:decodeTasks`, `store:normalize`.
   **Next bounded hypothesis:** the load normalizer (88.6 ms at 5k) copies every task a second time right after `mapSqliteTaskRow`;
   shared core, so it needs a frozen-output corpus for RN, desktop and iOS before any change. After that, `JSON.parse` of the read (43 ms).
+- **First start after an install or update (11-27):** [evidence](native-android-cachemiss-2026-11-27.md). The APK now ships the bundle
+  as QuickJS bytecode, compiled at build time by a host program from the same vendored QuickJS sources and keyed like the device
+  cache (bundle hash, engine, length, checksum). Interleaved A/B, n = 8 per arm: first content after a fresh install, empty
+  **873.5 → 291 ms**, 5k **1538.5 → 943 ms**. The phone's own background compile was byte-identical to the shipped file on all 16
+  candidate installs (logged as `v1.3.10/android-shipped-bytecode`); a corrupt or truncated asset falls back to parsing the source
+  (checked on the phone). APK +3.66 MB. Starts from the device cache are unchanged (cache-hit A/B at 5k, n = 20 each: 527 vs 527 ms).
+  **Next:** the asset read is 51–64 ms (inflate, copy, checksum); an uncompressed asset would cut most of it for about 5.9 MB more APK.
+- **Load normalizer at 5k (11-27):** [evidence](native-android-load-normalizer-2026-11-27.md). `normalizeTaskForLoad` (shared core)
+  copied every task twice and ran a full key comparison. It now checks field by field whether the task is already normalized and
+  returns it, or makes one copy. Output, key order and object identity are unchanged (frozen corpus of 216 digests recorded from the
+  old code, mutants caught, a test that keeps the check and copy field lists equal). S23, interleaved A/B, n = 20 each: 5k first
+  content **529 → 493 ms**, `store:normalize` 89.7 → 49.9 ms; with `rev`/`revBy` on every row **549 → 488 ms**, 109.2 → 40.9 ms;
+  empty unchanged (232 vs 229). Desktop and RN not measured.
+  **Next:** `JSON.parse` of the read (about 43 ms), then `sqlite:decodeTasks` (29 ms).
+- **SQL read reply at 5k (11-28):** [evidence](native-android-boot-read-2026-11-28.md). Android SQL reads now use a second bridge
+  call, `sqlAllArrays`: the column names once, then one value array per row. The bundle builds each row with an object literal made
+  once per column list (`bundle/host-sql-rows.ts`), so the rows match the old `JSON.parse` output (key order, repeated names,
+  `__proto__`, `-0`; frozen corpus from the old reply, mutants caught; 0 mismatches on the phone over 6 starts). Native iOS and an
+  older host keep `sqlAll`. S23, interleaved A/B, n = 20 each: 5k first content **494 → 465 ms** (p90 513 → 502),
+  `sqlite:readRows` 91.9 → 67.3 ms (Kotlin 43.0 → 32.3, QuickJS 48.9 → 35.0); empty unchanged (235 vs 233). Log line
+  `v1.4.0/sql-array-rows`. `sqlite:decodeTasks` unchanged (29.4 ms): a third of it is the task literal; `tags`/`contexts` parsing
+  through `fromJson` and `toStringArray` costs about 4 ms more than bare `JSON.parse` on the phone (shared core, not started).
+- **`[[` task-link search at 5k (11-27):** [evidence](native-android-wikilink-search-2026-11-27.md). Core's
+  `searchMarkdownReferences` (shared) sorted every match with two `localeCompare` calls per comparison, then kept 6; QuickJS
+  normalizes strings on each call. It now keeps only the best few while it walks the list, with the same comparison and the same
+  tie order (frozen corpus of 111 digests from the old code, mutants caught, work-count test). S23, interleaved A/B: one search
+  **153.1 → 19.9 ms** median, p90 164.0 → 24.3 (n = 61 / 80), under the 50 ms typing budget. The bridge adds about 0.4 ms. No cache.
+  A negative `limit` now returns nothing (no caller passes one). Desktop and RN not measured (Bun: 1.8 → 1.2 ms).
+- **Interactions after a month of parity passes (11-28):** [evidence](native-android-interactions-2026-11-28.md). **No
+  regression.** The 10-26 head-to-head scenarios on main `0066f898e` vs the archived `0a10ba227` APK, interleaved ABBA, n = 16 per
+  cell at 5k: tab switches, editor open, capture open, keyboard shown, save and scroll are all inside the control's noise. Cold
+  first content 1059 → 460 ms and warm 108 → 62 ms. Tab "settled" is no longer the ripple (items fade like RN since `cf0e0424f`).
+  **Next:** main draws about 35% more frames for the same flings (not traced); 1k and other entry points were not re-measured.
+- **Memory over repeated use at 5k (11-28):** [evidence](native-android-memory-2026-11-28.md). **No app leak.** 200 cycles of normal
+  use (every tab, editor, quick capture, a Menu screen, search, list scroll), sampled every 20 cycles after a forced GC: QuickJS
+  heap 38.5 MB flat, Java heap 7.9–8.3 MB, native heap 77–80 MB, graphics 55 MB, 1 activity. A Benchmark-only broadcast runs the
+  QuickJS and Java GC and logs the QuickJS heap; `measure-memory-soak-device.mjs` runs the soak. Trap: a soak that dumps the UI at
+  every step grows the Java heap by about 20 KB per cycle. Compose's accessibility delegate keeps action maps for every element an
+  accessibility client reads and clears them only when the view leaves the window (also on upstream main). Use `replay` mode.
+  Cold-start PSS at 5k without a GC: native 204 MB, RN 281 MB (n = 3 each). Not attributed: the shared `System` row grows about
+  3 MB per run and levels off.
+- **Fling frames at 5k (11-28):** [evidence](native-android-fling-frames-2026-11-28.md). **Not wasted drawing.** Main draws about
+  35% more frames than `0a10ba227` for the same 5 flings because its Inbox keeps scrolling: the old list stopped at its **More**
+  button (row 50), so the last two flings ended in 355 ms, while main loads the next rows by itself (`7647451e4`, as RN's FlatList
+  scrolls on). Both draw at 120 Hz while moving (117.5 vs 118.0 fps) and no frame after the list stops. Scroll A/Bs must use flings
+  that reach no list end on either build. On flings 1 and 2 only, app-caused misses are 1.0% vs 1.5% (not traced).
 
 September 15 shared-core update: [archive reactivation candidate validation](archive-reactivation-2026-09-15.md) removes repeated full-section projections. This is synthetic core work-count evidence; native desktop and mobile latency remain unmeasured for this change.
 
@@ -477,6 +523,9 @@ mounted-row bounds, offscreen work, GC/allocations, and retained memory after
 returning idle. Measure cold canonical reads/migrations separately from warm
 loading and IPC transfer. Profile native Settings configuration/keyring reads on
 appropriate test profiles; portable Linux mode bypasses the OS keyring.
+
+Native Android at 5k has a retained-memory baseline: no app growth over 200 cycles
+([2026-11-28](native-android-memory-2026-11-28.md)). Desktop, RN and native iOS are not measured.
 
 Acceptance: stable virtualization and selection/edit state, no sustained growth
 across repeated cycles, complete readiness without backup-only/error/locked false
