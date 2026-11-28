@@ -2245,6 +2245,17 @@ struct NativeMarkdownInline: View {
                 return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "")
                     ? .systemAction : .discarded
             })
+            .accessibilityActions {
+                if let onReference {
+                    ForEach(Self.referenceIndices(runs), id: \.self) { index in
+                        Button(runs[index].text("text")) { if linkAdmission() { onReference(index) } }
+                    }
+                }
+            }
+    }
+
+    static func referenceIndices(_ runs: [CoreObject]) -> [Int] {
+        runs.indices.filter { runs[$0].text("type") == "link" && ["task", "project"].contains(runs[$0].object("target").text("kind")) }
     }
 
     static func attributedText(_ runs: [CoreObject], labels: CoreObject, palette: AppPalette, referenceLinks: Bool = false) -> AttributedString {
