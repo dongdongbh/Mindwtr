@@ -47,7 +47,6 @@ struct TaskViewSheet: View {
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
     @State private var checklistKeyboardHeight: CGFloat = 0
-    @State private var checklistScrollProbe = ""
     @State private var keyboardFrameGeneration = 0
     @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
@@ -439,7 +438,7 @@ struct TaskViewSheet: View {
                 .onPreferenceChange(ChecklistRowFramesPreference.self) { frames in
                     let rowAppeared = !Set(frames.keys).isSubset(of: Set(checklistFrames.keys))
                     checklistFrames = frames
-                    if rowAppeared { scrollChecklistFocus(reader) }
+                    if rowAppeared { scrollChecklistFocus() }
                 }
                 .task(id: checklistDragRow != nil) {
                     while checklistDragRow != nil, !Task.isCancelled {
@@ -448,7 +447,7 @@ struct TaskViewSheet: View {
                     }
                 }
                 .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
-                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus(reader) }
+                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus() }
                 .onChange(of: error) { message in
                     guard message != nil else { return }
                     DispatchQueue.main.async { reader.scrollTo("task-view-error", anchor: .top) }
@@ -462,21 +461,18 @@ struct TaskViewSheet: View {
                     DispatchQueue.main.async { reader.scrollTo("task-recovery-checkpoint-error", anchor: .top) }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    scrollChecklistFocus(reader)
+                    scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                     let height = max(0, UIScreen.main.bounds.maxY - frame.minY)
-                    probeChecklistScroll("keyboard=\(Int(height))")
                     if height > 0 { keyboardFrameGeneration &+= 1; checklistKeyboardHeight = height } else { releaseKeyboardPadding() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                    probeChecklistScroll("keyboard-hide")
                     releaseKeyboardPadding()
                 }
-                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
+                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus() }
                 .accessibilityIdentifier("task-editor-scroll")
-                .overlay(alignment: .topLeading) { checklistScrollProbeLabel }
             }
         }
         .foregroundStyle(palette.text).background(palette.card)
@@ -553,13 +549,6 @@ struct TaskViewSheet: View {
         fileImporterID = nil
     }
 
-    @ViewBuilder private var checklistScrollProbeLabel: some View {
-        #if DEBUG || NATIVE_DEVICE_TEST
-        Text(checklistScrollProbe).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
-            .accessibilityIdentifier("checklist-scroll-probe")
-        #endif
-    }
-
     private func releaseKeyboardPadding() {
         keyboardFrameGeneration &+= 1
         let generation = keyboardFrameGeneration
@@ -568,50 +557,33 @@ struct TaskViewSheet: View {
         }
     }
 
-    private func probeChecklistScroll(_ step: String) {
-        #if DEBUG || NATIVE_DEVICE_TEST
-        checklistScrollProbe += step + " pad=\(Int(checklistKeyboardHeight)); "
-        #endif
-    }
-
-    private func scrollChecklistFocus(_ reader: ScrollViewProxy) {
+    private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
         let scroll = {
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
-                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else {
-                probeChecklistScroll("skip row=\(index) focus=\(focusedChecklistIndex.map(String.init) ?? "nil")"
-                    + " model=\(model.taskChecklistFocusIndex.map(String.init) ?? "nil") editing=\(editing) readOnly=\(readOnly)"
-                    + " reorder=\(checklistReordering) items=\(model.taskChecklistField.objects("items").map { $0.number("index") })")
-                return
-            }
+                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { probeChecklistScroll("no-row row=\(index) rows=\(rows.count)"); return }
-            let identity = rows[index].identity
-            let before = editorScrollBox.view?.contentOffset.y ?? -1
-            let moved = scrollChecklistRow(identity)
-            probeChecklistScroll("scroll row=\(index) laidOut=\(checklistFrames[identity] != nil) top=\(Int(checklistFrames[identity]?.minY ?? -1))"
-                + " scrollView=\(editorScrollBox.view != nil) moved=\(moved) offset=\(Int(before))->\(Int(editorScrollBox.view?.contentOffset.y ?? -1))")
-            DispatchQueue.main.async { probeChecklistScroll("after row=\(index) top=\(Int(checklistFrames[identity]?.minY ?? -1))") }
+            guard rows.indices.contains(index) else { return }
+            scrollChecklistRow(rows[index].identity)
         }
         DispatchQueue.main.async(execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
     }
 
-    private func scrollChecklistRow(_ identity: String) -> Bool {
-        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return false }
+    private func scrollChecklistRow(_ identity: String) {
+        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
         let keyboardTop = checklistKeyboardHeight > 0 ? UIScreen.main.bounds.maxY - checklistKeyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
-        guard visibleBottom - visibleTop > row.height else { return false }
+        guard visibleBottom - visibleTop > row.height else { return }
         let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
         let inset = scrollView.adjustedContentInset
         let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
         let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
-        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return false }
+        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return }
         scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
-        return true
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
