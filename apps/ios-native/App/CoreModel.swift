@@ -1741,6 +1741,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectNotesPaging = false
     private(set) var projectNotesError: String?
     private(set) var projectNotesReferenceError: String?
+    #if DEBUG || NATIVE_DEVICE_TEST
+    private(set) var projectNotesReferenceProbe = ""
+    #endif
     private(set) var projectNotesReferenceOpening = false
     private(set) var projectNotesEditMode = false
     private(set) var projectNotesDraft = ""
@@ -39488,8 +39491,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openProjectNotesReference(projectID: String, revision: String,
                                    blockIndex: Int, itemIndex: Int?, inlineIndex: Int) async {
+        func probe(_ step: String) {
+            #if DEBUG || NATIVE_DEVICE_TEST
+            projectNotesReferenceProbe += step + " surface=\(selectedSurface == .project) current=\(projectCurrent) notes=\(projectNotesCurrent)"
+                + " expanded=\(projectNotesExpanded) edit=\(projectNotesEditMode) busy=\(busy) task=\(taskPresented)"
+                + " revision=\(projectNotes.text("revision") == revision) mutation=\(projectDetail.text("mutationRevision") == revision)"
+                + " dirty=\(projectNotesDirty) pending=\(projectNotesWritePending) retry=\(retryNeeded); "
+            #endif
+        }
         guard projectNotesReferenceEnabled, projectHeader.text("id") == projectID,
-              projectNotes.text("revision") == revision else { return }
+              projectNotes.text("revision") == revision else { probe("refused-entry"); return }
         let session = projectFilterSession
         projectNotesReferenceOpening = true
         projectNotesReferenceError = nil
@@ -39509,10 +39520,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
         guard await flushProjectNotesEdit(), sourceCurrent(), !busy else {
+            probe("stale-before-read")
             refuseCurrentSource()
             return
         }
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt {
+            probe("recovery-gate")
             taskRecoveryConflict = "A saved task draft needs a decision before following a Notes link."
             taskRecoveryGateVisible = true
             return
@@ -39531,14 +39544,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         } catch {
             finishOperation()
+            probe("target-refused")
             refuseCurrentSource()
             return
         }
         finishOperation()
         guard sourceCurrent(), !busy else {
+            probe("stale-after-read")
             refuseCurrentSource()
             return
         }
+        probe("target-\(target.text("kind"))-self=\(target.text("id") == projectID)")
         if target.text("kind") == "task" {
             prepareTaskPresentation(target.text("id"))
             await readTaskView()
@@ -39547,6 +39563,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         } else if target.text("id") != projectID {
             await presentProject(["id": target.text("id")], caller: projectCaller)
+            probe("presented=\(projectHeader.text("id") == target.text("id"))")
             if projectCurrent && projectHeader.text("id") == target.text("id") {
                 NSLog("Native iOS Project Notes reference opened releaseCheck=v1.3.4/ios-project-notes-links destination=project")
             }

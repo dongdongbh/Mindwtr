@@ -5739,7 +5739,11 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-view-close"].exists)
         follow("Task123 target project")
         boardEnabled(app.buttons["project-back"])
-        XCTAssertTrue(app.staticTexts["Task123 Target"].waitForExistence(timeout: 10))
+        let opened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 10)
+        let probe = app.staticTexts["project-notes-reference-probe"]
+        let trail = probe.exists ? probe.label : "probe missing"
+        print("PROJECT-NOTES-REFERENCE-PROBE " + trail)
+        XCTAssertTrue(opened, "Following the target project link opens it. Probe: " + trail)
         boardTap(app, "project-back")
         boardEnabled(app.buttons["project-open-task123-source"])
         app.terminate(); projects(); notes()
