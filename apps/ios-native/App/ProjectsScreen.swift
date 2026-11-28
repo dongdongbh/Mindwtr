@@ -2875,13 +2875,6 @@ private struct ProjectNotesPreview: View {
     let model: CoreModel
     let palette: AppPalette
 
-    @ViewBuilder private var projectNotesReferenceProbeLabel: some View {
-        #if DEBUG || NATIVE_DEVICE_TEST
-        Text(model.projectNotesReferenceProbe).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
-            .accessibilityIdentifier("project-notes-reference-probe")
-        #endif
-    }
-
     var body: some View {
         Group {
             if let message = model.projectNotesError {
@@ -2922,8 +2915,6 @@ private struct ProjectNotesPreview: View {
                         .environment(\.layoutDirection, notes.text("direction") == "rtl" ? .rightToLeft : .leftToRight)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("project-notes-content")
-                        .environment(\.nativeMarkdownLinkProbe, { model.recordProjectNotesLinkProbe($0) })
-                        .overlay(alignment: .topLeading) { projectNotesReferenceProbeLabel }
                     if model.projectNotesPaging {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 44)
                     } else if blocks.count < notes.number("total") {

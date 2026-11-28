@@ -5727,9 +5727,7 @@ final class FoundationUITests: XCTestCase {
                 boardEnabled(link)
             }
             XCTAssertLessThan(link.frame.maxY, app.frame.maxY - 34, "\(title) sits in the home indicator band")
-            XCTAssertTrue(link.exists)
-            print("PROJECT-NOTES-LINK-TAP \(title) hittable=\(link.isHittable) frame=\(link.frame)")
-            link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(link.exists); link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         projects(); notes()
         follow("Task123 heading task")
@@ -5741,18 +5739,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-view-close"].exists)
         follow("Task123 target project")
         boardEnabled(app.buttons["project-back"])
-        let opened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 10)
-        let probe = app.staticTexts["project-notes-reference-probe"]
-        var trail = probe.exists ? probe.label : "probe missing"
-        if !opened {
-            let link = app.links["Task123 target project"]
-            print("PROJECT-NOTES-LINK-RETAP hittable=\(link.isHittable) frame=\(link.frame)")
-            link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let retapOpened = app.staticTexts["Task123 Target"].waitForExistence(timeout: 10)
-            trail += " | second centre tap opened=\(retapOpened)" + (probe.exists ? " trail=" + probe.label : "")
-        }
-        print("PROJECT-NOTES-REFERENCE-PROBE " + trail)
-        XCTAssertTrue(opened, "Following the target project link opens it. Probe: " + trail)
+        XCTAssertTrue(app.staticTexts["Task123 Target"].waitForExistence(timeout: 10))
         boardTap(app, "project-back")
         boardEnabled(app.buttons["project-open-task123-source"])
         app.terminate(); projects(); notes()
