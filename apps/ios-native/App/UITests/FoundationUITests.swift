@@ -42871,3 +42871,32 @@ extension FoundationUITests {
         XCTAssertTrue(mismatches.isEmpty, "\(mismatches.count)/\(runs) capture titles lost their typed order: " + mismatches.joined(separator: " | "))
     }
 }
+
+extension FoundationUITests {
+    func testCaptureFooterStaysAboveKeyboard() { captureFooterAboveKeyboard("capture-footer-normal") }
+    func testCaptureFooterStaysAboveKeyboardLargest() { captureFooterAboveKeyboard("capture-footer-largest") }
+
+    private func captureFooterAboveKeyboard(_ shotName: String) {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument())
+        defer { app.terminate() }
+        app.launch()
+        boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input, timeout: 20); input.tap()
+        let keyboard = app.keyboards.firstMatch
+        let keyboardShown = keyboard.waitForExistence(timeout: 5)
+        let space = keyboard.keys["space"]
+        if keyboardShown && space.waitForExistence(timeout: 5) { space.tap() } else { input.typeText(" ") }
+        let save = app.buttons["capture-save"], another = app.switches["capture-add-another"]
+        boardEnabled(another, timeout: 10)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = shotName; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertTrue(save.exists && another.isHittable, "Add another stays on screen with the keyboard up")
+        if keyboardShown && keyboard.exists {
+            XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY - 40, "Save sits above the keyboard and its suggestion bar, as in RN")
+            XCTAssertLessThanOrEqual(another.frame.maxY, keyboard.frame.minY - 40)
+        }
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 15))
+    }
+}

@@ -7,6 +7,7 @@ struct CaptureSheet: View {
     @State private var expanded = false
     @State private var showSyntax = false
     @State private var sheetHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
     private var copy: CoreObject { model.capture.object("text") }
 
     var body: some View {
@@ -19,11 +20,13 @@ struct CaptureSheet: View {
                                 Color.clear.preference(key: CaptureSheetHeight.self, value: content.size.height)
                             })
                     }
-                    .frame(height: min(sheetHeight > 0 ? sheetHeight : geometry.size.height, geometry.size.height))
+                    .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+                    .frame(height: min(sheetHeight > 0 ? sheetHeight + footerHeight : geometry.size.height, geometry.size.height))
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .accessibilityIdentifier("capture-scroll")
                     .scrollDismissesKeyboard(.immediately)
                     .onPreferenceChange(CaptureSheetHeight.self) { sheetHeight = $0 }
+                    .onPreferenceChange(CaptureFooterHeight.self) { footerHeight = $0 }
                 }
                 .accessibilityHidden(model.contextPickerPresented)
             }
@@ -263,26 +266,6 @@ struct CaptureSheet: View {
             }
             if model.error != nil { FailureBanner(model: model, palette: palette) }
 
-            HStack(spacing: 8) {
-                Toggle(isOn: Binding(get: { model.capture.object("addAnother").flag("value") }, set: { _ in
-                    Task { await model.editCapture(model.capture.object("addAnother").object("edit")) }
-                })) { Text(copy.text("addAnother")) }
-                    .labelsHidden().toggleStyle(.switch).fixedSize()
-                    .modifier(ModelDisabled { model.busy || model.retryNeeded }).accessibilityIdentifier("capture-add-another")
-                Text(copy.text("addAnother")).rnFont(12, .semibold)
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 8)
-
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    saveButtons
-                }
-                VStack(alignment: .trailing, spacing: 8) { saveButtons }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .padding(.top, 8)
 
 #if DEBUG && os(iOS) && targetEnvironment(simulator)
             if !model.captureCopilotFixtureState.isEmpty {
@@ -309,8 +292,39 @@ struct CaptureSheet: View {
             }
 #endif
         }
-        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 20)
+        .padding(.horizontal, 16).padding(.top, 12)
         .background { CaptureCorners().fill(palette.card).ignoresSafeArea(edges: .bottom) }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Toggle(isOn: Binding(get: { model.capture.object("addAnother").flag("value") }, set: { _ in
+                    Task { await model.editCapture(model.capture.object("addAnother").object("edit")) }
+                })) { Text(copy.text("addAnother")) }
+                    .labelsHidden().toggleStyle(.switch).fixedSize()
+                    .modifier(ModelDisabled { model.busy || model.retryNeeded }).accessibilityIdentifier("capture-add-another")
+                Text(copy.text("addAnother")).rnFont(12, .semibold)
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 8)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    saveButtons
+                }
+                VStack(alignment: .trailing, spacing: 8) { saveButtons }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, 16).padding(.bottom, 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.card.ignoresSafeArea(edges: .bottom))
+        .background(GeometryReader { footer in
+            Color.clear.preference(key: CaptureFooterHeight.self, value: footer.size.height)
+        })
     }
 
     @ViewBuilder private var captureCopilot: some View {
@@ -795,6 +809,11 @@ private struct CaptureTextInput: UIViewRepresentable {
 }
 
 private struct CaptureSheetHeight: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+private struct CaptureFooterHeight: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
