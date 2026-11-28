@@ -41731,6 +41731,28 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["tab-focus"].isSelected)
     }
 
+    func testMenuTapDuringVisibleWorkOpensWhenTheWorkEnds() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-held-tap-visible-busy-once",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 40)
+        if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        let menu = app.buttons["tab-menu"], capture = app.buttons["capture-open"]
+        boardEnabled(menu); boardEnabled(capture)
+        let menuPoint = menu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        withoutIdleWait(app, reason: "Tab taps during a visible 2.5 s busy spell must not wait for the busy spinner to stop.") {
+            app.buttons["tab-focus"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: capture)
+            waitForExpectations(timeout: 2)
+            menuPoint.tap()
+        }
+        XCTAssertTrue(app.buttons["menu-projects"].waitForExistence(timeout: 10),
+                      "A Menu tap while work is visibly running opens the menu when the work ends")
+    }
+
     func testKeptTabsKeepCoveredTabsOutOfVoiceOverReach() {
         continueAfterFailure = false
         let app = uiApp(), library = UUID().uuidString.lowercased()

@@ -8017,7 +8017,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskRecoveryResolverTestFailure = arguments.contains("--native-task116-resolver-failure-once")
                     textInputTestBusyHoldOnce = arguments.contains("--native-text-input-busy-hold-once")
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
-                    heldTapTestBusyHoldOnce = heldTapTestSession
+                    heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
                     #endif
                     settingsAITestDelayOnce = arguments.contains("--native-ai-summary-delay-once")
                     settingsAITestFailureOnce = arguments.contains("--native-ai-summary-read-failure-once")
@@ -12202,7 +12202,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         if heldTapTestBusyHoldOnce, selectedSurface == .focus {
             heldTapTestBusyHoldOnce = false
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            try? await Task.sleep(nanoseconds: heldTapTestSession ? 900_000_000 : 2_500_000_000)
         }
         do {
             if !(keepsPreferences && preferencesReadHost === host) { try await readPreferences() }
@@ -18590,6 +18590,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProjects() async {
+        if heldWhileBusy({ [weak self] in await self?.openProjects() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !projectRenameEditing else { return }
         morePresented = false
@@ -25350,6 +25351,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openBoard() async {
+        if heldWhileBusy({ [weak self] in await self?.openBoard() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         morePresented = false
         selectedSurface = .board
@@ -25999,6 +26001,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openCalendar() async {
+        if heldWhileBusy({ [weak self] in await self?.openCalendar() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !calendarComposerPresented else { return }
         morePresented = false
@@ -27344,6 +27347,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openReview() async {
+        if heldWhileBusy({ [weak self] in await self?.openReview() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !mindSweepPresented, !processInboxPresented else { return }
         morePresented = false
@@ -27926,6 +27930,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openContexts() async {
+        if heldWhileBusy({ [weak self] in await self?.openContexts() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         if selectedSurface == .project && projectCaller == .contexts {
 

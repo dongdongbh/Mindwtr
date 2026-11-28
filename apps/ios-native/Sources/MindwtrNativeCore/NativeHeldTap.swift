@@ -4,7 +4,7 @@ public struct NativeHeldTapOrigin<Context: Equatable & Sendable>: Sendable {
 }
 
 public struct NativeHeldTap<Context: Equatable & Sendable, Action> {
-    public static var lifetime: Duration { .seconds(1) }
+    public static var lifetime: Duration { .seconds(10) }
 
     private var pending: (action: Action, origin: NativeHeldTapOrigin<Context>)?
 

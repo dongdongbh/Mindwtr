@@ -1645,7 +1645,7 @@ private struct InboxTabBar: View {
                 .foregroundStyle(model.morePresented ? palette.tint : palette.secondary)
                 .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded })
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.retryNeeded })
             .accessibilityLabel(model.syncBadge.isEmpty ? model.label("tab.menu")
                 : model.label("tab.menu") + ", " + model.syncBadge.text("accessibilityLabel"))
             .accessibilityIdentifier("tab-menu")
@@ -1695,7 +1695,7 @@ private struct InboxTabBar: View {
             .foregroundStyle(selected ? palette.tint : palette.secondary)
             .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { surface == nil || !model.ready || model.busyShown || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { surface == nil || !model.ready || model.retryNeeded })
         .accessibilityLabel(label)
         .accessibilityIdentifier(surface == .focus ? "tab-focus" : surface == .inbox ? "tab-inbox" : "tab-" + icon)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -1721,7 +1721,7 @@ private struct InboxTabBar: View {
             .foregroundStyle(selected ? palette.tint : palette.secondary)
             .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { !["projects", "review", "calendar", "board", "contexts"].contains(model.quickAccessView) || !model.ready || model.busyShown || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { !["projects", "review", "calendar", "board", "contexts"].contains(model.quickAccessView) || !model.ready || model.retryNeeded })
         .accessibilityLabel(model.quickAccessLabel).accessibilityIdentifier("tab-" + model.quickAccessView)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
