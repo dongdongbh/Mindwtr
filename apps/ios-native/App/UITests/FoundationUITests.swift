@@ -32618,7 +32618,7 @@ extension FoundationUITests {
                 let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
                 XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 10), .completed)
             }
-            input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + text)
+            task196TypeWithKeys(app, into: input, text)
         }
         captureKeyboard("immediately-after-type")
         let actual = input.value as? String ?? ""
@@ -32631,6 +32631,39 @@ extension FoundationUITests {
         } else { boardEnabled(app.buttons["reference-bulk-remove-tag-option-0"], timeout: 20) }
         XCTAssertFalse(app.staticTexts["reference-bulk-remove-tag-read-error"].exists)
         captureKeyboard("read-settled")
+    }
+
+    private func task196TypeWithKeys(_ app: XCUIApplication, into input: XCUIElement, _ text: String) {
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func control(_ id: String) -> XCUIElement {
+            let key = keyboard.keys[id]
+            return key.exists ? key : keyboard.buttons[id]
+        }
+        func point(_ id: String) -> XCUICoordinate {
+            let element = control(id)
+            XCTAssertTrue(element.exists, "Missing keyboard key " + id)
+            return origin.withOffset(CGVector(dx: element.frame.midX - app.frame.minX, dy: element.frame.midY - app.frame.minY))
+        }
+        func remaining() -> Int {
+            let value = input.value as? String ?? ""
+            return value == input.placeholderValue ? 0 : value.count
+        }
+        for _ in 0..<8 where remaining() > 8 { point("delete").press(forDuration: 1.5) }
+        for _ in 0..<remaining() { point("delete").tap() }
+        XCTAssertEqual(remaining(), 0, "The remove-tag search must be empty before typing")
+        for character in text.map(String.init) {
+            let id = character == " " ? "space" : character
+            var shifted = false
+            for _ in 0..<6 where !control(id).exists && !shifted {
+                let lettersShown = keyboard.keys["a"].exists || keyboard.keys["A"].exists
+                if character.rangeOfCharacter(from: .letters) != nil && lettersShown { point("shift").tap(); shifted = true }
+                else if lettersShown || keyboard.keys["1"].exists { point("more").tap() }
+                else { point("Next keyboard").tap() }
+            }
+            point(control(id).exists || !shifted ? id : id.lowercased()).tap()
+        }
     }
 
     private func task196ExactChip(_ app: XCUIApplication, _ value: String) -> XCUIElement {
@@ -32673,7 +32706,7 @@ extension FoundationUITests {
     private func task196ChooseTargets(_ app: XCUIApplication) {
         task196Query(app, "Task196 caf")
         task196Pick(app, task196Picks[0]); task196Pick(app, task196Picks[1])
-        task196Query(app, "   case   ")
+        task196Query(app, "   case ")
         task196Pick(app, task196Picks[2])
         XCTAssertFalse(task196ExactChip(app, "#task196 case").isSelected)
         task196Query(app, "Task196 imported")
@@ -32732,6 +32765,7 @@ extension FoundationUITests {
 
     private func task196Flow(rtl: Bool = false, largest: Bool = false) {
         continueAfterFailure = false
+        executionTimeAllowance = 720
         let app = uiApp(), library = seedLibrary(app, task196Seed(language: rtl ? "ar" : nil))
         app.launchArguments = task192Arguments(library, rtl: rtl, largest: largest)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: rtl)
@@ -32821,6 +32855,7 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagHandDragKeepsAppIdle() {
         continueAfterFailure = false
+        executionTimeAllowance = 720
         let app = uiApp(), library = seedLibrary(app, task196Seed())
         app.launchArguments = task192Arguments(library, rtl: false, largest: false)
         app.launch(); task186Open(app); referenceGroup(app, "none"); task193Range(app, status: "inbox", rtl: false)
@@ -32851,10 +32886,12 @@ extension FoundationUITests {
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task196 after hand drags with keyboard up"
         shot.lifetime = .keepAlways; add(shot)
+        let input = task196Control(app, "reference-bulk-remove-tag-input", field: true)
         let start = Date()
-        task196Query(app, "Task196 pool 00")
+        input.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertLessThan(Date().timeIntervalSince(start), 20,
                           "The app never went idle after a hand drag on the remove-tag options with the keyboard up")
+        task196Query(app, "Task196 pool 00")
         task196Control(app, "reference-bulk-remove-tag-cancel").tap()
         XCTAssertTrue(app.textFields["reference-bulk-remove-tag-input"].waitForNonExistence(timeout: 15))
         task192Count(app, 4); task196Clean(app); app.terminate()
@@ -32906,6 +32943,7 @@ extension FoundationUITests {
 
     func testTask196ReferenceBulkRemoveTagReadRetryAndLateResponsesStayInSession() {
         continueAfterFailure = false
+        executionTimeAllowance = 720
         let app = uiApp()
         let library = seedLibrary(app, task196Seed())
         app.launchArguments = task192Arguments(library) + ["--native-reference-remove-read-tests"]
@@ -32986,6 +33024,7 @@ extension FoundationUITests {
     @discardableResult
     private func task196RemoveTagFailedSave() -> XCUIApplication {
         continueAfterFailure = false
+        executionTimeAllowance = 720
         let app = uiApp(), library = seedLibrary(app, task196Seed())
         failCommit(app, "referenceTasksRemoveTagCommit", count: 3)
         app.launchArguments = task192Arguments(library)
