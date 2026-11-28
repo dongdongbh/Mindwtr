@@ -9403,6 +9403,11 @@ final class FoundationUITests: XCTestCase {
             if scroll.identifier == "process-inbox-scroll" {
                 frame.size.height = max(0, frame.height - 20)
             }
+            let captureFooter = app.switches["capture-add-another"]
+            if scroll.identifier == "capture-scroll", captureFooter.exists, element.exists,
+               !["capture-add-another", "capture-save", "capture-save-edit"].contains(element.identifier) {
+                frame.size.height = max(0, min(frame.maxY, captureFooter.frame.minY - 8) - frame.minY)
+            }
             return frame
         }
         func fullyVisible(_ item: XCUIElement) -> Bool {
