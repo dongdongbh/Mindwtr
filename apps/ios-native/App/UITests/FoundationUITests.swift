@@ -5729,7 +5729,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertLessThan(link.frame.maxY, app.frame.maxY - 34, "\(title) sits in the home indicator band")
             XCTAssertTrue(link.exists)
             print("PROJECT-NOTES-LINK-TAP \(title) hittable=\(link.isHittable) frame=\(link.frame)")
-            link.tap()
+            link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         projects(); notes()
         follow("Task123 heading task")
