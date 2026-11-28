@@ -37336,6 +37336,33 @@ extension FoundationUITests {
     func testInboxBulkOrganize743LargestApplyAndColdReadSentinel() throws {
         try task743InboxOrganize("LARGEST", largest: true, createdProject: true, cancelAndCreate: false, coldRead: [3])
     }
+    func testInboxBulkOrganizeFooterGroupsCancelBesideApplyOnTheRight() throws { try task743Footer(largest: false) }
+    func testInboxBulkOrganizeFooterKeepsCancelWholeAtLargestType() throws { try task743Footer(largest: true) }
+
+    private func task743Footer(largest: Bool) throws {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, task743Seed(createdProject: false))
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+        if largest { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app); task737ChooseGroup(app, "none")
+        task738OpenFilters(app); task740SetSearch(app, "Task743 organize batch")
+        boardTap(app, "inbox-filters-close"); boardEnabled(app.buttons["inbox-filters-open"])
+        let first = task192Reveal(app, "task-title-task743-organize-01", buttons: true, scrollID: "inbox-scroll", scans: 120)
+        task740InboxStatusReady(first); first.press(forDuration: 0.8); task739Count(app, 1)
+        let second = task192Reveal(app, "inbox-select-none-task743-organize-02", buttons: true, scrollID: "inbox-scroll", scans: 120)
+        task740InboxStatusReady(second); second.tap(); task739Count(app, 2)
+        task743Open(app)
+        let cancel = app.buttons["inbox-organize-cancel"], apply = app.buttons["inbox-organize-apply"]
+        boardEnabled(apply); XCTAssertTrue(cancel.isHittable); XCTAssertTrue(apply.isHittable)
+        XCTAssertEqual(cancel.label, "Cancel")
+        XCTAssertLessThanOrEqual(cancel.frame.maxX, apply.frame.minX)
+        XCTAssertLessThanOrEqual(apply.frame.minX - cancel.frame.maxX, 14)
+        XCTAssertLessThanOrEqual(apply.frame.maxX, app.windows.firstMatch.frame.maxX)
+        XCTAssertGreaterThan(cancel.frame.width, cancel.frame.height)
+        if !largest { XCTAssertGreaterThan(cancel.frame.minX - app.windows.firstMatch.frame.minX, 64) }
+        boardTap(app, "inbox-organize-cancel"); task739Count(app, 2)
+    }
 
     @discardableResult private func task743Control(_ app: XCUIApplication, _ id: String, text: Bool = false, prefix: String = "inbox-organize") -> XCUIElement {
         let element = text ? app.textFields[id] : app.buttons[id]
@@ -41556,11 +41583,14 @@ extension FoundationUITests {
         contextsFiltersSelected(app, "contexts-chip-@ui10-home", true)
     }
 
-    private func contextsFiltersSaveDialog(_ app: XCUIApplication, _ name: String, cancel: Bool) {
+    private func contextsFiltersSaveDialog(_ app: XCUIApplication, _ name: String, cancel: Bool, prefilled: String? = nil) {
         boardEnabled(app.buttons["contexts-filter-save"], timeout: 30)
         boardTap(app, "contexts-filter-save")
         let input = app.textFields["focus-saved-name"]
-        boardEnabled(input, timeout: 30); input.tap(); input.typeText(name)
+        boardEnabled(input, timeout: 30)
+        let shown = input.value as? String ?? "", existing = shown == input.placeholderValue ? "" : shown
+        if let prefilled { XCTAssertEqual(existing, prefilled) }
+        input.tap(); input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count) + name)
         let id = cancel ? "focus-saved-cancel" : "focus-saved-confirm"
         let scroll = app.scrollViews.containing(.button, identifier: id).firstMatch
         if scroll.exists { task467Reveal(app, app.buttons[id], in: scroll, requireHittable: false) }
@@ -41600,7 +41630,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["contexts-chip-@ui10-home"].isSelected)
         boardTap(app, "contexts-filters")
         let canceled = "UI10 canceled " + String(library.prefix(8))
-        contextsFiltersSaveDialog(app, canceled, cancel: true)
+        contextsFiltersSaveDialog(app, canceled, cancel: true, prefilled: "@ui10-home")
         contextsFiltersRows(app, fixture)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "contexts-saved-filter-", canceled)).firstMatch.exists)
         boardTap(app, "contexts-filters")
@@ -43072,5 +43102,115 @@ extension FoundationUITests {
         }
         boardTap(app, "capture-close")
         XCTAssertTrue(input.waitForNonExistence(timeout: 15))
+    }
+}
+
+extension FoundationUITests {
+    private func catchup7Today() -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+    }
+
+    func testBoardTaskDatesFilterKeepsOnlyDatedTasksAndAnyTimeClearsIt() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("catchup7-dated", "Catchup7 board dated", status: "next", ["dueDate": catchup7Today()]),
+            seedTask("catchup7-undated", "Catchup7 board undated", status: "next")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        boardOpen(app)
+        let query = app.textFields["board-search"]
+        boardEnabled(query); query.tap(); query.typeText("Catchup7 board\n")
+        boardEnabled(app.buttons["board-filter-open"])
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "2")
+        boardTap(app, "board-filter-open")
+        let dates = app.buttons["board-filter-taskDates"]
+        revealPagedElement(app, dates, in: app.scrollViews["board-filter-scroll"])
+        XCTAssertTrue(dates.label.contains("Task dates")); XCTAssertTrue(dates.label.contains("Any time"))
+        boardTap(app, "board-filter-taskDates")
+        let anyTime = app.buttons["board-dates-any"], today = app.buttons["board-dates-today"]
+        revealPagedElement(app, today, in: app.scrollViews["board-filter-scroll"])
+        XCTAssertTrue(anyTime.isSelected)
+        XCTAssertEqual(anyTime.frame.minY, today.frame.minY, accuracy: 1)
+        XCTAssertEqual(anyTime.frame.width, today.frame.width, accuracy: 1)
+        today.tap(); boardEnabled(today)
+        XCTAssertTrue(today.isSelected); XCTAssertFalse(anyTime.isSelected)
+        XCTAssertTrue(dates.label.contains("Today"))
+        boardTap(app, "board-filter-close")
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "1")
+        boardTap(app, "board-filter-open")
+        revealPagedElement(app, anyTime, in: app.scrollViews["board-filter-scroll"])
+        anyTime.tap(); boardEnabled(anyTime)
+        XCTAssertTrue(anyTime.isSelected)
+        boardTap(app, "board-filter-close")
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "2")
+    }
+
+    func testFocusViewOptionsChipsFillEqualColumnsLikeRN() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("catchup7-focus", "Catchup7 focus row", status: "next")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        let view = app.buttons["focus-view-options"]
+        boardEnabled(view); view.tap()
+        let details = app.buttons["focus-details"]
+        revealPagedElement(app, details, in: app.scrollViews.containing(.button, identifier: "focus-details").firstMatch)
+        let first = app.buttons["focus-group-none"].frame, second = app.buttons["focus-group-context"].frame
+        XCTAssertEqual(first.minY, second.minY, accuracy: 1)
+        XCTAssertEqual(first.width, second.width, accuracy: 1)
+        XCTAssertEqual(second.minX - first.maxX, 8, accuracy: 1)
+        XCTAssertEqual(details.frame.minX, first.minX, accuracy: 1)
+        XCTAssertGreaterThan(details.frame.width, first.width * 1.5)
+        boardTap(app, "focus-controls-close")
+    }
+
+    func testContextsSearchRowHoldsFiltersAndSortAndSaveLivesInTheFiltersSheet() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("catchup7-context", "Catchup7 context row", status: "next", ["contexts": ["@catchup7"]])]))]
+        app.launch(); defer { app.terminate() }
+        contextsFiltersOpen(app)
+        let search = app.textFields["contexts-search"], filters = app.buttons["contexts-filters"], sort = app.buttons["contexts-sort"]
+        boardEnabled(sort)
+        XCTAssertEqual(filters.label, "Filters")
+        XCTAssertEqual(filters.frame.midY, search.frame.midY, accuracy: 2)
+        XCTAssertEqual(sort.frame.midY, search.frame.midY, accuracy: 2)
+        XCTAssertLessThan(search.frame.maxX, filters.frame.minX + 1)
+        XCTAssertLessThan(filters.frame.maxX, sort.frame.minX + 1)
+        boardTap(app, "contexts-chip-@catchup7")
+        boardTap(app, "contexts-filters")
+        let save = app.buttons["contexts-filter-save"], close = app.buttons["contexts-filters-close"]
+        boardEnabled(save)
+        XCTAssertLessThan(save.frame.maxY, close.frame.minY)
+        XCTAssertLessThan(save.frame.minY, app.scrollViews["contexts-filter-overview-scroll"].frame.minY)
+        boardTap(app, "contexts-filters-close")
+    }
+
+    func testCaptureDestinationPickerGroupsAreasAndProjectsLikeRN() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject("catchup7-project", "Catchup7 Project")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        boardTap(app, "capture-open")
+        let chip = app.buttons["capture-destination"]
+        boardEnabled(chip)
+        XCTAssertLessThan(chip.frame.width, app.windows.firstMatch.frame.width * 0.8)
+        chip.tap()
+        let project = app.buttons["capture-destination-option-catchup7-project"]
+        XCTAssertTrue(project.waitForExistence(timeout: 10))
+        XCTAssertEqual(project.label, "Projects: Catchup7 Project")
+        let heading = app.staticTexts["capture-destination-heading-project"]
+        XCTAssertTrue(heading.exists); XCTAssertEqual(heading.label, "Projects")
+        XCTAssertTrue(app.staticTexts["capture-destination-heading-area"].exists)
+        XCTAssertFalse(app.staticTexts["capture-destination-heading-deferred"].exists)
+        XCTAssertLessThan(heading.frame.maxY, project.frame.minY + 1)
+        XCTAssertLessThan(app.buttons["capture-destination-option-none"].frame.maxY, heading.frame.minY + 1)
+        let query = app.textFields["capture-destination-query"]
+        query.tap(); query.typeText("zz-no-such-destination")
+        XCTAssertTrue(app.staticTexts["capture-destination-empty"].waitForExistence(timeout: 10))
+        boardTap(app, "capture-destination-close")
+        XCTAssertTrue(query.waitForNonExistence(timeout: 10))
     }
 }

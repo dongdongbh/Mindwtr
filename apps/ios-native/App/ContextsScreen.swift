@@ -16,33 +16,37 @@ struct ContextsScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField(model.contexts.text("searchPlaceholder"), text: Binding(
-                get: { model.contextsSearchText }, set: { model.setContextsSearch($0) }))
-                .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .focused($searchFocused).submitLabel(.done).onSubmit { endInput() }
-                .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 40)
-                .background(palette.input, in: RoundedRectangle(cornerRadius: 8))
-                .disabled(model.retryNeeded || model.contextsSortPresented || model.contextsFiltersPresented || model.focusSavedFilterPresented).accessibilityIdentifier("contexts-search")
-                .padding(12).background(palette.card)
-                .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
-            if !model.contexts.isEmpty {
-                HStack {
+            HStack(spacing: 4) {
+                TextField(model.contexts.text("searchPlaceholder"), text: Binding(
+                    get: { model.contextsSearchText }, set: { model.setContextsSearch($0) }))
+                    .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($searchFocused).submitLabel(.done).onSubmit { endInput() }
+                    .padding(.horizontal, 12).frame(minHeight: 40)
+                    .background(palette.input, in: RoundedRectangle(cornerRadius: 8))
+                    .disabled(model.retryNeeded || model.contextsSortPresented || model.contextsFiltersPresented || model.focusSavedFilterPresented).accessibilityIdentifier("contexts-search")
+                if !model.contexts.isEmpty {
                     Button { endInput(); model.openContextsFilters() } label: {
-                        Label(model.label("filters.label"), systemImage: "line.3.horizontal.decrease")
-                            .rnFont(13, .semibold).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                        AppIcon(name: "sliders", size: 20).foregroundStyle(palette.tint)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
+                    .accessibilityLabel(model.label("filters.label"))
                     .accessibilityIdentifier("contexts-filters")
-                    Spacer()
                     Button { endInput(); Task { await model.openContextsSort() } } label: {
-                        Label(model.contexts.object("sort").text("title"), systemImage: "arrow.up.arrow.down")
-                            .rnFont(13, .semibold).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                        AppIcon(name: "sort", size: 16).foregroundStyle(palette.secondary)
+                            .frame(width: 32, height: 32).background(palette.filter, in: Circle())
+                            .overlay(Circle().stroke(palette.border, lineWidth: 1))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(!model.contextsSortEnabled)
                     .accessibilityLabel(model.contexts.object("sort").text("accessibilityLabel"))
                     .accessibilityIdentifier("contexts-sort")
                 }
-                .padding(.horizontal, 10).background(palette.card)
+            }
+            .padding(12).background(palette.card)
+            .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
+            if !model.contexts.isEmpty {
+                savedFilters
                 filters
             }
             if model.statusListSelectionMode { StatusListBulkBar(model: model, palette: palette, idPrefix: "contexts") }
@@ -137,46 +141,47 @@ struct ContextsScreen: View {
                 onEdit: model.editContextsFilter, onChipAction: model.applyContextsFilterChip, onArchived: { _ in },
                 onOpenPicker: model.openContextsPicker, onBack: model.closeContextsPicker,
                 onMore: model.loadMoreContextsPicker, onRetry: model.retryContexts,
-                onRetryPicker: model.retryContexts, onClose: model.closeContextsFilters, focusedField: $filterFocused)
-            if model.contextsPickerName.isEmpty {
-                Button { filterFocused = nil; Task { await model.openContextsSaveFilter() } } label: {
-                    Text(model.label("common.save")).rnFont(15, .semibold).frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).foregroundStyle(palette.tint)
-                .disabled(!model.contextsFilterControlsEnabled || !model.contextsCurrent || !model.contexts.flag("canSave"))
-                .accessibilityIdentifier("contexts-filter-save")
-            }
+                onRetryPicker: model.retryContexts, onClose: model.closeContextsFilters, focusedField: $filterFocused,
+                onSave: model.contexts.flag("canSave") ? saveFilter : nil,
+                saveEnabled: model.contextsFilterControlsEnabled && model.contextsCurrent)
         }
         .padding(16).background(palette.card).presentationDetents([.large])
         .interactiveDismissDisabled(model.busy || model.retryNeeded)
     }
 
+    private func saveFilter() { Task { await model.openContextsSaveFilter() } }
+
+    @ViewBuilder private var savedFilters: some View {
+        let saved = model.contexts.object("savedFilters")
+        if !saved.objects("items").isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(saved.objects("items").indices, id: \.self) { index in
+                        let item = saved.objects("items")[index]
+                        Button { endInput(); model.selectContextsSavedFilter(item.text("id")) } label: {
+                            Text(item.text("name")).rnFont(12, .semibold).multilineTextAlignment(.center).lineLimit(2)
+                                .padding(.horizontal, 10).padding(.vertical, 10).frame(minWidth: 104, minHeight: 44)
+                                .foregroundStyle(item.flag("selected") ? palette.onTint : palette.text)
+                                .background(item.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 22))
+                                .overlay(RoundedRectangle(cornerRadius: 22).stroke(item.flag("selected") ? palette.tint : palette.border, lineWidth: 1))
+                                .contentShape(RoundedRectangle(cornerRadius: 22))
+                        }
+                        .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
+                        .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
+                        .accessibilityIdentifier("contexts-saved-filter-" + item.text("id"))
+                    }
+                    if saved.objects("items").count < saved.number("total") {
+                        Button(model.label("common.more")) { endInput(); model.loadMoreContextsSavedFilters() }
+                            .rnFont(13, .semibold).frame(minHeight: 44).buttonStyle(.plain)
+                            .disabled(!model.contextsActionsEnabled).accessibilityIdentifier("contexts-saved-filters-more")
+                    }
+                }.padding(8)
+            }.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var filters: some View {
         VStack(spacing: 0) {
-            let saved = model.contexts.object("savedFilters")
-            if !saved.objects("items").isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(saved.objects("items").indices, id: \.self) { index in
-                            let item = saved.objects("items")[index]
-                            Button { endInput(); model.selectContextsSavedFilter(item.text("id")) } label: {
-                                Text(item.text("name")).rnFont(13, .semibold).padding(.horizontal, 12).frame(minHeight: 44)
-                                    .foregroundStyle(item.flag("selected") ? palette.onTint : palette.text)
-                                    .background(item.flag("selected") ? palette.tint : palette.filter, in: Capsule()).contentShape(Capsule())
-                            }
-                            .buttonStyle(.plain).disabled(!model.contextsActionsEnabled)
-                            .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
-                            .accessibilityIdentifier("contexts-saved-filter-" + item.text("id"))
-                        }
-                        if saved.objects("items").count < saved.number("total") {
-                            Button(model.label("common.more")) { endInput(); model.loadMoreContextsSavedFilters() }
-                                .rnFont(13, .semibold).frame(minHeight: 44).buttonStyle(.plain)
-                                .disabled(!model.contextsActionsEnabled).accessibilityIdentifier("contexts-saved-filters-more")
-                        }
-                    }.padding(.horizontal, 10).padding(.vertical, 4)
-                }.fixedSize(horizontal: false, vertical: true)
-            }
             let criteria = model.contexts.objects("filterChips")
             if !criteria.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {

@@ -855,6 +855,7 @@ struct BoardFiltersSheet: View {
     let palette: AppPalette
     @State private var picker = ""
     @State private var dueExpanded = false
+    @State private var datesExpanded = false
     @FocusState private var pickerSearchFocused: Bool
     private var sheet: CoreObject { model.boardView.object("sheet") }
     private var filters: CoreObject { model.boardView.object("filters") }
@@ -956,21 +957,60 @@ struct BoardFiltersSheet: View {
             .buttonStyle(.plain).accessibilityLabel(due.text("accessibilityLabel"))
             .accessibilityValue(dueExpanded ? "1" : "0").accessibilityIdentifier("board-filter-due")
             if dueExpanded {
-                AppChipFlow {
+                AppChipColumns {
                     let presets = due.objects("presets")
                     ForEach(presets.indices, id: \.self) { index in
                         let preset = presets[index]
                         BoardButton(title: preset.text("label"), selected: preset.flag("selected"), palette: palette,
-                                    enabled: model.boardControlsEnabled, id: "board-due-" + preset.text("preset")) {
+                                    enabled: model.boardControlsEnabled, fill: true, id: "board-due-" + preset.text("preset")) {
                             model.editBoardFilters(["type": "toggleDuePreset", "preset": preset.text("preset")])
                         }
                     }
                 }
             }
+            taskDates
             BoardButton(title: model.label("filters.contexts"), palette: palette, enabled: model.boardControlsEnabled,
                         id: "board-picker-tokens") { openPicker("tokens") }
             BoardButton(title: model.label("filters.projects"), palette: palette, enabled: model.boardControlsEnabled,
                         id: "board-picker-projects") { openPicker("projects") }
+        }
+    }
+
+    private static let datePresets = ["today", "next_7_days", "overdue_next_7_days", "next_14_days", "next_30_days", "upcoming"]
+
+    @ViewBuilder private var taskDates: some View {
+        let chosen = filters.object("anyDateRange").text("preset")
+        let anyTime = model.label("filters.anyTime")
+        let summary = Self.datePresets.contains(chosen) ? model.label("filters.datePreset." + chosen) : anyTime
+        Button { datesExpanded.toggle() } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.label("filters.taskDates")).rnFont(14, .semibold)
+                    Text(summary).rnFont(12).lineLimit(2).foregroundStyle(summary == model.label("common.all") ? palette.secondary : palette.tint)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                AppIcon(name: "chevron", size: 18).rotationEffect(.degrees(datesExpanded ? 180 : 0)).foregroundStyle(palette.secondary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 60)
+            .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityValue(model.label(datesExpanded ? "markdown.collapse" : "markdown.expand"))
+        .accessibilityIdentifier("board-filter-taskDates")
+        if datesExpanded {
+            AppChipColumns {
+                BoardButton(title: anyTime, selected: filters["anyDateRange"] == nil, palette: palette,
+                            enabled: model.boardControlsEnabled, fill: true, id: "board-dates-any") {
+                    model.editBoardFilters(["type": "setAnyDateRange", "value": NSNull()])
+                }
+                ForEach(Self.datePresets, id: \.self) { preset in
+                    BoardButton(title: model.label("filters.datePreset." + preset), selected: preset == chosen, palette: palette,
+                                enabled: model.boardControlsEnabled, fill: true, id: "board-dates-" + preset) {
+                        model.editBoardFilters(["type": "setAnyDateRange", "value": ["preset": preset]])
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -1074,17 +1114,19 @@ private struct BoardButton: View {
     var excluded = false
     let palette: AppPalette
     var enabled = true
+    var fill = false
     let id: String
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if !icon.isEmpty { AppIcon(name: icon, size: 14) }
-                Text(title).rnFont(13, .semibold).strikethrough(excluded)
+                Text(title).rnFont(13, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(excluded ? palette.danger : selected ? palette.onTint : palette.text)
-            .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: 44, maxHeight: fill ? .infinity : nil)
             .background(selected && !excluded ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(excluded ? palette.danger : selected ? palette.tint : palette.border, lineWidth: 1))
             .contentShape(Rectangle())

@@ -48001,9 +48001,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         contextsPickerName = ""
         contextsSavedFilterHost = host
         focusSavedFilterOperation = ["type": "save", "view": "contexts"]
+        let defaultName = (contextsSelection["tokens"] as? [String] ?? []).joined(separator: " + ")
         focusSavedFilterDialog = ["title": label("savedFilters.saveTitle"), "placeholder": label("savedFilters.namePlaceholder"),
-            "saveLabel": label("common.save"), "cancelLabel": label("common.cancel"), "defaultName": ""]
-        focusSavedFilterName = ""
+            "saveLabel": label("common.save"), "cancelLabel": label("common.cancel"), "defaultName": defaultName]
+        focusSavedFilterName = defaultName
         await readFocusSavedFilterOptions()
     }
 

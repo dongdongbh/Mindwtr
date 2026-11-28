@@ -107,21 +107,31 @@ struct FocusControlsPanel: View {
     private var viewOptions: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel(view.object("sort").text("label"))
-            options(view.object("sort").objects("options"), prefix: "focus-sort")
+            AppChipColumns {
+                let choices = view.object("sort").objects("options")
+                ForEach(choices.indices, id: \.self) { index in
+                    let item = choices[index]
+                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-sort-" + item.text("value"), fill: true) {
+                        apply(item.object("edit"))
+                    }
+                }
+            }
             sectionLabel(view.object("group").text("label"))
-            AppChipFlow {
+            AppChipColumns {
                 let choices = view.object("group").objects("options")
                 ForEach(choices.indices, id: \.self) { index in
                     let item = choices[index]
-                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-group-" + item.text("value")) {
+                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-group-" + item.text("value"), fill: true) {
                         endInput()
                         Task { await model.setFocusGroup(item.text("value")) }
                     }
                 }
             }
             sectionLabel(view.object("details").text("sectionLabel"))
-            chip(view.object("details").text(model.focusShowDetails ? "hideLabel" : "showLabel"),
-                 selected: model.focusShowDetails, id: "focus-details") { model.toggleFocusShowDetails() }
+            AppChipColumns {
+                chip(view.object("details").text(model.focusShowDetails ? "hideLabel" : "showLabel"),
+                     selected: model.focusShowDetails, id: "focus-details", fill: true) { model.toggleFocusShowDetails() }
+            }
         }
     }
 
@@ -331,15 +341,17 @@ struct FocusControlsPanel: View {
     }
 
     private func chip(_ title: String, selected: Bool, excluded: Bool = false, removable: Bool = false,
-                      id: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+                      id: String, enabled: Bool = true, fill: Bool = false, action: @escaping () -> Void) -> some View {
         let tone = excluded ? palette.danger : palette.tint
         return Button(action: action) {
             HStack(spacing: 4) {
-                Text(title).rnFont(12, .semibold).strikethrough(excluded).fixedSize(horizontal: false, vertical: true)
+                Text(title).rnFont(12, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if removable { AppIcon(name: "x", size: 12) }
             }
-            .foregroundStyle(selected ? palette.onTint : palette.text).padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(minHeight: 44).background(selected ? tone : palette.filter, in: Capsule())
+            .foregroundStyle(selected ? palette.onTint : palette.text).padding(.horizontal, fill ? 10 : 12).padding(.vertical, fill ? 10 : 6)
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: 44, maxHeight: fill ? .infinity : nil)
+            .background(selected ? tone : palette.filter, in: Capsule())
             .overlay(Capsule().stroke(selected ? tone : palette.border, lineWidth: 1)).contentShape(Capsule())
         }
         .buttonStyle(.plain).disabled(!enabled || !model.focusControlsEnabled).opacity(enabled ? 1 : 0.5)

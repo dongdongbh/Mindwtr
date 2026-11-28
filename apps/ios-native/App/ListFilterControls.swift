@@ -34,6 +34,8 @@ struct ListFilterControls: View {
     let onClose: () -> Void
     @State private var expanded: Set<String> = []
     @FocusState.Binding var focusedField: String?
+    var onSave: (() -> Void)? = nil
+    var saveEnabled = true
     private var filters: CoreObject { data.object("filters") }
     private var isPicker: Bool { !pickerName.isEmpty }
     private var panelTitle: String {
@@ -48,12 +50,13 @@ struct ListFilterControls: View {
                     panelBack
                     Text(panelTitle).rnFont(16, .bold).fixedSize()
                         .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                    panelSave
                     panelClear
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(panelTitle).rnFont(16, .bold).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    HStack { panelBack; Spacer(); panelClear }
+                    HStack { panelBack; Spacer(); panelSave; panelClear }
                 }
             }
             .frame(minHeight: 44).padding(.bottom, 12)
@@ -85,6 +88,17 @@ struct ListFilterControls: View {
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(palette.tint).accessibilityIdentifier(prefix + "-panel-back")
+        }
+    }
+
+    @ViewBuilder private var panelSave: some View {
+        if !isPicker, let onSave {
+            Button { focusedField = nil; onSave() } label: {
+                Text(localized("common.save")).rnFont(14).padding(.horizontal, 8)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(!saveEnabled)
+            .accessibilityIdentifier(prefix + "-filter-save")
         }
     }
 
