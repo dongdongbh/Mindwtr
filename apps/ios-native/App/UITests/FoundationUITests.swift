@@ -5723,7 +5723,7 @@ final class FoundationUITests: XCTestCase {
                 let origin = app.coordinate(withNormalizedOffset: .zero)
                 origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: scroll.frame.midY)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: scroll.frame.minX + 4, dy: scroll.frame.midY - 120)),
-                    withVelocity: .slow, thenHoldForDuration: 0)
+                    withVelocity: .slow, thenHoldForDuration: 0.5)
                 boardEnabled(link)
             }
             XCTAssertLessThan(link.frame.maxY, app.frame.maxY - 34, "\(title) sits in the home indicator band")
