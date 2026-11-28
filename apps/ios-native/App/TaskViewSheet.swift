@@ -46,6 +46,8 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
+    @State private var checklistContentFrames: [String: CGRect] = [:]
+    @State private var checklistScrollLoop = ChecklistScrollLoop()
     @State private var keyboardHeight: CGFloat = 0
     @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
@@ -116,6 +118,13 @@ struct TaskViewSheet: View {
             taskContent
                 .accessibilityElement(children: modalPresented ? .ignore : .contain)
                 .accessibilityHidden(modalPresented)
+            #if DEBUG || NATIVE_DEVICE_TEST
+            if ChecklistScrollTrail.enabled {
+                Text(ChecklistScrollTrail.shared.text).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
+                    .accessibilityIdentifier("checklist-scroll-trail").allowsHitTesting(false)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            #endif
             if !model.taskDestinationKind.isEmpty {
                 TaskDestinationPicker(model: model, palette: palette, beforeAction: endEditingBeforeAction)
             }
@@ -429,6 +438,7 @@ struct TaskViewSheet: View {
                     }
                     .padding(20)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
+                    .coordinateSpace(name: TaskEditorContentSpace.name)
                 }
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
@@ -438,6 +448,7 @@ struct TaskViewSheet: View {
                     checklistFrames = frames
                     if rowAppeared { scrollChecklistFocus() }
                 }
+                .onPreferenceChange(ChecklistRowContentFramesPreference.self) { frames in checklistContentFrames = frames }
                 .task(id: checklistDragRow != nil) {
                     while checklistDragRow != nil, !Task.isCancelled {
                         if !frozen { checklistDragTarget = checklistDropTarget() }
@@ -464,6 +475,7 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                     keyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     keyboardHeight = 0
@@ -547,31 +559,44 @@ struct TaskViewSheet: View {
 
     private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
-        let scroll = {
+        checklistScrollLoop.generation &+= 1
+        let generation = checklistScrollLoop.generation
+        func step(_ attempt: Int) {
+            guard checklistScrollLoop.generation == generation else { return }
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
-                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
+                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else {
+                checklistScrollLoop.note(index, "stopped")
+                return
+            }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { return }
-            scrollChecklistRow(rows[index].identity)
+            let outcome = rows.indices.contains(index) ? scrollChecklistRow(rows[index].identity) : .missing
+            if outcome == .verified || attempt >= ChecklistScrollLoop.attempts {
+                checklistScrollLoop.note(index, outcome == .verified ? "verified" : "gave-up-" + outcome.rawValue)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + ChecklistScrollLoop.interval) { step(attempt + 1) }
         }
-        DispatchQueue.main.async(execute: scroll)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
+        DispatchQueue.main.async { step(0) }
     }
 
-    private func scrollChecklistRow(_ identity: String) {
-        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
+    private func scrollChecklistRow(_ identity: String) -> ChecklistScrollOutcome {
+        guard let scrollView = editorScrollBox.view, let content = editorScrollBox.content,
+              let contentFrame = checklistContentFrames[identity] else { return .missing }
+        let row = content.convert(contentFrame, to: nil)
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
         let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
-        guard visibleBottom - visibleTop > row.height else { return }
+        guard visibleBottom - visibleTop > row.height else { return .covered }
         let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
         let inset = scrollView.adjustedContentInset
         let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
         let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
-        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return }
-        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+        if abs(offset - scrollView.contentOffset.y) > 0.5 {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+            return .scrolled
+        }
+        return row.minY >= visibleTop && row.maxY <= visibleBottom ? .verified : .covered
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
@@ -1020,6 +1045,8 @@ struct TaskViewSheet: View {
                 .background(GeometryReader { geometry in
                     Color.clear.preference(key: ChecklistRowFramesPreference.self,
                         value: [row.identity: geometry.frame(in: .global)])
+                        .preference(key: ChecklistRowContentFramesPreference.self,
+                            value: [row.identity: geometry.frame(in: .named(TaskEditorContentSpace.name))])
                 })
                 .zIndex(checklistDragRow == row.identity ? 1 : 0)
             }
@@ -3913,6 +3940,40 @@ private struct ChecklistSessionRow {
 
 final class EnclosingScrollViewBox {
     weak var view: UIScrollView?
+    weak var content: UIView?
+}
+
+private enum TaskEditorContentSpace {
+    static let name = "task-editor-content"
+}
+
+private enum ChecklistScrollOutcome: String {
+    case verified, scrolled, covered, missing
+}
+
+#if DEBUG || NATIVE_DEVICE_TEST
+@Observable private final class ChecklistScrollTrail {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-checklist-scroll-trail")
+    static let shared = ChecklistScrollTrail()
+    private(set) var text = ""
+
+    func record(_ entry: String) {
+        text = (text.split(separator: " ").suffix(11).map(String.init) + [entry]).joined(separator: " ")
+    }
+}
+#endif
+
+private final class ChecklistScrollLoop {
+    static let attempts = 10
+    static let interval = 0.1
+    var generation = 0
+
+    func note(_ index: Int, _ outcome: String) {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        guard ChecklistScrollTrail.enabled else { return }
+        ChecklistScrollTrail.shared.record("row\(index)=\(outcome)")
+        #endif
+    }
 }
 
 private struct EnclosingScrollViewFinder: UIViewRepresentable {
@@ -3929,6 +3990,7 @@ private struct EnclosingScrollViewFinder: UIViewRepresentable {
             var ancestor = view.superview
             while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
             box.view = ancestor as? UIScrollView
+            box.content = view
         }
     }
 }
@@ -3983,6 +4045,13 @@ private final class ChecklistRowSession {
         var moved = rows
         moved.insert(moved.remove(at: from), at: to)
         expected = moved
+    }
+}
+
+private struct ChecklistRowContentFramesPreference: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
 }
 
