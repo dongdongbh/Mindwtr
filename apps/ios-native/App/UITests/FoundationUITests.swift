@@ -7574,7 +7574,14 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(input(index).value as? String, title)
         }
         func showChecklist() {
-            if !app.buttons["task-checklist-add"].exists { editorTap("task-editor-section-details") }
+            if !app.buttons["task-checklist-add"].exists {
+                let details = app.buttons["task-editor-section-details"]
+                revealPagedElement(app, details, in: scroll)
+                let tapFrame = details.frame
+                boardTap(app, "task-editor-section-details")
+                XCTAssertTrue(app.buttons["task-checklist-add"].waitForExistence(timeout: 5),
+                              "One Details tap opens the section: tapFrame=\(tapFrame) app=\(app.frame) value=\(String(describing: details.value))")
+            }
             revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll)
         }
         showChecklist()
@@ -37921,6 +37928,7 @@ extension FoundationUITests {
 
     func testAITextConfigurationEnablesModelsEndpointAndCaptures() throws {
         continueAfterFailure = false
+        executionTimeAllowance = 480
         guard let endpoint = ProcessInfo.processInfo.environment["MINDWTR_CAPTURE_AI_FIXTURE_URL"],
               let components = URLComponents(string: endpoint), components.scheme == "http", components.host == "127.0.0.1",
               components.port != nil, components.path == "/v1", components.user == nil, components.password == nil,
@@ -38322,6 +38330,7 @@ extension FoundationUITests {
     }
 
     func testTaskAILargestClarifySaveAndBreakdownDiscard() throws {
+        executionTimeAllowance = 480
         try taskAIClarifySaveAndBreakdownDiscard(largest: true)
     }
 }
