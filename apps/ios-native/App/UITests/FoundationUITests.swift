@@ -9182,6 +9182,7 @@ final class FoundationUITests: XCTestCase {
         replaceProjectNotesText(titleInput, with: (titleInput.value as? String ?? "") + " discard")
         boardTap(app, "task-view-close")
         boardTap(app, "task-editor-discard")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 10), "The discarded editor closes")
         boardEnabled(app.buttons["board-filter-open"])
         XCTAssertEqual(query.value as? String, title)
         XCTAssertTrue(task.isHittable, "Editor discard retains the Board anchor")
