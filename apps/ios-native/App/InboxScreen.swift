@@ -3639,8 +3639,7 @@ private struct InboxBulkRemoveTagDialog: View {
                     options
                 }
             }
-            .id(model.inboxBulkRemoveItems.isEmpty)
-            .scrollDismissesKeyboard(.interactively).frame(minHeight: 44, maxHeight: 480)
+            .scrollDismissesKeyboard(.never).frame(minHeight: 44, maxHeight: 480)
             .accessibilityIdentifier("inbox-bulk-remove-tag-scroll")
             actions
         }

@@ -307,8 +307,7 @@ private struct ReferenceBulkRemoveTagDialog: View {
                     options
                 }
             }
-            .id(model.referenceBulkRemoveItems.isEmpty)
-            .scrollDismissesKeyboard(.interactively).frame(minHeight: 44, maxHeight: 480)
+            .scrollDismissesKeyboard(.never).frame(minHeight: 44, maxHeight: 480)
             .accessibilityIdentifier("reference-bulk-remove-tag-scroll")
             actions
         }
