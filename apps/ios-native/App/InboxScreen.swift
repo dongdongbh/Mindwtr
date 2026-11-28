@@ -1657,6 +1657,14 @@ private struct InboxTabBar: View {
         .padding(.bottom, -min(12, bottomSafeInset))
         .background(palette.card.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { palette.border.frame(height: 0.5) }
+        .overlay(alignment: .topLeading) { heldTapProbeLabel }
+    }
+
+    @ViewBuilder private var heldTapProbeLabel: some View {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        Text(model.heldTapProbe).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
+            .accessibilityIdentifier("held-tap-probe")
+        #endif
     }
 
     @ViewBuilder private var menuSyncBadge: some View {

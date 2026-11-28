@@ -631,7 +631,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if morePresented {
                 retireReviewAI()
                 foregroundSyncIntent = nil
-            } }
+            } else if oldValue { probeHeldTap("more-closed") } }
     }
     private(set) var settingsMenu: CoreObject = [:]
     private(set) var syncBadge: CoreObject = [:]
@@ -2142,9 +2142,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
-        guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
+        guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else {
+            if busy { probeHeldTap("hold-refused lock=\(appLockConcealed) auth=\(appLockAuthenticating)") }
+            return false
+        }
         heldTap.hold(action, context: heldTapContext, now: .now, replaying: CoreModel.heldTapOrigin)
+        probeHeldTap(CoreModel.heldTapOrigin == nil ? "hold" : "rehold")
         return true
+    }
+
+    #if DEBUG || NATIVE_DEVICE_TEST
+    private(set) var heldTapProbe = ""
+    #endif
+    private func probeHeldTap(_ step: String) {
+        #if DEBUG || NATIVE_DEVICE_TEST
+        heldTapProbe += step + " busy=\(busy) ready=\(ready) retry=\(retryNeeded) surface=\(selectedSurface) more=\(morePresented); "
+        #endif
     }
 
     private func logRetryTapReturned(_ reason: String) {
@@ -2160,7 +2173,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func replayHeldTap() {
         guard heldTap.isHolding else { return }
         Task { [weak self] in
-            guard let self, let held = self.heldTap.take(context: self.heldTapContext, now: .now) else { return }
+            guard let self else { return }
+            let context = self.heldTapContext, origin = self.heldTap.heldOrigin
+            guard let held = self.heldTap.take(context: context, now: .now) else {
+                if let origin {
+                    let sheets = zip(origin.context.sheets, context.sheets).enumerated()
+                        .filter { $0.element.0 != $0.element.1 }.map { String($0.offset) }.joined(separator: ",")
+                    self.probeHeldTap("drop age=\(ContinuousClock.now - origin.heldAt) host=\(origin.context.host == context.host)"
+                        + " from=\(origin.context.surface) sheets=[\(sheets)]")
+                }
+                return
+            }
+            self.probeHeldTap("replay")
             await CoreModel.$heldTapOrigin.withValue(held.origin) { await held.action() }
         }
     }
@@ -12222,17 +12246,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func toggleMore() async {
         if heldWhileBusy({ [weak self] in await self?.toggleMore() }) { return }
-        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
-        guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
-        guard !settingsSyncPresented, !settingsSyncRestartRequired else { return }
-        guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else { return }
+        probeHeldTap("more-tap")
+        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { probeHeldTap("more-refused contexts"); return }
+        guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { probeHeldTap("more-refused bulk"); return }
+        guard !settingsSyncPresented, !settingsSyncRestartRequired else { probeHeldTap("more-refused sync"); return }
+        guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else {
+            probeHeldTap("more-refused inbox group=\(inboxGroupPresented) filters=\(inboxFiltersPresented) work=\(inboxFilterWorkPending)"); return
+        }
         guard ready, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !calendarComposerPresented, !mindSweepPresented, !processInboxPresented,
               !projectRenameEditing, somedaySectionRenameIndex == nil,
               somedaySectionRenameOpeningIndex == nil, managePendingCandidate == nil, managePendingInventoryDepths == nil,
               !somedaySectionRenamePending, !somedaySectionRenameAwaitingRefresh,
               !somedaySectionDeleteActive, !somedaySectionOrderActive, !settingsAreaDeleteActive,
-              !unassignedAreaColorActive, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else { return }
+              !unassignedAreaColorActive, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else {
+            probeHeldTap("more-refused state capture=\(capturePresented) task=\(taskPresented) sheets=\(mindSweepPresented || processInboxPresented || calendarComposerPresented || areaPickerPresented)")
+            return
+        }
         if morePresented { morePresented = false; return }
         if selectedSurface == .project { clearProjectTaskSelection() }
         busy = true
@@ -12240,8 +12270,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             moreMenu = try await query("menuRead", ["more", "{}"])
             morePresented = true
+            probeHeldTap("more-opened")
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { probeHeldTap("more-failed"); self.error = error.localizedDescription }
     }
 
     func loadMoreSavedSearchMenu() async {
