@@ -48,6 +48,7 @@ struct TaskViewSheet: View {
     @State private var checklistFrames: [String: CGRect] = [:]
     @State private var checklistKeyboardHeight: CGFloat = 0
     @State private var keyboardFrameGeneration = 0
+    @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -429,6 +430,7 @@ struct TaskViewSheet: View {
                     }
                     .padding(20)
                     .padding(.bottom, checklistKeyboardHeight)
+                    .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
@@ -436,7 +438,7 @@ struct TaskViewSheet: View {
                 .onPreferenceChange(ChecklistRowFramesPreference.self) { frames in
                     let rowAppeared = !Set(frames.keys).isSubset(of: Set(checklistFrames.keys))
                     checklistFrames = frames
-                    if rowAppeared { scrollChecklistFocus(reader) }
+                    if rowAppeared { scrollChecklistFocus() }
                 }
                 .task(id: checklistDragRow != nil) {
                     while checklistDragRow != nil, !Task.isCancelled {
@@ -445,7 +447,7 @@ struct TaskViewSheet: View {
                     }
                 }
                 .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
-                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus(reader) }
+                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus() }
                 .onChange(of: error) { message in
                     guard message != nil else { return }
                     DispatchQueue.main.async { reader.scrollTo("task-view-error", anchor: .top) }
@@ -459,7 +461,7 @@ struct TaskViewSheet: View {
                     DispatchQueue.main.async { reader.scrollTo("task-recovery-checkpoint-error", anchor: .top) }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    scrollChecklistFocus(reader)
+                    scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
@@ -469,7 +471,7 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     releaseKeyboardPadding()
                 }
-                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus(reader) }
+                .onChange(of: checklistKeyboardHeight) { _ in scrollChecklistFocus() }
                 .accessibilityIdentifier("task-editor-scroll")
             }
         }
@@ -555,7 +557,7 @@ struct TaskViewSheet: View {
         }
     }
 
-    private func scrollChecklistFocus(_ reader: ScrollViewProxy) {
+    private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
         let scroll = {
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
@@ -563,11 +565,25 @@ struct TaskViewSheet: View {
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
             let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
             guard rows.indices.contains(index) else { return }
-            reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: UnitPoint(x: 0.5, y: 0.3))
+            scrollChecklistRow(rows[index].identity)
         }
         DispatchQueue.main.async(execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
+    }
+
+    private func scrollChecklistRow(_ identity: String) {
+        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
+        let viewport = scrollView.convert(scrollView.bounds, to: nil)
+        let keyboardTop = checklistKeyboardHeight > 0 ? UIScreen.main.bounds.maxY - checklistKeyboardHeight : viewport.maxY
+        let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
+        guard visibleBottom - visibleTop > row.height else { return }
+        let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
+        let inset = scrollView.adjustedContentInset
+        let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
+        let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
+        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return }
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
@@ -3905,6 +3921,28 @@ struct AttachmentFileQuickLookSheet: UIViewControllerRepresentable {
 private struct ChecklistSessionRow {
     let identity: String
     let item: CoreObject
+}
+
+final class EnclosingScrollViewBox {
+    weak var view: UIScrollView?
+}
+
+private struct EnclosingScrollViewFinder: UIViewRepresentable {
+    let box: EnclosingScrollViewBox
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async {
+            var ancestor = view.superview
+            while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+            box.view = ancestor as? UIScrollView
+        }
+    }
 }
 
 private final class ChecklistRowSession {
