@@ -302,6 +302,7 @@ struct InboxScreen: View {
                 ProcessInboxSheet(model: model, palette: palette)
                     .disabled(model.taskPresented).accessibilityHidden(model.taskPresented)
             }
+            RefreshControlSettlerHost(model: model)
             if model.capturePresented {
                 Color.black.opacity(0.35).ignoresSafeArea()
                     .onTapGesture { model.requestCaptureClose() }
@@ -1883,6 +1884,62 @@ private struct InboxAutomaticPage: ViewModifier {
     let pages: Bool
     func body(content: Content) -> some View {
         content.onAppear { if pages { Task { await model.loadMore(automaticRow: identity) } } }
+    }
+}
+
+private struct RefreshControlSettlerHost: View {
+    let model: CoreModel
+    var body: some View {
+        RefreshControlSettler(token: "\(model.busy) \(model.selectedSurface) \(model.items.count) \(model.focusLoading) \(model.processInboxPresented)")
+            .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct RefreshControlSettler: UIViewRepresentable {
+    let token: String
+
+    final class Coordinator {
+        var token = ""
+        var generation = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let coordinator = context.coordinator
+        guard coordinator.token != token else { return }
+        coordinator.token = token
+        coordinator.generation &+= 1
+        let generation = coordinator.generation
+        func check(_ remaining: ArraySlice<Double>, after elapsed: Double) {
+            guard let delay = remaining.first else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay - elapsed) { [weak view, weak coordinator] in
+                guard let coordinator, coordinator.generation == generation, let window = view?.window else { return }
+                Self.settle(window)
+                check(remaining.dropFirst(), after: delay)
+            }
+        }
+        check([0.3, 1.0, 2.5], after: 0)
+    }
+
+    private static func settle(_ view: UIView) {
+        if let scroll = view as? UIScrollView, let control = scroll.refreshControl, !control.isRefreshing,
+           !scroll.isDragging, !scroll.isDecelerating, scroll.contentOffset.y >= -scroll.adjustedContentInset.top {
+            removeAnimations(control.layer)
+        }
+        view.subviews.forEach(settle)
+    }
+
+    private static func removeAnimations(_ layer: CALayer) {
+        layer.removeAllAnimations()
+        layer.sublayers?.forEach(removeAnimations)
     }
 }
 
