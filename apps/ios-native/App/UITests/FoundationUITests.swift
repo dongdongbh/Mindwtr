@@ -23602,6 +23602,8 @@ final class FoundationUITests: XCTestCase {
         tap("task-editor-energyLevel-none")
         expectation(for: NSPredicate { _, _ in !app.buttons["task-editor-energyLevel-high"].exists || !app.buttons["task-editor-energyLevel-high"].isSelected }, evaluatedWith: app)
         waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["task-editor-energyLevel-high"].exists, "A cleared hidden field stays until the editor closes (#1630)")
+        XCTAssertTrue(app.buttons["task-editor-energyLevel-none"].isSelected)
         tap("task-editor-save")
         enabled(inboxTask(title + " changed"))
         app.terminate()
@@ -23609,7 +23611,9 @@ final class FoundationUITests: XCTestCase {
         enabled(inboxTask(title + " changed"), timeout: 30)
         app.buttons[title + " changed"].tap()
         tap("task-mode-edit")
-        XCTAssertFalse(app.buttons["task-editor-priority-urgent"].exists)
+        if !app.buttons["task-editor-priority-urgent"].exists { tap("task-editor-section-organization") }
+        XCTAssertTrue(app.buttons["task-editor-priority-urgent"].exists, "Priority shows by default with no value (#1630)")
+        XCTAssertFalse(app.buttons["task-editor-priority-urgent"].isSelected)
         XCTAssertFalse(app.buttons["task-editor-energyLevel-high"].exists)
         tap("task-view-close")
     }
@@ -25826,9 +25830,9 @@ final class FoundationUITests: XCTestCase {
         task144Defaults(app)
         task144Group(app, "basic", expanded: false)
         task144Group(app, "organization", expanded: true)
-        for field in ["priority", "timeEstimate"] {
+        for (field, visible) in [("priority", true), ("timeEstimate", false)] {
             let eye = app.buttons["gtd-taskEditorFieldVisible-" + field]
-            revealPagedElement(app, eye, in: app.scrollViews["gtd-taskEditor-scroll"]); XCTAssertFalse(eye.isSelected)
+            revealPagedElement(app, eye, in: app.scrollViews["gtd-taskEditor-scroll"]); XCTAssertEqual(eye.isSelected, visible)
         }
         task145OpenField(app, "description", group: "details")
         XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
@@ -26304,8 +26308,7 @@ final class FoundationUITests: XCTestCase {
                     revealPagedElement(app, control, in: scroll); XCTAssertTrue(control.exists)
                 }
                 let priority = app.buttons["task-editor-priority-urgent"]
-                if preset == "full" { revealPagedElement(app, priority, in: scroll); XCTAssertTrue(priority.exists) }
-                else { XCTAssertFalse(priority.exists) }
+                revealPagedElement(app, priority, in: scroll); XCTAssertTrue(priority.exists)
             }
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Editor preset " + preset; shot.lifetime = .keepAlways; add(shot)
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
