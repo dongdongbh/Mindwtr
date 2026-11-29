@@ -3873,13 +3873,11 @@ struct SettingsScreen: View {
             .navigationTitle(copy.text("title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if personEditorFocused == .note {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button(model.label("common.done")) { endPersonEditing() }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier(prefix + "keyboard-done")
-                    }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(model.label("common.done")) { endPersonEditing() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(prefix + "keyboard-done")
                 }
             }
         }
@@ -5109,11 +5107,9 @@ private struct FeedbackSettingsForm: View {
                 Button(model.label("settings.feedbackSendWithoutEmail")) { model.submitFeedbackSettings() }
             } message: { Text(model.label("settings.feedbackNoEmailDesc")) }
             .toolbar {
-                if field == "message" {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button(model.label("common.done")) { field = nil }.accessibilityIdentifier("feedback-keyboard-done")
-                    }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(model.label("common.done")) { field = nil }.accessibilityIdentifier("feedback-keyboard-done")
                 }
             }
     }
