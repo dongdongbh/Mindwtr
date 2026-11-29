@@ -32362,6 +32362,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var bulkOrganizeSource: String { inboxBulkOrganizeContext?.source ?? "inbox" }
     var projectBulkOrganizePresented: Bool { inboxBulkOrganizePresented && bulkOrganizeIsProject }
+    var bulkDialogOpen: Bool {
+        inboxBulkOrganizePresented || inboxBulkTagPresented || inboxBulkRemovePresented || statusListTagPresented
+    }
     var bulkOrganizeVisible: Bool {
         inboxBulkOrganizePresented && !appLockConcealed
             && selectedSurface == (bulkOrganizeIsProject ? .project : bulkOrganizeStatusSurface ?? .inbox)
