@@ -9455,7 +9455,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
-            frame.size.height = max(0, min(frame.maxY, app.frame.maxY - homeIndicatorInset(app)) - frame.minY)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
                 frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
@@ -9481,6 +9480,7 @@ final class FoundationUITests: XCTestCase {
                 return item.frame.intersection(frame).height >= min(44, frame.height) - 0.001
             }
             return item.frame.minY >= frame.minY - 0.001 && item.frame.maxY <= frame.maxY + 0.001
+                && item.frame.midY <= app.frame.maxY - homeIndicatorInset(app)
         }
         var indicatorOnLeft: Bool?
         let revealStarted = Date()
