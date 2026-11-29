@@ -436,6 +436,7 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
+                    .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
                 .id(editing)
@@ -606,6 +607,8 @@ struct TaskViewSheet: View {
         }
         return row.minY >= visibleTop && row.maxY <= visibleBottom ? .verified : .covered
     }
+
+    private static let keyboardSuggestionBarAllowance: CGFloat = 44
 
     private static func firstResponder(in view: UIView) -> UIView? {
         if view.isFirstResponder { return view }
