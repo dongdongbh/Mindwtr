@@ -1,0 +1,165 @@
+import { expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+
+const workflow = (name) => parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
+const ios = workflow('release-ios-appstore');
+const job = ios.jobs['ios-appstore'];
+const step = (name) => job.steps.find((item) => item.name === name || item.id === name);
+const evaluate = (expression, scope) => {
+  const body = expression.replace(/^\$\{\{\s*|\s*\}\}$/g, '').replace(/\bneeds\.([\w-]+)/g, 'needs["$1"]');
+  return new Function(...Object.keys(scope), `return (${body});`)(...Object.values(scope));
+};
+
+const rcIos = workflow('release-rc').jobs['ios-appstore'];
+const rcScope = (rnIos, event = 'push', inputs = {}) => ({
+  github: { event_name: event },
+  inputs,
+  needs: { validate: { result: 'success', outputs: { existing_release: 'false', rn_ios: rnIos, tag: 'v1.4.0-rc.1' } } },
+});
+
+test('an RC at 1.4.0 or later uploads the native iOS client to Native Beta; earlier RCs keep RN on external_testing', () => {
+  for (const [event, inputs] of [['push', {}], ['workflow_dispatch', { run_ios_testflight: true, testflight_group: 'external_testing' }]]) {
+    const native = rcScope('false', event, inputs);
+    expect(Boolean(evaluate(rcIos.if, native))).toBe(true);
+    expect(evaluate(rcIos.with.ios_client, native)).toBe('native');
+    expect(evaluate(rcIos.with.testflight_group, native)).toBe('Native Beta');
+    const rn = rcScope('true', event, inputs);
+    expect(evaluate(rcIos.with.ios_client, rn)).toBe('rn');
+    expect(evaluate(rcIos.with.testflight_group, rn)).toBe('external_testing');
+  }
+  expect(evaluate(rcIos.with.testflight_group, rcScope('true', 'workflow_dispatch', { testflight_group: 'rn_group' }))).toBe('rn_group');
+  expect(rcIos.with.testflight_only).toBe(true);
+});
+
+test('the iOS release workflow defaults to RN and offers only rn or native', () => {
+  expect(ios.on.workflow_call.inputs.ios_client.default).toBe('rn');
+  expect(ios.on.workflow_dispatch.inputs.ios_client.default).toBe('rn');
+  expect(ios.on.workflow_dispatch.inputs.ios_client.options).toEqual(['rn', 'native']);
+  expect(job.env.IOS_CLIENT).toBe('${{ inputs.ios_client }}');
+});
+
+test('native iOS builds ship through TestFlight only, never to the RN group', () => {
+  const gate = step('Validate iOS distribution mode');
+  const run = (env) => spawnSync('bash', ['-c', gate.run], {
+    env: { PATH: process.env.PATH, TESTFLIGHT_ONLY: 'true', REQUESTED_SUBMIT_FOR_REVIEW: 'false', FORCE_APPSTORE_UPLOAD: 'false', TESTFLIGHT_GROUP: 'Native Beta', ...env },
+    encoding: 'utf8',
+  }).status;
+  expect(run({ IOS_CLIENT: 'native' })).toBe(0);
+  expect(run({ IOS_CLIENT: 'native', TESTFLIGHT_ONLY: 'false' })).not.toBe(0);
+  expect(run({ IOS_CLIENT: 'native', TESTFLIGHT_GROUP: 'external_testing' })).not.toBe(0);
+  expect(run({ IOS_CLIENT: 'rn', TESTFLIGHT_GROUP: 'external_testing' })).toBe(0);
+  expect(run({ IOS_CLIENT: 'rn', TESTFLIGHT_ONLY: 'false' })).toBe(0);
+  expect(run({ IOS_CLIENT: 'flutter' })).not.toBe(0);
+});
+
+const resolveVersion = ({ client, tag = '', appJsonVersion }) => {
+  const head = step('ios-version').run.split('\nAPPSTORE_APP_ID=""')[0];
+  const dir = mkdtempSync(join(tmpdir(), 'mindwtr-ios-native-version-'));
+  try {
+    mkdirSync(join(dir, 'scripts/ci'), { recursive: true });
+    copyFileSync('scripts/ci/rn-release-allowed.sh', join(dir, 'scripts/ci/rn-release-allowed.sh'));
+    if (appJsonVersion) {
+      mkdirSync(join(dir, 'apps/mobile'), { recursive: true });
+      writeFileSync(join(dir, 'apps/mobile/app.json'), JSON.stringify({ expo: { version: appJsonVersion, ios: { buildNumber: '4' } } }));
+    }
+    const result = spawnSync('bash', ['-c', `${head}\necho "$APP_VERSION $APP_BUILD_NUMBER_BASE"`], {
+      cwd: dir,
+      env: { PATH: process.env.PATH, IOS_CLIENT: client, RELEASE_TAG: tag },
+      encoding: 'utf8',
+    });
+    return result.status === 0 ? result.stdout.trim() : null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test('a native build takes its version from the tag, never from apps/mobile/app.json', () => {
+  expect(resolveVersion({ client: 'native', tag: 'v1.4.0-rc.1' })).toBe('1.4.0 0');
+  expect(resolveVersion({ client: 'native', tag: 'v1.4.0-rc.1', appJsonVersion: '1.3.8' })).toBe('1.4.0 0');
+  expect(resolveVersion({ client: 'native', tag: 'v1.5.2' })).toBe('1.5.2 0');
+  expect(resolveVersion({ client: 'native', tag: '' })).toBeNull();
+  expect(resolveVersion({ client: 'native', tag: 'main' })).toBeNull();
+  expect(resolveVersion({ client: 'native', tag: 'v1.3.9-rc.1' })).toBeNull();
+  expect(resolveVersion({ client: 'rn', tag: 'v1.3.9-rc.1', appJsonVersion: '1.3.9' })).toBe('1.3.9 4');
+  expect(resolveVersion({ client: 'rn', tag: 'v1.4.0-rc.1', appJsonVersion: '1.4.0' })).toBeNull();
+});
+
+test('a native build skips the RN project steps and archives the native project with all five bundles signed', () => {
+  for (const name of ['Generate iOS native project for release channel', 'Cache CocoaPods dependencies', 'Install CocoaPods dependencies',
+    'Apply iOS version and build number', 'Apply CI signing settings to Xcode project']) {
+    expect(step(name).if).toBe("env.IOS_CLIENT == 'rn'");
+  }
+  const bundle = step('Build native iOS core bundle');
+  expect(bundle.if).toBe("env.IOS_CLIENT == 'native'");
+  expect(bundle.run).toContain('node apps/ios-native/scripts/build-bundle.mjs');
+  expect(bundle.run).toContain('prepare_vendor.py node_modules/whisper.rn');
+  const steps = job.steps.map((item) => item.name);
+  expect(steps.indexOf('Build native iOS core bundle')).toBeLessThan(steps.indexOf('Archive iOS app'));
+
+  const archive = step('Archive iOS app').run;
+  expect(archive).toContain('-project apps/ios-native/MindwtrNative.xcodeproj -scheme MindwtrNative CODE_SIGNING_ALLOWED=YES');
+  expect(archive).toContain('DEVELOPMENT_TEAM="$EXPECTED_TEAM_ID"');
+  expect(archive).toContain('MARKETING_VERSION="$APP_VERSION"');
+  expect(archive).toContain('CURRENT_PROJECT_VERSION="$APP_BUILD_NUMBER"');
+  expect(archive).toContain('"$BUNDLE_COUNT" -ne 5');
+});
+
+test('a native build always installs and maps the profiles of all five native bundle IDs', () => {
+  const ids = {
+    EXPECTED_BUNDLE_ID: 'tech.dongdongbh.mindwtr',
+    EXPECTED_WIDGET_BUNDLE_ID: 'tech.dongdongbh.mindwtr.MindwtrWidgets',
+    EXPECTED_SHARE_EXTENSION_BUNDLE_ID: 'tech.dongdongbh.mindwtr.share-extension',
+    EXPECTED_WATCH_BUNDLE_ID: 'tech.dongdongbh.mindwtr.watchkitapp',
+    EXPECTED_WATCH_WIDGET_BUNDLE_ID: 'tech.dongdongbh.mindwtr.watchkitapp.widgets',
+  };
+  const exportOptions = step('Prepare ExportOptions.plist').run;
+  const project = readFileSync('apps/ios-native/MindwtrNative.xcodeproj/project.pbxproj', 'utf8');
+  for (const [variable, bundle] of Object.entries(ids)) {
+    expect(job.env[variable]).toBe(bundle);
+    expect(exportOptions).toContain(`Add :provisioningProfiles:$${variable} string`);
+    expect(project).toMatch(new RegExp(`PRODUCT_BUNDLE_IDENTIFIER = "?${bundle.replace(/\./g, '\\.')}"?;[^\\n]*PROVISIONING_PROFILE_SPECIFIER\\[sdk=(iphoneos|watchos)\\*\\]`));
+  }
+  expect(step('Install Watch provisioning profiles').if).toBe("env.MINDWTR_WATCH_ENABLED == 'true'");
+  for (const includeWatch of [false, true]) {
+    expect(evaluate(job.env.MINDWTR_WATCH_ENABLED, { inputs: { include_watch: includeWatch, ios_client: 'native' } })).toBe('true');
+  }
+  expect(evaluate(job.env.MINDWTR_WATCH_ENABLED, { inputs: { include_watch: false, ios_client: 'rn' } })).toBe('false');
+});
+
+test('a native build stops before archiving when an installed profile name differs from the project', () => {
+  const check = step('Check native signing profile names');
+  expect(check.if).toBe("env.IOS_CLIENT == 'native'");
+  const names = {
+    APP_PROFILE_NAME: 'Mindwtr_iOS_AppStore',
+    WIDGET_PROFILE_NAME: 'Mindwtr_iOS_Widget_AppStore',
+    SHARE_EXTENSION_PROFILE_NAME: 'Mindwtr_ShareExtension_AppStore',
+    WATCH_PROFILE_NAME: 'Mindwtr Watch App Store',
+    WATCH_WIDGET_PROFILE_NAME: 'Mindwtr Watch Widgets App Store',
+  };
+  const ids = Object.fromEntries(Object.entries(job.env).filter(([name]) => /^EXPECTED_.*BUNDLE_ID$/.test(name)));
+  const run = (overrides = {}) => spawnSync('bash', ['-c', check.run], {
+    env: { PATH: process.env.PATH, ...ids, ...names, ...overrides },
+    encoding: 'utf8',
+  });
+  expect(run().status).toBe(0);
+  for (const name of Object.keys(names)) {
+    const result = run({ [name]: 'Mindwtr Other' });
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).toContain("is named 'Mindwtr Other'");
+  }
+  expect(run({ EXPECTED_BUNDLE_ID: 'tech.dongdongbhXmindwtr' }).status).not.toBe(0);
+  const steps = job.steps.map((item) => item.name);
+  expect(steps.indexOf('Install Watch provisioning profiles')).toBeLessThan(steps.indexOf('Check native signing profile names'));
+  expect(steps.indexOf('Check native signing profile names')).toBeLessThan(steps.indexOf('Archive iOS app'));
+});
+
+test('the shared native scheme builds the app for the archive action', () => {
+  const scheme = readFileSync('apps/ios-native/MindwtrNative.xcodeproj/xcshareddata/xcschemes/MindwtrNative.xcscheme', 'utf8');
+  const entry = scheme.match(/<BuildActionEntry ([^>]*)>\s*<BuildableReference [^>]*BlueprintName="MindwtrNative"/);
+  expect(entry?.[1]).toContain('buildForArchiving="YES"');
+  expect(scheme).toContain('<ArchiveAction buildConfiguration="Release"');
+});

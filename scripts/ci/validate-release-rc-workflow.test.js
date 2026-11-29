@@ -69,7 +69,7 @@ test('Watch release routing embeds Watch in stable and RC archives', () => {
 
   const ios = readIosRelease();
   expect(ios.jobs['ios-appstore'].env.MINDWTR_WATCH_ENABLED)
-    .toBe("${{ inputs.include_watch && 'true' || 'false' }}");
+    .toBe("${{ (inputs.include_watch || inputs.ios_client == 'native') && 'true' || 'false' }}");
   for (const trigger of ['workflow_call', 'workflow_dispatch']) {
     expect(ios.on[trigger].inputs.include_watch.default).toBe(false);
     expect(ios.on[trigger].inputs.testflight_only.default).toBe(false);
@@ -157,6 +157,7 @@ test('TestFlight-only builds reject production submission and forced App Store u
         const execute = () => execFileSync('bash', ['-c', gate.run], {
           env: {
             ...process.env,
+            IOS_CLIENT: 'rn',
             TESTFLIGHT_ONLY: String(testflightOnly),
             REQUESTED_SUBMIT_FOR_REVIEW: String(review),
             FORCE_APPSTORE_UPLOAD: String(force),
