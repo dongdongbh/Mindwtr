@@ -25366,7 +25366,7 @@ final class FoundationUITests: XCTestCase {
             let gap = row.frame.maxY - (keysTop - 4)
             if gap <= 0 && gap > -60 { break }
             let startY = scroll.frame.minY + 150
-            let shift = max(-200, min(200, gap > 0 ? gap + 2 : gap + 30))
+            let shift = max(-200, min(200, gap + 30))
             origin.withOffset(CGVector(dx: 4, dy: startY)).press(forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: 4, dy: startY - shift)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
