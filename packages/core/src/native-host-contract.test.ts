@@ -1591,7 +1591,7 @@ describe('native host contract', () => {
             expect(layout.sections.map(({ id, fields }) => [id, fields])).toEqual([
                 ['basic', ['status', 'project', 'area', 'contexts', 'dueDate', 'section']],
                 ['scheduling', ['startTime', 'reviewAt', 'recurrence']],
-                ['organization', ['tags']],
+                ['organization', ['tags', 'priority']],
                 ['details', ['description', 'attachments', 'checklist']],
             ]);
             expect(layout.sections.map(({ titleKey, open, filledCount }) => [titleKey, open, filledCount])).toEqual([
