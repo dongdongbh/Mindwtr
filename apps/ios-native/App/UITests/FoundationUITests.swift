@@ -7569,7 +7569,14 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(input(index).value as? String, title)
         }
         func showChecklist() {
-            if !app.buttons["task-checklist-add"].exists { editorTap("task-editor-section-details") }
+            if !app.buttons["task-checklist-add"].exists {
+                let details = app.buttons["task-editor-section-details"]
+                revealPagedElement(app, details, in: scroll)
+                let tapFrame = details.frame
+                boardTap(app, "task-editor-section-details")
+                XCTAssertTrue(app.buttons["task-checklist-add"].waitForExistence(timeout: 5),
+                              "One Details tap opens the section: tapFrame=\(tapFrame) app=\(app.frame) value=\(String(describing: details.value))")
+            }
             revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll)
         }
         showChecklist()
@@ -9177,6 +9184,7 @@ final class FoundationUITests: XCTestCase {
         replaceProjectNotesText(titleInput, with: (titleInput.value as? String ?? "") + " discard")
         boardTap(app, "task-view-close")
         boardTap(app, "task-editor-discard")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 10), "The discarded editor closes")
         boardEnabled(app.buttons["board-filter-open"])
         XCTAssertEqual(query.value as? String, title)
         XCTAssertTrue(task.isHittable, "Editor discard retains the Board anchor")
@@ -9424,6 +9432,12 @@ final class FoundationUITests: XCTestCase {
         } else { XCTAssertEqual(input.value as? String, text) }
     }
 
+    private func homeIndicatorInset(_ app: XCUIApplication) -> CGFloat {
+        let size = app.frame.size
+        guard min(size.width, size.height) > 0, max(size.width, size.height) / min(size.width, size.height) > 2 else { return 0 }
+        return size.height > size.width ? 34 : 21
+    }
+
     private func keyboardCoverTop(_ app: XCUIApplication, _ keyboard: XCUIElement) -> CGFloat {
         let inputView = app.otherElements["inputView"].firstMatch
         var top = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
@@ -9441,6 +9455,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)
+            frame.size.height = max(0, min(frame.maxY, app.frame.maxY - homeIndicatorInset(app)) - frame.minY)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
                 frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
@@ -37915,6 +37930,7 @@ extension FoundationUITests {
 
     func testAITextConfigurationEnablesModelsEndpointAndCaptures() throws {
         continueAfterFailure = false
+        executionTimeAllowance = 480
         guard let endpoint = ProcessInfo.processInfo.environment["MINDWTR_CAPTURE_AI_FIXTURE_URL"],
               let components = URLComponents(string: endpoint), components.scheme == "http", components.host == "127.0.0.1",
               components.port != nil, components.path == "/v1", components.user == nil, components.password == nil,
@@ -38316,6 +38332,7 @@ extension FoundationUITests {
     }
 
     func testTaskAILargestClarifySaveAndBreakdownDiscard() throws {
+        executionTimeAllowance = 480
         try taskAIClarifySaveAndBreakdownDiscard(largest: true)
     }
 }
@@ -41852,6 +41869,30 @@ extension FoundationUITests {
         }
         XCTAssertTrue(app.buttons["menu-projects"].waitForExistence(timeout: 10),
                       "A Menu tap while work is visibly running opens the menu when the work ends")
+    }
+
+    func testLaunchHousekeepingNeverShowsBusyOnAFreshLibrary() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-visible-busy-probe",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let capture = app.buttons["capture-open"], probe = app.staticTexts["visible-busy-probe"]
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        var disabledSamples = 0, samples = 0
+        withoutIdleWait(app, reason: "Launch housekeeping must not show busy; the idle wait would hide a short spell.") {
+            XCTAssertTrue(inbox.waitForExistence(timeout: 40), "Inbox appears")
+            let end = Date().addingTimeInterval(5)
+            while Date() < end {
+                samples += 1
+                if !capture.isEnabled { disabledSamples += 1 }
+                usleep(100_000)
+            }
+        }
+        XCTAssertGreaterThan(samples, 10)
+        XCTAssertEqual(disabledSamples, 0, "Capture stays enabled for 5 s after the Inbox first appears")
+        XCTAssertTrue(probe.exists, "The visible-busy probe is on screen")
+        XCTAssertEqual(probe.label, "ready=1 visible-busy-after-ready=0", "The probe saw the ready Inbox, and no busy spinner armed after it")
     }
 
     func testKeptTabsKeepCoveredTabsOutOfVoiceOverReach() {

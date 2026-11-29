@@ -46,6 +46,7 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
+    @State private var checklistScrollLoop = ChecklistScrollLoop()
     @State private var keyboardHeight: CGFloat = 0
     @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
@@ -428,6 +429,7 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
+                    .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
                 .id(editing)
@@ -464,6 +466,7 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                     keyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     keyboardHeight = 0
@@ -547,31 +550,54 @@ struct TaskViewSheet: View {
 
     private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
-        let scroll = {
+        checklistScrollLoop.generation &+= 1
+        let generation = checklistScrollLoop.generation
+        func step(_ attempt: Int) {
+            guard checklistScrollLoop.generation == generation else { return }
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
-            let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { return }
-            scrollChecklistRow(rows[index].identity)
+            var outcome = ChecklistScrollOutcome.missing
+            if let scrollView = resolveEditorScrollView() { outcome = scrollFocusedChecklistInput(scrollView) }
+            guard outcome != .verified, attempt < ChecklistScrollLoop.attempts else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + ChecklistScrollLoop.interval) { step(attempt + 1) }
         }
-        DispatchQueue.main.async(execute: scroll)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: scroll)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.36, execute: scroll)
+        DispatchQueue.main.async { step(0) }
     }
 
-    private func scrollChecklistRow(_ identity: String) {
-        guard let scrollView = editorScrollBox.view, let row = checklistFrames[identity] else { return }
+    private func resolveEditorScrollView() -> UIScrollView? {
+        if let view = editorScrollBox.view, view.window != nil { return view }
+        guard let anchor = editorScrollBox.anchor, anchor.window != nil else { return nil }
+        var ancestor = anchor.superview
+        while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+        editorScrollBox.view = ancestor as? UIScrollView
+        return editorScrollBox.view
+    }
+
+    private func scrollFocusedChecklistInput(_ scrollView: UIScrollView) -> ChecklistScrollOutcome {
+        guard let input = Self.firstResponder(in: scrollView) else { return .missing }
+        let row = input.convert(input.bounds, to: nil)
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
         let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
-        guard visibleBottom - visibleTop > row.height else { return }
+        guard visibleBottom - visibleTop > row.height else { return .covered }
         let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
         let inset = scrollView.adjustedContentInset
         let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
         let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
-        guard abs(offset - scrollView.contentOffset.y) > 0.5 else { return }
-        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+        if abs(offset - scrollView.contentOffset.y) > 0.5 {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+            return .scrolled
+        }
+        return row.minY >= visibleTop && row.maxY <= visibleBottom ? .verified : .covered
+    }
+
+    private static let keyboardSuggestionBarAllowance: CGFloat = 44
+
+    private static func firstResponder(in view: UIView) -> UIView? {
+        if view.isFirstResponder { return view }
+        for child in view.subviews { if let found = firstResponder(in: child) { return found } }
+        return nil
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
@@ -3913,6 +3939,17 @@ private struct ChecklistSessionRow {
 
 final class EnclosingScrollViewBox {
     weak var view: UIScrollView?
+    weak var anchor: UIView?
+}
+
+private enum ChecklistScrollOutcome {
+    case verified, scrolled, covered, missing
+}
+
+private final class ChecklistScrollLoop {
+    static let attempts = 10
+    static let interval = 0.1
+    var generation = 0
 }
 
 private struct EnclosingScrollViewFinder: UIViewRepresentable {
@@ -3921,6 +3958,7 @@ private struct EnclosingScrollViewFinder: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView(frame: .zero)
         view.isUserInteractionEnabled = false
+        box.anchor = view
         return view
     }
 
