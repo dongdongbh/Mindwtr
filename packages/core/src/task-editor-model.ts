@@ -24,11 +24,12 @@ import {
     type TaskDraftField,
 } from './task-draft';
 import {
-    DEFAULT_TASK_EDITOR_HIDDEN,
     DEFAULT_TASK_EDITOR_ORDER,
     DEFAULT_TASK_EDITOR_VISIBLE,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
+    isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionFieldVisible,
     normalizeTaskEditorOrder,
     TASK_EDITOR_FIXED_FIELDS,
@@ -183,45 +184,49 @@ export function getTaskEditorFieldLayout(input: TaskEditorFieldLayoutInput): Tas
     const isReference = editStatus === 'reference';
 
 
-    const hasPersistedDefaults = Boolean(taskEditor?.defaultsVersion)
-        && !taskEditor?.order?.length
-        && savedHidden.length === DEFAULT_TASK_EDITOR_HIDDEN.length
-        && DEFAULT_TASK_EDITOR_HIDDEN.every((field) => savedHidden.includes(field));
+    const hasPersistedDefaults = isPersistedDefaultTaskEditorHidden(taskEditor);
     const isAssignedToExplicitlyHidden = !hasPersistedDefaults && (taskEditor?.hidden?.includes('assignedTo') ?? false);
     const projectId = draft ? draft.projectId : task?.projectId;
     const sectionId = draft ? draft.sectionId : task?.sectionId;
     const areaId = draft ? draft.areaId : task?.areaId;
     const showSectionField = isTaskEditorSectionFieldVisible(taskEditor, {
         projectId,
-        sectionId,
+        sectionId: sectionId || (projectId && projectId === task?.projectId ? task?.sectionId : undefined),
         hasProjectSections: input.hasProjectSections,
     });
-    const value = <K extends keyof TaskDraft & keyof Task>(field: K) => (draft ? draft[field] : task?.[field]);
+    const hasStringValue = (draftValue: string | undefined, taskValue: string | undefined): boolean =>
+        Boolean(draftValue?.trim() || taskValue?.trim());
     const hasValue = (fieldId: TaskEditorFieldId): boolean => {
         switch (fieldId) {
-            case 'project': return Boolean(projectId);
-            case 'section': return Boolean(sectionId);
-            case 'area': return Boolean(areaId);
-            case 'priority': return prioritiesEnabled && Boolean(value('priority'));
-            case 'energyLevel': return Boolean(value('energyLevel'));
-            case 'assignedTo': return Boolean(value('assignedTo')?.trim());
-            case 'contexts': return Boolean(input.contextInputDraft.trim());
-            case 'description': return Boolean(input.descriptionDraft.trim());
-            case 'location': return Boolean(value('location')?.trim());
-            case 'tags': return Boolean(input.tagInputDraft.trim());
-            case 'timeEstimate': return timeEstimatesEnabled && Boolean(value('timeEstimate'));
-            case 'recurrence': return Boolean(value('recurrence'));
-            case 'startTime': return Boolean(value('startTime'));
-            case 'dueDate': return Boolean(value('dueDate'));
-            case 'reviewAt': return Boolean(value('reviewAt'));
-            case 'attachments': return input.visibleAttachmentsLength > 0;
-            case 'checklist': return (input.checklist ?? task?.checklist ?? []).length > 0;
+            case 'project': return Boolean(projectId || task?.projectId);
+            case 'section': return Boolean(sectionId || (projectId && projectId === task?.projectId ? task?.sectionId : undefined));
+            case 'area': return Boolean(areaId || task?.areaId);
+            case 'priority': return prioritiesEnabled && Boolean(draft?.priority || task?.priority);
+            case 'energyLevel': return Boolean(draft?.energyLevel || task?.energyLevel);
+            case 'assignedTo': return hasStringValue(draft?.assignedTo, task?.assignedTo);
+            case 'contexts': return Boolean(input.contextInputDraft.trim() || task?.contexts?.length);
+            case 'description': return hasStringValue(input.descriptionDraft, task?.description);
+            case 'location': return hasStringValue(draft?.location, task?.location);
+            case 'tags': return Boolean(input.tagInputDraft.trim() || task?.tags?.length);
+            case 'timeEstimate': return timeEstimatesEnabled && Boolean(draft?.timeEstimate || task?.timeEstimate);
+            case 'recurrence': return Boolean(draft?.recurrence || task?.recurrence);
+            case 'startTime': return Boolean(draft?.startTime || task?.startTime);
+            case 'dueDate': return Boolean(draft?.dueDate || task?.dueDate);
+            case 'reviewAt': return Boolean(draft?.reviewAt || task?.reviewAt);
+            case 'attachments': return input.visibleAttachmentsLength > 0 || Boolean(task?.attachments?.some((attachment) => !attachment.deletedAt));
+            case 'checklist': return (input.checklist ?? task?.checklist ?? []).length > 0 || (task?.checklist ?? []).length > 0;
             default: return false;
         }
     };
     const isVisible = (fieldId: TaskEditorFieldId): boolean => {
         if (isReference && REFERENCE_HIDDEN_FIELDS.has(fieldId)) return false;
         if (fieldId === 'section') return showSectionField;
+        if (fieldId === 'priority') {
+            return isTaskEditorPriorityFieldVisible(taskEditor, {
+                prioritiesEnabled,
+                hasValue: hasValue('priority'),
+            });
+        }
         if (fieldId === 'assignedTo' && editStatus === 'waiting' && !isAssignedToExplicitlyHidden) return true;
         return !hidden.has(fieldId) || hasValue(fieldId);
     };

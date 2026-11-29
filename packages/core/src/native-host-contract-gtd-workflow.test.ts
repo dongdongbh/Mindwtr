@@ -657,8 +657,8 @@ describe('prepared GTD Task Editor field visibility', () => {
         expect(fields.map((row) => row.id).sort()).toEqual([...DEFAULT_TASK_EDITOR_ORDER].sort());
         for (const row of fields) expect(row.visibility.edit).toEqual({
             type: 'taskEditorFieldVisible', field: row.id, value: !row.visible });
-        expect(fields.find((row) => row.id === 'priority')).toMatchObject({ visible: false,
-            visibility: { edit: { value: true } } });
+        expect(fields.find((row) => row.id === 'priority')).toMatchObject({ visible: true,
+            visibility: { edit: { value: false } } });
         const expected = options.value.expected;
         for (const edit of [
             { type: 'taskEditorFieldVisible', field: 'textDirection', value: true },
@@ -996,13 +996,13 @@ describe('prepared GTD Task Editor reset', () => {
         expect(prepared.after.selected).toMatchObject({ order: { present: true, value: DEFAULT_TASK_EDITOR_ORDER },
             hidden: { present: true, value: DEFAULT_TASK_EDITOR_HIDDEN },
             sections: { present: true, value: {} }, sectionOpen: { present: true, value: {} },
-            priorities: { present: true, value: false }, timeEstimates: { present: true, value: false } });
+            priorities: { present: true, value: true }, timeEstimates: { present: true, value: false } });
         expect(env.host.validatePreparedGtdWorkflow(envelope)).toEqual({ ok: true, value: prepared.result });
         expect(await env.host.commitPreparedGtdWorkflow(envelope)).toEqual({ ok: true, value: prepared.result });
         expect(env.data().settings.gtd?.taskEditor).toMatchObject({
             order: DEFAULT_TASK_EDITOR_ORDER, hidden: DEFAULT_TASK_EDITOR_HIDDEN,
             sections: {}, sectionOpen: {}, defaultsVersion: 5, presentation: 'modal' });
-        expect(env.data().settings.features).toEqual({ priorities: false, timeEstimates: false, legacy: 'keep' });
+        expect(env.data().settings.features).toEqual({ priorities: true, timeEstimates: false, legacy: 'keep' });
         expect(env.data().settings.gtd?.legacySibling).toEqual(start.settings.gtd?.legacySibling);
         expect(env.data().tasks).toEqual(start.tasks);
         const after = await env.host.getGtdTaskEditorFieldOptions({});
@@ -1022,7 +1022,7 @@ describe('prepared GTD Task Editor reset', () => {
         expect(env.data().settings.gtd?.taskEditor).toMatchObject({
             order: DEFAULT_TASK_EDITOR_ORDER, hidden: DEFAULT_TASK_EDITOR_HIDDEN,
             sections: {}, sectionOpen: {} });
-        expect(env.data().settings.features).toEqual({ priorities: false, timeEstimates: false });
+        expect(env.data().settings.features).toEqual({ priorities: true, timeEstimates: false });
         expect(env.data().settings.syncPreferencesUpdatedAt?.gtd).toBe(first.prepared.after.stamp);
         expect(env.saves()).toBe(1);
         const options = await env.host.getGtdTaskEditorPresetOptions({});
@@ -1052,7 +1052,7 @@ describe('prepared GTD Task Editor reset', () => {
             (copy: typeof envelope) => { copy.prepared.after.selected!.hidden.value = ['description']; },
             (copy: typeof envelope) => { copy.prepared.after.selected!.sections.value = { description: 'basic' }; },
             (copy: typeof envelope) => { copy.prepared.after.selected!.sectionOpen.value = { details: true }; },
-            (copy: typeof envelope) => { copy.prepared.after.selected!.priorities.value = true; },
+            (copy: typeof envelope) => { copy.prepared.after.selected!.priorities.value = false; },
             (copy: typeof envelope) => { copy.prepared.after.selected!.timeEstimates.value = true; },
             (copy: typeof envelope) => { copy.prepared.after.stamp = '2026-09-03T00:00:00.000Z'; },
             (copy: typeof envelope) => { copy.prepared.result.changed = false; },

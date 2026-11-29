@@ -6,6 +6,8 @@ import {
     TASK_EDITOR_FIXED_FIELDS,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
+    isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionFieldVisible,
     normalizeTaskEditorOrder,
 } from '@mindwtr/core';
@@ -49,10 +51,10 @@ export function useTaskItemFieldLayout({
     } = draft;
     const savedOrder = settings?.gtd?.taskEditor?.order ?? [];
     const explicitHidden = settings?.gtd?.taskEditor?.hidden;
-    const savedHidden = explicitHidden ?? DEFAULT_TASK_EDITOR_HIDDEN;
+    const hasPersistedDefaults = isPersistedDefaultTaskEditorHidden(settings?.gtd?.taskEditor);
+    const savedHidden = hasPersistedDefaults ? DEFAULT_TASK_EDITOR_HIDDEN : (explicitHidden ?? DEFAULT_TASK_EDITOR_HIDDEN);
 
-
-    const isAssignedToExplicitlyHidden = explicitHidden?.includes('assignedTo') ?? false;
+    const isAssignedToExplicitlyHidden = !hasPersistedDefaults && (explicitHidden?.includes('assignedTo') ?? false);
     const sectionAssignments = useMemo(
         () => getTaskEditorSectionAssignments(settings?.gtd?.taskEditor),
         [settings?.gtd?.taskEditor]
@@ -97,32 +99,32 @@ export function useTaskItemFieldLayout({
                 return Boolean(editAreaId || task.areaId);
             case 'priority':
                 if (!prioritiesEnabled) return false;
-                return Boolean(editPriority);
+                return Boolean(editPriority || task.priority);
             case 'energyLevel':
-                return Boolean(editEnergyLevel);
+                return Boolean(editEnergyLevel || task.energyLevel);
             case 'assignedTo':
-                return Boolean(editAssignedTo.trim());
+                return Boolean(editAssignedTo.trim() || task.assignedTo?.trim());
             case 'contexts':
-                return Boolean(editContexts.trim());
+                return Boolean(editContexts.trim() || task.contexts?.length);
             case 'description':
-                return Boolean(editDescription.trim());
+                return Boolean(editDescription.trim() || task.description?.trim());
             case 'location':
-                return Boolean(editLocation.trim());
+                return Boolean(editLocation.trim() || task.location?.trim());
             case 'tags':
-                return Boolean(editTags.trim());
+                return Boolean(editTags.trim() || task.tags?.length);
             case 'timeEstimate':
                 if (!timeEstimatesEnabled) return false;
-                return Boolean(editTimeEstimate);
+                return Boolean(editTimeEstimate || task.timeEstimate);
             case 'recurrence':
-                return Boolean(editRecurrence);
+                return Boolean(editRecurrence || task.recurrence);
             case 'startTime':
-                return Boolean(editStartTime);
+                return Boolean(editStartTime || task.startTime);
             case 'dueDate':
-                return Boolean(editDueDate);
+                return Boolean(editDueDate || task.dueDate);
             case 'reviewAt':
-                return Boolean(editReviewAt);
+                return Boolean(editReviewAt || task.reviewAt);
             case 'attachments':
-                return visibleEditAttachmentsLength > 0;
+                return visibleEditAttachmentsLength > 0 || Boolean(task.attachments?.some((attachment) => !attachment.deletedAt));
             case 'checklist':
                 return (task.checklist || []).length > 0;
             default:
@@ -147,9 +149,22 @@ export function useTaskItemFieldLayout({
         editTimeEstimate,
         prioritiesEnabled,
         task.areaId,
+        task.assignedTo,
+        task.attachments,
         task.checklist,
+        task.contexts,
+        task.description,
+        task.dueDate,
+        task.energyLevel,
+        task.location,
+        task.priority,
         task.projectId,
+        task.recurrence,
+        task.reviewAt,
         task.sectionId,
+        task.startTime,
+        task.tags,
+        task.timeEstimate,
         timeEstimatesEnabled,
         visibleEditAttachmentsLength,
     ]);
@@ -157,16 +172,22 @@ export function useTaskItemFieldLayout({
     const isFieldVisible = useCallback(
         (fieldId: TaskEditorFieldId) => {
             if (isReference && referenceHiddenFields.has(fieldId)) return false;
+            if (fieldId === 'priority') {
+                return isTaskEditorPriorityFieldVisible(settings?.gtd?.taskEditor, {
+                    prioritiesEnabled,
+                    hasValue: hasValue('priority'),
+                });
+            }
             if (fieldId === 'assignedTo' && editStatus === 'waiting' && !isAssignedToExplicitlyHidden) return true;
             return !hiddenSet.has(fieldId) || hasValue(fieldId);
         },
-        [editStatus, hasValue, hiddenSet, isAssignedToExplicitlyHidden, isReference, referenceHiddenFields]
+        [editStatus, hasValue, hiddenSet, isAssignedToExplicitlyHidden, isReference, prioritiesEnabled, referenceHiddenFields, settings?.gtd?.taskEditor]
     );
     const showProjectField = isFieldVisible('project');
     const showAreaField = isFieldVisible('area') && !editProjectId;
     const showSectionField = isTaskEditorSectionFieldVisible(settings?.gtd?.taskEditor, {
         projectId: editProjectId || undefined,
-        sectionId: editSectionId || undefined,
+        sectionId: editSectionId || (editProjectId && editProjectId === task.projectId ? task.sectionId : undefined),
         hasProjectSections,
     });
     const orderFields = useCallback(

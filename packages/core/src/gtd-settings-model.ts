@@ -16,6 +16,7 @@ import {
     DEFAULT_TASK_EDITOR_VISIBLE,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isDefaultTaskEditorHiddenList,
     isTaskEditorSectionableField,
     TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
@@ -237,7 +238,11 @@ function resolveTaskEditorLayout(settings: AppSettings) {
     const known = new Set(DEFAULT_TASK_EDITOR_ORDER);
     const savedOrder = (settings.gtd?.taskEditor?.order ?? []).filter((id) => known.has(id));
     const order = [...savedOrder, ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !savedOrder.includes(id))];
-    const savedHidden = settings.gtd?.taskEditor?.hidden ?? defaultHidden;
+    const usesLegacyDefaultHidden = !settings.gtd?.taskEditor?.order?.length
+        && isDefaultTaskEditorHiddenList(settings.gtd?.taskEditor?.hidden);
+    const savedHidden = usesLegacyDefaultHidden
+        ? defaultHidden
+        : (settings.gtd?.taskEditor?.hidden ?? defaultHidden);
     const hidden = new Set(savedHidden.filter((id) => known.has(id)));
     return { featureHiddenFields, defaultHidden, order, hidden };
 }
@@ -781,7 +786,7 @@ function buildTaskEditor(
     };
     const field = (fieldId: TaskEditorFieldId): GtdTaskEditorField => {
         const label = fieldLabel(fieldId, t);
-        const visible = !hidden.has(fieldId);
+        const visible = !hidden.has(fieldId) && !featureHiddenFields.has(fieldId);
         const edit: GtdSettingsEdit = { type: 'taskEditorFieldVisible', field: fieldId, value: !visible };
         const group = groupFields.find((entry) => entry.fields.includes(fieldId)) ?? null;
         const fields = group?.fields ?? [];

@@ -1,4 +1,4 @@
-import type { AiSettings, AppData, GtdSettings, SavedFilter, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings } from './types';
+import type { AiSettings, AppData, GtdSettings, SavedFilter, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings, TaskEditorFieldId } from './types';
 import { mergeTaxonomyCatalog } from './taxonomy-catalog';
 import {
     AI_PROVIDER_VALUE_SET,
@@ -32,7 +32,7 @@ import { chooseDeterministicWinner } from './sync-signatures';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 import { normalizeExternalCalendarColor } from './external-calendar-colors';
 import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
-import { DEFAULT_TASK_EDITOR_HIDDEN } from './task-editor-layout';
+import { isDefaultTaskEditorHiddenList } from './task-editor-layout';
 import { logInfo } from './logger';
 
 const parseSyncTimestamp = (value?: string): number => {
@@ -58,8 +58,7 @@ const isMigrationTaskEditorDefault = (value: Record<string, unknown>): boolean =
         && value.defaultsVersion > 0
         && Object.keys(value).every((field) => field === 'hidden' || field === 'defaultsVersion')
         && Array.isArray(hidden)
-        && hidden.length === DEFAULT_TASK_EDITOR_HIDDEN.length
-        && DEFAULT_TASK_EDITOR_HIDDEN.every((field) => hidden.includes(field));
+        && isDefaultTaskEditorHiddenList(hidden as TaskEditorFieldId[]);
 };
 
 const getSavedFilterOperationTime = (filter: SavedFilter): number => {

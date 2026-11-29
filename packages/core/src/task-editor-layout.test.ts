@@ -6,6 +6,8 @@ import {
     DEFAULT_TASK_EDITOR_VISIBLE,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
+    isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionableField,
     isTaskEditorSectionFieldVisible,
     normalizeTaskEditorOrder,
@@ -118,7 +120,7 @@ describe('getTaskEditorSectionOpenDefaults', () => {
 });
 
 describe('roster defaults', () => {
-    it('keeps the standard preset shallow while leaving collapsed sections discoverable', () => {
+    it('keeps the standard preset shallow while including priority and leaving collapsed sections discoverable', () => {
         expect(DEFAULT_TASK_EDITOR_VISIBLE).toEqual(expect.arrayContaining([
             'status',
             'project',
@@ -129,18 +131,36 @@ describe('roster defaults', () => {
             'startTime',
             'reviewAt',
             'tags',
+            'priority',
             'description',
             'attachments',
             'checklist',
         ]));
-        expect(DEFAULT_TASK_EDITOR_VISIBLE).not.toEqual(expect.arrayContaining([
-            'section',
-            'priority',
-            'energyLevel',
-            'timeEstimate',
-            'assignedTo',
-            'location',
-        ]));
+        for (const hiddenField of ['section', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as const) {
+            expect(DEFAULT_TASK_EDITOR_VISIBLE).not.toContain(hiddenField);
+        }
+    });
+});
+
+describe('isTaskEditorPriorityFieldVisible', () => {
+    it('shows priority by default on fresh installs and legacy v5 migrated defaults when enabled', () => {
+        expect(isTaskEditorPriorityFieldVisible(undefined, { prioritiesEnabled: true, hasValue: false })).toBe(true);
+        const legacyV5Defaults = {
+            defaultsVersion: 5,
+            hidden: ['section', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as TaskEditorFieldId[],
+        };
+        expect(isPersistedDefaultTaskEditorHidden(legacyV5Defaults)).toBe(true);
+        expect(isTaskEditorPriorityFieldVisible(legacyV5Defaults, { prioritiesEnabled: true, hasValue: false })).toBe(true);
+    });
+
+    it('respects disabled priorities and explicit custom hides unless the task has a value', () => {
+        expect(isTaskEditorPriorityFieldVisible(undefined, { prioritiesEnabled: false, hasValue: true })).toBe(false);
+        const explicitHide = {
+            order: [...DEFAULT_TASK_EDITOR_ORDER],
+            hidden: [...DEFAULT_TASK_EDITOR_HIDDEN, 'priority'] as TaskEditorFieldId[],
+        };
+        expect(isTaskEditorPriorityFieldVisible(explicitHide, { prioritiesEnabled: true, hasValue: false })).toBe(false);
+        expect(isTaskEditorPriorityFieldVisible(explicitHide, { prioritiesEnabled: true, hasValue: true })).toBe(true);
     });
 });
 
