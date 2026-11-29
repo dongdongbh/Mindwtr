@@ -3479,7 +3479,7 @@ export function createNativeHostContract(options: {
                 defaultScheduleTime: normalizeClockTimeInput(state.settings.gtd?.defaultScheduleTime) || '',
             });
             if (!edited) return fail('INVALID_INPUT', 'edit is not a valid editor edit');
-            return { ok: true, value: taskEditorModel(checklist === undefined ? task : { ...task, checklist }, edited, now, checklist) };
+            return { ok: true, value: taskEditorModel(task, edited, now, checklist) };
         },
 
 

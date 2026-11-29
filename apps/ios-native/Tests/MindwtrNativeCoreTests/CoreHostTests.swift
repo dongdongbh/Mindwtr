@@ -15209,11 +15209,11 @@ final class CoreHostTests: XCTestCase {
                 gtd["taskEditor"] = editor
                 if resetting {
                     var features = try XCTUnwrap(settings["features"] as? [String: Any])
-                    for feature in ["priorities", "timeEstimates"] {
+                    for (feature, enabled) in [("priorities", true), ("timeEstimates", false)] {
                         let witness = try XCTUnwrap(selected[feature] as? [String: Any])
                         XCTAssertEqual(witness["present"] as? Bool, true)
-                        XCTAssertEqual(witness["value"] as? Bool, false)
-                        features[feature] = false
+                        XCTAssertEqual(witness["value"] as? Bool, enabled)
+                        features[feature] = enabled
                     }
                     settings["features"] = features
                 }
@@ -15265,11 +15265,11 @@ final class CoreHostTests: XCTestCase {
             XCTAssertEqual(editor["defaultsVersion"] as? Int, 5)
             XCTAssertEqual((editor["order"] as? [String])?.count, 18)
             let hidden = try XCTUnwrap(editor["hidden"] as? [String])
-            XCTAssertTrue(hidden.contains("priority")); XCTAssertTrue(hidden.contains("timeEstimate"))
+            XCTAssertFalse(hidden.contains("priority")); XCTAssertTrue(hidden.contains("timeEstimate"))
             XCTAssertTrue(try XCTUnwrap(editor["sections"] as? [String: Any]).isEmpty)
             XCTAssertTrue(try XCTUnwrap(editor["sectionOpen"] as? [String: Any]).isEmpty)
             let features = try XCTUnwrap(settings["features"] as? [String: Any])
-            XCTAssertEqual(features["priorities"] as? Bool, false)
+            XCTAssertEqual(features["priorities"] as? Bool, true)
             XCTAssertEqual(features["timeEstimates"] as? Bool, false)
             XCTAssertEqual(features["retained146"] as? String, "feature")
         }

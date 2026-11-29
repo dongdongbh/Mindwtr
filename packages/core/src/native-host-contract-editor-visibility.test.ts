@@ -21,6 +21,7 @@ const fixture = (settings: AppSettings): AppData => ({
         task('waiting', { status: 'waiting' }),
         task('populated', { projectId: 'p-live', sectionId: 's-live', assignedTo: 'Sam', location: 'Lab',
             priority: 'high', timeEstimate: '30min' }),
+        task('listed', { energyLevel: 'high', checklist: [{ id: 'c1', title: 'Item', isCompleted: false }] }),
     ],
     projects: [project('p-live'), project('p-empty')], sections: [section], areas: [], people: [], settings,
 });
@@ -131,5 +132,19 @@ describe('native Task Editor inherits historical RN visibility rules', () => {
         expect(restored.draft).toMatchObject({ priority: 'high', timeEstimate: '30min' });
         expect(fields(restored)).toEqual(expect.arrayContaining(['priority', 'timeEstimate']));
         on.unchanged();
+    });
+
+    it('shows Priority by default and keeps cleared hidden fields, including Checklist, until the editor closes (#1630)', async () => {
+        const defaults = await open({});
+        expect(fields(defaults.editor('waiting'))).toContain('priority');
+        defaults.unchanged();
+
+        const hidden = DEFAULT_TASK_EDITOR_ORDER.filter((field) => field === 'energyLevel' || field === 'checklist');
+        const env = await open({ gtd: { taskEditor: { defaultsVersion: 5, order: [...DEFAULT_TASK_EDITOR_ORDER], hidden } } });
+        const opened = env.editor('listed');
+        expect(fields(opened)).toEqual(expect.arrayContaining(['energyLevel', 'checklist']));
+        const cleared = value(env.host.editTaskDraft({ id: 'listed', draft: { ...opened.draft, energyLevel: '' }, checklist: [] }));
+        expect(fields(cleared)).toEqual(expect.arrayContaining(['energyLevel', 'checklist']));
+        env.unchanged();
     });
 });

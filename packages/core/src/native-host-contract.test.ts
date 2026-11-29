@@ -1591,7 +1591,7 @@ describe('native host contract', () => {
             expect(layout.sections.map(({ id, fields }) => [id, fields])).toEqual([
                 ['basic', ['status', 'project', 'area', 'contexts', 'dueDate', 'section']],
                 ['scheduling', ['startTime', 'reviewAt', 'recurrence']],
-                ['organization', ['tags']],
+                ['organization', ['tags', 'priority']],
                 ['details', ['description', 'attachments', 'checklist']],
             ]);
             expect(layout.sections.map(({ titleKey, open, filledCount }) => [titleKey, open, filledCount])).toEqual([
@@ -2691,7 +2691,7 @@ describe('native host contract', () => {
                 }
             });
 
-            it('lays out the editor for the host\'s edited checklist, as React Native does before a save', async () => {
+            it('lays out the editor for the host\'s edited checklist and keeps a cleared saved checklist, as React Native does before a save', async () => {
                 freezeClock();
                 const saved = [{ id: 'c-saved', title: 'Saved', isCompleted: false }];
                 const host = await activateEditor([
@@ -2713,7 +2713,7 @@ describe('native host contract', () => {
                 expect(layout('edit', unsaved)).toMatchObject({ fields: expect.arrayContaining(['checklist']), filledCount: 1, open: true });
 
                 expect(layout('listed')?.fields).toContain('checklist');
-                expect(layout('listed', [])?.fields).not.toContain('checklist');
+                expect(layout('listed', [])?.fields).toContain('checklist');
 
                 expect(layout('reference')?.fields ?? []).not.toContain('checklist');
                 expect(layout('reference', unsaved)?.fields).toContain('checklist');

@@ -68,9 +68,9 @@ describe('task-edit-modal pager sync', () => {
             'tags',
             'attachments',
         ]));
+        expect(standardPreset.hidden).not.toContain('priority');
         expect(standardPreset.hidden).toEqual(expect.arrayContaining([
             'section',
-            'priority',
             'energyLevel',
             'timeEstimate',
             'assignedTo',
