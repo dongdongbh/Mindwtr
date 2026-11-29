@@ -370,8 +370,7 @@ struct InboxScreen: View {
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
                 guard model.selectedSurface == .focus || model.selectedSurface == .review || model.selectedSurface == .calendar || model.selectedSurface == .board, scenePhase == .active else { return }
-
-
+                guard !model.bulkDialogOpen else { continue }
                 await model.refresh()
             }
         }
