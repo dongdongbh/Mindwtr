@@ -117,13 +117,6 @@ struct TaskViewSheet: View {
             taskContent
                 .accessibilityElement(children: modalPresented ? .ignore : .contain)
                 .accessibilityHidden(modalPresented)
-            #if DEBUG || NATIVE_DEVICE_TEST
-            if ChecklistScrollTrail.enabled {
-                Text(ChecklistScrollTrail.shared.text).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
-                    .accessibilityIdentifier("checklist-scroll-trail").allowsHitTesting(false)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-            #endif
             if !model.taskDestinationKind.isEmpty {
                 TaskDestinationPicker(model: model, palette: palette, beforeAction: endEditingBeforeAction)
             }
@@ -563,35 +556,26 @@ struct TaskViewSheet: View {
             guard checklistScrollLoop.generation == generation else { return }
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
-                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else {
-                checklistScrollLoop.note(index, "stopped")
-                return
-            }
-            let finder = resolveEditorScrollView()
-            checklistScrollLoop.note(index, finder.state, pass: attempt)
-            let outcome: ChecklistScrollOutcome
-            if let scrollView = finder.view { outcome = scrollFocusedChecklistInput(scrollView) } else { outcome = .missingScroll }
-            if outcome == .verified || attempt >= ChecklistScrollLoop.attempts {
-                checklistScrollLoop.note(index, outcome == .verified ? "verified" : "gave-up-" + outcome.rawValue)
-                return
-            }
+                  model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
+            var outcome = ChecklistScrollOutcome.missing
+            if let scrollView = resolveEditorScrollView() { outcome = scrollFocusedChecklistInput(scrollView) }
+            guard outcome != .verified, attempt < ChecklistScrollLoop.attempts else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + ChecklistScrollLoop.interval) { step(attempt + 1) }
         }
         DispatchQueue.main.async { step(0) }
     }
 
-    private func resolveEditorScrollView() -> (view: UIScrollView?, state: String) {
-        if let view = editorScrollBox.view, view.window != nil { return (view, "found") }
-        guard let anchor = editorScrollBox.anchor else { return (nil, "anchor-nil") }
-        guard anchor.window != nil else { return (nil, "anchor-detached") }
+    private func resolveEditorScrollView() -> UIScrollView? {
+        if let view = editorScrollBox.view, view.window != nil { return view }
+        guard let anchor = editorScrollBox.anchor, anchor.window != nil else { return nil }
         var ancestor = anchor.superview
         while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
         editorScrollBox.view = ancestor as? UIScrollView
-        return (editorScrollBox.view, editorScrollBox.view == nil ? "no-scroll-ancestor" : "found-late")
+        return editorScrollBox.view
     }
 
     private func scrollFocusedChecklistInput(_ scrollView: UIScrollView) -> ChecklistScrollOutcome {
-        guard let input = Self.firstResponder(in: scrollView) else { return .missingInput }
+        guard let input = Self.firstResponder(in: scrollView) else { return .missing }
         let row = input.convert(input.bounds, to: nil)
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
         let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
@@ -3958,35 +3942,14 @@ final class EnclosingScrollViewBox {
     weak var anchor: UIView?
 }
 
-private enum ChecklistScrollOutcome: String {
-    case verified, scrolled, covered
-    case missingScroll = "missing-scroll"
-    case missingInput = "missing-input"
+private enum ChecklistScrollOutcome {
+    case verified, scrolled, covered, missing
 }
-
-#if DEBUG || NATIVE_DEVICE_TEST
-@Observable private final class ChecklistScrollTrail {
-    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-checklist-scroll-trail")
-    static let shared = ChecklistScrollTrail()
-    private(set) var text = ""
-
-    func record(_ entry: String) {
-        text = (text.split(separator: " ").suffix(23).map(String.init) + [entry]).joined(separator: " ")
-    }
-}
-#endif
 
 private final class ChecklistScrollLoop {
     static let attempts = 10
     static let interval = 0.1
     var generation = 0
-
-    func note(_ index: Int, _ outcome: String, pass: Int? = nil) {
-        #if DEBUG || NATIVE_DEVICE_TEST
-        guard ChecklistScrollTrail.enabled else { return }
-        ChecklistScrollTrail.shared.record("row\(index)" + (pass.map { ".p\($0)" } ?? "") + "=\(outcome)")
-        #endif
-    }
 }
 
 private struct EnclosingScrollViewFinder: UIViewRepresentable {

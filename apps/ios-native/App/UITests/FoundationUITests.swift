@@ -7531,7 +7531,7 @@ final class FoundationUITests: XCTestCase {
     func testChecklistFormViewSaveResetAndDiscard() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
-        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-checklist-scroll-trail"]
+        app.launchArguments = ["--native-ui-test-library", library]
         print("Checklist isolated library: " + library)
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
@@ -7547,7 +7547,6 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, id)
         }
         func input(_ index: Int) -> XCUIElement { app.textFields["task-checklist-input-\(index)"] }
-        let trail = app.staticTexts["checklist-scroll-trail"]
         func assertFocusedRowVisible(_ index: Int) {
             let field = input(index)
             let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -7559,12 +7558,8 @@ final class FoundationUITests: XCTestCase {
                 let keyboard = app.keyboards.firstMatch
                 XCTFail("Checklist row \(index) is not visible above the keyboard: exists=\(field.exists)"
                     + " hittable=\(field.exists && field.isHittable) field=\(field.exists ? field.frame : .zero)"
-                    + " keyboard=\(keyboard.exists ? keyboard.frame : .zero) scroll=\(scroll.frame)"
-                    + " trail=\(trail.exists ? trail.label : "missing")")
+                    + " keyboard=\(keyboard.exists ? keyboard.frame : .zero) scroll=\(scroll.frame)")
             }
-            let verified = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "row\(index)=verified"), object: trail)
-            XCTAssertEqual(XCTWaiter.wait(for: [verified], timeout: 5), .completed,
-                           "The scroll loop verified row \(index): " + (trail.exists ? trail.label : "missing"))
         }
         func setItem(_ index: Int, _ title: String) {
             revealPagedElement(app, input(index), in: scroll)
