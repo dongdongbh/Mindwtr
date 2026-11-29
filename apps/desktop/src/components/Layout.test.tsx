@@ -399,12 +399,89 @@ describe('Layout sync conflict surface', () => {
         });
 
         const { container, getByRole, getByText } = renderLayout();
-        const syncStatusButton = getByRole('button', { name: /Synced\..*Last sync/i });
+        const syncStatusButton = getByRole('button', { name: /^Synced\..*Last sync/i });
         const syncStatusDot = container.querySelector('[data-sidebar-sync-dot]');
 
         expect(syncStatusButton).toBeInTheDocument();
         expect(syncStatusDot).toHaveClass('bg-success');
         expect(getByText('Synced')).toHaveClass('sr-only');
+    });
+
+    it('includes the sync status label and timestamp in collapsed Settings and Sync now tooltips', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-22T12:10:00.000Z'));
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    sidebarCollapsed: true,
+                    lastSyncAt: '2026-04-22T12:05:00.000Z',
+                    lastSyncStatus: 'success',
+                },
+            }));
+        });
+
+        const { container, getByRole } = renderLayout();
+        const settingsButton = getByRole('button', { name: /Settings\. Synced\..*Last sync/i });
+        const syncButton = getByRole('button', { name: /Sync now\. Synced\..*Last sync/i });
+        const collapsedIndicator = container.querySelector('[data-sidebar-collapsed-sync-indicator]');
+
+        expect(settingsButton.getAttribute('title')).toMatch(/^Settings\nSynced\. Last sync:/);
+        expect(syncButton.getAttribute('title')).toMatch(/^Sync now\. Synced\. Last sync:/);
+        expect(collapsedIndicator).toHaveAttribute('data-sidebar-sync-state', 'fresh');
+        expect(collapsedIndicator).not.toHaveAttribute('title');
+    });
+
+    it('distinguishes non-fresh sync states with non-color shapes in both expanded and collapsed sidebars', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-22T12:10:00.000Z'));
+
+        const neverRender = renderLayout();
+        const neverIndicator = neverRender.container.querySelector('[data-sidebar-sync-dot]');
+        expect(neverIndicator?.tagName.toLowerCase()).toBe('span');
+        expect(neverIndicator).toHaveAttribute('data-sidebar-sync-state', 'never');
+        expect(neverIndicator).toHaveClass('border-2', 'bg-card');
+        neverRender.unmount();
+
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    lastSyncAt: '2026-04-22T11:20:00.000Z',
+                    lastSyncStatus: 'success',
+                },
+            }));
+        });
+        const staleRender = renderLayout();
+        const staleIndicator = staleRender.container.querySelector('[data-sidebar-sync-dot]');
+        expect(staleIndicator?.tagName.toLowerCase()).toBe('svg');
+        expect(staleIndicator).toHaveAttribute('data-sidebar-sync-state', 'stale');
+        expect(staleIndicator).toHaveClass('text-warning');
+        staleRender.unmount();
+
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    sidebarCollapsed: true,
+                    lastSyncAt: '2026-04-22T09:00:00.000Z',
+                    lastSyncStatus: 'error',
+                    lastSyncError: 'Network timeout',
+                },
+            }));
+        });
+        const errorRender = renderLayout();
+        const errorIndicator = errorRender.container.querySelector('[data-sidebar-collapsed-sync-indicator]');
+        const settingsButton = errorRender.getByRole('button', { name: /Settings\. Sync failed: Network timeout/i });
+        expect(errorIndicator?.tagName.toLowerCase()).toBe('svg');
+        expect(errorIndicator).toHaveAttribute('data-sidebar-sync-state', 'error');
+        expect(errorIndicator).toHaveClass('text-destructive');
+        expect(settingsButton.getAttribute('title')).toMatch(/^Settings\nSync failed: Network timeout\nLast sync:/);
+        expect(settingsButton.getAttribute('title')).not.toContain('Sync failed. Sync failed');
+        errorRender.unmount();
     });
 
     it('runs manual sync from the sidebar sync button', async () => {
