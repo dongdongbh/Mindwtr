@@ -646,8 +646,17 @@ export function ProjectWorkspace({
         return sortProjectTasks(projectTasks);
     }, [projectTasks, selectedProject, sortProjectTasks]);
 
+    const projectSections = useMemo(
+        () => getProjectSectionsForView(selectedProject, sections, allSections),
+        [allSections, sections, selectedProject],
+    );
+
+    const hasProjectSections = projectSections.length > 0;
+    const shouldExtractCompletedTasks = shouldGroupCompletedTasks && !hasProjectSections;
+    const shouldSortCompletedLastInSection = shouldGroupCompletedTasks && hasProjectSections;
+
     const { activeTasks: orderedProjectTasks, completedTasks: completedProjectTasks } = useMemo(() => {
-        if (!shouldGroupCompletedTasks) {
+        if (!shouldExtractCompletedTasks) {
             return { activeTasks: sortedProjectTasks, completedTasks: [] as Task[] };
         }
         const { activeTasks, completedTasks } = splitCompletedTasks(sortedProjectTasks);
@@ -655,15 +664,8 @@ export function ProjectWorkspace({
             activeTasks,
             completedTasks: projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks,
         };
-    }, [projectTaskSortBy, shouldGroupCompletedTasks, sortedProjectTasks]);
+    }, [projectTaskSortBy, shouldExtractCompletedTasks, sortedProjectTasks]);
 
-    const projectSections = useMemo(
-        () => getProjectSectionsForView(selectedProject, sections, allSections),
-        [allSections, sections, selectedProject],
-    );
-
-
-    const hasProjectSections = projectSections.length > 0;
     const columnsLayout = hasProjectSections && storedProjectLayout === 'columns';
     const columnsScrollRef = useRef<HTMLDivElement | null>(null);
     const handleColumnsPointerDown = useMiddleMousePan(columnsScrollRef);
@@ -695,6 +697,16 @@ export function ProjectWorkspace({
         if (currentIndex >= 0 && destination) handleReorderSection(sectionId, destination.id);
     };
 
+    const orderSectionTasks = useCallback((items: Task[]) => {
+        const sorted = sortProjectTasks(items);
+        if (!shouldSortCompletedLastInSection) return sorted;
+        const { activeTasks, completedTasks } = splitCompletedTasks(sorted);
+        return [
+            ...activeTasks,
+            ...(projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks),
+        ];
+    }, [projectTaskSortBy, shouldSortCompletedLastInSection, sortProjectTasks]);
+
     const sectionTaskGroups = useMemo(() => {
         if (!selectedProjectId || projectSections.length === 0) {
             return { sections: [] as Array<{ section: Section; tasks: Task[] }>, unsectioned: orderedProjectTasks };
@@ -718,11 +730,11 @@ export function ProjectWorkspace({
         return {
             sections: projectSections.map((section) => ({
                 section,
-                tasks: sortProjectTasks(tasksBySection.get(section.id) ?? []),
+                tasks: orderSectionTasks(tasksBySection.get(section.id) ?? []),
             })),
-            unsectioned: sortProjectTasks(unsectioned),
+            unsectioned: orderSectionTasks(unsectioned),
         };
-    }, [orderedProjectTasks, projectSections, selectedProjectId, sortProjectTasks]);
+    }, [orderSectionTasks, orderedProjectTasks, projectSections, selectedProjectId]);
 
 
     const [taskDragActive, setTaskDragActive] = useState(false);

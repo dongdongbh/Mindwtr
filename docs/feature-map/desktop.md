@@ -113,7 +113,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move and reorder actions.
 - Code: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.tsx`, `apps/desktop/src/components/views/projects/section-dnd.tsx`, `apps/desktop/src/components/views/projects/SortableRows.tsx`, `apps/desktop/src/components/ui/SectionSelector.tsx`
 - Checks: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.test.tsx`, `apps/desktop/src/components/views/projects/useProjectSectionActions.test.tsx`, `apps/desktop/src/components/views/projects/SortableRows.test.tsx`, `apps/desktop/src/components/ui/SectionSelector.test.tsx`
-- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group.
+- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group. When Show completed is on in a parallel project with sections, completed tasks appear at the bottom of their own section; unsectioned parallel projects keep them in the collapsed Completed group at the bottom.
 
 ## Areas and the area filter
 

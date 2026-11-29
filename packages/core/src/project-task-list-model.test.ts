@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     buildProjectTaskListModel,
     getProjectDetailTaskListOptions,
+    getProjectSyntheticSectionIds,
     selectProjectTaskListTasks,
     type ProjectTaskListItem,
     type ProjectTaskListModelInput,
@@ -73,19 +74,40 @@ const scenario = (name: string) => fixture.scenarios.find((candidate) => candida
 
 describe('project task list model', () => {
     it.each(fixture.scenarios.map((item) => [item.name, item] as const))(
-        'matches the frozen list with the #1401 reference-sort correction: %s',
+        'matches the frozen list with the #1401 reference-sort and #1631 sectioned-completed updates: %s',
         (name, item) => {
             const { model, cues } = buildLikeMobile(item);
 
-
-            const expected = name === 'live-sorted-title'
-                ? fixture.mobileSnapshot[name].map((row) => {
-                    const item = row as { id?: string };
-                    if (item.id === 'live-ref') return { ...item, id: 'loose-ref-tag' };
-                    if (item.id === 'loose-ref-tag') return { ...item, id: 'live-ref' };
+            let expected = fixture.mobileSnapshot[name];
+            if (name === 'live-sorted-title') {
+                expected = expected.map((row) => {
+                    const entry = row as { id?: string };
+                    if (entry.id === 'live-ref') return { ...entry, id: 'loose-ref-tag' };
+                    if (entry.id === 'loose-ref-tag') return { ...entry, id: 'live-ref' };
                     return row;
-                })
-                : fixture.mobileSnapshot[name];
+                });
+            } else if (name === 'live-show-completed' || name === 'live-show-completed-expanded') {
+                const base = fixture.mobileSnapshot['live-default'].map((row) => {
+                    const entry = row as { type?: string; id?: string; count?: number };
+                    if (entry.type === 'section' && entry.id === 'sec-a') return { ...entry, count: 3 };
+                    if (entry.type === 'section' && entry.id === 'no-section') return { ...entry, count: 8 };
+                    return row;
+                });
+                const withSectionDone: unknown[] = [];
+                for (const row of base) {
+                    withSectionDone.push(row);
+                    const entry = row as { type?: string; id?: string };
+                    if (entry.type === 'task' && entry.id === 'live-a2') {
+                        withSectionDone.push({ type: 'task', id: 'live-done1', reorderSectionId: 'sec-a', sequenceCue: null });
+                    } else if (entry.type === 'task' && entry.id === 'live-tie-y') {
+                        withSectionDone.push(
+                            { type: 'task', id: 'live-done2', reorderSectionId: null, sequenceCue: null },
+                            { type: 'task', id: 'live-archived', reorderSectionId: null, sequenceCue: null },
+                        );
+                    }
+                }
+                expected = withSectionDone;
+            }
             expect(shape(model.items, cues)).toEqual(expected);
         },
     );
@@ -113,9 +135,38 @@ describe('project task list model', () => {
         }).model;
         expect(base.model.items.length).toBeGreaterThan(0);
         expect(model.sections.map((row) => row.id)).toEqual(collisions);
+        expect(getProjectSyntheticSectionIds(sections).completed).toBe('project-completed-tasks:1');
         expect(model.items.flatMap((item) => item.type === 'section' ? [[item.id, item.synthetic ?? 'real']] : []))
-            .toEqual([['no-section', 'real'], ['no-section:1', 'none'],
-                ['project-completed-tasks:1', 'completed'], ['project-reference-tasks:1', 'reference']]);
+            .toEqual([['no-section', 'real'], ['no-section:1', 'none'], ['project-reference-tasks:1', 'reference']]);
+    });
+
+    it('places completed items at the bottom of their corresponding section in sectioned parallel projects (#1631)', () => {
+        const base = fixture.tasks.find((task) => task.projectId === 'p-live' && task.status === 'next')!;
+        const secDoneOnly: Section = { ...visibleSections[0], id: 'sec-done-only', projectId: 'p-live', title: 'Mom', order: 0 };
+        const secMixed: Section = { ...visibleSections[0], id: 'sec-mixed', projectId: 'p-live', title: 'Dad', order: 1 };
+        const tasks: Task[] = [
+            { ...base, id: 'mom-done-old', title: 'Book', status: 'done', sectionId: secDoneOnly.id, order: 0, completedAt: '2026-10-20' },
+            { ...base, id: 'mom-done-new', title: 'Scarf', status: 'done', sectionId: secDoneOnly.id, order: 1, completedAt: '2026-10-22' },
+            { ...base, id: 'dad-done', title: 'Mug', status: 'done', sectionId: secMixed.id, order: 0, completedAt: '2026-10-21' },
+            { ...base, id: 'dad-active', title: 'Watch', status: 'next', sectionId: secMixed.id, order: 1 },
+            { ...base, id: 'loose-done', title: 'Tape', status: 'done', sectionId: undefined, order: 0, completedAt: '2026-10-23' },
+        ];
+        const { model: defaultModel } = buildLikeMobile(scenario('live-show-completed'), {
+            sections: [secDoneOnly, secMixed], allSections: [secDoneOnly, secMixed], tasks, visibleTasks: [],
+        });
+        expect(defaultModel.items.map((item) => (item.type === 'section' ? `#${item.id}:${item.count}` : item.task.id))).toEqual([
+            '#sec-done-only:2', 'mom-done-new', 'mom-done-old',
+            '#sec-mixed:2', 'dad-active', 'dad-done',
+            '#no-section:1', 'loose-done',
+        ]);
+        const { model: titleModel } = buildLikeMobile(scenario('live-show-completed'), {
+            sections: [secDoneOnly, secMixed], allSections: [secDoneOnly, secMixed], tasks, visibleTasks: [], sortBy: 'title',
+        });
+        expect(titleModel.items.map((item) => (item.type === 'section' ? `#${item.id}:${item.count}` : item.task.id))).toEqual([
+            '#sec-done-only:2', 'mom-done-old', 'mom-done-new',
+            '#sec-mixed:2', 'dad-active', 'dad-done',
+            '#no-section:1', 'loose-done',
+        ]);
     });
 
     it.each([

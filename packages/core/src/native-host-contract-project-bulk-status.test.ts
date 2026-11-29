@@ -76,7 +76,7 @@ describe('prepared Project bulk Move', () => {
     it('uses the actual filtered/collapsed/read-only Project selection and keeps legacy sources closed', async () => {
         clock(); const f = seed(); f.projects![1].status = 'archived'; const s = await openSqliteHost(f);
         try { const before = await raw(s);
-            for (const [taskIds, scope] of [[['done'], { ...params, completedCollapsed: true }], [['archived'], { ...params, showCompleted: false }],
+            for (const [taskIds, scope] of [[['done'], { ...params, collapsedSectionIds: ['section'] }], [['archived'], { ...params, showCompleted: false }],
                 [['next'], { ...params, filters: { tokens: ['#missing'] } }], [['reference'], params], [['unrelated'], params]] as const) {
                 const input = request('next', [...taskIds], scope as typeof params);
                 expect(await s.host.prepareProjectTasksMove(input)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
