@@ -411,6 +411,37 @@ struct SearchScreen: View {
 }
 
 
+struct AppChipColumns: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        return CGSize(width: width, height: arrangement(width: width, subviews: subviews).map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, frame) in arrangement(width: bounds.width, subviews: subviews).enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                                 proposal: ProposedViewSize(width: frame.width, height: frame.height))
+        }
+    }
+
+    private func arrangement(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        let gap: CGFloat = 8
+        let columns = max(1, Int((width + gap) / (104 + gap)))
+        var frames: [CGRect] = []
+        var y: CGFloat = 0
+        for start in stride(from: 0, to: subviews.count, by: columns) {
+            let row = start..<min(start + columns, subviews.count)
+            let itemWidth = max(0, (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count))
+            let height = row.map { subviews[$0].sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height }.max() ?? 0
+            for (offset, _) in row.enumerated() {
+                frames.append(CGRect(x: CGFloat(offset) * (itemWidth + gap), y: y, width: itemWidth, height: height))
+            }
+            y += height + gap
+        }
+        return frames
+    }
+}
+
 struct AppChipFlow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = arrangement(width: proposal.width ?? 320, subviews: subviews)

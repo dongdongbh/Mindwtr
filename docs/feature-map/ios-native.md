@@ -78,9 +78,10 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Shortcuts: Long-press the @ contexts button to reset contexts.
 - Selectors: `capture-input`, `capture-save`, `capture-save-edit`, `capture-add-another`, `capture-contexts`, `capture-focus`, `capture-destination`, `capture-destination-picker`, `capture-destination-query`, `capture-destination-close`, `capture-suggestions`, `capture-note`, `capture-close`, `capture-lines-create`
 - Code: `apps/ios-native/App/CaptureSheet.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testCapture…, testGtdCapture…, testQuickCaptureShowsDescriptionUnderTitleWithoutMore), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeCaptureLinesHostTests.swift`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testCapture…, testGtdCapture…, testQuickCaptureShowsDescriptionUnderTitleWithoutMore, testCaptureDestinationPickerGroupsAreasAndProjectsLikeRN), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeCaptureLinesHostTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeLinkTitleFetchTests.swift`
 - Notes: Input with several lines opens a confirmation that creates one task per line. Core prepares the task before the write, and restart retries that exact task without parsing the text again.
 - Page titles: Saving one http(s) URL keeps it as a link attachment, then looks up the page title and renames the task and its link, as in RN (#1606). Every save from the capture sheet uses the lookup: the + button, the share sheet, a widget or Control Center Add button, and a Shortcut or `capture?title=` link that opens the sheet. Settings › General › Privacy › Look up page titles (`general-fetch-link-titles`, on by default) turns it off; while it is off no request is sent. The lookup skips private and local addresses, ports and non-http(s) links, sends no cookies, refuses redirects and non-HTML replies, reads at most 128 KiB and stops after 4 seconds. Queued captures get the same lookup after the app saves them: Add to Mindwtr from Shortcuts and Watch text captures whose whole text is one http(s) URL. A bare URL added in the task editor (Attachments › Add link, without a `Title | URL` label) gets the page title as its link label after Save; the task title stays. A link whose label was typed, or that existed before the editor opened, is never looked up, as in RN and native Android. Code: `apps/ios-native/Sources/MindwtrNativeCore/NativeLinkTitleFetch.swift`, `packages/core/src/native-host-contract-link-title.ts`. Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeLinkTitleFetchTests.swift`, `apps/android-native/bundle/host-ios-link-title.test.ts`, `apps/ios-native/App/UITests/FoundationUITests.swift` (testCapturedLinkTakesItsPageTitleAndTheSwitchStopsLookups, testShortcutCaptureLinkTakesItsPageTitle, testEditorBareLinkTakesItsPageTitleAfterSave), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testLinkTitleTargetAdmitsCaptureAndEditorLinkKindsOnly).
+- Destination is a pill sized to its label, as in RN. Its picker matches RN's: a search field, then None, an Area heading with areas, a Projects heading with projects, and a Someday / Waiting heading when deferred projects exist; Cancel closes it (`capture-destination-heading-` + `area`, `project` or `deferred`; `capture-destination-empty`). The page-title lookup sends RN's User-Agent, `Mindwtr (iOS; +https://github.com/dongdongbh/Mindwtr)`, so Wikipedia serves the page.
 - Destination shows the contextual project/section, default Area, or None. Explicit choices override title syntax without changing status. Unavailable targets remain visible and prevent saving. Local `@`, `+`, `#` suggestions use core parsing and replace the token at the caret; marked-text composition does not accept a suggestion.
 
 ## Inbox
@@ -95,6 +96,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Inbox bulk selection
 
+- Bulk organize keeps Cancel and Apply together on the right, as in RN; Cancel never wraps and Apply wraps at large text (testInboxBulkOrganizeFooter…).
 - Bulk organize can set or clear a person or priority independently while keeping each task’s status. Priority requires priorities to be enabled.
 - Bulk organize lists its sections in RN's order: Status, Priority, Time estimate, Project, Area, Person, dates, Contexts, Tags. Each date has its calendar button beside the field and Today and Tomorrow sharing one row, as in RN. The card is at most 440 points wide and 86% of the window high.
 - Reach: Inbox › long-press a task card. A bar shows the count and Next, Waiting, Someday, Done, Reference, Add tag, Remove tag, Organize and Delete.
@@ -121,6 +123,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - Reach: Tab bar › Focus. The header has view options, Filters, a section toggle and a reorder toggle.
 - Shortcuts: In reorder mode, drag the handles or use the Move up and Move down accessibility actions. Long-press a saved-filter chip to delete it. Tap the star on a task card to add or remove the focus star.
+- View options: Sort, Group and Show details chips fill equal columns (RN's 104 pt chip basis), as in RN (`focus-sort-`, `focus-group-` + value, `focus-details`; testFocusViewOptionsChipsFillEqualColumnsLikeRN).
 - Selectors: `focus-title`, `focus-view-options`, `focus-filters-open`, `focus-toggle-sections`, `focus-reorder-toggle`, `focus-reorder-list`, `focus-saved-strip`, `focus-filter-save`, `task-focus-blocked`
 - Code: `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/FocusControlsPanel.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testFocus…, testTaskFocus…)
@@ -216,6 +219,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `contexts-search`, `contexts-filters`, `contexts-filter-save`, `contexts-more`, `contexts-sort`, `contexts-saved-filter-` (+ filter id)
 - Code: `apps/ios-native/App/ContextsScreen.swift`, `apps/ios-native/App/CoreModel.swift` (contextsSavedFilterSort)
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testContextsTokens…, testTask162ContextsRowIdentity…, testContextsSavedFilterSort…), `packages/core/src/native-host-contract-list-views.test.ts` (saved filter sort)
+- Layout: The Filters button and the round Sort button sit in the search row, and the saved-filter strip sits under it, as in RN. Save is in the Filters sheet header next to Clear and shows only when the selection can be saved; the name starts as the selected contexts joined by " + " (testContextsSearchRowHoldsFiltersAndSortAndSaveLivesInTheFiltersSheet).
 - Notes: A selected saved filter orders rows by its own sort, as mobile does. A sort picked while it is selected lasts only until the filter is tapped again and does not change the list sort.
 
 ## Review and Contexts bulk selection
@@ -268,9 +272,10 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - Reach: Menu › Board. Columns follow task status.
 - Shortcuts: Drag a card by its handle to another column. Swipe a card sideways for Duplicate or Trash.
-- Selectors: `board-scroll`, `board-search`, `board-search-clear`, `board-filter-title`, `board-filter-due`, `board-picker-search`
+- Selectors: `board-scroll`, `board-search`, `board-search-clear`, `board-filter-title`, `board-filter-due`, `board-filter-taskDates`, `board-dates-any`, `board-dates-` (+ preset), `board-picker-search`
+- Filters: Task dates (Any time, Today, Next 7 days, Overdue + next 7 days, Next 14 days, Next 30 days, Upcoming) sits under Due, as in RN; Due and Task dates chips fill equal columns.
 - Code: `apps/ios-native/App/BoardScreen.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testBoardCrossColumnDrag…, testBoardDoneCrossDrop…, testBoardSwipe…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardMoveTests.swift`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testBoardCrossColumnDrag…, testBoardDoneCrossDrop…, testBoardSwipe…, testBoardTaskDatesFilterKeepsOnlyDatedTasksAndAnyTimeClearsIt), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardMoveTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testBoardPureFiltersAreaAndStaleRevisionAfterSupportedCompletion)
 
 ## Calendar
 

@@ -53,6 +53,14 @@ final class NativeLinkTitleFetchTests: XCTestCase {
         XCTAssertEqual(NativeLinkTitleFetch.configuration().timeoutIntervalForResource, 4)
     }
 
+    func testNamesMindwtrInTheUserAgentLikeRNSoWikipediaServesThePage() async {
+        html(body: "<html><head><title>Getting Things Done - Wikipedia</title></head></html>")
+        let outcome = await NativeLinkTitleFetch.page("https://en.wikipedia.org/wiki/Getting_Things_Done", configuration: configuration())
+        XCTAssertEqual(outcome, .page("<html><head><title>Getting Things Done - Wikipedia</title></head></html>"))
+        XCTAssertEqual(LinkTitlePageProtocol.requests.first?.value(forHTTPHeaderField: "User-Agent"),
+                       "Mindwtr (iOS; +https://github.com/dongdongbh/Mindwtr)")
+    }
+
     func testKeepsAtMost128KiBOfThePage() async {
         html(body: "<title>Long</title>" + String(repeating: "a", count: 200_000))
         guard case .page(let page) = await NativeLinkTitleFetch.page("https://news.mindwtr.app/long", configuration: configuration()) else {

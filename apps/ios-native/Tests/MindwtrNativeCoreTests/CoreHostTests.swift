@@ -9131,6 +9131,18 @@ final class CoreHostTests: XCTestCase {
             let cleared = try await read(["filters": try XCTUnwrap(due["filters"]), "filterEdit": ["type": "clearDuePreset"], "limit": 50])
             XCTAssertEqual(nextIDs(cleared).count, 3)
         }
+        let dated = try await read(["filterEdit": ["type": "setAnyDateRange", "value": ["preset": "today"]], "limit": 50])
+        XCTAssertEqual(nextIDs(dated), ["review-task-002"])
+        XCTAssertEqual((dated["filters"] as? [String: Any])?["anyDateRange"] as? [String: String], ["preset": "today"])
+        let undated = try await read(["filters": try XCTUnwrap(dated["filters"]), "filterEdit": ["type": "setAnyDateRange", "value": NSNull()], "limit": 50])
+        XCTAssertEqual(nextIDs(undated).count, 3)
+        XCTAssertNil((undated["filters"] as? [String: Any])?["anyDateRange"])
+        await expectFailure("Unsupported native Board filter edit") {
+            _ = try await read(["filterEdit": ["type": "setAnyDateRange", "value": 7], "limit": 50])
+        }
+        await expectFailure("Unsupported native Board filters") {
+            _ = try await read(["filters": ["anyDateRange": "today"], "limit": 50])
+        }
         let projected = try await read(["filterEdit": ["type": "toggleProject", "value": "review-project-000"], "limit": 50])
         XCTAssertEqual((projected["columns"] as? [[String: Any]])?.flatMap { $0["cards"] as? [[String: Any]] ?? [] }.compactMap { ($0["row"] as? [String: Any])?["id"] as? String }, ["review-project-task"])
         let allTokens = try await read(["filters": ["tokens": ["@board-000", "@board-001"]], "filterEdit": ["type": "setMatchMode", "kind": "context", "value": "all"], "limit": 50])

@@ -29383,12 +29383,14 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static func validateBoardFilters(_ value: Any) throws {
-        let filterFields: Set<String> = ["searchQuery", "tokens", "excludedTokens", "projects", "contextMatchMode", "tagMatchMode", "duePreset"]
+        let filterFields: Set<String> = ["searchQuery", "tokens", "excludedTokens", "projects", "contextMatchMode", "tagMatchMode", "duePreset", "anyDateRange"]
         guard let filters = value as? [String: Any], Set(filters.keys).isSubset(of: filterFields) else {
             throw HostFailure("Unsupported native Board filters")
         }
         for (field, value) in filters {
-            if ["tokens", "excludedTokens", "projects"].contains(field) {
+            if field == "anyDateRange" {
+                guard isBoardDateRange(value) else { throw HostFailure("Unsupported native Board filters") }
+            } else if ["tokens", "excludedTokens", "projects"].contains(field) {
                 guard let values = value as? [String], values.count <= 100,
                       values.allSatisfy({ $0.utf16.count <= 500 }) else { throw HostFailure("Unsupported native Board filters") }
             } else if field != "duePreset" || !(value is NSNull) {
@@ -29397,6 +29399,11 @@ private final class Engine: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    private static func isBoardDateRange(_ value: Any) -> Bool {
+        guard let range = value as? [String: Any], !range.isEmpty, range.count <= 3 else { return false }
+        return range.values.allSatisfy { ($0 as? String).map { !$0.isEmpty && $0.utf16.count <= 500 } == true }
     }
 
     private static func validateContextsFilters(_ value: Any) throws {
@@ -29815,9 +29822,12 @@ private final class Engine: @unchecked Sendable {
                 }
                 if let value = input["filters"] { try Self.validateBoardFilters(value) }
                 if let value = input["filterEdit"] {
-                    guard let edit = value as? [String: Any], edit["type"] is String,
+                    guard let edit = value as? [String: Any], let type = edit["type"] as? String,
                           Set(edit.keys).isSubset(of: ["type", "value", "kind", "preset"]),
-                          edit.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 2000 } == true }) else {
+                          edit.allSatisfy({ entry in
+                              (entry.value as? String).map { $0.utf16.count <= 2000 } == true
+                                  || (type == "setAnyDateRange" && entry.key == "value" && (entry.value is NSNull || Self.isBoardDateRange(entry.value)))
+                          }) else {
                         throw HostFailure("Unsupported native Board filter edit")
                     }
                 }

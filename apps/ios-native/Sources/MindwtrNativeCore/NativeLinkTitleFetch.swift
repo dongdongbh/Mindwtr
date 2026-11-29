@@ -9,6 +9,7 @@ public enum NativeLinkTitleFetch {
 
     public static let maximumBytes = 128 * 1024
     public static let timeout: TimeInterval = 4
+    public static let userAgent = "Mindwtr (iOS; +https://github.com/dongdongbh/Mindwtr)"
 
     public static func configuration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
@@ -30,6 +31,7 @@ public enum NativeLinkTitleFetch {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
         request.httpShouldHandleCookies = false
         request.setValue("text/html, application/xhtml+xml", forHTTPHeaderField: "Accept")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let session = URLSession(configuration: configuration, delegate: RedirectRefusal(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         do {

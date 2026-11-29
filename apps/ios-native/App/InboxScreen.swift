@@ -3724,22 +3724,23 @@ private struct InboxBulkOrganizeDialog: View {
                         } label: { Text(model.label("common.retry")).frame(minHeight: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier(prefix + "-retry")
                     }
-                    HStack {
+                    HStack(spacing: 10) {
+                        Spacer(minLength: 0)
                         Button {
                             if model.inboxBulkOrganizePickerKind != nil { model.closeInboxOrganizePicker() }
                             else { model.closeInboxBulkOrganize() }
                         } label: {
                             Text(view.text("cancelLabel").isEmpty ? model.label("common.cancel") : view.text("cancelLabel"))
-                                .frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
+                                .rnFont(14, .bold).foregroundStyle(palette.secondary).fixedSize()
+                                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeCloseEnabled)
+                        .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeCloseEnabled).layoutPriority(1)
                         .accessibilityIdentifier(prefix + "-cancel")
-                        Spacer(minLength: 0)
                         if model.inboxBulkOrganizePickerKind == nil {
                             Button { Task { await model.applyInboxBulkOrganize() } } label: {
-                                Text(view.text("applyLabel")).rnFont(14, .semibold).fixedSize(horizontal: false, vertical: true)
-                                    .padding(.horizontal, 12).frame(minHeight: 44).foregroundStyle(palette.onTint)
-                                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                                Text(view.text("applyLabel")).rnFont(14, .bold).fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal, 14).frame(minHeight: 44).foregroundStyle(palette.onTint)
+                                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeApplyEnabled)
                             .accessibilityIdentifier(prefix + "-apply")

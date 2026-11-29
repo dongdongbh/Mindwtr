@@ -217,20 +217,18 @@ struct CaptureSheet: View {
             captureCopilot
 
             Button { model.openCaptureDestinationPicker() } label: {
-                HStack(spacing: 8) {
-                    AppIcon(name: "folder", size: 16)
+                HStack(spacing: 6) {
+                    AppIcon(name: "folder", size: 16).foregroundStyle(palette.text)
                     Text(model.label("task.destination") + ": " + model.capture.object("destination").text("label"))
-                        .rnFont(12, .bold).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    AppIcon(name: "chevron", size: 16)
+                        .rnFont(12, .semibold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(model.capture.object("destination").flag("available") ? palette.text : palette.danger)
                 }
-                .foregroundStyle(model.capture.object("destination").flag("available") ? palette.text : palette.warning)
-                .padding(.horizontal, 12).frame(minHeight: 44)
+                .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44)
                 .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
             }
             .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded || model.captureVoiceWorking })
             .accessibilityLabel(model.label("task.destination") + ": " + model.capture.object("destination").text("accessibilityLabel"))
-            .accessibilityIdentifier("capture-destination").padding(.top, 10)
+            .accessibilityIdentifier("capture-destination").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { captureControls }
@@ -512,66 +510,84 @@ struct CaptureSheet: View {
 private struct CaptureDestinationPicker: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
-    @FocusState private var focused: Bool
     private var picker: CoreObject { model.capture.object("picker") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(model.label("task.destination")).rnFont(14, .bold).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { model.closeContextPicker() } label: {
-                    AppIcon(name: "x", size: 18).frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
-                .accessibilityLabel(model.label("common.close")).accessibilityIdentifier("capture-destination-close")
-            }
-            TextField(model.label("common.search"), text: $model.contextQuery)
-                .rnFont(14).padding(.horizontal, 10).padding(.vertical, 8)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(model.label("task.destination")).rnFont(16, .bold).accessibilityAddTraits(.isHeader)
+            TextField(picker.text("placeholder").isEmpty ? model.label("common.search") : picker.text("placeholder"), text: $model.contextQuery)
+                .rnFont(16).padding(.horizontal, 12).padding(.vertical, 10)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
-                .focused($focused).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.done).modifier(ModelDisabled { model.busy || model.retryNeeded })
-                .accessibilityLabel(model.label("common.search")).accessibilityIdentifier("capture-destination-query")
+                .accessibilityLabel(model.label("task.destination")).accessibilityHint(model.label("common.search"))
+                .accessibilityIdentifier("capture-destination-query")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if picker.text("kind") == "destination" {
-                        destination(picker.object("none"), identifier: "none")
+                        destination(picker.object("none"), identifier: "none", label: picker.object("none").text("label"))
                         let items = picker.objects("items")
-                        ForEach(items.indices, id: \.self) { index in
-                            destination(items[index], identifier: items[index].text("id"))
+                        ForEach(destinationGroups(items), id: \.group) { section in
+                            Text(section.heading).rnFont(16, .bold).foregroundStyle(palette.secondary)
+                                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("capture-destination-heading-" + section.group)
+                            ForEach(section.rows.indices, id: \.self) { index in
+                                let item = section.rows[index]
+                                destination(item, identifier: item.text("id"),
+                                            label: (section.group == "area" ? model.label("taskEdit.areaLabel") : model.label("nav.projects")) + ": " + item.text("label"))
+                            }
+                        }
+                        if items.isEmpty {
+                            Text(model.label("common.noMatches")).rnFont(16).foregroundStyle(palette.secondary)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
+                                .accessibilityIdentifier("capture-destination-empty")
                         }
                     }
                     ModelShown { !model.contextPickerReady } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
             }
             .frame(maxHeight: 260)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+            .background(palette.input, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
             if let notice = model.notice {
                 Text(notice).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
             }
+            HStack {
+                Spacer(minLength: 0)
+                Button { model.closeContextPicker() } label: {
+                    Text(model.label("common.cancel")).rnFont(14, .bold).foregroundStyle(palette.secondary)
+                        .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+                .accessibilityIdentifier("capture-destination-close")
+            }
         }
-        .padding(16).background(palette.card, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))
+        .padding(16).frame(maxWidth: 420)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("capture-destination-picker")
-        .onAppear { focused = true }
     }
 
-    private func destination(_ item: CoreObject, identifier: String) -> some View {
+    private struct DestinationGroup { let group: String; let heading: String; let rows: [CoreObject] }
+
+    private func destinationGroups(_ items: [CoreObject]) -> [DestinationGroup] {
+        [("area", model.label("taskEdit.areaLabel")), ("project", model.label("nav.projects")), ("deferred", model.label("projects.deferredSection"))]
+            .map { group, heading in DestinationGroup(group: group, heading: heading, rows: items.filter { $0.text("group") == group }) }
+            .filter { $0.group != "deferred" || !$0.rows.isEmpty }
+    }
+
+    private func destination(_ item: CoreObject, identifier: String, label: String) -> some View {
         PickerRowButton {
             Task { await model.editCapture(item.object("edit"), clearContextQuery: true, closeContextPicker: true) }
         } label: {
-            HStack {
-                Text(item.text("label")).rnFont(14, .semibold).fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                if item.flag("selected") { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
-            }
-            .frame(minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
+            Text(item.text("label")).rnFont(16).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
         }
         .modifier(ModelDisabled { !model.contextPickerReady })
-        .accessibilityLabel(item.text("label")).accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
+        .accessibilityLabel(label).accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
         .accessibilityIdentifier("capture-destination-option-" + identifier)
     }
 }
