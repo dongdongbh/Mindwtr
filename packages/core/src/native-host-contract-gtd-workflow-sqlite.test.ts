@@ -947,7 +947,7 @@ describe('GTD Task Editor reset uses the composite v1 SQLite receipt', () => {
         expect(settings.gtd?.taskEditor).toMatchObject({ order: envelope.prepared.after.selected?.order.value,
             hidden: envelope.prepared.after.selected?.hidden.value, sections: {}, sectionOpen: {},
             defaultsVersion: 5 });
-        expect(settings.features).toEqual({ priorities: false, timeEstimates: false, legacy: 'keep' });
+        expect(settings.features).toEqual({ priorities: true, timeEstimates: false, legacy: 'keep' });
         expect(settings.gtd?.legacySibling).toBe('keep');
         expect(settings.syncPreferencesUpdatedAt?.gtd).toBe(envelope.prepared.after.stamp);
         first.db.close(); databases.splice(databases.indexOf(first.db), 1);

@@ -8,6 +8,7 @@ import {
     FOCUS_TASK_LIMIT_OPTIONS,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
     isTaskEditorSectionableField,
     normalizeClockTimeInput,
     normalizeFocusTaskLimit,
@@ -182,7 +183,10 @@ const resolveTaskEditorLayout = (settings: AppSettings) => {
         ...savedOrder.filter((id) => DEFAULT_TASK_EDITOR_ORDER.includes(id)),
         ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !savedOrder.includes(id)),
     ];
-    return { order, hidden: new Set(settings.gtd?.taskEditor?.hidden ?? defaultHidden), defaultHidden };
+    const savedHidden = isPersistedDefaultTaskEditorHidden(settings.gtd?.taskEditor)
+        ? defaultHidden
+        : (settings.gtd?.taskEditor?.hidden ?? defaultHidden);
+    return { order, hidden: new Set(savedHidden), defaultHidden };
 };
 
 export function SettingsGtdPage({

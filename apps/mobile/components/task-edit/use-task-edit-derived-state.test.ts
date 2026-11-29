@@ -379,10 +379,74 @@ describe('useTaskEditDerivedState', () => {
 
         expect(derived?.activeProjectId).toBe('');
         expect(derived?.projectFilterAreaId).toBe('');
-        expect(derived?.basicFields).toEqual([]);
-        expect(derived?.schedulingFields).toEqual([]);
-        expect(derived?.organizationFields).toEqual([]);
-        expect(derived?.detailsFields).toEqual([]);
+        expect(derived?.basicFields).toEqual(['project', 'area', 'dueDate']);
+        expect(derived?.schedulingFields).toEqual(['startTime', 'reviewAt', 'recurrence']);
+        expect(derived?.organizationFields).toEqual(['priority', 'energyLevel', 'timeEstimate', 'assignedTo']);
+        expect(derived?.detailsFields).toEqual(['location']);
+    });
+
+    it('shows priority by default on fresh and v5 migrated layouts, and keeps cleared priority visible mid-edit (#1630)', () => {
+        let migratedDerived: ReturnType<typeof useTaskEditDerivedState> | undefined;
+        let clearedHiddenDerived: ReturnType<typeof useTaskEditDerivedState> | undefined;
+        const legacyV5Settings: AppData['settings'] = {
+            gtd: {
+                taskEditor: {
+                    defaultsVersion: 5,
+                    hidden: ['section', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'],
+                },
+            },
+        };
+        const explicitHideSettings: AppData['settings'] = {
+            gtd: {
+                taskEditor: {
+                    order: [...DEFAULT_TASK_EDITOR_ORDER],
+                    hidden: [...DEFAULT_TASK_EDITOR_HIDDEN, 'priority'],
+                },
+            },
+        };
+        const taskWithPriority: Task = { ...baseTask, priority: 'high' };
+        const clearedDraft = setTaskDraftField(createTaskDraft(taskWithPriority), 'priority', '');
+
+        function Probe() {
+            migratedDerived = useTaskEditDerivedState({
+                task: baseTask,
+                checklist: baseTask.checklist,
+                draft: createTaskDraft(baseTask),
+                settings: legacyV5Settings,
+                projects: [],
+                sections: [],
+                prioritiesEnabled: true,
+                timeEstimatesEnabled: true,
+                contextInputDraft: '',
+                descriptionDraft: '',
+                tagInputDraft: '',
+                visibleAttachmentsLength: 0,
+                t: (key) => key,
+            });
+            clearedHiddenDerived = useTaskEditDerivedState({
+                task: taskWithPriority,
+                checklist: taskWithPriority.checklist,
+                draft: clearedDraft,
+                settings: explicitHideSettings,
+                projects: [],
+                sections: [],
+                prioritiesEnabled: true,
+                timeEstimatesEnabled: true,
+                contextInputDraft: '',
+                descriptionDraft: '',
+                tagInputDraft: '',
+                visibleAttachmentsLength: 0,
+                t: (key) => key,
+            });
+            return null;
+        }
+
+        renderer.act(() => {
+            renderer.create(React.createElement(Probe));
+        });
+
+        expect(migratedDerived?.organizationFields).toContain('priority');
+        expect(clearedHiddenDerived?.organizationFields).toContain('priority');
     });
 
     it('uses the shared Reference field contract while retaining memo metadata fields', () => {

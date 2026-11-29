@@ -32,6 +32,7 @@ export const DEFAULT_TASK_EDITOR_VISIBLE: TaskEditorFieldId[] = [
     'startTime',
     'reviewAt',
     'tags',
+    'priority',
     'description',
     'attachments',
     'checklist',
@@ -40,6 +41,33 @@ export const DEFAULT_TASK_EDITOR_VISIBLE: TaskEditorFieldId[] = [
 export const DEFAULT_TASK_EDITOR_HIDDEN: TaskEditorFieldId[] = DEFAULT_TASK_EDITOR_ORDER.filter(
     (fieldId) => !DEFAULT_TASK_EDITOR_VISIBLE.includes(fieldId)
 );
+
+const LEGACY_PERSISTED_TASK_EDITOR_HIDDEN: TaskEditorFieldId[] = [
+    'section',
+    'priority',
+    'energyLevel',
+    'timeEstimate',
+    'assignedTo',
+    'location',
+];
+
+const matchesHiddenSet = (hidden: readonly TaskEditorFieldId[] | undefined, target: readonly TaskEditorFieldId[]): boolean =>
+    Boolean(hidden)
+    && hidden!.length === target.length
+    && target.every((field) => hidden!.includes(field));
+
+export function isDefaultTaskEditorHiddenList(hidden: readonly TaskEditorFieldId[] | undefined): boolean {
+    return matchesHiddenSet(hidden, DEFAULT_TASK_EDITOR_HIDDEN)
+        || matchesHiddenSet(hidden, LEGACY_PERSISTED_TASK_EDITOR_HIDDEN);
+}
+
+export function isPersistedDefaultTaskEditorHidden(
+    taskEditor: TaskEditorSettings | undefined,
+): boolean {
+    return Boolean(taskEditor?.defaultsVersion)
+        && !taskEditor?.order?.length
+        && isDefaultTaskEditorHiddenList(taskEditor?.hidden);
+}
 
 export const TASK_EDITOR_FIXED_FIELDS: TaskEditorFieldId[] = ['status', 'project', 'section', 'area'];
 
@@ -96,14 +124,22 @@ export function isTaskEditorSectionFieldVisible(
     if (!projectId) return false;
     if (sectionId) return true;
     const hidden = taskEditor?.hidden;
-
-
-    const hasPersistedDefaults = Boolean(taskEditor?.defaultsVersion)
-        && !taskEditor?.order?.length
-        && hidden?.length === DEFAULT_TASK_EDITOR_HIDDEN.length
-        && DEFAULT_TASK_EDITOR_HIDDEN.every((field) => hidden.includes(field));
-    if (hidden && !hasPersistedDefaults) return !hidden.includes('section');
+    if (hidden && !isPersistedDefaultTaskEditorHidden(taskEditor)) return !hidden.includes('section');
     return hasProjectSections;
+}
+
+export function isTaskEditorPriorityFieldVisible(
+    taskEditor: TaskEditorSettings | undefined,
+    { prioritiesEnabled, hasValue }: {
+        prioritiesEnabled: boolean;
+        hasValue: boolean;
+    },
+): boolean {
+    if (!prioritiesEnabled) return false;
+    if (hasValue) return true;
+    const hidden = taskEditor?.hidden;
+    if (hidden && !isPersistedDefaultTaskEditorHidden(taskEditor)) return !hidden.includes('priority');
+    return true;
 }
 
 export const getTaskEditorSectionAssignments = (

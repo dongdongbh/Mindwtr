@@ -23,6 +23,14 @@
     "observations": [
      "archive: defaults, stored values, and a value no option has: the second option reads '1 day', not '1 days' (core's count helper picks the singular noun, common.day)."
     ]
+   },
+   {
+    "base": "8a5de2ae3",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with Priority visible by default in Task Editor Layout (#1630); only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "task editor: defaults",
+     "task editor: a custom layout"
+    ]
    }
   ],
   "projected": "2026-10-01: New Focus toggle label, description, and default-on switch were inserted into hub observations from the current shared GTD model and RN row; test execution was not requested."
@@ -9996,7 +10004,6 @@
         "taskEditor": {
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",
@@ -10775,7 +10782,6 @@
         "taskEditor": {
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",
@@ -11082,7 +11088,6 @@
         "taskEditor": {
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",
@@ -11390,7 +11395,6 @@
         "taskEditor": {
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",
@@ -11701,7 +11705,6 @@
         "taskEditor": {
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",
@@ -11936,6 +11939,280 @@
      ]
     ],
     "switches": [
+     [
+      "Open sections by default",
+      false,
+      false
+     ]
+    ],
+    "inputs": [],
+    "automationCapture": false,
+    "modal": null,
+    "writes": [],
+    "device": [],
+    "toasts": [],
+    "navigations": []
+   },
+   {
+    "texts": [
+     "Task editor layout",
+     "Choose which fields appear when editing a task, including Priority and Time estimate.",
+     "Choose a preset, then open a section to fine-tune fields.",
+     "Open tasks in",
+     "Choose the tab used for normal task taps on this device.",
+     "Automatic",
+     "Preview",
+     "Edit",
+     "Presets",
+     "Simple",
+     "Standard",
+     "Full",
+     "Current layout: Custom",
+     "Basic",
+     "5",
+     "Status",
+     "Shown",
+     "Project",
+     "Shown",
+     "Area",
+     "Shown",
+     "Contexts",
+     "Shown",
+     "Project section",
+     "Hidden",
+     "Scheduling",
+     "4",
+     "Open sections by default",
+     "Start task editing with this section expanded.",
+     "Due Date",
+     "Hidden",
+     "Start Date",
+     "Shown",
+     "Review Date",
+     "Shown",
+     "Recurrence",
+     "Shown",
+     "Organization",
+     "5",
+     "Open sections by default",
+     "Start task editing with this section expanded.",
+     "Tags",
+     "Shown",
+     "Priority",
+     "Shown",
+     "Energy Level",
+     "Hidden",
+     "Time Estimate",
+     "Hidden",
+     "Assigned To",
+     "Hidden",
+     "Details",
+     "4",
+     "Reset to default"
+    ],
+    "controls": [
+     [
+      "Automatic",
+      false,
+      false
+     ],
+     [
+      "Preview",
+      true,
+      false
+     ],
+     [
+      "Edit",
+      false,
+      false
+     ],
+     [
+      "Simple",
+      false,
+      false
+     ],
+     [
+      "Standard",
+      false,
+      false
+     ],
+     [
+      "Full",
+      false,
+      false
+     ],
+     [
+      "Basic|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Project",
+      true,
+      false
+     ],
+     [
+      "Project|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Area",
+      true,
+      false
+     ],
+     [
+      "Area|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Project section",
+      false,
+      false
+     ],
+     [
+      "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Scheduling|4",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Due Date",
+      false,
+      false
+     ],
+     [
+      "Due Date|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Start Date",
+      true,
+      false
+     ],
+     [
+      "Start Date|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Review Date",
+      true,
+      false
+     ],
+     [
+      "Review Date|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Recurrence",
+      true,
+      false
+     ],
+     [
+      "Recurrence|Shown",
+      false,
+      false
+     ],
+     [
+      "Organization|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Tags",
+      true,
+      false
+     ],
+     [
+      "Tags|Shown",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Priority",
+      true,
+      false
+     ],
+     [
+      "Priority|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Energy Level",
+      false,
+      false
+     ],
+     [
+      "Energy Level|Hidden",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Time Estimate",
+      false,
+      false
+     ],
+     [
+      "Time Estimate|Hidden",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Assigned To",
+      false,
+      false
+     ],
+     [
+      "Assigned To|Hidden",
+      false,
+      false
+     ],
+     [
+      "Details|4",
+      false,
+      false
+     ],
+     [
+      "Reset to default",
+      false,
+      false
+     ]
+    ],
+    "switches": [
+     [
+      "Open sections by default",
+      false,
+      false
+     ],
      [
       "Open sections by default",
       false,
@@ -12219,286 +12496,12 @@
     "inputs": [],
     "automationCapture": false,
     "modal": null,
-    "writes": [],
-    "device": [],
-    "toasts": [],
-    "navigations": []
-   },
-   {
-    "texts": [
-     "Task editor layout",
-     "Choose which fields appear when editing a task, including Priority and Time estimate.",
-     "Choose a preset, then open a section to fine-tune fields.",
-     "Open tasks in",
-     "Choose the tab used for normal task taps on this device.",
-     "Automatic",
-     "Preview",
-     "Edit",
-     "Presets",
-     "Simple",
-     "Standard",
-     "Full",
-     "Current layout: Custom",
-     "Basic",
-     "5",
-     "Status",
-     "Shown",
-     "Project",
-     "Shown",
-     "Area",
-     "Shown",
-     "Contexts",
-     "Shown",
-     "Project section",
-     "Hidden",
-     "Scheduling",
-     "4",
-     "Open sections by default",
-     "Start task editing with this section expanded.",
-     "Due Date",
-     "Hidden",
-     "Start Date",
-     "Shown",
-     "Review Date",
-     "Shown",
-     "Recurrence",
-     "Shown",
-     "Organization",
-     "5",
-     "Open sections by default",
-     "Start task editing with this section expanded.",
-     "Tags",
-     "Shown",
-     "Priority",
-     "Shown",
-     "Energy Level",
-     "Hidden",
-     "Time Estimate",
-     "Hidden",
-     "Assigned To",
-     "Hidden",
-     "Details",
-     "4",
-     "Reset to default"
-    ],
-    "controls": [
-     [
-      "Automatic",
-      false,
-      false
-     ],
-     [
-      "Preview",
-      true,
-      false
-     ],
-     [
-      "Edit",
-      false,
-      false
-     ],
-     [
-      "Simple",
-      false,
-      false
-     ],
-     [
-      "Standard",
-      false,
-      false
-     ],
-     [
-      "Full",
-      false,
-      false
-     ],
-     [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Project",
-      true,
-      false
-     ],
-     [
-      "Project|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Area",
-      true,
-      false
-     ],
-     [
-      "Area|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Project section",
-      false,
-      false
-     ],
-     [
-      "Project section|Hidden",
-      false,
-      false
-     ],
-     [
-      "Scheduling|4",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Due Date",
-      false,
-      false
-     ],
-     [
-      "Due Date|Hidden",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Start Date",
-      true,
-      false
-     ],
-     [
-      "Start Date|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Review Date",
-      true,
-      false
-     ],
-     [
-      "Review Date|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Recurrence",
-      true,
-      false
-     ],
-     [
-      "Recurrence|Shown",
-      false,
-      false
-     ],
-     [
-      "Organization|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Tags",
-      true,
-      false
-     ],
-     [
-      "Tags|Shown",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Priority",
-      true,
-      false
-     ],
-     [
-      "Priority|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Energy Level",
-      false,
-      false
-     ],
-     [
-      "Energy Level|Hidden",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Time Estimate",
-      false,
-      false
-     ],
-     [
-      "Time Estimate|Hidden",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Assigned To",
-      false,
-      false
-     ],
-     [
-      "Assigned To|Hidden",
-      false,
-      false
-     ],
-     [
-      "Details|4",
-      false,
-      false
-     ],
-     [
-      "Reset to default",
-      false,
-      false
-     ]
-    ],
-    "switches": [
-     [
-      "Open sections by default",
-      false,
-      false
-     ],
-     [
-      "Open sections by default",
-      false,
-      false
-     ]
-    ],
-    "inputs": [],
-    "automationCapture": false,
-    "modal": null,
     "writes": [
      [
       "updateSettings",
       {
        "features": {
-        "priorities": true
+        "priorities": false
        },
        "gtd": {
         "taskEditor": {
@@ -12508,7 +12511,8 @@
           "timeEstimate",
           "assignedTo",
           "location",
-          "dueDate"
+          "dueDate",
+          "priority"
          ],
          "defaultsVersion": 5,
          "order": [
@@ -12591,7 +12595,7 @@
      "Tags",
      "Hidden",
      "Priority",
-     "Shown",
+     "Hidden",
      "Energy Level",
      "Hidden",
      "Time Estimate",
@@ -12749,12 +12753,12 @@
       false
      ],
      [
-      "Hide from editor: Priority",
-      true,
+      "Show in editor: Priority",
+      false,
       false
      ],
      [
-      "Priority|Shown",
+      "Priority|Hidden",
       false,
       false
      ],
@@ -12819,7 +12823,7 @@
       "updateSettings",
       {
        "features": {
-        "priorities": true
+        "priorities": false
        },
        "gtd": {
         "taskEditor": {
@@ -12830,6 +12834,7 @@
           "assignedTo",
           "location",
           "dueDate",
+          "priority",
           "tags"
          ],
          "defaultsVersion": 5,
@@ -12903,7 +12908,7 @@
      "Tags",
      "Hidden",
      "Priority",
-     "Shown",
+     "Hidden",
      "Energy Level",
      "Hidden",
      "Time Estimate",
@@ -13021,12 +13026,12 @@
       false
      ],
      [
-      "Hide from editor: Priority",
-      true,
+      "Show in editor: Priority",
+      false,
       false
      ],
      [
-      "Priority|Shown",
+      "Priority|Hidden",
       false,
       false
      ],
@@ -13094,6 +13099,7 @@
           "assignedTo",
           "location",
           "dueDate",
+          "priority",
           "tags"
          ],
          "defaultsVersion": 5,
@@ -15880,7 +15886,6 @@
          ],
          "hidden": [
           "section",
-          "priority",
           "energyLevel",
           "timeEstimate",
           "assignedTo",

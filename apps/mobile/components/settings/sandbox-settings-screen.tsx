@@ -7,6 +7,7 @@ import {
     DEFAULT_TASK_EDITOR_ORDER,
     DEFAULT_TASK_EDITOR_HIDDEN,
     flushPendingSave,
+    isPersistedDefaultTaskEditorHidden,
     isSandboxMode,
     normalizeDateFormatSetting,
     normalizeTimeFormatSetting,
@@ -108,7 +109,11 @@ export function SandboxSettingsScreen() {
     ];
     const activePreset = resolveTaskEditorPresetId({
         order,
-        hidden: new Set(editor?.hidden ?? DEFAULT_TASK_EDITOR_HIDDEN),
+        hidden: new Set(
+            isPersistedDefaultTaskEditorHidden(editor)
+                ? [...DEFAULT_TASK_EDITOR_HIDDEN, ...featureHiddenFields]
+                : (editor?.hidden ?? [...DEFAULT_TASK_EDITOR_HIDDEN, ...featureHiddenFields]),
+        ),
         sections: editor?.sections,
         sectionOpen: editor?.sectionOpen,
         featureHiddenFields,

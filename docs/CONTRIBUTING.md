@@ -71,14 +71,14 @@ Run all commands from the repository root.
 
 ### Prerequisites
 
-- Bun (workspace/package manager) — use the version in `.bun-version` (currently 1.3.5) or newer
+- Bun (workspace/package manager) — use the version in `.bun-version` (currently 1.4.4) or newer
 - Node.js 20 or newer — `apps/mcp-server` declares `"node": ">=20"` and is published to npm, so it must build and run on plain Node
 - Python 3 — `bun run verify` runs the governance tests, which include `scripts/ci/google-play-edit.test.py`
 - PowerShell 7 (`pwsh`), optional — the governance tests in `bun run verify` run script blocks from the Windows release workflows through it (`scripts/ci/msstore-rollout.test.js`, `scripts/ci/publish-msstore-flight.test.js`). Without it those tests are skipped with a notice; CI always runs them
 - Git
 - Rust toolchain (required for Tauri desktop build/dev)
 - System webview dependencies for Tauri on your OS
-- On Windows: the Visual Studio 2022 C++ build tools. The 2026 toolchain currently fails to link the `whisper-rs` transcription bindings (LNK1120 unresolved C-runtime externals), so pin the MSVC v143 toolset until that is fixed upstream.
+- On Windows: Visual Studio 2022 C++ Build Tools (pin the MSVC v143 toolset — the 2026 toolchain currently fails to link the `whisper-rs` transcription bindings with LNK1120 unresolved C-runtime externals), CMake, and LLVM (`libclang` for `whisper-rs` `bindgen`). Windows 10 and 11 normally include WebView2.
 - Expo tooling for mobile development
 - Android SDK and/or Xcode if building mobile natively
 
@@ -88,6 +88,13 @@ Run all commands from the repository root.
 bun install
 ```
 
+On Windows, run the install workaround first to bypass Bun's Windows patch cache for `query-string` (revert `package.json` and `bun.lock` before committing):
+
+```powershell
+node scripts/ci/prepare-windows-bun-install.js
+bun install --frozen-lockfile --backend copyfile
+```
+
 ### Run the apps
 
 Desktop (Tauri):
@@ -95,6 +102,15 @@ Desktop (Tauri):
 ```bash
 bun desktop:dev
 ```
+
+Desktop production build (binary only, faster for local testing):
+
+```bash
+cd apps/desktop
+bunx tauri build --no-bundle
+```
+
+Use `bun desktop:build` from the repo root (or `bun run build` in `apps/desktop`) to also build platform installers. On Windows, unpackaged local builds use `%APPDATA%\mindwtr\` rather than the Microsoft Store's redirected package folder; to test an MSIX package locally, pack `apps/desktop/src-tauri/target/release` with `scripts/ci/build-msstore-package.ps1` (requires `makeappx.exe` from the Windows SDK) and sign it with a local certificate matching `-Publisher`.
 
 Desktop UI only (browser/Vite):
 
