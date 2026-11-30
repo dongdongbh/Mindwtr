@@ -699,23 +699,17 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     )
 
     if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(t("taskEdit.discardChanges")) },
-            text = { Text(t("taskEdit.discardChangesDesc")) },
-            confirmButton = { TextButton(onClick = { confirmLeave = false; linkAfterLeave = null; saveEditor() }) { Text(t("common.save")) } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { confirmLeave = false; linkAfterLeave = null }) { Text(t("common.cancel")) }
-                    TextButton(onClick = {
-                        confirmLeave = false
-                        val link = linkAfterLeave?.let(::JSONObject)
-                        linkAfterLeave = null
-                        if (link != null) go(link) else closeEditor()
-                    }) { Text(t("common.discard")) }
-                }
+        val stay = { confirmLeave = false; linkAfterLeave = null }
+        ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
+            AlertButton(t("common.cancel"), "cancel", stay),
+            AlertButton(t("common.discard"), "destructive") {
+                confirmLeave = false
+                val link = linkAfterLeave?.let(::JSONObject)
+                linkAfterLeave = null
+                if (link != null) go(link) else closeEditor()
             },
-        )
+            AlertButton(t("common.save"), "default") { stay(); saveEditor() },
+        ), onDismiss = stay)
     }
 }
 

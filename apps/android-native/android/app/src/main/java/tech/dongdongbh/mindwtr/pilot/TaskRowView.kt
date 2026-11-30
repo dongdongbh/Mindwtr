@@ -112,7 +112,7 @@ private val MENU_STATUSES = listOf("inbox", "next", "waiting", "someday", "done"
 @Composable
 fun TaskRowItem(
     model: InboxViewModel, task: TaskRow, status: RowStatus = RowStatus.Hidden, star: RowStar = RowStar.Hidden,
-    completable: Boolean = true, note: String? = null, available: Boolean = false, focusHighlight: Boolean = false,
+    completable: Boolean = true, available: Boolean = false, focusHighlight: Boolean = false,
     starBlocked: String? = null, details: Boolean = false, actions: RowActions? = null,
 ) = with(model) {
     val theme = LocalTheme.current
@@ -227,7 +227,6 @@ fun TaskRowItem(
                             }
                         }
                     }
-                    note?.let { MetaText(it, if (available) c.tint else c.secondaryText, 600, Modifier.padding(top = 2.dp)) }
                     task.revealLabel?.let { MetaText(it, c.secondaryText, 600, Modifier.padding(top = 4.dp)) }
                     actions?.footer?.invoke()
                     if (rowChecklistOpen[task.id] == true) {

@@ -54,7 +54,7 @@ val LABEL_KEYS = listOf(
     "status.inbox", "status.next", "status.waiting", "status.someday", "status.reference", "status.done",
     "priority.low", "priority.medium", "priority.high", "priority.urgent",
     "projects.activeSection", "projects.deferredSection", "projects.closed", "projects.noArea", "projects.noNextAction",
-    "common.tasks", "filters.starred", "projects.availableNextAction", "projects.laterInSequence",
+    "common.tasks", "filters.starred",
     "markdown.expand", "markdown.collapse",
     "common.error", "markdown.openLinkFailed", "markdown.copyLink", "markdown.copyLinkFailed",
     "inbox.empty", "inbox.emptyAddHint", "agenda.allClear", "agenda.noTasks", "projects.empty",

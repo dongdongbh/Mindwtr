@@ -1043,13 +1043,13 @@ assert.match(weeklyUi, /private fun PromptButton[\s\S]{0,800}?\.padding\(horizon
 assert.match(menuUi, /drawBehind \{ if \(headerStrip\) drawRect\(c\.cardBg, size = Size\(size\.width, statusBar\.toFloat\(\)\)\) \}\.systemBarsPadding\(\)/, 'a menu screen paints its status-bar strip in the header color, as RN does');
 assert.match(editorUi, /"destination" -> PickerDialog\(t\("task\.destination"\), \{ picker = null \}, search = \{/, 'the editor\'s Destination picker has RN\'s search field');
 assert.match(editorUi, /internal fun PickerHeading\(text: String\) \{\s+Text\(text, style = rnText\(16, 700\), color = LocalTheme\.current\.colors\.secondaryText\)/, 'picker headings sit at the list\'s left edge, as RN\'s do');
-assert.match(activity, /if \(capture == null && !railed\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does');
+assert.match(activity, /if \(capture == null && !railed\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(projectOpen\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does, and above the navigation bar in a full-screen project');
 assert.match(activity, /if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}\s+if \(capture == null && railed\) Box\(Modifier\.fillMaxSize\(\)\.navigationBarsPadding\(\)\) \{\s+ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'beside the rail the toast draws above the More card, as RN\'s does');
-assert.match(activity, /if \(screen != Screen\.Projects \|\| openProjectId == null \|\| quick\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
+assert.match(activity, /if \(!projectOpen\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
 assert.doesNotMatch(activity, /ORIENTATION_LANDSCAPE/, 'no tab screen hides its header in landscape');
 assert.match(activity, /private fun TopBar\(model: InboxViewModel, title: String\) \{\s+val c = LocalTheme\.current\.colors\s+Box\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.background\(c\.cardBg\)\.hairline\(c\.border, top = false\)\s+\.windowInsetsPadding\(WindowInsets\.displayCutout\.only\(WindowInsetsSides\.Horizontal\)\)/,
     'the tab top bar moves its area switcher, title and Search clear of a side camera cutout, as RN\'s header pads by the safe-area insets; the list rows do not');
-assert.match(activity, /return \(if \(railed\) rnToastBottom\(navigation\) else rnTabToastBottom\(navigation\)\) - navigation/, 'beside the rail a tab toast sits where RN\'s overlay puts it with no tab bar');
+assert.match(activity, /return \(if \(noTabBar\) rnToastBottom\(navigation\) else rnTabToastBottom\(navigation\)\) - navigation/, 'beside the rail a tab toast sits where RN\'s overlay puts it with no tab bar');
 assert.match(activity, /internal fun tabBarHeight\(navigation: Dp\): Dp = 66\.dp \+ if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp[\s\S]{0,2000}?val inset = if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp\s+Row\(Modifier\.fillMaxWidth\(\)\.height\(66\.dp \+ inset\)/, 'the toast reads the tab bar\'s own height rule');
 assert.match(menuUi, /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = toastBottomAboveNavigationBar\(\)\)\)/, 'a menu screen toast sits where RN\'s overlay puts it');
 assert.match(editorUi, /internal fun PickerDialog[\s\S]{0,400}?windowScrim\(theme\.pickerScrim\)[^\n]*\.padding\(WindowInsets\.ime\.asPaddingValues\(\)\)/, 'a centered picker pads by the whole keyboard height, so its card never sits under the keyboard on 3-button navigation');
@@ -2228,7 +2228,6 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'ProjectDetails.kt: t(field.second)': [1, kotlinLiterals],
         'ProjectDetails.kt: t(it)': [2, kotlinLiterals],
         'ProjectDetails.kt: t(key)': [5, kotlinLiterals],
-        'ProjectsScreen.kt: ::t': [1, kotlinLiterals],
         'ProjectsScreen.kt: t(heading)': [1, kotlinLiterals],
         'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
         'TaskEditor.kt: ::t': [4, kotlinLiterals],
@@ -2449,7 +2448,7 @@ for (const bar of [tabBar, tabRail]) {
     assert.deepEqual([...bar.matchAll(/TabItem\(model, Screen\.(\w+)|CaptureButton\(model\)|MenuTab\(model\)/g)]
         .map(([whole, tab]) => tab ?? (whole.startsWith('Capture') ? 'capture' : 'menu')), ['Focus', 'Inbox', 'capture', 'Projects', 'menu']);
 }
-assert.match(activity, /if \(railed\) TabRail\(model, adaptive\)[\s\S]*?if \(!railed\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
+assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)[\s\S]*?if \(!railed && !projectOpen\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
     'a window 840 dp or wider swaps the bottom tabs for RN\'s side rail, and the More sheet floats over it');
 assert.match(tabRail, /Column\(Modifier\.width\(adaptive\.navigationWidth\.dp\)[\s\S]*?\.padding\(start = 8\.dp, end = 8\.dp, bottom = 16\.dp \+ if \(pane == null\) navigation else 0\.dp\)[\s\S]*?verticalArrangement = Arrangement\.Bottom/, 'RN\'s rail: 8 dp sides, 16 dp bottom, items at the bottom');
 assert.match(activity, /Row\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.offset\(y = barLift\)/, 'RN\'s rail items are 64 dp tall');
@@ -2608,7 +2607,7 @@ assert.match(source('MainActivity.kt'), /screen == Screen\.Projects && openProje
     'a project selection draws the menu dialogs once: not again over a menu screen, which draws its own');
 assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject\(null\)\s+keepProjectReturn\(null\)\s+menu\.endBulk\("project"\)/, 'closing a project ends its selection, so reopening starts clean');
 assert.match(bulkUi, /BarButton\(t\("projects\.reorderTasks"\), idle, c\.filterBg, c\.text, tag = "task-list-reorder-shortcut", action = reorder\)/, 'the bar\'s Reorder carries RN\'s test ID');
-assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Badge, completable = completable,\s*note = entry\.sequenceCue\?\.let\(CUE_KEYS::get\)\?\.let\(::t\), available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
+assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Badge, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
 
 assert.match(model, /if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+return if \(start == null\) view else readProject\(runtime, id, null, depth\)/);
 assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) keepProject\(null\)\s+project = detail/,
@@ -10965,6 +10964,34 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(projectsUi, /entry\.collapsible -> SyntheticSectionHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)\s+else -> SyntheticSectionHeading\(entry, enabled, toggle = null\)/,
         'No section uses RN\'s plain heading, not the faded "(count)" title (#1631)');
     console.log('Calendar rows and the No section heading match RN');
+}
+{
+    const rnRowMeta = readFileSync(resolve(app, '../../packages/core/src/task-row-meta.ts'), 'utf8');
+    assert.match(rnRowMeta, /input\.sequenceCue === 'available' \? input\.sequenceLabel : null,/, 'RN speaks Available next action in the row label');
+    const rnRowContent = readFileSync(resolve(app, '../mobile/components/swipeable-task-item/SwipeableTaskItemContent.tsx'), 'utf8');
+    assert.doesNotMatch(rnRowContent, /sequenceLabel/, 'RN draws no cue text under a row; the highlight is the only visible cue');
+    assert.doesNotMatch(code(projectsUi), /projects\.availableNextAction|projects\.laterInSequence|note = /, 'native draws no cue text under project rows (RN parity)');
+    assert.doesNotMatch(code(rowUi), /note: String\?/, 'task rows take no visible note line');
+    assert.match(rowUi, /contentDescription = meta\.accessibilityLabel/, 'the row label still carries core\'s Available next action');
+
+    const rnDetail = readFileSync(resolve(app, '../mobile/components/projects-screen/ProjectDetailModal.tsx'), 'utf8');
+    assert.match(rnDetail, /Platform\.OS === 'ios' \? 'pageSheet' : 'fullScreen'/, 'RN opens project detail as a full-screen modal on Android');
+    assert.match(rnDetail, /\['top', 'left', 'right', 'bottom'\] as const/, 'RN pads the full-screen project above the navigation bar');
+    assert.match(activity, /val projectOpen = screen == Screen\.Projects && openProjectId != null && !quick/);
+    assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)/, 'an open project hides the tab rail, as RN\'s full-screen modal covers it');
+    assert.match(activity, /if \(!railed && !projectOpen\) Box\([\s\S]{0,400}?\{ TabBar\(model\) \}/, 'an open project hides the bottom tab bar, as RN\'s full-screen modal covers it');
+    assert.match(projectsUi, /onDispose \{ menu\.projectShown = false; projectDetails\.closeOverlays\(\) \}\s+\}\s+Column\(modifier\.navigationBarsPadding\(\)\) \{/, 'the full-screen project stops above the navigation bar');
+
+    const rnEditorActions = readFileSync(resolve(app, '../mobile/components/task-edit/use-task-edit-actions.ts'), 'utf8');
+    assert.match(rnEditorActions, /t\('taskEdit\.discardChanges'\),\s+t\('taskEdit\.discardChangesDesc'\),\s+\[\s+\{\s+text: t\('common\.cancel'\),\s+style: 'cancel',\s+\},\s+\{\s+text: t\('common\.discard'\),\s+style: 'destructive',[\s\S]{0,120}?\{\s+text: t\('common\.save'\),/,
+        'RN asks Cancel, Discard, Save through its themed alert');
+    const rnAlert = readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8');
+    assert.match(rnAlert, /const horizontalActions = request\.buttons\.length <= 2;/, 'RN stacks three alert buttons');
+    const leave = code(editorUi.slice(editorUi.indexOf('if (confirmLeave) {'), editorUi.indexOf('internal fun systemDialogContext(')));
+    assert.match(leave, /ThemedAlert\(t\("taskEdit\.discardChanges"\), t\("taskEdit\.discardChangesDesc"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", stay\),\s+AlertButton\(t\("common\.discard"\), "destructive"\) \{[\s\S]*?\},\s+AlertButton\(t\("common\.save"\), "default"\) \{ stay\(\); saveEditor\(\) \},\s+\), onDismiss = stay\)/,
+        'the editor\'s discard question is RN\'s themed alert: Cancel, Discard (red), Save (tint), stacked');
+    assert.doesNotMatch(leave, /AlertDialog\(/, 'the discard question is not a one-row Material dialog');
+    console.log('Project detail is full screen, sequence cues are spoken only, and the discard question stacks like RN');
 }
 {
     const { hostGateGaps } = await import('../../ios-native/scripts/check-host-gates.mjs');

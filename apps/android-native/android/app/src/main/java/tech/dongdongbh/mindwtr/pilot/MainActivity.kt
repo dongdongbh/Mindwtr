@@ -245,11 +245,12 @@ class MainActivity : FragmentActivity() {
                                 val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                                 val sheetFrame = moreSheetFrame(adaptive, tabBarHeight(navigation).value)?.let { it.copy(left = it.left - adaptive.insets.left) }
                                 Box(Modifier.weight(1f)) {
+                                    val quick = screen == Screen.Projects && menu.quickView != "projects"
+                                    val projectOpen = screen == Screen.Projects && openProjectId != null && !quick
                                     Row(Modifier.fillMaxSize()) {
-                                        if (railed) TabRail(model, adaptive)
+                                        if (railed && !projectOpen) TabRail(model, adaptive)
                                         Column(Modifier.weight(1f)) {
-                                            val quick = screen == Screen.Projects && menu.quickView != "projects"
-                                            if (screen != Screen.Projects || openProjectId == null || quick) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
+                                            if (!projectOpen) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
 
                                             error?.let { message ->
                                                 FailureBanner(message) {
@@ -269,13 +270,13 @@ class MainActivity : FragmentActivity() {
 
                                                         if (menu.sheet && !railed) CompositionLocalProvider(LocalMoreSheetFrame provides sheetFrame) { MoreSheet(model) }
                                                     }
-                                                    if (!railed) Box(adaptive.foregroundFrame.takeIf { adaptive.activeFeature?.vertical == true }
+                                                    if (!railed && !projectOpen) Box(adaptive.foregroundFrame.takeIf { adaptive.activeFeature?.vertical == true }
                                                         ?.let { pane -> Modifier.absolutePadding(left = (pane.x - adaptive.insets.left).dp).width(pane.width.dp) } ?: Modifier) { TabBar(model) }
                                                 }
 
                                                 Box(Modifier.fillMaxSize().navigationBarsPadding()) {
 
-                                                    if (capture == null && !railed) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(railed)))
+                                                    if (capture == null && !railed) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(projectOpen)))
                                                     capture?.let { CapturePopup(model, it) }
                                                     if (areaSheet) AreaSheet(model)
 
@@ -458,9 +459,9 @@ fun OwedRetry(model: InboxViewModel) {
 
 
 @Composable
-private fun tabToastBottomAboveNavigationBar(railed: Boolean): Dp {
+private fun tabToastBottomAboveNavigationBar(noTabBar: Boolean): Dp {
     val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    return (if (railed) rnToastBottom(navigation) else rnTabToastBottom(navigation)) - navigation
+    return (if (noTabBar) rnToastBottom(navigation) else rnTabToastBottom(navigation)) - navigation
 }
 
 internal fun tabBarHeight(navigation: Dp): Dp = 66.dp + if (navigation >= 20.dp) navigation - 12.dp else 0.dp

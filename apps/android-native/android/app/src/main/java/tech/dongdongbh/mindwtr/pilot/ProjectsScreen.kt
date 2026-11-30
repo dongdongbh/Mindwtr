@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -138,9 +139,6 @@ sealed interface DetailItem
 data class DetailSection(val id: String, val title: String, val count: Int, val muted: Boolean, val collapsible: Boolean = false,
                          val collapsed: Boolean = false, val flowLabel: String? = null, val sectionId: String? = null) : DetailItem
 data class DetailTask(val row: TaskRow, val sequenceCue: String?) : DetailItem
-
-
-private val CUE_KEYS = mapOf("available" to "projects.availableNextAction", "later" to "projects.laterInSequence")
 
 
 data class ProjectDetail(val revision: String, val projectId: String, val readOnly: Boolean, val total: Int, val items: List<DetailItem>,
@@ -575,7 +573,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
         menu.projectShown = true
         onDispose { menu.projectShown = false; projectDetails.closeOverlays() }
     }
-    Column(modifier) {
+    Column(modifier.navigationBarsPadding()) {
 
 
         Row(Modifier.fillMaxWidth().heightIn(min = 64.3.dp).background(c.cardBg).bottomBorder(c.border).padding(horizontal = 8.dp),
@@ -692,7 +690,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                     }
                     is DetailTask -> item(key = "task:${entry.row.id}") {
                         TaskRowItem(model, entry.row, status = RowStatus.Badge, completable = completable,
-                            note = entry.sequenceCue?.let(CUE_KEYS::get)?.let(::t), available = entry.sequenceCue == "available",
+                            available = entry.sequenceCue == "available",
                             actions = menu.projectBulkRow(entry.row, bulkParams, readOnly = !completable))
                     }
                 }
