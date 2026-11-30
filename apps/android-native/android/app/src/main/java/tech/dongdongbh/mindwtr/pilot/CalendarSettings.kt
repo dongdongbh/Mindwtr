@@ -375,6 +375,16 @@ private fun PushCard(model: InboxViewModel, push: JSONObject) {
                     }
                 }
             }
+            target.optJSONObject("includeStartDates")?.let { includeStartDates ->
+                val title = includeStartDates.getString("title")
+                val toggle = includeStartDates.optJSONObject("toggle")
+                CalendarRow(true, Modifier.testTag("calendar-push-include-start-dates"), info = {
+                    Label(title)
+                    Detail(includeStartDates.getString("description"))
+                }) {
+                    RnSwitch(includeStartDates.getBoolean("enabled"), model.menu.idle && toggle != null, title, LocalTheme.current.settingsSwitch) { toggle?.let(screen::edit) }
+                }
+            }
             val refresh = target.getJSONObject("refresh")
             CalendarRow(true, Modifier.clearAndSetSemantics { contentDescription = refresh.getString("label"); role = Role.Button; onClick { screen.request("refreshCalendarPushTargets"); true } }
                 .clickable { screen.request("refreshCalendarPushTargets") }, info = {

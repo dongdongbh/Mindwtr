@@ -1,3 +1,4 @@
+import { hasTimeComponent } from './date';
 import {
     expandCalendarRecurringTasks,
     getProjectedRecurringTaskId,
@@ -6,6 +7,23 @@ import {
 import type { CalendarSyncEntry } from './sqlite-adapter';
 import { isTaskActionable } from './task-status';
 import type { Task } from './types';
+
+export type CalendarPushTaskDateOptions = {
+    includeStartDates?: boolean;
+};
+
+export function resolveCalendarPushTaskDate(
+    task: Pick<Task, 'startTime' | 'dueDate'>,
+    options: CalendarPushTaskDateOptions = {},
+): string | undefined {
+    const includeStartDates = options.includeStartDates !== false;
+    const startTime = task.startTime?.trim() || undefined;
+    const dueDate = task.dueDate?.trim() || undefined;
+    if (startTime && (includeStartDates || hasTimeComponent(startTime))) {
+        return startTime;
+    }
+    return dueDate;
+}
 
 export type CalendarPushRunTarget = {
     id: string;
@@ -35,6 +53,7 @@ export type CalendarPushFullSyncOptions = {
     target: CalendarPushRunTarget;
     ports: CalendarPushRunPorts;
     concurrency?: number;
+    includeStartDates?: boolean;
 };
 
 export type CalendarPushFullSyncResult = {
@@ -50,6 +69,7 @@ export type CalendarPushPartialSyncOptions = {
     target: CalendarPushRunTarget;
     ports: CalendarPushRunPorts;
     concurrency?: number;
+    includeStartDates?: boolean;
 };
 
 export type CalendarPushPartialSyncResult = {
@@ -59,8 +79,11 @@ export type CalendarPushPartialSyncResult = {
     removedFailed: number;
 };
 
-export function shouldRemoveCalendarPushTask(task: Task): boolean {
-    return (!task.dueDate && !task.startTime)
+export function shouldRemoveCalendarPushTask(
+    task: Task,
+    options: CalendarPushTaskDateOptions = {},
+): boolean {
+    return !resolveCalendarPushTaskDate(task, options)
         || Boolean(task.deletedAt)
         || !isTaskActionable(task);
 }
@@ -126,8 +149,9 @@ async function syncCalendarPushTask(
     task: Task,
     target: CalendarPushRunTarget,
     ports: CalendarPushRunPorts,
+    dateOptions: CalendarPushTaskDateOptions = {},
 ): Promise<void> {
-    if (shouldRemoveCalendarPushTask(task)) {
+    if (shouldRemoveCalendarPushTask(task, dateOptions)) {
         await removeCalendarTask(task.id, ports);
         return;
     }
@@ -170,14 +194,15 @@ export async function runCalendarPushFullSync(
         getSyncEntry: async (taskId) => entriesByTaskId.get(taskId) ?? null,
     };
     const concurrency = options.concurrency ?? 4;
+    const dateOptions: CalendarPushTaskDateOptions = { includeStartDates: options.includeStartDates };
     const results = await runLimitedSettled(
         calendarTasks,
         concurrency,
-        (task) => syncCalendarPushTask(task, options.target, runPorts),
+        (task) => syncCalendarPushTask(task, options.target, runPorts, dateOptions),
     );
     const activeTaskIds = new Set(
         calendarTasks
-            .filter((task) => !shouldRemoveCalendarPushTask(task))
+            .filter((task) => !shouldRemoveCalendarPushTask(task, dateOptions))
             .map((task) => task.id),
     );
     const staleEntries = (await options.ports.getAllSyncEntries())
@@ -223,10 +248,11 @@ export async function runCalendarPushPartialSync(
     }
 
     const concurrency = options.concurrency ?? 4;
+    const dateOptions: CalendarPushTaskDateOptions = { includeStartDates: options.includeStartDates };
     const syncResults = await runLimitedSettled(
         targets,
         concurrency,
-        (task) => syncCalendarPushTask(task, options.target, options.ports),
+        (task) => syncCalendarPushTask(task, options.target, options.ports, dateOptions),
     );
     const removedIds = Array.from(removedTaskIds);
     const removeResults = await runLimitedSettled(

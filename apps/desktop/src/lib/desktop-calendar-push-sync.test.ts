@@ -357,4 +357,38 @@ describe('desktop calendar push sync', () => {
         expect(setPushEnabled.mock.calls).toEqual([[true], [false]]);
         expect(unsubscribe).toHaveBeenCalledTimes(1);
     });
+
+    it('excludes date-only start dates, falls back to dueDate, and keeps timed schedules when includeStartDates is false (#1325)', async () => {
+        syncEntries.set('start-only', {
+            taskId: 'start-only',
+            calendarEventId: 'ev-start-only',
+            calendarId: 'cal-mindwtr',
+            platform: 'macos',
+            lastSyncedAt: '2026-01-01T10:00:00.000Z',
+        });
+        __desktopCalendarPushSyncTestUtils.setDependenciesForTests({
+            getIncludeStartDates: async () => false,
+        });
+        setStoreTasks([
+            makeTask({ id: 'start-only', title: 'Defer only', startTime: '2026-01-12' }),
+            makeTask({ id: 'start-and-due', title: 'Defer with due', startTime: '2026-01-12', dueDate: '2026-01-18' }),
+            makeTask({ id: 'timed-start', title: 'Time block', startTime: '2026-01-14T15:00:00.000Z' }),
+        ]);
+
+        await runFullDesktopCalendarPushSync();
+
+        expect(deleteEvent).toHaveBeenCalledWith('ev-start-only');
+        expect(syncEntries.has('start-only')).toBe(false);
+        expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Defer with due',
+            startDate: '2026-01-18',
+            allDay: true,
+        }));
+        expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Time block',
+            start: '2026-01-14T15:00:00.000Z',
+            allDay: false,
+        }));
+        expect(createEvent).toHaveBeenCalledTimes(2);
+    });
 });

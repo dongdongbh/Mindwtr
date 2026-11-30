@@ -2927,6 +2927,8 @@ export const esOverrides: Record<string, string> = {
 'settings.calendarPushRefresh': "Actualizar calendarios",
 'settings.calendarPushLoading': "Cargando...",
 'settings.calendarPushTargetHint': "Usa un calendario de Mindwtr dedicado para evitar prefijos de título en calendarios compartidos.",
+'settings.calendarPushIncludeStartDates': "Incluir fechas de inicio",
+'settings.calendarPushIncludeStartDatesDesc': "Enviar tareas en su fecha de inicio. Si está desactivado, solo se envían horarios programados y fechas límite.",
 'settings.cloudRememberToken': "Recordar el token en este navegador",
 'settings.cloudRememberTokenHint': "Guarda el token en localStorage para que la sincronización de la PWA funcione al reabrir. No lo uses en dispositivos compartidos.",
 'settings.cloudProviderCloudkit': "iCloud",

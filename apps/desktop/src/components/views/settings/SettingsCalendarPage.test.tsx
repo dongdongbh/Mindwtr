@@ -15,6 +15,7 @@ const baseProps = {
     showSystemCalendarSection: false,
     systemCalendarPermission: 'unsupported' as const,
     calendarPushEnabled: false,
+    calendarPushIncludeStartDates: true,
     calendarPushTargetCalendarId: null,
     calendarPushTargets: [],
     calendarPushLoading: false,
@@ -26,6 +27,7 @@ const baseProps = {
     onRemoveCalendar: vi.fn(),
     onRequestSystemCalendarPermission: vi.fn(),
     onToggleCalendarPush: vi.fn(),
+    onToggleCalendarPushIncludeStartDates: vi.fn(),
     onCalendarPushTargetChange: vi.fn(),
     onRefreshCalendarPushTargets: vi.fn(),
     maskCalendarUrl: (url: string) => url,
@@ -156,7 +158,7 @@ describe('SettingsCalendarPage', () => {
         expect(getByRole('checkbox', { name: 'Work' })).not.toBeChecked();
     });
 
-    it.each(['calendarName', 'calendarUrl', 'calendarChooseLocalFile', 'calendarPushTitle', 'calendarPushTarget'])(
+    it.each(['calendarName', 'calendarUrl', 'calendarChooseLocalFile', 'calendarPushTitle', 'calendarPushTarget', 'calendarPushIncludeStartDates'])(
         'reveals the calendar setting %s from search',
         (key) => {
             render(

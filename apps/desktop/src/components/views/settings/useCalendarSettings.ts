@@ -18,10 +18,12 @@ import { reportSettingsFailure, resolveSettingsFeedback } from './settings-feedb
 import {
     enableDesktopCalendarPush,
     getDesktopCalendarPushEnabled,
+    getDesktopCalendarPushIncludeStartDates,
     getDesktopCalendarPushTargetCalendarId,
     getDesktopCalendarPushTargetCalendars,
     runFullDesktopCalendarPushSync,
     setDesktopCalendarPushEnabled,
+    setDesktopCalendarPushIncludeStartDates,
     setDesktopCalendarPushTargetCalendarId,
     startDesktopCalendarPushSync,
     stopDesktopCalendarPushSync,
@@ -60,6 +62,7 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
     const [calendarError, setCalendarError] = useState<string | null>(null);
     const [systemCalendarPermission, setSystemCalendarPermission] = useState<SystemCalendarPermissionStatus>('unsupported');
     const [calendarPushEnabled, setCalendarPushEnabledState] = useState(false);
+    const [calendarPushIncludeStartDates, setCalendarPushIncludeStartDatesState] = useState(true);
     const [calendarPushTargetCalendarId, setCalendarPushTargetCalendarIdState] = useState<string | null>(null);
     const [calendarPushTargets, setCalendarPushTargets] = useState<SystemCalendarPushTarget[]>([]);
     const [calendarPushLoading, setCalendarPushLoading] = useState(false);
@@ -125,6 +128,7 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
         if (!loadEnabled) return;
         if (!supportsSystemCalendar) {
             setCalendarPushEnabledState(false);
+            setCalendarPushIncludeStartDatesState(true);
             setCalendarPushTargetCalendarIdState(null);
             setCalendarPushTargets([]);
             return;
@@ -133,11 +137,13 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
         Promise.all([
             getDesktopCalendarPushEnabled(),
             getDesktopCalendarPushTargetCalendarId(),
+            getDesktopCalendarPushIncludeStartDates(),
         ])
-            .then(([enabled, targetCalendarId]) => {
+            .then(([enabled, targetCalendarId, includeStartDates]) => {
                 if (cancelled) return;
                 setCalendarPushEnabledState(enabled);
                 setCalendarPushTargetCalendarIdState(targetCalendarId);
+                setCalendarPushIncludeStartDatesState(includeStartDates);
             })
             .catch((error) => {
                 if (!cancelled) {
@@ -318,6 +324,23 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
     }, [calendarPushEnabled, saveFailedMessage, showSaved, supportsSystemCalendar]);
 
 
+    const handleCalendarPushIncludeStartDatesChange = useCallback(async (includeStartDates: boolean) => {
+        if (!supportsSystemCalendar) return;
+        setCalendarError(null);
+        setCalendarPushIncludeStartDatesState(includeStartDates);
+        try {
+            await setDesktopCalendarPushIncludeStartDates(includeStartDates);
+            if (calendarPushEnabled) {
+                startDesktopCalendarPushSync();
+                await runFullDesktopCalendarPushSync();
+            }
+            showSaved();
+        } catch (error) {
+            reportSettingsFailure('Failed to update system calendar push start-date setting', error, saveFailedMessage);
+            setCalendarError(saveFailedMessage);
+        }
+    }, [calendarPushEnabled, saveFailedMessage, showSaved, supportsSystemCalendar]);
+
     const handleRefreshCalendarPushTargets = useCallback(async () => {
         setCalendarPushLoading(true);
         try {
@@ -337,6 +360,7 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
         showSystemCalendarSection: supportsSystemCalendar,
         systemCalendarPermission,
         calendarPushEnabled,
+        calendarPushIncludeStartDates,
         calendarPushTargetCalendarId,
         calendarPushTargets,
         calendarPushLoading,
@@ -349,6 +373,7 @@ export function useCalendarSettings({ loadEnabled = true, showSaved, settings, u
         onRemoveCalendar: handleRemoveCalendar,
         onRequestSystemCalendarPermission: handleRequestSystemCalendarPermission,
         onToggleCalendarPush: handleToggleCalendarPush,
+        onToggleCalendarPushIncludeStartDates: handleCalendarPushIncludeStartDatesChange,
         onCalendarPushTargetChange: handleCalendarPushTargetChange,
         onRefreshCalendarPushTargets: handleRefreshCalendarPushTargets,
     };

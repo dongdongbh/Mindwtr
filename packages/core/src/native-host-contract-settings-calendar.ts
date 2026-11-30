@@ -25,6 +25,8 @@ import {
     getCalendarPushColorDescription,
     getCalendarPushColorLabel,
     getCalendarPushColorOptions,
+    getCalendarPushIncludeStartDatesDescription,
+    getCalendarPushIncludeStartDatesLabel,
     getCalendarTestRange,
     keptPushTargetEvents,
     maskCalendarFeedUrl,
@@ -122,6 +124,7 @@ type Permission = SystemCalendarPermissionStatus;
 
 export type NativeCalendarSettingsEdit =
     | { type: 'push'; before: boolean; enabled: boolean }
+    | { type: 'pushIncludeStartDates'; before: boolean; includeStartDates: boolean }
     | { type: 'pushTarget'; before: string | null; calendarId: string | null }
     | { type: 'pushColor'; before: string; color: string }
     | { type: 'deleteMindwtrCalendar'; calendarId: string | null; creationIntentRevision?: string | null }
@@ -204,6 +207,12 @@ export type NativeCalendarSettings = {
                 description: string;
                 options: { color: string; selected: boolean; accessibilityLabel: string; edit: NativeCalendarSettingsEdit }[];
             };
+            includeStartDates: {
+                title: string;
+                description: string;
+                enabled: boolean;
+                toggle: NativeCalendarSettingsEdit;
+            };
             refresh: { label: string; description: string };
             delete: {
                 label: string;
@@ -275,6 +284,7 @@ type Session = {
     host: NativeCalendarHost;
     push: {
         enabled: boolean;
+        includeStartDates: boolean;
         permission: Permission;
         targetId: string | null;
         targets: CalendarPushTargetCalendar[];
@@ -321,6 +331,8 @@ function isEdit(edit: unknown): edit is NativeCalendarSettingsEdit {
     const keys = Object.keys(edit).sort().join(',');
     switch (edit.type) {
         case 'push': return keys === 'before,enabled,type' && typeof edit.before === 'boolean' && typeof edit.enabled === 'boolean';
+        case 'pushIncludeStartDates': return keys === 'before,includeStartDates,type'
+            && typeof edit.before === 'boolean' && typeof edit.includeStartDates === 'boolean';
         case 'pushTarget': return keys === 'before,calendarId,type'
             && (edit.before === null || isText(edit.before, 500)) && (edit.calendarId === null || isText(edit.calendarId, 500));
         case 'pushColor': return keys === 'before,color,type' && isText(edit.before, 20) && isText(edit.color, 20);
@@ -500,14 +512,16 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
         const { push } = device(current.host);
         current.push.loading = true;
         try {
-            const [targetId, targets, color] = await Promise.all([
+            const [targetId, targets, color, includeStartDates] = await Promise.all([
                 push.getCalendarPushTargetCalendarId(),
                 push.getCalendarPushTargetCalendars(),
                 push.getCalendarPushColor(),
+                push.getCalendarPushIncludeStartDates(),
             ]);
             current.push.targetId = targetId;
             current.push.targets = targets;
             current.push.color = color;
+            current.push.includeStartDates = includeStartDates;
         } catch (error) {
             logError(current, error);
             showToast(translators().toastsOf.loadWritableCalendarsFailed());
@@ -518,9 +532,14 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
 
     const loadPush = async (current: Session) => {
         const { push } = device(current.host);
-        const [enabled, permission] = await Promise.all([push.getCalendarPushEnabled(), push.getCalendarWritePermissionStatus()]);
+        const [enabled, permission, includeStartDates] = await Promise.all([
+            push.getCalendarPushEnabled(),
+            push.getCalendarWritePermissionStatus(),
+            push.getCalendarPushIncludeStartDates(),
+        ]);
         current.push.enabled = enabled;
         current.push.permission = permission;
+        current.push.includeStartDates = includeStartDates;
         if (permission === 'granted') {
             await loadPushTargets(current);
         } else {
@@ -631,6 +650,16 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
                             edit: { type: 'pushColor', before: push.color, color: option.color },
                         })),
                     } : null,
+                    includeStartDates: {
+                        title: getCalendarPushIncludeStartDatesLabel(t),
+                        description: getCalendarPushIncludeStartDatesDescription(t),
+                        enabled: push.includeStartDates,
+                        toggle: {
+                            type: 'pushIncludeStartDates',
+                            before: push.includeStartDates,
+                            includeStartDates: !push.includeStartDates,
+                        },
+                    },
                     refresh: {
                         label: tr('settings.calendarMobile.refreshCalendars'),
                         description: tr('settings.calendarMobile.reloadTheListAfterAddingACalendarInGoogleCalendar'),
@@ -705,7 +734,7 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
 
     const newSession = (host: NativeCalendarHost): Session => ({
         host,
-        push: { enabled: false, permission: 'undetermined', targetId: null, targets: [], color: DEFAULT_CALENDAR_PUSH_COLOR, loading: false, deleting: false },
+        push: { enabled: false, includeStartDates: true, permission: 'undetermined', targetId: null, targets: [], color: DEFAULT_CALENDAR_PUSH_COLOR, loading: false, deleting: false },
         device: { settings: { enabled: false, selectAll: true, selectedCalendarIds: [], areaIdsByCalendar: {} }, permission: 'undetermined', calendars: [], loading: false },
         storedFeeds: [],
     });
@@ -798,6 +827,19 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
                 if (current.host.requestPartialSync) await fullSync;
                 await refreshShownRevision(current.host);
                 return result(true, { open: 'push' });
+            }
+            case 'pushIncludeStartDates': {
+                const stored = await push.getCalendarPushIncludeStartDates();
+                if (stored === edit.includeStartDates) return result(false);
+                if (stored !== edit.before) return fail('STALE_REVISION', 'The start-date push setting changed since the view showed it; read the view again');
+                await push.setCalendarPushIncludeStartDates(edit.includeStartDates);
+                current.push.includeStartDates = edit.includeStartDates;
+                if (current.push.enabled && pushAvailable) {
+                    const fullSync = push.runFullCalendarSync();
+                    if (current.host.requestPartialSync) await fullSync;
+                }
+                await refreshShownRevision(current.host);
+                return result(true);
             }
             case 'pushTarget': {
                 const stored = await push.getCalendarPushTargetCalendarId();

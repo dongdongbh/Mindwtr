@@ -2501,6 +2501,19 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier("calendar-push-target-" + String(index))
                     }
                     if !target.object("colors").isEmpty { calendarPushColors(target.object("colors")) }
+                    let includeStartDates = target.object("includeStartDates")
+                    if !includeStartDates.isEmpty {
+                        Toggle(isOn: Binding(get: { includeStartDates.flag("enabled") }, set: { _ in model.saveCalendarPushSetting(includeStartDates.object("toggle")) })) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(includeStartDates.text("title")).rnFont(15).foregroundStyle(palette.text)
+                                Text(includeStartDates.text("description")).rnFont(12).foregroundStyle(palette.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(palette.tint).frame(minHeight: 48)
+                        .disabled(!model.calendarPushSettingEnabled || includeStartDates.object("toggle").isEmpty)
+                        .accessibilityIdentifier("calendar-push-include-start-dates")
+                    }
                     Button { Task { await model.refreshCalendarPushTargets() } } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(target.object("refresh").text("label")).rnFont(15)

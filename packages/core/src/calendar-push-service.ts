@@ -2,11 +2,16 @@
 
 
 import { CALENDAR_PUSH_SYNC_CONCURRENCY, createCalendarPushScheduler } from './calendar-push-scheduler';
-import { runCalendarPushFullSync, runCalendarPushPartialSync, type CalendarPushRunPorts } from './calendar-push-run';
+import {
+    resolveCalendarPushTaskDate,
+    runCalendarPushFullSync,
+    runCalendarPushPartialSync,
+    type CalendarPushRunPorts,
+} from './calendar-push-run';
 import { buildCalendarPushEventFields, timeEstimateToMinutes } from './calendar-scheduling';
 import { hasTimeComponent, safeFormatDate, safeParseDate } from './date';
 import type { CalendarLogContext, DeviceCalendar, DeviceCalendarReader } from './external-calendar-feeds';
-import { getTaskCalendarOccurrenceDate, isProjectedRecurringTask } from './recurrence';
+import { isProjectedRecurringTask } from './recurrence';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { isSandboxMode } from './sandbox';
 import type { CalendarSyncEntry } from './sqlite-adapter';
@@ -19,6 +24,7 @@ export const CALENDAR_PUSH_ENABLED_KEY = 'mindwtr:calendar-push-sync:enabled';
 export const CALENDAR_PUSH_CALENDAR_ID_KEY = 'mindwtr:calendar-push-sync:calendar-id';
 export const CALENDAR_PUSH_TARGET_ID_KEY = 'mindwtr:calendar-push-sync:target-calendar-id';
 export const CALENDAR_PUSH_COLOR_KEY = 'mindwtr:calendar-push-sync:color';
+export const CALENDAR_PUSH_INCLUDE_START_DATES_KEY = 'mindwtr:calendar-push-sync:include-start-dates';
 
 
 export const CALENDAR_PUSH_PENDING_KEY = 'mindwtr:calendar-push-sync:pending-calendar';
@@ -289,8 +295,11 @@ function getAndroidManagedCalendarSeed(
     };
 }
 
-function formatProjectedRecurrenceEventDate(task: Task): string {
-    return safeFormatDate(getTaskCalendarOccurrenceDate(task), PROJECTED_RECURRENCE_EVENT_DATE_FORMAT);
+function formatProjectedRecurrenceEventDate(task: Task, includeStartDates: boolean): string {
+    return safeFormatDate(
+        resolveCalendarPushTaskDate(task, { includeStartDates }),
+        PROJECTED_RECURRENCE_EVENT_DATE_FORMAT,
+    );
 }
 
 function formatCalendarEventTitle(title: string, occurrenceDateLabel = ''): string {
@@ -298,8 +307,8 @@ function formatCalendarEventTitle(title: string, occurrenceDateLabel = ''): stri
     return occurrenceDateLabel ? `${trimmed} (${occurrenceDateLabel})` : trimmed;
 }
 
-function formatProjectedRecurrenceNote(task: Task): string {
-    const occurrenceDateLabel = formatProjectedRecurrenceEventDate(task);
+function formatProjectedRecurrenceNote(task: Task, includeStartDates: boolean): string {
+    const occurrenceDateLabel = formatProjectedRecurrenceEventDate(task, includeStartDates);
     return occurrenceDateLabel
         ? `Projected recurring occurrence for ${occurrenceDateLabel}. Complete the current Mindwtr task to create the real next task.`
         : 'Projected recurring occurrence. Complete the current Mindwtr task to create the real next task.';
@@ -422,6 +431,17 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         if (isSandboxMode()) return normalized;
         await storage.setItem(CALENDAR_PUSH_COLOR_KEY, normalized);
         return normalized;
+    };
+
+    const getCalendarPushIncludeStartDates = async (): Promise<boolean> => {
+        if (isSandboxMode()) return true;
+        const val = await storage.getItem(CALENDAR_PUSH_INCLUDE_START_DATES_KEY);
+        return val !== '0';
+    };
+
+    const setCalendarPushIncludeStartDates = async (includeStartDates: boolean): Promise<void> => {
+        if (isSandboxMode()) return;
+        await storage.setItem(CALENDAR_PUSH_INCLUDE_START_DATES_KEY, includeStartDates ? '1' : '0');
     };
 
 
@@ -801,14 +821,12 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
     };
 
 
-    const buildEventDetails = (task: Task): CalendarPushEventDetails => {
-
-
-        const dateValue = task.startTime ?? task.dueDate;
+    const buildEventDetails = (task: Task, includeStartDates: boolean): CalendarPushEventDetails => {
+        const dateValue = resolveCalendarPushTaskDate(task, { includeStartDates });
         const parsed = safeParseDate(dateValue);
         const startDate = parsed ?? new Date();
         const projectedOccurrenceDateLabel = isProjectedRecurringTask(task)
-            ? formatProjectedRecurrenceEventDate(task)
+            ? formatProjectedRecurrenceEventDate(task, includeStartDates)
             : '';
         const title = formatCalendarEventTitle(task.title, projectedOccurrenceDateLabel);
         const location = typeof task.location === 'string' ? task.location.trim() : '';
@@ -819,7 +837,9 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         const sectionName = task.sectionId
             ? sections.find((section) => section.id === task.sectionId)?.title
             : undefined;
-        const leadingNote = isProjectedRecurringTask(task) ? formatProjectedRecurrenceNote(task) : undefined;
+        const leadingNote = isProjectedRecurringTask(task)
+            ? formatProjectedRecurrenceNote(task, includeStartDates)
+            : undefined;
         const { notes, url } = buildCalendarPushEventFields(task, { projectName, sectionName, leadingNote });
 
         if (hasTimeComponent(dateValue)) {
@@ -859,16 +879,19 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         };
     };
 
-    const createCalendarPushRunPorts = (target: CalendarPushTarget): CalendarPushRunPorts => ({
+    const createCalendarPushRunPorts = (
+        target: CalendarPushTarget,
+        includeStartDates: boolean,
+    ): CalendarPushRunPorts => ({
         platform: PLATFORM,
         nowIso: () => new Date().toISOString(),
         createEvent: async (task) => {
-            const details = buildEventDetails(task);
+            const details = buildEventDetails(task, includeStartDates);
             return device.createEvent(target.id, { ...details, calendarId: target.id }, { taskId: task.id, calendarId: target.id });
         },
         updateEvent: async (entry, task) => {
             try {
-                await device.updateEvent(entry.calendarEventId, buildEventDetails(task), { taskId: entry.taskId, calendarId: entry.calendarId });
+                await device.updateEvent(entry.calendarEventId, buildEventDetails(task, includeStartDates), { taskId: entry.taskId, calendarId: entry.calendarId });
                 return { status: 'updated', eventId: entry.calendarEventId };
             } catch (error) {
                 if (isCalendarEventMissingError(error)) {
@@ -936,13 +959,26 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         const target = await resolveCalendarPushTarget();
         if (!target) return;
 
+        const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _allTasks } = host.store.getState();
         const result = await runCalendarPushFullSync({
             tasks: _allTasks as Task[],
             target,
-            ports: createCalendarPushRunPorts(target),
+            ports: createCalendarPushRunPorts(target, includeStartDates),
             concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
+            includeStartDates,
         });
+        if (!includeStartDates) {
+            void log.info('Calendar push start-date filter applied', {
+                scope: 'calendar-push',
+                extra: {
+                    includeStartDates: 'false',
+                    total: String(result.total),
+                    stale: String(result.stale),
+                    releaseCheck: 'v1.3.10/calendar-push-start-date-filter',
+                },
+            });
+        }
         void log.info('Full calendar sync complete', {
             scope: 'calendar-push',
             extra: {
@@ -963,13 +999,15 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         const target = await resolveCalendarPushTarget();
         if (!target) return;
 
+        const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _tasksById } = host.store.getState();
         await runCalendarPushPartialSync({
             taskIds,
             tasksById: _tasksById as Map<string, Task>,
             target,
-            ports: createCalendarPushRunPorts(target),
+            ports: createCalendarPushRunPorts(target, includeStartDates),
             concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
+            includeStartDates,
         });
     };
 
@@ -1103,6 +1141,8 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         setCalendarPushTargetCalendarId,
         getCalendarPushColor,
         setCalendarPushColor,
+        getCalendarPushIncludeStartDates,
+        setCalendarPushIncludeStartDates,
         requestCalendarWritePermission,
         getCalendarWritePermissionStatus,
         getCalendarPushTargetCalendars,

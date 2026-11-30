@@ -2928,6 +2928,8 @@ export const ukOverrides: Record<string, string> = {
     "settings.calendarPushRefresh": "Оновити календарі",
     "settings.calendarPushLoading": "Завантаження...",
     "settings.calendarPushTargetHint": "Використовуйте спеціальний календар Mindwtr, щоб уникнути префіксів заголовків у спільних календарях.",
+    "settings.calendarPushIncludeStartDates": "Включати дати початку",
+    "settings.calendarPushIncludeStartDatesDesc": "Додавати завдання в календар на їхню дату початку. Якщо вимкнено, передаються лише завдання з точним часом і терміни виконання.",
     "settings.cloudRememberToken": "Запам'ятати маркер у цьому браузері",
     "settings.cloudRememberTokenHint": "Зберігає маркер у localStorage, щоб синхронізація PWA працювала після повторного відкриття. Не використовуйте на спільних пристроях.",
     "settings.cloudProviderCloudkit": "iCloud",

@@ -3005,6 +3005,8 @@ export const en: Record<string, string> = {
         'settings.calendarPushRefresh': 'Refresh calendars',
         'settings.calendarPushLoading': 'Loading...',
         'settings.calendarPushTargetHint': 'Use a dedicated Mindwtr calendar to avoid title prefixes in shared calendars.',
+        'settings.calendarPushIncludeStartDates': 'Include start dates',
+        'settings.calendarPushIncludeStartDatesDesc': 'Push tasks on their start date. When off, only timed schedules and due dates are pushed.',
         'settings.cloudRememberToken': 'Remember token on this browser',
         'settings.cloudRememberTokenHint': 'Stores the token in localStorage so PWA sync works after reopening. Do not use on shared devices.',
         'settings.cloudProviderCloudkit': 'iCloud',

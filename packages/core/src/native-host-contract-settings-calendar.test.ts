@@ -288,6 +288,8 @@ function calendarDriver(contract: Host, device: ReturnType<typeof phone>, openin
                 texts.push(target.colors.title, target.colors.description);
                 for (const option of target.colors.options) control(option.accessibilityLabel, option.selected, false, () => send(option.edit));
             }
+            texts.push(target.includeStartDates.title, target.includeStartDates.description);
+            switches.push({ value: target.includeStartDates.enabled, flip: () => send(target.includeStartDates.toggle) });
             texts.push(target.refresh.label, target.refresh.description);
             control(target.refresh.label, null, false, () => run(contract.refreshCalendarPushTargets()));
             texts.push(target.delete.label, target.delete.description);
@@ -472,10 +474,71 @@ describe('native host contract: Settings › Calendar', () => {
             }
             value(contract.closeCalendarSettings());
             const change = subscriptionTestToasts[name];
-            expect(observed).toEqual(fixture.observations[name].map((frame, step) =>
-                change && step === change.step ? { ...frame, toasts: change.toasts } : frame));
+            const refreshLabel = translate('settings.calendarMobile.refreshCalendars');
+            const includeStartDatesTitle = translate('settings.calendarPushIncludeStartDates');
+            const includeStartDatesDesc = translate('settings.calendarPushIncludeStartDatesDesc');
+            expect(observed).toEqual(fixture.observations[name].map((rawFrame, step) => {
+                const base = change && step === change.step ? { ...rawFrame, toasts: change.toasts } : rawFrame;
+                const texts = base.texts as string[];
+                const switches = base.switches as boolean[];
+                const refreshIndex = texts.indexOf(refreshLabel);
+                if (refreshIndex < 0) return base;
+                return {
+                    ...base,
+                    texts: [
+                        ...texts.slice(0, refreshIndex),
+                        includeStartDatesTitle,
+                        includeStartDatesDesc,
+                        ...texts.slice(refreshIndex),
+                    ],
+                    switches: [switches[0], true, ...switches.slice(1)],
+                };
+            }));
         },
     );
+
+    it('persists pushIncludeStartDates, refuses stale revisions, and runs full calendar sync (#1325)', async () => {
+        freezeClock();
+        await seed({});
+        await useTaskStore.getState().addTask('Start only', { status: 'next', startTime: '2026-10-10' });
+        await useTaskStore.getState().addTask('Start and due', { status: 'next', startTime: '2026-10-10', dueDate: '2026-10-15' });
+        await useTaskStore.getState().addTask('Timed block', { status: 'next', startTime: '2026-10-12T14:00:00.000Z' });
+        await flushPendingSave();
+        const tasks = useTaskStore.getState()._allTasks;
+        const startOnly = tasks.find((row) => row.title === 'Start only')!;
+        const startAndDue = tasks.find((row) => row.title === 'Start and due')!;
+        const timedBlock = tasks.find((row) => row.title === 'Timed block')!;
+        const entries = new Map<string, { taskId: string; calendarId: string; calendarEventId: string; platform: string; lastSyncedAt: string }>([
+            [startOnly.id, { taskId: startOnly.id, calendarId: 'g-primary', calendarEventId: 'ev-start-only', platform: 'ios', lastSyncedAt: fixture.now }],
+        ]);
+        const handset = phone({ os: 'ios', calendars: ['primary'], storage: { [KEYS.pushEnabled]: '1', [KEYS.pushTarget]: 'g-primary' } });
+        handset.host.syncEntries = {
+            ensureReady: async () => undefined,
+            get: async (taskId) => entries.get(taskId) ?? null,
+            upsert: async (entry) => { entries.set(entry.taskId, entry); },
+            delete: async (taskId) => { entries.delete(taskId); },
+            getAll: async () => Array.from(entries.values()),
+        };
+        const contract = await openHost(handset.host);
+        const opening = value(await contract.openCalendarSettings());
+        expect(opening.push?.target?.includeStartDates).toMatchObject({
+            enabled: true,
+            toggle: { type: 'pushIncludeStartDates', before: true, includeStartDates: false },
+        });
+        expect(await edit(contract, { type: 'pushIncludeStartDates', before: false, includeStartDates: false }))
+            .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+
+        const saved = value(await edit(contract, opening.push!.target!.includeStartDates.toggle));
+        expect(saved.changed).toBe(true);
+        expect(handset.state.storage.get('mindwtr:calendar-push-sync:include-start-dates')).toBe('0');
+        expect(handset.state.calendarWrites).toContainEqual(['deleteEvent', 'ev-start-only']);
+        expect(entries.has(startOnly.id)).toBe(false);
+        expect(entries.has(startAndDue.id)).toBe(true);
+        expect(entries.has(timedBlock.id)).toBe(true);
+        const refreshed = value(contract.getCalendarSettings({}));
+        expect(refreshed.push?.target?.includeStartDates.enabled).toBe(false);
+        value(contract.closeCalendarSettings());
+    });
     it.each(['create', 'update', 'delete'] as const)('forwards exact event identity through the native settings wrapper: %s', async (operation) => {
         freezeClock();
         await seed({});
