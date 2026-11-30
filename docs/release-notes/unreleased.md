@@ -2,6 +2,10 @@
 
 Changes collected since the latest stable release.
 
+- Mobile: when Due date is moved into the Scheduling section, a task with a due date now shows that section open with its count badge.
+
+- Mobile: the task editor opens Scheduling, Organization and Details when they hold values, as intended. Before, they could open folded.
+
 - Mobile and desktop: a task saved as one web link takes the page's title, Wikipedia pages included. A Privacy setting, Look up page titles, turns these lookups off. (#1606)
 
 - Mobile: the task editor's Edit/Preview highlight now covers exactly one half of the switch. In Bulk organize, a long Apply label now wraps at large font sizes instead of cutting off Cancel.

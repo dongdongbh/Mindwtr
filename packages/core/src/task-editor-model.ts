@@ -256,6 +256,7 @@ export function countTaskEditorFilledFields(
     return fieldIds.filter((fieldId) => {
         switch (fieldId) {
             case 'startTime': return Boolean(draft?.startTime);
+            case 'dueDate': return Boolean(draft?.dueDate);
             case 'recurrence': return Boolean(draft?.recurrence);
             case 'reviewAt': return Boolean(draft?.reviewAt);
             case 'contexts': return Boolean(draft?.contexts.trim());

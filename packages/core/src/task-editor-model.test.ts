@@ -578,3 +578,20 @@ describe('task editor model calendar preview hint', () => {
             .fields.recurrence.calendarPreviewHint).toBe('');
     });
 });
+
+describe('task editor filled-field count', () => {
+    it('counts a due date moved into Scheduling and opens the section', () => {
+        const task: Task = { id: 'due-only', title: 'Due only', status: 'next', tags: [], contexts: [],
+            dueDate: '2026-10-01', createdAt: CREATED, updatedAt: CREATED };
+        const draft = createTaskDraft(task);
+        expect(countTaskEditorFilledFields(['dueDate'], { draft, checklist: undefined, attachments: undefined })).toBe(1);
+        expect(countTaskEditorFilledFields(['dueDate'], { draft: { ...draft, dueDate: '' }, checklist: undefined, attachments: undefined })).toBe(0);
+        const model = buildTaskEditorModel({ task, draft, settings: { gtd: { taskEditor: { sections: { dueDate: 'scheduling' } } } },
+            projects: [], sections: [], areas: [], tasks: [task], people: [], contexts: [], tags: [], t: (key: string) => key,
+            now: new Date('2026-09-27T12:00:00.000Z'),
+            formatDate: createDateFormatter({ language: 'en', dateFormat: 'system', timeFormat: 'system', systemLocale: 'en-US' }) });
+        const scheduling = model.layout.sections.find((section) => section.id === 'scheduling');
+        expect(scheduling?.fields).toContain('dueDate');
+        expect(scheduling).toMatchObject({ filledCount: 1, open: true });
+    });
+});

@@ -339,6 +339,7 @@ function TaskEditFormTabComponent({
     const schedulingFilledCount = countFilledFields(schedulingFields);
     const organizationFilledCount = countFilledFields(organizationFields);
     const detailsFilledCount = countFilledFields(detailsFields);
+    const sectionResetKey = `${formResetKey ?? 'task'}:${draft ? 'loaded' : 'pending'}`;
 
     return (
         <View
@@ -543,7 +544,7 @@ function TaskEditFormTabComponent({
 
                     {schedulingFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:scheduling`}
+                            resetKey={`${sectionResetKey}:scheduling`}
                             title={t('taskEdit.scheduling')}
                             badge={schedulingFilledCount}
                             defaultExpanded={sectionOpenDefaults.scheduling || schedulingFilledCount > 0}
@@ -557,7 +558,7 @@ function TaskEditFormTabComponent({
 
                     {organizationFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:organization`}
+                            resetKey={`${sectionResetKey}:organization`}
                             title={t('taskEdit.organization')}
                             badge={organizationFilledCount}
                             defaultExpanded={sectionOpenDefaults.organization || organizationFilledCount > 0}
@@ -570,7 +571,7 @@ function TaskEditFormTabComponent({
 
                     {detailsFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:details`}
+                            resetKey={`${sectionResetKey}:details`}
                             title={t('taskEdit.details')}
                             badge={detailsFilledCount}
                             defaultExpanded={sectionOpenDefaults.details || detailsFilledCount > 0}
