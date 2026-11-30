@@ -243,7 +243,7 @@ internal fun CalendarSettingsDialogs(model: InboxViewModel) {
 private fun CalendarRow(divider: Boolean, modifier: Modifier = Modifier, info: @Composable ColumnScope.() -> Unit, trailing: @Composable () -> Unit = {}) {
     val c = LocalTheme.current.colors
     Row(Modifier.fillMaxWidth().then(if (divider) Modifier.rnBorderTop(c.border) else Modifier).then(modifier).padding(16.dp),
-        verticalAlignment = Alignment.Top) {
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f).padding(end = 16.dp), content = info)
         trailing()
     }

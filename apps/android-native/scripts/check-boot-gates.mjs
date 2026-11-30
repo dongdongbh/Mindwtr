@@ -10452,7 +10452,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const header = source('ProjectsScreen.kt'), details = source('ProjectDetails.kt');
     assert.match(header, /\{ projectDetails\.openViewOptions\(\) \}[\s\S]{0,200}testTag\("project-task-view-options-button"\)/);
     assert.match(header, /val active = projectShowCompleted \|\| projectDetails\.customSort/);
-    assert.match(header, /val enabled = !busy && failedAction == null[\s\S]{0,600}entry\.collapsible -> CompletedHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)/);
+    assert.match(header, /val enabled = !busy && failedAction == null[\s\S]{0,600}entry\.collapsible -> SyntheticSectionHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)/);
     assert.match(details, /"project-view-sort-option"[\s\S]{0,600}"project-view-completed-option"/);
     assert.match(details, /edit\(projectId, "sort", answer = \{ readSort\(\) \}\) \{ put\("sortBy", sortBy\) \}/);
     assert.match(hostEntry, /projectTaskSortOptions: \(input\) => contract\.getProjectTaskSortOptions\(input\)/);
@@ -10943,6 +10943,28 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(tabs, /offset\(x = indicatorOffset\)\.width\(indicatorWidth\)\.clip\(shape\)\.background\(c\.tint\)/, 'one sliding indicator, clipped by the track');
     assert.doesNotMatch(tabs, /background\(if \(open\) c\.tint/, 'tabs do not paint their own half of the track');
     console.log('Bulk organize centers on the window, its quick dates share the row, and the editor tab indicator covers one half of the track like RN');
+}
+{
+    const rnSettingStyles = readFileSync(resolve(app, '../mobile/components/settings/settings.styles.ts'), 'utf8');
+    assert.match(rnSettingStyles, /settingRow: \{[^}]*padding: 16,\s+gap: 12,/, 'RN setting rows put a 12 gap before the trailing control');
+    assert.match(rnSettingStyles, /settingInfo: \{ flex: 1, minWidth: 0, marginRight: 16 \}/, 'RN setting info keeps a 16 margin before the trailing control');
+    const calendarSettings = source('CalendarSettings.kt');
+    const calendarRow = code(calendarSettings.slice(calendarSettings.indexOf('private fun CalendarRow('), calendarSettings.indexOf('private fun Label(')));
+    assert.match(calendarRow, /\.padding\(16\.dp\),\s+horizontalArrangement = Arrangement\.spacedBy\(12\.dp\), verticalAlignment = Alignment\.Top\) \{\s+Column\(Modifier\.weight\(1f\)\.padding\(end = 16\.dp\), content = info\)/,
+        'calendar rows keep RN\'s 12 gap plus 16 margin before the switch, so Include start dates wraps like RN (#1325)');
+
+    const rnList = readFileSync(resolve(app, '../mobile/components/task-list.tsx'), 'utf8');
+    assert.match(rnList, /if \(!isProjectSection && item\.collapsible\) return headerContent;\s+return \(\s+<View style=\{\[styles\.sectionHeader, isProjectSection && styles\.projectSectionHeader\]\}>/,
+        'RN draws No section and the other plain project headings with sectionHeader');
+    const plainHeading = code(projectsUi.slice(projectsUi.indexOf('private fun SyntheticSectionHeading('), projectsUi.indexOf('private fun ProjectSectionHeading(')));
+    assert.match(plainHeading, /\.padding\(start = 6\.dp, end = 6\.dp, top = 10\.dp, bottom = 6\.dp\)/, 'RN sectionHeader padding');
+    assert.match(plainHeading, /Text\(entry\.title\.uppercase\(\), style = rnText\(13, 700, letterSpacing = 0\.6f\), color = if \(entry\.muted\) c\.secondaryText else c\.text,/,
+        'the heading title uses RN\'s sectionTitle, without a fade');
+    assert.match(plainHeading, /entry\.flowLabel\?\.let \{ Text\(it, style = rnText\(11, 600\), color = c\.secondaryText\) \}/, 'the flow label sits beside the title, like RN');
+    assert.match(plainHeading, /Text\("\$\{entry\.count\}", style = rnText\(11, 600\), color = c\.secondaryText\)/, 'the count is bare and trailing, like RN');
+    assert.match(projectsUi, /entry\.collapsible -> SyntheticSectionHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)\s+else -> SyntheticSectionHeading\(entry, enabled, toggle = null\)/,
+        'No section uses RN\'s plain heading, not the faded "(count)" title (#1631)');
+    console.log('Calendar rows and the No section heading match RN');
 }
 {
     const { hostGateGaps } = await import('../../ios-native/scripts/check-host-gates.mjs');
