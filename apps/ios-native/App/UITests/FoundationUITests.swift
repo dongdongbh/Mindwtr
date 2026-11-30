@@ -3432,6 +3432,66 @@ final class FoundationUITests: XCTestCase {
         task322OpenSync(app)
     }
 
+    func testNativeSyncFailedActionShowsItsErrorAsAToastLikeRN() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app); task322WebDav(app)
+        task322Type(app, "sync-url", "https://native-ui.invalid/data.json")
+        task322Type(app, "sync-username", "fixture-sync-toast")
+        task322Type(app, "sync-password", "synthetic-sync-toast-draft", secure: true)
+        revealPagedElement(app, app.buttons["sync-test"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-test")
+        let toast = app.descendants(matching: .any).matching(identifier: "sync-error-toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 30), "A failed Sync action shows its error as a toast, as RN does")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(toast.frame), "The toast is on screen without scrolling")
+        XCTAssertTrue(toast.label.hasPrefix("Connection failed"), toast.label)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, "The toast leaves on its own")
+
+        revealPagedElement(app, app.buttons["sync-test"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-test")
+        XCTAssertTrue(toast.waitForExistence(timeout: 30))
+        toast.swipeLeft()
+        let swiped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: toast)
+        XCTAssertEqual(XCTWaiter.wait(for: [swiped], timeout: 2), .completed, "A sideways swipe dismisses the toast, as in RN")
+    }
+
+    func testNativeSyncErrorToastDoesNotReturnAfterLeavingSync() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app); task322WebDav(app)
+        task322Type(app, "sync-url", "https://native-ui.invalid/data.json")
+        task322Type(app, "sync-username", "fixture-sync-toast-return")
+        task322Type(app, "sync-password", "synthetic-sync-toast-return-draft", secure: true)
+        revealPagedElement(app, app.buttons["sync-test"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-test")
+        let toast = app.descendants(matching: .any).matching(identifier: "sync-error-toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 30))
+        boardTap(app, "sync-back")
+        task322OpenSync(app)
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: toast)
+        returned.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 3), .completed, "A toast never comes back after leaving Sync")
+    }
+
+    func testNativeSyncDraftReadErrorStaysInlineWithoutToast() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app); task322WebDav(app)
+        let toast = app.descendants(matching: .any).matching(identifier: "sync-error-toast").firstMatch
+        let appeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: toast)
+        appeared.isInverted = true
+        task322Type(app, "sync-url", "https://native-ui.invalid/" + String(repeating: "a", count: 1_980))
+        XCTAssertTrue(app.staticTexts["sync-error"].waitForExistence(timeout: 15), "The over-long draft is refused inline")
+        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 3), .completed, "A draft read error is not a failed action and shows no toast")
+    }
+
     private func task337NoRestartGate(_ app: XCUIApplication, timeout: TimeInterval = 10) {
         let gate = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch
         let appeared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true"), object: gate)

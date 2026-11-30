@@ -811,7 +811,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var settingsSyncTokenEdited = false
     private(set) var settingsSyncAllowInsecure = false
     private var settingsSyncPassphrases: [String: String] = [:]
+    struct SettingsSyncErrorToast: Equatable {
+        let id = UUID()
+        let title: String
+        let message: String
+        let durationMs: Int
+    }
+    private(set) var settingsSyncErrorToast: SettingsSyncErrorToast?
     private(set) var settingsSyncError: String?
+    func dismissSettingsSyncErrorToast(_ id: UUID) {
+        if settingsSyncErrorToast?.id == id { settingsSyncErrorToast = nil }
+    }
     private(set) var settingsSyncStatus: String?
     private(set) var settingsSyncChecking = false
     private(set) var settingsSyncNeedsReload = false
@@ -13950,11 +13960,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    private func settingsSyncValue(_ result: CoreObject) -> CoreObject? {
+    private func settingsSyncValue(_ result: CoreObject, action: Bool = true) -> CoreObject? {
         guard result.flag("ok") else {
             let failure = result.object("error")
-            settingsSyncError = failure.text("message").isEmpty
-                ? label("settings.feedback.actionFailed") : failure.text("message")
+            let message = failure.text("message").isEmpty ? label("settings.feedback.actionFailed") : failure.text("message")
+            settingsSyncError = message
+            if action { settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: message, durationMs: 4200) }
             if failure.text("code") == "STALE_REVISION" { settingsSyncNeedsReload = true }
             return nil
         }
@@ -14057,7 +14068,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let toasts = value.objects("toasts")
         let failed = toasts.filter { $0.text("tone") == "error" }
         let text: (CoreObject) -> String = { [$0.text("title"), $0.text("message")].filter { !$0.isEmpty }.joined(separator: "\n") }
-        if !failed.isEmpty { settingsSyncError = failed.map(text).joined(separator: "\n"); return false }
+        if let last = failed.last {
+            settingsSyncError = failed.map(text).joined(separator: "\n")
+            settingsSyncErrorToast = SettingsSyncErrorToast(title: last.text("title"), message: last.text("message"),
+                durationMs: (last["durationMs"] as? NSNumber)?.intValue ?? 4200)
+            return false
+        }
         settingsSyncStatus = toasts.map(text).filter { !$0.isEmpty }.joined(separator: "\n")
         return true
     }
@@ -14350,7 +14366,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result) else { return }
+              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -14370,7 +14386,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !appLock.concealed, !settingsSyncRestartRequired else { return }
         if !result.flag("ok") {
             settingsSyncPresented = true
-            _ = settingsSyncValue(result)
+            _ = settingsSyncValue(result, action: false)
             settingsSyncNeedsReload = true
         }
     }
@@ -14384,9 +14400,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         guard let closed = await callSettingsSync("closeSyncSettings", input: [:], host: capturedHost),
               settingsSyncCurrent(capturedHost, session) else { return }
-        guard closed.flag("ok") else { _ = settingsSyncValue(closed); return }
+        guard closed.flag("ok") else { _ = settingsSyncValue(closed, action: false); return }
         guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result) else { return }
+              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -14420,6 +14436,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncMissingFilesRoute = (false, nil)
         settingsSyncStatus = nil
         settingsSyncError = nil
+        settingsSyncErrorToast = nil
         if settingsSyncPresented { settingsSyncNeedsReload = true }
     }
 
@@ -14612,7 +14629,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let read = try settingsSyncEncryptionReply(try await owner.host.foregroundSync(command: "syncSettings",
                 requestJSON: try json(["draft": ["url": settingsSyncURL]])), action: false)
             guard settingsSyncEncryptionCurrent(owner) else { throw CancellationError() }
-            if let view = settingsSyncValue(read) { _ = adoptSettingsSync(view, resetDraft: true, host: owner.host) }
+            if let view = settingsSyncValue(read, action: false) { _ = adoptSettingsSync(view, resetDraft: true, host: owner.host) }
         } catch {
             if !Task.isCancelled { requireSettingsSyncRestart(owner.host) }
         }
@@ -14693,7 +14710,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard let result = await callSettingsSync("syncSettings", input: ["draft": draft], host: capturedHost),
               settingsSyncCurrent(capturedHost, session), generation == settingsSyncGeneration,
-              let view = settingsSyncValue(result) else { return }
+              let view = settingsSyncValue(result, action: false) else { return }
 
         guard resetDraft || SettingsSyncFormKind(rawValue: view.object("panel").text("kind")) == form else {
             settingsSyncNeedsReload = true
@@ -14760,7 +14777,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let task = Task { await runSettingsSyncDirectory(owner, command: "pickSyncFolder", extra: [:], bookmark: bookmark) }
             settingsSyncDirectoryTask = task
         case .failure(let error):
-            if (error as NSError).code != CocoaError.userCancelled.rawValue { settingsSyncError = label("settings.feedback.actionFailed") }
+            if (error as NSError).code != CocoaError.userCancelled.rawValue {
+                settingsSyncError = label("settings.feedback.actionFailed")
+                settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: label("settings.feedback.actionFailed"), durationMs: 4200)
+            }
             finishSettingsSyncDirectory(owner)
         }
     }

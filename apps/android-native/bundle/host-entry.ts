@@ -672,7 +672,15 @@ const iosDropboxCapability: NativeIosDropboxCapability = {
             throw new Error('NOT_READY: Dropbox foreground owner changed'); },
     authorizationRequestId: () => { iosDropboxCapability.assertCurrent(); if (!iosDropboxRequestId) throw new Error('NOT_READY: Dropbox authorization requires its original Connect request'); return iosDropboxRequestId; },
     authorize: request => { iosDropboxCapability.assertCurrent(); if (request.requestId !== iosDropboxRequestId) throw new Error('NOT_READY: Dropbox authorization request changed'); const call = (globalThis as { __mindwtrDropboxCall?: (input: unknown, signal?: AbortSignal) => Promise<unknown> }).__mindwtrDropboxCall;
-        if (!call) throw new Error('NOT_READY: Dropbox authorization is unavailable'); return call(request, iosDropboxSignal); },
+        if (!call) throw new Error('NOT_READY: Dropbox authorization is unavailable');
+        return call(request, iosDropboxSignal).then(wire => {
+            let grant: unknown = null;
+            if (typeof wire === 'string') try { grant = JSON.parse(wire) as unknown; } catch { grant = null; }
+            const decoded = !!grant && typeof grant === 'object' && !Array.isArray(grant);
+            void diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios', message: 'Native iOS Dropbox sign-in grant received',
+                context: { releaseCheck: 'v1.4.0/ios-dropbox-connect', outcome: decoded ? 'decoded' : 'refused' } }, { force: true }).catch(() => {});
+            return decoded ? grant : null;
+        }); },
 };
 const ensureIosManualSync = (): NativeSync => iosManualSync ??= createNativeSync({ ...nativeSyncBindings, dropbox: iosDropboxCapability,
                     ...(iosCloudKitAvailable() ? { cloudKit: {
