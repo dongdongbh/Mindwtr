@@ -193,16 +193,23 @@ fun ProjectsTab(model: InboxViewModel, modifier: Modifier) {
 
 
 @Composable
-private fun CompletedHeading(entry: DetailSection, enabled: Boolean, toggle: () -> Unit) {
+private fun SyntheticSectionHeading(entry: DetailSection, enabled: Boolean, toggle: (() -> Unit)?) {
     val c = LocalTheme.current.colors
     val open = !entry.collapsed
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = toggle)
-        .semantics { stateDescription = t(if (open) "markdown.collapse" else "markdown.expand") }
-        .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp).testTag("project-completed-heading"),
+    val behavior = if (toggle == null) {
+        Modifier.clearAndSetSemantics { text = AnnotatedString(listOfNotNull(entry.title, entry.flowLabel, entry.count.toString()).joinToString(" · ")); heading() }
+    } else {
+        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = toggle)
+            .semantics { stateDescription = t(if (open) "markdown.collapse" else "markdown.expand") }.testTag("project-completed-heading")
+    }
+    Row(Modifier.fillMaxWidth().then(behavior).padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (open) Lucide.ChevronDownPlain else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(15.dp))
-        Text(entry.title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (entry.muted) c.secondaryText else c.text,
-            modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (toggle != null) Icon(if (open) Lucide.ChevronDownPlain else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(15.dp))
+            Text(entry.title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (entry.muted) c.secondaryText else c.text,
+                modifier = Modifier.weight(1f, fill = false))
+            entry.flowLabel?.let { Text(it, style = rnText(11, 600), color = c.secondaryText) }
+        }
         Text("${entry.count}", style = rnText(11, 600), color = c.secondaryText)
     }
 }
@@ -679,9 +686,8 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                                 add = if (writable && completable && projectId != null && projectId == openProjectId) {
                                     { openProjectCapture(projectId, entry.sectionId) }
                                 } else null)
-                            entry.collapsible -> CompletedHeading(entry, enabled, toggle = model::toggleProjectCompleted)
-                            else -> SectionTitle(entry.title, entry.count,
-                                Modifier.fillMaxWidth().fade(if (entry.muted) 0.6f else 1f).padding(top = 12.dp, bottom = 8.dp, start = 4.dp), note = entry.flowLabel)
+                            entry.collapsible -> SyntheticSectionHeading(entry, enabled, toggle = model::toggleProjectCompleted)
+                            else -> SyntheticSectionHeading(entry, enabled, toggle = null)
                         }
                     }
                     is DetailTask -> item(key = "task:${entry.row.id}") {
