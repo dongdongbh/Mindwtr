@@ -42607,6 +42607,44 @@ extension FoundationUITests {
         return (app, library)
     }
 
+    func testTaskEditorFilledSectionsOpenOnceDraftLoads() {
+        let filled: [String: Any] = ["startTime": "2026-01-04", "tags": ["#reno"], "description": "Compare samples"]
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("sections-empty", "Sections empty"),
+                                                      seedTask("sections-filled", "Sections filled", filled)]))
+        defer { app.terminate() }
+        app.launch()
+        taskEditorOpenSeeded(app, "sections-empty")
+        for section in ["scheduling", "organization", "details"] { XCTAssertEqual(taskEditorSectionValue(app, section), "Expand") }
+        boardTap(app, "task-view-close")
+        taskEditorOpenSeeded(app, "sections-filled")
+        for section in ["scheduling", "organization", "details"] { XCTAssertEqual(taskEditorSectionValue(app, section), "Collapse") }
+        let scroll = app.scrollViews["task-editor-scroll"]
+        let scheduling = app.buttons["task-editor-section-scheduling"]
+        revealPagedElement(app, scheduling, in: scroll, outerEdge: true); scheduling.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Expand"), evaluatedWith: scheduling); waitForExpectations(timeout: 10)
+        let urgent = app.buttons["task-editor-priority-urgent"]
+        revealPagedElement(app, urgent, in: scroll, outerEdge: true); urgent.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: urgent); waitForExpectations(timeout: 10)
+        XCTAssertEqual(taskEditorSectionValue(app, "scheduling"), "Expand")
+        XCTAssertEqual(taskEditorSectionValue(app, "details"), "Collapse")
+    }
+
+    private func taskEditorOpenSeeded(_ app: XCUIApplication, _ id: String) {
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-" + id]
+        boardEnabled(row, timeout: 40); row.tap()
+        boardTap(app, "task-mode-edit")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
+        waitForExpectations(timeout: 10)
+    }
+
+    private func taskEditorSectionValue(_ app: XCUIApplication, _ section: String) -> String? {
+        let header = app.buttons["task-editor-section-" + section]
+        boardEnabled(header)
+        expectation(for: NSPredicate(format: "value IN %@", ["Expand", "Collapse"]), evaluatedWith: header)
+        waitForExpectations(timeout: 10)
+        return header.value as? String
+    }
+
     func testInboxRowLeavesAfterEditorCompletionAndHistoryRoundTrip() {
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("kept-tab-probe", "Kept tab probe")]))
         defer { app.terminate() }
