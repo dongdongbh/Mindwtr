@@ -22,8 +22,8 @@ def namespace(library):
 
 
 def seed_document():
-    task = {"id": TASK_ID, "title": "Task452 response preview", "status": "next", "tags": [], "contexts": ["@office"],
-            "isFocusedToday": True, "createdAt": SEED_TIMESTAMP, "updatedAt": SEED_TIMESTAMP}
+    task = {"id": TASK_ID, "title": "Task452 response preview", "status": "inbox", "tags": [], "contexts": [],
+            "createdAt": SEED_TIMESTAMP, "updatedAt": SEED_TIMESTAMP}
     return {"tasks": [task], "projects": [], "sections": [], "areas": [], "people": [], "settings": {}}
 
 

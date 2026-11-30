@@ -2039,7 +2039,6 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         XCTAssertFalse(title.exists)
-        boardTap(app, "tab-focus")
         boardTap(app, "task-title-task452-preview")
         let edit = app.buttons["task-mode-edit"]
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: edit)
