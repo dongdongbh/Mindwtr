@@ -47,7 +47,7 @@ import {
   getDropboxFileMetadata,
   uploadDropboxAppData,
 } from './dropbox-sync';
-import { ensureCloudKitReady, readRemoteCloudKit, writeRemoteCloudKit, isCloudKitAvailable } from './cloudkit-sync';
+import { commitCloudKitChangeToken, ensureCloudKitReady, readRemoteCloudKit, writeRemoteCloudKit, isCloudKitAvailable } from './cloudkit-sync';
 import { getSecureConfigValue } from './secure-config';
 import { mobileSyncCryptoPrimitives } from './sync-crypto-native';
 import {
@@ -185,6 +185,7 @@ const mobileSyncService = (): MobileSyncService<MobileFileSyncLease> => {
       ensureReady: (options) => ensureCloudKitReady(options),
       read: (options) => readRemoteCloudKit(options),
       write: (data, options) => writeRemoteCloudKit(data, options),
+      commitReadPosition: () => commitCloudKitChangeToken(),
       syncAttachments: (data, signal, options) => syncCloudKitAttachments(data, signal, options),
     },
     core: {

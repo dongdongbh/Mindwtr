@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- iOS and macOS iCloud sync: turning on iCloud on another device now brings in the tasks already in iCloud. Before, they could stay missing until something else changed. After this update, the first sync downloads everything once, so tasks that went missing this way appear again.
+
 - Mobile: when Due date is moved into the Scheduling section, a task with a due date now shows that section open with its count badge.
 
 - Mobile: the task editor opens Scheduling, Organization and Details when they hold values, as intended. Before, they could open folded.

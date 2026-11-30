@@ -6,14 +6,15 @@ import type { AppData } from '@mindwtr/core';
 import {
     CLOUDKIT_ATTACHMENT_NOT_FOUND_CODE,
     CloudKitAttachmentNotFoundError,
+    commitCloudKitChangeToken,
     ensureCloudKitReady,
     fetchCloudKitAttachmentAsset,
     readRemoteCloudKit,
     writeRemoteCloudKit,
 } from './cloudkit-sync';
-import { logWarn } from './app-log';
+import { logInfo, logWarn } from './app-log';
 import { setBackgroundSafeFetchDeadline } from './background-safe-fetch';
-import { CLOUDKIT_CHANGE_TOKEN_KEY, CLOUDKIT_ZONE_CREATED_KEY } from './sync-constants';
+import { CLOUDKIT_CHANGE_TOKEN_KEY, CLOUDKIT_TOKEN_RESET_KEY, CLOUDKIT_ZONE_CREATED_KEY } from './sync-constants';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const swiftMapperSource = readFileSync(
@@ -75,6 +76,8 @@ vi.mock('./app-log', () => ({
     logInfo: vi.fn(async () => undefined),
     logWarn: vi.fn(async () => undefined),
 }));
+
+type ChangeRecords = Record<string, Array<Record<string, unknown>>>;
 
 const createPendingPromise = <T,>() => new Promise<T>(() => undefined);
 
@@ -196,7 +199,7 @@ describe('cloudkit-sync abort handling', () => {
         cloudKitSync.fetchAllRecords.mockImplementation(() => createPendingPromise());
 
         const promise = readRemoteCloudKit({ signal: controller.signal });
-        await Promise.resolve();
+        await vi.waitFor(() => expect(cloudKitSync.fetchAllRecords).toHaveBeenCalled());
         controller.abort(abortReason);
 
         await expect(promise).rejects.toBe(abortReason);
@@ -344,8 +347,10 @@ describe('cloudkit-sync change token and purge invariants', () => {
         ...overrides,
     } as unknown as AppData);
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        await commitCloudKitChangeToken();
         storage.clear();
+        storage.set(CLOUDKIT_TOKEN_RESET_KEY, '1');
         asyncStorageGetItem.mockReset();
         asyncStorageGetItem.mockImplementation(async (key: string) => storage.get(key) ?? null);
         asyncStorageSetItem.mockReset();
@@ -364,6 +369,203 @@ describe('cloudkit-sync change token and purge invariants', () => {
         cloudKitSync.fetchChanges.mockReset();
         cloudKitSync.saveRecords.mockReset();
         cloudKitSync.saveRecords.mockResolvedValue([]);
+    });
+
+    const tokenAwareChanges = (changes: Record<string, { records?: ChangeRecords; deletedIDs?: Record<string, string[]>; changeToken: string }>) => {
+        cloudKitSync.fetchChanges.mockImplementation(async (token: string | null) => {
+            const change = changes[token ?? 'none'];
+            if (!change) throw new Error('unexpected change token ' + String(token));
+            return { records: change.records ?? {}, deletedIDs: change.deletedIDs ?? {}, changeToken: change.changeToken };
+        });
+    };
+
+    const rereadLines = () => vi.mocked(logInfo).mock.calls
+        .filter(([message]) => message === 'CloudKit re-read changes that an earlier read did not keep');
+
+    it('does not report a re-read when the earlier uncommitted read found no changes', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        tokenAwareChanges({ 'token-1': { changeToken: 'token-1b' } });
+        vi.mocked(logInfo).mockClear();
+
+        expect(await readRemoteCloudKit()).toBeNull();
+        expect(await readRemoteCloudKit()).toBeNull();
+
+        expect(cloudKitSync.fetchChanges).toHaveBeenCalledTimes(2);
+        expect(rereadLines()).toHaveLength(0);
+    });
+
+    it('reports a re-read once when an uncommitted read that returned records is read again', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        tokenAwareChanges({ 'token-1': { records: { MindwtrTask: [{ id: 'native-task' }] }, changeToken: 'token-2' } });
+        vi.mocked(logInfo).mockClear();
+
+        await readRemoteCloudKit();
+        await readRemoteCloudKit();
+
+        expect(rereadLines()).toHaveLength(1);
+    });
+
+    const savedSettingsRecord = () => {
+        const call = cloudKitSync.saveRecords.mock.calls.find(([recordType]) => recordType === 'MindwtrSettings');
+        return (JSON.parse(call?.[1] ?? '[]') as Array<Record<string, unknown>>)[0];
+    };
+
+    it('treats its own settings record in the post-upload changes as its own upload', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        cloudKitSync.fetchChanges
+            .mockResolvedValueOnce({ records: {}, deletedIDs: {}, changeToken: 'token-2' })
+            .mockImplementationOnce(async () => ({
+                records: { MindwtrSettings: [{ ...savedSettingsRecord() }] },
+                deletedIDs: {},
+                changeToken: 'token-3',
+            }));
+
+        await readRemoteCloudKit();
+        await writeRemoteCloudKit(makeAppData({ tasks: [], settings: { theme: 'dark' } } as unknown as Partial<AppData>));
+        await commitCloudKitChangeToken();
+
+        expect(savedSettingsRecord()).toMatchObject({ id: 'settings', updatedAt: expect.any(String) });
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-3');
+    });
+
+    it('keeps the read token when another device saved settings between the read and the upload', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        cloudKitSync.fetchChanges
+            .mockResolvedValueOnce({ records: {}, deletedIDs: {}, changeToken: 'token-2' })
+            .mockImplementationOnce(async () => ({
+                records: { MindwtrSettings: [{ ...savedSettingsRecord(), updatedAt: '2000-01-01T00:00:00.000Z' }] },
+                deletedIDs: {},
+                changeToken: 'token-3',
+            }));
+
+        await readRemoteCloudKit();
+        await writeRemoteCloudKit(makeAppData({ tasks: [], settings: { theme: 'dark' } } as unknown as Partial<AppData>));
+        await commitCloudKitChangeToken();
+
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
+    });
+
+    it('reads every record once after the upgrade even when the saved token is already past them', async () => {
+        storage.delete(CLOUDKIT_TOKEN_RESET_KEY);
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-past-missed-records');
+        tokenAwareChanges({
+            'token-past-missed-records': { changeToken: 'token-current' },
+            'token-current': { changeToken: 'token-current' },
+        });
+        cloudKitSync.fetchAllRecords.mockImplementation(async (recordType: string) => (
+            recordType === 'MindwtrTask' ? [makeTask('missed-native-task')] : []
+        ));
+
+        const upgradeRead = await readRemoteCloudKit();
+        expect(upgradeRead?.tasks.map((task) => task.id)).toEqual(['missed-native-task']);
+        expect(cloudKitSync.fetchChanges).not.toHaveBeenCalledWith(null);
+        await commitCloudKitChangeToken();
+
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-current');
+        expect(storage.get(CLOUDKIT_TOKEN_RESET_KEY)).toBe('1');
+        cloudKitSync.fetchAllRecords.mockClear();
+        expect(await readRemoteCloudKit()).toBeNull();
+        expect(cloudKitSync.fetchAllRecords).not.toHaveBeenCalled();
+    });
+
+    it('keeps the one-time full read pending until a sync cycle commits it', async () => {
+        storage.delete(CLOUDKIT_TOKEN_RESET_KEY);
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-past-missed-records');
+        tokenAwareChanges({
+            'token-past-missed-records': { changeToken: 'token-current' },
+        });
+        cloudKitSync.fetchAllRecords.mockImplementation(async (recordType: string) => (
+            recordType === 'MindwtrTask' ? [makeTask('missed-native-task')] : []
+        ));
+
+        await readRemoteCloudKit();
+        const retriedRead = await readRemoteCloudKit();
+
+        expect(retriedRead?.tasks.map((task) => task.id)).toEqual(['missed-native-task']);
+        expect(storage.has(CLOUDKIT_TOKEN_RESET_KEY)).toBe(false);
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-past-missed-records');
+    });
+
+    it('reads again from the saved token when a read was never committed, so a discarded activation read cannot hide remote records', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        tokenAwareChanges({
+            'token-1': { records: { MindwtrTask: [{ id: 'native-task' }] }, changeToken: 'token-2' },
+            'token-2': { changeToken: 'token-2' },
+        });
+        cloudKitSync.fetchAllRecords.mockImplementation(async (recordType: string) => (
+            recordType === 'MindwtrTask' ? [makeTask('native-task')] : []
+        ));
+
+        const discardedProbeRead = await readRemoteCloudKit();
+        expect(discardedProbeRead?.tasks.map((task) => task.id)).toEqual(['native-task']);
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-1');
+
+        const cycleRead = await readRemoteCloudKit();
+        expect(cycleRead?.tasks.map((task) => task.id)).toEqual(['native-task']);
+
+        await commitCloudKitChangeToken();
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
+        expect(await readRemoteCloudKit()).toBeNull();
+    });
+
+    it('keeps the read token when another device changed a record between the read and the upload', async () => {
+        const task = makeTask('task-1', { rev: 3, updatedAt: '2026-05-02T00:00:00.000Z' });
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        tokenAwareChanges({
+            'token-1': { records: { MindwtrTask: [task] }, changeToken: 'token-2' },
+            'token-2': {
+                records: { MindwtrTask: [task, makeTask('foreign-task', { rev: 1 })] },
+                changeToken: 'token-3',
+            },
+        });
+        cloudKitSync.fetchAllRecords.mockImplementation(async (recordType: string) => (
+            recordType === 'MindwtrTask' ? [task] : []
+        ));
+
+        await readRemoteCloudKit();
+        await writeRemoteCloudKit(makeAppData({ tasks: [task] } as unknown as Partial<AppData>));
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).not.toBe('token-3');
+        await commitCloudKitChangeToken();
+
+        expect(cloudKitSync.fetchChanges).toHaveBeenLastCalledWith('token-2');
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
+    });
+
+    it('keeps the read token when another device deleted a record between the read and the upload', async () => {
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        cloudKitSync.fetchChanges.mockImplementationOnce(async () => ({ records: {}, deletedIDs: {}, changeToken: 'token-1' }))
+            .mockImplementationOnce(async () => ({ records: {}, deletedIDs: { MindwtrTask: ['foreign-task'] }, changeToken: 'token-2' }));
+
+        await readRemoteCloudKit();
+        await writeRemoteCloudKit(makeAppData());
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).not.toBe('token-2');
+        await commitCloudKitChangeToken();
+
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-1');
+    });
+
+    it('advances past its own upload when the only changes after the read are the records it wrote', async () => {
+        const task = makeTask('task-1', { rev: 4, updatedAt: '2026-05-03T00:00:00.000Z' });
+        storage.set(CLOUDKIT_CHANGE_TOKEN_KEY, 'token-1');
+        tokenAwareChanges({
+            'token-1': { changeToken: 'token-2' },
+            'token-2': {
+                records: {
+                    MindwtrTask: [task],
+                    MindwtrAttachment: [{ id: 'attachment-record' }],
+                },
+                deletedIDs: { MindwtrTask: ['task-purged'] },
+                changeToken: 'token-3',
+            },
+        });
+
+        await readRemoteCloudKit();
+        await writeRemoteCloudKit(makeAppData({
+            tasks: [task, makeTask('task-purged', { deletedAt: '2026-05-02T00:00:00.000Z', purgedAt: '2026-05-03T00:00:00.000Z' })],
+        } as unknown as Partial<AppData>));
+        await commitCloudKitChangeToken();
+
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-3');
     });
 
     it('keeps the change token unchanged when a save reports conflicts', async () => {
@@ -392,6 +594,8 @@ describe('cloudkit-sync change token and purge invariants', () => {
         expect(remote).not.toBeNull();
 
         expect(cloudKitSync.fetchChanges).toHaveBeenLastCalledWith(null);
+        expect(storage.has(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe(false);
+        await commitCloudKitChangeToken();
         expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-fresh');
         expect(storage.get(CLOUDKIT_ZONE_CREATED_KEY)).toBe('1');
     });
@@ -408,6 +612,7 @@ describe('cloudkit-sync change token and purge invariants', () => {
 
         expect(cloudKitSync.ensureZone).toHaveBeenCalledTimes(1);
         expect(cloudKitSync.saveRecords.mock.calls.length).toBeGreaterThanOrEqual(2);
+        await commitCloudKitChangeToken();
         expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
     });
 
@@ -419,6 +624,8 @@ describe('cloudkit-sync change token and purge invariants', () => {
         await writeRemoteCloudKit(makeAppData());
 
         expect(cloudKitSync.fetchChanges).toHaveBeenCalledWith('token-1');
+        expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-1');
+        await commitCloudKitChangeToken();
         expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
     });
 
@@ -494,6 +701,7 @@ describe('cloudkit-sync change token and purge invariants', () => {
 
         expect(result).toBeNull();
         expect(cloudKitSync.fetchAllRecords).not.toHaveBeenCalled();
+        await commitCloudKitChangeToken();
         expect(storage.get(CLOUDKIT_CHANGE_TOKEN_KEY)).toBe('token-2');
     });
 });

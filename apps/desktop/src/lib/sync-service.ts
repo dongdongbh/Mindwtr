@@ -132,6 +132,7 @@ import {
     ensureCloudKitReady,
     readRemoteCloudKit,
     writeRemoteCloudKit,
+    commitCloudKitChangeToken,
 } from './cloudkit-sync';
 import {
     getBaseSyncUrl,
@@ -274,6 +275,7 @@ type SyncServiceDependencies = {
     ensureCloudKitReady: typeof ensureCloudKitReady;
     readRemoteCloudKit: typeof readRemoteCloudKit;
     writeRemoteCloudKit: typeof writeRemoteCloudKit;
+    commitCloudKitChangeToken: typeof commitCloudKitChangeToken;
 };
 
 const defaultGetTauriFetch = async (): Promise<typeof fetch | undefined> => {
@@ -325,6 +327,7 @@ const defaultSyncServiceDependencies: SyncServiceDependencies = {
     ensureCloudKitReady,
     readRemoteCloudKit,
     writeRemoteCloudKit,
+    commitCloudKitChangeToken,
 };
 
 let syncServiceDependencies: SyncServiceDependencies = {
@@ -887,6 +890,7 @@ type DesktopSyncCycleContext = {
 
 
     deferAttachmentPrepareUntilRead: boolean;
+    cloudKitReadPositionPending: boolean;
 };
 
 
@@ -956,6 +960,7 @@ const createDesktopSyncCycleContext = (): DesktopSyncCycleContext => ({
     allowLegacyWebdavPlaintext: false,
     syncEncryptionOff: false,
     deferAttachmentPrepareUntilRead: false,
+    cloudKitReadPositionPending: false,
 });
 
 const createFetchWithAbortForContext = async (context: DesktopSyncCycleContext): Promise<typeof fetch> => {
@@ -2799,8 +2804,12 @@ export class SyncService {
                     throw error;
                 }
             },
-            cloudKitRead: async () => syncServiceDependencies.readRemoteCloudKit(),
+            cloudKitRead: async () => {
+                context.cloudKitReadPositionPending = true;
+                return syncServiceDependencies.readRemoteCloudKit();
+            },
             cloudKitWrite: async (sanitized) => {
+                context.cloudKitReadPositionPending = true;
                 await syncServiceDependencies.writeRemoteCloudKit(sanitized);
             },
             resolveDropboxToken: (forceRefresh) => SyncService.runDropboxTransientRetry(
@@ -3406,6 +3415,11 @@ export class SyncService {
             logSyncWarning('Dropbox credential cleanup remains pending', error);
         }
         const context = createDesktopSyncCycleContext();
+        const commitCloudKitReadPosition = (): void => {
+            if (!context.cloudKitReadPositionPending || options.activationProbe) return;
+            context.cloudKitReadPositionPending = false;
+            syncServiceDependencies.commitCloudKitChangeToken();
+        };
 
 
         const encryptionStateBeforeProbe = options.activationProbe
@@ -3586,6 +3600,7 @@ export class SyncService {
                         });
                     },
                     finalizeSuccess: (mergedData, info) => {
+                        commitCloudKitReadPosition();
                         info.acceptCoveredSnapshot(mergedData);
                         if (getStoreState().lastDataChangeAt > info.getLocalSnapshotChangeAt()) {
                             void syncServiceDependencies.logInfo('Sync store refresh kept an edit made after the last snapshot check', {
@@ -3602,6 +3617,7 @@ export class SyncService {
                         SyncService.clearCoveredQueuedSyncRun(info.getLocalSnapshotChangeAt(), options);
                     },
                     onUnchangedSkip: (localSnapshotChangeAt) => {
+                        commitCloudKitReadPosition();
                         SyncService.lastSuccessfulSyncLocalChangeAt = localSnapshotChangeAt;
                         if (getStoreState().lastDataChangeAt !== localSnapshotChangeAt) {
                             void syncServiceDependencies.logInfo('Sync kept an edit made during an unchanged sync pending', {
