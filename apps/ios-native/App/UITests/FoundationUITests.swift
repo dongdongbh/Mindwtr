@@ -42629,6 +42629,16 @@ extension FoundationUITests {
         XCTAssertEqual(taskEditorSectionValue(app, "details"), "Collapse")
     }
 
+    func testTaskEditorDueDateInSchedulingOpensSection() {
+        let seed = seedDocument(tasks: [seedTask("due-scheduling", "Due in Scheduling", ["dueDate": "2026-12-15"])],
+                                settings: ["gtd": ["taskEditor": ["sections": ["dueDate": "scheduling"]]]])
+        let (app, _) = seededApp(seed)
+        defer { app.terminate() }
+        app.launch()
+        taskEditorOpenSeeded(app, "due-scheduling")
+        XCTAssertEqual(taskEditorSectionValue(app, "scheduling"), "Collapse")
+    }
+
     private func taskEditorOpenSeeded(_ app: XCUIApplication, _ id: String) {
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-" + id]
         boardEnabled(row, timeout: 40); row.tap()
