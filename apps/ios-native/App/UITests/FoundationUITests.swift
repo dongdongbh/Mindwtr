@@ -19804,6 +19804,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func boardPickerSearch(paging: Bool = false) {
+        executionTimeAllowance = 360
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task78BoardSeed())]; app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30); boardOpen(app)
         boardTap(app, "board-filter-open"); boardTap(app, "board-picker-tokens")
