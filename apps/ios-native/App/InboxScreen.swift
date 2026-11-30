@@ -2064,6 +2064,7 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             }
             self.enabled = enabled
             press.marker = self
+            press.reattach = { [weak self] in self?.attach() }
             press.configure(enabled: enabled, action: action)
             attach()
         }
@@ -2097,9 +2098,12 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
     final class CardLongPress: UILongPressGestureRecognizer, UIGestureRecognizerDelegate {
         weak var marker: UIView?
         private weak var enclosingScroll: UIScrollView?
+        var reattach: (() -> Void)?
         private var requestedEnabled = false
         private var retired = false
         private var fired = false
+        private var touching = false
+        private var waitingForEnable = false
         private var action: (() -> Void)?
         private var recognizing: Bool { state == .began || state == .changed }
 
@@ -2116,14 +2120,17 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
         func configure(enabled: Bool, action: (() -> Void)?) {
             requestedEnabled = enabled && !retired
             self.action = requestedEnabled ? action : nil
-
-
+            if requestedEnabled, waitingForEnable, recognizing, !fired {
+                waitingForEnable = false
+                fired = true
+                self.action?()
+            }
             if !requestedEnabled && !recognizing { detach() }
         }
         func attach(to host: UIView, scroll: UIScrollView) {
             guard requestedEnabled, !retired else { return }
             if view !== host {
-                guard !recognizing else { return }
+                guard !recognizing, !touching else { return }
                 detach()
                 host.addGestureRecognizer(self)
             }
@@ -2131,10 +2138,24 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             isEnabled = true
         }
         func detach() {
-            guard !recognizing else { return }
+            guard !recognizing, !touching else { return }
             view?.removeGestureRecognizer(self)
             enclosingScroll = nil
             isEnabled = false
+        }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if state == .possible { touching = true }
+            super.touchesBegan(touches, with: event)
+        }
+        override func reset() {
+            touching = false
+            waitingForEnable = false
+            fired = false
+            super.reset()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if self.retired || !self.requestedEnabled { self.detach() } else { self.reattach?() }
+            }
         }
         func retire() {
             retired = true
@@ -2144,9 +2165,13 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             detach()
         }
         @objc private func handlePress() {
-            if state == .began, requestedEnabled, !retired, !fired {
-                fired = true
-                action?()
+            if state == .began, !retired, !fired {
+                if requestedEnabled {
+                    fired = true
+                    action?()
+                } else {
+                    waitingForEnable = true
+                }
             } else if state == .ended || state == .cancelled || state == .failed {
                 fired = false
                 if !requestedEnabled || retired || marker?.window == nil { detach() }
