@@ -460,6 +460,15 @@ final class NativeDeviceKV {
         try mutate(changes, skipUnchanged: true)
     }
 
+    static let calendarPushIncludeStartDatesName = "mindwtr:calendar-push-sync:include-start-dates"
+    func writeCalendarPushIncludeStartDates(_ value: String) throws {
+        guard value == "0" || value == "1" else { throw Self.invalid }
+        try requireUsable()
+        guard pending == nil else { throw Self.failure }
+        let name = Self.calendarPushIncludeStartDatesName
+        try mutate([Change(key: name, bytes: Data(name.utf8), value: value)], skipUnchanged: true)
+    }
+
     private static let calendarPushNames = [
         "mindwtr:calendar-push-sync:enabled", "mindwtr:calendar-push-sync:calendar-id",
         "mindwtr:calendar-push-sync:target-calendar-id", "mindwtr:calendar-push-sync:color",

@@ -1419,6 +1419,21 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testNativeCalendarPushFixtureSettingsNormal() throws { try task496Layout("NORMAL", largest: false) }
+
+    func testNativeCalendarPushFixtureIncludeStartDatesToggleSavesThroughThePushSetting() throws {
+        let app = try task496App("STARTS"); defer { app.terminate() }
+        let toggle = app.switches["calendar-push-include-start-dates"]
+        task442Reveal(app, toggle, in: app.scrollViews["calendar-settings-scroll"])
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertTrue(toggle.label.contains("Include start dates"))
+        toggle.tap()
+        task496Wait(app) {
+            ($0["settings"] as? Int) == 1 && ($0["includeStartDates"] as? Bool) == false && ($0["busy"] as? Bool) == false
+        }
+        task442Reveal(app, toggle, in: app.scrollViews["calendar-settings-scroll"])
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["calendar-settings-error"].exists)
+    }
     func testNativeCalendarPushFixtureSettingsLargest() throws { try task496Layout("LARGEST", largest: true) }
 
     func testNativeCalendarPushFixtureSettingsFailureTypedRetryAndCancel() throws {
@@ -19733,18 +19748,18 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["project-filter-button"])
         XCTAssertFalse(app.buttons["task-title-8da3e93c-4ddc-4092-9713-54ba386b6873"].exists)
         tap("project-task-view-options-button"); tap("project-view-completed-option")
-        let completed = app.buttons["project-completed-toggle"]
-        revealPagedElement(app, completed, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-        boardEnabled(completed); XCTAssertEqual(completed.value as? String, "Expand"); completed.tap()
-        boardEnabled(app.buttons["task-title-8da3e93c-4ddc-4092-9713-54ba386b6873"])
+        let done = app.buttons["task-title-8da3e93c-4ddc-4092-9713-54ba386b6873"]
+        revealPagedElement(app, done, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        boardEnabled(done)
+        XCTAssertFalse(app.buttons["project-completed-toggle"].exists, "Completed items stay in their Project section (#1631)")
         XCTAssertFalse(app.buttons["task-title-d55f6859-cf8e-4643-a1ad-eff6db59262e"].exists)
         tap("project-filter-clear")
-        revealPagedElement(app, completed, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-        XCTAssertEqual(completed.value as? String, "Collapse")
+        revealPagedElement(app, done, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        XCTAssertTrue(done.exists)
         app.terminate(); app.launch(); openProjectTaskSortTest(app)
         XCTAssertFalse(app.buttons["project-filter-button"].exists)
-        revealPagedElement(app, completed, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
-        XCTAssertEqual(completed.value as? String, "Expand")
+        revealPagedElement(app, done, in: app.scrollViews["project-detail-scroll"], outerEdge: true)
+        XCTAssertTrue(done.exists); XCTAssertFalse(app.buttons["project-completed-toggle"].exists)
         app.terminate()
     }
 
@@ -21097,10 +21112,11 @@ final class FoundationUITests: XCTestCase {
                 .allElementsBoundByIndex.filter { $0.exists && $0.frame.minY >= app.scrollViews["project-detail-scroll"].frame.minY }
             XCTAssertEqual(visible.first?.identifier, "task-title-" + title)
         }
-        func completed() -> XCUIElement {
-            let toggle = app.buttons["project-completed-toggle"]
-            revealPagedElement(app, toggle, in: app.scrollViews["project-detail-scroll"])
-            return toggle
+        func completedInSection() {
+            let done = app.buttons["task-title-8da3e93c-4ddc-4092-9713-54ba386b6873"]
+            revealPagedElement(app, done, in: app.scrollViews["project-detail-scroll"])
+            XCTAssertTrue(done.exists)
+            XCTAssertFalse(app.buttons["project-completed-toggle"].exists, "Completed items stay in their Project section (#1631)")
         }
         sort("default")
         projectManagerTap(app, "project-details-toggle"); projectManagerTap(app, "project-notes-toggle")
@@ -21116,15 +21132,14 @@ final class FoundationUITests: XCTestCase {
         first("d55f6859-cf8e-4643-a1ad-eff6db59262e")
         sort("title", choose: "title")
         tap("project-task-view-options-button"); tap("project-view-completed-option")
-        completed().tap()
-        XCTAssertEqual(completed().value as? String, "Collapse")
+        completedInSection()
         for (choice, firstID) in [("due", "a007e3b4-2789-43b0-8e79-86617f91c5c5"), ("start", "d55f6859-cf8e-4643-a1ad-eff6db59262e"), ("review", "acc031d9-9cac-4296-8420-840bcd17a562"),
                                   ("timeEstimate", "d55f6859-cf8e-4643-a1ad-eff6db59262e"), ("created", "acc031d9-9cac-4296-8420-840bcd17a562"),
                                   ("created-desc", "a007e3b4-2789-43b0-8e79-86617f91c5c5"), ("default", "acc031d9-9cac-4296-8420-840bcd17a562")] {
             tap("project-task-view-options-button"); tap("project-view-sort-option")
             tap("project-sort-option-" + choice)
             boardEnabled(app.buttons["project-task-view-options-button"])
-            XCTAssertEqual(completed().value as? String, "Collapse")
+            completedInSection()
             first(firstID)
         }
         sort("default", choose: "title")
@@ -21133,7 +21148,7 @@ final class FoundationUITests: XCTestCase {
         sort("title")
         app.terminate(); app.launch(); openProjectTaskSortTest(app)
         sort("title"); first("d55f6859-cf8e-4643-a1ad-eff6db59262e")
-        XCTAssertEqual(app.buttons["project-completed-toggle"].value as? String, "Expand")
+        completedInSection()
         boardTap(app, "project-back")
         let archived = app.buttons["project-open-35361330-8e78-4a4c-8197-aaca63070b98"]
         let closed = app.buttons["projects-section-archived"]

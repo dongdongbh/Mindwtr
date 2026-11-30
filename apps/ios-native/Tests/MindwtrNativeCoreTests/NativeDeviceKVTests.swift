@@ -665,6 +665,20 @@ final class NativeDeviceKVTests: XCTestCase {
         XCTAssertEqual(try store.get("mindwtr:calendar-push-sync:pending-calendar"), "android-marker")
     }
 
+    func testCalendarPushStartDateChoiceHasOnlyItsOwnWriterAndStaysOutsideTheSixCells() throws {
+        try seedCalendarPush(["1", "owned", "chosen", "", "legacy", "effect"])
+        let store = try open(), cells = try store.readCalendarPushState()
+        let name = "mindwtr:calendar-push-sync:include-start-dates"
+        XCTAssertThrowsError(try store.set(name, "0"))
+        for invalid in ["", "true", "2", " 0"] { XCTAssertThrowsError(try store.writeCalendarPushIncludeStartDates(invalid)) }
+        try store.writeCalendarPushIncludeStartDates("0")
+        XCTAssertEqual(try store.get(name), "0")
+        try store.writeCalendarPushIncludeStartDates("1")
+        XCTAssertEqual(try store.get(name), "1")
+        XCTAssertEqual(try store.readCalendarPushState().map { $0.map { Data($0.utf8) } }, cells.map { $0.map { Data($0.utf8) } })
+        XCTAssertFalse(store.hasPendingCalendarPushMutation)
+    }
+
     func testCalendarPushCASCountAndUTF8BoundsRefuseBeforePublicationAndAcceptAllExactCaps() throws {
         let store = try open(), empty: [String?] = Array(repeating: nil, count: 6), before = try bytes()
         var promotions = 0; store.faults.beforePromotion = { promotions += 1 }
