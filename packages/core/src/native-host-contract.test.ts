@@ -1595,7 +1595,7 @@ describe('native host contract', () => {
                 ['details', ['description', 'attachments', 'checklist']],
             ]);
             expect(layout.sections.map(({ titleKey, open, filledCount }) => [titleKey, open, filledCount])).toEqual([
-                [null, true, 1], ['taskEdit.scheduling', true, 1], ['taskEdit.organization', true, 1], ['taskEdit.details', false, 0],
+                [null, true, 2], ['taskEdit.scheduling', true, 1], ['taskEdit.organization', true, 1], ['taskEdit.details', false, 0],
             ]);
             expect(layout.recurrence).toEqual({ dailyInterval: 2, monthlyPattern: 'date' });
             expect(options.projects).toEqual([
