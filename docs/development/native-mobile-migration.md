@@ -99,7 +99,7 @@ Local alpha testing starts during M1/M2. Replacement beta may start before all o
 | Stage | Android | Apple |
 | --- | --- | --- |
 | Local alpha | Retain the isolated pilot/development ID; install APK directly, no Play listing | Disposable simulators with existing bundle ID; no second App Store Connect record. Separate development identity only if side-by-side physical installs are needed |
-| Replacement beta | Existing app identity, correct channel signing, coordinated version code; public Play open testing when suitable | Existing app identity/entitlements; explicit external Native Beta TestFlight group, then public invitation link after review |
+| Replacement beta | Existing app identity, correct channel signing, coordinated version code; public Play open testing when suitable | Existing app identity/entitlements; the existing external TestFlight group `external_testing`, then public invitation link after review |
 | Production | Existing listing and channel-specific signed artifacts | Existing App Store listing and production signing/entitlements |
 
 Local alpha uses disposable/generated data and separate storage, credentials, containers, and sync destinations. Sync to live destinations is disabled by default. A copied database does not authorize writing to its original cloud destination. Remove fixture seeding/reset hooks from production-identity beta/release paths.
@@ -142,14 +142,14 @@ Native Android first ships as release candidates, starting with `1.4.0-rc.1`. Un
 Native iOS first ships as TestFlight release candidates, starting with `1.4.0-rc.1`. The plan has three steps:
 
 1. **Finish building and testing native iOS.** The upgrade, recovery and parity checks in this document come first.
-2. **Release native iOS RCs on TestFlight.** Each RC goes to the external Native Beta TestFlight group (see the Apple column in the table above).
+2. **Release native iOS RCs on TestFlight.** Each RC goes to the existing external TestFlight group `external_testing`, so the current beta testers move to native (dd, 2026-11-29).
 3. **Release native iOS stable when the TestFlight builds are stable.** The App Store switches to native only then.
 
 Until native iOS becomes stable, two release lines run in parallel:
 
 - **Stable releases stay on React Native.** After `1.4.0-rc.1` ships, the stable workflow can still build `apps/mobile` and release RN iOS to the App Store.
 - **Release candidates are native only.** An iOS RC is a TestFlight build of `apps/ios-native` under the existing app identity, `tech.dongdongbh.mindwtr`. There is no React Native iOS RC.
-- **Users only move from RN to native, never back.** A user on RN stable can move to native by joining the Native Beta TestFlight group, and later by the native stable App Store update. A user on native must never be updated to an RN build.
+- **Users only move from RN to native, never back.** A user on RN stable can move to native by joining the `external_testing` TestFlight group, and later by the native stable App Store update. A user on native must never be updated to an RN build.
 - **A bug found in an RC is fixed in native** and ships as a new native RC, not as an RN release.
 - **When native is stable,** the stable workflow switches to native, and the RN iOS release line ends.
 
@@ -157,26 +157,25 @@ Until native iOS becomes stable, two release lines run in parallel:
 
 - **RN stable releases keep `1.3.x` versions, on iOS and Android.** RN never ships `1.4.x`; `1.4.0` and later are native only (maintainer decision, 2026-11-15). Every RN version stays below every native version, so iOS never treats an RN release as an update to a native install.
 - **The first native App Store release is `1.4.0` or higher.** It is an update for RN users, and RN users can only move up to it.
-- **No RN build goes to the Native Beta TestFlight group.** A tester there only ever gets native builds.
+- **No RN build goes to `external_testing` from `1.4.0` on.** After the first native RC, a tester there only gets native builds. RN `1.3.x` RCs would rank below the installed native build, so do not plan more of them.
 - **A new native RC ships before the current one expires.** A TestFlight build stops opening 90 days after upload. A tester whose build expired has only the App Store RN app left, so ship a new RC well inside 90 days.
 - **The release workflow refuses a wrong version.** An RN stable tag at `1.4.0` or higher stops the workflow, and so does a native RC below the newest RN version.
 
 Only a manual step by the tester leads back to RN: the tester installs the App Store version, which replaces the TestFlight build and keeps its data. No release may do this for them. The tester announcement warns against this step, and section 5 covers what RN can read after native has written the data.
 
-**How an RC tag builds iOS.** `release-rc.yml` passes `ios_client` to `release-ios-appstore.yml`. Below `1.4.0` it is `rn` and the build goes to `external_testing`, as before. At `1.4.0` or higher it is `native`, and the iOS job does this:
+**How an RC tag builds iOS.** `release-rc.yml` passes `ios_client` to `release-ios-appstore.yml`. Below `1.4.0` it is `rn`. At `1.4.0` or higher it is `native`. Both go to `external_testing`. For `native`, the iOS job does this:
 
-1. It refuses the run unless the build is TestFlight only and the group is not `external_testing`. The RC sends native builds to the group named `Native Beta`.
+1. It refuses the run unless the build is TestFlight only.
 2. It takes the version from the tag (`v1.4.0-rc.1` gives `1.4.0`) and refuses a version below `1.4.0`. It never reads `apps/mobile/app.json`. The build number is one above the highest build in App Store Connect.
 3. It installs the certificate and all five App Store profiles: app, widgets, share extension, Watch app and Watch widgets. It checks the App Group and CloudKit container of the app profile and the Watch App Group of both Watch profiles. It stops if a profile's name differs from the name the native project gives that target.
 4. It builds `core-host.js` and the whisper framework, then archives `apps/ios-native/MindwtrNative.xcodeproj` (scheme `MindwtrNative`, Release). The command line supplies the team, the signing identity, `CODE_SIGNING_ALLOWED=YES`, the version and the build number. The project names each target's profile.
-5. It checks that the archive holds exactly five bundles and that each one carries the tag's version and the build number. Then it exports the IPA with all five bundle IDs mapped to their profiles, uploads it to TestFlight and sends it to `Native Beta` for beta review.
+5. It checks that the archive holds exactly five bundles and that each one carries the tag's version and the build number. Then it exports the IPA with all five bundle IDs mapped to their profiles, uploads it to TestFlight and sends it to `external_testing` for beta review.
 
 The native path skips the RN steps: Expo prebuild, CocoaPods, the RN `Info.plist` and project edits, and all App Store metadata and screenshots.
 
 **Open work before `1.4.0-rc.1`:**
 
-- Create an external TestFlight group named exactly `Native Beta` in App Store Connect. The upload fails at the distribution step if the group does not exist. Never add an RN build to it.
-- The normal RN beta audience in `external_testing` must not get native builds without notice.
+- Tell the `external_testing` testers that the next beta is the native app.
 - Prove one install of the RC build over the App Store RN app on a real iPhone. The check covers data, settings and Shortcuts saved under RN. The native Shortcuts actions keep RN's internal names, but only a build under `tech.dongdongbh.mindwtr` can prove saved Shortcuts still work.
 - The version checks above are in the release workflows. `scripts/ci/rn-release-allowed.sh` prints `false` for `1.4.0` and later. `release-rc.yml` builds the native iOS client for any RC tag at `1.4.0` or higher, and `release-ios-appstore.yml` refuses an RN build at `1.4.0` or higher and a native build below it. `release.yml` stops any stable tag at `1.4.0` or higher, because it builds only the React Native apps. Wire the native stable path (Android and iOS) into `release.yml` before the first native stable tag.
 - Prove on a real iPhone that a TestFlight native `1.4.0` install is not replaced when an RN `1.3.x` release ships on the App Store. Write the result in the tester announcement.
@@ -219,7 +218,7 @@ Apple's percentages apply to automatic updates; anyone can manually download the
 
 **Current automation does not implement the proposed Play policy.** [Store rollouts](store-rollouts.md) currently starts Play at 5% and advances 20% → 50% → 100% on a daily schedule. Its controller rejects off-schedule percentages, including 1%, 10%, and 25%. `RELEASE_ROLLOUT_MODE=staged` is not a manual hold. Before native launch, implement and verify a target-version-specific hold/manual path and matching publication inputs. Keep unrelated Microsoft and ordinary release behavior intact. This roadmap does not change live automation.
 
-Explicitly select native versus RN build sources and beta audiences in release workflows. The existing iOS `testflight_group` default is `external_testing`; do not treat it as Native Beta. Confirm multi-platform RC/release orchestration cannot accidentally publish unfinished native artifacts or replace an existing beta audience. Tagging/promotion is a deliberate release operation, not a side effect of merging native source.
+Explicitly select native versus RN build sources and beta audiences in release workflows. The iOS `testflight_group` default is `external_testing`, which gets native builds from `1.4.0` on. Confirm multi-platform RC/release orchestration cannot accidentally publish unfinished native artifacts or replace an existing beta audience. Tagging/promotion is a deliberate release operation, not a side effect of merging native source.
 
 For CI, reuse shared domain tests and add contract/host tests and affected native build/UI checks as each client lands. Run actual upgrade/recovery suites for RCs. Keep trusted Apple work on the configured Mac runner and hosted checks where currently required; select supported Xcode versions explicitly. Xcode Cloud can later archive the persistent SwiftUI project if useful, but neither CI vendor nor a faster runner is a release-readiness criterion. See [Mac CI](../macmini-ci.md).
 

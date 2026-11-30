@@ -176,7 +176,6 @@ jobs:
           TESTFLIGHT_ONLY: ${{ inputs.testflight_only && 'true' || 'false' }}
           REQUESTED_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review && 'true' || 'false' }}
           FORCE_APPSTORE_UPLOAD: ${{ inputs.force_appstore_upload && 'true' || 'false' }}
-          TESTFLIGHT_GROUP: ${{ inputs.testflight_group }}
         run: |
           set -euo pipefail
           if [ "$TESTFLIGHT_ONLY" = "true" ] && { [ "$REQUESTED_SUBMIT_FOR_REVIEW" = "true" ] || [ "$FORCE_APPSTORE_UPLOAD" = "true" ]; }; then
@@ -188,10 +187,6 @@ jobs:
             native)
               if [ "$TESTFLIGHT_ONLY" != "true" ]; then
                 echo "::error::The native iOS client ships through TestFlight only until the native App Store path exists."
-                exit 1
-              fi
-              if [ "$TESTFLIGHT_GROUP" = "external_testing" ]; then
-                echo "::error::Native iOS builds must not go to the React Native TestFlight group external_testing."
                 exit 1
               fi
               ;;

@@ -21,17 +21,19 @@ const rcScope = (rnIos, event = 'push', inputs = {}) => ({
   needs: { validate: { result: 'success', outputs: { existing_release: 'false', rn_ios: rnIos, tag: 'v1.4.0-rc.1' } } },
 });
 
-test('an RC at 1.4.0 or later uploads the native iOS client to Native Beta; earlier RCs keep RN on external_testing', () => {
+test('an RC at 1.4.0 or later uploads the native iOS client to external_testing, where earlier RCs uploaded RN', () => {
   for (const [event, inputs] of [['push', {}], ['workflow_dispatch', { run_ios_testflight: true, testflight_group: 'external_testing' }]]) {
     const native = rcScope('false', event, inputs);
     expect(Boolean(evaluate(rcIos.if, native))).toBe(true);
     expect(evaluate(rcIos.with.ios_client, native)).toBe('native');
-    expect(evaluate(rcIos.with.testflight_group, native)).toBe('Native Beta');
+    expect(evaluate(rcIos.with.testflight_group, native)).toBe('external_testing');
     const rn = rcScope('true', event, inputs);
     expect(evaluate(rcIos.with.ios_client, rn)).toBe('rn');
     expect(evaluate(rcIos.with.testflight_group, rn)).toBe('external_testing');
   }
-  expect(evaluate(rcIos.with.testflight_group, rcScope('true', 'workflow_dispatch', { testflight_group: 'rn_group' }))).toBe('rn_group');
+  for (const rnIos of ['true', 'false']) {
+    expect(evaluate(rcIos.with.testflight_group, rcScope(rnIos, 'workflow_dispatch', { testflight_group: 'other_group' }))).toBe('other_group');
+  }
   expect(rcIos.with.testflight_only).toBe(true);
 });
 
@@ -42,16 +44,15 @@ test('the iOS release workflow defaults to RN and offers only rn or native', () 
   expect(job.env.IOS_CLIENT).toBe('${{ inputs.ios_client }}');
 });
 
-test('native iOS builds ship through TestFlight only, never to the RN group', () => {
+test('native iOS builds ship through TestFlight only', () => {
   const gate = step('Validate iOS distribution mode');
   const run = (env) => spawnSync('bash', ['-c', gate.run], {
-    env: { PATH: process.env.PATH, TESTFLIGHT_ONLY: 'true', REQUESTED_SUBMIT_FOR_REVIEW: 'false', FORCE_APPSTORE_UPLOAD: 'false', TESTFLIGHT_GROUP: 'Native Beta', ...env },
+    env: { PATH: process.env.PATH, TESTFLIGHT_ONLY: 'true', REQUESTED_SUBMIT_FOR_REVIEW: 'false', FORCE_APPSTORE_UPLOAD: 'false', ...env },
     encoding: 'utf8',
   }).status;
   expect(run({ IOS_CLIENT: 'native' })).toBe(0);
   expect(run({ IOS_CLIENT: 'native', TESTFLIGHT_ONLY: 'false' })).not.toBe(0);
-  expect(run({ IOS_CLIENT: 'native', TESTFLIGHT_GROUP: 'external_testing' })).not.toBe(0);
-  expect(run({ IOS_CLIENT: 'rn', TESTFLIGHT_GROUP: 'external_testing' })).toBe(0);
+  expect(run({ IOS_CLIENT: 'rn' })).toBe(0);
   expect(run({ IOS_CLIENT: 'rn', TESTFLIGHT_ONLY: 'false' })).toBe(0);
   expect(run({ IOS_CLIENT: 'flutter' })).not.toBe(0);
 });

@@ -51,7 +51,7 @@ on:
         default: true
         type: boolean
       testflight_group:
-        description: 'External TestFlight group for React Native iOS and macOS builds. Native iOS RCs (1.4.0 and later) always go to Native Beta.'
+        description: 'External TestFlight group for iOS and macOS builds. Native iOS RCs (1.4.0 and later) replace RN for this group.'
         required: false
         default: 'external_testing'
         type: string
@@ -334,7 +334,7 @@ jobs:
       include_watch: true
       testflight_only: true
       distribute_testflight: true
-      testflight_group: ${{ needs.validate.outputs.rn_ios != 'true' && 'Native Beta' || (github.event_name == 'workflow_dispatch' && inputs.testflight_group || 'external_testing') }}
+      testflight_group: ${{ github.event_name == 'workflow_dispatch' && inputs.testflight_group || 'external_testing' }}
       skip_screenshots: true
     secrets: inherit
 
