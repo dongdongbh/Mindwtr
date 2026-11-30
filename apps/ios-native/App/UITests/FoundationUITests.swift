@@ -19818,6 +19818,7 @@ final class FoundationUITests: XCTestCase {
         }
         func projects() {
             let button = app.buttons["board-picker-projects"]
+            revealPagedElement(app, button, in: app.scrollViews["board-filter-scroll"])
             boardEnabled(button); XCTAssertTrue(button.isHittable)
             button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             boardEnabled(query)
