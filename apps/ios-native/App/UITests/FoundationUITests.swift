@@ -38908,9 +38908,8 @@ extension FoundationUITests {
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "sandbox-task-", captured)).firstMatch
         boardEnabled(row, timeout: 30); row.tap()
         let title = app.textFields["sandbox-task-title"]
-        boardEnabled(title); title.tap()
-        title.typeKey("a", modifierFlags: .command)
-        title.typeText(edited)
+        boardEnabled(title)
+        replaceProjectNotesText(title, with: edited)
         XCTAssertEqual(title.value as? String, edited)
         boardTap(app, "sandbox-task-save")
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "sandbox-task-", edited)).firstMatch
