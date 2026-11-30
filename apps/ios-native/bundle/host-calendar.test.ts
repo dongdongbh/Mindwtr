@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import {
     CALENDAR_PUSH_ENABLED_KEY, CALENDAR_PUSH_CALENDAR_ID_KEY, CALENDAR_PUSH_TARGET_ID_KEY,
     CALENDAR_PUSH_COLOR_KEY, CALENDAR_PUSH_CREATION_INTENT_KEY, CALENDAR_PUSH_PENDING_KEY,
-    type CalendarPushEventDetails,
+    CALENDAR_PUSH_INCLUDE_START_DATES_KEY, type CalendarPushEventDetails,
 } from '../../../packages/core/src/calendar-push-service';
 import type { CalendarSyncEntry, SqliteAdapter } from '../../../packages/core/src/sqlite-adapter';
 import { createIOSCalendarHost } from './host-calendar';
@@ -204,6 +204,18 @@ describe('private iOS calendar push adapter', () => {
         expect(f.storage.setItem.mock.calls).toEqual([['other', 'changed']]);
         expect(f.storage.removeItem.mock.calls).toEqual([['other']]);
         expect(f.pushCall).toHaveBeenCalledTimes(17);
+    });
+
+    it('writes the start-date push choice through the private push setState and reads it from device storage (#1325)', async () => {
+        const f = fixture();
+        f.values.set(CALENDAR_PUSH_INCLUDE_START_DATES_KEY, '0');
+        expect(await f.host.storage.getItem(CALENDAR_PUSH_INCLUDE_START_DATES_KEY)).toBe('0');
+        await f.host.storage.setItem(CALENDAR_PUSH_INCLUDE_START_DATES_KEY, '1');
+        expect(f.pushCall.mock.calls.map(([input]) => input)).toEqual([
+            { op: 'setState', name: CALENDAR_PUSH_INCLUDE_START_DATES_KEY, value: '1' },
+        ]);
+        expect(f.storage.setItem).not.toHaveBeenCalled();
+        expect(f.storage.getItem.mock.calls).toEqual([[CALENDAR_PUSH_INCLUDE_START_DATES_KEY]]);
     });
 
     it('reserves a held task before native work and keeps exact distinct task tokens without overwriting them', async () => {

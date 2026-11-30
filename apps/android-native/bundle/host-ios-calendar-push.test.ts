@@ -246,6 +246,15 @@ describe('actual private iOS Calendar push host facade', () => {
         f.state.fixture.set({ persistenceFailure: null });
     });
 
+    it('saves the start-date push choice through the private setState and reruns full work (#1325)', async () => {
+        const f = fixture(); await f.boot();
+        expect(await f.call('iosCalendarPushStart')).toEqual({ ok: true, value: true });
+        expect(await f.call('iosCalendarPushSetting', setting({ type: 'pushIncludeStartDates', before: true, includeStartDates: false })))
+            .toMatchObject({ ok: true, value: { changed: true } });
+        expect(f.privateCalls).toContainEqual({ op: 'setState', name: 'mindwtr:calendar-push-sync:include-start-dates', value: '0' });
+        expect(await f.call('iosCalendarPushStop')).toEqual({ ok: true, value: null });
+    });
+
     it('uses the fulfilled boot schema cache when native denies all generic SQL during owned work', async () => {
         const f = fixture(); await f.boot();
         const denied = () => { throw new Error('Generic SQL is denied under the native Calendar owner'); };

@@ -8226,7 +8226,7 @@ globalThis.MindwtrHost = {
             if (Object.keys(input).sort().join(',') !== 'edit,requestId'
                 || !edit || typeof edit !== 'object' || Array.isArray(edit)
                 || typeof (edit as Record<string, unknown>).type !== 'string'
-                || !['push', 'pushTarget', 'pushColor', 'deleteMindwtrCalendar'].includes((edit as Record<string, unknown>).type as string)) {
+                || !['push', 'pushIncludeStartDates', 'pushTarget', 'pushColor', 'deleteMindwtrCalendar'].includes((edit as Record<string, unknown>).type as string)) {
                 throw new Error('INVALID_INPUT: Invalid Calendar push setting');
             }
             return unwrap(await contract.setCalendarSetting(input as Parameters<typeof contract.setCalendarSetting>[0]));

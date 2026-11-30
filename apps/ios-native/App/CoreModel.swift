@@ -2630,6 +2630,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var calendarPushFixtureEnabledValue = true
     private var calendarPushFixtureTarget: String? = "fixture-B"
     private var calendarPushFixtureColor = "#3B82F6"
+    private var calendarPushFixtureIncludeStartDates = true
     private var calendarPushFixtureRuns: [Any] = []
     private var calendarPushFixtureStarts = 0
     private var calendarPushFixtureStops = 0
@@ -10728,7 +10729,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             "runs": calendarPushFixtureRuns, "cancelled": calendarPushFixtureCancelled,
             "held": calendarPushFixtureWaiter != nil, "owner": calendarPushLifecycleOwner != nil,
             "draining": calendarPushStopTask != nil, "busy": busy, "retry": retryNeeded,
-            "registered": calendarPushObservationID != nil,
+            "registered": calendarPushObservationID != nil, "includeStartDates": calendarPushFixtureIncludeStartDates,
             "target": calendarPushFixtureTarget.map { $0 as Any } ?? NSNull()])) ?? "fixture-error"
     }
 
@@ -10771,6 +10772,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             case "push": calendarPushFixtureEnabledValue = edit.flag("enabled")
             case "pushTarget": calendarPushFixtureTarget = edit["calendarId"] as? String
             case "pushColor": calendarPushFixtureColor = edit.text("color")
+            case "pushIncludeStartDates": calendarPushFixtureIncludeStartDates = edit.flag("includeStartDates")
             case "deleteMindwtrCalendar": calendarPushFixtureEnabledValue = false
             default: throw CocoaError(.coderReadCorrupt)
             }
@@ -10805,6 +10807,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }]
         push["target"] = calendarPushFixtureEnabledValue ? ["title": "Sync target", "description": "Isolated App layout fixture; no provider writes.",
             "options": options, "loading": false, "colors": calendarPushFixtureTarget == nil ? colors as Any : NSNull(),
+            "includeStartDates": ["title": "Include start dates",
+                "description": "Push tasks on their start date. When off, only timed schedules and due dates are pushed.",
+                "enabled": calendarPushFixtureIncludeStartDates,
+                "toggle": ["type": "pushIncludeStartDates", "before": calendarPushFixtureIncludeStartDates,
+                           "includeStartDates": !calendarPushFixtureIncludeStartDates]],
             "refresh": ["label": "Refresh calendars", "description": "Reload calendar choices."],
             "delete": ["label": "Delete Mindwtr Calendar", "description": "Remove the dedicated calendar and its pushed events.",
                 "confirm": ["title": "Delete Mindwtr Calendar", "message": "Remove the dedicated calendar and its pushed events.", "cancel": "Cancel", "confirm": "Delete"],

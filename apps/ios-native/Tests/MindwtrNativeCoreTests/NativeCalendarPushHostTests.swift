@@ -187,6 +187,28 @@ final class NativeCalendarPushHostTests: XCTestCase {
         XCTAssertEqual(state["unknown"] as? String, "preserve")
     }
 
+    func testStartDateChoiceSavesThroughOwnedSettingWithoutChangingTheSixCells() async throws {
+        let value = try await host(enabled: false)
+        let request = try json(["requestId": UUID().uuidString.lowercased(),
+                                "edit": ["type": "pushIncludeStartDates", "before": true, "includeStartDates": false]])
+        let raw = try await value.calendarPush(.setting, argumentsJSON: request)
+        let result = try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(result["changed"] as? Bool, true)
+        let manifest = root.appendingPathComponent("container/Library/Application Support/\(namespace)/RCTAsyncLocalStorage_V1/manifest.json")
+        let state = try XCTUnwrap(NativeJSON.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])
+        XCTAssertEqual(state["mindwtr:calendar-push-sync:include-start-dates"] as? String, "0")
+        XCTAssertEqual(state["mindwtr:calendar-push-sync:enabled"] as? String, "0")
+        XCTAssertEqual(state["unknown"] as? String, "preserve")
+    }
+
+    func testOwnedRunReadsTheStartDateChoiceButCannotWriteItOutsideItsSetting() async throws {
+        let value = try await host(probe: "const read=__mindwtrNative.kvGet('mindwtr:calendar-push-sync:include-start-dates');let denied=false;try{await __mindwtrCalendarPushCall({op:'setState',name:'mindwtr:calendar-push-sync:include-start-dates',value:'0'});}catch{denied=true;}return {read,denied};")
+        let raw = try await value.calendarPush(.run, argumentsJSON: "{\"ids\":null}")
+        let reply = try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(reply["read"] as? String, "[null]")
+        XCTAssertEqual(reply["denied"] as? Bool, true)
+    }
+
     func testOwnedPrivateReadUsesWorkerAndDoesNotExposeEffectCell() async throws {
         let value = try await host(probe: "return {permission:await __mindwtrCalendarPushCall({op:'read',request:{op:'permissions'}}),state:await __mindwtrCalendarPushCall({op:'readState'})};")
         let raw = try await value.calendarPush(.run, argumentsJSON: "{\"ids\":null}")

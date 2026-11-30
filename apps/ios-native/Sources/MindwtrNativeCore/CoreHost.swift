@@ -6103,7 +6103,7 @@ private final class Engine: @unchecked Sendable {
         case .setting:
             guard Set(input.keys) == ["requestId", "edit"], let value = input["edit"] as? [String: Any],
                   let type = value["type"] as? String,
-                  ["push", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(type) else {
+                  ["push", "pushIncludeStartDates", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(type) else {
                 throw NativeCalendarWriteError.invalid
             }
             edit = value
@@ -6349,6 +6349,14 @@ private final class Engine: @unchecked Sendable {
 
     private func calendarPushSetState(name: String, value: String?) throws {
         let turn = try requireCalendarPushTurn()
+        if NativeCalendarWriteValidation.equalID(name, NativeDeviceKV.calendarPushIncludeStartDatesName) {
+            guard turn.edit?["type"] as? String == "pushIncludeStartDates", Self.isBoolean(turn.edit?["includeStartDates"]),
+                  let include = turn.edit?["includeStartDates"] as? Bool, value == (include ? "1" : "0") else {
+                throw NativeCalendarWriteError.unavailable
+            }
+            try turn.storage.writeCalendarPushIncludeStartDates(include ? "1" : "0")
+            return
+        }
         guard let index = Self.calendarPushStateNames.firstIndex(of: name) else { throw NativeCalendarWriteError.invalid }
         let before = try turn.storage.readCalendarPushState()
         if before[index].map({ Data($0.utf8) }) == value.map({ Data($0.utf8) }) { return }
@@ -34420,7 +34428,8 @@ private final class Engine: @unchecked Sendable {
                         value = try self.requireWatchOrderingStorage().settledWatchOrderingRecord()
                     } else if self.calendarPushTurn != nil {
                         let turn = try self.requireCalendarPushTurn()
-                        guard ["mindwtr-system-calendar-settings", "mindwtr-external-calendars"].contains(key) else {
+                        guard ["mindwtr-system-calendar-settings", "mindwtr-external-calendars",
+                               NativeDeviceKV.calendarPushIncludeStartDatesName].contains(key) else {
                             throw Self.deviceStorageUnavailable
                         }
                         value = try turn.storage.get(key)
@@ -34465,7 +34474,8 @@ private final class Engine: @unchecked Sendable {
                     let pairs: [(String, String?)]
                     if self.calendarPushTurn != nil {
                         let turn = try self.requireCalendarPushTurn()
-                        guard keys.allSatisfy({ ["mindwtr-system-calendar-settings", "mindwtr-external-calendars"].contains($0) }) else {
+                        guard keys.allSatisfy({ ["mindwtr-system-calendar-settings", "mindwtr-external-calendars",
+                                                 NativeDeviceKV.calendarPushIncludeStartDatesName].contains($0) }) else {
                             throw Self.deviceStorageUnavailable
                         }
                         pairs = try turn.storage.multiGet(keys)
