@@ -2969,6 +2969,8 @@ export const faOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': 'تازه‌سازی تقویم‌ها',
         'settings.calendarPushLoading': 'در حال بارگذاری...',
         'settings.calendarPushTargetHint': 'برای جلوگیری از پیشوند عنوان در تقویم‌های اشتراکی، از یک تقویم اختصاصی Mindwtr استفاده کنید.',
+        'settings.calendarPushIncludeStartDates': 'شامل کردن تاریخ‌های شروع',
+        'settings.calendarPushIncludeStartDatesDesc': 'ارسال کارها در تاریخ شروع آن‌ها به تقویم. وقتی خاموش باشد، فقط زمان‌بندی‌های دارای ساعت و سررسیدها ارسال می‌شوند.',
         'settings.cloudRememberToken': 'به‌خاطر سپردن توکن در این مرورگر',
         'settings.cloudRememberTokenHint': 'توکن را در localStorage ذخیره می‌کند تا همگام‌سازی PWA بعد از باز کردن مجدد کار کند. در دستگاه‌های اشتراکی استفاده نکنید.',
         'settings.cloudProviderCloudkit': 'iCloud',

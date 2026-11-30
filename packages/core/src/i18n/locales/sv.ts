@@ -2963,6 +2963,8 @@ export const svOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': 'Uppdatera kalendrar',
         'settings.calendarPushLoading': 'Läser in...',
         'settings.calendarPushTargetHint': 'Använd en dedikerad Mindwtr-kalender för att undvika titelprefix i delade kalendrar.',
+        'settings.calendarPushIncludeStartDates': 'Inkludera startdatum',
+        'settings.calendarPushIncludeStartDatesDesc': 'Skicka uppgifter på deras startdatum. När detta är av skickas bara tidsatta scheman och förfallodatum.',
         'settings.cloudRememberToken': 'Kom ihåg token i den här webbläsaren',
         'settings.cloudRememberTokenHint': 'Lagrar token i localStorage så att PWA-synk fungerar efter att den öppnas igen. Använd inte på delade enheter.',
         'settings.cloudProviderCloudkit': 'iCloud',

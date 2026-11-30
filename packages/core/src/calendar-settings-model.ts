@@ -107,6 +107,16 @@ export const getCalendarPushColorDescription = (t: Translate): string => tFallba
     'Applies to the Mindwtr-created calendar; shared account calendars keep their own color.',
 );
 
+export const getCalendarPushIncludeStartDatesLabel = (t: Translate): string => (
+    tFallback(t, 'settings.calendarPushIncludeStartDates', 'Include start dates')
+);
+
+export const getCalendarPushIncludeStartDatesDescription = (t: Translate): string => tFallback(
+    t,
+    'settings.calendarPushIncludeStartDatesDesc',
+    'Push tasks on their start date. When off, only timed schedules and due dates are pushed.',
+);
+
 export const getCalendarPushColorOptions = (current: string, t: Translate) => CALENDAR_PUSH_COLOR_OPTIONS.map((color) => ({
     color: color as string,
     selected: color.toUpperCase() === current.toUpperCase(),

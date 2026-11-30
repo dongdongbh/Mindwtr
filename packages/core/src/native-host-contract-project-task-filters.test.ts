@@ -97,11 +97,14 @@ describe('native Project task filters', () => {
         expect(rows(read({ searchQuery: 'id:alpha' }))).toEqual(['alpha']);
         expect(rows(read({ tokens: ['#caf\u00e9'] }))).toEqual(['alpha', 'ref']);
         expect(rows(read({ tokens: ['#cafe\u0301'] }))).toEqual(['beta']);
-        const collapsed = read({ tokens: ['@work'] }, true, true);
-        expect(collapsed.items.find((item) => item.type === 'section' && item.id === PROJECT_COMPLETED_SECTION_ID))
-            .toMatchObject({ count: 1, collapsible: true, collapsed: true });
-        expect(rows(collapsed)).not.toContain('done');
+        expect(filtered.items.some((item) => item.type === 'section' && item.id === PROJECT_COMPLETED_SECTION_ID)).toBe(false);
         expect(rows(read({ tokens: ['@work'] }, false))).not.toContain('done');
+        useTaskStore.setState({ _allSections: [] });
+        const collapsedUnsectioned = read({ tokens: ['@work'] }, true, true);
+        expect(collapsedUnsectioned.items.find((item) => item.type === 'section' && item.id === PROJECT_COMPLETED_SECTION_ID))
+            .toMatchObject({ count: 1, collapsible: true, collapsed: true });
+        expect(rows(collapsedUnsectioned)).not.toContain('done');
+        useTaskStore.setState({ _allSections: [section('s1', 0), section('s2', 1)] });
         expect(JSON.stringify([useTaskStore.getState()._allTasks, useTaskStore.getState()._allProjects,
             useTaskStore.getState()._allSections, useTaskStore.getState()._allAreas, useTaskStore.getState().settings])).toBe(before);
         expect(saveData).not.toHaveBeenCalled();
@@ -157,7 +160,7 @@ describe('native Project task filters', () => {
         const folded = host.getProjectDetailFilterView({ ...collapse, offset: 0, limit: 4 });
         if (!folded.ok) throw new Error(folded.error.code);
         expect(folded.value.items).toMatchObject([
-            { id: first, sectionId: first, count: 55, collapsible: true, collapsed: true },
+            { id: first, sectionId: first, count: 56, collapsible: true, collapsed: true },
             { id: 'empty', sectionId: 'empty', count: 0, collapsible: true, collapsed: false },
             { id: 'last', sectionId: 'last', count: 1, collapsible: true, collapsed: false },
             { type: 'task', row: { id: 'visible' } },
@@ -167,10 +170,9 @@ describe('native Project task filters', () => {
         const next = host.getProjectDetailFilterView({ ...collapse, offset: 4, limit: 5, revision: folded.value.revision });
         if (!next.ok) throw new Error(next.error.code);
         expect(rows(next.value)).toEqual(['unfiled', 'ref']);
-        expect(next.value.items.find(item => item.type === 'section' && item.collapsible))
-            .toMatchObject({ id: `${first}:1`, collapsible: true, collapsed: true });
+        expect(next.value.items.some(item => item.type === 'section' && item.collapsible)).toBe(false);
         expect(next.value.items.every(item => item.type === 'task' || item.sectionId === undefined)).toBe(true);
-        const selected = host.getBulkActions({ list: 'project', params: collapse, taskIds: ['hidden-0', 'visible'] });
+        const selected = host.getBulkActions({ list: 'project', params: collapse, taskIds: ['hidden-0', 'done', 'visible'] });
         expect(selected).toMatchObject({ ok: true, value: { selectedIds: ['visible'] } });
         expect(host.getProjectDetailFilterView({ ...collapse, offset: 0, limit: 4, filters: { searchQuery: 'no matches' } }))
             .toMatchObject({ ok: true, value: { total: 0, empty: { actionLabel: 'Clear' } } });

@@ -16838,7 +16838,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func saveCalendarPushSetting(_ edit: CoreObject) {
-        guard calendarPushSettingEnabled, ["push", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(edit.text("type")),
+        guard calendarPushSettingEnabled, ["push", "pushIncludeStartDates", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(edit.text("type")),
               let currentHost = host, calendarSettingsPageHost === currentHost else { return }
         do {
             calendarSettingRequest = try json(["requestId": UUID().uuidString.lowercased(), "edit": edit])

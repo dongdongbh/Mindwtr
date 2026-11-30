@@ -677,3 +677,97 @@ describe('ProjectWorkspace section notes preview', () => {
         expect(previewTexts(container)).toEqual(['Shipping notes']);
     });
 });
+
+describe('ProjectWorkspace completed tasks in sections (#1631)', () => {
+    it('shows completed tasks at the bottom of their own sections in list layout without a separate Done group', () => {
+        const { container } = renderWorkspace({
+            layout: 'list',
+            props: { showCompletedTasks: true },
+            store: {
+                sections: [planning, shipping],
+                allTasks: [
+                    task('plan-done-old', 'Old plan', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T09:00:00.000Z',
+                    }),
+                    task('plan-done-new', 'New plan', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        order: 1,
+                        completedAt: '2026-05-12T11:00:00.000Z',
+                    }),
+                    task('ship-done', 'Done ship', {
+                        sectionId: shipping.id,
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T10:00:00.000Z',
+                    }),
+                    task('ship-active', 'Active ship', {
+                        sectionId: shipping.id,
+                        status: 'next',
+                        order: 1,
+                    }),
+                    task('loose-done', 'Loose done', {
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T12:00:00.000Z',
+                    }),
+                ],
+            },
+        });
+
+        expect(container.querySelector('[data-project-completed-toggle]')).not.toBeInTheDocument();
+        expect(Array.from(container.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'plan-done-new',
+            'plan-done-old',
+            'ship-active',
+            'ship-done',
+            'loose-done',
+        ]);
+    });
+
+    it('shows completed tasks inside their matching columns and keeps selected sort order', () => {
+        const { container } = renderWorkspace({
+            layout: 'columns',
+            props: { showCompletedTasks: true },
+            store: {
+                projects: [{ ...project, taskSortBy: 'title' }],
+                sections: [planning, shipping],
+                allTasks: [
+                    task('plan-done-z', 'Zulu done', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T12:00:00.000Z',
+                    }),
+                    task('plan-done-a', 'Alpha done', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T08:00:00.000Z',
+                    }),
+                    task('ship-done', 'Beta done', {
+                        sectionId: shipping.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T10:00:00.000Z',
+                    }),
+                    task('ship-active', 'Gamma active', {
+                        sectionId: shipping.id,
+                        status: 'next',
+                    }),
+                ],
+            },
+        });
+
+        expect(container.querySelector('[data-project-completed-toggle]')).not.toBeInTheDocument();
+        const columns = container.querySelectorAll('[data-project-section-columns] > div');
+        expect(Array.from(columns[0].querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'plan-done-a',
+            'plan-done-z',
+        ]);
+        expect(Array.from(columns[1].querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'ship-active',
+            'ship-done',
+        ]);
+    });
+});

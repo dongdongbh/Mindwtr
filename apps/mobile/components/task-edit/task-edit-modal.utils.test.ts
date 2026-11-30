@@ -59,16 +59,11 @@ describe('task-edit-modal pager sync', () => {
         expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('keeps the standard preset shallow while leaving collapsed sections discoverable', () => {
+    it('keeps the standard preset shallow while including priority and leaving collapsed sections discoverable', () => {
         const standardPreset = buildTaskEditorPresetConfig('standard');
-        expect(standardPreset.hidden).not.toEqual(expect.arrayContaining([
-            'recurrence',
-            'startTime',
-            'reviewAt',
-            'tags',
-            'attachments',
-        ]));
-        expect(standardPreset.hidden).not.toContain('priority');
+        for (const visibleField of ['recurrence', 'startTime', 'reviewAt', 'tags', 'priority', 'attachments'] as const) {
+            expect(standardPreset.hidden).not.toContain(visibleField);
+        }
         expect(standardPreset.hidden).toEqual(expect.arrayContaining([
             'section',
             'energyLevel',

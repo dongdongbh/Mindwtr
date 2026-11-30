@@ -377,7 +377,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Settings › Advanced
 
 - Reach: Settings › Advanced › External Calendar (device calendars, subscriptions, push to calendar) or AI assistant.
-- Selectors: `advanced-title`, `calendar-settings-title`, `calendar-device-grant`, `calendar-device-enabled`, `calendar-subscription-url`, `calendar-subscription-add`, `calendar-push-enabled`, `ai-summary-title`, `ai-timeout-advanced`
+- Selectors: `advanced-title`, `calendar-settings-title`, `calendar-device-grant`, `calendar-device-enabled`, `calendar-subscription-url`, `calendar-subscription-add`, `calendar-push-enabled`, `calendar-push-include-start-dates`, `ai-summary-title`, `ai-timeout-advanced`
 - Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeCalendarAuthorization.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeCalendarPushEffects.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testNativeCalendar…, testNativeAISummary…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeCalendarSubscriptionAddHostTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeAISettingsProjectionTests.swift`
 - Notes: Saving a calendar choice never asks for calendar permission. Only the enable action or Grant asks. The AI page is mostly a read-only summary.

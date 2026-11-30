@@ -134,6 +134,14 @@ export const getCalendarPushColor = (): Promise<string> => getService().getCalen
 
 export const setCalendarPushColor = (color: string): Promise<string> => getService().setCalendarPushColor(color);
 
+export const getCalendarPushIncludeStartDates = (): Promise<boolean> => (
+    getService().getCalendarPushIncludeStartDates()
+);
+
+export const setCalendarPushIncludeStartDates = (includeStartDates: boolean): Promise<void> => (
+    getService().setCalendarPushIncludeStartDates(includeStartDates)
+);
+
 
 export const requestCalendarWritePermission = (): Promise<boolean> => getService().requestCalendarWritePermission();
 

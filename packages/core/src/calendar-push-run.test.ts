@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CalendarSyncEntry } from './sqlite-adapter';
 import type { Task } from './types';
 import {
+    resolveCalendarPushTaskDate,
     runCalendarPushFullSync,
     runCalendarPushPartialSync,
+    shouldRemoveCalendarPushTask,
     type CalendarPushRunPorts,
 } from './calendar-push-run';
 
@@ -484,5 +486,38 @@ describe('runCalendarPushPartialSync', () => {
             removed: 2,
             removedFailed: 0,
         });
+    });
+
+    it('skips date-only start dates while keeping timed schedules and due dates when includeStartDates is false (#1325)', async () => {
+        const startOnly = makeTask({ id: 'start-only', startTime: '2026-07-18', dueDate: undefined });
+        const startAndDue = makeTask({ id: 'start-and-due', startTime: '2026-07-18', dueDate: '2026-07-22' });
+        const timedStart = makeTask({ id: 'timed-start', startTime: '2026-07-19T14:00:00.000Z', dueDate: undefined });
+
+        expect(resolveCalendarPushTaskDate(startOnly, { includeStartDates: true })).toBe('2026-07-18');
+        expect(resolveCalendarPushTaskDate(startOnly, { includeStartDates: false })).toBeUndefined();
+        expect(shouldRemoveCalendarPushTask(startOnly, { includeStartDates: false })).toBe(true);
+        expect(resolveCalendarPushTaskDate(startAndDue, { includeStartDates: false })).toBe('2026-07-22');
+        expect(resolveCalendarPushTaskDate(timedStart, { includeStartDates: false })).toBe('2026-07-19T14:00:00.000Z');
+
+        const harness = createHarness();
+        harness.entries.set('start-only', {
+            taskId: 'start-only',
+            calendarEventId: 'ev-start-only',
+            calendarId: 'calendar-1',
+            platform: 'test',
+            lastSyncedAt: now,
+        });
+
+        await runCalendarPushFullSync({
+            tasks: [startOnly, startAndDue, timedStart],
+            target: { id: 'calendar-1' },
+            ports: harness.ports,
+            includeStartDates: false,
+        });
+
+        expect(harness.deleteEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarEventId: 'ev-start-only' }));
+        expect(harness.entries.has('start-only')).toBe(false);
+        expect(harness.entries.has('start-and-due')).toBe(true);
+        expect(harness.entries.has('timed-start')).toBe(true);
     });
 });

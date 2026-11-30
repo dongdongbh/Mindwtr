@@ -45,6 +45,8 @@ type Labels = {
     calendarPushRefresh: string;
     calendarPushLoading: string;
     calendarPushTargetHint: string;
+    calendarPushIncludeStartDates: string;
+    calendarPushIncludeStartDatesDesc: string;
 };
 
 type SettingsCalendarPageProps = {
@@ -56,6 +58,7 @@ type SettingsCalendarPageProps = {
     showSystemCalendarSection: boolean;
     systemCalendarPermission: SystemCalendarPermissionStatus;
     calendarPushEnabled: boolean;
+    calendarPushIncludeStartDates?: boolean;
     calendarPushTargetCalendarId: string | null;
     calendarPushTargets: SystemCalendarPushTarget[];
     calendarPushLoading: boolean;
@@ -70,6 +73,7 @@ type SettingsCalendarPageProps = {
     onRemoveCalendar: (id: string) => void;
     onRequestSystemCalendarPermission: () => void;
     onToggleCalendarPush: (enabled: boolean) => Promise<void> | void;
+    onToggleCalendarPushIncludeStartDates?: (includeStartDates: boolean) => Promise<void> | void;
     onCalendarPushTargetChange: (id: string | null) => Promise<void> | void;
     onRefreshCalendarPushTargets: () => Promise<void> | void;
     maskCalendarUrl: (url: string) => string;
@@ -84,6 +88,7 @@ export function SettingsCalendarPage({
     showSystemCalendarSection,
     systemCalendarPermission,
     calendarPushEnabled,
+    calendarPushIncludeStartDates = true,
     calendarPushTargetCalendarId,
     calendarPushTargets,
     calendarPushLoading,
@@ -97,6 +102,7 @@ export function SettingsCalendarPage({
     onRemoveCalendar,
     onRequestSystemCalendarPermission,
     onToggleCalendarPush,
+    onToggleCalendarPushIncludeStartDates,
     onCalendarPushTargetChange,
     onRefreshCalendarPushTargets,
     maskCalendarUrl,
@@ -185,6 +191,21 @@ export function SettingsCalendarPage({
                                 {calendarPushLoading ? t.calendarPushLoading : t.calendarPushRefresh}
                             </button>
                         </div>
+                    )}
+                    {calendarPushEnabled && systemCalendarPermission === 'granted' && (
+                        <SettingRow
+                            padded
+                            settingsKey="calendarPushIncludeStartDates"
+                            title={t.calendarPushIncludeStartDates}
+                            description={t.calendarPushIncludeStartDatesDesc}
+                        >
+                            <Switch
+                                aria-label={t.calendarPushIncludeStartDates}
+                                checked={calendarPushIncludeStartDates}
+                                disabled={calendarPushLoading}
+                                onCheckedChange={(checked) => onToggleCalendarPushIncludeStartDates?.(checked)}
+                            />
+                        </SettingRow>
                     )}
                 </SettingsDisclosureCard>
             )}

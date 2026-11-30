@@ -534,6 +534,8 @@ export const SETTINGS_LABEL_KEYS = [
     'calendarPushRefresh',
     'calendarPushLoading',
     'calendarPushTargetHint',
+    'calendarPushIncludeStartDates',
+    'calendarPushIncludeStartDatesDesc',
     'syncFolderLocation',
     'savePath',
     'browse',

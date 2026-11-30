@@ -2927,6 +2927,8 @@ export const huOverrides: Record<string, string> = {
     'settings.calendarPushRefresh': 'Naptárak frissítése',
     'settings.calendarPushLoading': 'Betöltés…',
     'settings.calendarPushTargetHint': 'Használjon dedikált Mindwtr naptárt, hogy elkerülje a cím-előtagokat a megosztott naptárakban.',
+    'settings.calendarPushIncludeStartDates': 'Kezdési dátumok belefoglalása',
+    'settings.calendarPushIncludeStartDatesDesc': 'Feladatok küldése a kezdési dátumukon. Kikapcsolva csak a pontos időponttal ütemezett feladatok és a határidők kerülnek át.',
     'settings.cloudRememberToken': 'Token megjegyzése ezen a böngészőn',
     'settings.cloudRememberTokenHint': 'A tokent a localStorage-ban tárolja, hogy a PWA szinkronizálás újranyitás után is működjön. Ne használja megosztott eszközökön.',
     'settings.cloudProviderCloudkit': 'iCloud',

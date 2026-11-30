@@ -188,7 +188,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Repeat after completion: In project details, enter the count in `project-repeat-after-count`, choose days, weeks, months, or years in `project-repeat-after-unit`, then use `project-repeat-after-save`. Clear the count and save to turn repeating off. Turn off repeats on active tasks in the project before enabling it. Select Complete in project actions to schedule its next run.
 - Reach: Projects › tap a project. Controls cover status, area, tags, dates, sections, flow mode, and the project task list.
 - Shortcuts: Reorder › long press and drag a task handle.
-- Project sections: Tap a section heading to collapse or expand its tasks. Tap `+` beside a section to open Add Task with that project and section selected. Empty sections show their add button when task filters are clear. Reorder shows all eligible tasks and section drop targets.
+- Project sections: Tap a section heading to collapse or expand its tasks. Tap `+` beside a section to open Add Task with that project and section selected. Empty sections show their add button when task filters are clear. Reorder shows all eligible tasks and section drop targets. When Show completed is on in a parallel project with sections, completed tasks appear at the bottom of their own section; unsectioned parallel projects keep them in the collapsed Completed group at the bottom.
 - Selectors: `project-calendar-reference`, `project-calendar-link`, `project-calendar-unlink`, `project-calendar-event-` (+ index), `project-actions-menu-button`, `project-add-task-button`, `project-status-picker`, `project-status-menu-item-` (+ status), `project-area-picker`, `project-tag-picker`, `project-due-date-picker`, `project-start-date-picker`, `project-review-date-picker`, `project-sections-button`, `project-section-add-button`, `project-section-title-input`, `project-section-save-button`, `project-flow-mode-options`, `project-convert-to-section-button`, `project-duplicate-button`, `project-delete-button`, `project-task-reorder-toggle`, `project-task-drag-handle-` (+ task id), `project-task-view-options-button`
 - Section selectors: `project-section-toggle-` and `project-section-add-task-` (+ section id), `capture-project-section-destination`.
 - Code: `apps/mobile/components/projects-screen/ProjectDetailModal.tsx`, `apps/mobile/components/projects-screen/ProjectCalendarReference.tsx`, `apps/mobile/components/projects-screen/ProjectTaskList.tsx`, `apps/mobile/components/projects-screen/ProjectToSectionModal.tsx`
@@ -380,7 +380,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 
 ## Settings › Advanced › External Calendar
 
-- Reach: Settings › Advanced › External Calendar. Add ICS subscriptions under External calendars. Pick Device calendars to show or push tasks.
+- Reach: Settings › Advanced › External Calendar. Add ICS subscriptions under External calendars. Pick Device calendars to show or push tasks, and use Include start dates under Push tasks to calendar to control whether date-only start dates are pushed.
 - Selectors: `calendar-guide-link`
 - Code: `apps/mobile/components/settings/calendar-settings-screen.tsx`, `apps/mobile/lib/external-calendar.ts`, `apps/mobile/lib/calendar-push-sync.ts`
 - Checks: `apps/mobile/components/settings/calendar-settings-screen.parity.test.tsx`, `apps/mobile/tests/external-calendar.test.ts`, `apps/mobile/tests/calendar-push-sync.test.ts`

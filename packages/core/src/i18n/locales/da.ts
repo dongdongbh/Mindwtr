@@ -3194,6 +3194,9 @@ export const daOverrides: Record<string, string> = {
     'settings.calendarPushLoading': 'Indlæser...',
     'settings.calendarPushTargetHint':
         'Brug en dedikeret Mindwtr-kalender for at undgå titelpræfikser i delte kalendere.',
+    'settings.calendarPushIncludeStartDates': 'Medtag startdatoer',
+    'settings.calendarPushIncludeStartDatesDesc':
+        'Send opgaver til kalenderen på deres startdato. Når dette er slået fra, sendes kun tidsbestemte planer og forfaldsdatoer.',
     'settings.cloudRememberToken': 'Husk tokenet i denne browser',
     'settings.cloudRememberTokenHint':
         'Gemmer tokenet i localStorage, så PWA-synkronisering fungerer efter genåbning. Må ikke bruges på delte enheder.',
