@@ -1,5 +1,14 @@
 # Performance and stability handoff
 
+## Native iOS task editor open, November 30
+
+[Evidence](native-ios-editor-open-2026-11-30.md): iPhone 12, optimized marker build of `1bcc4815c`, 5k library.
+Editor open takes about 97 ms to the first sheet frame, level with RN's 99 ms. App code is about 8 ms of roughly 62 ms
+of main-thread work; the rest is the SwiftUI sheet and the UIKit transition, which RN's `pageSheet` also pays. Moving the
+root's operation-gate reads into a leaf view (`a1fb2dfbc`) showed no gain in a paired A/B (+1.2 ms, 95% interval
+−0.1 to +3.4, n = 20 per arm) and did not land. Batching the editor's nine core reads was skipped: at most one frame on
+content painted, at medium risk to draft loading.
+
 ## Desktop idle SQLite watcher, November 12
 
 [Evidence](idle-sqlite-watcher-2026-11-12.md): ignore access-only filesystem events before local storage refresh and File Sync reconciliation. Registered-callback regression reproduces redundant reads; real Linux SQLite reads emit access events. Full Linux Mint idle-write reduction remains unconfirmed; preserve WAL/content changes and obtain reporter confirmation.

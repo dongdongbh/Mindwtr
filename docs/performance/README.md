@@ -38,6 +38,12 @@ follow-ups before acting on an older report's next-step recommendation.
 - [Native Android interactions after the parity passes](native-android-interactions-2026-11-28.md)
 - [Native Android fling frames at 5k](native-android-fling-frames-2026-11-28.md)
 
+### Native iOS
+
+- [Native iOS cold start](native-ios-startup-2026-11-08.md)
+- [Native iOS interactions vs RN](native-ios-interactions-2026-11-11.md)
+- [Native iOS task editor open](native-ios-editor-open-2026-11-30.md)
+
 Raw traces, builds, maps, and synthetic databases stay outside Git. The
 [diagnostics ledger](../release-notes/diagnostics-ledger.md) remains the source of
 truth for release markers and what a tester's log can prove.
