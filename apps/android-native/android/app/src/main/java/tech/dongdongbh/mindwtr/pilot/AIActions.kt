@@ -18,11 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -370,12 +368,7 @@ fun AIResponseDialog(model: InboxViewModel, answer: AIAnswer) {
 
 @Composable
 fun AIAlert(model: InboxViewModel, alert: Pair<String, String>) {
-    AlertDialog(
-        onDismissRequest = { model.ai.dismiss() },
-        title = { Text(alert.first) },
-        text = { Text(alert.second) },
-        confirmButton = { TextButton(onClick = { model.ai.dismiss() }, modifier = Modifier.testTag("ai-alert-ok")) { Text(t("common.ok")) } },
-    )
+    ThemedAlert(alert.first, alert.second, okTag = "ai-alert-ok", onDismiss = model.ai::dismiss)
 }
 
 

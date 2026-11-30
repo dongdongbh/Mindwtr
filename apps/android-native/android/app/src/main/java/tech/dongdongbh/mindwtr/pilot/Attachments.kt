@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -405,11 +404,11 @@ internal fun attachmentLaunchLog(kind: String, uri: String?, failure: Throwable)
 }
 
 
-fun startAttachmentPlan(context: Context, plan: JSONObject, t: (String) -> String, diagnostic: (String) -> Unit) {
+fun startAttachmentPlan(context: Context, plan: JSONObject, diagnostic: (String) -> Unit) {
     if (plan.getString("kind") == "link") {
 
         val uri = plan.getString("uri")
-        openExternalLink(context, uri, t, { failure -> Log.w(CoreHost.TAG, attachmentLaunchLog("link", uri, failure)) }, diagnostic)
+        openExternalLink(context, uri, { failure -> Log.w(CoreHost.TAG, attachmentLaunchLog("link", uri, failure)) }, diagnostic)
         return
     }
     val raw = plan.getString("uri")
@@ -548,10 +547,9 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
 @Composable
 fun AttachmentOverlays(model: InboxViewModel) = with(model.attachments) {
     val context = LocalContext.current
-    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan, ::t) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
+    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
     alert?.let { message ->
-        AlertDialog(onDismissRequest = ::dismissAlert, title = { Text(t("attachments.title")) }, text = { Text(message) },
-            confirmButton = { TextButton(onClick = ::dismissAlert) { Text(t("common.ok")) } })
+        ThemedAlert(t("attachments.title"), message, onDismiss = ::dismissAlert)
     }
     link?.let { LinkSheetDialog(model, it) }
     view?.let { shown -> if (shown.kind == "image") ImagePreview(model, shown) else AudioPlayer(model, shown) }

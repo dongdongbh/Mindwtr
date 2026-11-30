@@ -2213,10 +2213,8 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
     const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
     const DYNAMIC_LABEL_SITES = {
         'AreaOrderSheet.kt: t(key)': [1, kotlinLiterals],
-        'Attachments.kt: ::t': [1, kotlinLiterals],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
         'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
-        'InboxViewModel.kt: t(it)': [1, kotlinLiterals],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],
         'InboxViewModel.kt: t(notice.titleKey)': [2, kotlinLiterals],
         'MainActivity.kt: t(if (screen == Screen.Projects) menu.quickLabel else screen.label)': [1, kotlinLiterals],
@@ -2226,11 +2224,11 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'ProjectDetails.kt: t("recurrence.${value}Unit")': [1, projectRepeatUnitKeys],
         'ProjectDetails.kt: t("status.${row.optString("status")}")': [1, statusKeys],
         'ProjectDetails.kt: t(field.second)': [1, kotlinLiterals],
-        'ProjectDetails.kt: t(it)': [2, kotlinLiterals],
+        'ProjectDetails.kt: t(it)': [1, kotlinLiterals],
         'ProjectDetails.kt: t(key)': [5, kotlinLiterals],
         'ProjectsScreen.kt: t(heading)': [1, kotlinLiterals],
         'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
-        'TaskEditor.kt: ::t': [4, kotlinLiterals],
+        'TaskEditor.kt: ::t': [3, kotlinLiterals],
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
         'TaskEditor.kt: t("priority.$it")': [1, priorityKeys],
         'TaskEditor.kt: t("recurrence.ordinal." + when (ordinal) { "-1" -> "last"; "2" -> "second"; "3" -> "third"; "4" -> "fourth"; else -> "first" })': [1, ordinalKeys],
@@ -3050,7 +3048,7 @@ for (const call of ['purgeItem(kind, id, revision)', 'purgeItems(view.getJSONObj
     assert(at > 0 && trashUi.slice(Math.max(0, at - 160), at).includes('confirm('), `Trash sends ${call} only from core's confirmation`);
 }
 assert.equal(code(trashUi).match(/\b(purgeItem|purgeItems|emptyTrash)\(/g).length, 3, 'Trash builds each destructive action once, inside its confirmation');
-assert.match(menuUi, /confirmButton = \{ TextButton\(onClick = \{ keepDialog\(null\); act\(open\.optString\("command", "archiveAction"\), open\.getJSONObject\("action"\)\) \}, enabled = idle\)/);
+assert.match(menuUi, /AlertButton\(open\.getString\("confirmLabel"\), "destructive"\) \{ if \(idle\) \{ keepDialog\(null\); act\(open\.optString\("command", "archiveAction"\), open\.getJSONObject\("action"\)\) \} \}/);
 
 assert.match(contextsUi, /confirm\(bulk\.getJSONObject\("deleteConfirmation"\), trashTasks\(selected, revisions\), "contextsAction"\)/);
 assert.match(reviewUi, /"delete" -> confirm\(bulk\.getJSONObject\("deleteConfirmation"\), trashTasks\(selected, bulk\.getJSONObject\("taskRevisions"\)\), "reviewAction"\)/);
@@ -3553,7 +3551,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     const followLink = /val follow = \{ target: JSONObject ->([\s\S]*?)\n        Unit\n    \}/.exec(editorUi)?.[1];
     assert(followLink, 'the editor has an explicit link-follow handler');
-    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\), ::t\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) go\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
+    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) go\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
     assert.match(taskViewUi, /withLink\(LinkAnnotation\.Clickable\(target\.toString\(\), TextLinkStyles\(SpanStyle\(color = tint, textDecoration = TextDecoration\.Underline\)\)\) \{ follow\(target\) \}\)/);
 
     for (const [name, text] of Object.entries(pass10)) {
@@ -10391,7 +10389,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
 
     const attachmentLink = /if \(plan\.getString\("kind"\) == "link"\) \{([\s\S]*?)\n    \}/.exec(source('Attachments.kt'))?.[1] ?? '';
-    assert.match(attachmentLink, /openExternalLink\(context, uri, t, \{ failure -> Log\.w\(CoreHost\.TAG, attachmentLaunchLog\("link", uri, failure\)\) \}, diagnostic\)/, 'a failed attachment link offers Copy link');
+    assert.match(attachmentLink, /openExternalLink\(context, uri, \{ failure -> Log\.w\(CoreHost\.TAG, attachmentLaunchLog\("link", uri, failure\)\) \}, diagnostic\)/, 'a failed attachment link offers Copy link');
     assert.doesNotMatch(attachmentLink, /failedMessage/);
     for (const file of ['TaskEditor.kt', 'ProjectDetails.kt', 'InboxViewModel.kt']) {
         assert.match(source(file), /openExternalLink\(context, target\.getString\("href"\)/, `${file}'s external links offer Copy link`);
@@ -10621,7 +10619,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
 {
     const projects = source('ProjectsScreen.kt');
-    assert.match(projects, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 64\.3\.dp\)\.background\(c\.cardBg\)\.bottomBorder\(c\.border\)\.padding\(horizontal = 8\.dp\),/);
+    assert.match(projects, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 64\.3\.dp\)\.background\(c\.cardBg\)\.bottomBorder\(c\.border\)\.padding\(start = 12\.dp, end = 11\.dp\),/);
 }
 
 
@@ -10992,6 +10990,72 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         'the editor\'s discard question is RN\'s themed alert: Cancel, Discard (red), Save (tint), stacked');
     assert.doesNotMatch(leave, /AlertDialog\(/, 'the discard question is not a one-row Material dialog');
     console.log('Project detail is full screen, sequence cues are spoken only, and the discard question stacks like RN');
+}
+{
+    const rnStyles = readFileSync(resolve(app, '../mobile/components/projects-screen/projects-screen.styles.ts'), 'utf8');
+    assert.match(rnStyles, /modalHeader: \{[^}]*padding: 16,/, 'RN pads the project header 16 on each side');
+    assert.match(rnStyles, /backButton: \{\s+padding: 8,\s+\}/, 'RN draws the back chevron 8 inside its button');
+    assert.match(rnStyles, /projectHeaderActionButton: \{\s+width: 38,\s+height: 38,\s+borderRadius: 10,\s+borderWidth: 1,[^}]*marginLeft: 8,/, 'RN draws a 38 actions button 8 after the title');
+    const rnDetail = readFileSync(resolve(app, '../mobile/components/projects-screen/ProjectDetailModal.tsx'), 'utf8');
+    assert.match(rnDetail, /<Ionicons name="chevron-back" size=\{24\} color=\{tc\.tint\} \/>\s+<\/TouchableOpacity>\s+<TextInput\s+style=\{\[styles\.modalTitle, \{ color: tc\.text, marginLeft: 8, flex: 1 \}\]\}/, 'RN starts the title 8 after the back button');
+    const header = code(source('ProjectsScreen.kt'));
+    assert.match(header, /\.bottomBorder\(c\.border\)\.padding\(start = 12\.dp, end = 11\.dp\),\s+verticalAlignment = Alignment\.CenterVertically\) \{\s+val back = t\("common\.back"\)\s+IconButton\(onClick = model::backFromProject,[^\n]*\n\s+Icon\(Lucide\.ChevronLeft, null, tint = c\.tint, modifier = Modifier\.size\(24\.dp\)\)\s+\}\s+ProjectTitleField\([^\n]*Modifier\.weight\(1f\)\.padding\(start = 8\.dp\)\)/,
+        'a 48 dp back target 12 from the edge draws the chevron at RN\'s 24; the title text starts at 68, where RN\'s TextInput padding puts it');
+    assert.match(header, /Box\(Modifier\.padding\(start = 3\.dp\)\.size\(48\.dp\)\s+\.clickable\(actionsPress, null,[^\n]*\{ projectDetails\.openActions\(\) \}[\s\S]{0,200}?testTag\("project-actions-menu-button"\), contentAlignment = Alignment\.Center\) \{\s+Box\(Modifier\.size\(38\.dp\)\.clip\(actionsShape\)\.background\(c\.filterBg\)\.rnBorder\(1\.dp, c\.border, actionsShape\)\.indication\(actionsPress, LocalIndication\.current\),/,
+        'a 48 dp actions target 11 from the edge draws RN\'s 38 button 16 from the edge and 8 after the title');
+
+    const rn = (file) => readFileSync(resolve(app, '../mobile', file), 'utf8');
+    for (const [file, pattern] of [
+        ['components/use-quick-capture-audio.ts', /Alert\.alert\(t\('quickAdd\.audioErrorTitle'\), t\('quickAdd\.audioErrorBody'\)\)/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(projectTypeHelpLabel, projectTypeHelpText\)/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(\s+t\('projects\.title'\),\s+t\('projects\.deleteConfirm'\),\s+\[\s+\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: t\('common\.delete'\),\s+style: 'destructive',/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /'projects\.cancelConfirmTitle'[\s\S]{0,600}?style: 'cancel' \},\s+\{\s+text: tFallback\(t, 'projects\.cancel', 'Cancel project'\),\s+style: 'destructive',/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(\s+sectionTitle,\s+deleteConfirm,\s+\[\s+\{ text: cancelLabel, style: 'cancel' \},\s+\{\s+text: deleteLabel,\s+style: 'destructive',/],
+        ['components/settings/calendar-settings-screen.tsx', /\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: t\('common\.delete'\),\s+style: 'destructive',/],
+        ['components/settings/about-settings-screen.tsx', /showAlert: \(title, message, buttons\) => Alert\.alert\(title, message, buttons\.map/],
+        ['components/settings/feedback-settings-modal.tsx', /Alert\.alert\(text\.noEmailTitle, text\.noEmailDescription, \[\s+\{ text: text\.addEmail, style: 'cancel', onPress: \(\) => \{\s+if \(visit\.current === promptedIn\) emailRef\.current\?\.focus\(\);/],
+        ['components/settings/ai-settings-screen.tsx', /Alert\.alert\(\s+prompt\.title,\s+prompt\.message,\s+\[\s+\{\s+text: prompt\.cancel,\s+style: 'cancel',/],
+        ['app/(drawer)/(tabs)/focus.tsx', /resolveText\('savedFilters\.deleteTitle', 'Delete saved filter\?'\),\s+filter\.name,\s+\[\s+\{ text: resolveText\('common\.cancel', 'Cancel'\), style: 'cancel' \},\s+\{\s+text: resolveText\('common\.delete', 'Delete'\),\s+style: 'destructive',/],
+        ['app/(drawer)/trash.tsx', /\{ text: confirmation\.cancelLabel, style: 'cancel' \},\s+\{\s+text: confirmation\.confirmLabel,\s+style: 'destructive',/],
+        ['components/task-edit/use-task-edit-attachments.ts', /Alert\.alert\(t\('attachments\.title'\), outcome\.message\)/],
+        ['components/inbox-processing/useInboxProcessingController.ts', /Alert\.alert\(alert\.title, alert\.message\)/],
+        ['lib/open-external-link.ts', /Alert\.alert\(t\('common\.error'\), tFallback\(t, 'markdown\.openLinkFailed',[\s\S]{0,200}?\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: tFallback\(t, 'markdown\.copyLink', 'Copy link'\),/],
+        ['components/settings/sync-settings-screen.tsx', /\{ text: t\('settings\.analyticsHeartbeatKeepEnabled'\), style: 'cancel' \},\s+\{\s+text: t\('settings\.analyticsHeartbeatDisableConfirm'\),\s+onPress: saveSetting,/],
+        ['components/settings/use-sync-settings-transport-actions.ts', /\{ text: tr\('common\.cancel'\), style: 'cancel', onPress: \(\) => resolve\(false\) \},\s+\{ text: tr\('settings\.syncMissingFilesContinue'\), onPress: \(\) => resolve\(true\) \},\s+\],\s+\{ cancelable: true,/],
+        ['components/task-edit/TaskEditFormTab.tsx', /Alert\.alert\(taskEditorLayoutHelpLabel, taskEditorLayoutHelpText\)/],
+    ]) assert.match(rn(file), pattern, `RN shows this question through its themed alert (${file})`);
+
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
+        assert.doesNotMatch(code(source(file)), /\bAlertDialog\b/, `${file}: every alert is RN's themed alert, not a Material dialog`);
+    }
+    const themed = code(source('ThemedAlert.kt'));
+    assert.match(themed, /fun ThemedAlert\(title: String, message: String\?, okTag: String\? = null, onDismiss: \(\) -> Unit\) =\s+ThemedAlert\(title, message, listOf\(AlertButton\(t\("common\.ok"\), "default", okTag, onDismiss\)\), onDismiss\)/,
+        'a bare alert gets one OK button, as RN\'s normalizeButtons gives it');
+    assert.match(themed, /button\.tag\?\.let \{ testTag = it \}/, 'alert buttons keep their device-check tags');
+    assert.match(readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8'), /messageContent: \{\s+paddingRight: 2,\s+\}/, 'RN keeps 2 free at the message\'s right edge');
+    assert.match(themed, /Modifier\.heightIn\(max = 240\.dp\)\.verticalScroll\(rememberScrollState\(\)\)\.padding\(end = 2\.dp\)/, 'the message wraps at RN\'s width');
+    for (const [file, pattern] of [
+        ['CaptureScreen.kt', /ThemedAlert\(title, message, okTag = "voice-alert-ok", onDismiss = ::dismissVoiceAlert\)/],
+        ['ProjectDetails.kt', /ThemedAlert\(title, text\) \{ help = null \}/],
+        ['ProjectDetails.kt', /AlertButton\(t\("common\.cancel"\), "cancel"\) \{ actionConfirm = null \},\s+AlertButton\(confirm, "destructive"\) \{ if \(cancel\) lifecycle\("cancel"\) else delete\(\) \},\s+\)\) \{ actionConfirm = null \}/],
+        ['ProjectDetails.kt', /ThemedAlert\(title, t\("projects\.deleteSectionConfirm"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel"\) \{ sectionDelete = null \},\s+AlertButton\(t\("common\.delete"\), "destructive"\)/],
+        ['CalendarSettings.kt', /AlertButton\(question\.getString\("cancel"\), "cancel", screen::closeConfirm\),\s+AlertButton\(question\.getString\("confirm"\), "destructive", "calendar-delete-confirm", screen::delete\),/],
+        ['AboutSettings.kt', /if \(button\.optString\("style"\) == "cancel"\) AlertButton\(button\.getString\("text"\), "cancel", "about-alert-cancel", about::dismissAlert\)\s+else AlertButton\(button\.getString\("text"\), "default", "about-alert-action"\) \{ about\.pressAlert\(button, context\) \}/],
+        ['AboutSettings.kt', /AlertButton\(text\.getString\("addEmail"\), "cancel"\) \{ confirmNoEmail = false; emailFocus\.requestFocus\(\) \},\s+AlertButton\(text\.getString\("sendWithoutEmail"\), "default"\)/],
+        ['AISettings.kt', /AlertButton\(prompt\.getString\("cancel"\), "cancel", "ai-consent-cancel", ai::decline\),\s+AlertButton\(prompt\.getString\("agree"\), "default", "ai-consent-agree", ai::agree\),\s+\), ai::decline\)/],
+        ['FocusControls.kt', /AlertButton\(confirm\.getString\("cancelLabel"\), "cancel", ::back\),\s+AlertButton\(confirm\.getString\("confirmLabel"\), "destructive"\)/],
+        ['MenuWidgets.kt', /"confirm" -> ThemedAlert\(open\.getString\("title"\), open\.getString\("message"\), listOf\(\s+AlertButton\(open\.getString\("cancelLabel"\), "cancel"\) \{ keepDialog\(null\) \},\s+AlertButton\(open\.getString\("confirmLabel"\), "destructive"\)/],
+        ['Attachments.kt', /ThemedAlert\(t\("attachments\.title"\), message, onDismiss = ::dismissAlert\)/],
+        ['AIActions.kt', /ThemedAlert\(alert\.first, alert\.second, okTag = "ai-alert-ok", onDismiss = model\.ai::dismiss\)/],
+        ['SettingsScreen.kt', /AlertButton\(confirm\.getString\("keepLabel"\), "cancel", "analytics-keep", close\),\s+AlertButton\(confirm\.getString\("disableLabel"\), "default", "analytics-disable"\)/],
+        ['SyncSettings.kt', /AlertButton\(question\.getString\("cancelLabel"\), "cancel", "sync-missing-files-cancel"\) \{ answer\(false\) \},\s+AlertButton\(question\.getString\("continueLabel"\), "default", "sync-missing-files-continue"\) \{ answer\(true\) \},\s+\)\) \{ answer\(false\) \}/],
+        ['TaskEditor.kt', /if \(help\) ThemedAlert\(t\("taskEdit\.editorLayoutHelpLabel"\), t\("taskEdit\.editorLayoutHelpText"\)\) \{ help = false \}/],
+        ['UpNoteLink.kt', /ThemedAlert\(t\("common\.error"\), t\("markdown\.openLinkFailed"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", close\),\s+AlertButton\(t\("markdown\.copyLink"\), "default"\) \{/],
+        ['UpNoteLink.kt', /if \(offer\.copyFailed\) ThemedAlert\(t\("common\.error"\), t\("markdown\.copyLinkFailed"\), onDismiss = close\)/],
+        ['MainActivity.kt', /FailureBannerHost\(banners\)\s+LinkCopyAlert\(\)/],
+    ]) assert.match(code(source(file)), pattern, `${file}: RN's themed alert with RN's button order and styles`);
+    console.log('The project header and every alert match RN');
 }
 {
     const { hostGateGaps } = await import('../../ios-native/scripts/check-host-gates.mjs');

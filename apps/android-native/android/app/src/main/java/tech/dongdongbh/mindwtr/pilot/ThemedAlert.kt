@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,7 +40,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 
 
-data class AlertButton(val label: String, val style: String, val onPress: () -> Unit)
+data class AlertButton(val label: String, val style: String, val tag: String?, val onPress: () -> Unit) {
+    constructor(label: String, style: String, onPress: () -> Unit) : this(label, style, null, onPress)
+}
+
+
+@Composable
+fun ThemedAlert(title: String, message: String?, okTag: String? = null, onDismiss: () -> Unit) =
+    ThemedAlert(title, message, listOf(AlertButton(t("common.ok"), "default", okTag, onDismiss)), onDismiss)
 
 
 @Composable
@@ -48,14 +57,14 @@ fun ThemedAlert(title: String, message: String?, buttons: List<AlertButton>, onD
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
-        Box(Modifier.fillMaxSize().background(theme.alertScrim).clickable(role = Role.Button) { onDismiss() }.semantics { contentDescription = title }
+        Box(Modifier.fillMaxSize().background(theme.alertScrim).clickable(role = Role.Button) { onDismiss() }.semantics { contentDescription = title; testTagsAsResourceId = true }
             .padding(24.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(18.dp)
             Column(Modifier.fillMaxWidth().shadow(14.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
                 .pointerInput(Unit) { detectTapGestures { } }.testTag("themed-alert").padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, style = rnText(20, 700), color = c.text, modifier = Modifier.semantics { heading() })
                 message?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = rnText(16, 400, 23), color = c.secondaryText, modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
+                    Text(it, style = rnText(16, 400, 23), color = c.secondaryText, modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(end = 2.dp))
                 }
                 val primary = buttons.indexOfLast { it.style != "cancel" && it.style != "destructive" }.takeIf { it == buttons.lastIndex } ?: -1
                 val content: @Composable (Modifier) -> Unit = { weight ->
@@ -63,7 +72,7 @@ fun ThemedAlert(title: String, message: String?, buttons: List<AlertButton>, onD
                         val fill = when { button.style == "destructive" -> c.danger; index == primary -> c.tint; else -> c.filterBg }
                         Box(weight.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(fill)
                             .rnBorder(1.dp, if (fill == c.filterBg) c.border else fill, RoundedCornerShape(12.dp))
-                            .clearAndSetSemantics { contentDescription = button.label; role = Role.Button; onClick { button.onPress(); true } }
+                            .clearAndSetSemantics { contentDescription = button.label; role = Role.Button; button.tag?.let { testTag = it }; onClick { button.onPress(); true } }
                             .clickable { button.onPress() }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                             Text(button.label, style = rnText(14, 700), color = if (fill == c.filterBg) c.text else c.onTint, textAlign = TextAlign.Center)
                         }

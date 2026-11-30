@@ -35,10 +35,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -322,13 +320,10 @@ fun FocusDialogs(model: InboxViewModel) = with(model.menu.focusControls) {
             val confirm = if (open.optString("kind") == "deleteFilter") controls.optJSONObject("savedFilters")?.optJSONObject("deleteConfirm")
             else controls.getJSONObject("filterSheet").getJSONObject("removeConfirm")
             if (confirm == null) return@with
-            AlertDialog(
-                onDismissRequest = { back() },
-                title = { Text(confirm.getString("title")) },
-                text = { Text(open.getString("name")) },
-                confirmButton = { TextButton(onClick = { confirmed() }, enabled = model.menu.idle) { Text(confirm.getString("confirmLabel")) } },
-                dismissButton = { TextButton(onClick = { back() }) { Text(confirm.getString("cancelLabel")) } },
-            )
+            ThemedAlert(confirm.getString("title"), open.getString("name"), listOf(
+                AlertButton(confirm.getString("cancelLabel"), "cancel", ::back),
+                AlertButton(confirm.getString("confirmLabel"), "destructive") { if (model.menu.idle) confirmed() },
+            ), ::back)
         }
     }
 }

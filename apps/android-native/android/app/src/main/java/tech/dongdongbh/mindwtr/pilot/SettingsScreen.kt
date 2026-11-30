@@ -1246,14 +1246,10 @@ private fun SettingsDialogs(model: InboxViewModel, page: SettingsPage) = with(mo
     if (settings.screen == "data" && settings.local.optBoolean("analyticsConfirm")) page.view.getJSONObject("diagnostics").optJSONObject("analytics")?.let { analytics ->
         val confirm = analytics.getJSONObject("confirm")
         val close = { settings.editLocal { remove("analyticsConfirm") } }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = close,
-            title = { Text(confirm.getString("title")) },
-            text = { Text(confirm.getString("message")) },
-            confirmButton = { androidx.compose.material3.TextButton({ close(); settings.data(analytics.getJSONObject("edit")) }, Modifier.testTag("analytics-disable")) {
-                Text(confirm.getString("disableLabel").uppercase()) } },
-            dismissButton = { androidx.compose.material3.TextButton(close, Modifier.testTag("analytics-keep")) { Text(confirm.getString("keepLabel").uppercase()) } },
-        )
+        ThemedAlert(confirm.getString("title"), confirm.getString("message"), listOf(
+            AlertButton(confirm.getString("keepLabel"), "cancel", "analytics-keep", close),
+            AlertButton(confirm.getString("disableLabel"), "default", "analytics-disable") { close(); settings.data(analytics.getJSONObject("edit")) },
+        ), close)
     }
     if (settings.screen == "calendar") CalendarSettingsDialogs(model)
     if (settings.screen == "gtd-capture") GmailLabelPicker(model)

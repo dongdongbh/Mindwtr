@@ -48,10 +48,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -387,8 +385,7 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
     }
 
     voiceAlert?.let { (title, message) ->
-        AlertDialog(onDismissRequest = ::dismissVoiceAlert, title = { Text(title) }, text = { Text(message) },
-            confirmButton = { TextButton(onClick = ::dismissVoiceAlert, modifier = Modifier.testTag("voice-alert-ok")) { Text(t("common.ok")) } })
+        ThemedAlert(title, message, okTag = "voice-alert-ok", onDismiss = ::dismissVoiceAlert)
     }
 
     val due = view.getJSONObject("due")

@@ -73,6 +73,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 data class ProjectRow(
     val id: String,
@@ -576,7 +579,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
     Column(modifier.navigationBarsPadding()) {
 
 
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.3.dp).background(c.cardBg).bottomBorder(c.border).padding(horizontal = 8.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.3.dp).background(c.cardBg).bottomBorder(c.border).padding(start = 12.dp, end = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
             val back = t("common.back")
             IconButton(onClick = model::backFromProject, enabled = failedAction == null, modifier = Modifier.semantics { contentDescription = back }) {
@@ -586,10 +589,14 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
 
             val actionsLabel = t("projects.actionsLabel")
             val actionsShape = RoundedCornerShape(10.dp)
-            Box(Modifier.padding(start = 8.dp).size(38.dp).clip(actionsShape).background(c.filterBg).rnBorder(1.dp, c.border, actionsShape)
-                .clickable(enabled = writable && detail != null && failedAction == null, role = Role.Button) { projectDetails.openActions() }
+            val actionsPress = remember { MutableInteractionSource() }
+            Box(Modifier.padding(start = 3.dp).size(48.dp)
+                .clickable(actionsPress, null, enabled = writable && detail != null && failedAction == null, role = Role.Button) { projectDetails.openActions() }
                 .semantics { contentDescription = actionsLabel }.testTag("project-actions-menu-button"), contentAlignment = Alignment.Center) {
-                Icon(Ionicons.EllipsisHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(38.dp).clip(actionsShape).background(c.filterBg).rnBorder(1.dp, c.border, actionsShape).indication(actionsPress, LocalIndication.current),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Ionicons.EllipsisHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                }
             }
         }
 

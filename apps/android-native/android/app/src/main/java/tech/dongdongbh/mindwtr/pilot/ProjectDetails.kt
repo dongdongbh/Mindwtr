@@ -36,7 +36,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1273,7 +1272,7 @@ private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boo
     LaunchedEffect(projectId, model.project, notesExpanded, preview, notesDraft, model.busy) { if (notesExpanded && preview && !model.busy) readNotes() }
     val link = { target: JSONObject ->
         when (target.getString("kind")) {
-            "external" -> openExternalLink(context, target.getString("href"), { t(it) }) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            "external" -> openExternalLink(context, target.getString("href")) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
             "task" -> model.openEditor(target.getString("id"), "view")
             "project" -> model.openProject(target.getString("id"))
             else -> Unit
@@ -1431,8 +1430,7 @@ fun ProjectDetailsDialogs(model: InboxViewModel) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     LaunchedEffect(model.project, model.busy) { if (!model.busy) { readTags(); readSections() } }
     help?.let { (title, text) ->
-        AlertDialog(onDismissRequest = { help = null }, title = { Text(title) }, text = { Text(text) },
-            confirmButton = { TextButton(onClick = { help = null }) { Text(t("common.ok")) } })
+        ThemedAlert(title, text) { help = null }
     }
     areaPicker?.let { options ->
         PickerCard(t("projects.areaLabel"), ::closeAreas, "project-area-sheet") {
@@ -1517,11 +1515,10 @@ fun ProjectDetailsDialogs(model: InboxViewModel) = with(model.projectDetails) {
 
         val cancel = action == "cancel"
         val confirm = t(if (cancel) "projects.cancel" else "common.delete")
-        AlertDialog(onDismissRequest = { actionConfirm = null },
-            title = { Text(t(if (cancel) "projects.cancelConfirmTitle" else "projects.title")) },
-            text = { Text(t(if (cancel) "projects.cancelConfirmBody" else "projects.deleteConfirm")) },
-            dismissButton = { TextButton(onClick = { actionConfirm = null }) { Text(t("common.cancel")) } },
-            confirmButton = { TextButton(onClick = { if (cancel) lifecycle("cancel") else delete() }) { Text(confirm, color = LocalTheme.current.colors.danger) } })
+        ThemedAlert(t(if (cancel) "projects.cancelConfirmTitle" else "projects.title"), t(if (cancel) "projects.cancelConfirmBody" else "projects.deleteConfirm"), listOf(
+            AlertButton(t("common.cancel"), "cancel") { actionConfirm = null },
+            AlertButton(confirm, "destructive") { if (cancel) lifecycle("cancel") else delete() },
+        )) { actionConfirm = null }
     }
 }
 
@@ -1999,9 +1996,10 @@ private fun SectionManager(model: InboxViewModel, options: JSONObject) = with(mo
         }
     }
     sectionDelete?.let { section ->
-        AlertDialog(onDismissRequest = { sectionDelete = null }, title = { Text(title) }, text = { Text(t("projects.deleteSectionConfirm")) },
-            dismissButton = { TextButton(onClick = { sectionDelete = null }) { Text(t("common.cancel")) } },
-            confirmButton = { TextButton(onClick = { deleteSection(section.getString("id")) }) { Text(t("common.delete"), color = c.danger) } })
+        ThemedAlert(title, t("projects.deleteSectionConfirm"), listOf(
+            AlertButton(t("common.cancel"), "cancel") { sectionDelete = null },
+            AlertButton(t("common.delete"), "destructive") { deleteSection(section.getString("id")) },
+        )) { sectionDelete = null }
     }
 }
 

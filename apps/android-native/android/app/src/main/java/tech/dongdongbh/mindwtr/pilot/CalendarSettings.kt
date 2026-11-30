@@ -23,11 +23,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +48,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -228,14 +225,10 @@ internal fun CalendarSettings(model: InboxViewModel, view: JSONObject) {
 internal fun CalendarSettingsDialogs(model: InboxViewModel) {
     val screen = model.menu.settings.calendar
     val question = screen.confirm?.getJSONObject("confirm") ?: return
-    AlertDialog(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
-        onDismissRequest = { screen.closeConfirm() },
-        title = { Text(question.getString("title")) },
-        text = { Text(question.getString("message")) },
-        confirmButton = { TextButton(onClick = { screen.delete() }, modifier = Modifier.testTag("calendar-delete-confirm")) { Text(question.getString("confirm"), color = LocalTheme.current.deleteAction) } },
-        dismissButton = { TextButton(onClick = { screen.closeConfirm() }) { Text(question.getString("cancel")) } },
-    )
+    ThemedAlert(question.getString("title"), question.getString("message"), listOf(
+        AlertButton(question.getString("cancel"), "cancel", screen::closeConfirm),
+        AlertButton(question.getString("confirm"), "destructive", "calendar-delete-confirm", screen::delete),
+    ), screen::closeConfirm)
 }
 
 

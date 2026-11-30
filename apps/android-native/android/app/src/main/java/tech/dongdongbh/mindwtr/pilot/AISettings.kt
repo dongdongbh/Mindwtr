@@ -25,11 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -313,13 +311,10 @@ internal fun AISettingsDialogs(model: InboxViewModel, view: JSONObject) {
     val ai = model.menu.settings.ai
     ai.picker?.let { AIPicker(model, view, it) }
     ai.consent?.let { (_, prompt) ->
-        AlertDialog(
-            onDismissRequest = { ai.decline() },
-            title = { Text(prompt.getString("title")) },
-            text = { Text(prompt.getString("message")) },
-            confirmButton = { TextButton(onClick = { ai.agree() }, modifier = Modifier.testTag("ai-consent-agree")) { Text(prompt.getString("agree")) } },
-            dismissButton = { TextButton(onClick = { ai.decline() }, modifier = Modifier.testTag("ai-consent-cancel")) { Text(prompt.getString("cancel")) } },
-        )
+        ThemedAlert(prompt.getString("title"), prompt.getString("message"), listOf(
+            AlertButton(prompt.getString("cancel"), "cancel", "ai-consent-cancel", ai::decline),
+            AlertButton(prompt.getString("agree"), "default", "ai-consent-agree", ai::agree),
+        ), ai::decline)
     }
 }
 

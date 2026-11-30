@@ -37,11 +37,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -502,13 +500,10 @@ fun MenuDialogs(model: InboxViewModel) = with(model.menu) {
         "startReview", "reviewScope", "reviewMove", "reviewTag" -> ReviewDialog(model, open)
         "projectTask" -> ProjectTaskPrompt(model, open)
         WEEKLY_COMPLETE_DIALOG -> WeeklyProjectCompletePrompt(model, open)
-        "confirm" -> AlertDialog(
-            onDismissRequest = { keepDialog(null) },
-            title = { Text(open.getString("title")) },
-            text = { Text(open.getString("message")) },
-            confirmButton = { TextButton(onClick = { keepDialog(null); act(open.optString("command", "archiveAction"), open.getJSONObject("action")) }, enabled = idle) { Text(open.getString("confirmLabel")) } },
-            dismissButton = { TextButton(onClick = { keepDialog(null) }) { Text(open.getString("cancelLabel")) } },
-        )
+        "confirm" -> ThemedAlert(open.getString("title"), open.getString("message"), listOf(
+            AlertButton(open.getString("cancelLabel"), "cancel") { keepDialog(null) },
+            AlertButton(open.getString("confirmLabel"), "destructive") { if (idle) { keepDialog(null); act(open.optString("command", "archiveAction"), open.getJSONObject("action")) } },
+        )) { keepDialog(null) }
     }
 }
 

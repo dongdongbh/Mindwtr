@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -513,7 +512,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     }
     val follow = { target: JSONObject ->
         if (target.getString("kind") == "external") {
-            openExternalLink(context, target.getString("href"), ::t) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
         }
         else if (editor.readOnly || (!editor.dirty && !editsPending)) go(target)
         else { linkAfterLeave = target.toString(); confirmLeave = true }
@@ -691,12 +690,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     if (editor.waitingFor != null) WaitingPrompt(model, editor.waitingFor, locked)
     AIOverlays(model)
 
-    if (help) AlertDialog(
-        onDismissRequest = { help = false },
-        title = { Text(t("taskEdit.editorLayoutHelpLabel")) },
-        text = { Text(t("taskEdit.editorLayoutHelpText")) },
-        confirmButton = { TextButton(onClick = { help = false }) { Text(t("common.ok")) } },
-    )
+    if (help) ThemedAlert(t("taskEdit.editorLayoutHelpLabel"), t("taskEdit.editorLayoutHelpText")) { help = false }
 
     if (confirmLeave) {
         val stay = { confirmLeave = false; linkAfterLeave = null }

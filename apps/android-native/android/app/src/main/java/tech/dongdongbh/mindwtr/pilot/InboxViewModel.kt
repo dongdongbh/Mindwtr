@@ -2294,7 +2294,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     internal fun followMarkdownLink(context: Context, target: JSONObject) {
         when (target.getString("kind")) {
-            "external" -> openExternalLink(context, target.getString("href"), { t(it) }) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            "external" -> openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
             "task" -> openEditor(target.getString("id"), "view")
             "project" -> openProject(target.getString("id"))
         }

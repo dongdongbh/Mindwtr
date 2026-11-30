@@ -28,15 +28,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -350,17 +350,10 @@ internal fun AboutOverlays(model: InboxViewModel, view: JSONObject) {
     val context = LocalContext.current
     if (about.feedback.open) FeedbackModal(model, view.getJSONObject("feedback"))
     about.alert?.let { alert ->
-        val buttons = alert.menuObjects("buttons")
-        val cancel = buttons.firstOrNull { it.optString("style") == "cancel" }
-        val action = buttons.firstOrNull { it.optString("style") != "cancel" }
-
-        AlertDialog(
-            onDismissRequest = { about.dismissAlert() },
-            title = { Text(alert.getString("title")) },
-            text = { Text(alert.getString("message"), modifier = Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { action?.let { TextButton({ about.pressAlert(it, context) }, Modifier.testTag("about-alert-action")) { Text(it.getString("text").uppercase()) } } },
-            dismissButton = { cancel?.let { TextButton({ about.dismissAlert() }, Modifier.testTag("about-alert-cancel")) { Text(it.getString("text").uppercase()) } } },
-        )
+        ThemedAlert(alert.getString("title"), alert.getString("message"), alert.menuObjects("buttons").map { button ->
+            if (button.optString("style") == "cancel") AlertButton(button.getString("text"), "cancel", "about-alert-cancel", about::dismissAlert)
+            else AlertButton(button.getString("text"), "default", "about-alert-action") { about.pressAlert(button, context) }
+        }, about::dismissAlert)
     }
 }
 
@@ -379,13 +372,11 @@ private fun FeedbackModal(model: InboxViewModel, view: JSONObject) {
     val canSend = check?.optBoolean("canSubmit") == true && draft.status != "sending"
     val sent = draft.status == "sent"
     var confirmNoEmail by remember { mutableStateOf(false) }
-    if (confirmNoEmail) AlertDialog(
-        onDismissRequest = { confirmNoEmail = false },
-        title = { Text(text.getString("noEmailTitle")) },
-        text = { Text(text.getString("noEmailDescription")) },
-        confirmButton = { TextButton(onClick = { confirmNoEmail = false; if (canSend) about.send() }) { Text(text.getString("sendWithoutEmail")) } },
-        dismissButton = { TextButton(onClick = { confirmNoEmail = false }) { Text(text.getString("addEmail")) } },
-    )
+    val emailFocus = remember { FocusRequester() }
+    if (confirmNoEmail) ThemedAlert(text.getString("noEmailTitle"), text.getString("noEmailDescription"), listOf(
+        AlertButton(text.getString("addEmail"), "cancel") { confirmNoEmail = false; emailFocus.requestFocus() },
+        AlertButton(text.getString("sendWithoutEmail"), "default") { confirmNoEmail = false; if (canSend) about.send() },
+    )) { confirmNoEmail = false }
     Dialog(onDismissRequest = { about.closeFeedback() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
@@ -463,7 +454,8 @@ private fun FeedbackModal(model: InboxViewModel, view: JSONObject) {
                     FeedbackField(draft.message, text.getString("message"), text.getJSONObject("messagePlaceholders").getString(draft.category), multiline = true,
                         tag = "feedback-message") { typed -> about.edit { copy(message = typed.take(limit)) } }
                     FieldLabel(text.getString("email"))
-                    FeedbackField(draft.email, text.getString("email"), text.getString("emailPlaceholder"), multiline = false, tag = "feedback-email") { typed ->
+                    FeedbackField(draft.email, text.getString("email"), text.getString("emailPlaceholder"), multiline = false, tag = "feedback-email",
+                        modifier = Modifier.focusRequester(emailFocus)) { typed ->
                         about.edit { copy(email = typed) }
                     }
                     if (draft.category == "bug") {
@@ -536,13 +528,13 @@ private fun PrimaryButton(label: String, enabled: Boolean, spinning: Boolean, mo
 
 
 @Composable
-private fun FeedbackField(value: String, label: String, placeholder: String, multiline: Boolean, tag: String, change: (String) -> Unit) {
+private fun FeedbackField(value: String, label: String, placeholder: String, multiline: Boolean, tag: String, modifier: Modifier = Modifier, change: (String) -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(value, change, singleLine = !multiline, cursorBrush = SolidColor(c.tint),
         textStyle = (if (multiline) rnText(14, 400, 20) else rnText(14, 400)).copy(color = c.text),
         keyboardOptions = if (multiline) KeyboardOptions.Default else KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (multiline) 126.dp else 44.dp).clip(shape).background(c.bg).rnBorder(1.dp, c.border, shape)
+        modifier = modifier.fillMaxWidth().heightIn(min = if (multiline) 126.dp else 44.dp).clip(shape).background(c.bg).rnBorder(1.dp, c.border, shape)
             .semantics { contentDescription = label }.testTag(tag),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 12.dp, vertical = if (multiline) 10.dp else 12.dp), contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {

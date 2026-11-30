@@ -300,6 +300,8 @@ class MainActivity : FragmentActivity() {
 
                 FailureBannerHost(banners)
 
+                LinkCopyAlert()
+
                 if (writable && screen == Screen.Focus && modal == null && open == null && flow == null && searching == null && listed == null) PomodoroPicker(model)
 
                 if (writable) AttachmentOverlays(model)
