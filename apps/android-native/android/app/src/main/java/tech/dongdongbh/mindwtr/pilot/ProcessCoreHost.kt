@@ -237,7 +237,7 @@ internal object ProcessCoreHost {
 
 
     fun aboutStartup(runtime: CoreHost) {
-        if (!aboutStarted.compareAndSet(false, true)) return
+        if (isSandbox(runtime) || !aboutStarted.compareAndSet(false, true)) return
         Thread({
             runCatching { runtime.aboutRequest("sendAboutHeartbeat", "{}") }
                 .onSuccess { Log.i(CoreHost.TAG, "Native Android heartbeat sent=${it.optBoolean("sent")}") }

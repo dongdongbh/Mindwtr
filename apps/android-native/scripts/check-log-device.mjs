@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { box, check, connect, evidenced, fail, inboxCount, Stopped, switchOn, tab, tabSelected, tagged, withDescription } from './device.mjs';
+import { DISPOSABLE_PACKAGES } from './run-device-batch.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -17,12 +18,12 @@ const app = resolve(import.meta.dirname, '..');
 const apk = apkArg ?? resolve(app, 'android/app/build/outputs/apk/play/debug/app-play-debug.apk');
 const adbBin = process.env.ADB ?? '/home/dd/Android/Sdk/platform-tools/adb';
 const aapt2 = process.env.AAPT2 ?? '/home/dd/Android/Sdk/build-tools/36.1.0/aapt2';
-const PKG = 'tech.dongdongbh.mindwtr.nativeclient.dev';
-const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
-if (apkPackage !== PKG) {
-    console.error(`REFUSED: ${apk} is package "${apkPackage}", not ${PKG}`);
+const PKG = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
+if (!DISPOSABLE_PACKAGES.includes(PKG)) {
+    console.error(`REFUSED: ${apk} is package "${PKG}", not one of ${DISPOSABLE_PACKAGES.join(', ')}`);
     process.exit(2);
 }
+const SYNCED_TO_DROPBOX = 'tech.dongdongbh.mindwtr.nativeclient.dev';
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
 const TAG = 'MindwtrNativeDev';
 const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
@@ -200,6 +201,26 @@ try {
     check(command > enabledAt && lines[command].scope === 'native-android' && lines[command].context.outcome === 'saved' && lines[command].context.category === 'storage',
         `(a) the switch's command line follows it: ${JSON.stringify(lines[command])}`);
     check(true, `(a) all ${lines.length} lines are RN's format (compact JSON, RN's key order, ISO time, text context)`);
+
+
+    const relaunch = async () => {
+        await device.stopApp();
+        device.launch(ACTIVITY);
+        requireAppFront();
+        return waitFor('the Inbox', onInbox, 60_000);
+    };
+    const secret = `Logsecret${Date.now()}`;
+    await relaunch();
+    if (PKG !== SYNCED_TO_DROPBOX) await device.capture(secret);
+    await relaunch();
+    nodes = await openData();
+    check(switchOn(nodes, words.debugLogging) === true, '(e) Debug logging stays on after a restart');
+    let restarted = null;
+    for (let wait = 0; wait < 40 && !(restarted = logText())?.includes('v1.4.0/sql-array-rows'); wait += 1) await sleep(500);
+    writeFileSync(resolve(work, 'restart.log'), restarted ?? '');
+    const rows = parseLines(restarted ?? fail(`no ${LOG} after the restart`)).find((line) => line.context?.releaseCheck === 'v1.4.0/sql-array-rows');
+    check(Number(rows?.context.replies) > 0, `(e) the restart writes the v1.4.0 ledger line with replies above 0: ${JSON.stringify(rows)}`);
+    check(PKG === SYNCED_TO_DROPBOX || !restarted.includes(secret), `(e) the log never holds the captured task's text (${PKG === SYNCED_TO_DROPBOX ? 'skipped: no capture into a synced library' : secret})`);
 
 
     await tap(await revealTag('settings-share-log'));
