@@ -28,6 +28,8 @@
     <string>$(MINDWTR_ANALYTICS_HEARTBEAT_URL)</string>
     <key>MindwtrReleaseVersion</key>
     <string>$(MINDWTR_RELEASE_VERSION)</string>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>MindwtrWatchEnabled</key>
     <true/>
     <key>MindwtrFeedbackEndpointURL</key>
