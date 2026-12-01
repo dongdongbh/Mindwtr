@@ -357,6 +357,29 @@ describe('native host contract: Settings › About against RN\'s frozen fixture'
         expect(bound.events.filter((event) => event[0] === 'fetch')).toHaveLength(1);
     });
 
+    it('sends RN\'s opt-out event once after the opt-out is saved, and re-arms it after opting back in', async () => {
+        const bound = device({ heartbeatUrl: 'https://analytics.example.test/', storage: { 'mindwtr-analytics-distinct-id': 'rn-id' } });
+        bound.host.app = { ...bound.host.app, platform: 'ios', platformVersion: '17.5.1', osRelease: '17.5.1' };
+        const contract = await openContract(bound, 'en', {}, 'analyticsAbout');
+        const optOuts = () => bound.events.filter((event) => event[0] === 'fetch')
+            .map((event) => (event[1] as { body: Record<string, string> }).body)
+            .filter((body) => body.event === 'opt_out');
+        expect(value(await contract.setDataSetting({ requestId: '00000000-0000-4000-8000-000000000011', edit: { type: 'analyticsOptOut', value: true } })).changed).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(optOuts()).toHaveLength(0);
+        expect(bound.storage.has('mindwtr-analytics-opt-out-sent')).toBe(false);
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: true });
+        expect(optOuts()).toHaveLength(1);
+        expect(optOuts()[0]).toMatchObject({ distinct_id: 'rn-id', analytics_enabled: 'false' });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: false });
+        expect(optOuts()).toHaveLength(1);
+        await useTaskStore.getState().updateSettings({ analytics: { heartbeatEnabled: true } });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: false });
+        await useTaskStore.getState().updateSettings({ analytics: { heartbeatEnabled: false } });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: true });
+        expect(optOuts()).toHaveLength(2);
+    });
+
     it('asks for the store review when RN would, recording the attempt first', async () => {
         const rn = fixture.observations.storeReviews as { name: string; requested: boolean; storage: Record<string, string> }[];
         const day = 24 * 60 * 60 * 1000;

@@ -22,7 +22,9 @@ import {
 } from './about-settings-model';
 import {
     isMobileAnalyticsHeartbeatConfigured,
+    resetHeartbeatOptOutMarker,
     resolveMobileAnalyticsVersion,
+    sendMobileAnalyticsOptOut,
     sendMobileDailyHeartbeat,
     type MobileAnalyticsHeartbeatConfig,
     type MobileHeartbeatDevice,
@@ -363,6 +365,24 @@ export function createAboutMethods(deps: Deps) {
             }
             if (sent) {
                 try { host.logInfo('Native analytics heartbeat sent', { releaseCheck: 'v1.3.5/native-analytics-heartbeat', channel: config.analyticsHeartbeatChannel || 'fallback' }); } catch {                   }
+            }
+            return { ok: true, value: { sent } };
+        },
+
+
+        async syncAboutAnalyticsOptOut(): Promise<NativeHostResult<{ sent: boolean }>> {
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            const host = deps.host();
+            if (!host) return unavailable();
+            const bound = nativeAboutHeartbeat(host);
+            if (!bound.available) return { ok: true, value: { sent: false } };
+            let sent = false;
+            try {
+                if (useTaskStore.getState().settings.analytics?.heartbeatEnabled === false) sent = await sendMobileAnalyticsOptOut(bound.config, bound.device);
+                else await resetHeartbeatOptOutMarker(bound.device.storage);
+            } catch {
+
             }
             return { ok: true, value: { sent } };
         },

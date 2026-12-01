@@ -227,7 +227,7 @@ final class AttachmentOpenHostTests: XCTestCase {
         rnCandidate = true; try await testRelocatedCopiedContainerReadsOnlyCurrentTargetWhileOldURIStillExists()
     }
 
-    func testCandidateRelocatedOpenMissingHashAndInvalidMetadataRefuseForBothOwners() async throws {
+    func testCandidateRelocatedOpenInvalidHashAndMetadataRefuseForBothOwners() async throws {
         rnCandidate = true; try await testRelocatedHashSizeAndCanonicalUUIDAreRequiredForBothOwners()
     }
 
@@ -748,13 +748,14 @@ final class AttachmentOpenHostTests: XCTestCase {
 
     func testRelocatedHashSizeAndCanonicalUUIDAreRequiredForBothOwners() async throws {
         let container = try oldContainer285(), bytes = Data("plain".utf8)
-        var attachments: [[String: Any]] = [], names: [String] = []
-        for failure in ["missingHash", "invalidHash", "wrongHash", "wrongSize", "booleanSize", "fractionalSize", "nonUUID", "uppercaseUUID", "valid"] {
+        var attachments: [[String: Any]] = [], names: [String] = [], legacyOpens: Set<String> = []
+        for failure in ["missingHash", "missingHashAndSize", "invalidHash", "wrongHash", "wrongSize", "booleanSize", "fractionalSize", "nonUUID", "uppercaseUUID", "valid"] {
             let id = failure == "nonUUID" ? "non-uuid" : failure == "uppercaseUUID" ? "A1111111-B222-4333-8444-555555555555" : UUID().uuidString.lowercased()
             let name = id + ".txt"; names.append(name)
             var selected = hashed285(id, uri: managed.appendingPathComponent(name).absoluteString, bytes: bytes)
             switch failure {
-            case "missingHash": selected.removeValue(forKey: "fileHash")
+            case "missingHash": selected.removeValue(forKey: "fileHash"); if rnCandidate { legacyOpens.insert(id) }
+            case "missingHashAndSize": selected.removeValue(forKey: "fileHash"); selected.removeValue(forKey: "size")
             case "invalidHash": selected["fileHash"] = "not a hash"
             case "wrongHash": selected["fileHash"] = String(repeating: "b", count: 64)
             case "wrongSize": selected["size"] = bytes.count + 1
@@ -773,7 +774,7 @@ final class AttachmentOpenHostTests: XCTestCase {
             _ = try sql("UPDATE tasks SET attachments=? WHERE id=?", [json([selected]), taskID])
             _ = try sql("UPDATE projects SET attachments=? WHERE id=?", [json([selected]), projectID])
             let host = core(); _ = try await host.start(); let before = try rows(), projects = try projectRows(), count = try relocatedMarkers285()
-            if id == (attachments.last?["id"] as? String) {
+            if id == (attachments.last?["id"] as? String) || legacyOpens.contains(id) {
                 let task = try await opened(host, [selected], id: id), project = try await projectOpened(host, id: id)
                 XCTAssertEqual(task["status"] as? String, "available"); XCTAssertEqual(project["status"] as? String, "available")
                 XCTAssertEqual(try relocatedMarkers285() - count, 2)
@@ -783,6 +784,75 @@ final class AttachmentOpenHostTests: XCTestCase {
                 XCTAssertEqual(try relocatedMarkers285(), count)
             }
             XCTAssertEqual(try rows(), before); XCTAssertEqual(try projectRows(), projects); await host.close()
+        }
+        XCTAssertEqual(try files.map(inode), identities); XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, Array(repeating: bytes, count: files.count))
+    }
+
+    private func legacyMarkers() throws -> Int {
+        guard FileManager.default.fileExists(atPath: log.path) else { return 0 }
+        return try String(contentsOf: log).components(separatedBy: "v1.4.0/ios-legacy-attachment-open").count - 1
+    }
+
+    func testCandidateRelocatedHashlessRNFileAndPhotoOpenForBothOwners() async throws {
+        rnCandidate = true
+        let container = try oldContainer285(), bytes = Data("plain".utf8)
+        let ids = (0..<2).map { _ in UUID().uuidString.lowercased() }, names = zip(ids, ["pdf", "jpg"]).map { $0.0 + "." + $0.1 }
+        let oldFiles = names.map { managed.appendingPathComponent($0) }
+        let attachments = zip(zip(ids, oldFiles), ["application/pdf", "image/jpeg"]).map { pair -> [String: Any] in
+            var selected = item(pair.0.0, uri: pair.0.1.absoluteString, mime: pair.1)
+            selected["size"] = bytes.count
+            return selected
+        }
+        try await seed(attachments); try seedProject(attachments)
+        for file in oldFiles { try bytes.write(to: file) }
+        try relocate285(container)
+        let currentFiles = names.map { managed.appendingPathComponent($0) }, identities = try currentFiles.map(inode)
+        let host = core(); _ = try await host.start(); let before = try rows(), projects = try projectRows()
+        for (index, kind) in ["file", "image"].enumerated() {
+            let task = try await opened(host, attachments, id: ids[index]), project = try await projectOpened(host, id: ids[index])
+            for answer in [task, project] {
+                XCTAssertEqual(answer["status"] as? String, "available")
+                XCTAssertEqual(answer["relocatedFrom"] as? String, oldFiles[index].absoluteString)
+                XCTAssertEqual(try plannedURI285(answer), currentFiles[index].absoluteString)
+                XCTAssertEqual((answer["open"] as? [String: Any])?["kind"] as? String, kind)
+            }
+        }
+        XCTAssertEqual(try rows(), before); XCTAssertEqual(try projectRows(), projects)
+        XCTAssertEqual(try currentFiles.map(inode), identities); XCTAssertEqual(try currentFiles.map { try Data(contentsOf: $0) }, [bytes, bytes])
+        XCTAssertEqual(try legacyMarkers(), 4)
+        XCTAssertFalse(try String(contentsOf: log).contains(oldFiles[0].absoluteString))
+        await host.close()
+    }
+
+    func testCandidateRelocatedHashlessRNFileNeedsItsOwnLeafAndRecordedSize() async throws {
+        rnCandidate = true
+        let container = try oldContainer285(), bytes = Data("plain".utf8)
+        var attachments: [[String: Any]] = [], names: [String] = []
+        for failure in ["foreignLeaf", "missingSize", "wrongSize", "booleanSize"] {
+            let id = UUID().uuidString.lowercased(), name = (failure == "foreignLeaf" ? UUID().uuidString.lowercased() : id) + ".pdf"
+            names.append(name)
+            var selected = item(id, uri: managed.appendingPathComponent(name).absoluteString, mime: "application/pdf")
+            switch failure {
+            case "missingSize": selected.removeValue(forKey: "size")
+            case "wrongSize": selected["size"] = bytes.count + 1
+            case "booleanSize": selected["size"] = true
+            default: selected["size"] = bytes.count
+            }
+            attachments.append(selected)
+        }
+        try await seed(attachments); try seedProject(attachments)
+        for name in names { try bytes.write(to: managed.appendingPathComponent(name)) }
+        try relocate285(container)
+        let files = names.map { managed.appendingPathComponent($0) }, identities = try files.map(inode)
+        for selected in attachments {
+            let id = try XCTUnwrap(selected["id"] as? String)
+            _ = try sql("UPDATE tasks SET attachments=? WHERE id=?", [json([selected]), taskID])
+            _ = try sql("UPDATE projects SET attachments=? WHERE id=?", [json([selected]), projectID])
+            let host = core(); _ = try await host.start(); let before = try rows(), projects = try projectRows()
+            await refused { _ = try await self.opened(host, [selected], id: id) }
+            await refused { _ = try await self.projectOpened(host, id: id) }
+            XCTAssertEqual(try rows(), before); XCTAssertEqual(try projectRows(), projects); XCTAssertEqual(try legacyMarkers(), 0)
+            await host.close()
         }
         XCTAssertEqual(try files.map(inode), identities); XCTAssertEqual(try files.map { try Data(contentsOf: $0) }, Array(repeating: bytes, count: files.count))
     }

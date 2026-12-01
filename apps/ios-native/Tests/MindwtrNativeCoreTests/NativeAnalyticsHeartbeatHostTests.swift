@@ -1,7 +1,32 @@
 import Darwin
 import Foundation
+import Security
 import XCTest
 @testable import MindwtrNativeCore
+
+private final class AnalyticsRecordingProtocol: URLProtocol {
+    private static let lock = NSLock()
+    private static var bodies: [[String: Any]] = []
+    static func reset() { lock.lock(); bodies = []; lock.unlock() }
+    static var recorded: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return bodies }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while true { let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }; data.append(buffer, count: count) }
+        }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        Self.lock.lock(); Self.bodies.append(body); Self.lock.unlock()
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
 
 final class NativeAnalyticsHeartbeatHostTests: XCTestCase {
     private var root: URL!, bundle: URL!
@@ -92,6 +117,43 @@ final class NativeAnalyticsHeartbeatHostTests: XCTestCase {
         XCTAssertEqual((try settings()["analytics"] as? [String: Any])?["heartbeatEnabled"] as? Bool, false)
         let optedOut = try await analytics(core)
         XCTAssertEqual(optedOut?["value"] as? Bool, true)
+    }
+
+    func testOptOutSendsOneOptOutEventWithRNsDistinctIDAsRNDoes() async throws {
+        NativeAppInfo.install(NativeAppInfo.encode(info: ["CFBundleDisplayName": "Mindwtr", "CFBundleShortVersionString": "1.4.0", "CFBundleVersion": "7",
+            "MindwtrAnalyticsHeartbeatURL": "https://analytics.example.test/"], bundleIdentifier: "tech.dongdongbh.mindwtr", systemVersion: "17.5.1", isPad: false, isDev: false))
+        AnalyticsRecordingProtocol.reset()
+        let faults = HostIOFaults(), configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AnalyticsRecordingProtocol.self]; faults.httpConfiguration = configuration
+        faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
+        faults.secretStatus = { _, _ in errSecItemNotFound }
+        let core = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults, deviceStorage: (containerURL: container, bundleIdentifier: namespace))
+        addTeardownBlock { await core.close() }
+        _ = try await core.start()
+        func optOut(_ value: Bool) async throws -> Bool? {
+            _ = try await core.call("dataSetting", argumentsJSON: json([json(["requestId": UUID().uuidString.lowercased(),
+                "edit": ["type": "analyticsOptOut", "value": value]])]))
+            return try object(await core.call("syncAboutAnalyticsOptOut", argumentsJSON: "[]"))["sent"] as? Bool
+        }
+        let sent = try await optOut(true)
+        XCTAssertEqual(sent, true)
+        let events = AnalyticsRecordingProtocol.recorded
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?["event"] as? String, "opt_out")
+        XCTAssertEqual(events.first?["distinct_id"] as? String, "rn-distinct-id")
+        XCTAssertEqual((try settings()["analytics"] as? [String: Any])?["heartbeatEnabled"] as? Bool, false)
+        let repeated = try object(await core.call("syncAboutAnalyticsOptOut", argumentsJSON: "[]"))["sent"] as? Bool
+        XCTAssertEqual(repeated, false)
+        let optedIn = try await optOut(false)
+        XCTAssertEqual(optedIn, false)
+        let again = try await optOut(true)
+        XCTAssertEqual(again, true)
+        XCTAssertEqual(AnalyticsRecordingProtocol.recorded.compactMap { $0["event"] as? String }, ["opt_out", "opt_out"])
+        _ = try await core.call("logLine", argumentsJSON: json(["Native iOS analytics opt-out finished",
+            json(["releaseCheck": "v1.4.0/ios-analytics-opt-out", "optedOut": "true", "sent": "true"])]))
+        let logged = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"))
+        XCTAssertTrue(logged.contains("\"releaseCheck\":\"v1.4.0/ios-analytics-opt-out\""))
+        XCTAssertTrue(logged.contains("Native iOS analytics opt-out finished"))
     }
 
     func testWithoutAppInfoThereIsNoHeartbeatOrOptOutRow() async throws {

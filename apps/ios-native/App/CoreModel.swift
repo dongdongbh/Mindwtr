@@ -15920,6 +15920,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func setAnalyticsOptOut(_ value: Bool) async {
         guard diagnosticsToggleEnabled else { return }
         await submitDataSetting(["type": "analyticsOptOut", "value": value])
+        guard let currentHost = host else { return }
+        let sent = (try? await query("syncAboutAnalyticsOptOut"))?.flag("sent") == true
+        _ = try? await currentHost.call("logLine", argumentsJSON: json([
+            "Native iOS analytics opt-out finished",
+            try json(["releaseCheck": "v1.4.0/ios-analytics-opt-out", "optedOut": value ? "true" : "false", "sent": sent ? "true" : "false"]),
+        ]))
     }
 
     func saveArchiveRetention(never: Bool = false) async {

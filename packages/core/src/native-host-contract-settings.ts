@@ -1169,8 +1169,10 @@ export function createSettingsMethods(deps: SettingsDeps) {
 
                 const bound = edit.type === 'analyticsOptOut' && written.ok ? heartbeat() : null;
                 if (bound) {
-                    const follow = edit.value ? sendMobileAnalyticsOptOut(bound.config, bound.device) : resetHeartbeatOptOutMarker(bound.device.storage);
-                    void follow.catch(() => undefined);
+                    if (bound.device.platform !== 'ios') {
+                        const follow = edit.value ? sendMobileAnalyticsOptOut(bound.config, bound.device) : resetHeartbeatOptOutMarker(bound.device.storage);
+                        void follow.catch(() => undefined);
+                    }
                     logInfo('Native analytics opt-out changed', { scope: 'analytics', context: { releaseCheck: 'v1.3.5/native-analytics-opt-out', optedOut: String(edit.value) } });
                 }
                 return settleWrite(written, { changed: true, deviceWrites: [] });

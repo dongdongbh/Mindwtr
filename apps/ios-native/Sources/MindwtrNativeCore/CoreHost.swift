@@ -27035,6 +27035,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-someday-order-retry-dropped", tokens: ["reason"])
         case "Native iOS Retry tap returned":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-retry-tap-returned", tokens: ["reason"])
+        case "Native iOS analytics opt-out finished":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-analytics-opt-out", tokens: ["optedOut", "sent"])
         case "Native iOS link title lookup":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-link-title-fetch", tokens: ["kind", "outcome"])
         case "Native iOS saved list kept Today widget filter":
@@ -32973,17 +32975,25 @@ private final class Engine: @unchecked Sendable {
     }
 
 
-    private func relocatedFileOpenURI(_ selected: [String: Any]) throws -> String? {
+    private func relocatedFileOpenURI(_ selected: [String: Any], legacyHashless: Bool = false) throws -> String? {
         guard let uri = selected["uri"] as? String else { throw Self.ownedSaveFailure }
         let managed = try mixedSaveManagedURI(), prefix = Data(managed.utf8), target = Data(uri.utf8)
         let leaf = target.dropFirst(prefix.count)
         if target.starts(with: prefix), !leaf.isEmpty, !leaf.contains(47) { return nil }
         guard let id = selected["id"] as? String, id.utf8.count == 36,
               UUID(uuidString: id)?.uuidString.lowercased() == id,
-              let hash = selected["fileHash"] as? String, hash.utf8.count == 64,
-              hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }),
               let slash = uri.lastIndex(of: "/"), slash < uri.index(before: uri.endIndex) else { throw Self.ownedSaveFailure }
         let oldPath = try Self.mixedSaveCanonicalPath(uri, directory: false)
+        if Self.relocationHashless(selected) {
+            let name = (oldPath as NSString).lastPathComponent
+            guard legacyHashless, rnAdoptionContainerURL != nil, Self.ownedEqual((name as NSString).deletingPathExtension, id),
+                  Self.relocationSize(selected) != nil else { throw Self.ownedSaveFailure }
+        } else {
+            guard let hash = selected["fileHash"] as? String, hash.utf8.count == 64,
+                  hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else {
+                throw Self.ownedSaveFailure
+            }
+        }
         let original = String(uri[...slash])
         let current = try Self.mixedSaveCanonicalPath(managed, directory: true)
         if let container = rnAdoptionContainerURL {
@@ -33010,8 +33020,26 @@ private final class Engine: @unchecked Sendable {
         }
         return URL(fileURLWithPath: current + "/" + (oldPath as NSString).lastPathComponent, isDirectory: false).absoluteString
     }
-    private func relocatedFileOpenProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof?, selected: [String: Any]) throws {
+    private func recordLegacyHashlessOpen(_ owner: String) {
+        if let context = try? Self.ownedJSON(["releaseCheck": "v1.4.0/ios-legacy-attachment-open", "owner": owner, "outcome": "prepared"]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS RN attachment without a file hash opened after a container move", context])
+        }
+    }
+    private static func relocationHashless(_ selected: [String: Any]) -> Bool {
+        selected["fileHash"] == nil || selected["fileHash"] is NSNull
+    }
+    private static func relocationSize(_ selected: [String: Any]) -> Int64? {
+        guard let size = selected["size"], isInteger(size), let number = size as? NSNumber,
+              number.doubleValue >= 0, number.doubleValue <= 9_007_199_254_740_991 else { return nil }
+        return number.int64Value
+    }
+    private func relocatedFileOpenProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof?, selected: [String: Any],
+                                        legacyHashless: Bool = false) throws {
         guard let proof else { return }
+        if legacyHashless && Self.relocationHashless(selected) {
+            guard Self.relocationSize(selected) == proof.size else { throw Self.ownedSaveFailure }
+            return
+        }
         guard let hash = selected["fileHash"] as? String, Self.ownedEqual(proof.sha256, hash.lowercased()) else { throw Self.ownedSaveFailure }
         if let size = selected["size"] {
             guard Self.isInteger(size), let number = size as? NSNumber,
@@ -33067,7 +33095,7 @@ private final class Engine: @unchecked Sendable {
                     guard try self.mixedSaveFileBinding(self.journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
                           try self.mixedSaveFileBinding(self.editorDrafts.url, maximumBytes: 3_000_000) == relocatedEditor,
                           try self.editorDrafts.read()?.attempt == nil,
-                          Self.ownedEqual(try self.relocatedFileOpenURI(selected) ?? "", relocatedURI ?? ""),
+                          Self.ownedEqual(try self.relocatedFileOpenURI(selected, legacyHashless: true) ?? "", relocatedURI ?? ""),
                           Self.equalJSON(try self.relocatedFileOpenRow(table: "tasks", id: id, selected: selected), row) else { throw failure }
                 }
             }
@@ -33081,7 +33109,7 @@ private final class Engine: @unchecked Sendable {
                   let selected = attachments.first(where: { ($0["id"] as? String).map { Self.ownedEqual($0, selectedID) } == true }),
                   selected["kind"] as? String == "file", selected["deletedAt"] == nil,
                   let uri = selected["uri"] as? String else { throw failure }
-            relocatedURI = try relocatedFileOpenURI(selected)
+            relocatedURI = try relocatedFileOpenURI(selected, legacyHashless: true)
             if relocatedURI != nil {
                 try requireNoAttachmentDraft()
                 relocatedEditor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)
@@ -33102,7 +33130,7 @@ private final class Engine: @unchecked Sendable {
             let coordinator = try NativeAttachmentDraftCoordinator(databaseURL: databaseURL, jobs: jobs,
                 requireOwner: owner, invoke: { [unowned self] name, args in try self.invoke(name, arguments: args) })
             let before = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected, legacyHashless: true) }
             try owner()
             let result = try relocatedURI == nil
                 ? localAttachmentRequest(name: "openAttachment", requestJSON: requestJSON, cancellation: cancellation)
@@ -33133,7 +33161,7 @@ private final class Engine: @unchecked Sendable {
                       answer["open"] is NSNull, answer["message"] is NSNull || answer["message"] is String else { throw failure }
             }
             let after = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected, legacyHashless: true) }
             guard before == after else { throw failure }
             try liveTask(); try owner()
             if status == "available" {
@@ -33143,6 +33171,7 @@ private final class Engine: @unchecked Sendable {
             if let relocatedURI, status == "available" {
                 let resolved = try relocatedFileOpenResult(result, originalURI: uri, currentURI: relocatedURI)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["relocated-task-file-open", "prepared"])
+                if Self.relocationHashless(selected) { recordLegacyHashlessOpen("task") }
                 try liveTask(); try owner()
                 guard try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation) == before else { throw failure }
                 try owner()
@@ -33176,7 +33205,7 @@ private final class Engine: @unchecked Sendable {
                     guard try self.mixedSaveFileBinding(self.journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
                           try self.mixedSaveFileBinding(self.editorDrafts.url, maximumBytes: 3_000_000) == relocatedEditor,
                           try self.editorDrafts.read()?.attempt == nil,
-                          Self.ownedEqual(try self.relocatedFileOpenURI(selected) ?? "", relocatedURI ?? ""),
+                          Self.ownedEqual(try self.relocatedFileOpenURI(selected, legacyHashless: true) ?? "", relocatedURI ?? ""),
                           Self.equalJSON(try self.relocatedFileOpenRow(table: "projects", id: id, selected: selected), row) else { throw failure }
                 }
             }
@@ -33206,7 +33235,7 @@ private final class Engine: @unchecked Sendable {
             let matches = attachments.filter { ($0["id"] as? String).map { Self.ownedEqual($0, selectedID) } == true }
             guard matches.count == 1, let selected = matches.first, selected["kind"] as? String == "file",
                   selected["deletedAt"] == nil, let uri = selected["uri"] as? String, !uri.isEmpty else { throw failure }
-            relocatedURI = try relocatedFileOpenURI(selected)
+            relocatedURI = try relocatedFileOpenURI(selected, legacyHashless: true)
             if relocatedURI != nil {
                 try requireNoAttachmentDraft()
                 relocatedEditor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)
@@ -33218,7 +33247,7 @@ private final class Engine: @unchecked Sendable {
             let coordinator = try NativeAttachmentDraftCoordinator(databaseURL: databaseURL, jobs: jobs,
                 requireOwner: owner, invoke: { [unowned self] name, args in try self.invoke(name, arguments: args) })
             let before = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected, legacyHashless: true) }
             try liveProject()
             let result = try invoke("projectLocalFileOpenPlan", arguments: [requestJSON, before != nil], localCancellation: cancellation)
             try liveProject()
@@ -33246,7 +33275,7 @@ private final class Engine: @unchecked Sendable {
                 guard answer["open"] is NSNull, answer["message"] is String else { throw failure }
             }
             let after = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected, legacyHashless: true) }
             guard before == after else { throw failure }
             try liveProject()
             if status == "available" {
@@ -33257,6 +33286,7 @@ private final class Engine: @unchecked Sendable {
             if let relocatedURI, status == "available" {
                 let resolved = try relocatedFileOpenResult(result, originalURI: uri, currentURI: relocatedURI)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["relocated-project-file-open", "prepared"])
+                if Self.relocationHashless(selected) { recordLegacyHashlessOpen("project") }
                 try liveProject(); try owner()
                 guard try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation) == before else { throw failure }
                 try owner()
