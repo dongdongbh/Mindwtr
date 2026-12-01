@@ -413,8 +413,8 @@ export function DateField({
                     {labelToken && <QuickAddTokenBadge t={t} token={labelToken} />}
                 </TaskEditorFieldLabel>
             ) : null}
-            <div className={cn('flex w-full items-center gap-2', timeInput && 'flex-wrap')}>
-                <div className={cn('relative min-w-0 flex-1', timeInput && 'basis-36')}>
+            <div className={cn('flex w-full items-center gap-1.5', timeInput && 'flex-wrap')}>
+                <div className={cn('relative min-w-0 flex-1', timeInput && 'basis-28')}>
                     <input
                         ref={inputRef}
                         autoFocus={autoFocus}
@@ -442,7 +442,7 @@ export function DateField({
                             }
                         }}
                         className={cn(
-                            `${dateInputClassName} w-full pr-8`,
+                            `${dateInputClassName} w-full pr-7`,
                             isDraftInvalid && 'border-warning ring-1 ring-inset ring-warning/50',
                         )}
                     />

@@ -55,6 +55,46 @@ import {
     writeStoredTaskEditorRightColumnWidth,
 } from './task-editor-column-width';
 
+const TASK_EDITOR_DATE_FIELDS = new Set<TaskEditorFieldId>(['startTime', 'dueDate', 'reviewAt']);
+
+type TaskEditorSectionFieldGroup =
+    | { kind: 'field'; fieldId: TaskEditorFieldId; index: number }
+    | { kind: 'dateRow'; fieldIds: TaskEditorFieldId[] };
+
+function groupConsecutiveDateFields(
+    sectionFields: TaskEditorFieldId[],
+    hasProject: boolean,
+): TaskEditorSectionFieldGroup[] {
+    const firstDestinationIndex = sectionFields.findIndex((id) => id === 'area' || id === 'project');
+    const groups: TaskEditorSectionFieldGroup[] = [];
+    let pendingDateFields: TaskEditorFieldId[] = [];
+
+    const flushDateFields = () => {
+        if (pendingDateFields.length === 0) return;
+        if (pendingDateFields.length === 1) {
+            const fieldId = pendingDateFields[0];
+            groups.push({ kind: 'field', fieldId, index: sectionFields.indexOf(fieldId) });
+        } else {
+            groups.push({ kind: 'dateRow', fieldIds: pendingDateFields });
+        }
+        pendingDateFields = [];
+    };
+
+    sectionFields.forEach((fieldId, index) => {
+        if ((fieldId === 'area' || fieldId === 'project') && index !== firstDestinationIndex) return;
+        if (fieldId === 'section' && !hasProject) return;
+        if (TASK_EDITOR_DATE_FIELDS.has(fieldId)) {
+            pendingDateFields.push(fieldId);
+            return;
+        }
+        flushDateFields();
+        groups.push({ kind: 'field', fieldId, index });
+    });
+
+    flushDateFields();
+    return groups;
+}
+
 interface TaskItemEditorProps {
     t: (key: string) => string;
     draft: TaskDraft;
@@ -494,7 +534,10 @@ export function TaskItemEditor({
         <div
             key={fieldId}
             ref={fieldId === 'attachments' ? attachmentsFieldRef : undefined}
-            className={fieldId === 'status' && somedaySectionControl ? 'space-y-3' : undefined}
+            className={cn(
+                'min-w-0',
+                fieldId === 'status' && somedaySectionControl && 'space-y-3',
+            )}
         >
             {renderField(fieldId)}
             {fieldId === 'status' ? somedaySectionControl : null}
@@ -517,6 +560,22 @@ export function TaskItemEditor({
         return renderFieldWithExtras(fieldId);
     };
 
+    const renderSectionFields = (sectionFields: TaskEditorFieldId[]) =>
+        groupConsecutiveDateFields(sectionFields, Boolean(editProjectId)).map((group) => {
+            if (group.kind === 'dateRow') {
+                return (
+                    <div
+                        key={`date-row-${group.fieldIds.join('-')}`}
+                        data-testid="task-editor-date-row"
+                        className="grid grid-cols-[repeat(auto-fit,minmax(min(14.5rem,100%),1fr))] gap-3 items-start"
+                    >
+                        {group.fieldIds.map((fieldId) => renderFieldWithExtras(fieldId))}
+                    </div>
+                );
+            }
+            return renderSectionField(group.fieldId, group.index, sectionFields);
+        });
+
     const detailsSection = detailsFields.length > 0 && (
         <div className={cn('min-w-0', isTwoColumnModal && 'lg:pr-6')}>
             <TaskEditorSection
@@ -525,7 +584,7 @@ export function TaskItemEditor({
                 open={detailsOpen}
                 onToggle={() => setDetailsOpen((prev) => !prev)}
             >
-                {detailsFields.map((fieldId, index) => renderSectionField(fieldId, index, detailsFields))}
+                {renderSectionFields(detailsFields)}
             </TaskEditorSection>
         </div>
     );
@@ -690,7 +749,7 @@ export function TaskItemEditor({
             )}>
             {basicFieldsBeforeOrganizers.length > 0 && (
                 <div className="space-y-3">
-                    {basicFieldsBeforeOrganizers.map((fieldId) => renderFieldWithExtras(fieldId))}
+                    {renderSectionFields(basicFieldsBeforeOrganizers)}
                 </div>
             )}
             {organizerFields.length > 0 && (
@@ -701,7 +760,7 @@ export function TaskItemEditor({
             {showFallbackSomedaySection ? somedaySectionControl : null}
             {basicFieldsAfterOrganizers.length > 0 && (
                 <div className="space-y-3">
-                    {basicFieldsAfterOrganizers.map((fieldId) => renderFieldWithExtras(fieldId))}
+                    {renderSectionFields(basicFieldsAfterOrganizers)}
                 </div>
             )}
             <div className="space-y-3">
@@ -716,7 +775,7 @@ export function TaskItemEditor({
                             open={schedulingOpen}
                             onToggle={() => setSchedulingOpen((prev) => !prev)}
                         >
-                            {schedulingFields.map((fieldId, index) => renderSectionField(fieldId, index, schedulingFields))}
+                            {renderSectionFields(schedulingFields)}
                         </TaskEditorSection>
                     )}
                     {organizationFields.length > 0 && (
@@ -726,7 +785,7 @@ export function TaskItemEditor({
                             open={organizationOpen}
                             onToggle={() => setOrganizationOpen((prev) => !prev)}
                         >
-                            {organizationFields.map((fieldId, index) => renderSectionField(fieldId, index, organizationFields))}
+                            {renderSectionFields(organizationFields)}
                         </TaskEditorSection>
                     )}
                 </div>

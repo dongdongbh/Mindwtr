@@ -744,4 +744,47 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
         expect(getByRole('button', { name: 'Destination' })).toBeInTheDocument();
         expect(getByRole('button', { name: 'Phase 1' })).toBeInTheDocument();
     });
+
+    it('groups consecutive date fields in a responsive grid row while preserving configured field order', () => {
+        const { getAllByTestId } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={['status', 'dueDate', 'startTime']}
+                detailsFields={['description', 'reviewAt', 'startTime', 'dueDate', 'checklist']}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: true }}
+            />
+        );
+
+        const dateRows = getAllByTestId('task-editor-date-row');
+        expect(dateRows).toHaveLength(2);
+        expect(dateRows[0].className).toContain('grid-cols-[repeat(auto-fit,minmax(min(14.5rem,100%),1fr))]');
+        expect(Array.from(dateRows[0].children).map((child) => child.textContent)).toEqual([
+            'field:reviewAt',
+            'field:startTime',
+            'field:dueDate',
+        ]);
+        expect(Array.from(dateRows[1].children).map((child) => child.textContent)).toEqual([
+            'field:dueDate',
+            'field:startTime',
+        ]);
+    });
+
+    it('does not wrap single or non-consecutive date fields in a date row', () => {
+        const { queryByTestId, getByText } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                detailsFields={['startTime', 'recurrence', 'dueDate']}
+                schedulingFields={['reviewAt']}
+                sectionOpenDefaults={{ basic: true, scheduling: true, organization: false, details: true }}
+            />
+        );
+
+        expect(queryByTestId('task-editor-date-row')).not.toBeInTheDocument();
+        expect(getByText('field:startTime')).toBeInTheDocument();
+        expect(getByText('field:recurrence')).toBeInTheDocument();
+        expect(getByText('field:dueDate')).toBeInTheDocument();
+        expect(getByText('field:reviewAt')).toBeInTheDocument();
+    });
 });
