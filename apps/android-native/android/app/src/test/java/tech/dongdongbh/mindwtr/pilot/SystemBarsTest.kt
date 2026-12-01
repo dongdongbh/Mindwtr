@@ -33,4 +33,11 @@ class SystemBarsTest {
         assertEquals(dark, systemBarStyle(dark, dark = true, sdk = 25).navigationColor)
         assertEquals(light, systemBarStyle(light, dark = false, sdk = 26).navigationColor)
     }
+
+    @Test fun railedTabListsClearTheNavigationBarWhenNoBottomTabBarIsShown() {
+        assertTrue(tabContentNeedsNavigationBarPadding(railed = true, projectOpen = false))
+        assertFalse(tabContentNeedsNavigationBarPadding(railed = false, projectOpen = false))
+        assertFalse(tabContentNeedsNavigationBarPadding(railed = false, projectOpen = true))
+        assertFalse(tabContentNeedsNavigationBarPadding(railed = true, projectOpen = true))
+    }
 }

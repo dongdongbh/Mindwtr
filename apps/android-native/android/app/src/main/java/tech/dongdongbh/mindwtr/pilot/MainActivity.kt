@@ -261,7 +261,7 @@ class MainActivity : FragmentActivity() {
                                             Box(Modifier.weight(1f)) {
                                                 Column(Modifier.fillMaxSize()) {
 
-                                                    Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).clipToBounds()) {
+                                                    Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).then(if (tabContentNeedsNavigationBarPadding(railed, projectOpen)) Modifier.navigationBarsPadding() else Modifier).clipToBounds()) {
                                                         when (screen) {
                                                             Screen.Inbox -> InboxList(model, Modifier.fillMaxSize())
                                                             Screen.Focus -> FocusList(model, Modifier.fillMaxSize())
@@ -465,6 +465,8 @@ private fun tabToastBottomAboveNavigationBar(noTabBar: Boolean): Dp {
     val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     return (if (noTabBar) rnToastBottom(navigation) else rnTabToastBottom(navigation)) - navigation
 }
+
+internal fun tabContentNeedsNavigationBarPadding(railed: Boolean, projectOpen: Boolean): Boolean = railed && !projectOpen
 
 internal fun tabBarHeight(navigation: Dp): Dp = 66.dp + if (navigation >= 20.dp) navigation - 12.dp else 0.dp
 

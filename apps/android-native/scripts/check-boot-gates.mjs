@@ -2465,7 +2465,7 @@ assert.match(banner, /Text\(message,[\s\S]*?liveRegion = LiveRegionMode\.Asserti
     const order = ['MenuScreenHost(model, listed)', 'Screen.Inbox -> InboxList(', 'FailureBannerHost(banners)', 'PomodoroPicker(model)', 'StartupPromptOverlays(model)'].map((text) => root.indexOf(text));
     assert(order.every((index, i) => index > (i ? order[i - 1] : -1)), `the banner floats over every screen and under RN's modals ${order}`);
 }
-assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.clipToBounds\(\)\)/);
+assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.then\(if \(tabContentNeedsNavigationBarPadding\(railed, projectOpen\)\) Modifier\.navigationBarsPadding\(\) else Modifier\)\.clipToBounds\(\)\)/);
 
 assert.match(activity, /clearAndSetSemantics \{ text = AnnotatedString\(spoken\); heading\(\) \}/);
 assert.match(activity, /val spoken = listOfNotNull\(title, note, count\?\.toString\(\)\)\.joinToString\(" · "\)/);
@@ -4349,7 +4349,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(captureModalUi, /if \(modal\.confirm != null\) cancelLines\(\) else if \(modal\.destinationQuery != null\) closeDestination\(\) else cancel\(leave = false\)/);
 
 
-    assert.match(captureModalUi, /Box\(Modifier\.fillMaxSize\(\)\.background\(c\.bg\)\.imePadding\(\)\.semantics \{ testTagsAsResourceId = true \}\.testTag\("capture-modal"\)\)/);
+    assert.match(captureModalUi, /Box\(Modifier\.fillMaxSize\(\)\.background\(c\.bg\)\.systemBarsPadding\(\)\.imePadding\(\)\.semantics \{ testTagsAsResourceId = true \}\.testTag\("capture-modal"\)\)/);
     assert.match(readFileSync(resolve(app, '../mobile/components/CaptureForm.tsx'), 'utf8'), /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
 
 
@@ -10979,6 +10979,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(activity, /val projectOpen = screen == Screen\.Projects && openProjectId != null && !quick/);
     assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)/, 'an open project hides the tab rail, as RN\'s full-screen modal covers it');
     assert.match(activity, /if \(!railed && !projectOpen\) Box\([\s\S]{0,400}?\{ TabBar\(model\) \}/, 'an open project hides the bottom tab bar, as RN\'s full-screen modal covers it');
+    assert.match(activity, /internal fun tabContentNeedsNavigationBarPadding\(railed: Boolean, projectOpen: Boolean\): Boolean = railed && !projectOpen/);
+    assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.then\(if \(tabContentNeedsNavigationBarPadding\(railed, projectOpen\)\) Modifier\.navigationBarsPadding\(\) else Modifier\)\.clipToBounds\(\)\)/,
+        'railed tab lists stop above the navigation bar when no bottom tab bar is shown');
     assert.match(projectsUi, /onDispose \{ menu\.projectShown = false; projectDetails\.closeOverlays\(\) \}\s+\}\s+Column\(modifier\.navigationBarsPadding\(\)\) \{/, 'the full-screen project stops above the navigation bar');
 
     const rnEditorActions = readFileSync(resolve(app, '../mobile/components/task-edit/use-task-edit-actions.ts'), 'utf8');
