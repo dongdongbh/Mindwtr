@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Sync: a sync warning that stayed after a failed upload, even though later syncs worked, now clears on the next good sync. A failed upload in a sync that changed nothing on the device now waits its retry time like other failed uploads.
+
 - macOS: iCloud sync now brings in the tasks already in iCloud when you turn it on. Before, they could stay missing until something else changed. After this update, the first sync downloads everything once, so tasks that went missing this way appear again.
 
 - Mobile: when Due date is moved into the Scheduling section, a task with a due date now shows that section open with its count badge.

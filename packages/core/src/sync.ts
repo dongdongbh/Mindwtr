@@ -1355,6 +1355,14 @@ const clearPendingRemoteWriteFlag = (data: AppData): AppData => {
 
 const hasPendingRemoteWriteFlag = (data: AppData): boolean => isValidTimestamp(data.settings.pendingRemoteWriteAt);
 
+const hasRetryMarkerWithoutPendingWrite = (data: AppData): boolean => (
+    !hasPendingRemoteWriteFlag(data)
+    && (
+        data.settings.pendingRemoteWriteRetryAt !== undefined
+        || data.settings.pendingRemoteWriteAttempts !== undefined
+    )
+);
+
 const isLocalSyncAbortError = (error: unknown): boolean => (
     error instanceof Error && error.name === 'LocalSyncAbort'
 );
@@ -1449,7 +1457,8 @@ async function performSyncCycleUnlocked(io: SyncCycleIO): Promise<SyncCycleResul
         }
         | undefined;
 
-    if (hasPendingRemoteWriteFlag(localData)) {
+    const retryMarkerWithoutPendingWrite = hasRetryMarkerWithoutPendingWrite(localData);
+    if (hasPendingRemoteWriteFlag(localData) || retryMarkerWithoutPendingWrite) {
         const blockedMs = getPendingRemoteWriteBlockedMs(localData, nowIso);
         if (blockedMs > 0) {
             const seconds = Math.max(1, Math.ceil(blockedMs / 1000));
@@ -1462,9 +1471,15 @@ async function performSyncCycleUnlocked(io: SyncCycleIO): Promise<SyncCycleResul
             };
         }
         pendingRemoteWriteMeta = {
-            pendingAt: localData.settings.pendingRemoteWriteAt as string,
+            pendingAt: retryMarkerWithoutPendingWrite ? nowIso : localData.settings.pendingRemoteWriteAt as string,
             attempts: getPendingRemoteWriteAttemptCount(localData),
         };
+        if (retryMarkerWithoutPendingWrite) {
+            logInfo('Sync retried a remote write whose retry marker had no pending write', {
+                scope: 'sync',
+                context: { releaseCheck: 'v1.4.0/stale-retry-marker', attempts: pendingRemoteWriteMeta.attempts },
+            });
+        }
         if (typeof io.flushPendingLocalBeforeRetryRead === 'function') {
             await io.flushPendingLocalBeforeRetryRead();
         }
@@ -1651,7 +1666,10 @@ async function performSyncCycleUnlocked(io: SyncCycleIO): Promise<SyncCycleResul
 
                 io.onStep?.('write-local');
                 await yieldToUi();
-                await saveRemoteWriteRetrySchedule(io, withPendingRemoteWriteRetry(finalData, nowIso, error));
+                await saveRemoteWriteRetrySchedule(
+                    io,
+                    withPendingRemoteWriteRetry(withPendingRemoteWriteFlag(finalData, nowIso), nowIso, error),
+                );
             }
             throw error;
         }
