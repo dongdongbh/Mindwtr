@@ -9,6 +9,8 @@ import { resolve } from 'node:path';
 const PKG = 'tech.dongdongbh.mindwtr.upgradetest';
 const TAG = 'v1.3.2';
 const V132 = 'ee82a9e3e9a1d4e0c406f5ffff80e768a1f1f812';
+const TAG139 = 'v1.3.9';
+const V139 = '24d99724c599ef05d09f0140f59b5ecf65235b86';
 
 
 const RECOVERY_COMMIT = 'df495e07691b71657932cf7bb406121c3e89d703';
@@ -33,6 +35,7 @@ const patchFix = resolve(import.meta.dirname, 'upgradetest-rn-identity-155.patch
 
 
 const patchParity = resolve(import.meta.dirname, 'upgradetest-rn-identity-parity.patch');
+const patch139 = resolve(import.meta.dirname, 'upgradetest-rn-identity-139.patch');
 const env = { ...process.env, ANDROID_HOME: sdk, ANDROID_SDK_ROOT: sdk, TMPDIR: resolve(home, 'tmp') };
 
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: 'inherit', env, ...options });
@@ -61,8 +64,16 @@ const patchId = sha256(patch).slice(0, 12);
 
 const parityArg = process.argv.find((arg) => arg === '--parity-rn' || arg.startsWith('--parity-rn='));
 const parityCommit = parityArg ? out('git', ['-C', repo, 'rev-parse', `${parityArg.split('=')[1] ?? 'HEAD'}^{commit}`]) : null;
-const patchFor = (commit) => (commit === RN_FIX_COMMIT ? patchFix : commit === parityCommit ? patchParity : patch);
+const patchFor = (commit) => (commit === RN_FIX_COMMIT ? patchFix : commit === V139 ? patch139 : commit === parityCommit ? patchParity : patch);
 const rnApk = (commit, code) => resolve(rnApks, `rn-${commit.slice(0, 12)}-${sha256(patchFor(commit)).slice(0, 12)}-${code}.apk`);
+
+const bunFor = (commit) => {
+    const version = out('git', ['-C', repo, 'show', `${commit}:.bun-version`]);
+    const pinned = resolve(SHARED, `bun-${version}/bun`);
+    if (existsSync(pinned)) return pinned;
+    if (out('bun', ['--version']) === version) return 'bun';
+    return fail(`${commit.slice(0, 12)} pins bun ${version} in .bun-version; put that bun at ${pinned}`);
+};
 
 const checkRnIdentity = (mobile) => {
     const manifest = readFileSync(resolve(mobile, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
@@ -88,7 +99,8 @@ const buildRn = (commit, versionCodes) => {
         execFileSync('bash', ['-c', 'git -C "$1" archive "$2" | tar -x -C "$3"', 'archive', repo, commit, src], { stdio: 'inherit' });
         if (ownInstall) {
             console.log(`bun.lock at ${commit.slice(0, 12)} differs from this checkout: its own frozen install`);
-            run('bun', ['install', '--frozen-lockfile'], { cwd: src, env: { ...env, BUN_TMPDIR: env.TMPDIR } });
+            run(bunFor(commit), ['install', '--frozen-lockfile', '--backend=copyfile'],
+                { cwd: src, env: { ...env, BUN_TMPDIR: env.TMPDIR, BUN_INSTALL_CACHE_DIR: resolve(SHARED, 'bun-cache') } });
         } else {
             linkFarm(resolve(repo, 'node_modules'), resolve(src, 'node_modules'), '@mindwtr');
             mkdirSync(resolve(src, 'node_modules/@mindwtr'));
@@ -147,12 +159,14 @@ try {
     }
     const tagCommit = out('git', ['-C', repo, 'rev-parse', `${TAG}^{commit}`]);
     if (tagCommit !== V132) fail(`${TAG} resolves to ${tagCommit}, not the pinned ${V132}`);
-    const wanted = [[V132, 152], [RECOVERY_COMMIT, 154], [RN_FIX_COMMIT, 155], ...(parityCommit ? [[parityCommit, 151]] : [])]
+    const tag139Commit = out('git', ['-C', repo, 'rev-parse', `${TAG139}^{commit}`]);
+    if (tag139Commit !== V139) fail(`${TAG139} resolves to ${tag139Commit}, not the pinned ${V139}`);
+    const wanted = [[V132, 152], [RECOVERY_COMMIT, 154], [RN_FIX_COMMIT, 155], [V139, 152], [V139, 154], ...(parityCommit ? [[parityCommit, 151]] : [])]
         .filter(([commit, code]) => process.argv.includes('--rebuild-rn') || !existsSync(rnApk(commit, code)));
     for (const commit of new Set(wanted.map(([source]) => source))) {
         buildRn(commit, wanted.filter(([source]) => source === commit).map(([, code]) => code));
     }
-    if (wanted.length === 0) console.log(`RN APKs cached for ${V132.slice(0, 12)}, ${RECOVERY_COMMIT.slice(0, 12)} and ${RN_FIX_COMMIT.slice(0, 12)} / patch ${patchId}`);
+    if (wanted.length === 0) console.log(`RN APKs cached for ${V132.slice(0, 12)}, ${RECOVERY_COMMIT.slice(0, 12)}, ${RN_FIX_COMMIT.slice(0, 12)} and ${V139.slice(0, 12)} / patch ${patchId}`);
 
     const nativeDir = resolve(repo, 'apps/android-native/android');
     run('./gradlew', [':app:assemblePlayUpgradetest', '--offline'], { cwd: nativeDir });
@@ -172,13 +186,17 @@ try {
         rn154: describe(rnApk(RECOVERY_COMMIT, 154), 154, true),
         rnFixSource: RN_FIX_COMMIT,
         rn155: describe(rnApk(RN_FIX_COMMIT, 155), 155, true),
+        rn139Source: V139,
+        rn139: describe(rnApk(V139, 152), 152, true),
+        rn139Recovery: describe(rnApk(V139, 154), 154, true),
         ...(parityCommit ? { rnParitySource: parityCommit, rnParity: describe(rnApk(parityCommit, 151), 151, true) } : keptParity),
     };
-    if (new Set([result.rn152.signer, result.native153.signer, result.rn154.signer, result.rn155.signer, result.rnParity?.signer ?? result.rn152.signer]).size !== 1) {
+    if (new Set([result.rn152.signer, result.native153.signer, result.rn154.signer, result.rn155.signer, result.rn139.signer, result.rn139Recovery.signer,
+        result.rnParity?.signer ?? result.rn152.signer]).size !== 1) {
         fail('the APKs have different signers');
     }
     writeFileSync(resolve(apks, 'manifest.json'), `${JSON.stringify(result, null, 2)}\n`);
-    console.log(`\nAll four APKs are ${PKG}, signed by ${result.rn152.signer}\n${resolve(apks, 'manifest.json')}`);
+    console.log(`\nAll APKs are ${PKG}, signed by ${result.rn152.signer}\n${resolve(apks, 'manifest.json')}`);
 } catch (error) {
     console.error(`FAIL: ${error.message}`);
     process.exitCode = 1;

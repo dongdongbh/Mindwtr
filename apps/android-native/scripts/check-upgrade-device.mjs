@@ -10,14 +10,17 @@ import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
 import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections, corePublication, count, firstDifference, isRnPayloadPrefsWrite, publicationContext, widgetPrefs } from './widget-payload.mjs';
 
-const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15'];
-const USAGE = `usage: node check-upgrade-device.mjs <adb-serial> [--only=${SCENARIOS.join(',')}] [--keep]`;
+const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16'];
+const RN_SOURCES = ['1.3.2', '1.3.9'];
+const USAGE = `usage: node check-upgrade-device.mjs <adb-serial> [--only=${SCENARIOS.join(',')}] [--from=${RN_SOURCES.join('|')}] [--keep]`;
 const args = process.argv.slice(2);
 const serials = args.filter((arg) => !arg.startsWith('--'));
 const onlyArg = args.find((arg) => arg.startsWith('--only=')) ?? (process.env.MINDWTR_UPGRADE_ONLY ? `--only=${process.env.MINDWTR_UPGRADE_ONLY}` : undefined);
 const only = onlyArg?.slice('--only='.length).split(',');
-if (serials.length !== 1 || args.some((arg) => arg.startsWith('--') && arg !== '--keep' && arg !== onlyArg)
-    || (only && only.some((scenario) => !SCENARIOS.includes(scenario)))) {
+const fromArg = args.find((arg) => arg.startsWith('--from=')) ?? (process.env.MINDWTR_UPGRADE_FROM ? `--from=${process.env.MINDWTR_UPGRADE_FROM}` : undefined);
+const from = fromArg?.slice('--from='.length) ?? '1.3.2';
+if (serials.length !== 1 || args.some((arg) => arg.startsWith('--') && arg !== '--keep' && arg !== onlyArg && arg !== fromArg)
+    || (only && only.some((scenario) => !SCENARIOS.includes(scenario))) || !RN_SOURCES.includes(from)) {
     console.error(USAGE);
     process.exit(2);
 }
@@ -36,11 +39,13 @@ try {
     console.error(`REFUSED: no ${harness}/apks/manifest.json; run build-upgrade-harness.mjs first`);
     process.exit(2);
 }
-if (built.rnSource !== V132 || !built.recoverySource || !built.rn155) {
+if (built.rnSource !== V132 || !built.recoverySource || !built.rn155 || (from === '1.3.9' && !built.rn139)) {
     console.error('REFUSED: apks/manifest.json predates the pinned sources; rerun build-upgrade-harness.mjs');
     process.exit(2);
 }
-const APKS = { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path };
+const APKS = from === '1.3.9'
+    ? { rn152: built.rn139.path, native153: built.native153.path, rn154: built.rn139Recovery.path, rn155: built.rn139Recovery.path }
+    : { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path };
 
 for (const apk of Object.values(APKS)) {
     const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
@@ -295,13 +300,22 @@ const sameCell = (table, name, before, after) => {
 };
 
 
-const rowChanges = (pre, db) => Object.entries(pre).flatMap(([table, { names, keys, rows: preRows }]) => {
+const sameJson = (table, name, before, after) => {
+    try {
+        const parse = (literal) => JSON.parse(literal.slice(1, -1).replaceAll("''", "'"));
+        return isDeepStrictEqual(parse(before), parse(after));
+    } catch {
+        return false;
+    }
+};
+
+const rowChanges = (pre, db, same = sameCell) => Object.entries(pre).flatMap(([table, { names, keys, rows: preRows }]) => {
     const keyOf = (row) => keys.map((name) => row[name]).join('|');
     const now = new Map(tableRows(db, table, names).map((row) => [keyOf(row), row]));
     return preRows.flatMap((row) => {
         const current = now.get(keyOf(row));
         if (!current) return [`${table} ${keyOf(row)} missing`];
-        return names.filter((name) => !sameCell(table, name, row[name], current[name]))
+        return names.filter((name) => !same(table, name, row[name], current[name]))
             .map((name) => `${table} ${keyOf(row)} ${name}${changedKeys(row[name], current[name])}`);
     });
 });
@@ -1286,7 +1300,7 @@ const scenarioCloudToken = async () => {
 
 const encryptionTool = (op, input, secret) => JSON.parse(execFileSync('bun', ['-e', `
     import { readFileSync, writeFileSync } from 'node:fs';
-    import { decryptLegacySyncArtifactForUpgrade, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from '${coreSrc}/sync-crypto.ts';
+    import { decryptLegacySyncArtifactForUpgrade, decryptSyncArtifact, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from '${coreSrc}/sync-crypto.ts';
     import { buildSyncLocationScope } from '${coreSrc}/sync-encryption.ts';
     const input = JSON.parse(process.env.TOOL_INPUT);
     const salt = Uint8Array.from(Buffer.from(input.salt, 'hex'));
@@ -1298,7 +1312,8 @@ const encryptionTool = (op, input, secret) => JSON.parse(execFileSync('bun', ['-
         const key = Uint8Array.from(Buffer.from(process.env.TOOL_SECRET, 'base64'));
         const bytes = new Uint8Array(readFileSync(input.from));
         const header = inspectSyncArtifact(bytes);
-        const doc = JSON.parse(new TextDecoder().decode(await decryptLegacySyncArtifactForUpgrade(bytes, key)));
+        const plain = header.formatVersion === 1 ? await decryptLegacySyncArtifactForUpgrade(bytes, key) : await decryptSyncArtifact(bytes, key, undefined, { kind: 'document' });
+        const doc = JSON.parse(new TextDecoder().decode(plain));
         doc.tasks.push(input.task);
         writeFileSync(input.to, await encryptSyncArtifact(new TextEncoder().encode(JSON.stringify(doc)), { key, salt, params: input.params }, undefined, { kind: 'document' }));
         console.log(JSON.stringify({ formatVersion: header.formatVersion, salt: Buffer.from(header.salt).toString('hex'), titles: doc.tasks.map((task) => task.title) }));
@@ -1347,9 +1362,11 @@ const scenarioEncryptionKey = async () => {
         await nativeScreen();
         await openNativeSettings(en['settings.sync']);
         await waitFor('native Settings > Sync with RN\'s WebDAV form', (current) => Boolean(tagged(current, 'sync-url')), 30_000);
-        const legacy = await syncNow();
-        check((legacy.failed ?? '').includes('SYNC_ENCRYPTION_LEGACY') && !asksPassphrase(legacy.nodes),
-            `(14) on RN's format-1 library native stops with the one-time format upgrade error, not a passphrase request (${legacy.failed})`);
+        if (from === '1.3.2') {
+            const legacy = await syncNow();
+            check((legacy.failed ?? '').includes('SYNC_ENCRYPTION_LEGACY') && !asksPassphrase(legacy.nodes),
+                `(14) on RN's format-1 library native stops with the one-time format upgrade error, not a passphrase request (${legacy.failed})`);
+        }
 
         const rnDocument = resolve(work, '14-rn-data.json.enc');
         const nextDocument = resolve(work, '14-next-data.json.enc');
@@ -1357,12 +1374,16 @@ const scenarioEncryptionKey = async () => {
         const at = new Date().toISOString();
         const opened = encryptionTool('reseal', { salt, params, from: rnDocument, to: nextDocument,
             task: { id: randomUUID(), title: later, status: 'inbox', contexts: [], tags: [], createdAt: at, updatedAt: at } }, key);
-        check(opened.formatVersion === 1 && opened.salt === salt, `(14) RN encrypted its library with the seeded key (format ${opened.formatVersion}, the seeded salt)`);
+        check(opened.formatVersion === (from === '1.3.9' ? 2 : 1) && opened.salt === salt, `(14) RN encrypted its library with the seeded key (format ${opened.formatVersion}, the seeded salt)`);
         dav.state.files.set(encryptedDocument().path, { body: readFileSync(nextDocument), etag: `"host-${run}"` });
         console.log('INJECTED (14): the library re-encrypted in format 2 with the same key and one more task, as after another device ran the v1.3.9 upgrade');
 
         const done = await syncNow();
-        check(done.failed === null && !asksPassphrase(done.nodes), `(14) native Sync now completed with no passphrase request${done.failed ? `: ${done.failed}` : ''}`);
+        check(!done.failed && !asksPassphrase(done.nodes), `(14) native Sync now finished with no error and no passphrase request${done.failed ? `: ${done.failed}` : ''}`);
+        if (done.failed === '') {
+            await until('the queued sync retry to bring the re-encrypted task', () => rows(pullDatabase('14-retry-poll'), 'SELECT title FROM tasks').some((task) => task.title === later), 60_000);
+            check(!asksPassphrase(await screen()), '(14) the queued retry asked for no passphrase either');
+        }
         neverLogged('14', [key, password, passphrase]);
         await stopApp();
         check(rows(pullDatabase('14-native-db'), 'SELECT title FROM tasks').some((task) => task.title === later),
@@ -1423,6 +1444,257 @@ const scenarioAIKeys = async () => {
     plainNowhere('15', asyncStorage('15-native-rkstorage'), Object.values(keys));
 };
 
+const RICH_PORT = Number(process.env.MINDWTR_UPGRADE_RICH_PORT ?? 18777);
+const AI_CONSENT = 'mindwtr-ai-provider-consent-v1';
+const SYNC_STATUS_KEY = /^lastSync/;
+const LOCAL_SYNC_STATUS = '@mindwtr_local_sync_status_v1';
+const PENDING_WRITE = ['pendingRemoteWriteAt', 'pendingRemoteWriteRetryAt', 'pendingRemoteWriteAttempts'];
+const pendingWrite = (settings) => Object.fromEntries(PENDING_WRITE.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]));
+const settingsData = (db) => JSON.parse(rows(db, 'SELECT data FROM settings WHERE id = 1')[0]?.data ?? '{}');
+const ftsHits = (db, word) => JSON.parse(execFileSync('bun', ['-e', `
+    import { Database } from 'bun:sqlite';
+    const db = new Database(process.env.CHECK_DB);
+    console.log(JSON.stringify(db.query('SELECT t.id FROM tasks_fts f JOIN tasks t ON f.rowid = t.rowid WHERE tasks_fts MATCH ? AND t.deletedAt IS NULL ORDER BY t.id')
+        .all(process.env.WORD).map((row) => row.id)));
+`], { encoding: 'utf8', env: { ...process.env, CHECK_DB: db, WORD: word } }).trim());
+const logLines = () => runAs("sh -c 'cat files/logs/mindwtr.log* 2>/dev/null || true'").split('\n').filter(Boolean);
+const patchRnSettings = (name, patch) => {
+    const db = pullDatabase(name);
+    execFileSync('bun', ['-e', `
+        import { Database } from 'bun:sqlite';
+        const db = new Database(process.env.CHECK_DB);
+        const data = JSON.parse(db.query('SELECT data FROM settings WHERE id = 1').get().data);
+        const patch = JSON.parse(process.env.PATCH);
+        for (const [key, value] of Object.entries(patch)) data[key] = { ...(data[key] ?? {}), ...value };
+        db.query('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(data));
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        db.close();
+    `], { env: { ...process.env, CHECK_DB: db, PATCH: JSON.stringify(patch) } });
+    pushPrivate(db, DB);
+    runAs(`rm -f ${DB}-wal ${DB}-shm`);
+    const backup = asyncStorage(`${name}-backup`).get(JSON_BACKUP);
+    if (!backup) return;
+    const doc = JSON.parse(backup);
+    for (const [key, value] of Object.entries(patch)) doc.settings = { ...doc.settings, [key]: { ...(doc.settings?.[key] ?? {}), ...value } };
+    seedAsyncStorage(`${name}-backup-on`, { [JSON_BACKUP]: JSON.stringify(doc) });
+};
+
+const scenarioRichLibrary = async () => {
+    console.log('\n# 16 a full RN library: areas, people, sections, saved filters, tombstones, an attachment, a pending sync write and device-local state');
+    const folder = `/dav/mindwtr-upgrade-rich-${run}`;
+    const user = `rnrich${run}`;
+    const password = `rnrichpw${run}secret`;
+    const url = `http://127.0.0.1:${RICH_PORT}${folder}`;
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const stamp = { rev: 1, revBy: 'harness-device', createdAt: at, updatedAt: at };
+    const gone = { ...stamp, deletedAt: at };
+    const id = () => randomUUID();
+    const word = { live: `zebra${run}`, gone: `ghost${run}` };
+    const titles = { inbox: `161${run}`, next: `162${run}`, done: `163${run}`, gone: `164${run}`, pending: `165${run}`, native: `168${run}` };
+    const attachmentBytes = Buffer.from(`Harness attachment ü 😀 ${run}\n`);
+    const attachmentId = id();
+    const attachmentPath = `files/attachments/${attachmentId}.txt`;
+    const areas = [{ id: id(), name: `Area16${run}`, color: '#123456', order: 0, ...stamp }, { id: id(), name: `GoneArea16${run}`, order: 1, ...gone }];
+    const people = [{ id: id(), name: `Person16${run}`, note: 'Harness note ü', ...stamp }, { id: id(), name: `GonePerson16${run}`, ...gone }];
+    const projects = [{ id: id(), title: `Project16${run}`, status: 'active', color: '#2563EB', order: 0, tagIds: [], areaId: areas[0].id, ...stamp },
+        { id: id(), title: `GoneProject16${run}`, status: 'active', color: '#2563EB', order: 1, tagIds: [], ...gone }];
+    const sections = [{ id: id(), projectId: projects[0].id, title: `Section16${run}`, order: 0, ...stamp },
+        { id: id(), projectId: projects[0].id, title: `GoneSection16${run}`, order: 1, ...gone }];
+    const tasks = [
+        { id: id(), title: titles.inbox, status: 'inbox', description: `Notes ü 😀 ${word.live}\nsecond line`, priority: 'high', dueDate: '2030-01-15',
+            tags: ['#harness'], contexts: ['@desk'], checklist: [{ id: id(), title: 'Step', isCompleted: true }], areaId: areas[0].id, assignedTo: people[0].name, ...stamp },
+        { id: id(), title: titles.next, status: 'next', projectId: projects[0].id, sectionId: sections[0].id, tags: [], contexts: [], ...stamp },
+        { id: id(), title: titles.done, status: 'done', completedAt: at, tags: [], contexts: [], ...stamp },
+        { id: id(), title: titles.gone, status: 'inbox', description: word.gone, tags: [], contexts: [], ...gone },
+    ];
+    const savedFilters = [{ id: id(), name: `Filter16${run}`, view: 'focus', criteria: { contexts: ['@desk'] }, createdAt: at, updatedAt: at },
+        { id: id(), name: `GoneFilter16${run}`, view: 'next', criteria: {}, createdAt: at, updatedAt: at, deletedAt: at }];
+    const seeded = { tasks, projects, sections, areas, people, saved_filters: savedFilters };
+    const pending = { id: id(), title: titles.pending, createdAt: new Date().toISOString(), source: 'android-quick-capture' };
+    const local = { [AI_CONSENT]: JSON.stringify({ openai: true }), [DISTINCT_ID]: `rn-distinct-${run}` };
+    const dav = await serveWebdav({ port: RICH_PORT, username: user, password });
+    adbRaw('reverse', `tcp:${RICH_PORT}`, `tcp:${RICH_PORT}`);
+    try {
+        await rnFirstStart();
+        patchRnSettings('16-settings', { syncPreferences: { savedFilters: true }, diagnostics: { loggingEnabled: true } });
+        dav.state.files.set(folder, { dir: true });
+        dav.state.files.set(`${folder}/data.json`, { body: Buffer.from(JSON.stringify({ tasks, projects, sections, areas, people, settings: { savedFilters } })), etag: `"seed-${run}"` });
+        seedAsyncStorage('16-rkstorage', { '@mindwtr_sync_backend': 'webdav', '@mindwtr_webdav_url': url, '@mindwtr_webdav_username': user,
+            '@mindwtr_webdav_allow_insecure_http': 'true', '@mindwtr_webdav_password': password, ...local });
+        console.log('INJECTED (16): saved-filter sync and diagnostics logging on in RN\'s settings row, RN\'s WebDAV setup, AI consent and the heartbeat id in RKStorage, '
+            + 'a library on the WebDAV folder (areas, people, a project with sections, tasks, a saved filter, and a tombstone of each)');
+
+        device.launch(RN_ACTIVITY);
+        const rnHas = (db) => Object.entries(seeded).every(([table, items]) => {
+            const present = new Set(rows(db, `SELECT id FROM ${table}`).map((row) => row.id));
+            return items.filter((item) => !item.deletedAt).every((item) => present.has(item.id));
+        });
+        await until('RN to sync the library in', () => rnHas(pullDatabase('16-rn-poll')), 120_000).catch((error) => {
+            const db = pullDatabase('16-rn-evidence');
+            console.log(`evidence - RN rows: ${JSON.stringify(counts(db))}; pendingRemoteWriteAt: ${settingsData(db).pendingRemoteWriteAt}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+
+        const file = resolve(work, '16-attachment.txt');
+        writeFileSync(file, attachmentBytes);
+        runAs('mkdir -p files/attachments');
+        pushPrivate(file, attachmentPath);
+        const added = pullDatabase('16-attach');
+        const edited = new Date().toISOString();
+        const attachment = { id: attachmentId, kind: 'file', title: 'harness-note.txt', uri: `file:///data/user/0/${PKG}/${attachmentPath}`, mimeType: 'text/plain',
+            size: attachmentBytes.length, createdAt: edited, updatedAt: edited };
+        execFileSync('bun', ['-e', `
+            import { Database } from 'bun:sqlite';
+            const db = new Database(process.env.CHECK_DB);
+            db.query('UPDATE tasks SET attachments = ?, updatedAt = ?, rev = rev + 1 WHERE id = ?').run(process.env.ATTACHMENTS, process.env.EDITED, process.env.TASK);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            db.close();
+        `], { env: { ...process.env, CHECK_DB: added, ATTACHMENTS: JSON.stringify([attachment]), EDITED: edited, TASK: tasks[0].id } });
+        pushPrivate(added, DB);
+        runAs(`rm -f ${DB}-wal ${DB}-shm`);
+        console.log(`INJECTED (16): one file in ${attachmentPath} and RN's attachment row for it on task ${titles.inbox}, as after the user attached it`);
+        const uploaded = () => [...dav.state.files.keys()].find((path) => path.includes(attachmentId));
+        device.launch(RN_ACTIVITY);
+        await until('RN to upload the attachment and record its cloud copy', () => {
+            const [row] = rows(pullDatabase('16-attach-poll'), `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`);
+            return Boolean(uploaded()) && Boolean(JSON.parse(row?.attachments ?? '[]')[0]?.cloudKey);
+        }, 120_000).catch((error) => {
+            console.log(`evidence - RN attachment row: ${rows(pullDatabase('16-attach-evidence'), `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+
+        dav.state.failWrites = 1_000_000;
+        queue([pending]);
+        console.log('INJECTED (16): one queued capture; the folder now refuses every data.json write');
+        device.launch(RN_ACTIVITY);
+        await until('RN to import the capture and mark the write it could not send', () => {
+            const db = pullDatabase('16-pending-poll');
+            return rows(db, `SELECT id FROM tasks WHERE id = '${pending.id}'`).length === 1 && Object.keys(pendingWrite(settingsData(db))).length > 0;
+        }, 120_000).catch((error) => {
+            console.log(`evidence - pending write: ${JSON.stringify(pendingWrite(settingsData(pullDatabase('16-pending-evidence'))))}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+        dav.state.down = true;
+
+        const before = snapshot();
+        const preDb = pullDatabase('16-pre');
+        const pre = readState(preDb);
+        const preSettings = settingsData(preDb);
+        const preAsync = asyncStorage('16-pre-rkstorage');
+        const preLog = logLines();
+        for (const [table, items] of Object.entries(seeded)) {
+            const stored = new Map(rows(preDb, `SELECT id, deletedAt FROM ${table}`).map((row) => [row.id, row]));
+            check(items.every((item) => stored.has(item.id) && Boolean(stored.get(item.id).deletedAt) === Boolean(item.deletedAt)),
+                `(16) before: RN's sync stored every seeded ${table} row, ${items.filter((item) => item.deletedAt).length} tombstone(s) included (${items.length})`);
+        }
+        check(isDeepStrictEqual(ftsHits(preDb, word.live), [tasks[0].id]) && ftsHits(preDb, word.gone).length === 0, '(16) before: RN\'s search index finds the live task\'s notes word and not the tombstone\'s');
+        const rnAttachment = JSON.parse(rows(preDb, `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments ?? '[]')[0] ?? {};
+        check(before.get(attachmentPath) === createHash('sha256').update(attachmentBytes).digest('hex') && rnAttachment.uri?.endsWith(attachmentPath)
+            && Boolean(rnAttachment.cloudKey) && !rnAttachment.deletedAt, `(16) before: the attachment file sits at its stored URI and RN uploaded it as ${rnAttachment.cloudKey}`);
+        check(Object.keys(pendingWrite(preSettings)).length > 0, `(16) before: RN holds a pending sync write ${JSON.stringify(pendingWrite(preSettings))}`);
+        check(preSettings.diagnostics?.loggingEnabled === true && preLog.length > 0, `(16) before: diagnostics logging is on and RN wrote ${preLog.length} lines to files/logs/mindwtr.log`);
+        check(Object.entries(local).every(([key, value]) => preAsync.get(key) === value), '(16) before: AI consent and the heartbeat id sit in RKStorage');
+        console.log(`pre-upgrade rows: ${JSON.stringify(pre.counts)}; ${before.size} files hashed`);
+
+        const verify = async (label, nativeTasks) => {
+            const db = pullDatabase(`16-${label}`);
+            const now = settingsData(db);
+            const changes = rowChanges(Object.fromEntries(Object.entries(pre.rows).filter(([table]) => table !== 'settings')), db);
+            check(changes.length === 0, `(16 ${label}) all ${rowCount(pre.rows) - 1} pre-upgrade rows of every core table but settings are unchanged in every pre-upgrade column${shortList(changes)}`);
+            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(now)])].filter((key) => !isDeepStrictEqual(preSettings[key], now[key]));
+            check(settingsChanged.every((key) => SYNC_STATUS_KEY.test(key)), `(16 ${label}) the settings row keeps every setting; only sync status changed${shortList(settingsChanged)}`);
+            check(isDeepStrictEqual(pendingWrite(now), pendingWrite(preSettings)) && now.diagnostics?.loggingEnabled === true && now.syncPreferences?.savedFilters === true,
+                `(16 ${label}) the pending sync write, the diagnostics switch and the saved-filter sync choice are kept`);
+            const nowCounts = counts(db);
+            check(isDeepStrictEqual(nowCounts, { ...pre.counts, tasks: pre.counts.tasks + nativeTasks }), `(16 ${label}) no row is duplicated: ${JSON.stringify(nowCounts)}`);
+            check(isDeepStrictEqual(ftsHits(db, word.live), [tasks[0].id]) && ftsHits(db, word.gone).length === 0, `(16 ${label}) search finds the RN task's notes word and not the tombstone's`);
+            const after = snapshot();
+            check(after.get(attachmentPath) === before.get(attachmentPath), `(16 ${label}) the attachment file at its stored URI is byte-identical`);
+            const asyncNow = asyncStorage(`16-${label}-rkstorage`);
+            const asyncChanged = asyncChanges(preAsync, asyncNow).filter((key) => key !== LOCAL_SYNC_STATUS
+                || !Object.keys(JSON.parse(asyncNow.get(key) ?? '{}')).every((name) => SYNC_STATUS_KEY.test(name)));
+            check(asyncChanged.length === 0, `(16 ${label}) every RKStorage row is kept, AI consent, the heartbeat id and the WebDAV setup included; `
+                + `only ${LOCAL_SYNC_STATUS} may hold the failed sync's status${shortList(asyncChanged)}`);
+            const missing = preLog.filter((line) => !logLines().includes(line));
+            check(missing.length === 0, `(16 ${label}) RN's ${preLog.length} diagnostics log lines are kept${shortList(missing)}`);
+            const changed = differences(before, after, {
+                changedOk: (path) => isDatabase(path) || path === `files/pending-captures/${pending.id}.json` || isAsyncStorage(path) || isWidgetPayload(path),
+                newOk: (path) => isDatabase(path) || path === `${DB}.prewrite` || isAsyncStorage(path) || isRnCheckpoint(path) || isWidgetPayload(path) || isPomodoroPrefs(path),
+            });
+            checkLedger(`16 ${label}`, after);
+            checkOwedUploads(`16 ${label}`, after);
+            check(changed.length === 0, `(16 ${label}) every other non-database file is unchanged${shortList(changed)}`);
+            return db;
+        };
+
+        install(APKS.native153, true);
+        device.launch(NATIVE_ACTIVITY);
+        let nodes = await nativeScreen();
+        check(!unavailable(nodes), `(16) native boot succeeded ${unavailable(nodes) ?? ''}`);
+        const inbox = [titles.inbox, titles.pending];
+        check(header(nodes) === inbox.length && inbox.every((title) => hasText(nodes, title)) && !hasText(nodes, titles.gone),
+            `(16) native Inbox shows RN's ${inbox.length} live Inbox tasks and not the tombstone`);
+        await type(titles.native);
+        await tap(button(await waitFor('the Save button clear of the sync toast', (current) => Boolean(button(current, 'Save')), 30_000), 'Save'));
+        nodes = await waitFor('the native capture', (current) => header(current) === inbox.length + 1 && draftText(current) === '');
+        await stopApp();
+        await verify('post', 1);
+
+        device.launch(NATIVE_ACTIVITY);
+        nodes = await nativeScreen();
+        check(!unavailable(nodes) && header(nodes) === inbox.length + 1 && hasText(nodes, titles.native), '(16) relaunch shows the same Inbox with the native capture');
+        await sleep(3_000);
+        await stopApp();
+        const relaunched = await verify('relaunch', 1);
+        check(rows(relaunched, `SELECT id FROM tasks WHERE title = '${titles.native}' AND deletedAt IS NULL`).length === 1, '(16 relaunch) the native capture is stored once');
+
+        dav.state.down = false;
+        dav.state.failWrites = 0;
+        device.launch(NATIVE_ACTIVITY);
+        await nativeScreen();
+        await openNativeSettings(en['settings.sync']);
+        await waitFor('native Settings > Sync with RN\'s WebDAV form', (current) => Boolean(tagged(current, 'sync-url')), 30_000);
+        const done = await syncNow();
+        check(done.failed === null, `(16) native Sync now completed with RN's WebDAV setup${done.failed ? `: ${done.failed}` : ''}`);
+        await stopApp();
+        const remote = webdavDocument(dav, folder) ?? fail('(16) the WebDAV folder holds no data.json');
+        const liveRemote = (title) => remote.tasks.filter((task) => task.title === title && !task.deletedAt).length;
+        check(liveRemote(titles.pending) === 1 && liveRemote(titles.native) === 1,
+            `(16) the next sync pushed RN's pending write and the native capture, once each (${liveRemote(titles.pending)}, ${liveRemote(titles.native)})`);
+        const synced = pullDatabase('16-synced');
+        const leftover = pendingWrite(settingsData(synced));
+        check(!leftover.pendingRemoteWriteAt, '(16) the pending sync write marker is cleared after the push');
+        if (Object.keys(leftover).length > 0) console.log(`note - (16) core keeps RN's retry schedule after the push succeeded: ${JSON.stringify(leftover)}`);
+        const syncedIds = Object.fromEntries(Object.keys(seeded).map((table) => [table, new Set(rows(synced, `SELECT id FROM ${table}`).map((row) => row.id))]));
+        check(Object.entries(seeded).every(([table, items]) => items.every((item) => syncedIds[table].has(item.id))), '(16) after the sync every seeded row is still stored');
+        const syncedAttachment = JSON.parse(rows(synced, `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments ?? '[]')[0] ?? {};
+        const remoteAttachment = remote.tasks.find((task) => task.id === tasks[0].id)?.attachments?.[0] ?? {};
+        check(syncedAttachment.uri === rnAttachment.uri && !syncedAttachment.deletedAt && remoteAttachment.cloudKey === rnAttachment.cloudKey && !remoteAttachment.deletedAt
+            && dav.state.files.get(`${folder}/${rnAttachment.cloudKey}`)?.body.equals(attachmentBytes),
+            '(16) after the sync the attachment stays live with its file and URI, and the folder holds its bytes under RN\'s cloud key');
+
+        install(APKS.rn154, true);
+        device.launch(RN_ACTIVITY);
+        openLink('mindwtr-upgradetest://inbox');
+        await waitFor('the RN recovery Inbox with the native capture', (current) => hasText(current, titles.native), 90_000);
+        await sleep(3_000);
+        await stopApp();
+        const recovered = pullDatabase('16-recovery');
+        check(rows(recovered, `SELECT id FROM tasks WHERE title = '${titles.native}' AND deletedAt IS NULL`).length === 1, '(16) RN recovery over the native app keeps the native capture, once');
+        const recoveredChanges = rowChanges(Object.fromEntries(Object.entries(readState(synced).rows).filter(([table]) => table !== 'settings')), recovered,
+            (table, name, before, after) => before === after || sameJson(table, name, before, after));
+        check(recoveredChanges.length === 0, `(16) RN recovery keeps every row the native app left (a JSON cell may only change its key order)${shortList(recoveredChanges)}`);
+    } finally {
+        try { adbRaw('reverse', '--remove', `tcp:${RICH_PORT}`); } catch { }
+        await dav.close();
+    }
+};
 
 const RN_FILE = 'File';
 const RN_SELECT_FOLDER = 'Select Folder';
@@ -2036,12 +2308,13 @@ try {
     mkdirSync(work, { recursive: true });
     console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sh('getprop ro.build.version.sdk')})`);
     for (const [name, apk] of Object.entries(APKS)) console.log(`${name}: ${apk} sha256 ${createHash('sha256').update(readFileSync(apk)).digest('hex')}`);
-    console.log(`RN source ${built.rnSource}; recovery source ${built.recoverySource}`);
+    console.log(from === '1.3.9' ? `RN source v1.3.9 ${built.rn139Source}; recovery source v1.3.9 ${built.rn139Source} at versionCode 154`
+        : `RN source ${built.rnSource}; recovery source ${built.recoverySource}`);
     const current = front();
     if (!current.includes(`${PKG}/`) && !current.includes(`${home}/`)) throw new Stopped(`another app is in front: ${current.trim()}`);
     if (want('1')) {
         const upgraded = await scenarioUpgrade();
-        if (want('4') && built.recoverySource !== V132) await scenarioRecovery(upgraded);
+        if (want('4') && (from === '1.3.9' || built.recoverySource !== V132)) await scenarioRecovery(upgraded);
         else if (want('4')) {
 
 
@@ -2077,6 +2350,7 @@ try {
     if (want('13')) await scenarioCloudToken();
     if (want('14')) await scenarioEncryptionKey();
     if (want('15')) await scenarioAIKeys();
+    if (want('16')) await scenarioRichLibrary();
     console.log(`\nUpgrade device check passed${blocked4 ? '; scenario 4 BLOCKED (see above)' : ''}`);
 } catch (error) {
     evidenced(error);
