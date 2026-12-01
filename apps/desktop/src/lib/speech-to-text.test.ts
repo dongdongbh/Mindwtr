@@ -279,7 +279,7 @@ describe('processAudioCapture openai transcription against a custom base URL', (
     });
 
 
-    it('sends languages[] for gpt-transcribe and language for earlier models', async () => {
+    it('sends languages[] for gpt-transcribe and language for other models on a custom endpoint', async () => {
         await processAudioCapture(audio, {
             provider: 'openai',
             model: 'gpt-transcribe',
@@ -291,6 +291,7 @@ describe('processAudioCapture openai transcription against a custom base URL', (
             provider: 'openai',
             model: 'whisper-1',
             apiKey: 'secret-key',
+            baseUrl: 'http://localhost:8000/v1',
             language: 'en',
             mode: 'transcribe_only',
         });
@@ -322,5 +323,22 @@ describe('desktop custom speech parsing', () => {
                 baseUrl: 'https://speech.example/v1', apiKey: 'synthetic' });
         expect(models).toEqual(Array(4).fill('gpt-5-custom-alias'));
         expect(result.transcript).toBe('Buy milk');
+    });
+});
+
+describe('desktop OpenAI speech parse model', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    it('parses with the current replacement of a retired model and sends no temperature to it', async () => {
+        const bodies: Record<string, unknown>[] = [];
+        const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith('/audio/transcriptions')) return new Response(JSON.stringify({ text: 'Buy milk' }));
+            bodies.push(JSON.parse(String(init?.body)));
+            return new Response(JSON.stringify({ output_text: JSON.stringify({ title: 'Buy milk' }) }));
+        });
+        vi.stubGlobal('fetch', fetcher);
+        await processAudioCapture({ bytes: new Uint8Array([1]), mimeType: 'audio/wav' },
+            { provider: 'openai', model: 'gpt-transcribe', parseModel: 'gpt-5-nano', apiKey: 'synthetic' });
+        expect(bodies[0]).toMatchObject({ model: 'gpt-6-luna' });
+        expect(bodies[0]?.temperature).toBeUndefined();
     });
 });

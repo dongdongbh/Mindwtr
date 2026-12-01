@@ -1,11 +1,12 @@
 import type { AudioCaptureMode, AudioFieldStrategy } from './ai/types';
 import { strToU8 } from 'fflate';
 import { logInfo } from './logger';
-import { OPENAI_DEFAULT_MODEL, resolveGeminiModel } from './ai/catalog';
+import { OPENAI_DEFAULT_MODEL, isOpenAIReasoningModel, resolveGeminiModel, resolveOpenAIModel } from './ai/catalog';
 import { fetchTextWithTimeout } from './ai/utils';
 import {
     openAITranscribeLanguageFieldName,
     resolveOpenAITranscribeEndpoint,
+    resolveOpenAITranscribeModel,
 } from './ai-config';
 
 const SPEECH_REQUEST_TIMEOUT_MS = 30_000;
@@ -76,13 +77,15 @@ export type OpenAISpeechParseRequest = { url: string; method: 'POST'; headers: [
 export function resolveOpenAIParseModel(value?: string, baseUrl?: string): string {
     if (baseUrl?.trim() && value) return value;
     if (!value || value.toLowerCase().startsWith('gpt-4o')) return OPENAI_DEFAULT_MODEL;
-    return value;
+    const resolved = resolveOpenAIModel(value);
+    return resolved === value.trim() ? value : resolved;
 }
 
 export function buildRemoteOpenAISpeechTranscriptionRequest(config: OpenAISpeechTranscriptionRequestConfig): OpenAISpeechTranscriptionRequest {
     const language = normalizeSpeechLanguage(config.language);
-    const fields: [string, string][] = [['model', config.model]];
-    if (language !== 'auto') fields.push([openAITranscribeLanguageFieldName(config.model), language]);
+    const model = resolveOpenAITranscribeModel(config.model, config.baseUrl);
+    const fields: [string, string][] = [['model', model]];
+    if (language !== 'auto') fields.push([openAITranscribeLanguageFieldName(model), language]);
     fields.push(['response_format', 'json']);
     return { url: resolveOpenAITranscribeEndpoint(config.baseUrl), method: 'POST', timeoutMs: SPEECH_REQUEST_TIMEOUT_MS,
         fields };
@@ -270,12 +273,13 @@ export function buildRemoteOpenAISpeechParseRequest(config: OpenAISpeechParseReq
     model: string, api: OpenAISpeechParseAPI): OpenAISpeechParseRequest {
     if (api !== 'responses' && api !== 'chat') throw new Error('OpenAI speech parse API is invalid');
     const messages = [{ role: 'system', content: buildOpenAIParsePrompt(config) }, { role: 'user', content: transcript }];
+    const temperature = isOpenAIReasoningModel(model) ? {} : { temperature: 0.2 };
     const endpoint = resolveOpenAITranscribeEndpoint(config.baseUrl).replace(/\/audio\/transcriptions$/i,
         api === 'responses' ? '/responses' : '/chat/completions');
     return { url: endpoint, method: 'POST',
         headers: [['Content-Type', 'application/json']], timeoutMs: SPEECH_REQUEST_TIMEOUT_MS,
-        body: JSON.stringify(api === 'responses' ? { model, temperature: 0.2, input: messages, text: { format: { type: 'json_object' } } }
-            : { model, temperature: 0.2, response_format: { type: 'json_object' }, messages }) };
+        body: JSON.stringify(api === 'responses' ? { model, ...temperature, input: messages, text: { format: { type: 'json_object' } } }
+            : { model, ...temperature, response_format: { type: 'json_object' }, messages }) };
 }
 
 export function decodeRemoteOpenAISpeechParseResponse(json: unknown, api: OpenAISpeechParseAPI): SpeechToTaskResult {

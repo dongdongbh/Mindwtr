@@ -4,8 +4,10 @@ import type {
     SpeechToTaskResult,
 } from '@mindwtr/core';
 import {
-    GEMINI_DEFAULT_MODEL,
+    DEFAULT_GEMINI_STT_MODEL,
+    DEFAULT_OPENAI_STT_MODEL,
     normalizeSpeechLanguage,
+    resolveOpenAIParseModel,
     runRemoteSpeechToTaskCapture,
     runSpeechToTaskCapture,
 } from '@mindwtr/core';
@@ -40,8 +42,8 @@ export async function resolveSpeechCapture(settings: AiSettings | undefined): Pr
     const speech = settings?.speechToText;
     const provider = speech?.provider ?? 'gemini';
     const model = speech?.model ?? (
-        provider === 'openai' ? 'gpt-transcribe'
-            : provider === 'gemini' ? GEMINI_DEFAULT_MODEL
+        provider === 'openai' ? DEFAULT_OPENAI_STT_MODEL
+            : provider === 'gemini' ? DEFAULT_GEMINI_STT_MODEL
                 : provider === 'parakeet' ? DEFAULT_PARAKEET_MODEL
                     : DEFAULT_WHISPER_MODEL
     );
@@ -107,14 +109,6 @@ const normalizeLocalAsrTranscript = (value: string) => {
     }
 
     return trimmed;
-};
-
-const resolveOpenAIParseModel = (value?: string, baseUrl?: string) => {
-    if (baseUrl?.trim() && value) return value;
-    if (!value) return 'gpt-4o-mini';
-    const lower = value.toLowerCase();
-    if (lower.startsWith('gpt-5')) return 'gpt-4o-mini';
-    return value;
 };
 
 const transcribeWhisper = async (audio: AudioInput, config: SpeechToTextConfig) => {

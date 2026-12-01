@@ -1,6 +1,7 @@
 import type { AppSettings } from '../../../packages/core/src/types';
 import { buildNativeVoiceSettingsOptions } from '../../../packages/core/src/native-voice-settings';
 import { DEFAULT_OPENAI_STT_MODEL } from '../../../packages/core/src/ai-settings-model';
+import { resolveOpenAITranscribeModel } from '../../../packages/core/src/ai-config';
 import {
     buildRemoteOpenAISpeechTranscriptionRequest, decodeRemoteOpenAISpeechTranscriptionResponse,
     buildRemoteOpenAISpeechParseRequest, decodeRemoteOpenAISpeechParseResponse, resolveOpenAIParseModel, normalizeSpeechLanguage,
@@ -20,7 +21,7 @@ export function readWatchOpenAIRuntime(settings: AppSettings) {
     if (options.provider !== 'openai') return null;
     const baseUrl = settings.ai?.speechToText?.baseUrl;
     if (baseUrl !== undefined && !field(baseUrl, 4096)) throw invalid();
-    const model = options.model.trim() || DEFAULT_OPENAI_STT_MODEL;
+    const model = resolveOpenAITranscribeModel(options.model.trim() || DEFAULT_OPENAI_STT_MODEL, baseUrl);
     const language = normalizeSpeechLanguage(options.language);
     if (!field(model, 2000) || !field(options.language, 200)) throw invalid();
     const request = buildRemoteOpenAISpeechTranscriptionRequest({ model, language, baseUrl });

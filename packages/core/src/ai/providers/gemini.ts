@@ -42,6 +42,14 @@ const normalizeGeminiModelId = (model: string): string => model.trim().toLowerCa
 
 const isGemini3Model = (model: string): boolean => /^gemini-3(?:[.-]|$)/.test(normalizeGeminiModelId(model));
 
+const supportsMinimalThinking = (model: string): boolean => {
+    const id = normalizeGeminiModelId(model);
+    if (/\bpro\b/.test(id)) return false;
+    if (id.includes('flash-lite')) return true;
+    const minorVersion = Number(/^gemini-3\.(\d+)/.exec(id)?.[1] ?? 0);
+    return minorVersion <= 6;
+};
+
 const resolveGeminiThinkingConfig = (
     model: string,
     budget?: number,
@@ -58,7 +66,7 @@ const resolveGeminiThinkingConfig = (
     let thinkingLevel: GeminiThinkingLevel;
     if (normalizedBudget <= 0) {
 
-        thinkingLevel = /\bpro\b/.test(normalizeGeminiModelId(model)) ? 'low' : 'minimal';
+        thinkingLevel = supportsMinimalThinking(model) ? 'minimal' : 'low';
     } else if (normalizedBudget <= 128) {
         thinkingLevel = 'low';
     } else if (normalizedBudget <= 256) {

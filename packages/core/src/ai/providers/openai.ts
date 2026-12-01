@@ -11,6 +11,7 @@ import {
     withAIRequestStopNotifications,
 } from '../utils';
 import { isBreakdownResponse, isReviewAnalysisResponse, parseClarifyResponse, parseCopilotResponse } from '../validators';
+import { isOpenAIReasoningModel, resolveOpenAIModel } from '../catalog';
 
 const OPENAI_BASE_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -19,12 +20,6 @@ const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 const resolveTimeoutMs = (value?: number) =>
     typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : DEFAULT_TIMEOUT_MS;
-
-
-const isReasoningModel = (model: string): boolean => {
-    const id = model.trim().toLowerCase();
-    return id.startsWith('gpt-5') || /^o\d+(?:-|$)/.test(id);
-};
 
 
 interface OpenAIResponseSchema {
@@ -256,7 +251,8 @@ async function requestOpenAI(config: AIProviderConfig, prompt: { system: string;
     if (!apiKey && usingOfficialOpenAI) {
         throw new Error('OpenAI API key is required.');
     }
-    const reasoningModel = isReasoningModel(config.model);
+    const model = usingOfficialOpenAI ? resolveOpenAIModel(config.model) : config.model;
+    const reasoningModel = isOpenAIReasoningModel(model);
     const reasoningEffort = reasoningModel && config.reasoningEffort
         ? config.reasoningEffort
         : undefined;
@@ -276,7 +272,7 @@ async function requestOpenAI(config: AIProviderConfig, prompt: { system: string;
 
     const body = {
         ...extraBodyParams,
-        model: config.model,
+        model,
         messages: [
             { role: 'system', content: prompt.system },
             { role: 'user', content: prompt.user },

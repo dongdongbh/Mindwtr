@@ -646,7 +646,7 @@ describe('processAudioCapture openai transcription against a custom base URL', (
   });
 
 
-  it('sends languages[] for gpt-transcribe and language for earlier models', async () => {
+  it('sends languages[] for gpt-transcribe and language for other models on a custom endpoint', async () => {
     const fetchMock = stubFetch();
 
     await processAudioCapture('file:///tmp/audio.wav', {
@@ -660,6 +660,7 @@ describe('processAudioCapture openai transcription against a custom base URL', (
       provider: 'openai',
       model: 'whisper-1',
       apiKey: 'secret-key',
+      baseUrl: 'http://localhost:8000/v1',
       language: 'en',
       mode: 'transcribe_only',
     });

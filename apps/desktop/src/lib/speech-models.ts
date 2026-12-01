@@ -35,15 +35,7 @@ export const PARAKEET_REQUIRED_FILES = [
     'tokens.txt',
 ] as const;
 
-export const OPENAI_SPEECH_MODELS = [
-    'gpt-transcribe',
-    'gpt-4o-mini-transcribe',
-    'gpt-4o-transcribe',
-    'whisper-1',
-];
-
-export const GEMINI_SPEECH_MODELS = [
-    'gemini-3.6-flash',
-    'gemini-3.5-flash',
-    'gemini-3.5-flash-lite',
-];
+export {
+    GEMINI_STT_MODEL_OPTIONS as GEMINI_SPEECH_MODELS,
+    OPENAI_STT_MODEL_OPTIONS as OPENAI_SPEECH_MODELS,
+} from '@mindwtr/core/ai-settings-model';

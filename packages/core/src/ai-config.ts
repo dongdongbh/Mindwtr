@@ -152,6 +152,16 @@ export const resolveOpenAITranscribeEndpoint = (baseUrl?: string): string => {
 };
 
 
+export const DEFAULT_OPENAI_TRANSCRIBE_MODEL = 'gpt-transcribe';
+
+const RETIRED_OPENAI_TRANSCRIBE_MODELS = new Set(['whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe']);
+
+export const resolveOpenAITranscribeModel = (model: string, baseUrl?: string): string => (
+    resolveOpenAITranscribeEndpoint(baseUrl) === OPENAI_TRANSCRIBE_URL && RETIRED_OPENAI_TRANSCRIBE_MODELS.has(model.trim().toLowerCase())
+        ? DEFAULT_OPENAI_TRANSCRIBE_MODEL
+        : model
+);
+
 export const openAITranscribeLanguageFieldName = (model: string): 'languages[]' | 'language' => (
     model.startsWith('gpt-transcribe') ? 'languages[]' : 'language'
 );
