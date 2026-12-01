@@ -81,7 +81,7 @@ const inbox = () => waitFor('the Inbox', (nodes) => tabSelected(nodes, 'Inbox') 
 const textNode = (nodes, text) => nodes.find((node) => node.text === text && node.class !== 'android.widget.EditText');
 
 
-const inProject = (nodes, title) => tabSelected(nodes, 'Projects') && !inEditor(nodes) && projectTitled(nodes, title) && Boolean(button(nodes, 'Back'));
+const inProject = (nodes, title) => !inEditor(nodes) && projectTitled(nodes, title) && Boolean(button(nodes, 'Back'));
 const openProject = (title, description = `the project ${title}`) => waitFor(description, (nodes) => inProject(nodes, title), 60_000);
 const showTab = async (name) => {
     const nodes = await waitFor('the tabs', (current) => tab(current, name), 60_000);
@@ -401,7 +401,7 @@ const restore = async () => {
     try {
         if (front().includes(`${PKG}/`)) {
             let nodes = await screen();
-            if (button(nodes, 'Back') && tabSelected(nodes, 'Projects')) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
+            if (button(nodes, 'Back') && tagged(nodes, 'project-title-input')) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
             if (tab(nodes, 'Inbox') && !tabSelected(nodes, 'Inbox')) await tap(tab(nodes, 'Inbox'));
         }
     } catch {                       }
@@ -526,7 +526,7 @@ try {
 
         check(button(current, 'Back')?.enabled === 'false' && owedRetry(current)?.enabled === 'true' && !readRetry(current),
             `(g${label}) Back blocked; Try again is the owed Done's retry, and no read refresh is offered`);
-        check(tab(current, 'Inbox')?.enabled === 'true', `(g${label}) tabs still work`);
+        check(!tab(current, 'Inbox') && !tab(current, 'Projects'), `(g${label}) the project stays full screen with no tab bar`);
     };
     await failedProject('the failure', '');
     check(storedTask(editTask)[0].rev === beforeFailure.rev, '(g) failed commit stored nothing');

@@ -255,7 +255,7 @@ const restore = async () => {
         if (front().includes(`${PKG}/`)) {
             let nodes = await screen();
             for (let step = 0; step < 3 && !tab(nodes, 'Inbox'); step += 1) { sh('input keyevent KEYCODE_BACK'); await sleep(800); nodes = await screen(); }
-            if (button(nodes, 'Back') && tabSelected(nodes, 'Projects')) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
+            if (inProject(nodes)) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
             if (tab(nodes, 'Inbox') && !tabSelected(nodes, 'Inbox')) await tap(tab(nodes, 'Inbox'));
         }
     } catch {                       }
