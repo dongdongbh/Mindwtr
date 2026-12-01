@@ -32,7 +32,6 @@ import {
     isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionFieldVisible,
     normalizeTaskEditorOrder,
-    TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
 } from './task-editor-layout';
 import {
@@ -231,7 +230,7 @@ export function getTaskEditorFieldLayout(input: TaskEditorFieldLayoutInput): Tas
         return !hidden.has(fieldId) || hasValue(fieldId);
     };
     const inSection = (section: TaskEditorSectionId) => order.filter((fieldId) => (
-        (section === 'basic' && TASK_EDITOR_FIXED_FIELDS.includes(fieldId)) || assignments[fieldId] === section
+        assignments[fieldId] === section
     )).filter(isVisible);
     return {
         sections: {
@@ -255,6 +254,9 @@ export function countTaskEditorFilledFields(
 ): number {
     return fieldIds.filter((fieldId) => {
         switch (fieldId) {
+            case 'project': return Boolean(draft?.projectId);
+            case 'section': return Boolean(draft?.sectionId);
+            case 'area': return Boolean(draft?.areaId);
             case 'startTime': return Boolean(draft?.startTime);
             case 'dueDate': return Boolean(draft?.dueDate);
             case 'recurrence': return Boolean(draft?.recurrence);
@@ -691,8 +693,8 @@ export function buildTaskDraftDestinationPicker(input: {
     groupDeferredProjects?: boolean;
 }): TaskDraftDestinationPicker {
     const { draft, query, t } = input;
-    const basicFields = input.layout.sections.find((section) => section.id === 'basic')?.fields ?? [];
-    const destinationFields = basicFields.filter((field): field is 'project' | 'area' => field === 'project' || field === 'area');
+    const allFields = input.layout.sections.flatMap((section) => section.fields);
+    const destinationFields = allFields.filter((field): field is 'project' | 'area' => field === 'project' || field === 'area');
     const normalizedQuery = query.trim().toLowerCase();
     const choice = (destination: TaskMoveDestination, label: string) => {
         const patch = buildTaskMovePatch(destination, { projectId: draft.projectId, sectionId: draft.sectionId });
@@ -725,7 +727,7 @@ export function buildTaskDraftDestinationPicker(input: {
     }
     const sections = getTaskEditorProjectSections(input.sections, draft.projectId);
     const filteredSections = sections.filter((section) => !normalizedQuery || section.title.toLowerCase().includes(normalizedQuery));
-    const sectionVisible = Boolean(draft.projectId) && basicFields.includes('section');
+    const sectionVisible = Boolean(draft.projectId) && allFields.includes('section');
     const noSection = t('taskEdit.noSectionOption');
     return {
         query,

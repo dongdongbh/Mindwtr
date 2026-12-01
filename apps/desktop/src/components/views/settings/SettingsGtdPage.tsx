@@ -16,7 +16,6 @@ import {
     resolveDefaultNewTaskAreaId,
     resolveFeatureFlags,
     sanitizePomodoroDurations,
-    TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
 } from '@mindwtr/core';
 
@@ -24,6 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
+import { writeStoredTaskEditorRightColumnWidth } from '../../Task/task-editor-column-width';
 import { reportSettingsFailure } from './settings-feedback';
 import { dispatchDesktopOnboardingEvent } from '../../../lib/desktop-onboarding-events';
 import { useUiStore } from '../../../store/ui-store';
@@ -493,10 +493,7 @@ export function SettingsGtdPage({
     const fieldGroups: { id: TaskEditorSectionId; title: string; fields: TaskEditorFieldId[] }[] = TASK_EDITOR_SECTION_ORDER.map((sectionId) => ({
         id: sectionId,
         title: taskEditorSectionLabel(sectionId),
-        fields: taskEditorOrder.filter((fieldId) => {
-            if (sectionId === 'basic' && TASK_EDITOR_FIXED_FIELDS.includes(fieldId)) return true;
-            return isTaskEditorSectionableField(fieldId) && taskEditorSections[fieldId] === sectionId;
-        }),
+        fields: taskEditorOrder.filter((fieldId) => isTaskEditorSectionableField(fieldId) && taskEditorSections[fieldId] === sectionId),
     }));
 
     return (
@@ -1004,6 +1001,7 @@ export function SettingsGtdPage({
                         <button
                             type="button"
                             onClick={() => {
+                                writeStoredTaskEditorRightColumnWidth(null);
                                 saveTaskEditor((latest) => {
                                     const { defaultHidden } = resolveTaskEditorLayout(latest);
                                     return {

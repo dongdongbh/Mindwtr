@@ -1936,4 +1936,6 @@ export const ptOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Salve este rascunho, descarte-o ou guarde-o neste dispositivo para depois.",
         "taskEdit.finishDraftDesc": "Descarte este rascunho ou guarde-o neste dispositivo para depois. A recuperação precisa terminar antes de continuar a edição.",
         "taskEdit.resumeDraft": "Retomar rascunho",
+    'taskEdit.resizeColumnsLabel': 'Redimensionar colunas do editor',
+    'taskEdit.resizeColumnsHint': 'Arraste para redimensionar as colunas. Clique duas vezes para redefinir.',
 };

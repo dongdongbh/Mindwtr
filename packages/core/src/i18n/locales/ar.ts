@@ -398,6 +398,8 @@ export const arOverrides: Record<string, string> = {
         'task.movedToStatus': '{{title}} تم نقله إلى {{status}}',
         'taskEdit.itemNamePlaceholder': 'اسم العنصر',
         'taskEdit.titleLabel': 'عنوان',
+        'taskEdit.resizeColumnsLabel': 'تغيير عرض أعمدة المحرر',
+        'taskEdit.resizeColumnsHint': 'اسحب لتغيير عرض الأعمدة. انقر مرتين لإعادة الضبط.',
         'taskEdit.statusLabel': 'حالة',
         'taskEdit.priorityLabel': 'أولوية',
         'taskEdit.energyLevel': 'مستوى الطاقة',

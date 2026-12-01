@@ -1866,4 +1866,6 @@ export const plOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Zapisz ten szkic, odrzuć go lub zachowaj na tym urządzeniu na później.",
         "taskEdit.finishDraftDesc": "Odrzuć ten szkic lub zachowaj go na tym urządzeniu na później. Przywracanie musi się zakończyć przed dalszą edycją.",
         "taskEdit.resumeDraft": "Wznów szkic",
+    'taskEdit.resizeColumnsLabel': 'Zmień szerokość kolumn edytora',
+    'taskEdit.resizeColumnsHint': 'Przeciągnij, aby zmienić szerokość kolumn. Kliknij dwukrotnie, aby zresetować.',
 };

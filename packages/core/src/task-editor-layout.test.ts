@@ -53,18 +53,19 @@ describe('isTaskEditorSectionFieldVisible (#1190)', () => {
 });
 
 describe('isTaskEditorSectionableField', () => {
-    it('excludes the fixed fields and textDirection', () => {
-        expect(isTaskEditorSectionableField('status')).toBe(false);
-        expect(isTaskEditorSectionableField('project')).toBe(false);
-        expect(isTaskEditorSectionableField('section')).toBe(false);
-        expect(isTaskEditorSectionableField('area')).toBe(false);
+    it('allows every roster field and excludes textDirection', () => {
+        expect(isTaskEditorSectionableField('status')).toBe(true);
+        expect(isTaskEditorSectionableField('project')).toBe(true);
+        expect(isTaskEditorSectionableField('section')).toBe(true);
+        expect(isTaskEditorSectionableField('area')).toBe(true);
         expect(isTaskEditorSectionableField('textDirection')).toBe(false);
     });
 
     it('includes every other roster field', () => {
         expect(isTaskEditorSectionableField('dueDate')).toBe(true);
         expect(isTaskEditorSectionableField('attachments')).toBe(true);
-        expect(TASK_EDITOR_FIXED_FIELDS.every((fieldId) => !isTaskEditorSectionableField(fieldId))).toBe(true);
+        expect(TASK_EDITOR_FIXED_FIELDS).toEqual([]);
+        expect(DEFAULT_TASK_EDITOR_ORDER.every((fieldId) => isTaskEditorSectionableField(fieldId))).toBe(true);
     });
 });
 
@@ -83,10 +84,22 @@ describe('getTaskEditorSectionAssignments', () => {
         });
     });
 
-    it('ignores overrides for a fixed (non-sectionable) field', () => {
+    it('applies overrides for status, project, area, and section while ignoring textDirection', () => {
         expect(getTaskEditorSectionAssignments({
-            sections: { status: 'details' } as unknown as Record<TaskEditorFieldId, 'details'>,
-        }).status).toBe('basic');
+            sections: {
+                status: 'details',
+                project: 'organization',
+                area: 'organization',
+                section: 'details',
+                textDirection: 'basic',
+            },
+        })).toMatchObject({
+            status: 'details',
+            project: 'organization',
+            area: 'organization',
+            section: 'details',
+            textDirection: 'details',
+        });
     });
 
     it('falls back to the defaults when nothing is saved', () => {

@@ -1841,4 +1841,6 @@ export const ruOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Сохраните черновик, удалите его или оставьте на этом устройстве на потом.",
         "taskEdit.finishDraftDesc": "Удалите черновик или оставьте его на этом устройстве на потом. Восстановление должно завершиться, прежде чем можно будет продолжить редактирование.",
         "taskEdit.resumeDraft": "Продолжить черновик",
+    'taskEdit.resizeColumnsLabel': 'Изменить ширину столбцов редактора',
+    'taskEdit.resizeColumnsHint': 'Перетащите для изменения ширины столбцов. Двойной щелчок сбрасывает ширину.',
 };

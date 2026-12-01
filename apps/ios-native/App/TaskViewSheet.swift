@@ -756,9 +756,9 @@ struct TaskViewSheet: View {
     @ViewBuilder private func editorSection(_ section: CoreObject) -> some View {
         let fields = (section["fields"] as? [String] ?? []).filter { field in
             ["description", "location", "assignedTo", "priority", "energyLevel", "timeEstimate", "contexts", "tags", "startTime", "dueDate", "reviewAt", "recurrence", "checklist", "attachments"].contains(field)
-                || (section.text("id") == "basic" && field == "status" && model.taskEditor.object("layout").flag("showStatusField"))
-                || (section.text("id") == "basic" && field == model.taskDestination.object("destination").text("fieldId"))
-                || (section.text("id") == "basic" && field == "section" && model.taskDestination.object("section").flag("visible"))
+                || (field == "status" && model.taskEditor.object("layout").flag("showStatusField"))
+                || (field == model.taskDestination.object("destination").text("fieldId"))
+                || (field == "section" && model.taskDestination.object("section").flag("visible"))
         }
         if !fields.isEmpty {
             let id = section.text("id")

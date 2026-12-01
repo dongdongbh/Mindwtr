@@ -535,6 +535,8 @@ export const zhHant: Record<string, string> = {
         'taskEdit.title': '任務',
         'taskEdit.editorLayoutHelpLabel': '編輯佈局幫助',
         'taskEdit.editorLayoutHelpText': '你可以在「設定 -> GTD -> 任務編輯佈局」中自訂這裡顯示的欄位。',
+        'taskEdit.resizeColumnsLabel': '調整編輯器欄寬',
+        'taskEdit.resizeColumnsHint': '拖曳可調整欄寬，點兩下恢復預設。',
         'taskEdit.start': '開始',
         'taskEdit.shoppingListPrompt': '購物清單？',
         'taskEdit.openChecklistMode': '打開清單模式',

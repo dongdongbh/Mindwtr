@@ -494,6 +494,8 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.title': 'Uppgift',
         'taskEdit.editorLayoutHelpLabel': 'Hjälp för redigerarens layout',
         'taskEdit.editorLayoutHelpText': 'Du kan anpassa vilka fält som visas här under Inställningar -> GTD -> Layout för uppgiftsredigerare.',
+        'taskEdit.resizeColumnsLabel': 'Ändra bredd på redigerarens kolumner',
+        'taskEdit.resizeColumnsHint': 'Dra för att ändra kolumnbredden. Dubbelklicka för att återställa.',
         'taskEdit.start': 'Start',
         'taskEdit.shoppingListPrompt': 'Inköpslista?',
         'taskEdit.openChecklistMode': 'Öppna checklistläge',

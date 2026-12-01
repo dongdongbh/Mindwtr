@@ -606,6 +606,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 val destination = editor.view.sections.flatMap { it.fields }.firstOrNull { it == "project" || it == "area" }
                 val field = @Composable { id: String -> EditorField(model, editor, id, locked, id == destination, { picker = it }, { pickDate = it }, { pickTime = it },
                     { descriptionExpanded = true }, follow) }
+                val hasBasicSection = editor.view.sections.any { it.titleKey == null }
                 for (section in editor.view.sections) {
                     if (section.titleKey == null) {
                         section.fields.forEach { field(it) }
@@ -614,6 +615,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         CollapsibleSection(editor.id, section) { section.fields.forEach { field(it) } }
                     }
                 }
+                if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
                 Spacer(Modifier.heightIn(min = 100.dp))
             }
         } }

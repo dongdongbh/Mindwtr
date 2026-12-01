@@ -18,7 +18,6 @@ import {
     getTaskEditorSectionOpenDefaults,
     isDefaultTaskEditorHiddenList,
     isTaskEditorSectionableField,
-    TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
 } from './task-editor-layout';
 import type { AppSettings, Area, DefaultProjectFlowMode, FeatureSettings, TaskEditorFieldId, TaskEditorSectionId } from './types';
@@ -767,10 +766,7 @@ function buildTaskEditor(
     const sectionLabel = (id: TaskEditorSectionId) => t(`taskEdit.${id}`);
     const groupFields = TASK_EDITOR_SECTION_ORDER.map((id) => ({
         id,
-        fields: order.filter((fieldId) => (
-            (id === 'basic' && TASK_EDITOR_FIXED_FIELDS.includes(fieldId))
-            || (isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id)
-        )),
+        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id),
     }));
     const move = (fieldId: TaskEditorFieldId, delta: number, fields: TaskEditorFieldId[], label: string): GtdTaskEditorMove => {
         const groupOrder = order.filter((id) => fields.includes(id));

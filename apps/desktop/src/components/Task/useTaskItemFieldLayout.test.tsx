@@ -416,4 +416,30 @@ describe('useTaskItemFieldLayout', () => {
             details: false,
         });
     });
+
+    it('allows status, project, area, and project section to be reassigned to any section (#1635)', () => {
+        const { result } = renderHook(() => useTaskItemFieldLayout(buildParams({
+            task: { ...baseTask, projectId: 'proj-1', sectionId: 'sec-1' },
+            draft: { projectId: 'proj-1', sectionId: 'sec-1' },
+            hasProjectSections: true,
+            settings: {
+                gtd: {
+                    taskEditor: {
+                        sections: {
+                            status: 'details',
+                            project: 'organization',
+                            section: 'organization',
+                        },
+                    },
+                },
+            },
+        })));
+
+        expect(result.current.basicFields).not.toContain('status');
+        expect(result.current.organizerFields).toEqual([]);
+        expect(result.current.detailsFields).toContain('status');
+        expect(result.current.organizationFields).toContain('project');
+        expect(result.current.organizationFields).toContain('section');
+        expect(result.current.sectionCounts.organization).toBeGreaterThanOrEqual(2);
+    });
 });

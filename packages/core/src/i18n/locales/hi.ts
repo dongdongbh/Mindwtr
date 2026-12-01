@@ -403,6 +403,8 @@ export const hiOverrides: Record<string, string> = {
         'taskEdit.aiBreakdown': 'एआई ब्रेकडाउन',
         'taskEdit.itemNamePlaceholder': 'आइटम नाम',
         'taskEdit.titleLabel': 'शीर्षक',
+        'taskEdit.resizeColumnsLabel': 'संपादक कॉलम का आकार बदलें',
+        'taskEdit.resizeColumnsHint': 'कॉलम का आकार बदलने के लिए खींचें। रीसेट करने के लिए डबल-क्लिक करें।',
         'taskEdit.statusLabel': 'स्थिति',
         'taskEdit.priorityLabel': 'प्राथमिकता',
         'taskEdit.contextsLabel': 'संदर्भों',

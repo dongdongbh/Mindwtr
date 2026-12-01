@@ -1887,4 +1887,6 @@ export const trOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Bu taslağı kaydedin, silin veya daha sonra için bu cihazda saklayın.",
         "taskEdit.finishDraftDesc": "Bu taslağı silin veya daha sonra için bu cihazda saklayın. Düzenlemeye devam etmeden önce kurtarmanın bitmesi gerekir.",
         "taskEdit.resumeDraft": "Taslağa devam et",
+    'taskEdit.resizeColumnsLabel': 'Düzenleyici sütunlarını yeniden boyutlandır',
+    'taskEdit.resizeColumnsHint': 'Sütunları yeniden boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın.',
 };

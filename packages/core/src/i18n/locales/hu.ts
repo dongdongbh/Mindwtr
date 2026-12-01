@@ -484,6 +484,8 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.title': 'Feladat',
     'taskEdit.editorLayoutHelpLabel': 'Szerkesztő elrendezésének súgója',
     'taskEdit.editorLayoutHelpText': 'A Beállítások -> GTD -> Feladatszerkesztő elrendezése menüben testre szabhatja, mely mezők jelenjenek meg itt.',
+    'taskEdit.resizeColumnsLabel': 'Szerkesztő oszlopainak átméretezése',
+    'taskEdit.resizeColumnsHint': 'Húzd az oszlopok átméretezéséhez. Dupla kattintással visszaállítható.',
     'taskEdit.start': 'Kezdés',
     'taskEdit.shoppingListPrompt': 'Bevásárlólista?',
     'taskEdit.openChecklistMode': 'Ellenőrzőlista mód megnyitása',

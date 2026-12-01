@@ -572,8 +572,9 @@ function TaskEditModalInner({
         t,
     });
     const destinationFields = useMemo(
-        () => basicFields.filter((fieldId) => fieldId === 'project' || fieldId === 'area'),
-        [basicFields],
+        () => [...basicFields, ...schedulingFields, ...organizationFields, ...detailsFields]
+            .filter((fieldId) => fieldId === 'project' || fieldId === 'area'),
+        [basicFields, schedulingFields, organizationFields, detailsFields],
     );
     const isReference = (taskEditDraft?.draft.status ?? task?.status) === 'reference';
     const readOnlyProjectSections = useMemo(() => {

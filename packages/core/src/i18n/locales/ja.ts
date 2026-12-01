@@ -500,6 +500,8 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.title': 'タスク',
         'taskEdit.editorLayoutHelpLabel': 'エディタのレイアウトについて',
         'taskEdit.editorLayoutHelpText': 'ここに表示する項目は「設定 → GTD → タスクエディタのレイアウト」で選べます。',
+        'taskEdit.resizeColumnsLabel': 'エディターの列幅を変更',
+        'taskEdit.resizeColumnsHint': 'ドラッグして列幅を調整します。ダブルクリックでリセットします。',
         'taskEdit.start': '開始',
         'taskEdit.shoppingListPrompt': '買い物リストにしますか？',
         'taskEdit.openChecklistMode': 'チェックリストモードで開く',

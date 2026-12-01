@@ -633,3 +633,115 @@ describe('TaskItemEditor file drop', () => {
     });
 
 });
+
+describe('TaskItemEditor two-column resizing and flexible field sections (#1635)', () => {
+    it('renders a resizable column divider in two-column modal mode and persists keyboard and reset changes', () => {
+        window.localStorage.clear();
+        const { getByTestId, unmount } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={['status']}
+                detailsFields={['description']}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: true }}
+            />
+        );
+
+        const divider = getByTestId('task-editor-column-divider');
+        expect(divider).toHaveAttribute('role', 'separator');
+        expect(divider).toHaveAttribute('aria-valuenow', '320');
+
+        fireEvent.keyDown(divider, { key: 'ArrowLeft' });
+        expect(divider).toHaveAttribute('aria-valuenow', '344');
+        expect(window.localStorage.getItem('mindwtr:desktop:taskEditorRightColumnWidth:v1')).toBe('344');
+
+        fireEvent.keyDown(divider, { key: 'ArrowRight' });
+        expect(divider).toHaveAttribute('aria-valuenow', '320');
+
+        fireEvent.keyDown(divider, { key: 'ArrowLeft', shiftKey: true });
+        expect(divider).toHaveAttribute('aria-valuenow', '368');
+
+        unmount();
+
+        const second = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={['status']}
+                detailsFields={['description']}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: true }}
+            />
+        );
+        const restoredDivider = second.getByTestId('task-editor-column-divider');
+        expect(restoredDivider).toHaveAttribute('aria-valuenow', '368');
+
+        fireEvent.doubleClick(restoredDivider);
+        expect(restoredDivider).toHaveAttribute('aria-valuenow', '320');
+        expect(window.localStorage.getItem('mindwtr:desktop:taskEditorRightColumnWidth:v1')).toBeNull();
+    });
+
+    it('hides the column divider in inline mode and when the right column has no content', () => {
+        const inlineView = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor={false}
+                basicFieldsBeforeOrganizers={['status']}
+                detailsFields={['description']}
+            />
+        );
+        expect(inlineView.queryByTestId('task-editor-column-divider')).not.toBeInTheDocument();
+        inlineView.unmount();
+
+        const singleColumnModal = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                schedulingFields={[]}
+                organizationFields={[]}
+                detailsFields={['status', 'description']}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: true }}
+            />
+        );
+        expect(singleColumnModal.queryByTestId('task-editor-column-divider')).not.toBeInTheDocument();
+    });
+
+    it('renders status, destination, and project section when assigned to non-basic sections', () => {
+        const projectTask: Task = {
+            ...baseTask,
+            projectId: 'proj-1',
+            sectionId: 'sec-1',
+        };
+        const { getByText, getByRole } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                draft={createTaskDraft(projectTask)}
+                projects={[{
+                    id: 'proj-1',
+                    title: 'Alpha',
+                    status: 'active',
+                    color: '#3b82f6',
+                    order: 0,
+                    tagIds: [],
+                    createdAt: '2026-03-01T00:00:00.000Z',
+                    updatedAt: '2026-03-01T00:00:00.000Z',
+                }]}
+                sections={[{
+                    id: 'sec-1',
+                    projectId: 'proj-1',
+                    title: 'Phase 1',
+                    order: 0,
+                    createdAt: '2026-03-01T00:00:00.000Z',
+                    updatedAt: '2026-03-01T00:00:00.000Z',
+                }]}
+                detailsFields={['status', 'project', 'section']}
+                organizationFields={['tags']}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: true, details: true }}
+            />
+        );
+
+        expect(getByText('field:status')).toBeInTheDocument();
+        expect(getByRole('button', { name: 'Destination' })).toBeInTheDocument();
+        expect(getByRole('button', { name: 'Phase 1' })).toBeInTheDocument();
+    });
+});

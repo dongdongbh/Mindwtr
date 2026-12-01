@@ -3,7 +3,6 @@ import type { AppData, Task, TaskDraft, TaskEditorFieldId } from '@mindwtr/core'
 import {
     DEFAULT_TASK_EDITOR_HIDDEN,
     REFERENCE_HIDDEN_TASK_FIELDS,
-    TASK_EDITOR_FIXED_FIELDS,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
     isPersistedDefaultTaskEditorHidden,
@@ -198,21 +197,29 @@ export function useTaskItemFieldLayout({
         },
         [taskEditorOrder]
     );
-    const basicFields = useMemo(
-        () => orderFields(
-            ['status', ...taskEditorOrder.filter((fieldId) =>
-                !TASK_EDITOR_FIXED_FIELDS.includes(fieldId) && sectionAssignments[fieldId] === 'basic'
-            )]
-        ).filter(isFieldVisible),
-        [isFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
+    const isSectionFieldVisible = useCallback(
+        (fieldId: TaskEditorFieldId) => {
+            if (fieldId === 'project') return showProjectField;
+            if (fieldId === 'area') return showAreaField;
+            if (fieldId === 'section') return showSectionField;
+            return isFieldVisible(fieldId);
+        },
+        [isFieldVisible, showAreaField, showProjectField, showSectionField],
     );
-    const organizerFields = useMemo(() => {
-        const visible: TaskEditorFieldId[] = [];
-        if (showAreaField) visible.push('area');
-        if (showProjectField) visible.push('project');
-        if (showSectionField) visible.push('section');
-        return orderFields(visible);
-    }, [orderFields, showAreaField, showProjectField, showSectionField]);
+    const basicSectionFields = useMemo(
+        () => orderFields(
+            taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'basic')
+        ).filter(isSectionFieldVisible),
+        [isSectionFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
+    );
+    const organizerFields = useMemo(
+        () => basicSectionFields.filter((fieldId) => fieldId === 'area' || fieldId === 'project' || fieldId === 'section'),
+        [basicSectionFields]
+    );
+    const basicFields = useMemo(
+        () => basicSectionFields.filter((fieldId) => fieldId !== 'area' && fieldId !== 'project' && fieldId !== 'section'),
+        [basicSectionFields]
+    );
 
 
     const { basicFieldsBeforeOrganizers, basicFieldsAfterOrganizers } = useMemo(() => {
@@ -228,16 +235,16 @@ export function useTaskItemFieldLayout({
         };
     }, [basicFields, organizerFields, taskEditorOrder]);
     const schedulingFields = useMemo(
-        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'scheduling')).filter(isFieldVisible),
-        [isFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
+        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'scheduling')).filter(isSectionFieldVisible),
+        [isSectionFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
     );
     const organizationFields = useMemo(
-        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'organization')).filter(isFieldVisible),
-        [isFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
+        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'organization')).filter(isSectionFieldVisible),
+        [isSectionFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
     );
     const detailsFields = useMemo(
-        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'details')).filter(isFieldVisible),
-        [isFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
+        () => orderFields(taskEditorOrder.filter((fieldId) => sectionAssignments[fieldId] === 'details')).filter(isSectionFieldVisible),
+        [isSectionFieldVisible, orderFields, sectionAssignments, taskEditorOrder]
     );
     const sectionCounts = useMemo(
         () => ({

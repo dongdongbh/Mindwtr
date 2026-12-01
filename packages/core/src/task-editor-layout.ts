@@ -69,7 +69,7 @@ export function isPersistedDefaultTaskEditorHidden(
         && isDefaultTaskEditorHiddenList(taskEditor?.hidden);
 }
 
-export const TASK_EDITOR_FIXED_FIELDS: TaskEditorFieldId[] = ['status', 'project', 'section', 'area'];
+export const TASK_EDITOR_FIXED_FIELDS: TaskEditorFieldId[] = [];
 
 export const TASK_EDITOR_SECTION_ORDER: TaskEditorSectionId[] = ['basic', 'scheduling', 'organization', 'details'];
 

@@ -986,4 +986,6 @@ export const nlOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Sla dit concept op, verwijder het of bewaar het op dit apparaat voor later.",
         "taskEdit.finishDraftDesc": "Verwijder dit concept of bewaar het op dit apparaat voor later. Het herstel moet klaar zijn voordat je verder kunt bewerken.",
         "taskEdit.resumeDraft": "Concept hervatten",
+    'taskEdit.resizeColumnsLabel': 'Breedte van editorkolommen aanpassen',
+    'taskEdit.resizeColumnsHint': 'Sleep om de kolommen aan te passen. Dubbelklik om te resetten.',
 };

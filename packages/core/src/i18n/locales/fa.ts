@@ -497,6 +497,8 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.title': 'کار',
         'taskEdit.editorLayoutHelpLabel': 'راهنمای چیدمان ویرایشگر',
         'taskEdit.editorLayoutHelpText': 'می‌توانید فیلدهایی که اینجا نمایش داده می‌شوند را در تنظیمات -> GTD -> چیدمان ویرایشگر کار سفارشی کنید.',
+        'taskEdit.resizeColumnsLabel': 'تغییر اندازه ستون‌های ویرایشگر',
+        'taskEdit.resizeColumnsHint': 'برای تغییر اندازه ستون‌ها بکشید. برای بازنشانی دوبار کلیک کنید.',
         'taskEdit.start': 'شروع',
         'taskEdit.shoppingListPrompt': 'فهرست خرید؟',
         'taskEdit.openChecklistMode': 'باز کردن حالت چک‌لیست',

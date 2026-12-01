@@ -417,6 +417,8 @@ export const frOverrides: Record<string, string> = {
         'taskEdit.title': 'Tâche',
         'taskEdit.editorLayoutHelpLabel': 'Aide à la disposition de l’éditeur',
         'taskEdit.editorLayoutHelpText': 'Vous pouvez personnaliser les champs apparaissant ici dans Paramètres -> GTD -> Aide à la disposition de l’éditeur.',
+        'taskEdit.resizeColumnsLabel': 'Redimensionner les colonnes de l’éditeur',
+        'taskEdit.resizeColumnsHint': 'Faites glisser pour ajuster les colonnes. Double-cliquez pour réinitialiser.',
         'taskEdit.start': 'Commencer',
         'taskEdit.shoppingListPrompt': 'Liste de courses ?',
         'taskEdit.openChecklistMode': 'Ouvrir le mode liste de contrôle',

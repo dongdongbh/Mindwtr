@@ -205,6 +205,11 @@ const approvedLayout = (key: string, frozen: [string, number[], boolean]): [stri
         }
     }
 
+    if (settingsName === 'customSections' && sectionLists[0].includes('project')) {
+        sectionLists[0] = sectionLists[0].filter((id) => id !== 'project');
+        insertOrdered(3, 'project');
+    }
+
     return [
         sectionLists.map((fields) => fields.join(',')).join('|'),
         sectionLists.map((fields) => countTaskEditorFilledFields(fields, state)),
@@ -243,7 +248,7 @@ describe('task editor model parity with the mobile editor', () => {
         ]))).toEqual(snapshot.sectionOpen);
     });
 
-    it('preserves frozen layouts with approved visibility changes (#1565, #1630)', () => {
+    it('preserves frozen layouts with approved visibility changes (#1565, #1630, #1635)', () => {
         const expectedLayouts = Object.fromEntries(Object.entries(snapshot.layouts).map(([key, frozen]) => [
             key, approvedLayout(key, frozen),
         ]));
@@ -311,7 +316,7 @@ describe('task editor model parity with the mobile editor', () => {
         expect(JSON.stringify(patches)).toBe(expected);
     });
 
-    it('preserves frozen host layouts with approved visibility changes (#1565, #1630)', () => {
+    it('preserves frozen host layouts with approved visibility changes (#1565, #1630, #1635)', () => {
         for (const key of Object.keys(snapshot.layouts).filter((entry) => entry.endsWith('|none'))) {
             const [taskId, settingsName] = key.split('|');
             const task = tasksById.get(taskId)!;
