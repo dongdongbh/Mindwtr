@@ -271,6 +271,7 @@ function calendarDriver(contract: Host, device: ReturnType<typeof phone>, openin
         };
 
         header(view.push, screen.pushOpen, () => { screen.pushOpen = !screen.pushOpen; });
+        texts.push(view.push.deviceCopiesHint);
         if (screen.pushOpen && view.push.denied) texts.push(view.push.denied);
         const target = view.push.target;
         if (screen.pushOpen && target) {
@@ -477,12 +478,16 @@ describe('native host contract: Settings › Calendar', () => {
             const refreshLabel = translate('settings.calendarMobile.refreshCalendars');
             const includeStartDatesTitle = translate('settings.calendarPushIncludeStartDates');
             const includeStartDatesDesc = translate('settings.calendarPushIncludeStartDatesDesc');
+            const pushDescription = translate('settings.calendarMobile.scheduledTasksAndTasksWithDueDatesAreAddedTo');
+            const deviceCopiesHint = translate('settings.calendarPushDeviceCopiesHint');
             expect(observed).toEqual(fixture.observations[name].map((rawFrame, step) => {
                 const base = change && step === change.step ? { ...rawFrame, toasts: change.toasts } : rawFrame;
-                const texts = base.texts as string[];
+                const frozenTexts = base.texts as string[];
+                const pushChevronEnd = frozenTexts.indexOf(pushDescription) + 2;
+                const texts = [...frozenTexts.slice(0, pushChevronEnd), deviceCopiesHint, ...frozenTexts.slice(pushChevronEnd)];
                 const switches = base.switches as boolean[];
                 const refreshIndex = texts.indexOf(refreshLabel);
-                if (refreshIndex < 0) return base;
+                if (refreshIndex < 0) return { ...base, texts };
                 return {
                     ...base,
                     texts: [

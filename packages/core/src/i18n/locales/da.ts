@@ -3199,6 +3199,7 @@ export const daOverrides: Record<string, string> = {
     'settings.calendarPushIncludeStartDates': 'Medtag startdatoer',
     'settings.calendarPushIncludeStartDatesDesc':
         'Send opgaver til kalenderen på deres startdato. Når dette er slået fra, sendes kun tidsbestemte planer og forfaldsdatoer.',
+    'settings.calendarPushDeviceCopiesHint': 'Hver enhed tilføjer sin egen kopi af hver begivenhed. Hvis dine kalendere synkroniseres mellem enheder, skal du kun slå dette til på én enhed.',
     'settings.cloudRememberToken': 'Husk tokenet i denne browser',
     'settings.cloudRememberTokenHint':
         'Gemmer tokenet i localStorage, så PWA-synkronisering fungerer efter genåbning. Må ikke bruges på delte enheder.',

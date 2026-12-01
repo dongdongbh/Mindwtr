@@ -699,9 +699,13 @@ describe('React Native Calendar settings screen parity fixture', () => {
       const refreshLabel = tr('settings.calendarMobile.refreshCalendars');
       const includeStartDatesTitle = tr('settings.calendarPushIncludeStartDates');
       const includeStartDatesDesc = tr('settings.calendarPushIncludeStartDatesDesc');
+      const pushDescription = tr('settings.calendarMobile.scheduledTasksAndTasksWithDueDatesAreAddedTo');
+      const deviceCopiesHint = tr('settings.calendarPushDeviceCopiesHint');
       const change = rnSubscriptionTestToasts[name];
       const expected = observations[name].map((rawFrame: { texts: string[]; switches: boolean[]; toasts?: unknown[][] }, step: number) => {
-        const frame = change && step === change.step ? { ...rawFrame, toasts: change.toasts } : rawFrame;
+        const frozen = change && step === change.step ? { ...rawFrame, toasts: change.toasts } : rawFrame;
+        const pushChevronEnd = frozen.texts.indexOf(pushDescription) + 2;
+        const frame = { ...frozen, texts: [...frozen.texts.slice(0, pushChevronEnd), deviceCopiesHint, ...frozen.texts.slice(pushChevronEnd)] };
         const refreshIndex = frame.texts.indexOf(refreshLabel);
         if (refreshIndex < 0) return frame;
         return {

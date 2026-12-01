@@ -324,6 +324,9 @@ private fun PushCard(model: InboxViewModel, push: JSONObject) {
     val c = theme.colors
     Card {
         FoldHeader(model, push, screen.pushOpen, "calendar-push") { screen.togglePush() }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("calendar-push-device-copies-hint")) {
+            Detail(push.getString("deviceCopiesHint"), top = 0)
+        }
         if (!screen.pushOpen) return@Card
         push.menuText("denied")?.let { denied ->
             Column(Modifier.padding(top = 12.dp).fillMaxWidth().rnBorderTop(c.border).padding(top = 12.dp)) { Detail(denied, top = 0) }

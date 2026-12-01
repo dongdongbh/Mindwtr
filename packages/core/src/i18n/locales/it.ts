@@ -2638,6 +2638,7 @@ export const itOverrides: Record<string, string> = {
     "settings.calendarPushRefresh": "Aggiorna calendari",
     "settings.calendarPushLoading": "Caricamento…",
     "settings.calendarPushTargetHint": "Usa un calendario Mindwtr dedicato per evitare i prefissi nei titoli dei calendari condivisi.",
+    "settings.calendarPushDeviceCopiesHint": "Ogni dispositivo aggiunge la propria copia di ogni evento. Se i tuoi calendari si sincronizzano tra dispositivi, attiva questa opzione su un solo dispositivo.",
     "settings.cloudRememberToken": "Ricorda il token in questo browser",
     "settings.cloudRememberTokenHint": "Salva il token in localStorage, così la sincronizzazione della PWA funziona dopo la riapertura. Non usarlo su dispositivi condivisi.",
     "settings.cloudProviderCloudkit": "iCloud",

@@ -1579,6 +1579,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.calendarSystemPermissionUnsupported': 'Não compatível',
         'settings.calendarSystemRequestAccess': 'Solicitar acesso',
         'settings.calendarSystemDeniedHint': 'O acesso ao calendário foi negado. Ative o Mindwtr nas configurações de privacidade do sistema.',
+        'settings.calendarPushDeviceCopiesHint': 'Cada dispositivo adiciona a sua própria cópia de cada evento. Se os seus calendários são sincronizados entre dispositivos, ative esta opção em apenas um dispositivo.',
         'settings.syncFolderLocation': 'Sincronização folder',
         'settings.savePath': 'Salvar',
         'settings.browse': 'Navegar…',

@@ -2937,6 +2937,7 @@ export const zhHant: Record<string, string> = {
         'settings.calendarPushTargetHint': '使用专用 Mindwtr 日历可避免在共享日历中添加标题前缀。',
         'settings.calendarPushIncludeStartDates': '包含開始日期',
         'settings.calendarPushIncludeStartDatesDesc': '在任務的開始日期推送行程。關閉後，僅推送具指定時間的行程與截止日期。',
+        'settings.calendarPushDeviceCopiesHint': '每台設備都會為每個行程新增各自的副本。如果你的日曆會在設備之間同步，請只在一台設備上開啟此項。',
         'settings.cloudRememberToken': '在此瀏覽器中記住權杖',
         'settings.cloudRememberTokenHint': '將權杖保存在 localStorage 中，使 PWA 重新打開後仍可同步。請勿在共享設備上使用。',
         'settings.cloudProviderCloudkit': 'iCloud',

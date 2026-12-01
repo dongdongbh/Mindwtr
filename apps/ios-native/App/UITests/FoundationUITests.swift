@@ -1436,6 +1436,14 @@ final class FoundationUITests: XCTestCase {
     }
     func testNativeCalendarPushFixtureSettingsLargest() throws { try task496Layout("LARGEST", largest: true) }
 
+    func testNativeCalendarPushFixtureShowsTheOneDeviceHintUnderTheSwitch() throws {
+        let app = try task496App("HINT"); defer { app.terminate() }
+        let toggle = app.switches["calendar-push-enabled"], hint = app.staticTexts["calendar-push-device-copies-hint"]
+        task442Reveal(app, hint, in: app.scrollViews["calendar-settings-scroll"])
+        XCTAssertEqual(hint.label, "Each device adds its own copy of each event. If your calendars sync between devices, turn this on for one device only.")
+        XCTAssertGreaterThanOrEqual(hint.frame.minY, toggle.frame.maxY - 0.5)
+    }
+
     func testNativeCalendarPushFixtureSettingsFailureTypedRetryAndCancel() throws {
         let app = try task496App("SETTING"); defer { app.terminate() }
         task496Command(app, "fail")

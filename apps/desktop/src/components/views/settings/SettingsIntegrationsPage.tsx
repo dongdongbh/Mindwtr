@@ -32,6 +32,7 @@ type Labels = {
     calendarSystemDeniedHint: string;
     calendarPushTitle: string;
     calendarPushDesc: string;
+    calendarPushDeviceCopiesHint: string;
     calendarPushEnable: string;
     calendarPushTarget: string;
     calendarPushManagedTarget: string;

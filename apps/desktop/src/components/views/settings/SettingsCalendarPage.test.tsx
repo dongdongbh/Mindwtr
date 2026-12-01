@@ -90,6 +90,15 @@ describe('SettingsCalendarPage', () => {
         expect(queryByRole('button', { name: 'Request access' })).not.toBeInTheDocument();
     });
 
+    it('tells the user to push from one device when calendars sync between devices', () => {
+        const { getByRole, getByText } = render(
+            <SettingsCalendarPage {...baseProps} showSystemCalendarSection systemCalendarPermission="granted" />,
+        );
+        fireEvent.click(getByRole('button', { name: /^System calendar/ }));
+
+        expect(getByText('Each device adds its own copy of each event. If your calendars sync between devices, turn this on for one device only.')).toBeVisible();
+    });
+
     it('shows calendar errors while the external calendar card is collapsed', () => {
         const { getByRole, rerender } = render(<SettingsCalendarPage {...baseProps} showSystemCalendarSection />);
         fireEvent.click(getByRole('button', { name: /^System calendar/ }));

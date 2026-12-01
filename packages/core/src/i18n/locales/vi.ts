@@ -1683,6 +1683,7 @@ export const viOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': 'Làm mới danh sách lịch',
         'settings.calendarPushLoading': 'Đang tải...',
         'settings.calendarPushTargetHint': 'Dùng lịch Mindwtr riêng để tránh tiền tố tiêu đề trong các lịch được chia sẻ.',
+        'settings.calendarPushDeviceCopiesHint': 'Mỗi thiết bị thêm một bản sao riêng của từng sự kiện. Nếu lịch của bạn đồng bộ giữa các thiết bị, chỉ bật tùy chọn này trên một thiết bị.',
         'settings.cloudRememberToken': 'Ghi nhớ token trên trình duyệt này',
         'settings.cloudRememberTokenHint': 'Lưu token vào localStorage để đồng bộ PWA vẫn chạy sau khi mở lại. Không dùng trên thiết bị dùng chung.',
         'settings.cloudProviderCloudkit': 'iCloud',

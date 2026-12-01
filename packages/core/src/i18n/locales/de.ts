@@ -2362,6 +2362,7 @@ export const deOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': 'Kalender aktualisieren',
         'settings.calendarPushTarget': 'Synchronisierungsziel',
         'settings.calendarPushTargetHint': 'Verwende einen dedizierten Mindwtr-Kalender, um Titelpräfixe in geteilten Kalendern zu vermeiden.',
+        'settings.calendarPushDeviceCopiesHint': 'Jedes Gerät legt eine eigene Kopie jedes Termins an. Wenn sich deine Kalender zwischen Geräten synchronisieren, schalte dies nur auf einem Gerät ein.',
         'settings.calendarPushTitle': 'Aufgaben in Systemkalender übertragen',
         'settings.captureSettings': 'Erfassungs-Standardwerte',
         'settings.catppuccinMacchiato': 'Catppuccin Macchiato',

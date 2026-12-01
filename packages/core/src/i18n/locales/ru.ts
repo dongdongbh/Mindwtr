@@ -1039,6 +1039,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.dataDesc': 'Импортируйте или экспортируйте свои данные для синхронизации с другими устройствами.',
         'settings.calendar': 'Внешний календарь',
         'settings.calendarDesc': 'Подключите внешние календари (URL-адреса подписки ICS).',
+        'settings.calendarPushDeviceCopiesHint': 'Каждое устройство добавляет собственную копию каждого события. Если ваши календари синхронизируются между устройствами, включите эту функцию только на одном устройстве.',
         'settings.externalCalendars': 'Внешние календари',
         'settings.externalCalendarName': 'Имя',
         'settings.externalCalendarUrl': 'URL-адрес ICS',

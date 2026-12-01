@@ -635,6 +635,7 @@ export const nlOverrides: Record<string, string> = {
         'settings.calendarSystemPermissionUnsupported': 'Niet ondersteund',
         'settings.calendarSystemRequestAccess': 'Vraag toegang aan',
         'settings.calendarSystemDeniedHint': 'Agendatoegang is geweigerd. Schakel Mindwtr in via de privacy-instellingen van het systeem.',
+        'settings.calendarPushDeviceCopiesHint': 'Elk apparaat voegt zijn eigen kopie van elke afspraak toe. Als je agenda\'s tussen apparaten synchroniseren, zet dit dan op maar één apparaat aan.',
         'settings.syncFolderLocation': 'Synchronisatie folder',
         'settings.savePath': 'Opslaan',
         'settings.browse': 'Blader…',

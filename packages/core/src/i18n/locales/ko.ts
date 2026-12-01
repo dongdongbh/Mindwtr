@@ -2679,6 +2679,7 @@ export const koOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': '캘린더 새로고침',
         'settings.calendarPushLoading': '로딩 중...',
         'settings.calendarPushTargetHint': '공유 캘린더에서 제목 접두사를 피하려면 전용 Mindwtr 캘린더를 사용하세요.',
+        'settings.calendarPushDeviceCopiesHint': '각 기기가 일정마다 자체 사본을 추가합니다. 캘린더가 기기 간에 동기화된다면 한 기기에서만 켜세요.',
         'settings.cloudRememberToken': '이 브라우저에서 토큰 기억하기',
         'settings.cloudRememberTokenHint': '다시 열었을 때 PWA 동기화가 작동하도록 localStorage에 토큰을 저장합니다. 공유 기기에서는 사용하지 마세요.',
         'settings.cloudProviderCloudkit': 'iCloud',

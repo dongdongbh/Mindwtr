@@ -2498,6 +2498,11 @@ struct SettingsScreen: View {
             }
             .tint(palette.tint).padding(14).frame(minHeight: 48)
             .disabled(!model.calendarPushSettingEnabled).accessibilityIdentifier("calendar-push-enabled")
+            if !push.text("deviceCopiesHint").isEmpty {
+                Text(push.text("deviceCopiesHint")).rnFont(12).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.bottom, 14).accessibilityIdentifier("calendar-push-device-copies-hint")
+            }
             if push.flag("enabled"), target.isEmpty {
                 palette.border.frame(height: 0.5)
                 VStack(alignment: .leading, spacing: 8) {

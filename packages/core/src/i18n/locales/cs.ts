@@ -2483,6 +2483,7 @@ export const csOverrides: Record<string, string> = {
         'settings.calendarPushRefresh': 'Obnovit kalendáře',
         'settings.calendarPushLoading': 'Načítám…',
         'settings.calendarPushTargetHint': 'Použijte vyhrazený kalendář Mindwtr, ať se ve sdílených kalendářích vyhnete prefixům v názvech.',
+        'settings.calendarPushDeviceCopiesHint': 'Každé zařízení přidá vlastní kopii každé události. Pokud se vaše kalendáře synchronizují mezi zařízeními, zapněte tuto možnost jen na jednom zařízení.',
         'settings.cloudRememberToken': 'Zapamatovat token v tomto prohlížeči',
         'settings.cloudRememberTokenHint': 'Uloží token do localStorage, aby synchronizace PWA fungovala i po opětovném otevření. Nepoužívejte na sdílených zařízeních.',
         'settings.cloudProviderCloudkit': 'iCloud',

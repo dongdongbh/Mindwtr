@@ -1094,6 +1094,7 @@ export const arOverrides: Record<string, string> = {
         'settings.dataDesc': 'قم باستيراد أو تصدير بياناتك لمزامنتها مع الأجهزة الأخرى.',
         'settings.calendar': 'التقويم الخارجي',
         'settings.calendarDesc': 'ربط التقويمات الخارجية (عناوين URL الخاصة باشتراك ICS).',
+        'settings.calendarPushDeviceCopiesHint': 'يضيف كل جهاز نسخته الخاصة من كل حدث. إذا كانت تقويماتك تتزامن بين الأجهزة، فشغّل هذا الخيار على جهاز واحد فقط.',
         'settings.externalCalendars': 'التقويمات الخارجية',
         'settings.externalCalendarName': 'اسم',
         'settings.externalCalendarUrl': 'عنوان URL لـ ICS',

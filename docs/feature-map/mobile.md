@@ -380,7 +380,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 
 ## Settings › Advanced › External Calendar
 
-- Reach: Settings › Advanced › External Calendar. Add ICS subscriptions under External calendars. Pick Device calendars to show or push tasks, and use Include start dates under Push tasks to calendar to control whether date-only start dates are pushed.
+- Reach: Settings › Advanced › External Calendar. Add ICS subscriptions under External calendars. Pick Device calendars to show or push tasks, and use Include start dates under Push tasks to calendar to control whether date-only start dates are pushed. A hint under the push switch says to turn push on for one device only when calendars sync between devices.
 - Selectors: `calendar-guide-link`
 - Code: `apps/mobile/components/settings/calendar-settings-screen.tsx`, `apps/mobile/lib/external-calendar.ts`, `apps/mobile/lib/calendar-push-sync.ts`
 - Checks: `apps/mobile/components/settings/calendar-settings-screen.parity.test.tsx`, `apps/mobile/tests/external-calendar.test.ts`, `apps/mobile/tests/calendar-push-sync.test.ts`

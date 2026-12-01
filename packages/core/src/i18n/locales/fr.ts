@@ -1864,6 +1864,7 @@ export const frOverrides: Record<string, string> = {
         'settings.calendarSystemPermissionUnsupported': 'Non pris en charge',
         'settings.calendarSystemRequestAccess': 'Demander l’accès',
         'settings.calendarSystemDeniedHint': 'L’accès au calendrier est refusé. Activez Mindwtr dans les réglages de confidentialité du système.',
+        'settings.calendarPushDeviceCopiesHint': 'Chaque appareil ajoute sa propre copie de chaque événement. Si vos calendriers se synchronisent entre appareils, activez cette option sur un seul appareil.',
         'settings.syncFolderLocation': 'Dossier de synchronisation',
         'settings.savePath': 'Enregistrer',
         'settings.browse': 'Parcourir…',

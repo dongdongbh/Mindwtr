@@ -528,6 +528,7 @@ export const SETTINGS_LABEL_KEYS = [
     'calendarSystemDeniedHint',
     'calendarPushTitle',
     'calendarPushDesc',
+    'calendarPushDeviceCopiesHint',
     'calendarPushEnable',
     'calendarPushTarget',
     'calendarPushManagedTarget',

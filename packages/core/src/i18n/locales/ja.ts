@@ -3006,6 +3006,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.calendarPushTargetHint': '共有カレンダーだと予定のタイトルに接頭辞が付くため、Mindwtr 専用のカレンダーを使うのがおすすめです。',
         'settings.calendarPushIncludeStartDates': '開始日を含める',
         'settings.calendarPushIncludeStartDatesDesc': 'タスクを開始日にカレンダーへ書き出します。オフにすると、時刻指定のある予定と期限日のみ書き出されます。',
+        'settings.calendarPushDeviceCopiesHint': '端末ごとに、それぞれの予定のコピーが追加されます。カレンダーを端末間で同期している場合は、1台の端末だけでオンにしてください。',
         'settings.cloudRememberToken': 'このブラウザにトークンを保存する',
         'settings.cloudRememberTokenHint': 'トークンを localStorage に保存し、PWA を開き直しても同期できるようにします。共用の端末では使わないでください。',
         'settings.cloudProviderCloudkit': 'iCloud',

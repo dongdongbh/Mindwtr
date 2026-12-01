@@ -1493,6 +1493,7 @@ export const plOverrides: Record<string, string> = {
         'settings.calendarSystemPermissionUnsupported': 'Nieobsługiwane',
         'settings.calendarSystemRequestAccess': 'Poproś o dostęp',
         'settings.calendarSystemDeniedHint': 'Odmówiono dostępu do kalendarza. Włącz Mindwtr w ustawieniach prywatności systemu.',
+        'settings.calendarPushDeviceCopiesHint': 'Każde urządzenie dodaje własną kopię każdego wydarzenia. Jeśli Twoje kalendarze synchronizują się między urządzeniami, włącz tę opcję tylko na jednym urządzeniu.',
         'settings.syncFolderLocation': 'Synchronizacja folder',
         'settings.savePath': 'Zapisz',
         'settings.browse': 'Przeglądać…',

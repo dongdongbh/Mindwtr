@@ -2937,6 +2937,7 @@ export const zhHans: Record<string, string> = {
         'settings.calendarPushTargetHint': '使用专用 Mindwtr 日历可避免在共享日历中添加标题前缀。',
         'settings.calendarPushIncludeStartDates': '包含开始日期',
         'settings.calendarPushIncludeStartDatesDesc': '在任务的开始日期推送日程。关闭后，仅推送带具体时间的日程和截止日期。',
+        'settings.calendarPushDeviceCopiesHint': '每台设备都会为每个日程添加各自的副本。如果你的日历会在设备之间同步，请只在一台设备上开启此项。',
         'settings.cloudRememberToken': '在此浏览器中记住令牌',
         'settings.cloudRememberTokenHint': '将令牌保存在 localStorage 中，使 PWA 重新打开后仍可同步。请勿在共享设备上使用。',
         'settings.cloudProviderCloudkit': 'iCloud',

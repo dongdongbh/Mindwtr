@@ -2967,6 +2967,7 @@ export const svOverrides: Record<string, string> = {
         'settings.calendarPushTargetHint': 'Använd en dedikerad Mindwtr-kalender för att undvika titelprefix i delade kalendrar.',
         'settings.calendarPushIncludeStartDates': 'Inkludera startdatum',
         'settings.calendarPushIncludeStartDatesDesc': 'Skicka uppgifter på deras startdatum. När detta är av skickas bara tidsatta scheman och förfallodatum.',
+        'settings.calendarPushDeviceCopiesHint': 'Varje enhet lägger till en egen kopia av varje händelse. Om dina kalendrar synkas mellan enheter ska du bara slå på detta på en enhet.',
         'settings.cloudRememberToken': 'Kom ihåg token i den här webbläsaren',
         'settings.cloudRememberTokenHint': 'Lagrar token i localStorage så att PWA-synk fungerar efter att den öppnas igen. Använd inte på delade enheter.',
         'settings.cloudProviderCloudkit': 'iCloud',

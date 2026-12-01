@@ -1514,6 +1514,7 @@ export const trOverrides: Record<string, string> = {
         'settings.calendarSystemPermissionUnsupported': 'Desteklenmiyor',
         'settings.calendarSystemRequestAccess': 'Erişim iste',
         'settings.calendarSystemDeniedHint': 'Takvim erişimi reddedildi. Sistem gizlilik ayarlarında Mindwtr’ı etkinleştirin.',
+        'settings.calendarPushDeviceCopiesHint': 'Her cihaz her etkinliğin kendi kopyasını ekler. Takvimleriniz cihazlar arasında eşitleniyorsa bunu yalnızca bir cihazda açın.',
         'settings.syncFolderLocation': 'Eşitleme folder',
         'settings.savePath': 'Kaydet',
         'settings.browse': 'Göz at…',

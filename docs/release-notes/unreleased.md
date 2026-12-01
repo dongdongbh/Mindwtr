@@ -21,3 +21,5 @@ Changes collected since the latest stable release.
 - Snap: remote sync no longer reports the app as Offline when the system network is available, so Self-hosted, WebDAV, and Dropbox sync can be configured and run again. (#1612)
 
 - AI: new default models on every platform. OpenAI uses GPT-6.1 Terra (Copilot: GPT-6 Luna), Anthropic uses Claude Sonnet 5.5 (Copilot: Claude Haiku 5.5), and Gemini uses Gemini 3.8 Flash for the assistant and for speech. A saved model that its provider has retired or will retire soon is sent as its current replacement, so AI features keep working without changing settings. OpenAI Smart Parse no longer sends a temperature value to GPT-5 and later models, which can reject it.
+
+- Calendar push: a line under the push switch now explains that each device adds its own copy of each event. If your calendars sync between devices, turn push on for one device only, or each task shows up more than once.

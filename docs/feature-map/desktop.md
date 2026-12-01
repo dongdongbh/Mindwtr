@@ -424,7 +424,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Settings › Integrations › External calendars to add an ICS URL, choose a local .ics file, or manage existing feeds. Expand System calendar for access and task push settings. Other entries include Obsidian vault import, Email capture (IMAP), Gmail, and Local MCP server (advanced).
 - Code: `apps/desktop/src/components/views/settings/SettingsIntegrationsPage.tsx`, `apps/desktop/src/components/views/settings/SettingsCalendarPage.tsx`, `apps/desktop/src/components/views/settings/SettingsObsidianSection.tsx`, `apps/desktop/src/components/views/settings/SettingsEmailCaptureSection.tsx`, `apps/desktop/src/components/views/settings/SettingsGmailCaptureSection.tsx`
 - Checks: `e2e/docs-links.spec.ts`, `apps/desktop/src/components/views/settings/SettingsCalendarPage.test.tsx`, `apps/desktop/src/components/views/settings/useCalendarSettings.test.tsx`, `apps/desktop/src/components/views/settings/SettingsObsidianSection.test.tsx`, `apps/desktop/src/components/views/settings/SettingsGmailCaptureSection.test.tsx`
-- Notes: System calendar push is offered on macOS and Linux only. Gmail can be missing from a build.
+- Notes: System calendar push is offered on macOS and Linux only. A hint under the push switch says to turn push on for one device only when calendars sync between devices. Gmail can be missing from a build.
 
 ## Local MCP server
 

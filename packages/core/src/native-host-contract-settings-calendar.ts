@@ -189,6 +189,7 @@ export type NativeCalendarSettings = {
     push: null | {
         title: string;
         description: string;
+        deviceCopiesHint: string;
         enabled: boolean;
 
         toggle: NativeCalendarSettingsEdit;
@@ -624,6 +625,7 @@ export function createCalendarSettingsMethods(deps: CalendarSettingsDeps) {
             push: hasCalendarPush(current.host) ? {
                 title: tr('settings.calendarMobile.pushTasksToCalendar'),
                 description: tr('settings.calendarMobile.scheduledTasksAndTasksWithDueDatesAreAddedTo'),
+                deviceCopiesHint: t('settings.calendarPushDeviceCopiesHint'),
                 enabled: push.enabled,
                 toggle: { type: 'push', before: push.enabled, enabled: !push.enabled },
                 denied: push.enabled && push.permission === 'denied' ? tr('settings.calendarMobile.calendarAccessWasDeniedPleaseGrantAccessInSettings') : null,

@@ -39,6 +39,7 @@ type Labels = {
     calendarSystemDeniedHint: string;
     calendarPushTitle: string;
     calendarPushDesc: string;
+    calendarPushDeviceCopiesHint: string;
     calendarPushEnable: string;
     calendarPushTarget: string;
     calendarPushManagedTarget: string;
@@ -163,6 +164,7 @@ export function SettingsCalendarPage({
                             onCheckedChange={onToggleCalendarPush}
                         />
                     </SettingRow>
+                    <p className="-mt-2 px-4 pb-4 text-xs text-muted-foreground">{t.calendarPushDeviceCopiesHint}</p>
                     {calendarPushEnabled && systemCalendarPermission === 'granted' && (
                         <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
                             <label data-settings-key="calendarPushTarget" className="space-y-1">

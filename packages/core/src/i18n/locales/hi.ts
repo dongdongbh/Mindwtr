@@ -1045,6 +1045,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.dataDesc': 'अन्य डिवाइस के साथ सिंक करने के लिए अपना डेटा आयात या निर्यात करें।',
         'settings.calendar': 'बाहरी कैलेंडर',
         'settings.calendarDesc': 'बाहरी कैलेंडर कनेक्ट करें (आईसीएस सदस्यता यूआरएल)।',
+        'settings.calendarPushDeviceCopiesHint': 'हर डिवाइस हर इवेंट की अपनी अलग कॉपी जोड़ता है। अगर आपके कैलेंडर डिवाइसों के बीच सिंक होते हैं, तो इसे केवल एक डिवाइस पर चालू करें।',
         'settings.externalCalendars': 'बाहरी कैलेंडर',
         'settings.externalCalendarName': 'नाम',
         'settings.externalCalendarUrl': 'आईसीएस यूआरएल',

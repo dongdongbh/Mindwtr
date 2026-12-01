@@ -537,6 +537,9 @@ export function CalendarSettingsScreen() {
                             />
                         )}
                     />
+                    <Text style={[styles.settingDescription, { color: tc.secondaryText, marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 }]}>
+                        {t('settings.calendarPushDeviceCopiesHint')}
+                    </Text>
 
                     {calendarPushOpen && calendarPushEnabled && calendarPushPermission === 'denied' && (
                         <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: tc.border }}>
