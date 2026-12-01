@@ -31,6 +31,14 @@
      "task editor: defaults",
      "task editor: a custom layout"
     ]
+   },
+   {
+    "base": "556592c81",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with all 18 task editor fields movable across sections (#1635); only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "task editor: a custom layout",
+     "task editor: in German"
+    ]
    }
   ],
   "projected": "2026-10-01: New Focus toggle label, description, and default-on switch were inserted into hub observations from the current shared GTD model and RN row; test execution was not requested."
@@ -13527,9 +13535,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -13553,9 +13559,11 @@
      "Organization",
      "4",
      "Details",
-     "5",
+     "6",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Tags",
      "Shown",
      "Description",
@@ -13600,17 +13608,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -13705,7 +13703,17 @@
       false
      ],
      [
-      "Details|5",
+      "Details|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -13801,9 +13809,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -13827,9 +13833,11 @@
      "Organization",
      "4",
      "Details",
-     "5",
+     "6",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Tags",
      "Shown",
      "Description",
@@ -13874,17 +13882,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -13979,7 +13977,17 @@
       false
      ],
      [
-      "Details|5",
+      "Details|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -14092,7 +14100,7 @@
       [
        "Move up",
        false,
-       true
+       false
       ],
       [
        "Move down",
@@ -14134,9 +14142,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -14160,9 +14166,11 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Description",
      "Hidden",
      "Attachments",
@@ -14205,17 +14213,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -14310,7 +14308,17 @@
       false
      ],
      [
-      "Details|4",
+      "Details|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -14500,9 +14508,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -14526,9 +14532,11 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Description",
      "Hidden",
      "Attachments",
@@ -14571,17 +14579,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -14676,7 +14674,17 @@
       false
      ],
      [
-      "Details|4",
+      "Details|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -14762,9 +14770,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -14800,9 +14806,11 @@
      "Assigned To",
      "Shown",
      "Details",
-     "4",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Description",
      "Hidden",
      "Attachments",
@@ -14845,17 +14853,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -15000,7 +14998,17 @@
       false
      ],
      [
-      "Details|4",
+      "Details|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -15091,9 +15099,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -15129,9 +15135,11 @@
      "Assigned To",
      "Shown",
      "Details",
-     "4",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Description",
      "Hidden",
      "Attachments",
@@ -15174,17 +15182,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -15329,7 +15327,17 @@
       false
      ],
      [
-      "Details|4",
+      "Details|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -15467,9 +15475,7 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
-     "Status",
-     "Shown",
+     "4",
      "Project",
      "Shown",
      "Contexts",
@@ -15483,9 +15489,11 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
+     "Status",
+     "Shown",
      "Description",
      "Hidden",
      "Attachments",
@@ -15528,17 +15536,7 @@
       false
      ],
      [
-      "Basic|5",
-      false,
-      false
-     ],
-     [
-      "Hide from editor: Status",
-      true,
-      false
-     ],
-     [
-      "Status|Shown",
+      "Basic|4",
       false,
       false
      ],
@@ -15593,7 +15591,17 @@
       false
      ],
      [
-      "Details|4",
+      "Details|5",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Status",
+      true,
+      false
+     ],
+     [
+      "Status|Shown",
       false,
       false
      ],
@@ -16229,12 +16237,37 @@
       "Status",
       "Einfach",
       "Im Editor anzeigen",
+      "In Abschnitt verschieben",
+      "Einfach",
+      "Terminplanung",
+      "Organisation",
+      "Details",
       "Reihenfolge innerhalb des Abschnitts",
       "Nach oben verschieben",
       "Nach unten verschieben",
       "Erledigt"
      ],
      "controls": [
+      [
+       "Einfach",
+       true,
+       false
+      ],
+      [
+       "Terminplanung",
+       false,
+       false
+      ],
+      [
+       "Organisation",
+       false,
+       false
+      ],
+      [
+       "Details",
+       false,
+       false
+      ],
       [
        "Nach oben verschieben",
        false,

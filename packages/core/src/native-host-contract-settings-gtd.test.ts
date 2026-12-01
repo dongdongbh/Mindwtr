@@ -612,7 +612,7 @@ describe('native host contract: Settings › GTD', () => {
             { type: 'taskOpenMode', value: 'sideways' },
             { type: 'taskEditorPreset', value: 'custom' },
             { type: 'taskEditorFieldVisible', field: 'textDirection', value: true },
-            { type: 'taskEditorFieldSection', field: 'status', value: 'details' },
+            { type: 'taskEditorFieldSection', field: 'textDirection', value: 'details' },
             { type: 'taskEditorFieldSection', field: 'tags', value: 'misc' },
             { type: 'taskEditorSectionOpen', section: 'basic', value: false },
             { type: 'taskEditorOrder', value: ['status', 'project'] },
