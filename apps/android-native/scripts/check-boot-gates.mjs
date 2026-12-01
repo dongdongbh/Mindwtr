@@ -5783,7 +5783,8 @@ const poll = async (state, id) => {
     const lines = state.logText.split('\n').filter(line => line.includes(marker));
     assert.equal(lines.length, 1);
     assert.deepEqual(JSON.parse(lines[0]).context, { releaseCheck: marker, outcome: 'saved' });
-    assert(!lines[0].includes(request.requestId) && !lines[0].includes('123') && !lines[0].includes('256') && !lines[0].includes('PRIVATE698'));
+    const loggedWithoutTime = JSON.stringify({ ...JSON.parse(lines[0]), ts: undefined });
+    assert(!loggedWithoutTime.includes(request.requestId) && !loggedWithoutTime.includes('123') && !loggedWithoutTime.includes('256') && !loggedWithoutTime.includes('PRIVATE698'));
     assert.equal(JSON.stringify(state.fakeData.settings), rawSentinel, 'bridge routing never rewrites saved private neighbors');
     for (const dispatch of ['menuRead', 'menuCommand']) {
         for (const route of ['iosAIGeminiThinkingBudget', ...routes.map(([route]) => route), 'iosAIGeminiThinkingBudgetAcknowledged'])
