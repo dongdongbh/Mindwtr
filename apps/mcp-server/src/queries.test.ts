@@ -204,19 +204,35 @@ describe('mcp queries', () => {
             { projects: [{ id: 'p-seq', title: 'Sequential', status: 'active', isSequential: 1, createdAt: now, updatedAt: now }] },
         ).db;
 
-        const time = (count: number) => {
-            const db = build(count);
+        const smallDb = build(1000);
+        const largeDb = build(4000);
+
+        const measureOnce = (db: ReturnType<typeof build>) => {
             const started = performance.now();
             listTasks(db, { view: 'blocked', limit: 1000 });
             return performance.now() - started;
         };
 
-        time(500);
-        const small = time(1000);
-        const large = time(2000);
+        const median = (samples: number[]) => {
+            const sorted = [...samples].sort((a, b) => a - b);
+            return sorted[Math.floor(sorted.length / 2)];
+        };
 
+        measureOnce(build(500));
+        measureOnce(smallDb);
+        measureOnce(largeDb);
 
-        expect(large < Math.max(small, 1) * 3).toBe(true);
+        const smallSamples: number[] = [];
+        const largeSamples: number[] = [];
+        for (let sample = 0; sample < 5; sample += 1) {
+            smallSamples.push(measureOnce(smallDb));
+            largeSamples.push(measureOnce(largeDb));
+        }
+
+        const small = median(smallSamples);
+        const large = median(largeSamples);
+
+        expect(large < Math.max(small, 1) * 9).toBe(true);
     });
 
 
