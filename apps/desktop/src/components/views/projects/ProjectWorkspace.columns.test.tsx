@@ -602,15 +602,15 @@ describe('ProjectWorkspace reference sections', () => {
     });
 });
 
-describe('ProjectWorkspace section notes preview', () => {
+describe('ProjectWorkspace section notes display', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         useUiStore.setState({ editingTaskId: null, projectLayouts: {} });
         window.localStorage.clear();
     });
 
-    const withNotes = (description?: string): Section[] => [
-        { ...planning, description },
+    const withNotes = (description?: string, isCollapsed = false): Section[] => [
+        { ...planning, description, isCollapsed },
         shipping,
     ];
 
@@ -618,17 +618,32 @@ describe('ProjectWorkspace section notes preview', () => {
         Array.from(container.querySelectorAll('[data-section-notes-preview]'))
             .map((node) => node.textContent);
 
-    it('shows the first notes line under the section header, markdown markers stripped', () => {
+    const bodyTexts = (container: HTMLElement) =>
+        Array.from(container.querySelectorAll('[data-section-notes-body]'))
+            .map((node) => node.textContent);
+
+    it('renders full formatted markdown under expanded sections by default', () => {
         const { container } = renderWorkspace({
-            store: { sections: withNotes('# Kickoff **scope**\n\nSecond line') },
+            store: { sections: withNotes('* Topic 1\n* Topic 2\n* Topic 3\n* Topic 4') },
         });
 
-        expect(previewTexts(container)).toEqual(['Kickoff scope']);
+        expect(previewTexts(container)).toEqual([]);
+        const items = Array.from(container.querySelectorAll('[data-section-notes-body] li')).map((node) => node.textContent);
+        expect(items).toEqual(['Topic 1', 'Topic 2', 'Topic 3', 'Topic 4']);
     });
 
-    it('strips markdown from the tooltip and ellipsises what it cut', () => {
+    it('shows the first notes line with ellipsis when a multi-line section is collapsed', () => {
+        const { container } = renderWorkspace({
+            store: { sections: withNotes('# Kickoff **scope**\n\nSecond line', true) },
+        });
+
+        expect(bodyTexts(container)).toEqual([]);
+        expect(previewTexts(container)).toEqual(['Kickoff scope…']);
+    });
+
+    it('strips markdown from the collapsed tooltip and ellipsises what it cut', () => {
         const longNotes = `**Bold** [label](https://example.com) ${'x'.repeat(400)}`;
-        const { container } = renderWorkspace({ store: { sections: withNotes(longNotes) } });
+        const { container } = renderWorkspace({ store: { sections: withNotes(longNotes, true) } });
 
         const title = container.querySelector('[data-section-notes-preview]')?.getAttribute('title') ?? '';
 
@@ -638,43 +653,55 @@ describe('ProjectWorkspace section notes preview', () => {
         expect(title.endsWith('…')).toBe(true);
     });
 
-    it('shows the preview in the columns layout too', () => {
+    it('shows rendered notes in the columns layout too', () => {
         const { container } = renderWorkspace({
             layout: 'columns',
-            store: { sections: withNotes('Natural planning: purpose first') },
+            store: { sections: withNotes('* Natural planning\n* Purpose first') },
         });
 
         const columns = container.querySelectorAll('[data-project-section-columns] > div');
-        expect(columns[0].querySelector('[data-section-notes-preview]')?.textContent)
-            .toBe('Natural planning: purpose first');
-        expect(columns[1].querySelector('[data-section-notes-preview]')).toBeNull();
+        const items = Array.from(columns[0].querySelectorAll('[data-section-notes-body] li')).map((node) => node.textContent);
+        expect(items).toEqual(['Natural planning', 'Purpose first']);
+        expect(columns[1].querySelector('[data-section-notes-body]')).toBeNull();
     });
 
     it('renders nothing for empty or whitespace-only notes', () => {
         const { container } = renderWorkspace({ store: { sections: withNotes('   \n  ') } });
         expect(previewTexts(container)).toEqual([]);
+        expect(bodyTexts(container)).toEqual([]);
 
         const { container: undefinedNotes } = renderWorkspace({ store: { sections: withNotes() } });
         expect(previewTexts(undefinedNotes)).toEqual([]);
+        expect(bodyTexts(undefinedNotes)).toEqual([]);
     });
 
-
-    it('hides that section\'s preview while its notes editor is open', () => {
-        const { container, getAllByRole } = renderWorkspace({
+    it('switches a section note between rendered view and editor via menu, double-click, and Escape', () => {
+        const updateSection = vi.fn();
+        const { container, getAllByRole, getByPlaceholderText, queryByPlaceholderText } = renderWorkspace({
             store: {
                 sections: [
                     { ...planning, description: 'Planning notes' },
                     { ...shipping, description: 'Shipping notes' },
                 ],
+                updateSection,
             },
         });
 
-        expect(previewTexts(container)).toEqual(['Planning notes', 'Shipping notes']);
+        expect(bodyTexts(container)).toEqual(['Planning notes', 'Shipping notes']);
 
         fireEvent.click(getAllByRole('button', { name: 'More options: Planning' })[0]);
         fireEvent.click(getAllByRole('menuitem', { name: 'Section notes' })[0]);
 
-        expect(previewTexts(container)).toEqual(['Shipping notes']);
+        expect(bodyTexts(container)).toEqual(['Shipping notes']);
+        const textarea = getByPlaceholderText('projects.sectionNotesPlaceholder') as HTMLTextAreaElement;
+        fireEvent.change(textarea, { target: { value: 'Updated planning notes' } });
+        fireEvent.keyDown(textarea, { key: 'Escape' });
+
+        expect(updateSection).toHaveBeenCalledWith(planning.id, { description: 'Updated planning notes' });
+        expect(queryByPlaceholderText('projects.sectionNotesPlaceholder')).not.toBeInTheDocument();
+
+        fireEvent.doubleClick(container.querySelectorAll('[data-section-notes-body]')[1]);
+        expect(getByPlaceholderText('projects.sectionNotesPlaceholder')).toBeInTheDocument();
     });
 });
 

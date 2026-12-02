@@ -110,10 +110,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Project sections
 
-- Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move and reorder actions.
-- Code: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.tsx`, `apps/desktop/src/components/views/projects/section-dnd.tsx`, `apps/desktop/src/components/views/projects/SortableRows.tsx`, `apps/desktop/src/components/ui/SectionSelector.tsx`
-- Checks: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.test.tsx`, `apps/desktop/src/components/views/projects/useProjectSectionActions.test.tsx`, `apps/desktop/src/components/views/projects/SortableRows.test.tsx`, `apps/desktop/src/components/ui/SectionSelector.test.tsx`
-- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group. When Show completed is on in a parallel project with sections, completed tasks appear at the bottom of their own section; unsectioned parallel projects keep them in the collapsed Completed group at the bottom.
+- Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move, notes, and reorder actions.
+- Code: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.tsx`, `apps/desktop/src/components/views/projects/SectionNotesBlock.tsx`, `apps/desktop/src/components/views/projects/section-dnd.tsx`, `apps/desktop/src/components/views/projects/SortableRows.tsx`, `apps/desktop/src/components/ui/SectionSelector.tsx`
+- Checks: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.test.tsx`, `apps/desktop/src/components/views/projects/SectionNotesBlock.test.tsx`, `apps/desktop/src/components/views/projects/useProjectSectionActions.test.tsx`, `apps/desktop/src/components/views/projects/SortableRows.test.tsx`, `apps/desktop/src/components/ui/SectionSelector.test.tsx`
+- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group. When Show completed is on in a parallel project with sections, completed tasks appear at the bottom of their own section; unsectioned parallel projects keep them in the collapsed Completed group at the bottom. Open sections display formatted Markdown section notes under the header (`data-section-notes-body`) capped with a More/Less toggle when long; collapsed sections show a single-line preview (`data-section-notes-preview`). Double-click the note or use the section menu to edit, and press Escape, Ctrl/Cmd+Enter, or Done to return to the formatted view.
 
 ## Areas and the area filter
 
