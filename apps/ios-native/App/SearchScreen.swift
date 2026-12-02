@@ -412,6 +412,9 @@ struct SearchScreen: View {
 
 
 struct AppChipColumns: Layout {
+    var minimum: CGFloat = 104
+    var gap: CGFloat = 8
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 320
         return CGSize(width: width, height: arrangement(width: width, subviews: subviews).map(\.maxY).max() ?? 0)
@@ -425,8 +428,7 @@ struct AppChipColumns: Layout {
     }
 
     private func arrangement(width: CGFloat, subviews: Subviews) -> [CGRect] {
-        let gap: CGFloat = 8
-        let columns = max(1, Int((width + gap) / (104 + gap)))
+        let columns = max(1, Int((width + gap) / (minimum + gap)))
         var frames: [CGRect] = []
         var y: CGFloat = 0
         for start in stride(from: 0, to: subviews.count, by: columns) {

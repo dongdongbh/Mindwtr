@@ -9536,7 +9536,9 @@ final class FoundationUITests: XCTestCase {
     private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
-            var frame = scroll.frame.intersection(app.frame)
+            let pinnedCaptureFooter = scroll.identifier == "capture-scroll" && element.exists
+                && ["capture-add-another", "capture-save", "capture-save-edit"].contains(element.identifier)
+            var frame = (pinnedCaptureFooter ? app.frame : scroll.frame).intersection(app.frame)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists && keyboard.frame.insetBy(dx: 0, dy: -48).intersects(frame) {
                 frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
@@ -43390,5 +43392,237 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["capture-destination-empty"].waitForExistence(timeout: 10))
         boardTap(app, "capture-destination-close")
         XCTAssertTrue(query.waitForNonExistence(timeout: 10))
+    }
+
+    private func captureChip(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let chip = app.buttons[id]
+        boardEnabled(chip, timeout: 15)
+        revealPagedElement(app, chip, in: app.scrollViews["capture-scroll"], outerEdge: true)
+        return chip
+    }
+
+    private func captureChipLabel(_ app: XCUIApplication, _ id: String, contains text: String, _ expected: Bool = true) {
+        let format = expected ? "label CONTAINS %@" : "NOT (label CONTAINS %@)"
+        expectation(for: NSPredicate(format: format, text), evaluatedWith: app.buttons[id])
+        waitForExpectations(timeout: 15)
+    }
+
+    private func captureChipReset(_ app: XCUIApplication, _ id: String, clears text: String) {
+        captureChip(app, id).press(forDuration: 1.2)
+        captureChipLabel(app, id, contains: text, false)
+    }
+
+    private func capturePick(_ app: XCUIApplication, chip: String, option: String) {
+        captureChip(app, chip).tap()
+        XCTAssertTrue(app.otherElements["capture-choice-picker"].waitForExistence(timeout: 10))
+        boardTap(app, "capture-picker-option-" + option)
+        XCTAssertTrue(app.otherElements["capture-choice-picker"].waitForNonExistence(timeout: 10))
+    }
+
+    private func captureCreate(_ app: XCUIApplication, chip: String, name: String) {
+        captureChip(app, chip).tap()
+        let query = app.textFields["capture-picker-query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.tap(); query.typeText(name)
+        let create = app.buttons["capture-picker-create"]
+        boardEnabled(create, timeout: 15)
+        XCTAssertEqual(create.label, "Create: " + name)
+        create.tap()
+        XCTAssertTrue(app.otherElements["capture-choice-picker"].waitForNonExistence(timeout: 20))
+        captureChipLabel(app, chip, contains: name)
+    }
+
+    private func captureOpenProject(_ app: XCUIApplication, title: String) -> XCUIElement {
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", title)).firstMatch
+        boardEnabled(row, timeout: 30); row.tap()
+        let heading = app.staticTexts["project-detail-title"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 30))
+        XCTAssertEqual(heading.label, title)
+        return app.scrollViews["project-detail-scroll"]
+    }
+
+    func testCaptureMoreOptionsShowRNChipsAndLongPressResetsThem() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject("chips-project", "Chips Project")], areas: [seedArea("chips-area", "Chips Area")]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        boardEnabled(app.textViews["capture-input"], timeout: 30)
+        boardTap(app, "capture-options")
+        let chips = ["capture-focus", "capture-contexts", "capture-area", "capture-project", "capture-priority"]
+        for id in chips + ["capture-import-text", "capture-due-today", "capture-due-tomorrow", "capture-due-next_week", "capture-due-custom"] {
+            XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 10), id)
+        }
+        XCTAssertFalse(app.buttons["capture-due-time"].exists, "The due time chip waits for a due date, as in RN")
+        XCTAssertEqual(app.buttons.matching(identifier: "capture-contexts").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "capture-focus").count, 1)
+        for (first, second) in zip(chips, chips.dropFirst()) {
+            let a = app.buttons[first].frame, b = app.buttons[second].frame
+            XCTAssertTrue(a.minY < b.minY - 1 || (abs(a.minY - b.minY) <= 1 && a.maxX <= b.minX), first + " comes before " + second)
+        }
+        for id in chips { XCTAssertGreaterThanOrEqual(app.buttons[id].frame.height, 44 - 0.01, id) }
+
+        capturePick(app, chip: "capture-area", option: "chips-area")
+        captureChipLabel(app, "capture-area", contains: "Chips Area")
+        captureChipReset(app, "capture-area", clears: "Chips Area")
+        captureChipLabel(app, "capture-area", contains: "No Area")
+
+        capturePick(app, chip: "capture-project", option: "chips-project")
+        captureChipLabel(app, "capture-project", contains: "Chips Project")
+        captureChipReset(app, "capture-project", clears: "Chips Project")
+
+        capturePick(app, chip: "capture-priority", option: "high")
+        captureChipLabel(app, "capture-priority", contains: "High")
+        captureChipReset(app, "capture-priority", clears: "High")
+
+        captureChip(app, "capture-contexts").tap()
+        let contextQuery = app.textFields["capture-context-query"]
+        XCTAssertTrue(contextQuery.waitForExistence(timeout: 10)); contextQuery.typeText("chipsctx")
+        boardTap(app, "capture-context-add"); boardTap(app, "capture-context-close")
+        captureChipLabel(app, "capture-contexts", contains: "chipsctx")
+        captureChipReset(app, "capture-contexts", clears: "chipsctx")
+
+        captureChip(app, "capture-due-tomorrow").tap()
+        let time = app.buttons["capture-due-time"]
+        XCTAssertTrue(time.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["capture-due-tomorrow"].isSelected)
+        captureChipLabel(app, "capture-due-time", contains: "Change time")
+        captureChip(app, "capture-due-time").tap()
+        boardTap(app, "capture-due-confirm")
+        captureChipLabel(app, "capture-due-time", contains: "Change time", false)
+        captureChip(app, "capture-due-time").press(forDuration: 1.2)
+        captureChipLabel(app, "capture-due-time", contains: "Change time")
+        captureChip(app, "capture-due-custom").press(forDuration: 1.2)
+        XCTAssertTrue(time.waitForNonExistence(timeout: 15), "Long-pressing Custom clears the due date")
+        captureChip(app, "capture-due-custom").tap()
+        boardTap(app, "capture-due-confirm")
+        XCTAssertTrue(time.waitForExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["capture-due-today"])
+        waitForExpectations(timeout: 15)
+
+        captureChip(app, "capture-import-text").tap()
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15), "Import .txt opens the Files picker")
+        cancel.tap()
+        boardEnabled(app.buttons["capture-import-text"])
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testCaptureProjectAndAreaPickersSaveIntoPickedAndCreatedEntries() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            projects: [seedProject("chips-project", "Chips Project")]))]
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        boardEnabled(input, timeout: 30); input.typeText("Chips picked task")
+        boardTap(app, "capture-options")
+        capturePick(app, chip: "capture-project", option: "chips-project")
+        captureChipLabel(app, "capture-project", contains: "Chips Project")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 30))
+        boardEnabled(captureOpenProject(app, title: "Chips Project").buttons["Chips picked task"], timeout: 30)
+
+        boardTap(app, "project-back")
+        boardTap(app, "tab-inbox")
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        boardEnabled(input, timeout: 30); input.typeText("Chips created task")
+        boardTap(app, "capture-options")
+        captureCreate(app, chip: "capture-area", name: "Chips New Area")
+        captureCreate(app, chip: "capture-project", name: "Chips New Project")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 30))
+        boardEnabled(captureOpenProject(app, title: "Chips New Project").buttons["Chips created task"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testCaptureImportTextHoldsLinesAsideAndCancelKeepsTheTypedTitle() throws {
+        let app = try task500App("IMPORT", paste: "import-lines"); defer { app.terminate() }
+        boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input, timeout: 30); input.typeText("Typed title kept")
+        captureCopilotTap(app, "capture-lines-fixture-paste")
+        boardEnabled(app.buttons["capture-lines-create"], timeout: 30)
+        XCTAssertEqual(app.staticTexts["capture-lines-title"].label, "Create 2 tasks?")
+        XCTAssertEqual(app.staticTexts["capture-lines-message"].label, "Task500 imported first\nTask500 imported second")
+        boardTap(app, "capture-lines-cancel")
+        boardEnabled(input, timeout: 30)
+        XCTAssertEqual(input.value as? String, "Typed title kept")
+        XCTAssertEqual(task497State(app)["linesSubmissions"] as? Int, 0)
+    }
+
+    func testCaptureImportTextStripsTheByteOrderMarkFromOneLine() throws {
+        let app = try task500App("IMPORTONE", paste: "import-one"); defer { app.terminate() }
+        boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input, timeout: 30)
+        captureCopilotTap(app, "capture-lines-fixture-paste")
+        expectation(for: NSPredicate(format: "value == %@", "Task500 imported only"), evaluatedWith: input)
+        waitForExpectations(timeout: 15)
+        XCTAssertFalse(app.buttons["capture-lines-create"].exists)
+    }
+
+    func testCaptureProjectPickerCreateFailureRetriesFromTheBanner() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        failCommit(app, "capturePicker")
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        boardEnabled(input, timeout: 30); input.typeText("Chips retried task")
+        boardTap(app, "capture-options")
+        captureChip(app, "capture-project").tap()
+        let query = app.textFields["capture-picker-query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.tap(); query.typeText("Chips Retry Project")
+        boardTap(app, "capture-picker-create")
+        XCTAssertTrue(app.otherElements["capture-choice-picker"].waitForNonExistence(timeout: 20), "A failed create closes the picker so Retry is reachable")
+        captureChip(app, "persistence-retry").tap()
+        captureChipLabel(app, "capture-project", contains: "Chips Retry Project")
+        XCTAssertTrue(app.buttons["persistence-retry"].waitForNonExistence(timeout: 15))
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 30))
+        boardEnabled(captureOpenProject(app, title: "Chips Retry Project").buttons["Chips retried task"], timeout: 30)
+    }
+
+    private func captureSheetGap(_ app: XCUIApplication, _ step: String) -> String? {
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture sheet " + step; shot.lifetime = .keepAlways; add(shot)
+        let footer = app.switches["capture-add-another"]
+        let custom = app.buttons["capture-due-custom"]
+        let last = custom.exists ? custom : app.buttons["Next week"].exists ? app.buttons["Next week"] : app.buttons["capture-options"]
+        guard footer.exists, last.exists else { return step + ": footer or last row missing" }
+        let footerTop = footer.frame.minY - 8, bottom = last.frame.maxY
+        if bottom > footerTop + 3 { return nil }
+        let gap = footerTop - bottom
+        return gap > 3 ? step + ": gap \(gap) pt between the sheet's last row (\(bottom)) and the footer (\(footerTop))" : nil
+    }
+
+    func testCaptureSheetMeetsTheFooterAfterAPickerAndADateChip() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30); boardTap(app, "capture-open")
+        boardEnabled(app.textViews["capture-input"], timeout: 30)
+        var gaps: [String] = []
+        gaps.append(captureSheetGap(app, "collapsed") ?? "")
+        boardTap(app, "capture-options")
+        gaps.append(captureSheetGap(app, "expanded") ?? "")
+        captureChip(app, "capture-contexts").tap()
+        let query = app.textFields["capture-context-query"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10)); query.typeText("gapctx")
+        boardTap(app, "capture-context-add"); boardTap(app, "capture-context-close")
+        XCTAssertTrue(query.waitForNonExistence(timeout: 10))
+        gaps.append(captureSheetGap(app, "after the contexts picker") ?? "")
+        let tomorrow = app.buttons["capture-due-tomorrow"].exists ? app.buttons["capture-due-tomorrow"] : app.buttons["Tomorrow"]
+        boardEnabled(tomorrow); revealPagedElement(app, tomorrow, in: app.scrollViews["capture-scroll"], outerEdge: true); tomorrow.tap()
+        if tomorrow.identifier == "capture-due-tomorrow" {
+            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: tomorrow)
+            waitForExpectations(timeout: 15)
+        }
+        gaps.append(captureSheetGap(app, "after Tomorrow") ?? "")
+        let found = gaps.filter { !$0.isEmpty }
+        if !found.isEmpty { attachHierarchy("Capture sheet gap") }
+        XCTAssertEqual(found, [], "The sheet's card must reach the footer with no dimmed band")
     }
 }

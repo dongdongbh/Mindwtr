@@ -15,7 +15,7 @@ final class HostMethodRegistryTests: XCTestCase {
             "appLock", "archiveTaskCompletedAtWrite", "archivedTaskRestoreWrite", "archivedTasksDeleteUndoWrite", "archivedTasksDeleteWrite",
             "archivedTasksRestoreWrite", "areaColor", "areaCreate", "areaDelete", "areaOrder", "areaRename", "boardAction", "calendarComposerSave",
             "calendarDelete", "calendarEventTaskCreate", "calendarPreference", "calendarSubscriptionAdd", "calendarSubscriptionSetting",
-            "calendarUnschedule", "captureCopilotSubmit", "captureLinesSubmit", "captureSubmit", "checklistReset", "checklistSave", "complete",
+            "calendarUnschedule", "captureCopilotSubmit", "capturePicker", "captureLinesSubmit", "captureSubmit", "checklistReset", "checklistSave", "complete",
             "dataSetting", "deviceCalendarSetting", "doneTaskCompletedAtWrite", "doneTaskStatusWrite", "focusGroupWrite", "focusOrderWrite",
             "focusSavedFilterWrite", "generalPreference", "gettingStarted", "gtdWorkflow", "inboxCommit", "inboxOrganizeDestinationCreateWrite",
             "inboxSkip", "inboxTasksAddTagWrite", "inboxTasksMoveWrite", "inboxTasksOrganizeWrite", "inboxTasksRemoveTagWrite", "inboxUndo",

@@ -357,6 +357,84 @@ final class CoreHostTests: XCTestCase {
         XCTAssertTrue((stored["attachments"] as? String ?? "").contains(url))
     }
 
+    private func capturePicker(_ core: CoreHost, _ picker: String, _ query: String, options: Any,
+                               id: String = UUID().uuidString.lowercased()) async throws -> [String: Any] {
+        try object(await core.call("capturePicker", argumentsJSON: json([json([
+            "picker": picker, "query": query, "text": "Picked capture", "options": options, "requestId": id])])))
+    }
+
+    private func storedRows(_ sql: String, _ parameters: [Any]) throws -> [[String: Any]] {
+        let sqlite = try SQLiteBridge(url: database)
+        defer { sqlite.close() }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sqlite.execute(sql, parametersJSON: json(parameters)).utf8)) as? [[String: Any]])
+    }
+
+    private func capturePickerHost(_ faults: HostIOFaults = HostIOFaults()) async throws -> (CoreHost, Any) {
+        _ = try await seedDestinationTask()
+        let core = host(faults)
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpen"))
+        return (core, try XCTUnwrap(opened["options"]))
+    }
+
+    func testCapturePickerCreatesAreaWithRNDefaultColorAndProjectInThatArea() async throws {
+        let (core, options) = try await capturePickerHost()
+        let areaID = UUID().uuidString.lowercased(), projectID = UUID().uuidString.lowercased()
+        let area = try await capturePicker(core, "area", "Gamma area", options: options, id: areaID)
+        XCTAssertEqual(area["created"] as? Bool, true)
+        let areaOptions = try XCTUnwrap(area["options"] as? [String: Any])
+        XCTAssertEqual(areaOptions["areaId"] as? String, areaID)
+        let project = try await capturePicker(core, "project", "Gamma project", options: areaOptions, id: projectID)
+        XCTAssertEqual(project["created"] as? Bool, true)
+        XCTAssertEqual((project["options"] as? [String: Any])?["projectId"] as? String, projectID)
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT color FROM areas WHERE id = ?", [areaID]).first?["color"] as? String, "#94a3b8")
+        XCTAssertEqual(try storedRows("SELECT areaId FROM projects WHERE id = ?", [projectID]).first?["areaId"] as? String, areaID)
+    }
+
+    func testCapturePickerExactProjectNameInAnotherAreaSelectsThatProject() async throws {
+        let (core, options) = try await capturePickerHost()
+        let area = try await capturePicker(core, "area", "Alpha area", options: options)
+        let areaOptions = try XCTUnwrap(area["options"] as? [String: Any])
+        XCTAssertEqual(areaOptions["areaId"] as? String, "destination-area-a")
+        let project = try await capturePicker(core, "project", " beta PROJECT ", options: areaOptions)
+        XCTAssertEqual(project["created"] as? Bool, false)
+        XCTAssertEqual((project["options"] as? [String: Any])?["projectId"] as? String, "destination-project-b")
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE lower(title) = ?", ["beta project"]).count, 1)
+    }
+
+    func testCapturePickerTakenAreaNameSelectsTheExistingArea() async throws {
+        let (core, options) = try await capturePickerHost()
+        let area = try await capturePicker(core, "area", "  alpha AREA ", options: options)
+        XCTAssertEqual(area["created"] as? Bool, false)
+        XCTAssertEqual((area["options"] as? [String: Any])?["areaId"] as? String, "destination-area-a")
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT id FROM areas WHERE lower(name) = ?", ["alpha area"]).count, 1)
+    }
+
+    func testCapturePickerCreateRetriesTheSameRequestAfterACommitFailure() async throws {
+        let faults = HostIOFaults()
+        let (core, options) = try await capturePickerHost(faults)
+        let id = UUID().uuidString.lowercased()
+        var failing = true, failures = 0
+        faults.beforeSQL = { sql in
+            if sql == "COMMIT", failing { failures += 1; throw HostFailure("Injected capture picker COMMIT failure") }
+        }
+        await expectFailure { _ = try await self.capturePicker(core, "project", "Retry project", options: options, id: id) }
+        XCTAssertGreaterThan(failures, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE id = ?", [id]).count, 0)
+        failing = false
+        let acknowledgment = try await core.retryPending()
+        let replay = try object(XCTUnwrap(acknowledgment))
+        XCTAssertEqual((replay["options"] as? [String: Any])?["projectId"] as? String, id)
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT title FROM projects WHERE id = ?", [id]).first?["title"] as? String, "Retry project")
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE title = ?", ["Retry project"]).count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+    }
+
     func testDurableEditorSavesReminderPolicyAndAdvanceLeadsOnOneTask() async throws {
         let id = try await seedDestinationTask()
         let otherWriter = host()

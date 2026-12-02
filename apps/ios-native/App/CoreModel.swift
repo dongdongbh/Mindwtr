@@ -2519,6 +2519,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var contextQuery = ""
     private(set) var contextPickerPresented = false
     private(set) var capturePickerKind = "context"
+    private var capturePickerRequest: String?
+    private var captureImportTypedDraft: String?
     private(set) var captureTitleSelection = NSRange(location: 0, length: 0)
     private(set) var captureTitleSelectionRevision = 0
     private var captureTitleComposing = false
@@ -44145,6 +44147,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func applyCaptureOpenView(_ opened: CoreObject) {
         capture = opened
+        captureImportTypedDraft = nil
         captureAutocomplete = [:]
         captureTitleSelection = NSRange(location: 0, length: 0)
         captureTitleComposing = false
@@ -45389,7 +45392,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let text = draft
         let note = noteDraft
         let options = capture.object("options")
-        let picker = contextPickerPresented ? ["kind": capturePickerKind, "query": contextQuery] : nil
+        let picker = contextPickerPresented ? capturePickerInput(query: contextQuery) : nil
         let selection = captureTitleSelection
         let completing = captureTitleFocused && !captureTitleComposing && selection.length == 0 && picker == nil
         previewTask?.cancel()
@@ -45442,20 +45445,97 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         else { textChanged() }
     }
 
-    func openContextPicker() {
-        guard capturePresented, !busy, !retryNeeded, !captureLinesConfirmationPresented else { return }
+    func openContextPicker() { openCapturePicker("context") }
+
+    func openCaptureDestinationPicker() { openCapturePicker("destination") }
+
+    func openCapturePicker(_ kind: String) {
+        guard capturePresented, !busy, !retryNeeded, !captureLinesConfirmationPresented,
+              ["context", "destination", "project", "area", "priority"].contains(kind) else { return }
         contextQuery = ""
-        capturePickerKind = "context"
+        capturePickerKind = kind
         contextPickerPresented = true
         textChanged()
     }
 
-    func openCaptureDestinationPicker() {
+    private func capturePickerInput(query: String) -> [String: String] {
+        capturePickerKind == "priority" ? ["kind": "priority"] : ["kind": capturePickerKind, "query": query]
+    }
+
+    func importCaptureText(_ text: String?) async {
         guard capturePresented, !busy, !retryNeeded, !captureLinesConfirmationPresented else { return }
-        contextQuery = ""
-        capturePickerKind = "destination"
-        contextPickerPresented = true
+        guard let text else { notice = label("quickAdd.bulkImportError"); return }
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        let lines = normalized.components(separatedBy: "\n").map { $0.trimmingCharacters(in: Self.scriptTrimmed) }.filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return }
+        if normalized.range(of: "\n[ \t]*\n", options: .regularExpression) != nil {
+            draft = lines.joined(separator: " ")
+            return
+        }
+        guard lines.count > 1 else { draft = lines[0]; return }
+        let typed = draft
+        draft = lines.joined(separator: "\n")
+        invalidatePreview()
+        do {
+            capture = try await readCapture(text: draft, note: noteDraft, options: capture.object("options"), picker: nil)
+            previewedText = draft
+        } catch { draft = typed; notice = error.localizedDescription; return }
+        captureImportTypedDraft = typed
+        await saveCapture()
+        guard !captureLinesConfirmationPresented else { return }
+        captureImportTypedDraft = nil
+        draft = typed
         textChanged()
+    }
+
+    private static let scriptTrimmed = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+
+    func submitCapturePickerQuery() async {
+        guard contextPickerPresented, ["project", "area"].contains(capturePickerKind), contextPickerReady, capturePickerRequest == nil,
+              !contextQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let request: String
+        do {
+            request = try json(["picker": capturePickerKind, "query": contextQuery, "text": draft,
+                                "options": capture.object("options"), "requestId": UUID().uuidString.lowercased()])
+        } catch { notice = error.localizedDescription; return }
+        busy = true
+        defer { finishOperation() }
+        capturePickerRequest = request
+        let result: CoreObject
+        do { result = try await query("capturePicker", [request]) }
+        catch { handleCapturePickerFailure(error); return }
+        await acknowledgeCapturePicker(result)
+    }
+
+    private func acknowledgeCapturePicker(_ result: CoreObject) async {
+        capturePickerRequest = nil
+        retryNeeded = false
+        error = nil
+        let options = result.object("options")
+        guard !options.isEmpty, result["created"] is Bool else { notice = CocoaError(.coderReadCorrupt).localizedDescription; return }
+        contextPickerPresented = false
+        contextQuery = ""
+        if capturePresented {
+            invalidatePreview()
+            do {
+                capture = try await readCapture(text: draft, note: noteDraft, options: options, picker: nil)
+                previewedText = draft
+            } catch { notice = error.localizedDescription }
+        }
+        if result.flag("created") {
+            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func handleCapturePickerFailure(_ failure: Error) {
+        if isDefiniteRejection(failure) {
+            capturePickerRequest = nil
+            notice = failure.localizedDescription
+        } else {
+            retryNeeded = true
+            contextPickerPresented = false
+            error = failure.localizedDescription
+        }
     }
 
     func closeContextPicker() {
@@ -45484,7 +45564,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let text = draft
         let note = noteDraft
         let originalQuery = contextQuery
-        let picker = contextPickerPresented ? ["kind": capturePickerKind, "query": clearContextQuery ? "" : contextQuery] : nil
+        let picker = contextPickerPresented ? capturePickerInput(query: clearContextQuery ? "" : contextQuery) : nil
         do {
 
 
@@ -45573,6 +45653,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func cancelCaptureLinesConfirmation() {
         captureLinesConfirmation = nil
         bulkConfirm = [:]
+        if let typed = captureImportTypedDraft {
+            captureImportTypedDraft = nil
+            draft = typed
+        }
     }
 
     private func captureLinesConfirmationCurrent(_ confirmation: CaptureLinesConfirmation) -> Bool {
@@ -45587,6 +45671,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func confirmCaptureLines() async {
         guard canConfirmCaptureLines, let confirmation = captureLinesConfirmation else { return }
+        captureImportTypedDraft = nil
         cancelCaptureLinesConfirmation()
         guard (2...1000).contains(confirmation.count) else {
             notice = label("quickAdd.bulkCreateError") + "\n≤ 1000 " + label("common.tasks")
@@ -47164,6 +47249,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try await acknowledgeAppLock(result)
                 return
             }
+            if let request = capturePickerRequest {
+                let result: CoreObject
+                if let acknowledgment { result = try decode(acknowledgment) }
+                else { result = try await query("capturePicker", [request]) }
+                await acknowledgeCapturePicker(result)
+                return
+            }
             if let request = areaCreateRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
@@ -47569,6 +47661,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 handleTaskPersonCreateWriteError(error)
                 return
             }
+            if capturePickerRequest != nil {
+                handleCapturePickerFailure(error)
+                return
+            }
             if areaCreateRequest != nil {
                 await handleAreaCreateWriteError(error)
                 return
@@ -47842,6 +47938,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard captureLinesTestEnabled, capturePresented, !busy, !retryNeeded, !capturePending,
               !captureLinesConfirmationPresented else { return }
         switch captureLinesTestPaste {
+        case "import-lines": Task { await importCaptureText("\u{FEFF}Task500 imported first\r\n  Task500 imported second\u{00A0}\n") }; return
+        case "import-one": Task { await importCaptureText("\u{FEFF}  Task500 imported only\u{00A0}\r\n") }; return
         case "invalid": draft = "Task500 planned +Task500 project\nTask500 bad /due:whenever"
         case "paragraph": draft = "Task500 paragraph first\n\nparagraph second"
         case "count": draft = (0...1000).map { "Task500 row \($0)" }.joined(separator: "\n")

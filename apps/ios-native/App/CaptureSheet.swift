@@ -1,42 +1,38 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct CaptureSheet: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
     @State private var expanded = false
     @State private var showSyntax = false
-    @State private var sheetHeight: CGFloat = 0
-    @State private var footerHeight: CGFloat = 0
+    @State private var duePicker: String?
+    @State private var pickedDue = Date()
+    @State private var importingText = false
     private var copy: CoreObject { model.capture.object("text") }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if !model.captureLinesConfirmationPresented {
-                GeometryReader { geometry in
-                    ScrollView {
-                        sheet.fixedSize(horizontal: false, vertical: true)
-                            .background(GeometryReader { content in
-                                Color.clear.preference(key: CaptureSheetHeight.self, value: content.size.height)
-                            })
-                            .onPreferenceChange(CaptureSheetHeight.self) { sheetHeight = $0 }
-                    }
-                    .accessibilityIdentifier("capture-scroll")
-                    .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-                    .frame(height: min(sheetHeight > 0 ? sheetHeight + footerHeight : geometry.size.height, geometry.size.height))
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .scrollDismissesKeyboard(.immediately)
+                CaptureSheetStack {
+                    ScrollView { sheet }
+                        .accessibilityIdentifier("capture-scroll")
+                        .scrollDismissesKeyboard(.immediately)
+                    footer
                 }
+                .background { CaptureCorners().fill(palette.card).ignoresSafeArea(edges: .bottom) }
+                .frame(maxHeight: .infinity, alignment: .bottom)
                 .accessibilityHidden(model.contextPickerPresented)
             }
             if model.contextPickerPresented {
                 Color.black.opacity(0.35).ignoresSafeArea()
                     .onTapGesture { model.closeContextPicker() }
                 Group {
-                    if model.capturePickerKind == "destination" {
-                        CaptureDestinationPicker(model: model, palette: palette)
-                    } else {
-                        ContextPicker(model: model, palette: palette)
+                    switch model.capturePickerKind {
+                    case "destination": CaptureDestinationPicker(model: model, palette: palette)
+                    case "context": ContextPicker(model: model, palette: palette)
+                    default: CaptureChoicePicker(model: model, palette: palette)
                     }
                 }
                 .padding(.horizontal, 20).frame(maxHeight: .infinity)
@@ -52,6 +48,14 @@ struct CaptureSheet: View {
         .onChange(of: model.contextQuery) { _ in model.textChanged() }
         .onChange(of: model.captureLinesConfirmationPresented) { presented in
             if presented { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
+        .sheet(isPresented: Binding(get: { duePicker != nil }, set: { if !$0 { duePicker = nil } })) { dueSheet }
+        .fileImporter(isPresented: $importingText, allowedContentTypes: [.plainText]) { result in
+            guard case .success(let url) = result else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            let text = try? String(contentsOf: url, encoding: .utf8)
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            Task { await model.importCaptureText(text) }
         }
     }
 
@@ -237,24 +241,34 @@ struct CaptureSheet: View {
             .padding(.top, 10)
 
             if expanded {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Button { showSyntax.toggle() } label: {
-                            HStack(spacing: 4) {
-                                AppIcon(name: "chevron", size: 14).rotationEffect(.degrees(showSyntax ? 180 : 0))
-                                Text(copy.text("syntaxHelp")).rnFont(11, .semibold)
-                            }
-                            .foregroundStyle(palette.secondary).frame(minHeight: 44)
+                VStack(alignment: .leading, spacing: 8) {
+                    AppChipColumns(minimum: 120) { optionChips }
+                    Button { showSyntax.toggle() } label: {
+                        HStack(spacing: 4) {
+                            AppIcon(name: "chevron", size: 14).rotationEffect(.degrees(showSyntax ? 180 : 0))
+                            Text(copy.text("syntaxHelp")).rnFont(11, .semibold)
                         }
-                        .buttonStyle(.plain)
-                        if showSyntax { Text(copy.text("syntaxHelpText")).rnFont(11, .medium).foregroundStyle(palette.secondary) }
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) { dateChips }
-                            VStack(alignment: .leading, spacing: 8) { dateChips }
+                        .foregroundStyle(palette.secondary).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    if showSyntax { Text(copy.text("syntaxHelpText")).rnFont(11, .medium).foregroundStyle(palette.secondary) }
+                    Button { importingText = true } label: {
+                        HStack(spacing: 6) {
+                            AppIcon(name: "file-text", size: 16)
+                            Text(model.label("quickAdd.bulkImportTextFile")).rnFont(12, .bold)
                         }
+                        .foregroundStyle(palette.text).padding(.horizontal, 10).frame(minHeight: 44)
+                        .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+                    .accessibilityLabel(model.label("quickAdd.bulkImportTextFileLabel"))
+                    .accessibilityIdentifier("capture-import-text")
+                    AppChipColumns(minimum: 92, gap: 6) {
+                        dateChips
+                        customDateButton
                     }
                 }
-                .frame(maxHeight: 170).padding(.top, 8)
+                .padding(.top, 10)
             }
 
             if let notice = model.notice {
@@ -290,7 +304,6 @@ struct CaptureSheet: View {
 #endif
         }
         .padding(.horizontal, 16).padding(.top, 12)
-        .background { CaptureCorners().fill(palette.card).ignoresSafeArea(edges: .bottom) }
     }
 
     private var footer: some View {
@@ -319,10 +332,6 @@ struct CaptureSheet: View {
         .padding(.horizontal, 16).padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card.ignoresSafeArea(edges: .bottom))
-        .background(GeometryReader { footer in
-            Color.clear.preference(key: CaptureFooterHeight.self, value: footer.size.height)
-        })
-        .onPreferenceChange(CaptureFooterHeight.self) { footerHeight = $0 }
     }
 
     @ViewBuilder private var captureCopilot: some View {
@@ -454,33 +463,26 @@ struct CaptureSheet: View {
     }
 
     @ViewBuilder private var captureControls: some View {
-        LongPressButton(identity: "capture-contexts", action: { model.openContextPicker() }, longPress: {
-            Task { await model.editCapture(model.capture.object("contexts").object("reset")) }
-        }) {
-            HStack(spacing: 6) {
-                Text("@").rnFont(17, .medium)
-                Text(model.capture.object("contexts").text("label")).rnFont(12, .bold)
+        if !expanded {
+            LongPressButton(identity: "capture-contexts", action: { model.openContextPicker() }, longPress: {
+                Task { await model.editCapture(model.capture.object("contexts").object("reset")) }
+            }) {
+                HStack(spacing: 6) {
+                    AppIcon(name: "at-sign", size: 16)
+                    Text(model.capture.object("contexts").text("label")).rnFont(12, .bold).lineLimit(2)
+                }
+                .padding(.horizontal, 12).frame(minHeight: 40)
+                .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
             }
-            .padding(.horizontal, 12).frame(minHeight: 40)
-            .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
+            .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+            .accessibilityLabel(model.capture.object("contexts").text("accessibilityLabel"))
+            .accessibilityIdentifier("capture-contexts")
+            focusChip
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
-        .accessibilityLabel(model.capture.object("contexts").text("accessibilityLabel"))
-        .accessibilityIdentifier("capture-contexts")
-        Button { Task { await model.editCapture(model.capture.object("focus").object("edit")) } } label: {
-            HStack(spacing: 6) {
-                AppFocusStar(focused: model.capture.object("focus").flag("selected"),
-                             disabled: !model.capture.object("focus").flag("enabled"),
-                             palette: palette, size: 16)
-                Text(model.capture.object("focus").text("label")).rnFont(12, .bold)
-            }
-            .padding(.horizontal, 12).frame(minHeight: 40)
-            .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
-        }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded || !model.capture.object("focus").flag("enabled") })
-        .accessibilityLabel(model.capture.object("focus").text("accessibilityLabel"))
-        .accessibilityIdentifier("capture-focus")
-        Button { expanded.toggle() } label: {
+        Button {
+            if !expanded { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+            expanded.toggle()
+        } label: {
             HStack(spacing: 8) {
                 AppIcon(name: "sliders", size: 16)
                 Text(copy.text(expanded ? "hideOptions" : "more")).rnFont(12, .bold)
@@ -492,18 +494,248 @@ struct CaptureSheet: View {
         .buttonStyle(.plain).accessibilityIdentifier("capture-options")
     }
 
+    private var focusChip: some View {
+        let focus = model.capture.object("focus")
+        return Button { Task { await model.editCapture(focus.object("edit")) } } label: {
+            HStack(spacing: 6) {
+                AppFocusStar(focused: focus.flag("selected"), disabled: !focus.flag("enabled"), palette: palette, size: 16)
+                Text(focus.text("label")).rnFont(12, .bold).lineLimit(1)
+                    .foregroundStyle(focus.flag("selected") ? palette.focusStar : palette.text)
+            }
+            .padding(.horizontal, expanded ? 10 : 12)
+            .frame(maxWidth: expanded ? .infinity : nil, minHeight: expanded ? 44 : 40, alignment: .leading)
+            .background(focus.flag("selected") ? palette.focusStar.opacity(0.13) : palette.filter, in: Capsule())
+            .overlay(Capsule().stroke(focus.flag("selected") ? palette.focusStar : palette.border, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded || !focus.flag("enabled") })
+        .accessibilityLabel(focus.text("accessibilityLabel"))
+        .accessibilityAddTraits(focus.flag("selected") ? .isSelected : [])
+        .accessibilityIdentifier("capture-focus")
+    }
+
+    @ViewBuilder private var optionChips: some View {
+        let due = model.capture.object("due")
+        let contexts = model.capture.object("contexts")
+        let area = model.capture.object("area")
+        let project = model.capture.object("project")
+        let priority = model.capture.object("priority")
+        focusChip
+        if !due.object("time").isEmpty {
+            optionChip("capture-due-time", label: due.object("time").text("accessibilityLabel"), text: nil,
+                       action: { openDuePicker("time") }, reset: due.object("time").object("clear")) { AppIcon(name: "clock", size: 16) }
+        }
+        optionChip("capture-contexts", label: contexts.text("accessibilityLabel"), text: contexts.text("label"),
+                   action: { model.openContextPicker() }, reset: contexts.object("reset")) { AppIcon(name: "at-sign", size: 16) }
+        optionChip("capture-area", label: area.text("accessibilityLabel"), text: area.text("label"),
+                   action: { model.openCapturePicker("area") }, reset: area.object("reset")) { AppIcon(name: "layers", size: 16) }
+        optionChip("capture-project", label: project.text("accessibilityLabel"), text: project.text("label"),
+                   action: { model.openCapturePicker("project") }, reset: project.object("reset")) { AppIcon(name: "folder", size: 16) }
+        if !priority.isEmpty {
+            optionChip("capture-priority", label: priority.text("accessibilityLabel"), text: priority.text("label"),
+                       action: { model.openCapturePicker("priority") }, reset: priority.object("reset")) {
+                AppIcon(name: "flag", size: 16)
+                    .foregroundStyle(priority.text("value").isEmpty ? palette.text : Color(hex: model.theme.object("priority").text(priority.text("value"))))
+            }
+        }
+    }
+
+    private func optionChip<Icon: View>(_ identifier: String, label: String, text: String?, action: @escaping () -> Void,
+                                        reset: CoreObject, @ViewBuilder icon: () -> Icon) -> some View {
+        let glyph = icon()
+        return LongPressButton(identity: identifier, action: action, longPress: { Task { await model.editCapture(reset) } }) {
+            HStack(spacing: 6) {
+                glyph
+                if let text { Text(text).rnFont(12, .semibold).lineLimit(2).multilineTextAlignment(.center) }
+            }
+            .foregroundStyle(palette.text)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(palette.border, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+        .modifier(ModelDisabled { model.busy || model.retryNeeded })
+    }
+
     @ViewBuilder private var dateChips: some View {
         let quickDates = model.capture.object("due").objects("quickDates")
-        ForEach(quickDates.indices, id: \.self) { index in
-            let date = quickDates[index]
+        ForEach(quickDates.map { CaptureChoice(id: $0.text("preset"), item: $0) }) { choice in
+            let date = choice.item
             Button { Task { await model.editCapture(date.object("edit")) } } label: {
-                Text(date.text("label")).rnFont(12, .semibold)
+                Text(date.text("label")).rnFont(12, .semibold).multilineTextAlignment(.center)
                     .foregroundStyle(date.flag("selected") ? palette.tint : palette.secondary)
-                    .padding(.horizontal, 10).frame(minHeight: 44)
+                    .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44)
                     .overlay(Capsule().stroke(date.flag("selected") ? palette.tint : palette.border, lineWidth: 1))
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+            .accessibilityAddTraits(date.flag("selected") ? .isSelected : [])
+            .accessibilityIdentifier("capture-due-" + choice.id)
         }
+    }
+
+    private var customDateButton: some View {
+        let due = model.capture.object("due")
+        return LongPressButton(identity: "capture-due-custom", action: { openDuePicker("date") },
+                               longPress: { Task { await model.editCapture(due.object("clear")) } }) {
+            HStack(spacing: 6) {
+                AppIcon(name: "calendar-days", size: 14)
+                Text(due.object("custom").text("label")).rnFont(12, .semibold).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(palette.secondary)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .overlay(Capsule().stroke(palette.border, lineWidth: 1)).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+        .accessibilityLabel(due.object("custom").text("accessibilityLabel"))
+        .accessibilityIdentifier("capture-due-custom")
+    }
+
+    private func openDuePicker(_ kind: String) {
+        let due = model.capture.object("due")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        var parts = calendar.dateComponents([.year, .month, .day], from: Date())
+        let day = due.object("custom").text("startDay").split(separator: "-").compactMap { Int($0) }
+        if day.count == 3 { parts.year = day[0]; parts.month = day[1]; parts.day = day[2] }
+        let clock = due.object("time").text("start").split(separator: ":").compactMap { Int($0) }
+        if clock.count == 2 { parts.hour = clock[0]; parts.minute = clock[1] }
+        pickedDue = calendar.date(from: parts) ?? Date()
+        duePicker = kind
+    }
+
+    private var dueSheet: some View {
+        VStack(spacing: 16) {
+            if duePicker == "time" {
+                DatePicker("", selection: $pickedDue, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
+                    .accessibilityLabel(model.label("task.aria.dueTime"))
+                    .accessibilityIdentifier("capture-due-time-picker")
+            } else {
+                DatePicker("", selection: $pickedDue, displayedComponents: .date)
+                    .datePickerStyle(.graphical).labelsHidden()
+                    .accessibilityLabel(model.label("taskEdit.dueDateLabel"))
+                    .accessibilityIdentifier("capture-due-date-picker")
+            }
+            Button(model.label("common.done")) {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = .current
+                let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: pickedDue)
+                let edit: CoreObject = duePicker == "time"
+                    ? ["type": "setDueTime", "time": String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)]
+                    : ["type": "setDueDay", "day": String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)]
+                duePicker = nil
+                Task { await model.editCapture(edit) }
+            }
+            .rnFont(15, .semibold).frame(minHeight: 44).modifier(ModelDisabled { model.busy || model.retryNeeded })
+            .accessibilityIdentifier("capture-due-confirm")
+            Button(model.label("common.cancel"), role: .cancel) { duePicker = nil }
+                .rnFont(15).frame(minHeight: 44)
+                .accessibilityIdentifier("capture-due-cancel")
+        }
+        .padding(20)
+        .presentationDetents(duePicker == "time" ? [.medium, .large] : [.large])
+    }
+}
+
+private struct CaptureChoice: Identifiable {
+    let id: String
+    let item: CoreObject
+}
+
+private struct CaptureChoicePicker: View {
+    @Bindable var model: CoreModel
+    let palette: AppPalette
+    private var picker: CoreObject { model.capture.object("picker") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(picker.text("title")).rnFont(14, .bold).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("capture-picker-title")
+                Spacer()
+                Button { model.closeContextPicker() } label: {
+                    AppIcon(name: "x", size: 18).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+                .accessibilityLabel(model.label("common.close"))
+                .accessibilityIdentifier("capture-picker-close")
+            }
+            if model.capturePickerKind != "priority" {
+                TextField(picker.text("placeholder"), text: $model.contextQuery)
+                    .rnFont(14).padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.done).modifier(ModelDisabled { model.busy || model.retryNeeded })
+                    .accessibilityLabel(picker.text("title"))
+                    .accessibilityIdentifier("capture-picker-query")
+                    .onSubmit { Task { await model.submitCapturePickerQuery() } }
+                if !picker.object("create").isEmpty {
+                    Button { Task { await model.submitCapturePickerQuery() } } label: {
+                        HStack(spacing: 8) {
+                            AppIcon(name: "plus", size: 16)
+                            Text(picker.object("create").text("label")).rnFont(14, .semibold)
+                        }
+                        .foregroundStyle(palette.tint).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 12).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).modifier(ModelDisabled { !model.contextPickerReady })
+                    .accessibilityLabel(picker.object("create").text("accessibilityLabel"))
+                    .accessibilityIdentifier("capture-picker-create")
+                }
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if picker.text("kind") == model.capturePickerKind {
+                        row(picker.object("none"), identifier: "none")
+                        ForEach(picker.objects("items").map { CaptureChoice(id: $0.text("id").isEmpty ? $0.text("value") : $0.text("id"), item: $0) }) { choice in
+                            row(choice.item, identifier: choice.id)
+                        }
+                    }
+                    ModelShown { !model.contextPickerReady } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
+                }
+                .padding(.vertical, 6)
+            }
+            .frame(maxHeight: 260)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+            if let notice = model.notice {
+                Text(notice).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("capture-picker-notice")
+            }
+        }
+        .padding(16)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("capture-choice-picker")
+    }
+
+    private func row(_ item: CoreObject, identifier: String) -> some View {
+        PickerRowButton {
+            Task { await model.editCapture(item.object("edit"), clearContextQuery: true, closeContextPicker: true) }
+        } label: {
+            HStack(spacing: 8) {
+                if model.capturePickerKind == "priority" {
+                    AppIcon(name: "flag", size: 16)
+                        .foregroundStyle(item.text("value").isEmpty ? palette.text : Color(hex: model.theme.object("priority").text(item.text("value"))))
+                }
+                Text(item.text("label")).rnFont(14, .semibold).foregroundStyle(palette.text)
+                Spacer(minLength: 0)
+                if item.flag("selected") { AppIcon(name: "check", size: 16).foregroundStyle(palette.tint) }
+            }
+            .frame(minHeight: 44).padding(.horizontal, 12).contentShape(Rectangle())
+            .background(item.flag("selected") ? palette.filter : .clear, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .modifier(ModelDisabled { !model.contextPickerReady })
+        .accessibilityLabel(item.text("label"))
+        .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
+        .accessibilityIdentifier("capture-picker-option-" + identifier)
     }
 }
 
@@ -824,12 +1056,24 @@ private struct CaptureTextInput: UIViewRepresentable {
     }
 }
 
-private struct CaptureSheetHeight: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
+private struct CaptureSheetStack: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let heights = split(width: proposal.width, limit: proposal.height, subviews)
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        return CGSize(width: width, height: heights.content + heights.footer)
+    }
 
-private struct CaptureFooterHeight: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let heights = split(width: bounds.width, limit: bounds.height, subviews)
+        subviews[0].place(at: bounds.origin, anchor: .topLeading,
+                          proposal: ProposedViewSize(width: bounds.width, height: heights.content))
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + heights.content), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: bounds.width, height: heights.footer))
+    }
+
+    private func split(width: CGFloat?, limit: CGFloat?, _ subviews: Subviews) -> (content: CGFloat, footer: CGFloat) {
+        let footer = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        let content = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return (max(0, min(content, (limit ?? .infinity) - footer)), footer)
+    }
 }
