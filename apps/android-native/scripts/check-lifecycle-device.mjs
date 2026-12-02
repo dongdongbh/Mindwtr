@@ -72,9 +72,9 @@ const scrollToSave = async (nodes) => {
         return Boolean(save) && box(save)[1] >= top && box(save)[3] <= bottom;
     };
     for (let step = 0; step < 8 && !inside(nodes); step += 1) {
-        const [l, t, r, b] = box(tagged(nodes, 'capture-scroll'));
         requireAppFront();
-        sh(`input swipe ${Math.round((l + r) / 2)} ${b - 20} ${Math.round((l + r) / 2)} ${t + 20} 400`);
+        const [l, t, r, b] = box(tagged(nodes, 'capture-scroll') ?? fail(`neither Save nor the popup's scroll area is on screen (front: ${front().trim()})`));
+        sh(`input swipe ${Math.round((l + r) / 2)} ${Math.round(t + (b - t) * 0.75)} ${Math.round((l + r) / 2)} ${t + 20} 400`);
         await sleep(600);
         nodes = await screen();
     }

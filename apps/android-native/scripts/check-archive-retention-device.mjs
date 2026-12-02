@@ -152,6 +152,7 @@ const syncOff = async () => {
     }
 };
 const current = (days) => `${en['settings.archiveRetentionCurrent']}: ${days > 0 ? en['settings.archiveRetentionDays'].replace('{days}', String(days)) : en['settings.archiveRetentionNever']}`;
+const showsCurrent = (nodes, days) => Boolean(tagged(nodes, 'archive-retention-disclosure')?.['content-desc']?.endsWith(`, ${current(days)}`));
 const openArchive = async () => {
     await openData();
     const shown = (nodes) => Boolean(tagged(nodes, 'archive-retention-guide-link'));
@@ -162,8 +163,8 @@ const openArchive = async () => {
 const setNever = async () => {
     const nodes = await openArchive();
     await reveal((next) => tagged(next, 'archive-retention-never'), 'Never');
-    if (nodes.some((node) => node.text === current(0)) || (await screen()).some((node) => node.text === current(0))) return;
-    await tapTag('archive-retention-never', (next) => next.some((node) => node.text === current(0)), 'Archive retention Never');
+    if (showsCurrent(nodes, 0) || showsCurrent(await screen(), 0)) return;
+    await tapTag('archive-retention-never', (next) => showsCurrent(next, 0), 'Archive retention Never');
 };
 
 let dav = null;
@@ -248,7 +249,7 @@ try {
     }
     check(true, `(2) Save shows RN's review: "${counts}" and the seeded task`);
 
-    await tapExpecting(tagged(nodes, 'archive-retention-apply') ?? fail('no Apply retention'), (next) => next.some((node) => node.text === current(DAYS)), 'Apply retention', 30_000);
+    await tapExpecting(tagged(nodes, 'archive-retention-apply') ?? fail('no Apply retention'), (next) => showsCurrent(next, DAYS), 'Apply retention', 30_000);
     applied = true;
     check(live(seeded()[OLD.id]), `(2) Apply stores ${DAYS} days and removes nothing by itself`);
 

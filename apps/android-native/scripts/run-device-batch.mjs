@@ -107,7 +107,7 @@ export function verdict(results, stale = KNOWN_STALE) {
 
 export function checkApks(check, source) {
     if (check === 'check-startup-device') return [SEED_APK, BENCHMARK_APK];
-    if (check === 'check-onboarding-device') return [SEED_APK];
+    if (check === 'check-onboarding-device' || check === 'check-list-window-device') return [SEED_APK];
     if (check === 'check-bgsync-device') return [PLAY_APK, FOSS_APK];
     return source.includes(PLAY_APK) ? [PLAY_APK] : [];
 }

@@ -39,6 +39,10 @@ test('each check names the APKs it installs, and gets them as its arguments', ()
     assert.deepEqual(apks('check-bgsync-device'), ['play/debug/app-play-debug.apk', 'foss/debug/app-foss-debug.apk']);
     assert.deepEqual(apks('check-startup-device'), ['play/benchmarkSeed/app-play-benchmarkSeed.apk', 'play/benchmark/app-play-benchmark.apk']);
     assert.deepEqual(apks('check-onboarding-device'), ['play/benchmarkSeed/app-play-benchmarkSeed.apk']);
+    const seedChecks = readdirSync(new URL('.', import.meta.url)).map((name) => name.replace(/\.mjs$/, ''))
+        .filter((check) => /^check-[\w-]+-device$/.test(check) && readCheck(check).includes('<benchmarkSeed.apk>'));
+    assert.ok(seedChecks.includes('check-list-window-device'));
+    for (const check of seedChecks) assert.equal(apks(check)[0], 'play/benchmarkSeed/app-play-benchmarkSeed.apk', check);
     for (const check of ['check-upgrade-device', 'capture-parity-screens', 'check-data-device', 'check-data-deadlines-device']) assert.deepEqual(apks(check), [], check);
     assert.deepEqual(checkArgs('check-projects-device', ['/log/apks/play/debug/app-play-debug.apk']), ['/log/apks/play/debug/app-play-debug.apk', '--prune-old']);
     assert.deepEqual(checkArgs('check-intl-device', ['/log/apks/x.apk']), ['/log/apks/x.apk']);

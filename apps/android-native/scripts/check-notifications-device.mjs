@@ -94,7 +94,7 @@ const notifications = () => sh('dumpsys notification --noredact').split(/\n(?=\s
 const pomodoroAlerts = () => notifications().filter((item) => item.tag.startsWith('mindwtr-native-pomodoro:'));
 
 const pomodoroAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
-    .filter((block) => block.includes(`*walarm*:${POMODORO_FIRE}`) && block.includes(PKG))
+    .map((block) => block.split(/\n(?=  \S)/)[0]).filter((block) => block.includes(`*walarm*:${POMODORO_FIRE}`) && block.includes(PKG))
     .map((block) => Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN)).filter((at) => at > 1e12);
 const unxml = (value) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&amp;/g, '&');
@@ -522,8 +522,9 @@ try {
         `(3) with the process gone the alert fires at the phase end (${late} ms after it), stamped with it, with core's words`);
     await sleep(15_000);
     let alarms = book();
-    check(shownOnce(first).length === 1 && pomodoroAlarms().length === 0 && alarms.fired.some((entry) => entry.id === first.id)
-        && !alarms.armed.some((entry) => entry.id === first.id), '(3) no second alert, no alarm left, and the ledger holds the alert');
+    const alarmsLeft = pomodoroAlarms();
+    check(shownOnce(first).length === 1 && alarmsLeft.length === 0 && alarms.fired.some((entry) => entry.id === first.id)
+        && !alarms.armed.some((entry) => entry.id === first.id), `(3) no second alert, no alarm left, and the ledger holds the alert (alerts ${shownOnce(first).length}, alarms at ${JSON.stringify(alarmsLeft)}, fired ${JSON.stringify(alarms.fired.map((entry) => entry.id))}, armed ${JSON.stringify(alarms.armed.map((entry) => entry.id))}, alert ${first.id}, process ${pid() || 'none'})`);
     nodes = await launch();
     nodes = await toCard();
     await waitFor('the finished-phase line', (current) => tagged(current, 'pomodoro-event')?.text === en['pomodoro.focusComplete'], 30_000);
