@@ -24,4 +24,6 @@ Changes collected since the latest stable release.
 
 - Calendar push: a line under the push switch now explains that each device adds its own copy of each event. If your calendars sync between devices, turn push on for one device only, or each task shows up more than once.
 
+- Desktop: Settings › Data › Import Data can now import from Microsoft To Do. Export your tasks as a Tasks CSV from classic Outlook for Windows, then choose Microsoft To Do to preview them before importing.
+
 - Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)
