@@ -400,6 +400,8 @@ export const arOverrides: Record<string, string> = {
         'taskEdit.titleLabel': 'عنوان',
         'taskEdit.resizeColumnsLabel': 'تغيير عرض أعمدة المحرر',
         'taskEdit.resizeColumnsHint': 'اسحب لتغيير عرض الأعمدة. انقر مرتين لإعادة الضبط.',
+        'settings.taskEditorLeftColumn': 'العمود الأيسر',
+        'settings.taskEditorRightColumn': 'العمود الأيمن',
         'taskEdit.statusLabel': 'حالة',
         'taskEdit.priorityLabel': 'أولوية',
         'taskEdit.energyLevel': 'مستوى الطاقة',

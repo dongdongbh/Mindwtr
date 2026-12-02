@@ -42,8 +42,9 @@ for (const presentation of ['inline', 'modal']) {
             const editor = page.locator('form').filter({ has: page.getByRole('combobox', { name: 'Title', exact: true }) });
             const scheduling = editor.getByRole('button', { name: /^Scheduling/ });
             const details = editor.getByRole('button', { name: /^Details/ });
+            const detailsDefaultExpanded = presentation === 'modal' ? 'true' : 'false';
             await expect(scheduling).toHaveAttribute('aria-expanded', 'true');
-            await expect(details).toHaveAttribute('aria-expanded', 'false');
+            await expect(details).toHaveAttribute('aria-expanded', detailsDefaultExpanded);
 
 
             await scheduling.click();
@@ -54,6 +55,10 @@ for (const presentation of ['inline', 'modal']) {
 
 
             expect((await sectionGeometry(details)).headerHeight).toBeGreaterThanOrEqual(40);
+            if (presentation === 'modal') {
+                await details.click({ position: { x: 10, y: 3 } });
+                await expect(details).toHaveAttribute('aria-expanded', 'false');
+            }
             await details.click({ position: { x: 10, y: 3 } });
             await expect(details).toHaveAttribute('aria-expanded', 'true');
             await expect.poll(async () => {
@@ -78,7 +83,7 @@ for (const presentation of ['inline', 'modal']) {
             await expect(page.getByText('Plan the spring garden', { exact: true })).toBeVisible();
             await page.getByText('Plan the spring garden', { exact: true }).dblclick();
             await expect(scheduling).toHaveAttribute('aria-expanded', 'true');
-            await expect(details).toHaveAttribute('aria-expanded', 'false');
+            await expect(details).toHaveAttribute('aria-expanded', detailsDefaultExpanded);
             await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
         });
     }
@@ -143,7 +148,9 @@ for (const presentation of ['inline', 'modal']) {
         await expect(page.getByText('Buy train tickets', { exact: true })).toHaveCount(0);
         await source.dblclick();
         const editor = page.locator('form').filter({ has: page.getByRole('combobox', { name: 'Title', exact: true }) });
-        await editor.getByRole('button', { name: /^Details/ }).click();
+        if (presentation === 'inline') {
+            await editor.getByRole('button', { name: /^Details/ }).click();
+        }
         await editor.getByRole('button', { name: 'Add link', exact: true }).click();
         const prompt = page.getByRole('dialog', { name: 'Add link' });
         await prompt.getByRole('textbox').fill('mindwtr://open?task=target%20%2F%3F');

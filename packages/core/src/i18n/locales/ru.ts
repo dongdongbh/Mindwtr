@@ -1844,4 +1844,6 @@ export const ruOverrides: Record<string, string> = {
         "taskEdit.resumeDraft": "Продолжить черновик",
     'taskEdit.resizeColumnsLabel': 'Изменить ширину столбцов редактора',
     'taskEdit.resizeColumnsHint': 'Перетащите для изменения ширины столбцов. Двойной щелчок сбрасывает ширину.',
+    'settings.taskEditorLeftColumn': 'Левая колонка',
+    'settings.taskEditorRightColumn': 'Правая колонка',
 };

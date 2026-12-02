@@ -462,6 +462,8 @@ export const deOverrides: Record<string, string> = {
         'taskEdit.titleLabel': 'Titel',
         'taskEdit.resizeColumnsLabel': 'Editor-Spaltenbreite anpassen',
         'taskEdit.resizeColumnsHint': 'Ziehen, um die Spaltenbreite anzupassen. Doppelklick zum Zurücksetzen.',
+        'settings.taskEditorLeftColumn': 'Linke Spalte',
+        'settings.taskEditorRightColumn': 'Rechte Spalte',
         'taskEdit.editorLayoutHelpLabel': 'Editor-Layout-Hilfe',
         'taskEdit.editorLayoutHelpText': 'Du kannst in Einstellungen -> GTD -> Aufgaben-Editor-Layout anpassen, welche Felder hier angezeigt werden.',
         'taskEdit.priorityLabel': 'Priorität',

@@ -537,6 +537,8 @@ export const zhHans: Record<string, string> = {
         'taskEdit.editorLayoutHelpText': '你可以在“设置 -> GTD -> 任务编辑布局”中自定义这里显示的字段。',
         'taskEdit.resizeColumnsLabel': '调整编辑器列宽',
         'taskEdit.resizeColumnsHint': '拖动可调整列宽，双击恢复默认。',
+        'settings.taskEditorLeftColumn': '左栏',
+        'settings.taskEditorRightColumn': '右栏',
         'taskEdit.start': '开始',
         'taskEdit.shoppingListPrompt': '购物清单？',
         'taskEdit.openChecklistMode': '打开清单模式',

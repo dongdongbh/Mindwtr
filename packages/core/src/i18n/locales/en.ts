@@ -498,6 +498,8 @@ export const en: Record<string, string> = {
         'taskEdit.editorLayoutHelpText': 'You can customize which fields appear here in Settings -> GTD -> Task Editor Layout.',
         'taskEdit.resizeColumnsLabel': 'Resize editor columns',
         'taskEdit.resizeColumnsHint': 'Drag to resize columns. Double-click to reset.',
+        'settings.taskEditorLeftColumn': 'Left column',
+        'settings.taskEditorRightColumn': 'Right column',
         'taskEdit.start': 'Start',
         'taskEdit.shoppingListPrompt': 'Shopping list?',
         'taskEdit.openChecklistMode': 'Open Checklist Mode',

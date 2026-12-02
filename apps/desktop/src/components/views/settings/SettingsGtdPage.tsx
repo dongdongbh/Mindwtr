@@ -91,6 +91,8 @@ type Labels = {
     taskEditorPresentationInlineDesc: string;
     taskEditorPresentationModal: string;
     taskEditorPresentationModalDesc: string;
+    taskEditorLeftColumn: string;
+    taskEditorRightColumn: string;
     taskEditorLayoutReset: string;
     taskEditorSection: string;
     taskEditorDefaultOpen: string;
@@ -1021,15 +1023,26 @@ export function SettingsGtdPage({
                     </div>
                     {fieldGroups.map((group) => {
                         const groupOrder = taskEditorOrder.filter((id) => group.fields.includes(id));
-                        const sectionOpenSectionId = group.id === 'basic' ? null : group.id;
+                        const isModalDetails = taskEditorPresentation === 'modal' && group.id === 'details';
+                        const sectionOpenSectionId = group.id === 'basic' || isModalDetails ? null : group.id;
                         const isOpenByDefault = sectionOpenSectionId ? taskEditorSectionOpen[sectionOpenSectionId] : false;
+                        const columnBadge = taskEditorPresentation === 'modal'
+                            ? (group.id === 'details' ? t.taskEditorLeftColumn : t.taskEditorRightColumn)
+                            : null;
                         return (
                             <div key={group.id} className="space-y-2">
                                 <div className="flex items-center justify-between gap-3">
-                                    <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
-                                        {group.title}
+                                    <div className="flex items-center gap-2">
+                                        <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+                                            {group.title}
+                                        </div>
+                                        {columnBadge && (
+                                            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                {columnBadge}
+                                            </span>
+                                        )}
                                     </div>
-                                    {sectionOpenSectionId && (
+                                    {sectionOpenSectionId ? (
                                         <div className="flex items-center gap-2">
                                             <span className="text-[11px] text-muted-foreground">
                                                 {t.taskEditorOpenByDefault}
@@ -1040,7 +1053,11 @@ export function SettingsGtdPage({
                                                 onCheckedChange={() => updateSectionOpenDefault(sectionOpenSectionId, !isOpenByDefault)}
                                             />
                                         </div>
-                                    )}
+                                    ) : isModalDetails ? (
+                                        <span className="text-[11px] text-muted-foreground">
+                                            {t.taskEditorOpenByDefault}
+                                        </span>
+                                    ) : null}
                                 </div>
                                 {groupOrder.map((fieldId, index) => {
                                     const isVisible = !hiddenSet.has(fieldId);

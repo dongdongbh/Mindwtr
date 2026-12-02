@@ -244,9 +244,20 @@ export function TaskItemEditor({
         setEditAreaId(patch.areaId ?? '');
         setEditSectionId(patch.sectionId ?? '');
     };
-    const [schedulingOpen, setSchedulingOpen] = useState(() => sectionOpenDefaults.scheduling || sectionCounts.scheduling > 0);
-    const [organizationOpen, setOrganizationOpen] = useState(() => sectionOpenDefaults.organization || sectionCounts.organization > 0);
-    const [detailsOpen, setDetailsOpen] = useState(() => sectionOpenDefaults.details || sectionCounts.details > 0);
+    const hasBasicFields = basicFieldsBeforeOrganizers.length > 0
+        || organizerFields.length > 0
+        || basicFieldsAfterOrganizers.length > 0;
+    const modalAutoOpenScheduling = isModalEditor && !hasBasicFields && schedulingFields.length > 0;
+    const modalAutoOpenOrganization = isModalEditor && !hasBasicFields && schedulingFields.length === 0 && organizationFields.length > 0;
+    const [schedulingOpen, setSchedulingOpen] = useState(
+        () => sectionOpenDefaults.scheduling || sectionCounts.scheduling > 0 || modalAutoOpenScheduling,
+    );
+    const [organizationOpen, setOrganizationOpen] = useState(
+        () => sectionOpenDefaults.organization || sectionCounts.organization > 0 || modalAutoOpenOrganization,
+    );
+    const [detailsOpen, setDetailsOpen] = useState(
+        () => isModalEditor || sectionOpenDefaults.details || sectionCounts.details > 0,
+    );
     const columnsContainerRef = useRef<HTMLDivElement | null>(null);
     const [columnsContainerWidth, setColumnsContainerWidth] = useState<number | undefined>(undefined);
     const [rightColumnWidth, setRightColumnWidth] = useState<number>(() => readStoredTaskEditorRightColumnWidth());

@@ -649,17 +649,17 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
 
         const divider = getByTestId('task-editor-column-divider');
         expect(divider).toHaveAttribute('role', 'separator');
-        expect(divider).toHaveAttribute('aria-valuenow', '320');
+        expect(divider).toHaveAttribute('aria-valuenow', '380');
 
         fireEvent.keyDown(divider, { key: 'ArrowLeft' });
-        expect(divider).toHaveAttribute('aria-valuenow', '344');
-        expect(window.localStorage.getItem('mindwtr:desktop:taskEditorRightColumnWidth:v1')).toBe('344');
+        expect(divider).toHaveAttribute('aria-valuenow', '404');
+        expect(window.localStorage.getItem('mindwtr:desktop:taskEditorRightColumnWidth:v1')).toBe('404');
 
         fireEvent.keyDown(divider, { key: 'ArrowRight' });
-        expect(divider).toHaveAttribute('aria-valuenow', '320');
+        expect(divider).toHaveAttribute('aria-valuenow', '380');
 
         fireEvent.keyDown(divider, { key: 'ArrowLeft', shiftKey: true });
-        expect(divider).toHaveAttribute('aria-valuenow', '368');
+        expect(divider).toHaveAttribute('aria-valuenow', '428');
 
         unmount();
 
@@ -673,10 +673,10 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
             />
         );
         const restoredDivider = second.getByTestId('task-editor-column-divider');
-        expect(restoredDivider).toHaveAttribute('aria-valuenow', '368');
+        expect(restoredDivider).toHaveAttribute('aria-valuenow', '428');
 
         fireEvent.doubleClick(restoredDivider);
-        expect(restoredDivider).toHaveAttribute('aria-valuenow', '320');
+        expect(restoredDivider).toHaveAttribute('aria-valuenow', '380');
         expect(window.localStorage.getItem('mindwtr:desktop:taskEditorRightColumnWidth:v1')).toBeNull();
     });
 
@@ -786,5 +786,47 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
         expect(getByText('field:recurrence')).toBeInTheDocument();
         expect(getByText('field:dueDate')).toBeInTheDocument();
         expect(getByText('field:reviewAt')).toBeInTheDocument();
+    });
+
+    it('opens Details by default in Pop-up mode even when empty, while keeping empty right-column sections collapsed', () => {
+        const { getByRole, getByText } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={['status']}
+                schedulingFields={['startTime']}
+                organizationFields={['tags']}
+                detailsFields={['description']}
+                sectionCounts={{ scheduling: 0, organization: 0, details: 0 }}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: false }}
+            />
+        );
+
+        expect(getByRole('button', { name: /^Details/i })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByText('field:description')).toBeVisible();
+        expect(getByRole('button', { name: /^Scheduling/i })).toHaveAttribute('aria-expanded', 'false');
+        expect(getByRole('button', { name: /^Organization/i })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('auto-opens the first right-column section in Pop-up mode when no Basic fields remain on the right', () => {
+        const { getByRole, getByText } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={[]}
+                organizerFields={[]}
+                basicFieldsAfterOrganizers={[]}
+                schedulingFields={['startTime']}
+                organizationFields={['tags']}
+                detailsFields={['status', 'description']}
+                sectionCounts={{ scheduling: 0, organization: 0, details: 0 }}
+                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: false }}
+            />
+        );
+
+        expect(getByRole('button', { name: /^Details/i })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByRole('button', { name: /^Scheduling/i })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByText('field:startTime')).toBeVisible();
+        expect(getByRole('button', { name: /^Organization/i })).toHaveAttribute('aria-expanded', 'false');
     });
 });

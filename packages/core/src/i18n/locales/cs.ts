@@ -447,6 +447,8 @@ export const csOverrides: Record<string, string> = {
         'taskEdit.editorLayoutHelpText': 'Která pole se zde zobrazí, si můžete přizpůsobit v Nastavení -> GTD -> Rozložení editoru úkolů.',
         'taskEdit.resizeColumnsLabel': 'Změnit šířku sloupců editoru',
         'taskEdit.resizeColumnsHint': 'Přetažením změňte šířku sloupců. Dvojitým kliknutím obnovíte výchozí.',
+        'settings.taskEditorLeftColumn': 'Levý sloupec',
+        'settings.taskEditorRightColumn': 'Pravý sloupec',
         'taskEdit.start': 'Začátek',
         'taskEdit.shoppingListPrompt': 'Nákupní seznam?',
         'taskEdit.openChecklistMode': 'Otevřít režim checklistu',

@@ -489,6 +489,8 @@ export const daOverrides: Record<string, string> = {
         'Du kan vælge, hvilke felter der vises her, under Indstillinger → GTD → Opgaveredigeringslayout.',
     'taskEdit.resizeColumnsLabel': 'Tilpas redigeringskolonner',
     'taskEdit.resizeColumnsHint': 'Træk for at ændre kolonnebredden. Dobbeltklik for at nulstille.',
+    'settings.taskEditorLeftColumn': 'Venstre kolonne',
+    'settings.taskEditorRightColumn': 'Højre kolonne',
     'taskEdit.start': 'Start',
     'taskEdit.shoppingListPrompt': 'Indkøbsliste?',
     'taskEdit.openChecklistMode': 'Åbn Tjeklistetilstand',

@@ -512,6 +512,8 @@ export const koOverrides: Record<string, string> = {
         'taskEdit.editorLayoutHelpText': '설정 -> GTD -> 할 일 에디터 레이아웃에서 여기에 표시될 필드를 사용자 지정할 수 있습니다.',
         'taskEdit.resizeColumnsLabel': '편집기 열 너비 조절',
         'taskEdit.resizeColumnsHint': '드래그하여 열 너비를 조절하세요. 두 번 클릭하면 초기화됩니다.',
+        'settings.taskEditorLeftColumn': '왼쪽 열',
+        'settings.taskEditorRightColumn': '오른쪽 열',
         'taskEdit.start': '시작',
         'taskEdit.shoppingListPrompt': '쇼핑 목록인가요?',
         'taskEdit.openChecklistMode': '체크리스트 모드 열기',

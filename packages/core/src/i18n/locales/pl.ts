@@ -1869,4 +1869,6 @@ export const plOverrides: Record<string, string> = {
         "taskEdit.resumeDraft": "Wznów szkic",
     'taskEdit.resizeColumnsLabel': 'Zmień szerokość kolumn edytora',
     'taskEdit.resizeColumnsHint': 'Przeciągnij, aby zmienić szerokość kolumn. Kliknij dwukrotnie, aby zresetować.',
+    'settings.taskEditorLeftColumn': 'Lewa kolumna',
+    'settings.taskEditorRightColumn': 'Prawa kolumna',
 };

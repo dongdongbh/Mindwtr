@@ -484,6 +484,8 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.editorLayoutHelpText': "Puedes personalizar qué campos aparecen aquí en Ajustes -> GTD -> Diseño del editor de tareas.",
 'taskEdit.resizeColumnsLabel': 'Cambiar ancho de columnas del editor',
 'taskEdit.resizeColumnsHint': 'Arrastra para ajustar las columnas. Haz doble clic para restablecer.',
+'settings.taskEditorLeftColumn': 'Columna izquierda',
+'settings.taskEditorRightColumn': 'Columna derecha',
 'taskEdit.start': "Inicio",
 'taskEdit.shoppingListPrompt': "¿Lista de la compra?",
 'taskEdit.openChecklistMode': "Abrir modo de lista de verificación",

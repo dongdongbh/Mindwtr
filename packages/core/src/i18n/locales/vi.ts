@@ -454,6 +454,8 @@ export const viOverrides: Record<string, string> = {
         'taskEdit.editorLayoutHelpText': 'Bạn có thể tùy chỉnh các trường hiển thị ở đây trong Cài đặt -> GTD -> Bố cục trình chỉnh sửa nhiệm vụ.',
         'taskEdit.resizeColumnsLabel': 'Thay đổi độ rộng cột trình chỉnh sửa',
         'taskEdit.resizeColumnsHint': 'Kéo để thay đổi độ rộng cột. Nhấp đúp để đặt lại.',
+        'settings.taskEditorLeftColumn': 'Cột trái',
+        'settings.taskEditorRightColumn': 'Cột phải',
         'taskEdit.start': 'Bắt đầu',
         'taskEdit.shoppingListPrompt': 'Danh sách mua sắm?',
         'taskEdit.openChecklistMode': 'Mở chế độ danh sách kiểm tra',

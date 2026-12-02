@@ -989,4 +989,6 @@ export const nlOverrides: Record<string, string> = {
         "taskEdit.resumeDraft": "Concept hervatten",
     'taskEdit.resizeColumnsLabel': 'Breedte van editorkolommen aanpassen',
     'taskEdit.resizeColumnsHint': 'Sleep om de kolommen aan te passen. Dubbelklik om te resetten.',
+    'settings.taskEditorLeftColumn': 'Linkerkolom',
+    'settings.taskEditorRightColumn': 'Rechterkolom',
 };

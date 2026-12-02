@@ -1890,4 +1890,6 @@ export const trOverrides: Record<string, string> = {
         "taskEdit.resumeDraft": "Taslağa devam et",
     'taskEdit.resizeColumnsLabel': 'Düzenleyici sütunlarını yeniden boyutlandır',
     'taskEdit.resizeColumnsHint': 'Sütunları yeniden boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın.',
+    'settings.taskEditorLeftColumn': 'Sol sütun',
+    'settings.taskEditorRightColumn': 'Sağ sütun',
 };

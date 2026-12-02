@@ -509,6 +509,8 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.editorLayoutHelpText": "Ви можете налаштувати, які поля відображатимуться тут, у Параметрах -> GTD -> Макет редактора завдань.",
     'taskEdit.resizeColumnsLabel': 'Змінити ширину стовпців редактора',
     'taskEdit.resizeColumnsHint': 'Перетягніть, щоб змінити ширину стовпців. Подвійне клацання скидає налаштування.',
+    'settings.taskEditorLeftColumn': 'Ліва колонка',
+    'settings.taskEditorRightColumn': 'Права колонка',
     "taskEdit.start": "Почніть",
     "taskEdit.shoppingListPrompt": "Список покупок?",
     "taskEdit.openChecklistMode": "Відкрийте режим контрольного списку",

@@ -632,6 +632,8 @@ export const itOverrides: Record<string, string> = {
         'taskEdit.titleLabel': 'Titolo',
         'taskEdit.resizeColumnsLabel': 'Ridimensiona le colonne dell’editor',
         'taskEdit.resizeColumnsHint': 'Trascina per ridimensionare le colonne. Fai doppio clic per ripristinare.',
+        'settings.taskEditorLeftColumn': 'Colonna sinistra',
+        'settings.taskEditorRightColumn': 'Colonna destra',
         'taskEdit.editorLayoutHelpLabel': 'Aiuto layout editor',
         'taskEdit.editorLayoutHelpText': 'Puoi personalizzare i campi mostrati qui in Impostazioni -> GTD -> Layout editor attività.',
         'taskEdit.statusLabel': 'Stato',

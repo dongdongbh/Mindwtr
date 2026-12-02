@@ -1939,4 +1939,6 @@ export const ptOverrides: Record<string, string> = {
         "taskEdit.resumeDraft": "Retomar rascunho",
     'taskEdit.resizeColumnsLabel': 'Redimensionar colunas do editor',
     'taskEdit.resizeColumnsHint': 'Arraste para redimensionar as colunas. Clique duas vezes para redefinir.',
+    'settings.taskEditorLeftColumn': 'Coluna esquerda',
+    'settings.taskEditorRightColumn': 'Coluna direita',
 };
