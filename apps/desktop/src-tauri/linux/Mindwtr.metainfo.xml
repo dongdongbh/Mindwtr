@@ -88,6 +88,25 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
+    <release version="1.4.0-rc.1" date="2026-12-02">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0-rc.1</url>
+      <description>
+        <p>Mindwtr 1.4.0-rc.1 improves sync recovery, link titles and AI suggestions for Linux testers.</p>
+        <p xml:lang="de">Mindwtr 1.4.0-rc.1 verbessert Sync-Wiederherstellung, Linktitel und KI-Vorschläge für Linux-Testende.</p>
+        <ul>
+          <li>Clear a stale sync warning after a failed upload once the next sync succeeds.</li>
+          <li xml:lang="de">Eine veraltete Sync-Warnung nach einem fehlgeschlagenen Upload beim nächsten erfolgreichen Sync entfernen.</li>
+          <li>Take page titles for saved links, including Wikipedia, with a Privacy switch to turn lookups off.</li>
+          <li xml:lang="de">Seitentitel für gespeicherte Links übernehmen, auch von Wikipedia, mit einem Datenschutzschalter zum Abschalten.</li>
+          <li>Suggest existing Areas in AI Clarify and use current default AI models, replacing retired ones.</li>
+          <li xml:lang="de">Vorhandene Bereiche in der KI-Klärung vorschlagen und aktuelle KI-Standardmodelle statt eingestellter Modelle nutzen.</li>
+          <li>Finish an encrypted sync upgrade from this computer's library when the remote copy differs.</li>
+          <li xml:lang="de">Ein Upgrade der Sync-Verschlüsselung mit der Bibliothek dieses Computers abschließen, wenn die entfernte Kopie abweicht.</li>
+          <li>Snap: run remote sync again instead of reporting the app as offline.</li>
+          <li xml:lang="de">Snap: Remote-Sync läuft wieder, statt die App als offline zu melden.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.3.9" date="2026-11-18">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.3.9</url>
       <description>
