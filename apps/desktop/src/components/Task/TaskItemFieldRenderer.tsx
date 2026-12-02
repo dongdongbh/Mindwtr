@@ -804,6 +804,7 @@ export function TaskItemFieldRenderer({
                 onClear={onClear}
                 onDateOnly={onDateOnly}
                 hasValue={hasValue}
+                compact
             />
             {warning && (
                 <p className="text-xs text-warning" role="note">

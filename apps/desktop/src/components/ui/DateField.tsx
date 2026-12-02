@@ -217,6 +217,8 @@ type DateFieldProps = {
 
     autoFocus?: boolean;
 
+    compact?: boolean;
+
     className?: string;
 };
 
@@ -238,6 +240,7 @@ export function DateField({
     onDateOnly,
     hasValue,
     autoFocus,
+    compact = false,
     className,
 }: DateFieldProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
@@ -413,8 +416,8 @@ export function DateField({
                     {labelToken && <QuickAddTokenBadge t={t} token={labelToken} />}
                 </TaskEditorFieldLabel>
             ) : null}
-            <div className={cn('flex w-full items-center gap-1.5', timeInput && 'flex-wrap')}>
-                <div className={cn('relative min-w-0 flex-1', timeInput && 'basis-28')}>
+            <div className={cn('flex w-full items-center', compact ? 'gap-1.5' : 'gap-2', timeInput && 'flex-wrap')}>
+                <div className={cn('relative min-w-0 flex-1', timeInput && (compact ? 'basis-28' : 'basis-36'))}>
                     <input
                         ref={inputRef}
                         autoFocus={autoFocus}
@@ -442,7 +445,8 @@ export function DateField({
                             }
                         }}
                         className={cn(
-                            `${dateInputClassName} w-full pr-7`,
+                            `${dateInputClassName} w-full`,
+                            compact ? 'pr-7' : 'pr-8',
                             isDraftInvalid && 'border-warning ring-1 ring-inset ring-warning/50',
                         )}
                     />
