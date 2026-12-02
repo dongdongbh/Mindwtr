@@ -7,8 +7,11 @@ import {
     encryptSyncArtifact, decryptLegacySyncArtifactForUpgrade,
 } from './sync-crypto';
 import {
-    isLegacySyncPreservationName, runUpgradeSyncEncryptionOverRemote,
-    type SyncEncryptionLocalState, type SyncEncryptionRemoteEntry,
+    isLegacySyncPreservationName,
+    isSyncEncryptionReconciliationRequiredError,
+    runUpgradeSyncEncryptionOverRemote,
+    type SyncEncryptionLocalState,
+    type SyncEncryptionRemoteEntry,
     type SyncEncryptionRemotePort,
 } from './sync-encryption';
 import { toRemoteSyncDocument } from './sync-document';
@@ -215,5 +218,182 @@ describe('explicit trusted-local encryption upgrade', () => {
             expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
             expect(f.files.get('data.json.enc')).toEqual(f.originalDocument);
         }
+    });
+
+    it('fails fast on data.json.enc mismatch or wrong passphrase without listing or downloading attachments', async () => {
+        const f = await fixture();
+        const reads: string[] = [];
+        let listCalls = 0;
+        const trackedRemote: SyncEncryptionRemotePort = {
+            ...f.remote,
+            list: async () => {
+                listCalls += 1;
+                return f.remote.list();
+            },
+            read: async (name) => {
+                reads.push(name);
+                return f.remote.read(name);
+            },
+        };
+        const divergedLocal: AppData = {
+            ...local,
+            tasks: [
+                { ...local.tasks[0], title: 'Updated locally' },
+                {
+                    id: 'local-only-task',
+                    title: 'Only on desktop',
+                    status: 'inbox',
+                    tags: [],
+                    contexts: [],
+                    createdAt: '2026-11-02T00:00:00Z',
+                    updatedAt: '2026-11-02T00:00:00Z',
+                },
+            ],
+            settings: { syncPreferences: { language: true }, language: 'es' },
+        };
+        let caught: unknown;
+        try {
+            await runUpgradeSyncEncryptionOverRemote('phrase', async () => divergedLocal, trackedRemote, f.cache, f.statePort);
+        } catch (error) {
+            caught = error;
+        }
+        expect(isSyncEncryptionReconciliationRequiredError(caught)).toBe(true);
+        if (!isSyncEncryptionReconciliationRequiredError(caught)) throw new Error('expected reconciliation error');
+        expect(caught.details).toEqual({
+            reason: 'document-mismatch',
+            canPublishTrustedLocal: true,
+            documentDiff: {
+                localOnlyTasks: 1,
+                remoteOnlyTasks: 0,
+                differingTasks: 1,
+                localOnlyProjects: 0,
+                remoteOnlyProjects: 0,
+                differingProjects: 0,
+                localOnlySections: 0,
+                remoteOnlySections: 0,
+                differingSections: 0,
+                localOnlyAreas: 0,
+                remoteOnlyAreas: 0,
+                differingAreas: 0,
+                localOnlyPeople: 0,
+                remoteOnlyPeople: 0,
+                differingPeople: 0,
+                settingsDiffer: true,
+            },
+        });
+        expect(listCalls).toBe(0);
+        expect(reads).toEqual(['data.json.enc']);
+
+        reads.length = 0;
+        await expect(runUpgradeSyncEncryptionOverRemote('wrong-phrase', async () => local, trackedRemote, f.cache, f.statePort))
+            .rejects.toThrow();
+        expect(listCalls).toBe(0);
+        expect(reads).toEqual(['data.json.enc']);
+    });
+
+    it('publishes trusted local data in format 2 while archiving legacy remote files when explicitly confirmed', async () => {
+        const f = await fixture();
+        const divergedLocal: AppData = {
+            ...local,
+            tasks: [
+                { ...local.tasks[0], title: 'Trusted local edit' },
+                {
+                    id: 'local-only-task',
+                    title: 'New local task',
+                    status: 'next',
+                    tags: [],
+                    contexts: [],
+                    createdAt: '2026-11-02T00:00:00Z',
+                    updatedAt: '2026-11-02T00:00:00Z',
+                },
+            ],
+        };
+        await runUpgradeSyncEncryptionOverRemote(
+            'phrase',
+            async () => divergedLocal,
+            f.remote,
+            f.cache,
+            f.statePort,
+            undefined,
+            defaultSyncCryptoPrimitives,
+            { allowTrustedLocalPublish: true },
+        );
+        for (const original of [f.originalDocument, f.originalAttachment, utf8('untrusted old backup bytes')]) {
+            const digest = archiveIdentifier(f.material.key, original);
+            const archive = f.files.get(`.mindwtr-legacy-${digest}.bin`)!;
+            expect(await decryptSyncArtifact(archive, f.material.key, defaultSyncCryptoPrimitives, { kind: 'recovery', artifactName: digest })).toEqual(original);
+        }
+        expect(JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(f.files.get('data.json.enc')!, f.material.key, undefined, { kind: 'document' }))))
+            .toEqual(toRemoteSyncDocument(divergedLocal));
+        expect(await decryptSyncArtifact(f.files.get('attachments/file.txt')!, f.material.key, defaultSyncCryptoPrimitives,
+            { kind: 'attachment', cloudKey: 'attachments/file.txt' })).toEqual(attachmentBytes);
+        expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
+    });
+
+    it('still refuses missing remote, corrupt remote, unhashed attachments, and attachment hash mismatches even with trusted-local confirmation', async () => {
+        const missing = await fixture();
+        missing.files.delete('data.json.enc');
+        await expect(runUpgradeSyncEncryptionOverRemote(
+            'phrase', async () => local, missing.remote, missing.cache, missing.statePort, undefined, defaultSyncCryptoPrimitives, { allowTrustedLocalPublish: true },
+        )).rejects.toMatchObject({
+            details: { reason: 'remote-missing', canPublishTrustedLocal: false },
+        });
+
+        const corrupt = await fixture();
+        corrupt.files.set('data.json.enc', await legacySeal(utf8('not json'), corrupt.material.key, corrupt.material.salt));
+        await expect(runUpgradeSyncEncryptionOverRemote(
+            'phrase', async () => local, corrupt.remote, corrupt.cache, corrupt.statePort, undefined, defaultSyncCryptoPrimitives, { allowTrustedLocalPublish: true },
+        )).rejects.toMatchObject({
+            details: { reason: 'remote-invalid', canPublishTrustedLocal: false },
+        });
+
+        const unhashed = await fixture();
+        let unhashedLists = 0;
+        const unhashedRemote: SyncEncryptionRemotePort = {
+            ...unhashed.remote,
+            list: async () => { unhashedLists += 1; return unhashed.remote.list(); },
+        };
+        const unhashedLocal: AppData = {
+            ...local,
+            tasks: [{ ...local.tasks[0], attachments: [{ ...local.tasks[0].attachments![0], fileHash: undefined }] }],
+        };
+        await expect(runUpgradeSyncEncryptionOverRemote(
+            'phrase', async () => unhashedLocal, unhashedRemote, unhashed.cache, unhashed.statePort, undefined, defaultSyncCryptoPrimitives, { allowTrustedLocalPublish: true },
+        )).rejects.toMatchObject({
+            details: { reason: 'attachment-missing-or-unhashed', canPublishTrustedLocal: false, missingOrUnhashedAttachments: 1 },
+        });
+        expect(unhashedLists).toBe(0);
+
+        const mismatched = await fixture();
+        mismatched.files.set('attachments/file.txt', await legacySeal(utf8('tampered bytes'), mismatched.material.key, mismatched.material.salt));
+        await expect(runUpgradeSyncEncryptionOverRemote(
+            'phrase', async () => local, mismatched.remote, mismatched.cache, mismatched.statePort, undefined, defaultSyncCryptoPrimitives, { allowTrustedLocalPublish: true },
+        )).rejects.toMatchObject({
+            details: { reason: 'attachment-hash-mismatch', canPublishTrustedLocal: false, mismatchedAttachments: 1 },
+        });
+        expect(mismatched.writes).toEqual([]);
+    });
+
+    it('unlocks without overwriting when another device already upgraded remote to format 2', async () => {
+        const f = await fixture();
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, f.remote, f.cache, f.statePort);
+        const beforeFiles = new Map(f.files);
+        const writeCount = f.writes.length;
+        const secondDeviceLocal: AppData = {
+            ...local,
+            tasks: [...local.tasks, {
+                id: 'ipad-only-task',
+                title: 'Edited on iPad',
+                status: 'inbox',
+                tags: [],
+                contexts: [],
+                createdAt: '2026-11-03T00:00:00Z',
+                updatedAt: '2026-11-03T00:00:00Z',
+            }],
+        };
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => secondDeviceLocal, f.remote, f.cache, f.statePort);
+        expect(f.files).toEqual(beforeFiles);
+        expect(f.writes).toHaveLength(writeCount);
+        expect(f.statePort.read()?.state).toBe('enabled');
     });
 });

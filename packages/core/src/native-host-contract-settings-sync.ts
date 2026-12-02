@@ -237,9 +237,11 @@ export type NativeSyncPanel =
         lastSync: NativeSyncLastSyncCard;
     };
 
+export type NativeSyncEncryptionSubmitFlow = Exclude<SyncEncryptionCardFlow, 'none'> | 'upgrade-trusted-local';
+
 export type NativeSyncEncryptionAction =
     | { type: 'open'; flow: Exclude<SyncEncryptionCardFlow, 'none'> }
-    | { type: 'submit'; flow: Exclude<SyncEncryptionCardFlow, 'none'> }
+    | { type: 'submit'; flow: NativeSyncEncryptionSubmitFlow }
     | { type: 'cancel' }
     | { type: 'generate' }
     | { type: 'reveal' }
@@ -341,6 +343,7 @@ const TO_LOCALE_STRING_OPTIONS: Intl.DateTimeFormatOptions = {
 const PASSWORD_DOTS = '••••••••';
 const PASSPHRASE_FIELDS = new Set<string>(['current', 'next', 'confirm']);
 const FLOWS = new Set<string>(['enable', 'change', 'disable', 'unlock', 'abandon', 'upgrade']);
+const SUBMIT_FLOWS = new Set<string>(['enable', 'change', 'disable', 'unlock', 'abandon', 'upgrade', 'upgrade-trusted-local']);
 
 export const SYNC_ENCRYPTION_PASSPHRASE_MAX_LENGTH = 1000;
 
@@ -977,7 +980,8 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         if (target.type === 'open' || target.type === 'submit') {
             return target.flow === 'unlock' ? canUnlock(current)
                 : target.flow === 'enable' ? canEnable(current)
-                    : target.flow === 'upgrade' ? hasAllWebDavTransitions(current) && canUpgrade(current)
+                    : (target.flow === 'upgrade' || (target.type === 'submit' && target.flow === 'upgrade-trusted-local'))
+                        ? hasAllWebDavTransitions(current) && canUpgrade(current)
                     : target.flow === 'change' ? hasAllWebDavTransitions(current) && canChange(current)
                         : target.flow === 'disable' ? hasAllWebDavTransitions(current) && canDisable(current)
                             : target.flow === 'abandon' && canAbandon(current);
@@ -1014,7 +1018,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         const reveal = () => {
             if (mode === 'full') rows.push({ kind: 'reveal', label: t('settings.syncEncryptionShowPassphrase'), revealed: card.revealed, action: { type: 'reveal' } });
         };
-        const { errorMessage, progressLabel, warningMessage } = getSyncEncryptionCardMessages(card, t);
+        const { errorMessage, reconciliationSummary, progressLabel, warningMessage } = getSyncEncryptionCardMessages(card, t);
         const error = () => {
             if (errorMessage) text(errorMessage, 'danger');
         };
@@ -1105,8 +1109,13 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
             text(t('settings.syncEncryptionUpgradeWarning'), 'warning');
             field(t('settings.syncEncryptionCurrentPassphrase'), 'current');
             error();
+            if (reconciliationSummary) text(reconciliationSummary);
             reveal();
             act(t('settings.syncEncryptionUpgrade'), { type: 'submit', flow: 'upgrade' }, !card.currentPassphrase);
+            if (card.upgradeReconciliation?.canPublishTrustedLocal) {
+                text(t('settings.syncEncryptionUpgradeUseLocalWarning'), 'warning');
+                act(t('settings.syncEncryptionUpgradeUseLocal'), { type: 'submit', flow: 'upgrade-trusted-local' }, !card.currentPassphrase);
+            }
             act(t('common.cancel'), { type: 'cancel' });
         }
         if (card.flow === 'abandon') {
@@ -1625,7 +1634,8 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
             const target = isObjectRecord(input) && isObjectRecord(input.action) ? input.action : null;
             const type = target?.type;
             const valid = target && (
-                (type === 'open' || type === 'submit') ? Object.keys(target).length === 2 && FLOWS.has(target.flow as string)
+                type === 'open' ? Object.keys(target).length === 2 && FLOWS.has(target.flow as string)
+                    : type === 'submit' ? Object.keys(target).length === 2 && SUBMIT_FLOWS.has(target.flow as string)
                     : type === 'typed' ? Object.keys(target).length === 3 && PASSPHRASE_FIELDS.has(target.field as string) && isText(target.value, 1000)
                         : ['cancel', 'generate', 'reveal', 'decline', 'retry', 'recheck'].includes(type as string) && Object.keys(target).length === 1
             );
@@ -1739,6 +1749,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
                         ? () => card.decline()
                         : type === 'recheck' ? () => card.recheckLocation()
                         : target!.flow === 'upgrade' ? () => card.submitUpgrade()
+                            : target!.flow === 'upgrade-trusted-local' ? () => card.submitUpgradeTrustedLocal()
                             : target!.flow === 'enable' ? () => card.submitEnable()
                             : target!.flow === 'change' ? () => card.submitChange()
                                 : target!.flow === 'disable' ? () => card.submitDisable()

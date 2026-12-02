@@ -5,6 +5,8 @@ import type {
     SyncEncryptionState,
     SyncEncryptionTransitionProgress,
     SyncEncryptionTransitionKind,
+    SyncEncryptionUpgradeOptions,
+    SyncEncryptionUpgradeReconciliationDetails,
 } from '@mindwtr/core';
 
 export type SettingsSyncLabels = {
@@ -213,6 +215,16 @@ export type SettingsSyncLabels = {
     syncEncryptionEnable: string;
     syncEncryptionUpgrade: string;
     syncEncryptionUpgradeWarning: string;
+    syncEncryptionUpgradeUseLocal: string;
+    syncEncryptionUpgradeUseLocalWarning: string;
+    syncEncryptionReconciliationSummary: string;
+    syncEncryptionReconciliationTasks: string;
+    syncEncryptionReconciliationProjects: string;
+    syncEncryptionReconciliationSections: string;
+    syncEncryptionReconciliationAreas: string;
+    syncEncryptionReconciliationPeople: string;
+    syncEncryptionReconciliationSettings: string;
+    syncEncryptionReconciliationAttachments: string;
     syncEncryptionErrorLegacy: string;
     syncEncryptionErrorReconciliation: string;
     syncEncryptionErrorTrustedLocal: string;
@@ -286,12 +298,13 @@ export type SyncEncryptionController = {
     progress: SyncEncryptionTransitionProgress | null;
     error: SyncEncryptionErrorKind | null;
     warning: SyncEncryptionWarningKind | null;
+    upgradeReconciliation: SyncEncryptionUpgradeReconciliationDetails | null;
     clearError: () => void;
     clearWarning: () => void;
     retryState: () => Promise<void>;
     generatePassphrase: () => string;
     enable: (passphrase: string) => Promise<boolean>;
-    upgrade: (passphrase: string) => Promise<boolean>;
+    upgrade: (passphrase: string, options?: SyncEncryptionUpgradeOptions) => Promise<boolean>;
     disable: () => Promise<boolean>;
     changePassphrase: (current: string, next: string) => Promise<boolean>;
     unlock: (passphrase: string) => Promise<boolean>;

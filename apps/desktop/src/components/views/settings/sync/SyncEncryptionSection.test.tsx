@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     SyncCryptoAuthError,
     SyncCryptoUnsupportedError,
+    SyncEncryptionReconciliationRequiredError,
     SyncEncryptionRemoteConflictError,
     SyncEncryptionBackendIncompatibleError,
     SyncEncryptionRemoteVersionUnavailableError,
@@ -34,6 +35,7 @@ const controller = (overrides: Partial<SyncEncryptionController> = {}): SyncEncr
     progress: null,
     error: null,
     warning: null,
+    upgradeReconciliation: null,
     clearError: vi.fn(),
     clearWarning: vi.fn(),
     retryState: vi.fn(async () => undefined),
@@ -89,6 +91,47 @@ describe('SyncEncryptionSection', () => {
         fireEvent.click(lastButton(t.syncEncryptionUpgrade));
         await waitFor(() => expect(encryption.upgrade).toHaveBeenCalledWith('synthetic phrase'));
         expect(screen.queryByLabelText(t.syncEncryptionCurrentPassphrase)).toBeNull();
+    });
+
+    it('shows difference summary and trusted-local confirmation after a document mismatch', async () => {
+        const upgrade = vi.fn(async () => true);
+        const encryption = controller({
+            state: 'enabled',
+            error: 'reconciliation-required',
+            upgradeReconciliation: {
+                reason: 'document-mismatch',
+                canPublishTrustedLocal: true,
+                documentDiff: {
+                    localOnlyTasks: 2,
+                    remoteOnlyTasks: 1,
+                    differingTasks: 0,
+                    localOnlyProjects: 0,
+                    remoteOnlyProjects: 0,
+                    differingProjects: 0,
+                    localOnlySections: 0,
+                    remoteOnlySections: 0,
+                    differingSections: 0,
+                    localOnlyAreas: 0,
+                    remoteOnlyAreas: 0,
+                    differingAreas: 0,
+                    localOnlyPeople: 0,
+                    remoteOnlyPeople: 0,
+                    differingPeople: 0,
+                    settingsDiffer: true,
+                },
+            },
+            upgrade,
+        });
+        render(<SyncEncryptionSection t={t} encryption={encryption} />);
+        fireEvent.click(screen.getByRole('button', { name: t.syncEncryptionUpgrade }));
+        expect(screen.getByText('Differences found: 3 tasks, settings')).toBeTruthy();
+        expect(screen.getByText(t.syncEncryptionUpgradeUseLocalWarning)).toBeTruthy();
+        const confirmButton = screen.getByRole('button', { name: t.syncEncryptionUpgradeUseLocal });
+        expect(confirmButton).toBeDisabled();
+        type(t.syncEncryptionCurrentPassphrase, 'synthetic phrase');
+        expect(confirmButton).not.toBeDisabled();
+        fireEvent.click(confirmButton);
+        await waitFor(() => expect(upgrade).toHaveBeenCalledWith('synthetic phrase', { allowTrustedLocalPublish: true }));
     });
 
 
@@ -384,6 +427,50 @@ describe('upgrade failure classification through the desktop service', () => {
             await act(async () => { expect(await result.current.upgrade('synthetic phrase')).toBe(false); });
             expect(result.current.error).toBe(expected);
             expect(upgrade).toHaveBeenCalledWith('synthetic phrase', expect.any(Function));
+        } finally {
+            status.mockRestore();
+            upgrade.mockRestore();
+        }
+    });
+
+    it('captures reconciliation details and forwards trusted-local publish confirmation', async () => {
+        const details = {
+            reason: 'document-mismatch' as const,
+            canPublishTrustedLocal: true,
+            documentDiff: {
+                localOnlyTasks: 1,
+                remoteOnlyTasks: 0,
+                differingTasks: 0,
+                localOnlyProjects: 0,
+                remoteOnlyProjects: 0,
+                differingProjects: 0,
+                localOnlySections: 0,
+                remoteOnlySections: 0,
+                differingSections: 0,
+                localOnlyAreas: 0,
+                remoteOnlyAreas: 0,
+                differingAreas: 0,
+                localOnlyPeople: 0,
+                remoteOnlyPeople: 0,
+                differingPeople: 0,
+                settingsDiffer: false,
+            },
+        };
+        const status = vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockResolvedValue({ state: 'enabled' });
+        const upgrade = vi.spyOn(SyncService, 'upgradeSyncEncryption')
+            .mockRejectedValueOnce(new SyncEncryptionReconciliationRequiredError('mismatch', details))
+            .mockResolvedValueOnce(undefined);
+        try {
+            const { result } = renderHook(() => useSyncEncryptionSettings('webdav', 'selfhosted', 'webdav', 'selfhosted'));
+            await waitFor(() => expect(result.current.state).toBe('enabled'));
+            await act(async () => { expect(await result.current.upgrade('synthetic phrase')).toBe(false); });
+            expect(result.current.error).toBe('reconciliation-required');
+            expect(result.current.upgradeReconciliation).toEqual(details);
+            await act(async () => {
+                expect(await result.current.upgrade('synthetic phrase', { allowTrustedLocalPublish: true })).toBe(true);
+            });
+            expect(upgrade).toHaveBeenLastCalledWith('synthetic phrase', expect.any(Function), { allowTrustedLocalPublish: true });
+            expect(result.current.upgradeReconciliation).toBeNull();
         } finally {
             status.mockRestore();
             upgrade.mockRestore();

@@ -290,6 +290,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.gtdMobile.standard',
         'settings.notifications',
         'settings.speechFieldDescription',
+        'settings.syncEncryptionReconciliationSections',
         'settings.syncHistoryBackend',
         'settings.syncHistoryType',
         'settings.version',

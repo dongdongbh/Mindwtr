@@ -117,6 +117,14 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'axis', 'collapsedCount',
 
+    'publishMode', 'canPublishTrustedLocal',
+    'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
+    'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
+    'localOnlySections', 'remoteOnlySections', 'differingSections',
+    'localOnlyAreas', 'remoteOnlyAreas', 'differingAreas',
+    'localOnlyPeople', 'remoteOnlyPeople', 'differingPeople',
+    'settingsDiffer', 'missingOrUnhashedAttachments', 'mismatchedAttachments',
+
 
     'applied',
 
@@ -381,6 +389,39 @@ describe('release diagnostics field names', () => {
     it.each(['created', 'already-created', 'destination-unavailable', 'invalid-destination'])('preserves capture destination %s evidence', outcome => {
         const receipt = { releaseCheck: 'v1.3.9/android-capture-destination', kind: 'audio', destination: 'area', outcome };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves content-free sync encryption upgrade reconciliation diagnostics', () => {
+        const mismatchReceipt = {
+            releaseCheck: 'v1.4.0/sync-encryption-upgrade-reconcile',
+            outcome: 'reconciliation-required',
+            publishMode: 'strict',
+            reason: 'document-mismatch',
+            canPublishTrustedLocal: 'true',
+            localOnlyTasks: '2',
+            remoteOnlyTasks: '1',
+            differingTasks: '3',
+            localOnlyProjects: '0',
+            remoteOnlyProjects: '0',
+            differingProjects: '0',
+            localOnlySections: '0',
+            remoteOnlySections: '0',
+            differingSections: '0',
+            localOnlyAreas: '0',
+            remoteOnlyAreas: '0',
+            differingAreas: '0',
+            localOnlyPeople: '0',
+            remoteOnlyPeople: '0',
+            differingPeople: '0',
+            settingsDiffer: 'true',
+        };
+        expect(sanitizeLogContext(mismatchReceipt)).toEqual(mismatchReceipt);
+        const upgradedReceipt = {
+            releaseCheck: 'v1.4.0/sync-encryption-upgrade-reconcile',
+            outcome: 'upgraded',
+            publishMode: 'trusted-local',
+        };
+        expect(sanitizeLogContext(upgradedReceipt)).toEqual(upgradedReceipt);
     });
 
     it('survive the log sanitizer intact', () => {

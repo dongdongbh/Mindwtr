@@ -17,9 +17,9 @@ import {
     type SyncKeyMaterial,
     type SyncArtifactContext,
 } from './sync-crypto';
-import { normalizeCloudUrl, normalizeWebdavUrl } from './sync-helpers';
+import { normalizeCloudUrl, normalizeWebdavUrl, toStableSyncJson } from './sync-helpers';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
-import { areRemoteSyncDocumentsEqual, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
+import { areRemoteSyncDocumentsEqual, parseSyncDocument, toRemoteSyncDocument, type RemoteSyncDocument } from './sync-document';
 import type { AppData } from './types';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -1109,6 +1109,115 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
 }
 
 
+export type SyncEncryptionUpgradeReconciliationReason =
+    | 'remote-missing'
+    | 'remote-invalid'
+    | 'document-mismatch'
+    | 'attachment-missing-or-unhashed'
+    | 'attachment-hash-mismatch'
+    | 'local-changed';
+
+export type SyncEncryptionUpgradeDocumentDiff = {
+    localOnlyTasks: number;
+    remoteOnlyTasks: number;
+    differingTasks: number;
+    localOnlyProjects: number;
+    remoteOnlyProjects: number;
+    differingProjects: number;
+    localOnlySections: number;
+    remoteOnlySections: number;
+    differingSections: number;
+    localOnlyAreas: number;
+    remoteOnlyAreas: number;
+    differingAreas: number;
+    localOnlyPeople: number;
+    remoteOnlyPeople: number;
+    differingPeople: number;
+    settingsDiffer: boolean;
+};
+
+export type SyncEncryptionUpgradeReconciliationDetails = {
+    reason: SyncEncryptionUpgradeReconciliationReason;
+    canPublishTrustedLocal: boolean;
+    documentDiff?: SyncEncryptionUpgradeDocumentDiff;
+    missingOrUnhashedAttachments?: number;
+    mismatchedAttachments?: number;
+};
+
+export type SyncEncryptionUpgradeOptions = {
+    allowTrustedLocalPublish?: boolean;
+};
+
+export class SyncEncryptionReconciliationRequiredError extends Error {
+    readonly details: SyncEncryptionUpgradeReconciliationDetails;
+
+    constructor(message: string, details: SyncEncryptionUpgradeReconciliationDetails) {
+        super(`SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: ${message}`);
+        this.name = 'SyncEncryptionReconciliationRequiredError';
+        this.details = details;
+    }
+}
+
+export const isSyncEncryptionReconciliationRequiredError = (
+    error: unknown,
+): error is SyncEncryptionReconciliationRequiredError => (
+    error instanceof SyncEncryptionReconciliationRequiredError
+);
+
+const diffSyncDocumentEntities = <T extends { id: string }>(
+    localItems: readonly T[],
+    remoteItems: readonly T[],
+): { localOnly: number; remoteOnly: number; differing: number } => {
+    const localMap = new Map<string, T>();
+    for (const item of localItems) localMap.set(item.id, item);
+    const remoteMap = new Map<string, T>();
+    for (const item of remoteItems) remoteMap.set(item.id, item);
+    let localOnly = 0;
+    let remoteOnly = 0;
+    let differing = 0;
+    for (const [id, localItem] of localMap) {
+        const remoteItem = remoteMap.get(id);
+        if (!remoteItem) {
+            localOnly += 1;
+        } else if (toStableSyncJson(localItem) !== toStableSyncJson(remoteItem)) {
+            differing += 1;
+        }
+    }
+    for (const id of remoteMap.keys()) {
+        if (!localMap.has(id)) remoteOnly += 1;
+    }
+    return { localOnly, remoteOnly, differing };
+};
+
+export const summarizeUpgradeDocumentDiff = (
+    local: RemoteSyncDocument,
+    remote: RemoteSyncDocument,
+): SyncEncryptionUpgradeDocumentDiff => {
+    const tasks = diffSyncDocumentEntities(local.tasks, remote.tasks);
+    const projects = diffSyncDocumentEntities(local.projects, remote.projects);
+    const sections = diffSyncDocumentEntities(local.sections, remote.sections);
+    const areas = diffSyncDocumentEntities(local.areas, remote.areas);
+    const people = diffSyncDocumentEntities(local.people ?? [], remote.people ?? []);
+    return {
+        localOnlyTasks: tasks.localOnly,
+        remoteOnlyTasks: tasks.remoteOnly,
+        differingTasks: tasks.differing,
+        localOnlyProjects: projects.localOnly,
+        remoteOnlyProjects: projects.remoteOnly,
+        differingProjects: projects.differing,
+        localOnlySections: sections.localOnly,
+        remoteOnlySections: sections.remoteOnly,
+        differingSections: sections.differing,
+        localOnlyAreas: areas.localOnly,
+        remoteOnlyAreas: areas.remoteOnly,
+        differingAreas: areas.differing,
+        localOnlyPeople: people.localOnly,
+        remoteOnlyPeople: people.remoteOnly,
+        differingPeople: people.differing,
+        settingsDiffer: toStableSyncJson(local.settings) !== toStableSyncJson(remote.settings),
+    };
+};
+
 export const isLegacySyncPreservationName = (name: string): boolean => /^\.mindwtr-legacy-(?:[a-f0-9]{64}\.bin|inventory-[a-f0-9]{64}\.json\.enc)$/.test(name);
 
 export async function runUpgradeSyncEncryptionOverRemote(
@@ -1119,6 +1228,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
     localState: SyncEncryptionLocalStatePort,
     onProgress?: (progress: SyncEncryptionTransitionProgress) => void,
     prims: SyncCryptoPrimitives = defaultSyncCryptoPrimitives,
+    upgradeOptions: SyncEncryptionUpgradeOptions = {},
 ): Promise<void> {
     requireMatchingIncompleteTransition(localState, 'upgrade');
     const local = await readTrustedLocalData();
@@ -1127,15 +1237,14 @@ export async function runUpgradeSyncEncryptionOverRemote(
         throw new Error('SYNC_ENCRYPTION_TRUSTED_LOCAL_REQUIRED: open a complete local library before upgrading');
     }
     const trusted = toRemoteSyncDocument(parsedLocal.data);
-    const entries = await remote.list();
-    const snapshot = new Map<string, SyncEncryptionRemoteRead>();
-    for (const entry of entries) {
-        const read = await remote.read(entry.name);
-        if (read.bytes) requireExistingRemoteVersion(entry.name, read);
-        snapshot.set(entry.name, read);
+    const canonical = await remote.read('data.json.enc');
+    if (!canonical.bytes) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'the encrypted remote library is missing',
+            { reason: 'remote-missing', canPublishTrustedLocal: false },
+        );
     }
-    const canonical = snapshot.get('data.json.enc');
-    if (!canonical?.bytes) throw new Error('SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: the encrypted remote library is missing');
+    requireExistingRemoteVersion('data.json.enc', canonical);
     const inspected = inspectSyncArtifact(canonical.bytes);
     if (inspected.kind !== 'encrypted') throw new SyncCryptoUnsupportedError('Expected an encrypted remote library');
     const material = await deriveSyncKeyMaterial(passphrase, inspected.salt, inspected.params, prims);
@@ -1147,27 +1256,60 @@ export async function runUpgradeSyncEncryptionOverRemote(
             : decryptSyncArtifact(bytes, material.key, prims, context);
     };
     const remotePlain = await openForUpgrade(canonical.bytes, { kind: 'document' });
-    const parsedRemote = parseSyncDocument(JSON.parse(new TextDecoder().decode(remotePlain)), 'remote');
-    if (!parsedRemote.ok || !areRemoteSyncDocumentsEqual(trusted, toRemoteSyncDocument(parsedRemote.data))) {
-        throw new Error('SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: reconcile all devices with this trusted local library before upgrading');
+    let remoteRaw: unknown;
+    try {
+        remoteRaw = JSON.parse(new TextDecoder().decode(remotePlain));
+    } catch {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'the encrypted remote library is invalid',
+            { reason: 'remote-invalid', canPublishTrustedLocal: false },
+        );
     }
-    const planned = new Map<string, Uint8Array>();
+    const parsedRemote = parseSyncDocument(remoteRaw, 'remote');
+    if (!parsedRemote.ok) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'the encrypted remote library is invalid',
+            { reason: 'remote-invalid', canPublishTrustedLocal: false },
+        );
+    }
+    const remoteTrusted = toRemoteSyncDocument(parsedRemote.data);
+    const documentsEqual = areRemoteSyncDocumentsEqual(trusted, remoteTrusted);
+    const canCheckAlreadyUpgradedOnly = inspected.formatVersion === 2
+        && localState.read()?.incompleteTransition !== 'upgrade';
+    if (!documentsEqual && !upgradeOptions.allowTrustedLocalPublish && !canCheckAlreadyUpgradedOnly) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'reconcile all devices with this trusted local library before upgrading',
+            {
+                reason: 'document-mismatch',
+                canPublishTrustedLocal: true,
+                documentDiff: summarizeUpgradeDocumentDiff(trusted, remoteTrusted),
+            },
+        );
+    }
+    let unhashedLocalAttachments = 0;
     for (const entity of [...parsedLocal.data.tasks, ...parsedLocal.data.projects]) {
         for (const attachment of entity.attachments ?? []) {
             if (attachment.kind === 'link' || attachment.deletedAt || !attachment.cloudKey) continue;
-            const name = attachment.cloudKey;
-            const current = snapshot.get(name);
-            if (!current?.bytes || !isSha256Hex(attachment.fileHash)) {
-                throw new Error('SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: every remote attachment needs a trusted content hash');
-            }
-            const context: SyncArtifactContext = { kind: 'attachment', cloudKey: name };
-            const plain = await openForUpgrade(current.bytes, context);
-            const digest = await computeSha256Hex(plain);
-            if (!digest || digest.toLowerCase() !== attachment.fileHash.toLowerCase()) {
-                throw new Error('SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: an attachment differs from the trusted local library');
-            }
-            planned.set(name, await encryptSyncArtifact(plain, material, prims, context));
+            if (!isSha256Hex(attachment.fileHash)) unhashedLocalAttachments += 1;
         }
+    }
+    if (unhashedLocalAttachments > 0 && !canCheckAlreadyUpgradedOnly) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'every remote attachment needs a trusted content hash',
+            {
+                reason: 'attachment-missing-or-unhashed',
+                canPublishTrustedLocal: false,
+                missingOrUnhashedAttachments: unhashedLocalAttachments,
+            },
+        );
+    }
+    const entries = await remote.list();
+    const snapshot = new Map<string, SyncEncryptionRemoteRead>([['data.json.enc', canonical]]);
+    for (const entry of entries) {
+        if (entry.name === 'data.json.enc') continue;
+        const read = await remote.read(entry.name);
+        if (read.bytes) requireExistingRemoteVersion(entry.name, read);
+        snapshot.set(entry.name, read);
     }
     const alreadyUpgraded = localState.read()?.incompleteTransition !== 'upgrade' && entries.every((entry) => {
         const bytes = snapshot.get(entry.name)?.bytes;
@@ -1179,6 +1321,58 @@ export async function runUpgradeSyncEncryptionOverRemote(
         await keyCache.setKey(material.key);
         await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
         return;
+    }
+    if (!documentsEqual && !upgradeOptions.allowTrustedLocalPublish) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'reconcile all devices with this trusted local library before upgrading',
+            {
+                reason: 'document-mismatch',
+                canPublishTrustedLocal: true,
+                documentDiff: summarizeUpgradeDocumentDiff(trusted, remoteTrusted),
+            },
+        );
+    }
+    const planned = new Map<string, Uint8Array>();
+    let missingOrUnhashedAttachments = 0;
+    let mismatchedAttachments = 0;
+    for (const entity of [...parsedLocal.data.tasks, ...parsedLocal.data.projects]) {
+        for (const attachment of entity.attachments ?? []) {
+            if (attachment.kind === 'link' || attachment.deletedAt || !attachment.cloudKey) continue;
+            const name = attachment.cloudKey;
+            const current = snapshot.get(name);
+            if (!current?.bytes || !isSha256Hex(attachment.fileHash)) {
+                missingOrUnhashedAttachments += 1;
+                continue;
+            }
+            const context: SyncArtifactContext = { kind: 'attachment', cloudKey: name };
+            const plain = await openForUpgrade(current.bytes, context);
+            const digest = await computeSha256Hex(plain);
+            if (!digest || digest.toLowerCase() !== attachment.fileHash.toLowerCase()) {
+                mismatchedAttachments += 1;
+                continue;
+            }
+            planned.set(name, await encryptSyncArtifact(plain, material, prims, context));
+        }
+    }
+    if (missingOrUnhashedAttachments > 0) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'every remote attachment needs a trusted content hash',
+            {
+                reason: 'attachment-missing-or-unhashed',
+                canPublishTrustedLocal: false,
+                missingOrUnhashedAttachments,
+            },
+        );
+    }
+    if (mismatchedAttachments > 0) {
+        throw new SyncEncryptionReconciliationRequiredError(
+            'an attachment differs from the trusted local library',
+            {
+                reason: 'attachment-hash-mismatch',
+                canPublishTrustedLocal: false,
+                mismatchedAttachments,
+            },
+        );
     }
     const document = await encryptSyncArtifact(new TextEncoder().encode(JSON.stringify(trusted)), material, prims, { kind: 'document' });
     const preservedInventory: { name: string; preservedName: string; sourceSha256: string; encoding: 'recovery-v2' }[] = [];
@@ -1207,7 +1401,10 @@ export async function runUpgradeSyncEncryptionOverRemote(
     const assertLocalUnchanged = async () => {
         const current = parseSyncDocument(await readTrustedLocalData(), 'local');
         if (!current.ok || !areRemoteSyncDocumentsEqual(trusted, toRemoteSyncDocument(current.data))) {
-            throw new Error('SYNC_ENCRYPTION_RECONCILIATION_REQUIRED: the local library changed during upgrade');
+            throw new SyncEncryptionReconciliationRequiredError(
+                'the local library changed during upgrade',
+                { reason: 'local-changed', canPublishTrustedLocal: false },
+            );
         }
     };
     await assertLocalUnchanged();

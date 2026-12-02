@@ -199,6 +199,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
         progress: null,
         error: null,
         warning: null,
+        upgradeReconciliation: null,
         clearError: noop,
         clearWarning: noop,
         retryState: asyncNoop,

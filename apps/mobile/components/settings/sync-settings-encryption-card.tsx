@@ -154,7 +154,7 @@ export function SyncEncryptionCard({ appData, t, tc, language, transportBusy = f
         );
     }
 
-    const { errorMessage, progressLabel, warningMessage } = getSyncEncryptionCardMessages(cardState, t);
+    const { errorMessage, reconciliationSummary, progressLabel, warningMessage } = getSyncEncryptionCardMessages(cardState, t);
 
     const renderPassphraseInput = (label: string, value: string, field: SyncEncryptionPassphraseField) => (
         <View style={[styles.inputGroup, { borderTopWidth: 1, borderTopColor: tc.border }]}>
@@ -394,8 +394,29 @@ export function SyncEncryptionCard({ appData, t, tc, language, transportBusy = f
                         </View>
                         {renderPassphraseInput(t('settings.syncEncryptionCurrentPassphrase'), currentPassphrase, 'current')}
                         {errorBlock}
+                        {reconciliationSummary && (
+                            <View style={[styles.settingRowColumn, { borderTopWidth: 1, borderTopColor: tc.border }]}>
+                                <Text style={[styles.settingDescription, { color: tc.secondaryText }]}>
+                                    {reconciliationSummary}
+                                </Text>
+                            </View>
+                        )}
                         {renderRevealToggle()}
                         {renderAction(t('settings.syncEncryptionUpgrade'), () => { void card.submitUpgrade(); }, !currentPassphrase)}
+                        {cardState.upgradeReconciliation?.canPublishTrustedLocal && (
+                            <>
+                                <View style={[styles.settingRowColumn, { borderTopWidth: 1, borderTopColor: tc.border }]}>
+                                    <Text style={[styles.settingDescription, { color: tc.warning }]}>
+                                        {t('settings.syncEncryptionUpgradeUseLocalWarning')}
+                                    </Text>
+                                </View>
+                                {renderAction(
+                                    t('settings.syncEncryptionUpgradeUseLocal'),
+                                    () => { void card.submitUpgradeTrustedLocal(); },
+                                    !currentPassphrase,
+                                )}
+                            </>
+                        )}
                         {renderAction(t('common.cancel'), closeFlow)}
                     </>
                 )}

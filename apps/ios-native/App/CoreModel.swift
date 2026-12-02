@@ -14449,7 +14449,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func settingsSyncEncryptionActionAllowed(_ action: CoreObject) -> Bool {
         switch action.text("type") {
-        case "open", "submit": return Set(action.keys) == Set(["type", "flow"]) && ["unlock", "enable", "change", "disable", "abandon", "upgrade"].contains(action.text("flow"))
+        case "open": return Set(action.keys) == Set(["type", "flow"]) && ["unlock", "enable", "change", "disable", "abandon", "upgrade"].contains(action.text("flow"))
+        case "submit": return Set(action.keys) == Set(["type", "flow"]) && ["unlock", "enable", "change", "disable", "abandon", "upgrade", "upgrade-trusted-local"].contains(action.text("flow"))
         case "cancel", "decline", "retry", "recheck": return Set(action.keys) == Set(["type"])
         default: return false
         }
@@ -14484,7 +14485,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard fields.isEmpty || fields == Set(["current"]) || fields == Set(["next", "confirm"])
             || fields == Set(["current", "next", "confirm"]) else { return false }
         if !fields.isEmpty {
-            let flows = fields.count == 3 ? ["change"] : fields.contains("current") ? ["unlock", "upgrade"] : ["enable"]
+            let flows = fields.count == 3 ? ["change"] : fields.contains("current") ? ["unlock", "upgrade", "upgrade-trusted-local"] : ["enable"]
             guard rows.contains(where: { $0.text("kind") == "action" && $0.object("action").text("type") == "submit"
                 && flows.contains($0.object("action").text("flow")) }) else { return false }
         }
@@ -14496,7 +14497,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func settingsSyncEncryptionFields(_ flow: String) -> [String] {
         switch flow {
-        case "unlock", "upgrade": return ["current"]
+        case "unlock", "upgrade", "upgrade-trusted-local": return ["current"]
         case "enable": return ["next", "confirm"]
         case "change": return ["current", "next", "confirm"]
         default: return []

@@ -211,6 +211,47 @@ describe('SyncEncryptionCard', () => {
     expect(texts(tree)).not.toContain('settings.syncEncryptionUpgradeWarning');
   });
 
+  it('offers trusted-local upgrade confirmation after a document mismatch', async () => {
+    const { SyncEncryptionReconciliationRequiredError } = await import('@mindwtr/core');
+    encryptionMocks.getSyncEncryptionStatus.mockResolvedValue({ state: 'enabled' });
+    encryptionMocks.upgradeSyncEncryption
+      .mockRejectedValueOnce(new SyncEncryptionReconciliationRequiredError('mismatch', {
+        reason: 'document-mismatch',
+        canPublishTrustedLocal: true,
+        documentDiff: {
+          localOnlyTasks: 1,
+          remoteOnlyTasks: 2,
+          differingTasks: 0,
+          localOnlyProjects: 0,
+          remoteOnlyProjects: 0,
+          differingProjects: 0,
+          localOnlySections: 0,
+          remoteOnlySections: 0,
+          differingSections: 0,
+          localOnlyAreas: 0,
+          remoteOnlyAreas: 0,
+          differingAreas: 0,
+          localOnlyPeople: 0,
+          remoteOnlyPeople: 0,
+          differingPeople: 0,
+          settingsDiffer: false,
+        },
+      }))
+      .mockResolvedValueOnce(undefined);
+    const tree = await renderCard();
+    await press(tree, 'settings.syncEncryptionUpgrade');
+    await typeInto(tree, 'settings.syncEncryptionCurrentPassphrase', 'synthetic phrase');
+    await press(tree, 'settings.syncEncryptionUpgrade');
+    expect(texts(tree)).toContain('settings.syncEncryptionErrorReconciliation');
+    expect(texts(tree)).toContain('settings.syncEncryptionUpgradeUseLocalWarning');
+    expect(texts(tree)).toContain('settings.syncEncryptionUpgradeUseLocal');
+    await press(tree, 'settings.syncEncryptionUpgradeUseLocal');
+    expect(encryptionMocks.upgradeSyncEncryption).toHaveBeenLastCalledWith('synthetic phrase', {
+      onProgress: expect.any(Function),
+      allowTrustedLocalPublish: true,
+    });
+  });
+
   it('shows both warnings before anything can be enabled', async () => {
     const tree = await renderCard();
     expect(texts(tree)).not.toContain('settings.syncEncryptionWarningLost');

@@ -9,6 +9,7 @@ import {
     webdavGetSyncDocument,
     type SyncEncryptionStatus,
     type SyncEncryptionTransitionProgress,
+    type SyncEncryptionUpgradeOptions,
     webdavHeadFile,
     webdavPutSyncDocument,
     syncEncryptedArtifactName,
@@ -1791,8 +1792,12 @@ export class SyncService {
     static async upgradeSyncEncryption(
         passphrase: string,
         onProgress?: (progress: SyncEncryptionTransitionProgress) => void,
+        options?: SyncEncryptionUpgradeOptions,
     ): Promise<void> {
-        return runSyncRestoreExclusive(() => SyncService.encryptionService().upgradeSyncEncryption(passphrase, { onProgress }));
+        return runSyncRestoreExclusive(() => SyncService.encryptionService().upgradeSyncEncryption(passphrase, {
+            onProgress,
+            allowTrustedLocalPublish: options?.allowTrustedLocalPublish,
+        }));
     }
 
     static async disableSyncEncryption(

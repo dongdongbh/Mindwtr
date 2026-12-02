@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSyncEncryptionCard, getSyncEncryptionCardMessages, isSyncEncryptionUpgradeAvailable, type SyncEncryptionCardHost } from './sync-encryption-card';
-import { SyncEncryptionBackendIncompatibleError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
+import { SyncEncryptionBackendIncompatibleError, SyncEncryptionReconciliationRequiredError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
 import { SyncCryptoAuthError, SyncCryptoUnsupportedError } from './sync-crypto';
 import { SyncEncryptionCleanupDeferredError, isSyncEncryptionCleanupDeferredError } from './sync-encryption-service';
 import { SyncRemoteMutationFenceUnavailableError } from './sync-remote-fence';
@@ -354,5 +354,66 @@ describe('sync encryption card', () => {
         midway.card.setField('confirm', 'p');
         await midway.card.submitEnable();
         expect(midway.card.getState().error).toBe('transition-incomplete');
+    });
+
+    it('captures upgrade reconciliation details, formats a privacy-safe summary, and confirms trusted-local publish', async () => {
+        const upgradeCalls: Array<{ passphrase: string; allowTrustedLocalPublish?: boolean }> = [];
+        const details = {
+            reason: 'document-mismatch' as const,
+            canPublishTrustedLocal: true,
+            documentDiff: {
+                localOnlyTasks: 2,
+                remoteOnlyTasks: 1,
+                differingTasks: 1,
+                localOnlyProjects: 1,
+                remoteOnlyProjects: 0,
+                differingProjects: 0,
+                localOnlySections: 0,
+                remoteOnlySections: 0,
+                differingSections: 0,
+                localOnlyAreas: 0,
+                remoteOnlyAreas: 0,
+                differingAreas: 0,
+                localOnlyPeople: 0,
+                remoteOnlyPeople: 0,
+                differingPeople: 0,
+                settingsDiffer: true,
+            },
+        };
+        const { card, setState } = setup({
+            upgrade: async (passphrase, options) => {
+                upgradeCalls.push({ passphrase, allowTrustedLocalPublish: options.allowTrustedLocalPublish });
+                if (!options.allowTrustedLocalPublish) {
+                    throw new SyncEncryptionReconciliationRequiredError('mismatch', details);
+                }
+            },
+        });
+        setState('enabled');
+        await card.refresh().done;
+        card.openFlow('upgrade');
+        card.setField('current', 'synthetic phrase');
+        await card.submitUpgrade();
+        expect(card.getState()).toMatchObject({
+            flow: 'upgrade',
+            error: 'reconciliation-required',
+            upgradeReconciliation: details,
+        });
+        const messages = getSyncEncryptionCardMessages(card.getState(), (key) => ({
+            'settings.syncEncryptionReconciliationSummary': 'Differences found: {details}',
+            'settings.syncEncryptionReconciliationTasks': '{count} tasks',
+            'settings.syncEncryptionReconciliationProjects': '{count} projects',
+            'settings.syncEncryptionReconciliationSettings': 'settings',
+        }[key] ?? key));
+        expect(messages.reconciliationSummary).toBe('Differences found: 4 tasks, 1 projects, settings');
+
+        card.clearPassphrases();
+        card.setField('current', 'synthetic phrase');
+        expect(card.getState().upgradeReconciliation).toEqual(details);
+        await card.submitUpgradeTrustedLocal();
+        expect(upgradeCalls).toEqual([
+            { passphrase: 'synthetic phrase', allowTrustedLocalPublish: undefined },
+            { passphrase: 'synthetic phrase', allowTrustedLocalPublish: true },
+        ]);
+        expect(card.getState()).toMatchObject({ flow: 'none', error: null, upgradeReconciliation: null });
     });
 });

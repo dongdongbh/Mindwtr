@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { isSyncEncryptionUpgradeAvailable } from '@mindwtr/core/sync-encryption-card';
+import {
+    formatSyncEncryptionReconciliationSummary,
+    isSyncEncryptionUpgradeAvailable,
+} from '@mindwtr/core/sync-encryption-card';
 import { Eye, EyeOff, Lock, ExternalLink } from 'lucide-react';
 
 import { SettingField } from '../SettingRow';
@@ -78,6 +81,23 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
         if (done) closeFlow();
     };
 
+
+    const submitUpgradeTrustedLocal = async () => {
+        if (await encryption.upgrade(currentPassphrase, { allowTrustedLocalPublish: true })) closeFlow();
+    };
+
+    const reconciliationSummary = flow === 'upgrade'
+        ? formatSyncEncryptionReconciliationSummary(encryption.upgradeReconciliation, (key) => ({
+            'settings.syncEncryptionReconciliationSummary': t.syncEncryptionReconciliationSummary,
+            'settings.syncEncryptionReconciliationTasks': t.syncEncryptionReconciliationTasks,
+            'settings.syncEncryptionReconciliationProjects': t.syncEncryptionReconciliationProjects,
+            'settings.syncEncryptionReconciliationSections': t.syncEncryptionReconciliationSections,
+            'settings.syncEncryptionReconciliationAreas': t.syncEncryptionReconciliationAreas,
+            'settings.syncEncryptionReconciliationPeople': t.syncEncryptionReconciliationPeople,
+            'settings.syncEncryptionReconciliationSettings': t.syncEncryptionReconciliationSettings,
+            'settings.syncEncryptionReconciliationAttachments': t.syncEncryptionReconciliationAttachments,
+        }[key] ?? key))
+        : null;
 
     if (!supported) return null;
     if (state === null) {
@@ -340,6 +360,25 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                     <div className="space-y-4 border-t border-border pt-4">
                         <p className="text-sm text-warning">{t.syncEncryptionUpgradeWarning}</p>
                         {passphraseInput(t.syncEncryptionCurrentPassphrase, currentPassphrase, setCurrentPassphrase, true)}
+                        {reconciliationSummary && (
+                            <p className="text-sm text-muted-foreground">{reconciliationSummary}</p>
+                        )}
+                        {encryption.upgradeReconciliation?.canPublishTrustedLocal && (
+                            <div className="space-y-3 rounded-md border border-warning/40 bg-warning/5 p-3">
+                                <p className="text-sm text-warning">{t.syncEncryptionUpgradeUseLocalWarning}</p>
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={() => void submitUpgradeTrustedLocal()}
+                                        disabled={!currentPassphrase || busy}
+                                        aria-busy={busy}
+                                        className={PRIMARY_BUTTON_CLS}
+                                    >
+                                        {t.syncEncryptionUpgradeUseLocal}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                         {formActions(t.syncEncryptionUpgrade, !currentPassphrase)}
                     </div>
                 )}
