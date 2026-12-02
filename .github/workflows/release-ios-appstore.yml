@@ -146,7 +146,7 @@ concurrency:
 jobs:
   ios-appstore:
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     outputs:
       app_build_number: ${{ steps.ios-version.outputs.app_build_number }}
     env:
@@ -896,7 +896,7 @@ jobs:
           fi
 
       - name: Archive iOS app
-        timeout-minutes: 25
+        timeout-minutes: 60
         run: |
           set -euo pipefail
           ARCHIVE_PATH="$RUNNER_TEMP/Mindwtr.xcarchive"

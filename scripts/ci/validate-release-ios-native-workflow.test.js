@@ -164,3 +164,8 @@ test('the shared native scheme builds the app for the archive action', () => {
   expect(entry?.[1]).toContain('buildForArchiving="YES"');
   expect(scheme).toContain('<ArchiveAction buildConfiguration="Release"');
 });
+
+test('the native iOS archive and its job have time for a full Release compile with the Watch app', () => {
+  expect(step('Archive iOS app')['timeout-minutes']).toBeGreaterThanOrEqual(60);
+  expect(job['timeout-minutes']).toBeGreaterThanOrEqual(150);
+});
