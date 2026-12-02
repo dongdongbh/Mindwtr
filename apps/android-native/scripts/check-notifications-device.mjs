@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { check, connect, evidenced, fail, inEditor, Stopped, switchOn, tab, tabSelected, tagged, withDescription } from './device.mjs';
+import { check, connect, evidenced, fail, inEditor, pendingAlarms, Stopped, switchOn, tab, tabSelected, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -93,8 +93,8 @@ const notifications = () => sh('dumpsys notification --noredact').split(/\n(?=\s
 
 const pomodoroAlerts = () => notifications().filter((item) => item.tag.startsWith('mindwtr-native-pomodoro:'));
 
-const pomodoroAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
-    .map((block) => block.split(/\n(?=  \S)/)[0]).filter((block) => block.includes(`*walarm*:${POMODORO_FIRE}`) && block.includes(PKG))
+const pomodoroAlarms = () => pendingAlarms(sh('dumpsys alarm'))
+    .filter((block) => block.includes(`*walarm*:${POMODORO_FIRE}`) && block.includes(PKG))
     .map((block) => Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN)).filter((at) => at > 1e12);
 const unxml = (value) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code))).replace(/&amp;/g, '&');

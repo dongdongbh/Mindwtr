@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { basename, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, isOn, Stopped, inboxCount, tab, tagged, withDescription } from './device.mjs';
+import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, inboxCount, isOn, pendingAlarms, Stopped, tab, tagged, withDescription } from './device.mjs';
 import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
@@ -2223,14 +2223,7 @@ const scenarioFileSync = async () => {
 const RN_RECEIVER = 'com.emekalites.react.alarm.notification.AlarmReceiver';
 const NATIVE_FIRE = 'tech.dongdongbh.mindwtr.reminder.FIRE';
 
-const ownAlarmLines = (block) => {
-    const [first, ...rest] = block.split('\n');
-    const indent = /^\s*/.exec(first)[0].length;
-    const end = rest.findIndex((line) => /^\s*/.exec(line)[0].length <= indent);
-    return [first, ...(end < 0 ? rest : rest.slice(0, end))].join('\n');
-};
-const packageAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
-    .map(ownAlarmLines)
+const packageAlarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(PKG))
     .map((block) => ({ rn: block.includes(RN_RECEIVER), native: block.includes(`*walarm*:${NATIVE_FIRE}`), at: Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN) }))
 
@@ -2344,8 +2337,7 @@ const RN_BREAK_MINUTES = 'Break minutes';
 const RN_CAPTURE_SWITCH = 'Quick capture in notification bar';
 
 const POMODORO_FIRE = 'tech.dongdongbh.mindwtr.pomodoro.FIRE';
-const pomodoroAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
-    .map(ownAlarmLines)
+const pomodoroAlarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(PKG) && block.includes(`*walarm*:${POMODORO_FIRE}`))
     .map((block) => Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN)).filter((at) => at > 1e12);
 const unxml = (value) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -2542,7 +2534,7 @@ const scenarioPomodoroRnFix = async () => {
     check(packageAlarms().filter(rnAt).length === 1 && Date.now() < fireAtMs,
         '(9c) RN 155 arms its Pomodoro alarm again before the phase end, once (its record matched, its library held none)');
 
-    const rnBlock = sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+    const rnBlock = pendingAlarms(sh('dumpsys alarm'))
         .find((block) => block.includes(PKG) && block.includes(RN_RECEIVER)) ?? '';
     console.log(`info - RN 155's alarm: ${/window[= ]\S+/.exec(rnBlock)?.[0] ?? 'no window line'} ${/exactAllowReason[= ]\S+/.exec(rnBlock)?.[0] ?? ''}`);
     await killWithoutStop();

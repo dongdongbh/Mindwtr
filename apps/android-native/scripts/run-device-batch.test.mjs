@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { apkDrift, buildSteps, checkApks, checkArgs, closingLines, defaultChecks, DISPOSABLE_PACKAGES, eachCheck, harnessChecks, KNOWN_STALE, parseArgs, pinApks, resetLibrary, setenvArgs, staleEntryProblem, staleLines, staleProblems, unreachable, verdict,
     withAdbPort } from './run-device-batch.mjs';
-import { DEFAULT_ADB } from './device.mjs';
+import { DEFAULT_ADB, pendingAlarms } from './device.mjs';
 
 const readCheck = (check) => readFileSync(new URL(`./${check}.mjs`, import.meta.url), 'utf8');
 
@@ -202,4 +202,25 @@ test('a run with a harness check keeps the harness step', () => {
         assert.deepEqual(harnessChecks(['check-about-device', check], readCheck), [check], check);
         assert.deepEqual(stepNames(['check-about-device', check]), ['bundle', 'gradle', 'harness'], check);
     }
+});
+
+
+test('pendingAlarms keeps each pending alarm to its own lines, so a fired alarm listed in a later history section is not counted', () => {
+    const dump = [
+        'Current Alarm Manager state:',
+        '  Pending alarms:',
+        '    RTC_WAKEUP #0: Alarm{a type 0 origWhen 1796186318903 whenElapsed 1 tech.example}',
+        '      tag=*walarm*:tech.example.FIRE',
+        '    ELAPSED_WAKEUP #1: Alarm{b type 2 origWhen 9223372036854775806 whenElapsed 9 com.google.android.gms}',
+        '      tag=*walarm*:com.google.android.gms.INIT',
+        '  Removal history:',
+        '    u0a349:',
+        '      [tag=*walarm*:tech.example.FIRE origWhen=1796186318903]',
+        '  Alarm Stats:',
+        '    u0a349:tech.example',
+    ].join('\n');
+    const blocks = pendingAlarms(dump);
+    assert.equal(blocks.length, 2);
+    assert.deepEqual(blocks.filter((block) => block.includes('*walarm*:tech.example.FIRE') && block.includes('tech.example')).map((block) => /origWhen[= ](\d+)/.exec(block)[1]), ['1796186318903']);
+    assert.ok(!blocks[1].includes('Removal history'));
 });
