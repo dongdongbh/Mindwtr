@@ -357,6 +357,12 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                         val contexts = view.getJSONObject("contexts")
                         OptionChip(Lucide.AtSign, contexts.getString("label"), contexts.getString("accessibilityLabel"), !locked,
                             onLongClick = { editCapture(contexts.getJSONObject("reset")) }) { openCapturePicker("context") }
+                        val area = view.getJSONObject("area")
+                        OptionChip(Lucide.Layers, area.getString("label"), area.getString("accessibilityLabel"), !locked,
+                            onLongClick = { editCapture(area.getJSONObject("reset")) }) { openCapturePicker("area") }
+                        val project = view.getJSONObject("project")
+                        OptionChip(Lucide.Folder, project.getString("label"), project.getString("accessibilityLabel"), !locked,
+                            onLongClick = { editCapture(project.getJSONObject("reset")) }) { openCapturePicker("project") }
                         view.child("priority")?.let { priority ->
                             OptionChip(Lucide.Flag, priority.getString("label"), priority.getString("accessibilityLabel"), !locked,
                                 iconTint = theme.priority(priority.text("value")),

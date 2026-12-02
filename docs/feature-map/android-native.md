@@ -100,6 +100,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Destination shows the contextual project/section, default Area, or None. Explicit choices override title syntax without changing status. Unavailable targets remain visible and prevent saving. Local `@`, `+`, `#` suggestions replace the complete token at the caret, with project choices retaining their IDs.
 - Saving one HTTP(S) URL keeps its link and then looks up the page title, as in RN (#1606). The capture screen and shared links use the same lookup. Save & edit skips the lookup, so the open editor never goes stale. Settings › General › Privacy › Look up page titles turns the requests off. The lookup sends the User-Agent `Mindwtr (Android; +https://github.com/dongdongbh/Mindwtr)`, because Wikipedia refuses OkHttp's default with HTTP 403.
 - The title field stays 44 dp tall and scrolls a long title inside, as RN's does.
+- More keeps RN's Area and Project chips next to the Destination chip, in RN's order: Focus, due time, Contexts, Area, Project, Priority. The Project picker's Create row makes a new project, as in RN.
 
 ## Capture screen
 

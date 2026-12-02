@@ -10615,6 +10615,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
     assert.match(popup, /TitleField\(draft\.text, [^\n]*\n\s+MicButton\(voice\.state\) \{ voice\.toggle\(draft\.text, draft\.options\) \}\n\s+\}\n\s+NoteField\(draft, copy\.getString\("notePlaceholder"\), copy\.getString\("noteLabel"\), !locked\)/);
     assert.doesNotMatch(popup, /Text\(noteLabel, style = rnText\(12, 600\)/);
+    const expandedOptions = popup.slice(popup.indexOf('if (draft.expanded) Column('), popup.indexOf('val help = copy.getString("syntaxHelp")'));
+    assert.deepEqual([...expandedOptions.matchAll(/openCapturePicker\("(\w+)"\)/g)].map(([, kind]) => kind).filter((kind, index, all) => all.indexOf(kind) === index),
+        ['context', 'area', 'project', 'priority'], 'quick capture More shows RN\'s Contexts, Area, Project and Priority chips in RN\'s order');
     assert.match(popup, /\.padding\(top = 8\.dp\)\.fillMaxWidth\(\)\.heightIn\(min = 44\.dp, max = 96\.dp\)\.clip\(shape\)/);
 }
 
