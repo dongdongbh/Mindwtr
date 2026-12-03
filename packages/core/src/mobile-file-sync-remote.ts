@@ -635,6 +635,8 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
     const isTransitionScratchName = (name: string): boolean => name.includes(TRANSITION_SCRATCH_MARKER);
 
     const isNameProbeName = (name: string): boolean => name.includes(`${TRANSITION_SCRATCH_MARKER}p-`);
+    const isStageName = (name: string): boolean => name.includes(`${TRANSITION_SCRATCH_MARKER}s-`);
+    const GENERATED_STAGE_NAME = /^\.mindwtr-et-s-[0-9a-z]+-[0-9a-z]+-[0-9a-z]{1,8}$/;
     const isDesktopTransitionRecoveryDir = (name: string): boolean =>
         name.startsWith(DESKTOP_TRANSITION_STAGE_DIR_PREFIX)
         || name.startsWith(DESKTOP_TRANSITION_QUARANTINE_DIR_PREFIX);
@@ -779,7 +781,18 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 .map((name) => ({ name, kind: 'document' }));
         };
 
-        const nonDocumentEntries = async (): Promise<SyncEncryptionRemoteEntry[]> => {
+        const skippedStage = async (
+            name: string,
+            uri: string,
+            purpose: 'inventory' | 'listing',
+        ): Promise<{ sealed: Uint8Array | null } | null> => {
+            if (!isStageName(name)) return null;
+            if (purpose === 'listing') return { sealed: null };
+            const bytes = await readSyncArtifactBytes(uri);
+            return bytes && inspectSyncArtifact(bytes).kind !== 'plaintext' ? { sealed: bytes } : null;
+        };
+
+        const nonDocumentEntries = async (purpose: 'inventory' | 'listing'): Promise<SyncEncryptionRemoteEntry[]> => {
             const entries: SyncEncryptionRemoteEntry[] = [];
             desktopRecoveryLocations.clear();
             for (const [name, uri] of documents.entries) {
@@ -790,10 +803,11 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 }
                 if (isDesktopTransitionRecoveryDir(name)) {
                     await collectDesktopRecoveryDirectory(uri, name);
-                } else if (isTransitionScratchName(name)) {
+                } else if (isTransitionScratchName(name) && !await skippedStage(name, uri, purpose)) {
                     entries.push({ name, kind: 'attachment' });
                 }
             }
+            const leftoverSealedStages: Array<{ name: string; uri: string; bytes: Uint8Array }> = [];
             if (attachments) {
                 await attachments.refresh();
                 for (const [name, uri] of attachments.entries) {
@@ -813,8 +827,23 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                         leftoverNameProbes.set(name, uri);
                         continue;
                     }
+                    const stage = await skippedStage(name, uri, purpose);
+                    if (stage) {
+                        if (stage.sealed && GENERATED_STAGE_NAME.test(name)) leftoverSealedStages.push({ name, uri, bytes: stage.sealed });
+                        continue;
+                    }
                     entries.push({ name: `${ATTACHMENT_PREFIX}${name}`, kind: 'attachment' });
                 }
+            }
+            if (attachments && leftoverSealedStages.length > 0) {
+                for (const stage of leftoverSealedStages) {
+                    await deleteSyncArtifact(stage.uri, stage.bytes);
+                    attachments.entries.delete(stage.name);
+                }
+                host.log.info('File Sync transition removed left-over sealed staging copies', {
+                    scope: 'sync',
+                    extra: { releaseCheck: 'v1.4.0/encryption-staging-cleanup', removed: leftoverSealedStages.length },
+                });
             }
             for (const name of desktopRecoveryLocations.keys()) {
                 entries.push({ name, kind: 'attachment', originalName: desktopRecoveryLocations.get(name)?.originalName });
@@ -842,7 +871,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             }
             await testHooks.onInventoryPoint?.('after-document-snapshot');
 
-            const remaining = await nonDocumentEntries();
+            const remaining = await nonDocumentEntries('inventory');
             for (const entry of remaining) {
                 snapshot.set(entry.name, await readListedEntry(entry.name));
             }
@@ -929,7 +958,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
 
             list: async (): Promise<SyncEncryptionRemoteEntry[]> => {
                 await documents.refresh();
-                const listed = [...documentEntries(), ...await nonDocumentEntries()];
+                const listed = [...documentEntries(), ...await nonDocumentEntries('listing')];
 
 
                 if (writes > 0) {

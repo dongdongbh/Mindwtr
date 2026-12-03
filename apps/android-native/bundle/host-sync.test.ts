@@ -2127,7 +2127,7 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         directory.close();
     });
 
-    it('keeps every original file after an Enable stopped in the middle of an attachment rewrite and Abandon, and pauses sync on the left-over staged copy like RN', async () => {
+    it('keeps every original file after an Enable stopped in the middle of an attachment rewrite and Abandon, then rechecks the folder as plain and enables again with the right passphrase', async () => {
         let failRename = false;
         const folder = await storedIosFolder({ attachmentsFolder: true,
             failOp: (op) => { if (op === 'attachmentRenameObserved' && failRename) { failRename = false; return true; } return false; } });
@@ -2161,6 +2161,22 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         expect(folder.text('data.json')).toContain('Mid rewrite task');
         expect(folder.text('data.json.enc')).toBeNull();
         expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-s-'))).toHaveLength(1);
+
+        expect(await act({ type: 'recheck' }, crypto.randomUUID())).toMatchObject({ ok: true });
+        const rechecked = (view().encryption?.rows ?? []).filter((row) => row.kind === 'text').map((row) => (row as { text: string }).text);
+        expect(rechecked.some((text) => text.startsWith('This sync location is partly encrypted'))).toBe(false);
+        expect(flows()).toContain('enable');
+        expect(await enable()).toMatchObject({ ok: true });
+        expect(view().encryption?.rows.some((row) => row.kind === 'text' && (row as { text: string }).text.includes('passphrase does not open'))).toBe(false);
+        expect(folder.text('data.json')).toBeNull();
+        expect(folder.text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        expect(new TextDecoder().decode(folder.files.get(peer)!.subarray(0, 6))).toBe('MWENC1');
+        expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-'))).toEqual([]);
+        await contract.closeSyncSettings({});
+        await core.useTaskStore.getState().addTask('After retried enable 1203');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        expect(folder.text('data.json.enc')).not.toContain('After retried enable 1203');
         folder.directory.close();
     });
 

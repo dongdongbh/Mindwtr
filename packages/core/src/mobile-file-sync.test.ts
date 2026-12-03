@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { FILE_SYNC_ABSENT_FINGERPRINT, createMobileFileSync, type MobileFileSyncFullHost } from './mobile-file-sync';
 import { FileSyncPathOwnerTerminatedError, fileSyncErrorCode, type MobileFileSyncObservedPublication } from './mobile-file-sync-remote';
-import { defaultSyncCryptoPrimitives, decryptSyncArtifact, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
-import { runUpgradeSyncEncryptionOverRemote } from './sync-encryption';
+import { defaultSyncCryptoPrimitives, decryptSyncArtifact, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from './sync-crypto';
+import { runAbandonSyncEncryptionTransition, runUpgradeSyncEncryptionOverRemote } from './sync-encryption';
 import { toRemoteSyncDocument } from './sync-document';
 import { compareSyncTransitionEntryNames, runChangeSyncEncryptionPassphraseOverRemote, runDisableSyncEncryptionOverRemote, runEnableSyncEncryptionOverRemote, SyncEncryptionRemoteConflictError, type SyncEncryptionLocalState } from './sync-encryption';
 import type { AppData } from './types';
@@ -1075,5 +1075,196 @@ describe('File Sync encryption transition cost', () => {
             }
             expect(large.modes.map((line) => [line.mode, line.outcome])).toEqual([['full-listing', outcome], ['full-listing', outcome]]);
         }
+    });
+});
+
+describe('File Sync encryption after a transition cut off mid-write', () => {
+    const PHRASE = 'correct horse';
+    const STAGE_LINE = 'File Sync transition removed left-over sealed staging copies';
+    const seeded = () => {
+        const folder = safFolder();
+        folder.add(folder.root, 'data.json', encodeText(JSON.stringify(data)));
+        const attachmentsDir = folder.add(folder.root, 'attachments', null);
+        for (let i = 0; i < 2; i += 1) folder.add(attachmentsDir, `file-${i}.txt`, encodeText(`attachment ${i}`));
+        const { host, logged } = fakeHost({ saf: folder.port as never, crypto: defaultSyncCryptoPrimitives });
+        const sync = createMobileFileSync(host);
+        const keys = memoryKeys();
+        const open = async (hooks?: Parameters<typeof sync.createFileSyncEncryptionRemotePort>[1]) =>
+            (await sync.createFileSyncEncryptionRemotePort(safChild('data.json'), hooks))!;
+        const enable = async (phrase = PHRASE, hooks?: Parameters<typeof sync.createFileSyncEncryptionRemotePort>[1]) =>
+            runEnableSyncEncryptionOverRemote(phrase, await open(hooks), keys.keyCache, keys.localState, undefined, defaultSyncCryptoPrimitives, CHEAP_KDF)
+                .then(() => 'ok', (error: Error) => error.name);
+        const named = (prefix: string) => [...folder.docs.values()].filter((doc) => doc.name.startsWith(prefix));
+        const attachmentTexts = async () => {
+            const key = await keys.keyCache.getKey();
+            return Promise.all(folder.named(attachmentsDir).filter((doc) => !doc.name.startsWith('.mindwtr-et-'))
+                .map(async (doc) => `${doc.name}=${decodeText(await decryptSyncArtifact(doc.bytes!, key!, defaultSyncCryptoPrimitives,
+                    { kind: 'attachment', cloudKey: `attachments/${doc.name}` }))}`));
+        };
+        const cutRenameOnce = () => {
+            const rename = folder.port.rename;
+            let cut = false;
+            folder.port.rename = async (uri: string, name: string) => {
+                if (!cut && name.startsWith('.mindwtr-et-q-') && folder.docs.get(uri)?.parent === attachmentsDir) {
+                    cut = true;
+                    throw new Error('SAF_DOCUMENT_UNAVAILABLE');
+                }
+                return rename(uri, name);
+            };
+        };
+        return { folder, attachmentsDir, logged, keys, open, enable, named, attachmentTexts, cutRenameOnce };
+    };
+    const stageLines = (logged: Logged[]) => logged.filter((entry) => entry.message === STAGE_LINE)
+        .map((entry) => (entry.context as { extra: unknown }).extra);
+
+    it('never lists a sealed staging copy left by an Enable cut off in an attachment rewrite as an attachment', async () => {
+        const run = seeded();
+        run.cutRenameOnce();
+        expect(await run.enable()).not.toBe('ok');
+        expect(run.named('.mindwtr-et-s-')).toHaveLength(1);
+        expect(inspectSyncArtifact(run.named('.mindwtr-et-s-')[0].bytes!).kind).toBe('encrypted');
+
+        const listed = await (await run.open()).list();
+        expect(listed.filter((entry) => entry.name.includes('.mindwtr-et-'))).toEqual([]);
+        expect(listed.filter((entry) => entry.kind === 'attachment').map((entry) => entry.name).sort())
+            .toEqual(['attachments/file-0.txt', 'attachments/file-1.txt']);
+        expect(run.named('.mindwtr-et-s-')).toHaveLength(1);
+    });
+
+    it('lets a retried Enable finish with the right passphrase and removes the sealed staging copy, logging the count only', async () => {
+        const run = seeded();
+        run.cutRenameOnce();
+        expect(await run.enable()).not.toBe('ok');
+        expect(run.keys.localState.read()?.incompleteTransition).toBe('enable');
+
+        expect(await run.enable()).toBe('ok');
+        expect(run.named('.mindwtr-et-')).toEqual([]);
+        expect((await run.attachmentTexts()).sort()).toEqual(['file-0.txt=attachment 0', 'file-1.txt=attachment 1']);
+        expect(stageLines(run.logged)).toEqual([{ releaseCheck: 'v1.4.0/encryption-staging-cleanup', removed: 1 }]);
+        expect(JSON.stringify(stageLines(run.logged))).not.toContain('mindwtr-et');
+    });
+
+    it('lets Enable start over with the right passphrase after Abandon left the sealed staging copy behind', async () => {
+        const run = seeded();
+        run.cutRenameOnce();
+        expect(await run.enable()).not.toBe('ok');
+        await runAbandonSyncEncryptionTransition(run.keys.keyCache, run.keys.localState, 'scope');
+
+        const listed = await (await run.open()).list();
+        const remote = await run.open();
+        const kinds = await Promise.all(listed.map(async (entry) => {
+            const { bytes } = await remote.read(entry.name);
+            return bytes ? inspectSyncArtifact(bytes).kind : 'absent';
+        }));
+        expect(kinds).not.toContain('encrypted');
+
+        await run.keys.localState.write(null);
+        expect(await run.enable()).toBe('ok');
+        expect(run.named('.mindwtr-et-')).toEqual([]);
+        expect((await run.attachmentTexts()).sort()).toEqual(['file-0.txt=attachment 0', 'file-1.txt=attachment 1']);
+    });
+
+    it('keeps the moved-aside original of an attachment cut off before its new copy was installed, and seals it in place', async () => {
+        const run = seeded();
+        let cut = false;
+        expect(await run.enable(PHRASE, { onMutationPoint: (point, name) => {
+            if (!cut && point === 'before-install' && name === 'attachments/file-0.txt') { cut = true; throw new Error('cut off'); }
+        } })).not.toBe('ok');
+        expect(run.folder.named(run.attachmentsDir).some((doc) => doc.name === 'file-0.txt')).toBe(false);
+        const [quarantine] = run.named('.mindwtr-et-q-');
+        expect(decodeText(quarantine.bytes)).toBe('attachment 0');
+
+        expect(await run.enable()).toBe('ok');
+        expect(run.named('.mindwtr-et-s-')).toEqual([]);
+        const [kept] = run.named('.mindwtr-et-q-');
+        expect(kept.name).toBe(quarantine.name);
+        expect(decodeText(await decryptSyncArtifact(kept.bytes!, (await run.keys.keyCache.getKey())!, defaultSyncCryptoPrimitives,
+            { kind: 'attachment', cloudKey: `attachments/${kept.name}` }))).toBe('attachment 0');
+        expect(stageLines(run.logged)).toEqual([{ releaseCheck: 'v1.4.0/encryption-staging-cleanup', removed: 1 }]);
+    });
+
+    it('keeps a sealed document staging copy in the folder but out of the transition, so a retried Enable finishes', async () => {
+        const run = seeded();
+        let cut = false;
+        expect(await run.enable(PHRASE, { onMutationPoint: (point, name) => {
+            if (!cut && point === 'before-install' && name === 'data.json.enc') { cut = true; throw new Error('cut off'); }
+        } })).not.toBe('ok');
+        const [stage] = run.named('.mindwtr-et-s-');
+        expect(stage.parent).toBe(run.folder.root);
+        const sealed = stage.bytes!.slice();
+
+        expect((await (await run.open()).list()).some((entry) => entry.name.includes('.mindwtr-et-'))).toBe(false);
+        expect(await run.enable()).toBe('ok');
+        expect(run.named('.mindwtr-et-s-').map((doc) => doc.bytes)).toEqual([sealed]);
+        expect(run.named('.mindwtr-et-q-')).toEqual([]);
+        expect(stageLines(run.logged)).toEqual([]);
+    });
+
+    const disable = async (run: ReturnType<typeof seeded>, hooks?: Parameters<ReturnType<typeof seeded>['open']>[0]) =>
+        runDisableSyncEncryptionOverRemote(await run.open(hooks), run.keys.keyCache, run.keys.localState)
+            .then(() => 'ok', (error: Error) => error.name);
+    const change = async (run: ReturnType<typeof seeded>, hooks?: Parameters<ReturnType<typeof seeded>['open']>[0]) =>
+        runChangeSyncEncryptionPassphraseOverRemote(PHRASE, 'battery staple', await run.open(hooks), run.keys.keyCache, run.keys.localState,
+            undefined, defaultSyncCryptoPrimitives, CHEAP_KDF).then(() => 'ok', (error: Error) => error.name);
+    const postureKinds = async (run: ReturnType<typeof seeded>) => {
+        const remote = await run.open();
+        const kinds = new Set<string>();
+        for (const entry of await remote.list()) {
+            const { bytes } = await remote.read(entry.name);
+            if (bytes) kinds.add(inspectSyncArtifact(bytes).kind);
+        }
+        return [...kinds].sort();
+    };
+
+    it('reads a folder as encrypted, not mixed, after a Disable cut off in an attachment rewrite left a plain staging copy', async () => {
+        const run = seeded();
+        expect(await run.enable()).toBe('ok');
+        run.cutRenameOnce();
+        expect(await disable(run)).not.toBe('ok');
+        expect(run.named('.mindwtr-et-s-').map((doc) => inspectSyncArtifact(doc.bytes!).kind)).toEqual(['plaintext']);
+        await runAbandonSyncEncryptionTransition(run.keys.keyCache, run.keys.localState, 'scope');
+
+        expect(await postureKinds(run)).toEqual(['encrypted']);
+    });
+
+    it('lets a retried Change passphrase finish after a cut-off attachment rewrite, removing its sealed staging copy', async () => {
+        const run = seeded();
+        expect(await run.enable()).toBe('ok');
+        run.cutRenameOnce();
+        expect(await change(run)).not.toBe('ok');
+        expect(run.named('.mindwtr-et-s-')).toHaveLength(1);
+
+        expect(await change(run)).toBe('ok');
+        expect(run.named('.mindwtr-et-')).toEqual([]);
+        expect((await run.attachmentTexts()).sort()).toEqual(['file-0.txt=attachment 0', 'file-1.txt=attachment 1']);
+    });
+
+    for (const transition of ['disable', 'change'] as const) {
+        it(`keeps the moved-aside sealed original of an attachment when ${transition} is cut off before its new copy, and never removes it`, async () => {
+            const run = seeded();
+            expect(await run.enable()).toBe('ok');
+            let cut = false;
+            const hooks = { onMutationPoint: (point: string, name: string) => {
+                if (!cut && point === 'before-install' && name === 'attachments/file-0.txt') { cut = true; throw new Error('cut off'); }
+            } };
+            expect(await (transition === 'disable' ? disable(run, hooks) : change(run, hooks))).not.toBe('ok');
+            const [quarantine] = run.named('.mindwtr-et-q-');
+            const original = quarantine.bytes!.slice();
+
+            await (transition === 'disable' ? disable(run) : change(run));
+            expect(run.named('.mindwtr-et-q-').map((doc) => [doc.name, doc.bytes])).toEqual([[quarantine.name, original]]);
+        });
+    }
+
+    it('removes only staging copies named exactly as a transition names them', async () => {
+        const run = seeded();
+        run.cutRenameOnce();
+        expect(await run.enable()).not.toBe('ok');
+        const [stage] = run.named('.mindwtr-et-s-');
+        const lookalike = run.folder.add(run.attachmentsDir, `${stage.name} (1)`, stage.bytes!.slice());
+
+        expect(await run.enable()).toBe('ok');
+        expect(run.folder.docs.get(lookalike)?.bytes).toEqual(stage.bytes);
+        expect(run.named('.mindwtr-et-s-').map((doc) => doc.name)).toEqual([`${stage.name} (1)`]);
     });
 });

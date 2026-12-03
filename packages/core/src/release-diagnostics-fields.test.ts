@@ -29,6 +29,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'entries', 'writes',
 
     'cleaned',
+    'removed',
 
 
     'sectionDefaults',
