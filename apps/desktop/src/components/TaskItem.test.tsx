@@ -4,6 +4,7 @@ import * as core from '@mindwtr/core';
 import { act, render, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TaskItem } from '../components/TaskItem';
+import { ProjectNextActionPromptHost } from '../components/Task/ProjectNextActionPromptHost';
 import { Area, Project, QUICK_ADD_STATUS_COMMANDS, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
 import { LanguageProvider } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
@@ -2512,6 +2513,7 @@ describe('TaskItem', () => {
         const { getByPlaceholderText, getByRole } = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
 
@@ -2592,6 +2594,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2667,6 +2670,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2722,6 +2726,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2783,6 +2788,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2853,6 +2859,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={activeProject} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2924,6 +2931,7 @@ describe('TaskItem', () => {
         const { getByRole } = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
 

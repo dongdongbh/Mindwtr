@@ -1,5 +1,5 @@
 import { createWithEqualityFn } from 'zustand/traditional';
-import { DONE_TASK_LIST_SORT_OPTIONS, useTaskStore, type FilterCriteria, type TaskSortBy } from '@mindwtr/core';
+import { DONE_TASK_LIST_SORT_OPTIONS, useTaskStore, type FilterCriteria, type Task, type TaskSortBy } from '@mindwtr/core';
 import { DONE_AXES, FOCUS_AXES, REFERENCE_AXES, SOMEDAY_AXES, sanitizeAxis, type DoneGroupBy, type NextGroupBy, type ReferenceGroupBy, type SomedayGroupBy } from '../components/views/list/next-grouping';
 import { HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeHiddenSidebarViews, type HideableSidebarViewId } from '../lib/sidebar-views';
 import { getWorkspaceCache } from '../lib/workspace-cache';
@@ -188,7 +188,19 @@ function saveStoredProjectLayouts(layouts: Record<string, ProjectLayout>) {
     }
 }
 
+export type ProjectNextActionPromptState = {
+    completedTaskId: string;
+    candidates: Task[];
+    projectId: string;
+    projectTitle: string;
+    sectionId?: string;
+    scope: 'project' | 'section';
+    sectionTitle?: string;
+};
+
 interface UiState {
+    projectNextActionPrompt: ProjectNextActionPromptState | null;
+    setProjectNextActionPrompt: (value: ProjectNextActionPromptState | null) => void;
     isFocusMode: boolean;
     setFocusMode: (value: boolean) => void;
     toggleFocusMode: () => void;
@@ -236,6 +248,8 @@ interface UiState {
 }
 
 export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
+    projectNextActionPrompt: null,
+    setProjectNextActionPrompt: (value) => set({ projectNextActionPrompt: value }),
     isFocusMode: false,
     setFocusMode: (value) => set({ isFocusMode: value }),
     toggleFocusMode: () => set((state) => ({ isFocusMode: !state.isFocusMode })),

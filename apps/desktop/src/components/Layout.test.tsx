@@ -9,6 +9,7 @@ import { useObsidianStore } from '../store/obsidian-store';
 import { SyncService } from '../lib/sync-service';
 import { CALENDAR_TASK_DRAG_MIME } from '../lib/calendar-task-drag';
 import { Layout } from './Layout';
+import { openProjectNextActionPrompt } from './Task/ProjectNextActionPromptHost';
 
 const initialTaskState = useTaskStore.getState();
 const initialUiState = useUiStore.getState();
@@ -118,6 +119,21 @@ describe('Layout shared view actions', () => {
 
         expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    });
+
+    it('hosts the project next-action prompt outside every task row', async () => {
+        const now = new Date().toISOString();
+        act(() => {
+            useTaskStore.setState({
+                _allProjects: [{ id: 'p1', title: 'Trip', status: 'active', color: '#2563eb', order: 0, tagIds: [], createdAt: now, updatedAt: now }],
+                _allTasks: [{ id: 't1', title: 'Book flights', status: 'done', tags: [], contexts: [], projectId: 'p1', createdAt: now, updatedAt: now }],
+                lastDataChangeAt: 1,
+            });
+        });
+        renderLayout('next');
+        act(() => openProjectNextActionPrompt('t1'));
+        expect(await screen.findByRole('dialog', { name: "What's the next action?" })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Complete project' })).toBeInTheDocument();
     });
 });
 

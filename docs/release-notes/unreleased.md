@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: completing the last next action of an active project now opens "What's the next action?" with Complete project again. Before, it never appeared in lists that hide completed tasks, such as Next Actions, Focus and the project view. It now also opens after the `x` shortcut, saving Done in the task editor, a Board drag to Completed, a drop on Done in the sidebar, Calendar and the Pomodoro timer.
+
 - Windows: the Microsoft Store version adds a Mindwtr widget to the Windows 11 Widgets Board (Win+W). It shows Today's Focus, opens a task when you click it, and has a Quick capture button. A `mindwtr://capture` link now opens Quick Add on desktop.
 
 - Sync: a sync warning that stayed after a failed upload, even though later syncs worked, now clears on the next good sync. A failed upload in a sync that changed nothing on the device now waits its retry time like other failed uploads.

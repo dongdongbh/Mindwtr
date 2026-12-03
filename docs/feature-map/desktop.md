@@ -109,6 +109,12 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Notes: Details › Link calendar event selects an existing read-only calendar event from the next 90 days as the scheduled next step. Search by event title or calendar name across the full upcoming list; at most 200 matches are displayed. Replace and Unlink change only the reference. Elapsed events invite an outcome review; unavailable calendars preserve last known details. Archived projects cannot change links.
 - Notes: Wide windows show a separate projects pane beside global navigation. Its collapse/expand buttons preserve selection; drag its vertical divider to resize (width is remembered). Narrow workspaces use an overlay navigator. Projects without active tasks show a compact, left-aligned placeholder that remains a task drop target. A Deferred project still accepts tasks; an Archived project accepts none. Completing one task in an archived project reopens the project and its section.
 
+## Next action prompt
+
+- Reach: Complete the last next action of an active project from any view (checkbox, `x`, status menu, task menu, editor Mark Done or Status set to Done then Save, Board drag to Completed, sidebar drop on Done, Calendar, Pomodoro). The dialog "What's the next action?" offers existing tasks, Add next action, Save & edit, and Complete project. Undo closes it. Bulk completion and Inbox processing do not open it.
+- Code: `apps/desktop/src/components/Task/ProjectNextActionPromptHost.tsx` (mounted once in `apps/desktop/src/components/Layout.tsx`), `apps/desktop/src/components/Task/ProjectNextActionPrompt.tsx`
+- Checks: `apps/desktop/src/components/views/project-next-action-prompt-flow.test.tsx`, `apps/desktop/src/components/Task/ProjectNextActionPrompt.test.tsx`, `apps/desktop/src/components/Layout.test.tsx`
+
 ## Project sections
 
 - Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move, notes, and reorder actions.

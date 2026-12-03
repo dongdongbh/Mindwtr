@@ -6,6 +6,7 @@ import { useOptionalKeybindings, type TaskListScope } from '../../../contexts/ke
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { undoTaskCompletion } from '../../../lib/undo-task-completion';
+import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 import { requestTaskRowAction, type TaskRowAction } from '../../../lib/task-row-actions';
 import { copyTaskTitles } from '../../../lib/task-clipboard';
 import { useInboxCompletion, type InboxCompletionTracker } from '../../../contexts/inbox-session-context';
@@ -184,6 +185,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                 .then((result) => {
                     assertStoreActionSucceeded(result, 'Failed to change task status');
                     if (nextStatus !== 'done' || previousStatus === 'done') return;
+                    openProjectNextActionPrompt(task.id);
                     showUndoToast(formatTaskMarkedDoneMessage(deps.t, task.title), () => {
                         void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
                             .catch((error) => reportError('Failed to undo task completion', error));
@@ -238,6 +240,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             void Promise.resolve(moveTask(task.id, status))
                 .then((result) => {
                     assertStoreActionSucceeded(result, 'Failed to change task status');
+                    if (status === 'done') openProjectNextActionPrompt(task.id);
                     showUndoToast(
                         status === 'done'
                             ? formatTaskMarkedDoneMessage(deps.t, task.title)

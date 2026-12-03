@@ -33,6 +33,7 @@ import { useObsidianStore } from '../store/obsidian-store';
 import { reportError } from '../lib/report-error';
 import { showSyncErrorToast } from '../lib/sync-error-toast';
 import { ToastHost } from './ToastHost';
+import { openProjectNextActionPrompt, ProjectNextActionPromptHost } from './Task/ProjectNextActionPromptHost';
 import { areaFilterSelectionToFilters, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
 import { SyncService } from '../lib/sync-service';
 import { SidebarAreaFilter } from './ui/SidebarAreaFilter';
@@ -599,6 +600,7 @@ export function Layout({
                 if (outcome && outcome.success === false) {
                     throw new Error(outcome.error || 'Failed to change task status');
                 }
+                if (nextStatus === 'done') openProjectNextActionPrompt(taskId);
                 showUndoToast(formatTaskMovedMessage(t, title, nextStatus), () => {
 
 
@@ -1173,6 +1175,7 @@ export function Layout({
                     {children}
                 </div>
             </main>
+            <ProjectNextActionPromptHost />
             <ToastHost />
         </div>
     );

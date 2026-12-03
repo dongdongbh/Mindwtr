@@ -29,6 +29,7 @@ import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, sortTasksBy, sortTasksByBoardOrder, buildProjectOrderMap, compareTasksByProjectThenOrder, getSequentialFirstTaskIds, getTaskSequencing, hasTaskSequences, isSequentialChainStatus, isTaskSequenceBlocked, translateWithFallback, createTaskFilterPredicate, hasActiveFilterCriteria, getUsedTaskTokens, tFallback } from '@mindwtr/core';
 import { buildActiveFilterChips, removeFilterChipFromCriteria } from './list/active-filter-chips';
 import { resolveBoardDragEnd } from './board-view-dnd';
+import { openProjectNextActionPrompt } from '../Task/ProjectNextActionPromptHost';
 import type { Task, TaskStatus, FilterCriteria } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
 import { Filter, GripVertical } from 'lucide-react';
@@ -478,14 +479,18 @@ export function BoardView() {
             overColumnTaskIds: overTask ? getColumnTasks(overTask.status).map((task) => task.id) : undefined,
             canReorder: sortBy === 'default',
         });
+        const moveBoardTask = async (taskId: string, status: TaskStatus) => {
+            const result = await moveTask(taskId, status);
+            if (status === 'done' && result.success) openProjectNextActionPrompt(taskId);
+        };
         if (action.type === 'move') {
-            moveTask(action.taskId, action.status);
+            void moveBoardTask(action.taskId, action.status);
         } else if (action.type === 'reorder') {
             void reorderBoardTasks(action.status, action.orderedIds);
         } else if (action.type === 'moveAndReorder') {
 
             void (async () => {
-                await moveTask(action.taskId, action.status);
+                await moveBoardTask(action.taskId, action.status);
                 await reorderBoardTasks(action.status, action.orderedIds);
             })();
         }

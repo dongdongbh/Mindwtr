@@ -63,6 +63,7 @@ import { useCalendarComposer } from './use-calendar-composer';
 import { useCalendarExternalEvents } from './use-calendar-external-events';
 import { useCalendarMonthNavigation } from './use-calendar-month-navigation';
 import { useCalendarScheduleFeedback, useCalendarSelectedDay } from './use-calendar-selected-day';
+import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 
 
 const CALENDAR_SHOW_COMPLETED_KEY = 'mindwtr.calendar.showCompleted';
@@ -342,6 +343,9 @@ export function useDesktopCalendarController() {
         const task = calendarTaskData.visibleTasks.find((candidate) => candidate.id === taskId);
         if (isProjectedRecurringTask(task)) return;
         updateTask(taskId, { status: 'done', isFocusedToday: false })
+            .then((result) => {
+                if (result.success) openProjectNextActionPrompt(taskId);
+            })
             .catch((error) => reportError('Failed to mark task done', error));
     }, [calendarTaskData.visibleTasks, updateTask]);
 

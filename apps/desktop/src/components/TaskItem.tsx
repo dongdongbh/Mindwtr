@@ -9,7 +9,6 @@ import {
     TaskStatus,
     TaskEditorFieldId,
     type TaskEditorPresentation,
-    getProjectNextActionPromptData,
     getLocalizedWeekdayLabels,
     normalizeWeekStartSetting,
     Project,
@@ -24,9 +23,7 @@ import {
     resolveFocusStarAction,
     parseQuickAddDateCommands,
     QUICK_ADD_STATUS_COMMANDS,
-    parseProjectNextActionInput,
     flushPendingSave,
-    buildQuickAddParseOptions,
     getPersonOptionNames,
     normalizeTimeSpentMinutes,
     parseTimeEstimateInput,
@@ -47,7 +44,7 @@ import { TaskItemFieldRenderer } from './Task/TaskItemFieldRenderer';
 import { registerTaskEditExitRequest, releaseTaskEditSession, runAfterTaskEditExit, tryClaimTaskEditSession } from './Task/task-edit-session';
 import { TaskAttachmentOverlays } from './Task/TaskAttachmentOverlays';
 import { TaskRecurrenceOverlay } from './Task/TaskRecurrenceOverlay';
-import { ProjectNextActionPrompt } from './Task/ProjectNextActionPrompt';
+import { openProjectNextActionPrompt } from './Task/ProjectNextActionPromptHost';
 import { PromptModal } from './PromptModal';
 import { Dialog, DialogBody, DialogFooter, getDialogFocusableElements } from './ui/Dialog';
 import { Button } from './ui/Button';
@@ -117,15 +114,6 @@ interface TaskItemProps {
     onMoveToSomedaySection?: (taskId: string) => void;
 }
 
-type ProjectNextActionPromptState = {
-    candidates: Task[];
-    projectId: string;
-    projectTitle: string;
-    sectionId?: string;
-    scope: 'project' | 'section';
-    sectionTitle?: string;
-};
-
 export const TaskItem = memo(function TaskItem({
     task,
     project: propProject,
@@ -164,7 +152,6 @@ export const TaskItem = memo(function TaskItem({
     const lastFocusedBeforeModalRef = useRef<HTMLElement | null>(null);
     const {
         updateTask,
-        addTask,
         moveTask,
         projects,
         sections,
@@ -275,15 +262,7 @@ export const TaskItem = memo(function TaskItem({
         return getPersonOptionNames(storeState.people, storeState.tasks);
     }, [showWaitingAssignmentPrompt]);
     const [completedAtPrompt, setCompletedAtPrompt] = useState<null | 'complete' | 'editor-complete' | 'edit'>(null);
-    const [projectNextActionPrompt, setProjectNextActionPrompt] = useState<ProjectNextActionPromptState | null>(null);
-    const projectNextActionPromptRef = useRef<ProjectNextActionPromptState | null>(null);
-    projectNextActionPromptRef.current = projectNextActionPrompt;
-    const projectNextActionAddInFlightRef = useRef<ProjectNextActionPromptState | null>(null);
-    const [isAddingProjectNextAction, setIsAddingProjectNextAction] = useState(false);
-    const createdNextActionRef = useRef<string | null>(null);
-    const [nextActionTitleLocked, setNextActionTitleLocked] = useState(false);
     const mutationPromptOwnerTaskIdRef = useRef(task.id);
-    const [projectNextActionTitle, setProjectNextActionTitle] = useState('');
     const resolvedFeatureFlags = resolveFeatureFlags(settings);
     const prioritiesEnabled = resolvedFeatureFlags.priorities;
     const timeEstimatesEnabled = resolvedFeatureFlags.timeEstimates;
@@ -958,13 +937,6 @@ export const TaskItem = memo(function TaskItem({
         dispatchNavigateEvent('contexts');
     }, [setHighlightTask, task.id]);
     const undoLabel = useMemo(() => tFallback(t, 'common.undo', 'Undo'), [t]);
-    const closeProjectNextActionPrompt = useCallback(() => {
-        createdNextActionRef.current = null;
-        setNextActionTitleLocked(false);
-        projectNextActionPromptRef.current = null;
-        setProjectNextActionPrompt(null);
-        setProjectNextActionTitle('');
-    }, []);
     useEffect(() => {
         const taskChanged = mutationPromptOwnerTaskIdRef.current !== task.id;
         if (taskChanged) {
@@ -974,210 +946,10 @@ export const TaskItem = memo(function TaskItem({
             setShowWaitingAssignmentPrompt(false);
             setCompletedAtPrompt(null);
         }
-        if (taskChanged || projectMutationPromptsReadOnly) {
-            closeProjectNextActionPrompt();
-        }
     }, [
-        closeProjectNextActionPrompt,
-        projectMutationPromptsReadOnly,
         task.id,
         taskMutationPromptsReadOnly,
     ]);
-    const openProjectNextActionPromptIfNeeded = useCallback((completedTaskId: string) => {
-        if (!getLiveMutableTask(completedTaskId, { allowCompleted: true })) return;
-        const storeState = useTaskStore.getState();
-        const completedTask = storeState._tasksById.get(completedTaskId)
-            ?? storeState._allTasks.find((candidate) => candidate.id === completedTaskId)
-            ?? { ...task, status: 'done' as TaskStatus };
-        const promptData = getProjectNextActionPromptData(
-            completedTask,
-            storeState._allTasks,
-            storeState._allProjects,
-            storeState._allSections,
-        );
-        if (!promptData) return;
-        setProjectNextActionTitle('');
-        const nextPrompt = {
-            candidates: promptData.candidates,
-            projectId: promptData.project.id,
-            projectTitle: promptData.project.title,
-            sectionId: completedTask.sectionId,
-            scope: promptData.scope,
-            sectionTitle: promptData.scope === 'section' && completedTask.sectionId
-                ? storeState.sections.find((section) => section.id === completedTask.sectionId)?.title
-                : undefined,
-        } satisfies ProjectNextActionPromptState;
-        projectNextActionPromptRef.current = nextPrompt;
-        setProjectNextActionPrompt(nextPrompt);
-    }, [getLiveMutableTask, task]);
-    const handlePromoteProjectNextAction = useCallback((nextTaskId: string) => {
-        const prompt = projectNextActionPrompt;
-        const liveOwner = getLiveMutableTask(task.id, { allowCompleted: true });
-        if (
-            !prompt
-            || projectNextActionPromptRef.current !== prompt
-            || !liveOwner
-            || liveOwner.projectId !== prompt.projectId
-        ) {
-            return;
-        }
-        const state = useTaskStore.getState();
-        const liveCandidate = state._tasksById.get(nextTaskId)
-            ?? state._allTasks.find((candidate) => candidate.id === nextTaskId);
-        if (
-            !liveCandidate
-            || liveCandidate.deletedAt
-            || liveCandidate.projectId !== prompt.projectId
-            || liveCandidate.status === 'done'
-            || liveCandidate.status === 'archived'
-        ) {
-            return;
-        }
-        void moveTask(nextTaskId, 'next')
-            .then((result) => {
-                if (!result.success) {
-                    throw new Error(result.error || 'Failed to choose next action');
-                }
-                if (
-                    projectNextActionPromptRef.current === prompt
-                    && getLiveMutableTask(task.id, { allowCompleted: true })
-                ) {
-                    closeProjectNextActionPrompt();
-                }
-            })
-            .catch((error) => reportError('Failed to choose project next action', error));
-    }, [closeProjectNextActionPrompt, getLiveMutableTask, moveTask, projectNextActionPrompt, task.id]);
-    const runAddProjectNextAction = useCallback((openEditor: boolean) => {
-        const prompt = projectNextActionPrompt;
-        const liveOwner = getLiveMutableTask(task.id, { allowCompleted: true });
-        if (
-            !prompt
-            || projectNextActionPromptRef.current !== prompt
-            || projectNextActionAddInFlightRef.current
-            || !liveOwner
-            || liveOwner.projectId !== prompt.projectId
-        ) {
-            return;
-        }
-        const rawTitle = projectNextActionTitle.trim();
-        if (!rawTitle) return;
-
-
-        const state = useTaskStore.getState();
-        const { title, props } = parseProjectNextActionInput(rawTitle, {
-            projectId: prompt.projectId,
-            sectionId: prompt.sectionId,
-            projects: state.projects,
-            areas: state.areas,
-            parseOptions: buildQuickAddParseOptions(state.settings, state),
-        });
-        if (
-            projectNextActionPromptRef.current !== prompt
-            || !getLiveMutableTask(task.id, { allowCompleted: true })
-        ) {
-            return;
-        }
-        projectNextActionAddInFlightRef.current = prompt;
-        setIsAddingProjectNextAction(true);
-        void (async () => {
-            if (createdNextActionRef.current) {
-                const id = createdNextActionRef.current;
-                await useTaskStore.getState().persistSnapshot();
-                await flushPendingSave();
-                return { success: true as const, id };
-            }
-            const result = await addTask(title, props);
-            if (result.success && openEditor && result.id) {
-                if (projectNextActionPromptRef.current === prompt) {
-                    createdNextActionRef.current = result.id;
-                    setNextActionTitleLocked(true);
-                }
-                await flushPendingSave();
-            }
-            return result;
-        })()
-            .then((result) => {
-                if (!result.success) {
-                    throw new Error(result.error || 'Failed to add next action');
-                }
-                if (openEditor && !result.id) {
-                    throw new Error('The new next action did not return an id');
-                }
-                if (
-                    projectNextActionPromptRef.current === prompt
-                    && getLiveMutableTask(task.id, { allowCompleted: true })
-                ) {
-                    if (openEditor && result.id) {
-                        void import('../lib/app-log').then(({ logInfo }) => logInfo('Project next action saved for editing', {
-                            scope: 'project-next-action',
-                            extra: { releaseCheck: 'v1.3.1/next-action-save-edit', stage: 'persisted' },
-                        })).catch(() => undefined);
-                        setHighlightTask(result.id);
-                        setProjectView({ selectedProjectId: props.projectId || prompt.projectId });
-                        setTaskExpanded(result.id, false);
-                        setEditingTaskId(result.id);
-                    }
-                    closeProjectNextActionPrompt();
-                    if (openEditor) {
-                        dispatchNavigateEvent('projects');
-                    }
-                }
-            })
-            .catch((error) => {
-                reportError('Failed to add project next action', error);
-                showToast(t('task.addFailed'), 'error');
-            })
-            .finally(() => {
-                if (projectNextActionAddInFlightRef.current === prompt) {
-                    projectNextActionAddInFlightRef.current = null;
-                    setIsAddingProjectNextAction(false);
-                }
-            });
-    }, [
-        addTask,
-        closeProjectNextActionPrompt,
-        getLiveMutableTask,
-        projectNextActionPrompt,
-        projectNextActionTitle,
-        setEditingTaskId,
-        setHighlightTask,
-        setProjectView,
-        setTaskExpanded,
-        showToast,
-        t,
-        task.id,
-    ]);
-    const handleAddProjectNextAction = useCallback(() => {
-        runAddProjectNextAction(false);
-    }, [runAddProjectNextAction]);
-    const handleAddProjectNextActionAndEdit = useCallback(() => {
-        runAddProjectNextAction(true);
-    }, [runAddProjectNextAction]);
-    const handleCompleteProjectNextAction = useCallback(() => {
-        const prompt = projectNextActionPrompt;
-        const liveOwner = getLiveMutableTask(task.id, { allowCompleted: true });
-        if (
-            !prompt
-            || projectNextActionPromptRef.current !== prompt
-            || !liveOwner
-            || liveOwner.projectId !== prompt.projectId
-        ) {
-            return;
-        }
-        const { projectId } = prompt;
-
-
-        void Promise.resolve(useTaskStore.getState().updateProject(projectId, { status: 'archived' }, 'complete'))
-            .then((result) => {
-                if (result && result.success === false) {
-                    throw new Error(result.error || 'Failed to complete project');
-                }
-                if (projectNextActionPromptRef.current === prompt) {
-                    closeProjectNextActionPrompt();
-                }
-            })
-            .catch((error) => reportError('Failed to complete project from next-action prompt', error, { userMessage: t('projects.archiveFailed') }));
-    }, [closeProjectNextActionPrompt, getLiveMutableTask, projectNextActionPrompt, t, task.id]);
     const closeWaitingAssignmentPrompt = useCallback(() => {
         setShowWaitingAssignmentPrompt(false);
     }, []);
@@ -1217,7 +989,6 @@ export const TaskItem = memo(function TaskItem({
     }, [closeQuickEditSession, t, task.id]);
     const handleTaskCompleted = useCallback((previousStatus: TaskStatus, wasFocusedToday: boolean) => {
         const undo = registerUndoableAction(() => {
-            closeProjectNextActionPrompt();
             void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
                 .catch((error) => reportError('Failed to undo task completion', error));
         });
@@ -1232,10 +1003,8 @@ export const TaskItem = memo(function TaskItem({
                 }
             );
         }
-        openProjectNextActionPromptIfNeeded(task.id);
+        openProjectNextActionPrompt(task.id);
     }, [
-        closeProjectNextActionPrompt,
-        openProjectNextActionPromptIfNeeded,
         showToast,
         t,
         task.id,
@@ -1868,25 +1637,6 @@ export const TaskItem = memo(function TaskItem({
                             }]
                             : undefined,
                     }}
-                />
-            )}
-            {projectNextActionPrompt && (
-                <ProjectNextActionPrompt
-                    isOpen={Boolean(projectNextActionPrompt)}
-                    candidates={projectNextActionPrompt.candidates}
-                    projectTitle={projectNextActionPrompt.projectTitle}
-                    scope={projectNextActionPrompt.scope}
-                    sectionTitle={projectNextActionPrompt.sectionTitle}
-                    newTitle={projectNextActionTitle}
-                    isAddingTask={isAddingProjectNextAction}
-                    titleLocked={nextActionTitleLocked}
-                    onAddTask={handleAddProjectNextAction}
-                    onAddTaskAndEdit={handleAddProjectNextActionAndEdit}
-                    onCancel={closeProjectNextActionPrompt}
-                    onChooseTask={handlePromoteProjectNextAction}
-                    onCompleteProject={handleCompleteProjectNextAction}
-                    onNewTitleChange={setProjectNextActionTitle}
-                    t={t}
                 />
             )}
             <TaskRecurrenceOverlay
