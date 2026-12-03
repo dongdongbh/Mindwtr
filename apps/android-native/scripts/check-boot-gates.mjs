@@ -5326,14 +5326,14 @@ const hostSyncTs = readFileSync(resolve(app, 'bundle/host-sync.ts'), 'utf8') + r
     + readFileSync(resolve(app, 'bundle/host-reminders.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-widgets.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-calendar.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-gmail.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-widget-audio.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-voice.ts'), 'utf8')
-    + readFileSync(resolve(app, 'bundle/host-link-title.ts'), 'utf8');
+    + readFileSync(resolve(app, 'bundle/host-link-title.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-file-sync.ts'), 'utf8');
 const syncOnly = [...new Set([...hostSyncTs.matchAll(/^import \{([\s\S]*?)\} from '@mindwtr\/core';/gm)].flatMap((m) => [...m[1].matchAll(/^\s+(\w+),$/gm)].map((n) => n[1])))]
     .filter((name) => !new RegExp(`export (?:async )?(?:function|const|class) ${name}\\b|export \\{[^}]*\\b${name}\\b`).test(fakeCore));
 assert(syncOnly.includes('createMobileSyncService') && syncOnly.includes('createMobileSyncTriggers'), 'host-sync.ts\'s core imports parsed');
 
 
 assert(/probeLocationCiphertext: \(target\) => transitions\.probeSyncLocationCiphertext\(target\),/.test(hostSyncTs), 'the native sync service asks whether the location holds ciphertext');
-assert(/recheck: async \(\) => \{\s*const outcome = await transitions\.recheckPartlyEncryptedLocation\(\);/.test(hostSyncTs), 'the native encryption card rechecks a partly encrypted location');
+assert(/recheck: async \(\) => \{\s*const outcome = await selectedTransitions\(\(service\) => service\.recheckPartlyEncryptedLocation\(\), 'recheck'\);/.test(hostSyncTs), 'the native encryption card rechecks a partly encrypted location');
 const fakeCoreWithSync = `${fakeCore}\n${syncOnly.map((name) => `export const ${name} = () => { throw new Error('${name}: sync is not bound in the gates'); };`).join('\n')}\n`;
 const built = await build({
     entryPoints: [resolve(app, 'bundle/host-entry.ts')], bundle: true, write: false, format: 'iife',
@@ -6767,11 +6767,13 @@ export function createNativeSync() {
     foreground.storedBackend = 'cloud';
     for (const provider of ['dropbox', 'cloudkit', 'file', 'unknown']) {
         foreground.storedProvider = provider;
-        const refusal = await foregroundCommand('openSyncSettings', {});
+        const opened = await foregroundCommand('openSyncSettings', {});
+        assert.equal(opened.value.ok, true, 'An unsupported stored provider still opens Sync settings, so the user can switch away');
+        const refusal = await foregroundCommand('syncStored', {});
         assert.equal(refusal.value.error.code, 'ACTION_FAILED');
         assert.equal(foreground.storedProvider, provider, 'Unsupported provider authority is never rewritten');
     }
-    assert.equal(foreground.syncFactoryCalls, 0);
+    assert.equal(foreground.syncFactoryCalls, 1);
     for (const provider of [undefined, '', 'selfhosted', ' selfhosted ']) {
         foreground.storedProvider = provider;
         const model = await foregroundCommand('openSyncSettings', {});

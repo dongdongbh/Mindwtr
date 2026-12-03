@@ -18,6 +18,13 @@ final class NativeFileSyncAttachments: @unchecked Sendable {
         var written = false
     }
     private var stages: [String: Stage] = [:]
+    private struct Created {
+        let fd: Int32
+        let device: dev_t
+        let inode: ino_t
+        var written = false
+    }
+    private var created: [Data: Created] = [:]
 
     init(root: URL, rootURI: String) {
         self.root = root
@@ -42,6 +49,8 @@ final class NativeFileSyncAttachments: @unchecked Sendable {
             queue.async {
                 self.closed = true
                 self.stages.removeAll()
+                for file in self.created.values { Darwin.close(file.fd) }
+                self.created.removeAll()
                 continuation.resume()
             }
         }
@@ -81,12 +90,23 @@ final class NativeFileSyncAttachments: @unchecked Sendable {
             stages[operation] = Stage(prepared: prepared, target: target)
             return (["stagedIdentity": prepared.stagedIdentity, "directoryIdentity": prepared.directoryIdentity,
                      "privateDirectoryIdentity": prepared.privateDirectoryIdentity], nil)
+        case "attachmentCreate":
+            return (try createExclusive(writeName(request["uri"])), nil)
+        case "attachmentWriteCreated":
+            try writeCreated(writeName(request["uri"]), bytes: Self.payload(request["base64"]))
+            return (NSNull(), nil)
+        case "attachmentRenameObserved":
+            let source = try writeName(request["uri"])
+            guard let destination = request["name"] as? String, Self.validWriteName(destination) else { throw Failure.unavailable }
+            try renameObserved(source, to: destination, expected: Self.payload(request["base64"]))
+            return (directoryURI + destination, nil)
+        case "attachmentDeleteOwned":
+            try deleteOwned(writeName(request["uri"]), expected: Self.payload(request["base64"]))
+            return (NSNull(), nil)
         case "attachmentWrite":
             let operation = try stageOperation(request["uri"])
-            guard let stage = stages[operation], !stage.written,
-                  let text = request["base64"] as? String, text.utf8.count <= ((Self.maximumBytes + 2) / 3) * 4,
-                  let bytes = Data(base64Encoded: text), bytes.count <= Self.maximumBytes,
-                  Data(bytes.base64EncodedString().utf8) == Data(text.utf8) else { throw Failure.unavailable }
+            let bytes = try Self.payload(request["base64"])
+            guard let stage = stages[operation], !stage.written else { throw Failure.unavailable }
             stages[operation]?.written = true
             let writer = try installer().openPreparedStageForWriting(stage.prepared, targetInput: targetURL(stage.target))
             defer { writer.close() }
@@ -172,6 +192,123 @@ final class NativeFileSyncAttachments: @unchecked Sendable {
 
     private static func validName(_ name: String) -> Bool {
         !name.isEmpty && name != "." && name != ".." && !name.utf8.contains(0) && !name.contains("/")
+    }
+
+    private static func validWriteName(_ name: String) -> Bool {
+        validName(name) && name.utf8.count <= 255 && !name.hasPrefix(".mindwtr-install-") && !name.hasPrefix(".mindwtr-preserved-")
+            && name != ".mindwtr-attachment-installer.lock" && name != ".mindwtr.lock"
+    }
+
+    private func writeName(_ input: Any?) throws -> String {
+        let parts = try components(input)
+        guard parts.count == 1, let name = parts.first, Self.validWriteName(name) else { throw Failure.unavailable }
+        return name
+    }
+
+    private static func payload(_ input: Any?) throws -> Data {
+        guard let text = input as? String, text.utf8.count <= ((maximumBytes + 2) / 3) * 4,
+              let bytes = Data(base64Encoded: text), bytes.count <= maximumBytes,
+              Data(bytes.base64EncodedString().utf8) == Data(text.utf8) else { throw Failure.unavailable }
+        return bytes
+    }
+
+    private func coordinatedWrite<T>(_ url: URL, _ body: () throws -> T) throws -> T {
+        var result: Result<T, Error>?
+        var coordinationError: NSError?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: [], error: &coordinationError) { _ in
+            result = Result { try body() }
+        }
+        if coordinationError != nil { throw Failure.unavailable }
+        guard let result else { throw Failure.unavailable }
+        return try result.get()
+    }
+
+    private func sameFile(_ parent: Int32, _ name: String, _ file: Created) throws -> Bool {
+        guard let named = try named(parent, name) else { return false }
+        var own = stat()
+        guard Darwin.fstat(file.fd, &own) == 0 else { return false }
+        return named.st_dev == file.device && named.st_ino == file.inode && own.st_dev == file.device && own.st_ino == file.inode
+    }
+
+    private func contents(_ name: String) throws -> Data? {
+        switch try readNamed(parts: [name], leaf: name, position: 0, length: nil) {
+        case .bytes(let data): return data
+        case .absent: return nil
+        case .tooLarge: throw Failure.unavailable
+        }
+    }
+
+    private func createExclusive(_ name: String) throws -> String {
+        guard created[Data(name.utf8)] == nil else { throw Failure.unavailable }
+        return try coordinatedWrite(targetURL(name)) {
+            try ensureDirectory()
+            guard let parent = try openDirectory([]) else { throw Failure.unavailable }
+            defer { Darwin.close(parent) }
+            let fd = name.withCString { Darwin.openat(parent, $0, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode_t(0o600)) }
+            if fd < 0 {
+                guard errno == EEXIST else { throw Failure.unavailable }
+                return "exists"
+            }
+            var value = stat()
+            guard Darwin.fstat(fd, &value) == 0, value.st_mode & S_IFMT == S_IFREG, value.st_size == 0, Darwin.fsync(parent) == 0 else {
+                Darwin.close(fd)
+                throw Failure.unavailable
+            }
+            created[Data(name.utf8)] = Created(fd: fd, device: value.st_dev, inode: value.st_ino)
+            return "created"
+        }
+    }
+
+    private func writeCreated(_ name: String, bytes: Data) throws {
+        let key = Data(name.utf8)
+        guard var file = created[key], !file.written else { throw Failure.unavailable }
+        file.written = true
+        created[key] = file
+        try coordinatedWrite(targetURL(name)) {
+            guard let parent = try openDirectory([]) else { throw Failure.unavailable }
+            defer { Darwin.close(parent) }
+            guard try sameFile(parent, name, file) else { throw Failure.unavailable }
+            var offset = 0
+            try bytes.withUnsafeBytes { buffer in
+                while offset < buffer.count {
+                    let count = Darwin.pwrite(file.fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset, off_t(offset))
+                    if count < 0 && errno == EINTR { continue }
+                    guard count > 0 else { throw Failure.unavailable }
+                    offset += count
+                }
+            }
+            guard Darwin.fsync(file.fd) == 0, Darwin.fcntl(file.fd, F_FULLFSYNC) == 0,
+                  try sameFile(parent, name, file), try contents(name) == bytes else { throw Failure.unavailable }
+        }
+    }
+
+    private func renameObserved(_ source: String, to destination: String, expected: Data) throws {
+        try coordinatedWrite(targetURL(source)) {
+            guard let parent = try openDirectory([]) else { throw Failure.unavailable }
+            defer { Darwin.close(parent) }
+            guard let before = try named(parent, source), before.st_mode & S_IFMT == S_IFREG,
+                  try contents(source) == expected, try named(parent, destination) == nil else { throw Failure.unavailable }
+            let renamed = source.withCString { from in
+                destination.withCString { to in Darwin.renameatx_np(parent, from, parent, to, UInt32(RENAME_EXCL)) }
+            }
+            guard renamed == 0, Darwin.fsync(parent) == 0, try named(parent, source) == nil,
+                  let after = try named(parent, destination), after.st_dev == before.st_dev, after.st_ino == before.st_ino,
+                  try contents(destination) == expected else { throw Failure.unavailable }
+            if let file = created.removeValue(forKey: Data(source.utf8)) { created[Data(destination.utf8)] = file }
+        }
+    }
+
+    private func deleteOwned(_ name: String, expected: Data) throws {
+        try coordinatedWrite(targetURL(name)) {
+            guard let parent = try openDirectory([]) else { throw Failure.unavailable }
+            defer { Darwin.close(parent) }
+            guard let before = try named(parent, name), before.st_mode & S_IFMT == S_IFREG,
+                  try contents(name) == expected, let still = try named(parent, name),
+                  still.st_dev == before.st_dev, still.st_ino == before.st_ino else { throw Failure.unavailable }
+            guard name.withCString({ Darwin.unlinkat(parent, $0, 0) }) == 0, Darwin.fsync(parent) == 0,
+                  try named(parent, name) == nil else { throw Failure.unavailable }
+            if let file = created.removeValue(forKey: Data(name.utf8)) { Darwin.close(file.fd) }
+        }
     }
 
     private static func validOperation(_ value: String) -> Bool {

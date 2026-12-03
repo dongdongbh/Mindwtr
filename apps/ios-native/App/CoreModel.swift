@@ -11662,6 +11662,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     throw CocoaError(.fileWriteUnknown)
                 }
                 #endif
+                self.refreshNativeDropboxAuthorization()
                 let result: CoreObject = try self.decode(try await currentHost.foregroundSync(command: command, requestJSON: "{}"))
                 try self.validateForegroundSyncReply(result)
                 synced = result.flag("ok") && result.object("value").flag("success") && !result.object("value").flag("skipped")
@@ -14768,6 +14769,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard settingsSyncFormKind == .file, settingsSync.object("panel").object("folder").object("select").flag("enabled"),
               let owner = newSettingsSyncDirectoryOwner() else { return }
         settingsSyncDirectoryPickerID = owner.id
+        #if DEBUG && targetEnvironment(simulator)
+        if let path = ProcessInfo.processInfo.environment["MINDWTR_UI_TEST_SYNC_FOLDER"], path.hasPrefix("/") {
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            completeSettingsSyncDirectory(Result {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                return try CoreHost.captureSyncDirectoryBookmark(folder)
+            }, pickerID: owner.id)
+        }
+        #endif
     }
 
     func completeSettingsSyncDirectory(_ result: Result<Data, Error>, pickerID: UUID) {

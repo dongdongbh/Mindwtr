@@ -632,6 +632,22 @@ const nativeSync: NativeSync | null = globalThis.__mindwtrHostPlatform !== 'ios'
 let iosManualSync: NativeSync | null = null;
 let iosCleanupCallback: ((requestJSON: string) => unknown) | null = null;
 let iosDirectorySync: ReturnType<typeof createIosDirectoryFileSync> | null = null;
+const invalidIosEncryptionActionInput = (input: Record<string, unknown>): boolean => {
+    const action = input.action;
+    if (!action || typeof action !== 'object' || Array.isArray(action)
+        || typeof input.revision !== 'string' || !input.revision || input.revision.length > 100) return true;
+    const target = action as Record<string, unknown>;
+    const needsRequest = target.type === 'submit' || target.type === 'decline' || target.type === 'recheck';
+    if (Object.keys(input).length !== (needsRequest ? 3 : 2)
+        || needsRequest && (typeof input.requestId !== 'string' || !/^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i.test(input.requestId))
+        || !needsRequest && input.requestId !== undefined) return true;
+    return !(target.type === 'open' || target.type === 'submit'
+        ? Object.keys(target).length === 2 && ['unlock', 'enable', 'upgrade', 'change', 'disable', 'abandon',
+            ...(target.type === 'submit' ? ['upgrade-trusted-local'] : [])].includes(target.flow as string)
+        : target.type === 'typed' ? Object.keys(target).length === 3 && ['current', 'next', 'confirm'].includes(target.field as string)
+            && typeof target.value === 'string' && target.value.length <= 1000
+            : ['cancel', 'decline', 'retry', 'recheck'].includes(target.type as string) && Object.keys(target).length === 1);
+};
 const iosCloudKitAvailable = () => globalThis.__mindwtrHostPlatform === 'ios'
     && native().cloudKitAvailable?.() === true && typeof globalThis.__mindwtrCloudKitCall === 'function';
 let iosSelectedCloudKitSource: ((metadataJSON: string, plaintextBase64: string) => string) | null = null;
@@ -682,7 +698,19 @@ const iosDropboxCapability: NativeIosDropboxCapability = {
             return decoded ? grant : null;
         }); },
 };
-const ensureIosManualSync = (): NativeSync => iosManualSync ??= createNativeSync({ ...nativeSyncBindings, dropbox: iosDropboxCapability,
+const iosDropboxNowConfigured = (): boolean => {
+    if (!iosDropboxControl) return false;
+    try { return iosDropboxCapability.configuration() !== null; } catch { return false; }
+};
+const ensureIosManualSync = (): NativeSync => {
+    if (iosManualSync && !iosManualSync.dropboxBinding && iosDropboxNowConfigured()) {
+        iosManualSync = null;
+        void diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios', message: 'Native iOS sync rebuilt with its Dropbox configuration',
+            context: { releaseCheck: 'v1.4.0/ios-dropbox-option', outcome: 'rebuilt' } }, { force: true }).catch(() => {});
+    }
+    return iosManualSync ??= createIosManualSync();
+};
+const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBindings, dropbox: iosDropboxCapability,
                     ...(iosCloudKitAvailable() ? { cloudKit: {
                         ...iosCloudKitRecords, isAvailable: iosCloudKitAvailable,
                         getAccountStatus: () => iosCloudKitRecords.accountStatus(),
@@ -691,6 +719,10 @@ const ensureIosManualSync = (): NativeSync => iosManualSync ??= createNativeSync
                     performFileSync: (path, options) => {
                         if (!iosDirectorySync) throw new Error('Directory File Sync requires an explicit manual action');
                         return iosDirectorySync.performFileSync(path, options);
+                    },
+                    withFileFolder: (run) => {
+                        if (!iosDirectorySync) throw new Error('Directory File Sync requires an explicit manual action');
+                        return iosDirectorySync.withFileFolder(run);
                     },
                     pickSyncFolder: () => {
                         if (!iosDirectorySync) throw new Error('Directory selection requires an explicit manual action');
@@ -3871,9 +3903,10 @@ globalThis.MindwtrHost = {
             if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter) throw new Error('NOT_READY: Sync change schedule is unavailable');
             if (!iosManualSync) return { delayMs: null };
             const stored = (await keyValue.get(SYNC_BACKEND_KEY))?.trim();
-            const eligible = stored === 'webdav' || stored === 'cloudkit' && iosCloudKitAvailable()
-                || stored === 'cloud' && isNativeIosSelfHostedProvider(await keyValue.get(CLOUD_PROVIDER_KEY));
-            return iosManualSync.syncChangeSchedule(eligible);
+            const provider = stored === 'cloud' ? (await keyValue.get(CLOUD_PROVIDER_KEY))?.trim() : null;
+            const eligible = stored === 'webdav' || stored === 'file' || stored === 'cloudkit' && iosCloudKitAvailable()
+                || stored === 'cloud' && (provider === 'dropbox' || isNativeIosSelfHostedProvider(provider));
+            return iosManualSync.syncChangeSchedule(eligible, stored === 'file' ? 'file' : undefined);
         });
     },
     iosSearchObservation(): string {
@@ -9133,23 +9166,33 @@ globalThis.MindwtrHost = {
                 || isSandboxMode() || isWorkspaceTransitionActive() || typeof control !== 'function' || typeof channel !== 'function'
                 || typeof json !== 'string' || new TextEncoder().encode(json).byteLength > 128 * 1024) throw unavailable();
             const input = JSON.parse(json) as Record<string, unknown>;
+            const automatic = { syncStored: 'startup', syncResume: 'resume', syncLeave: 'leave', syncChange: 'change' } as const;
+            const automaticReason = Object.hasOwn(automatic, name) ? automatic[name as keyof typeof automatic] : null;
             if (!input || typeof input !== 'object' || Array.isArray(input)
                 || !['openSyncSettings', 'syncSettings', 'closeSyncSettings', 'selectSyncBackend', 'pickSyncFolder', 'syncNow', 'syncPull',
-                    'continueSyncWithoutFiles'].includes(name)) throw unavailable();
+                    'continueSyncWithoutFiles', 'runSyncEncryptionAction'].includes(name) && !automaticReason) throw unavailable();
+            if (name === 'runSyncEncryptionAction' && invalidIosEncryptionActionInput(input)) throw unavailable();
             if (name === 'selectSyncBackend' && !['off', 'file'].includes(input.option as string)) throw unavailable();
             if (['pickSyncFolder', 'syncNow'].includes(name)
                 && (typeof input.revision !== 'string' || !input.revision || input.revision.length > 100
                     || Object.keys(input).some((field) => !['requestId', 'revision'].includes(field)))) throw unavailable();
-            if (name === 'syncPull' && Object.keys(input).length !== 0) throw unavailable();
+            if ((name === 'syncPull' || automaticReason) && Object.keys(input).length !== 0) throw unavailable();
             if (name === 'continueSyncWithoutFiles' && (Object.keys(input).length !== 3 || typeof input.picked !== 'boolean'
                 || typeof input.requestId !== 'string' || typeof input.questionId !== 'string')) throw unavailable();
             requireSaved();
             const persistence = getPersistenceStatus();
             if (persistence.failed || persistence.queued || persistence.inFlight || persistence.immediate || persistence.retrying) throw unavailable();
             ensureIosManualSync().settingsHost.encryption.mode = 'saved-webdav-or-local';
-            const directory = createIosDirectoryFileSync(nativeSyncBindings, channel, control as (request: string) => unknown);
+            const directory = createIosDirectoryFileSync(nativeSyncBindings, channel, control as (request: string) => unknown,
+                ensureIosManualSync().encryptionState);
             iosDirectorySync = directory;
             try {
+                if (automaticReason) {
+                    if ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() !== 'file') return { ok: true as const, value: { success: true, skipped: true } };
+                    const answer = await ensureIosManualSync().performStoredAutomaticSync(automaticReason);
+                    await flushPendingSave(); requireSaved();
+                    return { ok: true as const, value: { success: answer.success === true, skipped: Boolean(answer.skipped) } };
+                }
                 if (name === 'syncPull') {
                     const value = await ensureIosManualSync().performStoredManualSync();
                     await flushPendingSave(); requireSaved();
@@ -9206,23 +9249,7 @@ globalThis.MindwtrHost = {
             if (name === 'archiveRetention' && (Object.keys(input).length !== 1 || typeof input.editorOpen !== 'boolean')) {
                 throw new Error('INVALID_INPUT: Archive retention requires the editor state');
             }
-            if (name === 'runSyncEncryptionAction') {
-                const action = input.action;
-                const invalid = () => new Error('INVALID_INPUT: Invalid selected encryption request');
-                if (!action || typeof action !== 'object' || Array.isArray(action)
-                    || typeof input.revision !== 'string' || !input.revision || input.revision.length > 100) throw invalid();
-                const target = action as Record<string, unknown>;
-                const needsRequest = target.type === 'submit' || target.type === 'decline' || target.type === 'recheck';
-                if (Object.keys(input).length !== (needsRequest ? 3 : 2)
-                    || needsRequest && (typeof input.requestId !== 'string' || !/^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i.test(input.requestId))
-                    || !needsRequest && input.requestId !== undefined) throw invalid();
-                const valid = target.type === 'open' || target.type === 'submit'
-                    ? Object.keys(target).length === 2 && ['unlock', 'enable', 'change', 'disable', 'abandon'].includes(target.flow as string)
-                    : target.type === 'typed' ? Object.keys(target).length === 3 && ['current', 'next', 'confirm'].includes(target.field as string)
-                        && typeof target.value === 'string' && target.value.length <= 1000
-                        : ['cancel', 'decline', 'retry', 'recheck'].includes(target.type as string) && Object.keys(target).length === 1;
-                if (!valid) throw invalid();
-            }
+            if (name === 'runSyncEncryptionAction' && invalidIosEncryptionActionInput(input)) throw new Error('INVALID_INPUT: Invalid selected encryption request');
             if (dropboxControl !== undefined && typeof dropboxControl !== 'function') throw unavailable();
             const dropboxConfig = typeof dropboxControl === 'function' ? (() => {
                 const raw = (dropboxControl as (json: string) => unknown)(JSON.stringify({ phase: 'configuration' }));
@@ -9279,11 +9306,12 @@ globalThis.MindwtrHost = {
                 const selfHosted = stored === 'cloud' && isNativeIosSelfHostedProvider(await keyValue.get(CLOUD_PROVIDER_KEY));
                 const dropboxSelected = !!dropboxConfig && stored === 'cloud' && (await keyValue.get(CLOUD_PROVIDER_KEY))?.trim() === 'dropbox';
                 const cloudKitSelected = stored === 'cloudkit' && iosCloudKitAvailable();
-                const fileMetadata = stored === 'file' && ['openSyncSettings', 'syncSettings', 'closeSyncSettings', 'answerSyncMissingFiles'].includes(name);
-                if (stored && stored !== 'off' && stored !== 'webdav' && !selfHosted && !cloudKitSelected && !dropboxSelected && !fileMetadata) return refused;
+                const settingsWrite = ['openSyncSettings', 'syncSettings', 'closeSyncSettings', 'answerSyncMissingFiles',
+                    'selectSyncBackend', 'saveSyncBackend', 'testSyncConnection', 'connectDropbox', 'disconnectDropbox', 'continueSyncWithoutFiles'].includes(name)
+                    || name === 'syncNow' && (input.webdav !== undefined || input.selfHosted !== undefined || dropboxPanelCall);
+                if (stored && stored !== 'off' && stored !== 'webdav' && !selfHosted && !cloudKitSelected && !dropboxSelected && !settingsWrite) return refused;
                 if (cloudKitSyncNow && !cloudKitSelected) return refused;
-                if (IOS_STORED_SYNC_COMMANDS.includes(name) && stored !== 'webdav' && !selfHosted && !cloudKitSelected
-                    && !(name === 'syncPull' && dropboxSelected)) {
+                if (IOS_STORED_SYNC_COMMANDS.includes(name) && stored !== 'webdav' && !selfHosted && !cloudKitSelected && !dropboxSelected) {
                     if (name === 'syncPull') try {
                         await diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
                             message: 'Native iOS pull Sync command settled',

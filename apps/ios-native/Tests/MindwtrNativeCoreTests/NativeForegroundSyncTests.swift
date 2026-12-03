@@ -100,17 +100,21 @@ final class NativeForegroundSyncTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: manifest), before)
     }
 
-    func testUnsupportedStoredProviderIsRefusedWithoutCoercionOrSecretReads() async throws {
-        let (host, state) = try host(backend: "cloudkit")
+    func testUnavailableStoredProviderStillOpensSyncSettingsAndSwitchesAway() async throws {
+        let (host, _) = try host(backend: "cloudkit")
         let before = try Data(contentsOf: manifest)
         _ = try await host.start()
         for command in ["openSyncSettings", "syncSettings"] {
             let response = try object(await host.foregroundSync(command: command, requestJSON: "{}"))
-            XCTAssertEqual(response["ok"] as? Bool, false)
-            XCTAssertEqual((response["error"] as? [String: Any])?["code"] as? String, "ACTION_FAILED")
+            XCTAssertEqual(response["ok"] as? Bool, true, command)
         }
-        XCTAssertTrue(state.recorded.isEmpty)
-        XCTAssertEqual(try Data(contentsOf: manifest), before)
+        let selected = try object(await host.foregroundSync(command: "selectSyncBackend",
+            requestJSON: json(["requestId": UUID().uuidString.lowercased(), "option": "webdav"])))
+        XCTAssertEqual(selected["ok"] as? Bool, true, "An RN upgrade with iCloud on a build without CloudKit can switch to WebDAV")
+        let shown = try object(await host.foregroundSync(command: "syncSettings", requestJSON: "{}"))
+        XCTAssertEqual(((shown["value"] as? [String: Any])?["panel"] as? [String: Any])?["kind"] as? String, "webdav")
+        _ = try await host.foregroundSync(command: "closeSyncSettings", requestJSON: "{}")
+        XCTAssertNotEqual(try Data(contentsOf: manifest), before, "Core retires the unsupported stored choice, as RN coerces it")
     }
 
     private func assertStoredSkip(backend: String?, command: String = "syncStored") async throws {

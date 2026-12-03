@@ -1312,8 +1312,13 @@ describe('native Settings › Sync internal selected Enable + Unlock admission',
     });
 });
 
-describe.each(['saved-webdav', 'saved-webdav-or-local'] as const)('native Settings › Sync internal selected %s transitions', (mode) => {
-    const selected = { ...WEBDAV_STORED, mode };
+const FILE_STORED = { storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: 'file:///app/Sync/data.json' }, secrets: {} };
+describe.each([
+    ['saved-webdav', 'WebDAV', WEBDAV_STORED],
+    ['saved-webdav-or-local', 'WebDAV', WEBDAV_STORED],
+    ['saved-webdav-or-local', 'File', FILE_STORED],
+] as const)('native Settings › Sync internal selected %s %s transitions', (mode, _location, stored) => {
+    const selected = { ...stored, mode };
     const view = (contract: Host) => value(contract.getSyncSettings());
     const rows = (contract: Host) => view(contract).encryption?.rows ?? [];
     const actions = (contract: Host) => rows(contract).filter((row) => row.kind === 'action').map((row) => row.action);
@@ -1488,7 +1493,8 @@ describe.each(['saved-webdav', 'saved-webdav-or-local'] as const)('native Settin
     it('blocks unproven, Off, wrong-backend, partly encrypted and unavailable transitions, retaining Retry', async () => {
         for (const patch of [
             { storage: { ...WEBDAV_STORED.storage, [SYNC_BACKEND_KEY]: 'off' } },
-            { storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' } },
+            ...(mode === 'saved-webdav' ? [{ storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' } }] : []),
+            { storage: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted', [CLOUD_URL_KEY]: 'https://sync.example.com/v1' } },
             { encryption: { state: 'enabled' as const, partly: true } },
             { encryption: { state: 'enabled' as const, unavailable: true } },
         ]) {

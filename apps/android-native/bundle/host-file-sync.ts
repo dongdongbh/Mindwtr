@@ -1,4 +1,10 @@
-import { base64ToBytes, bytesToBase64, createMobileFileSync, FileSyncPathOwnerTerminatedError, type MobileFileSyncFullHost, type MobileSyncFileSyncPort } from '@mindwtr/core';
+import { base64ToBytes, bytesToBase64, createMobileFileSync, FileSyncPathOwnerTerminatedError, type MobileFileSyncFullHost, type MobileSyncFileSyncPort, type SyncEncryptionRemotePort } from '@mindwtr/core';
+import {
+    SyncEncryptionKeyMissingError,
+    SyncEncryptionNoKeyError,
+    SyncEncryptionPartlyEncryptedError,
+    SyncEncryptionTerminalError,
+} from '@mindwtr/core';
 import type { NativeFileChannels, NativeFileSyncAttachments } from './host-attachments';
 
 export type NativeFileSyncLease = { readonly turn: string };
@@ -7,6 +13,8 @@ type Reply = { id?: unknown; body?: unknown; value?: unknown; base64?: unknown; 
 export type NativeFileSyncCall = (request: Record<string, unknown>) => Promise<Reply>;
 const maximumBytes = 8 * 1024 * 1024;
 const refused = (): never => { throw new FileSyncPathOwnerTerminatedError(); };
+const isEncryptionRefusal = (error: unknown): boolean => error instanceof SyncEncryptionNoKeyError || error instanceof SyncEncryptionKeyMissingError
+    || error instanceof SyncEncryptionTerminalError || error instanceof SyncEncryptionPartlyEncryptedError;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const encode = (bytes: Uint8Array): string => {
     if (bytes.byteLength > maximumBytes) return refused();
@@ -71,11 +79,18 @@ const attachmentReplies: Record<string, (value: unknown) => boolean> = {
         && identity(value.stagedIdentity) && identity(value.directoryIdentity),
     attachmentPublish: (value) => value === 'published' || value === 'alreadyExists',
     attachmentCleanup: (value) => value === 'removed' || value === 'missing' || value === 'conflict',
+    attachmentCreate: (value) => value === 'created' || value === 'exists',
+    attachmentWriteCreated: (value) => value === null,
+    attachmentDeleteOwned: (value) => value === null,
+    attachmentRenameObserved: (value) => typeof value === 'string',
 };
 const missingAttachment = (): Error => Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' });
 const unavailableAttachment = (): Error => new Error('File Sync attachment operation is unavailable');
 
-export type NativeFileSyncPort = MobileSyncFileSyncPort<NativeFileSyncLease> & { readonly attachments: NativeFileSyncAttachments };
+export type NativeFileSyncPort = MobileSyncFileSyncPort<NativeFileSyncLease> & {
+    readonly attachments: NativeFileSyncAttachments;
+    openRemotePort(uri: string): Promise<SyncEncryptionRemotePort | null>;
+};
 
 export const createNativeFileSync = (selection: NativeFileSyncSelection, call: NativeFileSyncCall,
     host: Pick<MobileFileSyncFullHost, 'encryption' | 'crypto' | 'log'>): NativeFileSyncPort => {
@@ -120,47 +135,69 @@ export const createNativeFileSync = (selection: NativeFileSyncSelection, call: N
     };
     const value = async (op: string, fields?: Record<string, unknown>) => (await request(op, fields)).value;
     const done = async (op: string, fields?: Record<string, unknown>) => { if (await value(op, fields) !== null) return refused(); };
+    const attachmentFolder = selection.rootURI + 'attachments/';
+    const inAttachmentFolder = (uri: string) => uri === attachmentFolder.slice(0, -1) || uri.startsWith(attachmentFolder);
+    const attachmentChild = (uri: string) => uri.startsWith(attachmentFolder) && uri.length > attachmentFolder.length
+        && !uri.slice(attachmentFolder.length).includes('/');
     const createExclusive = async (uri: string): Promise<'created' | 'exists'> => {
-        const answer = await value('create', { uri });
+        const answer = await value(attachmentChild(uri) ? 'attachmentCreate' : 'create', { uri });
         return answer === 'created' || answer === 'exists' ? answer : refused();
     };
-    const writeCreated = async (uri: string, bytes: Uint8Array) => done('writeCreated', { uri, base64: encode(bytes) });
+    const writeCreated = async (uri: string, bytes: Uint8Array) => done(attachmentChild(uri) ? 'attachmentWriteCreated' : 'writeCreated', { uri, base64: encode(bytes) });
+    const attachmentUri = (uri: string) => uri.startsWith(attachmentFolder) ? uri : attachmentFolder;
+    const info = async (uri: string): Promise<{ exists: boolean; size?: number }> => {
+        if (inAttachmentFolder(uri)) {
+            const found = await value('attachmentInfo', { uri: attachmentUri(uri) });
+            if (!record(found)) return refused();
+            return found.exists === true ? { exists: true, size: Number(found.size) } : { exists: false };
+        }
+        const found = await value('info', { uri });
+        if (!record(found) || typeof found.exists !== 'boolean' || (found.exists && (!Number.isSafeInteger(found.size) || Number(found.size) < 0))) return refused();
+        return found.exists ? { exists: true, size: Number(found.size) } : { exists: false };
+    };
+    const readBytes = async (uri: string): Promise<Uint8Array | null> => {
+        const answer = inAttachmentFolder(uri) ? await request('attachmentRead', { uri, position: 0, length: null }) : await request('read', { uri });
+        if (answer.value === 'absent' && answer.base64 === undefined) return null;
+        return answer.value === 'bytes' ? decode(answer.base64) : refused();
+    };
     const mobile = createMobileFileSync({
         ...host, os: () => 'ios', saf: null,
         bookmarks: { supported: () => false, readText: async () => refused() },
         path: {
-            exists: async (uri) => { const info = await value('info', { uri }); return record(info) && typeof info.exists === 'boolean' ? info.exists : refused(); },
+            exists: async (uri) => (await info(uri)).exists,
             info: async (uri) => {
-                const info = await value('info', { uri });
-                if (!record(info) || typeof info.exists !== 'boolean' || (info.exists && (!Number.isSafeInteger(info.size) || Number(info.size) < 0))) return refused();
-                return info.exists ? { exists: true, size: Number(info.size) } : { exists: false };
+                const found = await info(uri);
+                return found.exists ? { exists: true, size: Number(found.size) } : { exists: false };
             },
-            list: async (uri) => { const names = await value('list', { uri }); return Array.isArray(names) && names.every((name) => typeof name === 'string') ? names : refused(); },
-            readBytes: async (uri) => {
-                const answer = await request('read', { uri });
-                if (answer.value === 'absent' && answer.base64 === undefined) return null;
-                return answer.value === 'bytes' ? decode(answer.base64) : refused();
+            list: async (uri) => {
+                const names = inAttachmentFolder(uri) ? await value('attachmentList', { uri: attachmentFolder }) : await value('list', { uri });
+                return Array.isArray(names) && names.every((name) => typeof name === 'string') ? names : refused();
             },
+            readBytes,
             readText: async (uri) => {
-                const answer = await request('read', { uri });
-                if (answer.value === 'absent' && answer.base64 === undefined) return null;
-                if (answer.value !== 'bytes') return refused();
-                try { return new TextDecoder('utf-8', { fatal: true }).decode(decode(answer.base64)); } catch { return refused(); }
+                const bytes = await readBytes(uri);
+                if (!bytes) return null;
+                try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return refused(); }
             },
             writeBytes: async () => refused(), delete: async () => refused(), rename: async () => refused(),
             createExclusive, writeCreated,
             observedPublication: { createExclusive, writeCreated,
                 renameObserved: async (uri, name, bytes) => {
+                    if (attachmentChild(uri)) {
+                        const answer = await value('attachmentRenameObserved', { uri, name, base64: encode(bytes) });
+                        return answer === attachmentFolder + name ? answer : refused();
+                    }
                     const answer = await value('renameObserved', { uri, name, base64: encode(bytes) });
                     return typeof answer === 'string' ? answer : refused();
                 },
-                deleteOwned: (uri, bytes) => done('deleteOwned', { uri, base64: encode(bytes) }),
+                deleteOwned: (uri, bytes) => done(attachmentChild(uri) ? 'attachmentDeleteOwned' : 'deleteOwned', { uri, base64: encode(bytes) }),
             },
         },
     });
     const owned = async <T>(operation: () => Promise<T>): Promise<T> => {
         try { return await operation(); }
-        catch {
+        catch (error) {
+            if (isEncryptionRefusal(error) && !terminal) throw error;
             terminal = true;
             try { await call({ turn: selection.turn, op: 'close' }); } catch { }
             return refused();
@@ -174,13 +211,14 @@ export const createNativeFileSync = (selection: NativeFileSyncSelection, call: N
         resolveUri: (uri) => owned(async () => { path(uri); return uri; }),
         isBookmarksAvailable: () => false, resolveBookmark: async () => refused(),
         readVersioned: (uri, options) => owned(async () => {
-            path(uri); if (options.material || options.bookmark) return refused();
+            path(uri); if (options.bookmark) return refused();
             return mobile.readSyncFileVersioned(uri, options);
         }),
         write: (uri, data, options) => owned(async () => {
-            path(uri); if (options.material || options.bookmark) return refused();
+            path(uri); if (options.bookmark) return refused();
             await mobile.writeSyncFile(uri, data, options);
         }),
+        openRemotePort: (uri) => owned(async () => { path(uri); if (!opened) return refused(); return mobile.createFileSyncEncryptionRemotePort(uri); }),
         attachments: createNativeFileSyncAttachments(selection, () => opened && !terminal, request),
     };
 };

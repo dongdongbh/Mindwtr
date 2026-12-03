@@ -890,13 +890,15 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         const proven = current.transport.getProven();
         return current.transport.getState().syncBackend === 'webdav' && proven.backend === 'webdav' && !proven.pending;
     };
-    const selectedEncryptionTarget = (current: Screen): 'webdav' | 'local' | 'dropbox' | null => {
+    const selectedEncryptionTarget = (current: Screen): 'webdav' | 'local' | 'dropbox' | 'file' | null => {
         const dropbox = current.transport.getProven();
         if (encryptionMode(current) === 'saved-dropbox' && current.host.dropbox
             && current.transport.getState().syncBackend === 'cloud' && current.transport.getState().cloudProvider === 'dropbox'
             && dropbox.backend === 'cloud' && dropbox.cloudProvider === 'dropbox' && !dropbox.pending) return 'dropbox';
         if (hasProvenWebDavBackend(current)) return 'webdav';
         const proven = current.transport.getProven();
+        if (encryptionMode(current) === 'saved-webdav-or-local' && current.transport.getState().syncBackend === 'file'
+            && proven.backend === 'file' && !proven.pending) return 'file';
         return encryptionMode(current) === 'saved-webdav-or-local'
             && current.transport.getState().syncBackend === 'off' && proven.backend === 'off' && !proven.pending
             && current.card?.getState().pendingFirstSync ? 'local' : null;
@@ -904,11 +906,12 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
     const hasAllWebDavTransitions = (current: Screen) => (
         encryptionMode(current) === 'saved-webdav' || encryptionMode(current) === 'saved-webdav-or-local' || encryptionMode(current) === 'saved-dropbox'
     );
-    const refuseSelectedEncryptionTarget = async (current: Screen, captured: 'webdav' | 'local' | 'dropbox' | null, revision: string) => {
+    const refuseSelectedEncryptionTarget = async (current: Screen, captured: 'webdav' | 'local' | 'dropbox' | 'file' | null, revision: string) => {
         await settle(current);
         const snapshot = await readConfigSnapshot(current.host), stored = snapshot.backend;
         const durable = stored == null || stored.trim() === 'off' ? 'local'
             : stored.trim() === 'webdav' ? 'webdav'
+                : stored.trim() === 'file' && encryptionMode(current) === 'saved-webdav-or-local' ? 'file'
                 : stored.trim() === 'cloud' && snapshot.cloudProvider === 'dropbox' && encryptionMode(current) === 'saved-dropbox' ? 'dropbox' : null;
         const refused = snapshot.revision !== revision
             ? fail('STALE_REVISION', 'The stored sync configuration changed since this form was read; read the screen again')

@@ -1031,7 +1031,8 @@ struct SettingsScreen: View {
                 return NativeDocumentPickerClaim(id: pickerID)
             },
             set: { (claim: NativeDocumentPickerClaim?) in
-                if claim == nil, let pickerID = model.settingsSyncDirectoryPickerID {
+                if claim == nil, let pickerID = model.settingsSyncDirectoryPickerID,
+                   !model.settingsSyncPresented || model.appLockConcealed {
                     model.completeSettingsSyncDirectory(.failure(CocoaError(.userCancelled)), pickerID: pickerID)
                 }
             })) { claim in
@@ -1132,7 +1133,7 @@ struct SettingsScreen: View {
             if model.settingsSync.object("panel").text("kind") == "cloudkit" { AnyView(syncCloudKitContent) }
             if model.settingsSync.object("panel").text("kind") == "dropbox" { AnyView(syncDropboxContent) }
             if ["webdav", "selfhosted"].contains(model.settingsSync.object("panel").text("kind")) { AnyView(syncRemoteContent) }
-            if !["selfhosted", "file", "cloudkit"].contains(model.settingsSync.object("panel").text("kind")),
+            if !["selfhosted", "cloudkit"].contains(model.settingsSync.object("panel").text("kind")),
                !model.settingsSync.object("encryption").isEmpty { AnyView(syncEncryptionContent) }
         })
     }

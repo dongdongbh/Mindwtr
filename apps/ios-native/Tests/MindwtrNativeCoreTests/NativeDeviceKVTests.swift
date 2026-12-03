@@ -877,7 +877,7 @@ final class NativeDeviceKVTests: XCTestCase {
         let removeOnly = ["@mindwtr_webdav_password", "@mindwtr_cloud_token", "@mindwtr_sync_encryption_key_v1", "@mindwtr_dropbox_tokens"]
         let denied = ["mindwtr-ai-provider-consent-v1", "mindwtr-ai-key_openai", "mindwtr-data", "gtd-data",
             "mindwtr-data:json-ahead-of-sqlite", "mindwtr-data:sqlite-json-reconcile-v1",
-            "@mindwtr_attachment_presence_reconcile_v1_extra", "@mindwtr/file-sync-publication-reservations-v1",
+            "@mindwtr_attachment_presence_reconcile_v1_extra", "@mindwtr/file-sync-publication-reservations-v1_extra",
             "mindwtr-external-calendars_extra", "mindwtr-system-calendar-settings_extra", "mindwtr-unreachable-attachments_extra",
             "@mindwtr_background_sync_failure_state_v1",
             "@mindwtr_background_sync_last_registered_interval", "@mindwtr_dropbox_last_rev_extra", "@mindwtr_dropbox_tokens_extra",
@@ -898,7 +898,8 @@ final class NativeDeviceKVTests: XCTestCase {
             "@mindwtr_webdav_capability_proof_v1", "@mindwtr_webdav_legacy_proof_v1",
             "@mindwtr_attachment_presence_reconcile_v1", "mindwtr-external-calendars", "mindwtr-system-calendar-settings",
             "mindwtr-unreachable-attachments", "mindwtr:mobile:first-run-onboarding:v1", "mindwtr:local-user-prompts:v1",
-            "mindwtr-analytics-distinct-id", "mindwtr-analytics-last-heartbeat-day", "mindwtr-analytics-opt-out-sent"]
+            "mindwtr-analytics-distinct-id", "mindwtr-analytics-last-heartbeat-day", "mindwtr-analytics-opt-out-sent",
+            "@mindwtr/file-sync-publication-reservations-v1"]
         try store.multiSet(allowed.map { ($0, "opaque") })
         XCTAssertEqual(try store.multiGet(allowed).map { $0.1 }, Array(repeating: "opaque", count: allowed.count))
         for key in removeOnly + denied { XCTAssertEqual(try store.get(key), "\u{FEFF}preserve 🧠") }

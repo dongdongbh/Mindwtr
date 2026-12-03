@@ -30345,11 +30345,28 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    static func movedSyncDirectoryPath(bookmark: Data, saved: String) -> String? {
+        var stale = false
+        #if os(macOS)
+        let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
+        #else
+        let options: URL.BookmarkResolutionOptions = []
+        #endif
+        guard let resolved = try? URL(resolvingBookmarkData: bookmark, options: options, relativeTo: nil, bookmarkDataIsStale: &stale),
+              !stale, resolved.isFileURL, let savedURL = URL(string: saved), savedURL.isFileURL,
+              savedURL.lastPathComponent == "data.json" else { return nil }
+        let current = resolved.standardizedFileURL.appendingPathComponent("data.json", isDirectory: false).absoluteString
+        guard Data(current.utf8) != Data(saved.utf8), current.utf8.count <= 16 * 1024,
+              resolved.standardizedFileURL.lastPathComponent == savedURL.deletingLastPathComponent().lastPathComponent else { return nil }
+        return current
+    }
+
+    private static let storedFileDirectoryCommands: Set<String> = ["syncPull", "syncStored", "syncResume", "syncLeave", "syncChange", "runSyncEncryptionAction"]
     func foregroundDirectorySyncSettings(command: String, requestJSON: String, pickedBookmark: Data?, cancellation: NativeAttachmentCancellation) throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
         try denyCleanupOwner()
-        guard ["openSyncSettings", "syncSettings", "closeSyncSettings", "selectSyncBackend", "pickSyncFolder", "syncNow", "syncPull",
-               "continueSyncWithoutFiles"].contains(command),
+        guard ["openSyncSettings", "syncSettings", "closeSyncSettings", "selectSyncBackend", "pickSyncFolder", "syncNow",
+               "continueSyncWithoutFiles"].contains(command) || Self.storedFileDirectoryCommands.contains(command),
               requestJSON.utf8.count <= 128 * 1024, try NativeJSON.hasUniqueObjectKeys(requestJSON),
               let input = try NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
               Self.validMissingFilesAnswer(command, input, pickedBookmark: pickedBookmark, directory: true),
@@ -30389,13 +30406,22 @@ private final class Engine: @unchecked Sendable {
                 guard try NativeJSON.hasUniqueObjectKeys(text), let request = try NativeJSON.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Self.foregroundSyncFailure }
                 if request["phase"] as? String == "begin" {
                     try cancellation.check()
-                    guard command == "pickSyncFolder" || command == "syncNow" || command == "syncPull" || command == "continueSyncWithoutFiles"
+                    guard command == "pickSyncFolder" || command == "syncNow" || command == "continueSyncWithoutFiles"
+                            || Self.storedFileDirectoryCommands.contains(command)
                             || command == "selectSyncBackend" && input["option"] as? String == "file" else { throw Self.foregroundSyncFailure }
                     guard Set(request.keys) == Set(["phase", "picked", "probe", "path", "bookmark"]),
                           Self.isBoolean(request["picked"]), let picked = request["picked"] as? Bool,
                           Self.isBoolean(request["probe"]), let probe = request["probe"] as? Bool,
                           self.fileSyncTurn == nil, !self.fileSyncCloseFailed else { throw Self.foregroundSyncFailure }
-                    let saved = try storage.multiGet(names).map(\.1)
+                    var saved = try storage.multiGet(names).map(\.1)
+                    var moved = false
+                    if !picked, !probe, saved[0] == "file", let path = saved[1], !path.isEmpty, let encoded = saved[2],
+                       let decoded = Data(base64Encoded: encoded), !decoded.isEmpty,
+                       let current = Self.movedSyncDirectoryPath(bookmark: decoded, saved: path) {
+                        try storage.set("@mindwtr_sync_path", current)
+                        saved = try storage.multiGet(names).map(\.1)
+                        moved = true
+                    }
                     let bytes: Data, expected: String?
                     if picked {
                         guard command == "pickSyncFolder" || command == "continueSyncWithoutFiles", probe, !pickedConsumed, request["path"] is NSNull,
@@ -30420,7 +30446,9 @@ private final class Engine: @unchecked Sendable {
                     self.fileSyncTurn = FileSyncTurn(runtime: runtime, generation: generation, databaseURL: originalDatabase, cancellation: cancellation, jobs: jobs)
                     cancellation.setCancellationHandler { jobs.abort() }
                     hadProbe = hadProbe || probe
-                    return try Self.ownedJSON(["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()])
+                    var reply: [String: Any] = ["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()]
+                    if moved { reply["moved"] = true }
+                    return try Self.ownedJSON(reply)
                 }
                 guard request["phase"] as? String == "finish", Set(request.keys) == Set(["phase", "turn", "admit"]),
                       Self.isBoolean(request["admit"]), let admit = request["admit"] as? Bool,
@@ -30442,6 +30470,7 @@ private final class Engine: @unchecked Sendable {
             return result
         } catch {
             do { try closeCycle() } catch { fileSyncCloseFailed = true }
+            if error is CancellationError, !fileSyncCloseFailed, NativeSyncTurnCancellation.commands.contains(command) { throw CancellationError() }
             throw Self.foregroundSyncFailure
         }
     }
@@ -30533,12 +30562,18 @@ private final class Engine: @unchecked Sendable {
                     throw Self.foregroundSyncFailure
                 }
             }
-            if command == "syncPull" {
-                guard try Self.projectObject(requestJSON, maximum: 1024).isEmpty else { throw Self.foregroundSyncFailure }
+            if Self.storedFileDirectoryCommands.contains(command) {
+                if command == "runSyncEncryptionAction" { try Self.validateEncryptionUnlockRequest(requestJSON) }
+                else { guard try Self.projectObject(requestJSON, maximum: 1024).isEmpty else { throw Self.foregroundSyncFailure } }
                 let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend"])
                 if stored.first?.1 == "file" {
-                    return try foregroundDirectorySyncSettings(command: command, requestJSON: requestJSON,
-                        pickedBookmark: nil, cancellation: cancellation)
+                    do {
+                        return try foregroundDirectorySyncSettings(command: command, requestJSON: requestJSON,
+                            pickedBookmark: nil, cancellation: cancellation)
+                    } catch is CancellationError {
+                        cancelSettled = true
+                        throw CancellationError()
+                    }
                 }
             }
             if cancellation.isCancelled { cancelSettled = true; throw CancellationError() }
@@ -30640,6 +30675,7 @@ private final class Engine: @unchecked Sendable {
     private func beginDropboxForeground(command: String, requestJSON: String, runtime: JSContext,
                                         cancellation: NativeAttachmentCancellation) throws -> DropboxTurn? {
         guard let binding = dropboxAuthorization else { return nil }
+        if NativeSyncTurnCancellation.commands.contains(command), !binding.isCurrent() { return nil }
         try requirePersonalWorkspace(); try cancellation.check()
         guard binding.isCurrent(), dropboxTurn == nil else { throw Self.foregroundSyncFailure }
         var requestID: String?
@@ -30711,7 +30747,8 @@ private final class Engine: @unchecked Sendable {
         switch type {
         case "open", "submit":
             guard Set(action.keys) == Set(["type", "flow"]), let flow = action["flow"] as? String,
-                  ["unlock", "enable", "change", "disable", "abandon"].contains(flow) else { throw foregroundSyncFailure }
+                  ["unlock", "enable", "upgrade", "change", "disable", "abandon"].contains(flow)
+                    || type == "submit" && flow == "upgrade-trusted-local" else { throw foregroundSyncFailure }
         case "typed":
             guard Set(action.keys) == Set(["type", "field", "value"]), let field = action["field"] as? String,
                   ["current", "next", "confirm"].contains(field),

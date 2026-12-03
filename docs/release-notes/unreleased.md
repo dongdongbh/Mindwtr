@@ -6,6 +6,10 @@ Changes collected since the latest stable release.
 
 - Windows: the Microsoft Store version adds a Mindwtr widget to the Windows 11 Widgets Board (Win+W). It shows Today's Focus, opens a task when you click it, and has a Quick capture button. A `mindwtr://capture` link now opens Quick Add on desktop.
 
+- iOS: Settings › Sync always offers Dropbox when the app supports it. Before, it could be missing until the app restarted.
+
+- iOS: choosing a File sync folder works on the iPhone again, a folder under On My iPhone keeps syncing after an app update, and a folder with attachments keeps syncing. File sync works with sync encryption again, and File and Dropbox sync run on their own again when the app opens, comes back, or after an edit, as in 1.3.9. A failed automatic sync no longer asks you to close and reopen the app.
+
 - Sync: a sync warning that stayed after a failed upload, even though later syncs worked, now clears on the next good sync. A failed upload in a sync that changed nothing on the device now waits its retry time like other failed uploads.
 
 - macOS: iCloud sync now brings in the tasks already in iCloud when you turn it on. Before, they could stay missing until something else changed. After this update, the first sync downloads everything once, so tasks that went missing this way appear again.

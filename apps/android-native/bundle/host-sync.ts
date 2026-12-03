@@ -92,6 +92,7 @@ export type NativeSyncBindings = {
     };
     fileSync?: { canonicalPath: string; port: NativeFileSyncPort };
     performFileSync?: NativeSyncSettingsHost['performSync'];
+    withFileFolder?: <T>(run: (folder: NativeSync) => Promise<T>) => Promise<T>;
     pickSyncFolder?: NativeSyncSettingsHost['pickSyncFolder'];
     secrets: { getSecret(key: string): Promise<string | null>; setSecret(key: string, value: string, accessibility?: SyncSecretAccessibility): Promise<void>; deleteSecret(key: string): Promise<void> };
 
@@ -343,7 +344,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     });
 
 
-    const transitions = createSyncEncryptionService<MobileFileSyncLease>({
+    const transitions = createSyncEncryptionService<MobileFileSyncLease | NativeFileSyncLease>({
         readTrustedLocalData: async () => {
             await flushPendingSave();
             return bindings.localData().getData({ rawTasks: true });
@@ -365,12 +366,20 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         getDropboxClientId: async () => { dropbox?.assertCurrent(); return dropbox?.configuration.clientId ?? ''; },
         runDropboxAuthorized: dropbox ? dropbox.runAuthorized : unavailable('Dropbox'),
 
-        ...(safPort ? {
+        ...(bindings.fileSync ? {
+            fileSync: {
+                acquireLease: (syncPath: string) => bindings.fileSync!.port.acquireLease(syncPath),
+                openRemotePort: (syncPath: string) => bindings.fileSync!.port.openRemotePort(syncPath),
+                revalidateLease: (lease: MobileFileSyncLease | NativeFileSyncLease) => bindings.fileSync!.port.revalidateLease(lease as NativeFileSyncLease),
+                releaseLease: (lease: MobileFileSyncLease | NativeFileSyncLease) => bindings.fileSync!.port.releaseLease(lease as NativeFileSyncLease),
+                isLeaseIdentityLostError: () => false,
+            },
+        } : safPort ? {
             fileSync: {
                 acquireLease: (syncPath: string) => leases.acquire(syncPath),
                 openRemotePort: (syncPath: string) => fileSync.createFileSyncEncryptionRemotePort(syncPath),
-                revalidateLease: (lease: MobileFileSyncLease) => leases.revalidate(lease),
-                releaseLease: (lease: MobileFileSyncLease) => leases.release(lease),
+                revalidateLease: (lease: MobileFileSyncLease | NativeFileSyncLease) => leases.revalidate(lease as MobileFileSyncLease),
+                releaseLease: (lease: MobileFileSyncLease | NativeFileSyncLease) => leases.release(lease as MobileFileSyncLease),
                 isLeaseIdentityLostError: (error: unknown) => error instanceof SyncFileLockIdentityLostError,
             },
         } : {}),
@@ -619,7 +628,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     };
 
     let iosAutomaticController: AutoSyncController | null = null;
-    let iosAutomaticBackend: 'webdav' | 'cloud' | 'cloudkit' = 'webdav';
+    let iosAutomaticBackend: 'webdav' | 'cloud' | 'cloudkit' | 'file' = 'webdav';
     type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null };
     let iosAutomaticFrame: AutomaticFrame | null = null;
     let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
@@ -656,10 +665,6 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         if (backend === 'file' && bindings.fileSync && override?.backend === 'file'
             && override.syncPath === bindings.fileSync.canonicalPath) {
             await assertSelfHostedSyncAdmission();
-            const status = await encryptionState.getSyncEncryptionStatus();
-            if (status.state !== 'off' || status.partlyEncrypted || await encryptionState.getSyncEncryptionMaterial()) {
-                throw new Error('Native iOS File Sync requires plaintext encryption state');
-            }
             return backend;
         }
         if (backend !== 'off' && backend !== 'webdav' && backend !== 'cloud') throw new Error('This sync provider is not available in native iOS yet');
@@ -683,7 +688,12 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         if (fatalCleanupError) throw fatalCleanupError;
         if (platform === 'ios' && bindings.performFileSync
             && (options.configOverride?.backend ?? await keyValue.get(SYNC_BACKEND_KEY)) === 'file') {
-            return bindings.performFileSync(syncPathOverride, options);
+            const answer = await bindings.performFileSync(syncPathOverride, options);
+            if (answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
+                iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
+            }
+            return answer;
         }
         const iosBackend = platform === 'ios' ? await readIosForegroundBackend(options.configOverride) : null;
 
@@ -794,11 +804,11 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         const frame: AutomaticFrame = { result: null };
         iosAutomaticFrame = frame;
         try {
-            const backend = await readIosForegroundBackend();
+            const backend = bindings.performFileSync && (await keyValue.get(SYNC_BACKEND_KEY))?.trim() === 'file'
+                ? 'file' : await readIosForegroundBackend();
             if (fatalCleanupError) throw fatalCleanupError;
-            if (backend === 'cloud' && (await keyValue.get(CLOUD_PROVIDER_KEY))?.trim() === 'dropbox')
-                throw new Error('Automatic Dropbox sync is unavailable on this iOS build');
-            if (backend !== 'webdav' && backend !== 'cloud' && backend !== 'cloudkit') throw new Error('Stored automatic sync requires a remote provider');
+            if (backend !== 'webdav' && backend !== 'cloud' && backend !== 'cloudkit' && backend !== 'file') throw new Error('Stored automatic sync requires a remote provider');
+            const dropboxSelected = backend === 'cloud' && (await keyValue.get(CLOUD_PROVIDER_KEY))?.trim() === 'dropbox';
             iosAutomaticBackend = backend;
             const controller = automaticController();
             if (reason === 'resume' && Date.now() - controller.getLastAutoSyncAt()
@@ -812,13 +822,27 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 unanswered = true;
                 service.abortMobileSync('unanswered');
             }, windowMs) : null;
+            let failed = false;
             try {
                 if (reason === 'change') await controller.requestAutoSync(undefined, 'data-change');
                 else if (reason === 'push') await controller.requestAutoSync(0, 'cloudkit');
                 else await controller.requestAutoSync(0, reason === 'leave' ? 'app-state-background' : reason);
+            } catch (error) {
+                if (fatalCleanupError || error instanceof NativeAttachmentCleanupUnconfirmedError || (backend !== 'file' && !dropboxSelected)) throw error;
+                failed = true;
             } finally {
                 if (watch) clearTimeout(watch);
             }
+            if (backend === 'file' || dropboxSelected) {
+                const outcome = failed || frame.result?.success === false ? 'failed' : frame.result && !frame.result.skipped ? 'synced' : 'skipped';
+                try {
+                    await logLine(outcome === 'failed' ? 'warn' : 'info', backend === 'file' ? 'Native iOS automatic File Sync settled' : 'Native iOS automatic Dropbox sync settled', {
+                        scope: 'native-ios', force: true,
+                        extra: { releaseCheck: backend === 'file' ? 'v1.4.0/ios-file-auto-sync' : 'v1.4.0/ios-dropbox-auto-sync', operation: reason, outcome },
+                    });
+                } catch { }
+            }
+            if (failed) return { success: false, skipped: false };
             if (unanswered) await logLine('warn', 'Native iOS automatic sync stopped because the server did not answer', {
                 scope: 'native-ios', force: true, extra: { releaseCheck: 'v1.3.9/ios-sync-unanswered', operation: reason, windowMs: String(windowMs) },
             });
@@ -841,7 +865,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
 
     const syncChangeObservation = () => ({ pending: hasPendingLocalChange() });
 
-    const syncChangeSchedule = (eligible: boolean): { delayMs: number | null } => {
+    const syncChangeSchedule = (eligible: boolean, backend?: 'file'): { delayMs: number | null } => {
         const changeAt = useTaskStore.getState().lastDataChangeAt;
         const nowMs = Date.now();
         const blocked = fatalCleanupError !== null || !eligible;
@@ -849,7 +873,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             iosChangeSeenAt = changeAt;
             iosChangeDueAt = null;
         } else if (changeAt !== iosChangeSeenAt) {
-            const cadence = getMobileAutoSyncCadence(iosAutomaticBackend);
+            const cadence = getMobileAutoSyncCadence(backend ?? iosAutomaticBackend);
             iosChangeDueAt = nowMs + (iosChangeDueAt === null ? cadence.debounceFirstChangeMs : cadence.debounceContinuousChangeMs);
             iosChangeSeenAt = changeAt;
         }
@@ -914,6 +938,18 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 extra: { releaseCheck: 'v1.3.5/ios-encryption-selected', operation, outcome: 'confirmed' } });
         } catch {                                                                              }
     };
+    const selectedTransitions = async <T>(run: (service: typeof transitions) => Promise<T>, operation: string): Promise<T> => {
+        if (platform !== 'ios' || !bindings.withFileFolder || (await keyValue.get(SYNC_BACKEND_KEY))?.trim() !== 'file') return run(transitions);
+        let outcome = 'failed';
+        try {
+            const result = await bindings.withFileFolder((folder) => run(folder.encryptionService));
+            outcome = 'completed';
+            return result;
+        } finally {
+            await logLine(outcome === 'failed' ? 'warn' : 'info', 'Native iOS File Sync encryption transition settled', { scope: 'native-ios', force: true,
+                extra: { releaseCheck: 'v1.4.0/ios-file-encryption', operation, outcome } });
+        }
+    };
     const settingsHost: NativeSyncSettingsHost = {
         platform: { os: platform, cloudKitAvailable: cloudKit?.isAvailable() === true, isFossBuild: bindings.isFossBuild, dropboxAppKey: dropbox?.configuration.clientId ?? '' },
         ...(dropbox ? { dropbox: dropbox.settings,
@@ -961,7 +997,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             transitions: {
                 enable: async (passphrase, options) => {
                     try {
-                        await transitions.enableSyncEncryption(passphrase, options);
+                        await selectedTransitions((service) => service.enableSyncEncryption(passphrase, options), 'enable');
                         await logSelectedEncryptionCompleted('enable');
                     } catch (error) {
                         if (platform === 'ios' && error instanceof SyncEncryptionArtifactCapacityError) {
@@ -974,19 +1010,19 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                     }
                 },
                 upgrade: async (passphrase, options) => {
-                    await transitions.upgradeSyncEncryption(passphrase, options);
+                    await selectedTransitions((service) => service.upgradeSyncEncryption(passphrase, options), 'upgrade');
                     await logSelectedEncryptionCompleted('upgrade');
                 },
                 change: async (current, next, options) => {
-                    await transitions.changeSyncEncryptionPassphrase(current, next, options);
+                    await selectedTransitions((service) => service.changeSyncEncryptionPassphrase(current, next, options), 'change');
                     await logSelectedEncryptionCompleted('change');
                 },
                 disable: async (options) => {
-                    await transitions.disableSyncEncryption(options);
+                    await selectedTransitions((service) => service.disableSyncEncryption(options), 'disable');
                     await logSelectedEncryptionCompleted('disable');
                 },
                 provide: async (passphrase) => {
-                    const outcome = await transitions.provideSyncEncryptionPassphrase(passphrase);
+                    const outcome = await selectedTransitions((service) => service.provideSyncEncryptionPassphrase(passphrase), 'unlock');
                     if (platform === 'ios' && (settingsHost.encryption.unlockOnly
                         || settingsHost.encryption.mode === 'saved-webdav-enable-unlock'
                         || settingsHost.encryption.mode === 'saved-webdav'
@@ -998,12 +1034,12 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 },
                 decline: () => transitions.declineSyncEncryptionPassphrase(),
                 abandon: async () => {
-                    const outcome = await transitions.abandonSyncEncryptionTransition();
+                    const outcome = await selectedTransitions((service) => service.abandonSyncEncryptionTransition(), 'abandon');
                     await logSelectedEncryptionCompleted('abandon');
                     return outcome;
                 },
                 recheck: async () => {
-                    const outcome = await transitions.recheckPartlyEncryptedLocation();
+                    const outcome = await selectedTransitions((service) => service.recheckPartlyEncryptedLocation(), 'recheck');
                     await logSelectedEncryptionCompleted('recheck');
                     return outcome;
                 },
@@ -1055,6 +1091,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
 
     return {
         dropboxBinding: dropbox,
+        encryptionState,
+        encryptionService: transitions,
         settingsHost,
         pullSync,
         assertSelfHostedSyncAdmission,
@@ -1146,7 +1184,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
 
 export type NativeSync = ReturnType<typeof createNativeSync>;
 
-export const createIosFileSync = (bindings: NativeSyncBindings, selection: NativeFileSyncSelection, call: NativeFileSyncCall) => {
+export const createIosFileSync = (bindings: NativeSyncBindings, selection: NativeFileSyncSelection, call: NativeFileSyncCall,
+    sharedState?: ReturnType<typeof createSyncEncryptionStateStore>) => {
     const storage = { getItem: (name: string) => bindings.keyValue.get(name), setItem: (name: string, value: string) => bindings.keyValue.set(name, value), removeItem: (name: string) => bindings.keyValue.remove(name) };
     const secrets: SyncSecretStoragePort = { isAvailable: async () => true, getItem: bindings.secrets.getSecret,
         setItem: bindings.secrets.setSecret, deleteItem: bindings.secrets.deleteSecret };
@@ -1156,7 +1195,7 @@ export const createIosFileSync = (bindings: NativeSyncBindings, selection: Nativ
         warn: (message: string, context?: { scope?: string; extra?: Record<string, unknown> }) => { void bindings.appendLog(buildDiagnosticsLogEntry('warn', message, context)).catch(() => null); },
         error: (error: unknown, context?: { scope?: string; extra?: Record<string, unknown> }) => { void bindings.appendLog(buildDiagnosticsErrorEntry(error, { ...context, scope: context?.scope ?? 'sync' })).catch(() => null); },
     };
-    const state = createSyncEncryptionStateStore({ storage, secureConfig, readActiveScope: () => readSyncLocationScope(storage), log });
+    const state = sharedState ?? createSyncEncryptionStateStore({ storage, secureConfig, readActiveScope: () => readSyncLocationScope(storage), log });
     const port = createNativeFileSync(selection, call, { log,
         crypto: createHostSyncCrypto((globalThis as { __mindwtrCryptoCall?: HostCryptoCall }).__mindwtrCryptoCall),
         encryption: { localState: state.syncEncryptionLocalState, flush: () => state.flushSyncEncryptionLocalState(),
@@ -1166,7 +1205,7 @@ export const createIosFileSync = (bindings: NativeSyncBindings, selection: Nativ
 };
 
 export const createIosDirectoryFileSync = (bindings: NativeSyncBindings, call: NativeFileSyncCall,
-    control: (requestJSON: string) => unknown) => {
+    control: (requestJSON: string) => unknown, sharedState?: ReturnType<typeof createSyncEncryptionStateStore>) => {
     type Prepared = { selection: NativeFileSyncSelection; bookmark: string; expectedPath: string | null };
     let prepared: Prepared | null = null;
     let active: string | null = null;
@@ -1187,7 +1226,8 @@ export const createIosDirectoryFileSync = (bindings: NativeSyncBindings, call: N
     const prepare = async (picked: boolean, probe: boolean, candidate?: { path?: string | null; bookmark?: string | null }): Promise<Prepared> => {
         if (active) throw new Error('Directory File Sync owner is already active');
         const result = command({ phase: 'begin', picked, probe, path: candidate?.path ?? null, bookmark: candidate?.bookmark ?? null });
-        if (Object.keys(result).length !== 3 || typeof result.turn !== 'string' || !result.turn
+        const moved = result.moved === true;
+        if (Object.keys(result).length !== (moved ? 4 : 3) || typeof result.turn !== 'string' || !result.turn
             || typeof result.bookmark !== 'string' || !result.bookmark || result.expectedPath !== null && typeof result.expectedPath !== 'string') throw new Error('Directory File Sync authority is unavailable');
         active = result.turn;
         try {
@@ -1196,7 +1236,22 @@ export const createIosDirectoryFileSync = (bindings: NativeSyncBindings, call: N
                 warn: () => {}, error: () => {},
             });
             if (result.expectedPath !== null && result.expectedPath !== selection.canonicalPath) throw new Error('Saved directory changed');
+            if (moved) void bindings.appendLog(buildDiagnosticsLogEntry('info', 'Native iOS File Sync followed its folder to a new app container path', {
+                scope: 'native-ios', extra: { releaseCheck: 'v1.4.0/ios-file-folder-moved', outcome: 'followed' } }), true).catch(() => null);
             return { selection, bookmark: result.bookmark, expectedPath: result.expectedPath };
+        } catch (error) { finish(false); throw error; }
+    };
+    const folderSync = (selection: NativeFileSyncSelection) => createIosFileSync({ ...bindings, dropbox: undefined,
+        performFileSync: undefined, withFileFolder: undefined, pickSyncFolder: undefined,
+        emit: () => {}, trace: () => {}, scheduleBackgroundSync: () => {},
+        retireLocalAttachment: async () => { throw new NativeAttachmentCleanupUnconfirmedError(); },
+    }, selection, call, sharedState);
+    const withFileFolder = async <T>(run: (folder: NativeSync) => Promise<T>): Promise<T> => {
+        const selected = await prepare(false, false);
+        try {
+            const result = await run(folderSync(selected.selection));
+            finish(true);
+            return result;
         } catch (error) { finish(false); throw error; }
     };
     const performFileSync: NativeSyncSettingsHost['performSync'] = async (_override, options) => {
@@ -1206,23 +1261,19 @@ export const createIosDirectoryFileSync = (bindings: NativeSyncBindings, call: N
         prepared = null;
         try {
             if (candidate && (candidate.syncPath !== selected.selection.canonicalPath || candidate.syncPathBookmark !== selected.bookmark)) throw new Error('Directory selection changed');
-            const fresh = createIosFileSync({ ...bindings, dropbox: undefined, performFileSync: undefined, pickSyncFolder: undefined,
-                emit: () => {}, trace: () => {}, scheduleBackgroundSync: () => {},
-                retireLocalAttachment: async () => { throw new NativeAttachmentCleanupUnconfirmedError(); },
-            }, selected.selection, call);
+            const fresh = folderSync(selected.selection);
             const result = await fresh.settingsHost.performSync(undefined, { ...options,
                 configOverride: { backend: 'file', syncPath: selected.selection.canonicalPath, syncPathBookmark: null },
             });
-            if (probe && !result.success && result.activationMissingAttachments?.length) {
+            if (!result.success || result.skipped || result.fileSyncLockDeferred || result.remoteFenceDeferred) {
                 finish(false);
                 return result;
             }
-            if (!result.success || result.skipped || result.fileSyncLockDeferred || result.remoteFenceDeferred) throw new Error('Directory File Sync cycle did not complete');
             finish(true);
             return result;
         } catch (error) { finish(false); throw error; }
     };
-    return { performFileSync, pickSyncFolder: async () => {
+    return { performFileSync, withFileFolder, pickSyncFolder: async () => {
         prepared = await prepare(true, true);
         return { uri: prepared.selection.canonicalPath, bookmark: prepared.bookmark };
     }, close: () => { prepared = null; finish(false); } };

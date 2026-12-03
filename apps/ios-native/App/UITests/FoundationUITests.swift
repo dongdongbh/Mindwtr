@@ -43626,3 +43626,150 @@ extension FoundationUITests {
         XCTAssertEqual(found, [], "The sheet's card must reach the footer with no dimmed band")
     }
 }
+
+extension FoundationUITests {
+    private func fileSyncFolder() throws -> URL {
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("mindwtr-file-sync-" + UUID().uuidString.lowercased(), isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    private func fileSyncApp(_ seed: String, folder: URL) -> XCUIApplication {
+        let app = uiApp(), library = seedLibrary(app, seed)
+        app.launchEnvironment["MINDWTR_UI_TEST_SYNC_FOLDER"] = folder.path
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        return app
+    }
+
+    private func fileSyncPickFolder(_ app: XCUIApplication) {
+        task322OpenSync(app)
+        let screen = app.scrollViews["sync-screen"], option = app.buttons["sync-option-file"]
+        revealPagedElement(app, option, in: screen); boardTap(app, "sync-option-file")
+        let select = app.buttons["sync-select-folder"]
+        boardEnabled(select, timeout: 30); revealPagedElement(app, select, in: screen); boardTap(app, "sync-select-folder")
+    }
+
+    private func fileSyncLeaveToInbox(_ app: XCUIApplication) {
+        boardTap(app, "sync-back"); boardTap(app, "settings-back")
+        task736OpenInbox(app)
+    }
+
+    private func fileSyncWait(_ url: URL, timeout: TimeInterval = 90, _ accept: (Data) -> Bool = { _ in true }) -> Data? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let bytes = try? Data(contentsOf: url), accept(bytes) { return bytes }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        return nil
+    }
+
+    private func fileSyncPassResumeWindow() {
+        RunLoop.current.run(until: Date().addingTimeInterval(47))
+    }
+
+    func testNativeFileSyncSystemPickerOpenSavesTheFolder() throws {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("filesync-picker-1203", "FileSync picker row")]))
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        fileSyncPickFolder(app)
+        let open = app.buttons["Open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 30), "The system folder picker opens")
+        if !open.isEnabled {
+            if app.buttons["Browse"].exists { app.buttons["Browse"].tap() }
+            let device = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+            if device.waitForExistence(timeout: 10) { device.tap() }
+        }
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: open); waitForExpectations(timeout: 30)
+        open.tap()
+        XCTAssertTrue(app.staticTexts["Not set"].waitForNonExistence(timeout: 60), "Open in the system picker saves the folder")
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testNativeFileSyncEncryptedRoundTripAcrossLibraries() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), title = "FileSync owner 1203", phrase = "correct horse battery staple"
+        let peer = folder.appendingPathComponent("attachments/peer-1203.bin"), peerBytes = Data("FileSync peer attachment 1203".utf8)
+        try FileManager.default.createDirectory(at: peer.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try peerBytes.write(to: peer)
+        let owner = fileSyncApp(seedDocument(tasks: [seedTask("filesync-owner-1203", title)]), folder: folder)
+        owner.launch()
+        fileSyncPickFolder(owner)
+        XCTAssertNotNil(fileSyncWait(folder.appendingPathComponent("data.json")) { String(decoding: $0, as: UTF8.self).contains(title) },
+            "Selecting the folder writes the owner's row to data.json")
+        let screen = owner.scrollViews["sync-screen"], open = owner.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 60); revealPagedElement(owner, open, in: screen); boardTap(owner, "sync-encryption-open-enable")
+        for name in encryptionFields("enable") { task322Type(owner, "sync-encryption-" + name, phrase, secure: true) }
+        revealPagedElement(owner, owner.buttons["sync-encryption-enable"], in: screen)
+        boardTap(owner, "sync-encryption-enable")
+        XCTAssertTrue(owner.staticTexts["Sync encryption is on"].waitForExistence(timeout: 90))
+        let sealed = fileSyncWait(folder.appendingPathComponent("data.json.enc")) { $0.starts(with: Data("MWENC1".utf8)) }
+        XCTAssertNotNil(sealed, "Enable writes the encrypted document into the folder")
+        XCTAssertNil(sealed?.range(of: Data(title.utf8)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.json").path))
+        let sealedPeer = try Data(contentsOf: peer)
+        XCTAssertEqual(sealedPeer.prefix(6), Data("MWENC1".utf8), "Enable encrypts the attachment already in the folder on iOS")
+        XCTAssertNil(sealedPeer.range(of: peerBytes))
+        task337NoRestartGate(owner, timeout: 3)
+        owner.terminate()
+
+        let reader = fileSyncApp(seedDocument(), folder: folder)
+        reader.launch(); defer { reader.terminate() }
+        fileSyncPickFolder(reader)
+        let unlock = reader.buttons["sync-encryption-open"], readerScreen = reader.scrollViews["sync-screen"]
+        boardEnabled(unlock, timeout: 90); revealPagedElement(reader, unlock, in: readerScreen); boardTap(reader, "sync-encryption-open")
+        task371Type(reader, phrase)
+        revealPagedElement(reader, reader.buttons["sync-encryption-unlock"], in: readerScreen)
+        boardTap(reader, "sync-encryption-unlock")
+        XCTAssertTrue(reader.staticTexts["Sync encryption is on"].waitForExistence(timeout: 90))
+        let syncNow = reader.buttons["sync-now"]
+        revealPagedElement(reader, syncNow, in: readerScreen); boardEnabled(syncNow, timeout: 60); boardTap(reader, "sync-now")
+        boardEnabled(reader.buttons["sync-now"], timeout: 90)
+        fileSyncLeaveToInbox(reader)
+        XCTAssertTrue(reader.buttons["task-title-filesync-owner-1203"].waitForExistence(timeout: 60), "The reader decrypts the owner's row")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("data.json").path))
+        task337NoRestartGate(reader, timeout: 3)
+    }
+
+    func testNativeFileSyncRunsAutomaticallyOnResume() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), file = folder.appendingPathComponent("data.json")
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("filesync-resume-local", "FileSync resume local")]), folder: folder)
+        app.launch(); defer { app.terminate() }
+        fileSyncPickFolder(app)
+        let first = try XCTUnwrap(fileSyncWait(file) { String(decoding: $0, as: UTF8.self).contains("FileSync resume local") })
+        fileSyncLeaveToInbox(app)
+        var document = try XCTUnwrap(JSONSerialization.jsonObject(with: first) as? [String: Any])
+        let at = ISO8601DateFormatter().string(from: Date())
+        document["tasks"] = (document["tasks"] as? [[String: Any]] ?? []) + [["id": "filesync-resume-peer", "title": "FileSync resume peer",
+            "status": "inbox", "tags": [String](), "contexts": [String](), "createdAt": at, "updatedAt": at, "rev": 1, "revBy": "peer-device-1203"]]
+        try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys]).write(to: file, options: .atomic)
+        fileSyncPassResumeWindow()
+        XCTAssertFalse(app.buttons["task-title-filesync-resume-peer"].exists, "Nothing reads the folder before the resume")
+        task344BackgroundAndActivate(app)
+        XCTAssertTrue(app.buttons["task-title-filesync-resume-peer"].waitForExistence(timeout: 90), "Resume runs RN's automatic File sync")
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testNativeAutomaticFileSyncErrorOnResumeKeepsEditingOpen() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder()
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("filesync-error-local", "FileSync error local")]), folder: folder)
+        app.launch(); defer { app.terminate() }
+        fileSyncPickFolder(app)
+        XCTAssertNotNil(fileSyncWait(folder.appendingPathComponent("data.json")))
+        fileSyncLeaveToInbox(app)
+        try FileManager.default.removeItem(at: folder)
+        fileSyncPassResumeWindow()
+        task344BackgroundAndActivate(app)
+        task337NoRestartGate(app, timeout: 20)
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture); capture.tap(); capture.typeText("FileSync error still editable")
+        boardTap(app, "capture-save")
+        boardEnabled(app.buttons["FileSync error still editable"], timeout: 30)
+        task337NoRestartGate(app, timeout: 3)
+    }
+}
