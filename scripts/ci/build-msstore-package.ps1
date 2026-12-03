@@ -46,7 +46,7 @@ if ($hasWidgetsBoardProvider) {
           </com:ComServer>
         </com:Extension>
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Mindwtr" Id="MindwtrWidgetsBoard">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Mindwtr" Id="MindwtrWidgetsBoard" PublicFolder="Public">
             <uap3:Properties>
               <WidgetProvider>
                 <ProviderIcons>
