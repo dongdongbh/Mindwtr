@@ -17,7 +17,7 @@ vi.mock('./analytics-heartbeat', () => ({
     detectDesktopPlatform: () => 'linux',
     getDesktopChannel: async () => 'appimage',
     getDesktopLocale: () => 'en-US',
-    getDesktopOsMajor: () => '6',
+    getDesktopOsMajor: async () => 'linux-webkitgtk-2.48',
     getDesktopVersion: async () => '1.2.0',
 }));
 
@@ -32,7 +32,10 @@ describe('desktop startup context', () => {
         expect(logInfo).toHaveBeenCalledWith('App started', expect.objectContaining({
             scope: 'startup',
             force: true,
-            extra: expect.objectContaining({ loggingReason: 'user-enabled' }),
+            extra: expect.objectContaining({
+                loggingReason: 'user-enabled',
+                osMajor: 'linux-webkitgtk-2.48',
+            }),
         }));
     });
 });

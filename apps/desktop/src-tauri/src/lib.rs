@@ -64,6 +64,7 @@ mod macos_widget;
 mod obsidian_paths;
 mod obsidian_watcher;
 mod obsidian_writer;
+mod os_version;
 mod platform;
 mod storage;
 mod storage_layout;
@@ -2295,6 +2296,7 @@ pub fn run() {
             consume_quick_add_pending,
             get_system_theme_preference,
             ui::get_windows_regional_date,
+            os_version::get_os_major,
             set_global_quick_add_shortcut,
             hide_quick_add_window,
             get_install_source,

@@ -23,9 +23,10 @@ export async function logDesktopStartupContext(loggingEnabled: boolean): Promise
     startupContextLogged = true;
 
     const platform = detectDesktopPlatform();
-    const [channel, version, syncBackend] = await Promise.all([
+    const [channel, version, osMajor, syncBackend] = await Promise.all([
         getDesktopChannel(),
         getDesktopVersion(),
+        getDesktopOsMajor(platform),
         isTauriRuntime()
             ? import('./sync-service')
                 .then(({ SyncService }) => SyncService.getSyncBackend())
@@ -39,7 +40,7 @@ export async function logDesktopStartupContext(loggingEnabled: boolean): Promise
         extra: {
             version,
             platform,
-            osMajor: getDesktopOsMajor(platform),
+            osMajor,
             locale: getDesktopLocale(),
             channel,
             syncBackend,
