@@ -21763,7 +21763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   Data(currentTitle.utf8) == Data(title.utf8),
                   Data(project.text("title").utf8) == Data(title.utf8),
                   origin != .review || revision.utf8.elementsEqual(row.text("projectRevision").utf8),
-                  project.text("status") == (origin == .waiting ? "waiting" : "someday") else {
+                  project.text("status") == deferredProjectStatus(on: origin) else {
                 throw CocoaError(.coderReadCorrupt)
             }
             let expected: CoreObject = [
@@ -21797,11 +21797,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .waiting: rows = waiting.object("deferred").object("rows").objects("items")
         case .someday: rows = somedayProjectRows
         case .review:
-            guard reviewGuidePresented, reviewKind == "weekly", reviewGuide.object("content").text("step") == "someday" else { return nil }
-            rows = reviewGuide.objects("items").filter { $0.text("type") == "somedayProject" }
+            let status = deferredProjectStatus(on: .review)
+            guard reviewGuidePresented, reviewKind == "weekly", ["someday", "waiting"].contains(status) else { return nil }
+            rows = reviewGuide.objects("items").filter { $0.text("type") == status + "Project" }
         default: return nil
         }
         return rows.first { $0.text("id").utf8.elementsEqual(id.utf8) }
+    }
+
+    private func deferredProjectStatus(on surface: Surface) -> String {
+        switch surface {
+        case .waiting: return "waiting"
+        case .review: return reviewGuide.object("content").text("step")
+        default: return "someday"
+        }
     }
 
     func changeProjectStatus(_ status: String) async {

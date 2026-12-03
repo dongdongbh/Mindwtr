@@ -5549,6 +5549,39 @@ final class CoreHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+    func testWeeklyReviewWaitingProjectsThroughNativeReadAlias() async throws {
+        let source = try await seedReviewReadFixture(count: 1)
+        let sqlite = try SQLiteBridge(url: database)
+        let now = "2026-09-27T12:00:00.000Z"
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["review-blocked", "Blocked project", "waiting", "#94a3b8", 0, now, now, 1]))
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, reviewAt, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["review-later", "Later project", "waiting", "#94a3b8", "2036-01-01", 1, now, now, 1]))
+        sqlite.close()
+        let core = host(bundleURL: source)
+        _ = try await core.start()
+        let before = try reviewReadSnapshot()
+
+        let input: [String: Any] = ["checkpoint": try json(["step": "waiting", "startedAt": now]), "offset": 0, "limit": 20]
+        let page = try object(await core.call("menuRead", argumentsJSON: json(["weeklyReview", json(input)])))
+        XCTAssertEqual((page["step"] as? [String: Any])?["id"] as? String, "waiting")
+        let items = try XCTUnwrap(page["items"] as? [[String: Any]])
+        let first = try XCTUnwrap(items.first)
+        XCTAssertEqual(first["type"] as? String, "waitingProject")
+        XCTAssertEqual(first["id"] as? String, "review-blocked")
+        XCTAssertEqual(first["scheduled"] as? Bool, false)
+        XCTAssertEqual(first["projectRevision"] as? String, "1::" + now)
+        let last = try XCTUnwrap(items.last)
+        XCTAssertEqual(last["type"] as? String, "waitingProject")
+        XCTAssertEqual(last["id"] as? String, "review-later")
+        XCTAssertEqual(last["scheduled"] as? Bool, true)
+        XCTAssertTrue(items.dropFirst().dropLast().allSatisfy { $0["type"] as? String == "task" && $0["scheduled"] as? Bool == false })
+        let content = try XCTUnwrap(page["content"] as? [String: Any])
+        XCTAssertTrue(content["empty"] is NSNull)
+        XCTAssertEqual((content["scheduled"] as? [String: Any])?["count"] as? Int, 1)
+        XCTAssertEqual(try reviewReadSnapshot(), before)
+    }
+
     func testWeeklyReviewSomedayAndRecapThroughNativeReadAlias() async throws {
         let source = try await seedReviewReadFixture(count: 1)
         let sqlite = try SQLiteBridge(url: database)

@@ -264,6 +264,25 @@ describe('native host contract: Review, Weekly Review and Daily Review', () => {
         expect(next.items).toMatchObject([{ type: 'somedayProject', title: project.title, projectRevision: expect.any(String) }]);
     });
 
+    it('lists Waiting projects before waiting tasks and keeps future ones under Not due yet', async () => {
+        freezeClock();
+        const blocked = { ...part.projects[0], id: 'blocked', title: 'Kitchen remodel', status: 'waiting' as const, order: 0 };
+        const later = { ...part.projects[0], id: 'later', title: 'Visa renewal', status: 'waiting' as const, order: 1, reviewAt: '2099-01-01' };
+        const task = { ...part.tasks[0], id: 'reply', title: 'Reply from Sam', status: 'waiting' as const, projectId: undefined, reviewAt: undefined, startTime: undefined };
+        const { host } = await openHost(scenario(), undefined, { ...part, tasks: [task], projects: [blocked, later] });
+        const view = value(host.getWeeklyReview({ checkpoint: JSON.stringify({ step: 'waiting', startedAt: part.now }), offset: 0, limit: 10 }));
+
+        expect(view).toMatchObject({
+            step: { id: 'waiting' }, total: 3,
+            content: { empty: null, scheduled: { count: 1, label: `${view.labels.notDueYet} (1)` } },
+        });
+        expect(view.items).toMatchObject([
+            { type: 'waitingProject', id: 'blocked', title: 'Kitchen remodel', scheduled: false, projectRevision: expect.any(String) },
+            { type: 'task', row: { id: 'reply' }, scheduled: false },
+            { type: 'waitingProject', id: 'later', title: 'Visa renewal', scheduled: true, projectRevision: expect.any(String) },
+        ]);
+    });
+
     it('preserves section order across pages when the first section holds only a future project', async () => {
         freezeClock();
         const defs = [{ id: 'first', title: 'First', order: 1 }, { id: 'second', title: 'Second', order: 2 }];

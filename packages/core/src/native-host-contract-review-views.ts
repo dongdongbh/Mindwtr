@@ -251,11 +251,14 @@ export type NativeReviewWindow<T> = { total: number; items: T[] };
 export type NativeStaleProject = { id: string; title: string; daysLabel: string };
 export type NativeWeeklyReviewList = 'staleProjects' | 'aiItems' | 'dayEvents' | 'contextTasks';
 
+type NativeWeeklyReviewDeferredProject = { id: string; title: string; scheduled: boolean; projectRevision: string; areaName: string | null; color: string | null };
+
 export type NativeWeeklyReviewItem =
     | { type: 'later'; id: string; projectId: string; label: string; expanded: boolean }
     | { type: 'task'; row: NativeTaskRow; scheduled: boolean; projectId: string | null; sectionId?: string }
     | { type: 'somedaySection'; id: string; sectionId: string; title: string; count: number; scheduled: false; scheduledCount: number; scheduledLabel: string }
-    | { type: 'somedayProject'; id: string; sectionId: string; title: string; scheduled: boolean; projectRevision: string; areaName: string | null; color: string | null }
+    | ({ type: 'somedayProject'; sectionId: string } & NativeWeeklyReviewDeferredProject)
+    | ({ type: 'waitingProject' } & NativeWeeklyReviewDeferredProject)
     | { type: 'recapGroup'; id: string; title: string; count: number }
     | { type: 'recapTask'; id: string; title: string; groupId: string }
 
@@ -720,6 +723,11 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
             const pushTask = (task: Task, scheduled = false, projectId: string | null = null, sectionId?: string) => {
                 entries.push({ kind: 'task', task, scheduled, projectId, sectionId });
             };
+            const liveAreas = new Map(state.areas.filter(area => !area.deletedAt).map(area => [area.id, area]));
+            const deferredProject = (project: Project, scheduled: boolean): NativeWeeklyReviewDeferredProject => ({
+                id: project.id, title: project.title, scheduled, projectRevision: revisionOf(project),
+                areaName: (project.areaId && liveAreas.get(project.areaId)?.name) || null, color: getProjectAccentColor(project, liveAreas) ?? null,
+            });
 
             const lists = new Map<string, readonly unknown[]>();
             const nested = <T,>(key: string, items: readonly T[]) => {
@@ -784,7 +792,6 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                     tasksEmpty: view.tasks.length === 0 ? labels.calendarTasksEmpty : null,
                 };
             } else if (step === 'someday') {
-                const areas = new Map(state.areas.filter(area => !area.deletedAt).map(area => [area.id, area]));
                 for (const section of buckets.somedaySections) {
                     const visibleProjects = [...section.projects.due, ...section.projects.unscheduled];
                     const visibleTasks = [...section.tasks.due, ...section.tasks.unscheduled];
@@ -797,23 +804,26 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                     } });
                     for (const scheduled of [false, true]) {
                         for (const project of scheduled ? section.projects.scheduled : visibleProjects) entries.push({ kind: 'item', item: {
-                            type: 'somedayProject', id: project.id, sectionId: section.id, title: project.title, scheduled, projectRevision: revisionOf(project),
-                            areaName: (project.areaId && areas.get(project.areaId)?.name) || null, color: getProjectAccentColor(project, areas) ?? null,
+                            type: 'somedayProject', sectionId: section.id, ...deferredProject(project, scheduled),
                         } });
                         for (const task of scheduled ? section.tasks.scheduled : visibleTasks) pushTask(task, scheduled, null, section.id);
                     }
                 }
                 content = { step, empty: entries.length ? null : labels.listEmpty, scheduled: null };
             } else if (step === 'waiting') {
+                const projects = buckets.waitingProjects;
                 const list = getWeeklyReviewScheduledList(buckets.waitingGroups, labels);
-                if (list.total > 0) {
-                    list.visible.forEach((task) => pushTask(task));
-                    list.scheduled.forEach((task) => pushTask(task, true));
+                for (const scheduled of [false, true]) {
+                    for (const project of scheduled ? projects.scheduled : [...projects.due, ...projects.unscheduled]) {
+                        entries.push({ kind: 'item', item: { type: 'waitingProject', ...deferredProject(project, scheduled) } });
+                    }
+                    for (const task of scheduled ? list.scheduled : list.visible) pushTask(task, scheduled);
                 }
+                const scheduledCount = list.scheduled.length + projects.scheduled.length;
                 content = {
                     step,
-                    empty: list.total === 0 ? labels.nothingWaiting : null,
-                    scheduled: list.total > 0 && list.scheduled.length > 0 ? { label: list.scheduledLabel, count: list.scheduled.length } : null,
+                    empty: entries.length ? null : labels.nothingWaiting,
+                    scheduled: scheduledCount > 0 ? { label: `${labels.notDueYet} (${scheduledCount})`, count: scheduledCount } : null,
                 };
             } else if (step === 'contexts') {
                 buckets.contextGroups.forEach((group) => entries.push({ kind: 'item', item: {

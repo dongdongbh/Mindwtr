@@ -506,15 +506,15 @@ struct ReviewGuideScreen: View {
     private func somedayRows(_ rows: [CoreObject]) -> some View {
         ForEach(rows.indices, id: \.self) { index in
             let row = rows[index]
-            if row.text("type") == "somedayProject" { somedayProject(row) }
-            else { guideItem(row) }
+            guideItem(row)
         }
     }
 
-    private func somedayProject(_ project: CoreObject) -> some View {
+    private func deferredProject(_ project: CoreObject) -> some View {
         let id = project.text("id")
+        let prefix = project.text("type") == "waitingProject" ? "weekly-waiting-project-" : "weekly-someday-project-"
         return SwipeActionCard(
-            palette: palette, enabled: model.reviewActionsEnabled, busy: model.busy, id: "weekly-someday-project-" + id,
+            palette: palette, enabled: model.reviewActionsEnabled, busy: model.busy, id: prefix + id,
             leftLabel: labels.text("reactivate"), rightLabel: "", leftSystemImage: "arrow.uturn.backward",
             open: { Task { await model.openProject(project) } },
             swipe: { _ in Task { await model.activateDeferredProject(id) } },
@@ -579,7 +579,9 @@ struct ReviewGuideScreen: View {
     }
 
     @ViewBuilder private func guideItem(_ item: CoreObject) -> some View {
-        if !item.object("row").isEmpty {
+        if ["somedayProject", "waitingProject"].contains(item.text("type")) {
+            deferredProject(item)
+        } else if !item.object("row").isEmpty {
             TaskCard(row: item.object("row"), model: model, palette: palette,
                 footer: daily ? item.object("followUp").text("label") : "", hideStatusBadge: item.flag("hideStatusBadge"),
                 showFocusToggle: daily && content.text("step") == "focus", onProject: { project in Task { await model.openProject(project) } })

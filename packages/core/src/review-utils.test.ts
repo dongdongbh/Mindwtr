@@ -477,6 +477,24 @@ describe('getWeeklyReviewBuckets', () => {
         expect(buckets.somedaySections[0].projects.scheduled).toEqual([project]);
     });
 
+    it('lists live Waiting projects in project order and separates future review dates', () => {
+        const later = createProject({ id: 'later', status: 'waiting', order: 0, reviewAt: '2026-03-02' });
+        const due = createProject({ id: 'due', status: 'waiting', order: 1, reviewAt: '2026-02-28' });
+        const plain = createProject({ id: 'plain', status: 'waiting', order: 2 });
+        const deleted = createProject({ id: 'deleted', status: 'waiting', deletedAt: staleUpdatedAt });
+        const parked = createProject({ id: 'parked', status: 'someday' });
+        const buckets = getWeeklyReviewBuckets([], [plain, deleted, later, parked, due], { now: weeklyNow });
+
+        expect(buckets.waitingProjects).toEqual({ due: [due], scheduled: [later], unscheduled: [plain] });
+        expect(buildReviewSteps(buckets, { kind: 'weekly' })).toContainEqual({ id: 'waiting', hasWork: true });
+    });
+
+    it('treats a Waiting project scheduled for later like a scheduled waiting task', () => {
+        const buckets = getWeeklyReviewBuckets([], [createProject({ status: 'waiting', reviewAt: '2026-03-02' })], { now: weeklyNow });
+
+        expect(buildReviewSteps(buckets, { kind: 'weekly' })).toContainEqual({ id: 'waiting', hasWork: false });
+    });
+
     it('derives the completed-task look-back from the configured review-week window', () => {
         const reviewNow = new Date(2026, 2, 4, 12, 0, 0);
         const mondayStart = new Date(2026, 2, 2, 0, 0, 0).toISOString();

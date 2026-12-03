@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Weekly Review: the Waiting For step now lists Waiting projects too, on desktop and the native iOS and Android apps. Reactivate a project from there, or open it. A project with a future review date waits under Not due yet. (#1581)
+
 - macOS: Mindwtr now needs macOS 12 Monterey or later, the same as the Mac App Store version. On macOS 10.15 and 11, keep using 1.3.9.
 
 - Desktop: completing the last next action of an active project now opens "What's the next action?" with Complete project again. Before, it never appeared in lists that hide completed tasks, such as Next Actions, Focus and the project view. It now also opens after the `x` shortcut, saving Done in the task editor, a Board drag to Completed, a drop on Done in the sidebar, Calendar and the Pomodoro timer.

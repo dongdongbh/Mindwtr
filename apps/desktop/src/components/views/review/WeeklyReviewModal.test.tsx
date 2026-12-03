@@ -185,6 +185,32 @@ describe('WeeklyReviewGuideModal', () => {
         await waitFor(() => expect(useTaskStore.getState()._allProjects[0].status).toBe('active'));
     });
 
+    it('lists Waiting projects in the Waiting step and keeps future ones under Not due yet', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 2, 4, 12));
+        window.localStorage.setItem(storageKey, JSON.stringify({ step: 'waiting', startedAt: new Date(2026, 2, 4, 9).toISOString() }));
+        useTaskStore.setState({
+            _allProjects: [
+                { id: 'blocked', title: 'Kitchen remodel', status: 'waiting', color: '#3B82F6', order: 0, tagIds: [], createdAt: now, updatedAt: now },
+                { id: 'later', title: 'Visa renewal', status: 'waiting', color: '#3B82F6', order: 1, tagIds: [], reviewAt: '2026-04-01', createdAt: now, updatedAt: now },
+            ],
+            _allTasks: [],
+            settings: { weekStart: 'monday' },
+            updateProject: initialTaskState.updateProject,
+        });
+        render(<WeeklyReviewGuideModal onClose={vi.fn()} />);
+
+        expect(screen.getByRole('heading', { level: 1, name: 'Waiting For' })).toBeInTheDocument();
+        expect(screen.queryByText('review.waitingEmpty')).not.toBeInTheDocument();
+        expect(screen.getByText('Kitchen remodel')).toBeVisible();
+        expect(screen.queryByText('Visa renewal')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Not due yet (1)' }));
+        expect(screen.getByText('Visa renewal')).toBeVisible();
+
+        fireEvent.click(screen.getAllByRole('button', { name: 'Reactivate' })[0]);
+        await waitFor(() => expect(useTaskStore.getState()._allProjects.find((project) => project.id === 'blocked')?.status).toBe('active'));
+    });
+
     const seedProjects = (tasks: Task[] = []) => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(2026, 6, 15, 10));

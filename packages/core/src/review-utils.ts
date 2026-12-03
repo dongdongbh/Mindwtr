@@ -511,6 +511,7 @@ function getWeeklyReviewSomedaySections(
 export type WeeklyReviewBuckets = {
     inbox: Task[];
     waitingGroups: ReviewSchedulePartition<Task>;
+    waitingProjects: ReviewSchedulePartition<Project>;
     somedayGroups: ReviewSchedulePartition<Task>;
     somedaySections: WeeklyReviewSomedaySection[];
     projectEntries: WeeklyReviewProjectEntry[];
@@ -545,9 +546,12 @@ export function getWeeklyReviewBuckets(
     const inboxTasks = weekly.inbox;
     const waitingTasks = tasks.filter((task) => task.status === 'waiting' && !task.deletedAt && isTaskInActiveProject(task, projectMap));
     const somedayTasks = tasks.filter((task) => task.status === 'someday' && !task.purgedAt && isReviewable(task));
-    const somedayProjects = projects.filter((project) => project.status === 'someday' && !project.deletedAt && !project.purgedAt)
+    const liveProjectsWithStatus = (status: Project['status']) => projects
+        .filter((project) => project.status === status && !project.deletedAt && !project.purgedAt)
         .sort(compareProjectsByOrder);
+    const somedayProjects = liveProjectsWithStatus('someday');
     const waitingGroups = partitionByReviewDate(waitingTasks, now, getWaitingReviewDate);
+    const waitingProjects = partitionByReviewDate(liveProjectsWithStatus('waiting'), now);
     const somedayGroups = partitionByReviewDate(somedayTasks, now);
     const somedaySections = getWeeklyReviewSomedaySections(somedayTasks, somedayProjects, opts.somedaySections, now);
 
@@ -584,6 +588,7 @@ export function getWeeklyReviewBuckets(
     return {
         inbox: inboxTasks,
         waitingGroups,
+        waitingProjects,
         somedayGroups,
         somedaySections,
         projectEntries: weekly.projectEntries,
@@ -910,7 +915,8 @@ export function buildReviewSteps(
         || Boolean(opts.externalCalendarHasError)
         || Boolean(opts.externalCalendarLoading);
 
-    const waitingHasWork = b.waitingGroups.due.length + b.waitingGroups.unscheduled.length > 0;
+    const waitingHasWork = b.waitingGroups.due.length + b.waitingGroups.unscheduled.length > 0
+        || b.waitingProjects.due.length + b.waitingProjects.unscheduled.length > 0;
     const somedayHasWork = b.somedayGroups.due.length + b.somedayGroups.unscheduled.length > 0
         || b.somedaySections.some(({ projects }) => projects.due.length + projects.scheduled.length + projects.unscheduled.length > 0);
     const steps: ReviewStepFlags[] = [
