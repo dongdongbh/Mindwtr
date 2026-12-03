@@ -8,7 +8,7 @@
 
 一款基于「搞定」（Getting Things Done，GTD）方法的免费待办应用。可离线使用，无需账号。
 
-每月 12,000+ 台设备在用 · Windows · macOS · Linux · iOS · Android
+30,000+ 用户 · Windows · macOS · Linux · iOS · Android
 
 [**下载**](https://mindwtr.app/#download) · [功能](#功能亮点) · [文档](https://docs.mindwtr.app/) · [English](./README.md)
 
