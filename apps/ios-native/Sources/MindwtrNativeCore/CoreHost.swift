@@ -15167,7 +15167,6 @@ private final class Engine: @unchecked Sendable {
                         guard Set(row.keys) == Set(["id", "label", "visible", "status", "visibility", "sheet"]),
                               let field = row["id"] as? String, Self.taskEditorFields.contains(field),
                               seen.insert(field).inserted,
-                              !Self.taskEditorFixedFields.contains(field) || section == "basic",
                               row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
                               let visibility = row["visibility"] as? [String: Any],
                               Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
@@ -19847,7 +19846,6 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static let taskEditorFields: Set<String> = Set(["status", "project", "area", "contexts", "dueDate", "section", "startTime", "reviewAt", "recurrence", "tags", "description", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"])
-    private static let taskEditorFixedFields: Set<String> = Set(["status", "project", "section", "area"])
 
     private static func validTaskEditorFieldSheet(_ value: Any?, row: [String: Any], groupID: String, groupTitle: String) -> Bool {
         guard let field = row["id"] as? String,
@@ -19863,7 +19861,6 @@ private final class Engine: @unchecked Sendable {
               let order = sheet["order"] as? [String: Any],
               Set(order.keys) == Set(["label", "moveUp", "moveDown"]), order["label"] is String,
               validTaskEditorMoveControl(order["moveUp"]), validTaskEditorMoveControl(order["moveDown"]) else { return false }
-        if taskEditorFixedFields.contains(field) { return sheet["sections"] is NSNull }
         let sectionIDs = ["basic", "scheduling", "organization", "details"]
         guard let sections = sheet["sections"] as? [String: Any],
               Set(sections.keys) == Set(["label", "options"]), sections["label"] is String,
@@ -19945,7 +19942,7 @@ private final class Engine: @unchecked Sendable {
         case "taskEditorPreset": return ["simple", "standard", "full"].contains(edit["value"] as? String ?? "")
         case "taskEditorSectionOpen": return ["scheduling", "organization", "details"].contains(edit["section"] as? String ?? "") && isBoolean(edit["value"])
         case "taskEditorFieldVisible": return taskEditorFields.contains(edit["field"] as? String ?? "") && isBoolean(edit["value"])
-        case "taskEditorFieldSection": return taskEditorFields.subtracting(taskEditorFixedFields).contains(edit["field"] as? String ?? "") && ["basic", "scheduling", "organization", "details"].contains(edit["value"] as? String ?? "")
+        case "taskEditorFieldSection": return taskEditorFields.contains(edit["field"] as? String ?? "") && ["basic", "scheduling", "organization", "details"].contains(edit["value"] as? String ?? "")
         case "taskEditorOrder": return taskEditorFields.contains(edit["field"] as? String ?? "") && validTaskEditorOrderValue(edit["value"])
         case "defaultArea": return (edit["value"] as? String).map { $0.utf16.count <= 500 } == true
         case "defaultScheduleTime": return (edit["value"] as? String).map { $0.utf16.count <= 50 } == true

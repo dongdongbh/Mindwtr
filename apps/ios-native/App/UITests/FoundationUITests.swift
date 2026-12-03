@@ -26025,7 +26025,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-field-done")
         XCTAssertEqual(app.buttons["gtd-editor-group-details"].value as? String, "Collapse")
         task145OpenField(app, "status", group: "basic")
-        XCTAssertFalse(app.buttons["gtd-field-section-basic"].exists)
+        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635")
         XCTAssertFalse(up.isEnabled)
         task145Move(app, "moveDown")
         task145Move(app, "moveUp"); XCTAssertFalse(up.isEnabled)
@@ -26210,7 +26210,7 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task143-empty", "Task143 empty editor")]))]
         app.launch(); task143OpenField(app, "status")
-        XCTAssertFalse(app.buttons["gtd-field-section-basic"].exists); boardTap(app, "gtd-field-done")
+        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635"); boardTap(app, "gtd-field-done")
         for section in ["scheduling", "basic", "details"] {
             task143OpenField(app); task143Pick(app, section)
             if section == "scheduling" {

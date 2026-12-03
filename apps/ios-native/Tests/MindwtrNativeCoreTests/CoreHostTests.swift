@@ -15633,16 +15633,13 @@ final class CoreHostTests: XCTestCase {
         let editor = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(editor["groups"] as? [[String: Any]])
         let fields = groups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        let fixed = Set(["status", "project", "section", "area"])
         for row in fields {
             let id = try XCTUnwrap(row["id"] as? String)
             let sheet = try XCTUnwrap(row["sheet"] as? [String: Any])
             let visible = try XCTUnwrap(sheet["visible"] as? [String: Any])
             XCTAssertEqual(visible["value"] as? Bool, row["visible"] as? Bool)
-            if fixed.contains(id) {
-                XCTAssertTrue(sheet["sections"] is NSNull)
-            } else {
-                let sections = try XCTUnwrap(sheet["sections"] as? [String: Any])
+            do {
+                let sections = try XCTUnwrap(sheet["sections"] as? [String: Any], "Every field can move to any section since #1635: " + id)
                 let choices = try XCTUnwrap(sections["options"] as? [[String: Any]])
                 XCTAssertEqual(choices.compactMap { $0["value"] as? String }, ["basic", "scheduling", "organization", "details"])
                 XCTAssertEqual(choices.filter { $0["selected"] as? Bool == true }.count, 1)
@@ -15659,7 +15656,6 @@ final class CoreHostTests: XCTestCase {
                                        "edit": ["type": "taskEditorFieldSection", "field": "description", "value": "scheduling"],
                                        "expected": witness]
         let malformedEdits: [[String: Any]] = [
-            ["type": "taskEditorFieldSection", "field": "status", "value": "scheduling"],
             ["type": "taskEditorFieldSection", "field": "unknown143", "value": "basic"],
             ["type": "taskEditorFieldSection", "field": "description", "value": "unknown143"],
             ["type": "taskEditorFieldSection", "field": "description", "value": 1],
