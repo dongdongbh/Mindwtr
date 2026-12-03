@@ -9,8 +9,12 @@ Mindwtr is a local-first GTD system built as a Bun workspace monorepo. The share
 - `apps/desktop`
   Tauri + React shell. Uses the shared core store with desktop-specific UI state, native dialogs, filesystem access, and SQLite-backed persistence.
   The Rust side also hosts the optional Local API (`local_api.rs`), a REST server for scripts and the MCP helper's API mode. The built-in MCP server (`mcp_server.rs`) runs in the same process, over authenticated streamable HTTP on `127.0.0.1:8722`. Its tools (`mcp_tools.rs`) only adapt arguments and call the same Local API operations; `local_query.rs` holds the task queries both share.
-- `apps/mobile`
-  Expo + React Native shell. Reuses the core store and sync logic with mobile-specific storage, navigation, notifications, and calendar integrations.
+- `apps/ios-native`
+  Native iOS app in Swift and SwiftUI ([ADR 0029](./adr/0029-native-clients-host-the-typescript-core.md)). Runs `@mindwtr/core` in-process inside JavaScriptCore from a bundle built by `apps/ios-native/scripts/build-bundle.mjs`. Swift handles SQLite execution, Keychain access, notifications, EventKit calendar access, the Share Extension, widgets, and Apple Watch integration. Release builds keep the `tech.dongdongbh.mindwtr` bundle identifier so they install as an update over React Native 1.3.x with data and settings preserved; local development builds can use `tech.dongdongbh.mindwtr.native.dev`.
+- `apps/android-native`
+  Native Android app in Kotlin and Jetpack Compose ([ADR 0029](./adr/0029-native-clients-host-the-typescript-core.md)). Runs `@mindwtr/core` in-process inside QuickJS from a bundle built by `apps/android-native/scripts/build-bundle.mjs`. Kotlin handles SQLite execution, durable write journaling, Android Keystore secrets, WorkManager background jobs, notifications, AppSearch, and home-screen widgets. Release builds keep the `tech.dongdongbh.mindwtr` package name so they update React Native 1.3.x in place with data and settings kept; debug builds use `tech.dongdongbh.mindwtr.nativeclient.dev`.
+- `apps/mobile` (legacy, frozen at 1.3.x)
+  Legacy Expo + React Native app, frozen after 1.3.9. It never ships 1.4.x and gets no new work; all mobile work goes to `apps/ios-native` and `apps/android-native`. It remains in the repository for now because the native apps still compile shared modules from `apps/mobile/modules` (such as `sync-file-lock`, `attachment-file-installer`, `cloudkit-sync`, `watch-connectivity`, `whisper-engine`, and `android-widget`) and the iOS widget and Watch sources (`apps/mobile/widgets-ios`, `apps/mobile/targets/watch`), F-Droid and IzzyOnDroid build recipes still point at it until they switch to native, and parity test fixtures were captured from it. It will be removed once native has been rolled out for at least 30 days and two native maintenance releases have shipped.
 - `apps/cloud`
   Self-hosted sync endpoint. Stores one JSON namespace plus attachments per bearer token and merges incoming app data using the same shared sync semantics.
 - `apps/mcp-server`
@@ -22,6 +26,8 @@ Mindwtr is a local-first GTD system built as a Bun workspace monorepo. The share
 2. The store sanitizes and persists the full app snapshot through a platform storage adapter.
 3. Optional sync services read remote state, merge in memory, then write back local and remote snapshots.
 4. Derived views are recomputed from canonical store data plus view filters instead of mutating persisted records for presentation.
+
+On desktop, React components read and mutate the core store in the webview runtime. On iOS and Android, SwiftUI and Jetpack Compose screens call typed host contracts in the embedded JS runtime (JavaScriptCore on iOS, QuickJS on Android); `@mindwtr/core` runs domain, query, and sync logic there and delegates SQLite, file, network, and secret I/O back to Swift or Kotlin. See [CONTRIBUTING.md](./CONTRIBUTING.md), [`apps/ios-native/README.md`](../apps/ios-native/README.md), and [`apps/android-native/README.md`](../apps/android-native/README.md) for how to build and test each app.
 
 The design goal is that GTD behavior, merge logic, and validation live once in core, while platform apps handle input, rendering, and OS integration.
 

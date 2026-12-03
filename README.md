@@ -182,6 +182,8 @@ For APT/RPM repo setup, source builds, portable ZIPs, mobile store variants, and
 
 Want to connect other tools? Explore the [local API](https://docs.mindwtr.app/power-users/local-api), the [MCP server](https://docs.mindwtr.app/power-users/mcp), or [host the web app and sync server yourself](https://docs.mindwtr.app/data-sync/cloud-deployment). These are optional.
 
+Building from source? Mindwtr is a Bun monorepo built around a shared TypeScript core ([`packages/core`](packages/core)). Desktop lives in [`apps/desktop`](apps/desktop) (Tauri + React), the sync server lives in [`apps/cloud`](apps/cloud), and since 1.4.0 the mobile apps are native: [`apps/ios-native`](apps/ios-native) (Swift + SwiftUI, running core in JavaScriptCore) and [`apps/android-native`](apps/android-native) (Kotlin + Jetpack Compose, running core in QuickJS). [`apps/mobile`](apps/mobile) is the legacy 1.3.x React Native app; it is frozen and gets no new work. See [CONTRIBUTING.md](docs/CONTRIBUTING.md) and [ARCHITECTURE.md](docs/ARCHITECTURE.md) to build and test.
+
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## Community

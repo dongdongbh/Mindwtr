@@ -12,8 +12,11 @@ Thanks for your interest in improving Mindwtr. This guide covers:
 Mindwtr is a Bun monorepo with:
 
 - Desktop app (`apps/desktop`): Tauri + React + Vite
-- Mobile app (`apps/mobile`): Expo + React Native
+- iOS app (`apps/ios-native`): Swift + SwiftUI, running `@mindwtr/core` in JavaScriptCore
+- Android app (`apps/android-native`): Kotlin + Jetpack Compose, running `@mindwtr/core` in QuickJS
 - Shared core package (`packages/core`): state models, storage adapters, and shared logic
+- Cloud sync server (`apps/cloud`) and MCP server (`apps/mcp-server`)
+- Legacy mobile app (`apps/mobile`): Expo + React Native, frozen at 1.3.x (last release 1.3.9) with no new work
 
 
 ## Before you begin
@@ -79,8 +82,8 @@ Run all commands from the repository root.
 - Rust toolchain (required for Tauri desktop build/dev)
 - System webview dependencies for Tauri on your OS
 - On Windows: Visual Studio 2022 C++ Build Tools (pin the MSVC v143 toolset — the 2026 toolchain currently fails to link the `whisper-rs` transcription bindings with LNK1120 unresolved C-runtime externals), CMake, and LLVM (`libclang` for `whisper-rs` `bindgen`). Windows 10 and 11 normally include WebView2.
-- Expo tooling for mobile development
-- Android SDK and/or Xcode if building mobile natively
+- For native Android (`apps/android-native`): JDK 17 and the Android SDK (`compileSdk` 36) with Android NDK `27.1.12297006` and CMake `3.22.1` (SDK packages `ndk;27.1.12297006` and `cmake;3.22.1`)
+- For native iOS (`apps/ios-native`): macOS with Xcode and Python 3
 
 ### Install dependencies
 
@@ -118,23 +121,36 @@ Desktop UI only (browser/Vite):
 bun desktop:web
 ```
 
-Mobile (Expo):
+Native Android (`apps/android-native`):
+
+Build the QuickJS core bundle from the repository root, then assemble the isolated debug APK (`tech.dongdongbh.mindwtr.nativeclient.dev`, output at `apps/android-native/android/app/build/outputs/apk/play/debug/app-play-debug.apk` or `apps/android-native/android/app/build/outputs/apk/foss/debug/app-foss-debug.apk`):
 
 ```bash
-bun mobile:start
+node apps/android-native/scripts/build-bundle.mjs
+cd apps/android-native/android
+./gradlew :app:assembleDebug
 ```
 
-Mobile on device/emulator:
+Native iOS (`apps/ios-native`, on macOS with Xcode):
+
+Prepare the local Whisper vendor files, build the JavaScriptCore bundle (`apps/ios-native/Resources/core-host.js` and `apps/ios-native/Resources/label-keys.json`), and open `apps/ios-native/MindwtrNative.xcodeproj` (scheme `MindwtrNative`) in Xcode, or run the full local validation script:
 
 ```bash
-bun mobile:android
-bun mobile:ios
+python3 apps/mobile/modules/whisper-engine/scripts/prepare_vendor.py node_modules/whisper.rn
+bun apps/ios-native/scripts/build-bundle.mjs
+bash apps/ios-native/scripts/validate.sh
 ```
+
+For an isolated device or simulator development variant (`tech.dongdongbh.mindwtr.native.dev`), generate `apps/ios-native/MindwtrNativeDev.generated.xcodeproj` with `python3 apps/ios-native/scripts/create-dev-project.py`. Release builds on both iOS and Android use `tech.dongdongbh.mindwtr` so they install as an update over React Native 1.3.x with data and settings kept. Version 1.4.0 is currently in release candidates (TestFlight on iOS; Google Play testing tracks and GitHub prerelease APKs on Android). See [`apps/ios-native/README.md`](../apps/ios-native/README.md) and [`apps/android-native/README.md`](../apps/android-native/README.md) for details.
+
+Legacy mobile (`apps/mobile`): frozen at 1.3.x (last release 1.3.9) and receives no new work. All new mobile changes go to `apps/ios-native` and `apps/android-native`. `apps/mobile` remains in the repository for now because the native apps still compile shared modules from `apps/mobile/modules` (such as `sync-file-lock`, `attachment-file-installer`, `cloudkit-sync`, `watch-connectivity`, `whisper-engine`, and `android-widget`) and the iOS widget and Watch sources (`apps/mobile/widgets-ios`, `apps/mobile/targets/watch`), F-Droid and IzzyOnDroid build recipes still point at it until they switch to native, and parity test fixtures were captured from it. It will be removed once native has been rolled out for at least 30 days and two native maintenance releases have shipped.
 
 ### Useful structure reference
 
 - `apps/desktop/src`: desktop UI and desktop integrations
-- `apps/mobile`: mobile UI and native bridge code
+- `apps/ios-native`: native iOS app (Swift + SwiftUI) and JavaScriptCore host
+- `apps/android-native`: native Android app (Kotlin + Jetpack Compose), QuickJS host, and shared native bundle contracts (`apps/android-native/bundle`)
+- `apps/mobile`: legacy 1.3.x React Native app, plus shared native modules and iOS widget/Watch sources still compiled by the native apps
 - `packages/core/src`: shared business logic, store, sync, and utilities
 - `scripts/`: release and utility scripts
 - `docs/`: markdown docs used by the project
@@ -153,16 +169,19 @@ Before pushing, run the baseline local verification gate:
 bun run verify
 ```
 
-`bun run verify` chains typecheck (core, cloud, desktop, mobile, and mcp), lint
-for every workspace app, the five workspace unit-test suites, the Rust suite
-(`native:test`, a few seconds once the cargo cache is warm), the governance
-checks, and schema checks. The governance checks (`bun run governance`, which is
-`scripts/ci/governance.sh`) are the same script the CI governance job runs:
-locale parity, README parity, store and workflow metadata, and the release
-script tests. Add a new governance check to that script, not to the workflow.
-A check whose tool is not installed locally is skipped with a message; in CI a
-missing tool fails. CI also runs performance budgets, coverage thresholds, and
-Expo Doctor.
+`bun run verify` chains typecheck (core, native-host, cloud, desktop, legacy
+mobile, and mcp), lint for every workspace app, the five workspace unit-test
+suites, the Rust suite (`native:test`, a few seconds once the cargo cache is
+warm), the governance checks, and schema checks. The governance checks
+(`bun run governance`, which is `scripts/ci/governance.sh`) are the same script
+the CI governance job runs: locale parity, README parity, store and workflow
+metadata, and the release script tests. Add a new governance check to that
+script, not to the workflow. A check whose tool is not installed locally is
+skipped with a message; in CI a missing tool fails. CI builds native Android and
+runs its JVM tests and the native core-bundle tests (`bun run test:native-bundle`),
+along with performance budgets, coverage thresholds, and the legacy `apps/mobile`
+checks while `apps/mobile` stays in the repo. Native iOS builds and tests
+currently run on macOS machines rather than in GitHub CI.
 
 Run `bun run native:test` on its own while iterating on
 `apps/desktop/src-tauri/`, and run
@@ -189,7 +208,27 @@ Core tests:
 bun run --filter @mindwtr/core test
 ```
 
-Mobile tests:
+Native core-bundle host tests (shared Android and iOS JS host contracts):
+
+```bash
+bun run test:native-bundle
+```
+
+Native Android JVM unit and variant identity tests (run `node apps/android-native/scripts/build-bundle.mjs` from the repo root first):
+
+```bash
+cd apps/android-native/android
+./gradlew :app:testDebugUnitTest --offline
+```
+
+Native iOS bundle, Swift package JavaScriptCore/SQLite tests, and simulator build check (macOS):
+
+```bash
+python3 apps/mobile/modules/whisper-engine/scripts/prepare_vendor.py node_modules/whisper.rn
+bash apps/ios-native/scripts/validate.sh
+```
+
+Legacy React Native tests (kept while `apps/mobile` remains in the repo):
 
 ```bash
 bun run --filter mobile test
@@ -208,11 +247,11 @@ bun run test:e2e
 - Keep imports grouped: external, workspace/internal, then relative.
 - Match file-local formatting conventions:
   - desktop/core usually 4 spaces
-  - mobile usually 2 spaces
+  - native iOS Swift (`apps/ios-native`) and native Android Kotlin (`apps/android-native`) follow surrounding file indentation (4 spaces); legacy `apps/mobile` uses 2 spaces
 - Do not add explanatory comments, doc comments, docstrings, or commented-out code to project-owned source or configuration files, including YAML manifests. Use clear names and tests to express intent. Put design rationale in engineering docs.
 - Preserve required license and attribution notices, shebangs, and directives used by compilers, type checkers, linters, and test runners. See the [code style guide](development/code-style.md) for exceptions and how to run the **Comment Policy** check locally.
 - Favor accessibility-oriented test queries (`getByRole`, `getByLabelText`).
-- Mobile popups: any transparent-modal popup that contains a `TextInput` must use the shared `useAndroidKeyboardInset` hook so it stays above the Android soft keyboard.
+- Keep mobile domain, view-projection, and sync rules in `packages/core` and the shared host bundle (`apps/android-native/bundle`), not duplicated in Swift or Kotlin.
 - Markdown editor changes need regression tests for the historical failure modes (cursor jump on tap, scroll-into-view, keyboard-height padding, toolbar timing) — these have each shipped as production bugs before.
 
 Naming:

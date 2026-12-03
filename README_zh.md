@@ -184,6 +184,8 @@ APT/RPM 仓库配置、源码构建、便携版 ZIP、移动商店变体与 Dock
 
 需要连接其他工具？Mindwtr 提供[本地 API](https://docs.mindwtr.app/power-users/local-api) 和 [MCP 服务器](https://docs.mindwtr.app/power-users/mcp)，也支持[自行部署网页版与同步服务器](https://docs.mindwtr.app/data-sync/cloud-deployment)。这些都是可选的。
 
+从源码构建？Mindwtr 是一个围绕共享 TypeScript 核心包（[`packages/core`](packages/core)）组织的 Bun 单体仓库。桌面端位于 [`apps/desktop`](apps/desktop)（Tauri + React），同步服务器位于 [`apps/cloud`](apps/cloud)；自 1.4.0 起，移动端改为原生应用：[`apps/ios-native`](apps/ios-native)（Swift + SwiftUI，在 JavaScriptCore 中运行核心包）和 [`apps/android-native`](apps/android-native)（Kotlin + Jetpack Compose，在 QuickJS 中运行核心包）。[`apps/mobile`](apps/mobile) 是旧版 1.3.x React Native 应用，现已冻结，不再接受新开发。构建与测试说明请见 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 和 [ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 
 ## 社区

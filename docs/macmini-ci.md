@@ -1,16 +1,18 @@
 # Mac mini native CI
 
+> **Legacy 1.3.x React Native lane.** The CI workflow and Expo prebuild steps documented below were built for the legacy 1.3.x React Native iOS app in `apps/mobile` (frozen after 1.3.9). Since 1.4.0, the current iOS app is `apps/ios-native` (Swift + SwiftUI): GitHub CI does not run native iOS builds, and `apps/ios-native` builds, tests, and TestFlight release candidates run on macOS machines (see [`apps/ios-native/README.md`](../apps/ios-native/README.md)). GitHub CI builds native Android (`apps/android-native`) and runs its JVM and core-bundle tests.
+
 `Native Platform CI` uses Xcode 27 for iOS and keeps Android, desktop, and all
 pull requests on GitHub-hosted runners. With repository variable
 `MACMINI_NATIVE_CI=true`, the
 Xcode 27 lane for pushes/manual runs on `main` runs on the Mac mini, with no
 duplicate hosted iOS build. Disabling Mac routing uses the hosted Xcode 27 lane.
 
-iOS App Store releases run separately on the hosted `xcode-27` runner and require
+Legacy 1.3.x (`apps/mobile`) iOS App Store releases ran separately on the hosted `xcode-27` runner and required
 Xcode 27.0 build `27A266a`, the toolchain recorded in the validation runs below.
-A different build fails before signing/upload and requires an explicit toolchain
-update. Xcode 26 is no longer a routine iOS CI or release lane. The Mac remains
-an unsigned validation runner; release signing stays in the hosted release job.
+A different build failed before signing/upload and required an explicit toolchain
+update. Xcode 26 was retired as a routine iOS CI or release lane. In that workflow, the Mac remained
+an unsigned validation runner while release signing stayed in the hosted release job.
 
 The public Ubuntu job dispatches `native.yml` in the private
 `dongdongbh/Mindwtr-native-ci` repository, waits for its result, and copies its
@@ -42,7 +44,7 @@ runner**; workflow conditions alone cannot safely isolate a public PR runner.
 Swift and Xcode intermediates live under
 `/Users/mindwtr-ci/Library/Caches/MindwtrNativeCI/<compiler-hash>/`.
 The checkout retains `node_modules`; other generated/untracked sources are
-removed before every build. Expo regenerates its native project on every run.
+removed before every build. For the legacy `apps/mobile` lane, Expo regenerates its native project on every run.
 Xcode uses `-jobs 4`; the single runner serializes heavy jobs.
 
 Every Xcode 27 run retains the native Swift suites, SDK checks, Watch simulator

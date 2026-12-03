@@ -1,5 +1,7 @@
 # Mobile feature map (Expo + React Native)
 
+> **Legacy surface.** This page describes the legacy React Native app in `apps/mobile`, which is frozen at 1.3.x (last release 1.3.9) and gets no new work. Current mobile surfaces are in [docs/feature-map/ios-native.md](ios-native.md) (`apps/ios-native`) and [docs/feature-map/android-native.md](android-native.md) (`apps/android-native`).
+
 Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels below come from `packages/core/src/i18n/locales/en.ts`. The URL scheme is `mindwtr` (`apps/mobile/app.json`).
 
 ## Launch for testing
