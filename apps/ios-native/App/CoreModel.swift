@@ -504,6 +504,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focus: CoreObject = [:]
     private(set) var focusShowDetails = false
     private(set) var collapsedFocusSections: Set<String> = []
+    private(set) var focusOnlyFold = false
     private(set) var collapsedFocusGroups: [String: [String]] = [:]
     private(set) var focusCurrent = false { didSet { schedulePublishShownState() } }
     private(set) var focusLoading = false { didSet { schedulePublishShownState() } }
@@ -7834,6 +7835,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
         collapsedFocusSections = Set(focusSectionKeys.filter { expanded[$0] == false })
+        focusOnlyFold = preferenceDefaults.bool(forKey: focusExpandedSectionsPreference + ".focusOnly")
         collapsedFocusGroups = [:]
         if let stored = preferenceDefaults.dictionary(forKey: focusExpandedSectionsPreference + ".groups") {
             for (section, value) in stored where focusSectionKeys.contains(section) {
@@ -48824,23 +48826,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func toggleFocusSection(_ key: String) {
         if heldWhileBusy({ [weak self] in self?.toggleFocusSection(key) }) { return }
         guard focusControlsEnabled, focusSectionKeys.contains(key) else { return }
-        if !collapsedFocusSections.insert(key).inserted { collapsedFocusSections.remove(key) }
+        collapsedFocusSections = NativeFocusOnlyFold.toggledSection(key, shown: NativeFocusOnlyFold.shown(
+            sections: focus.objects("sections"), collapsed: collapsedFocusSections, focusOnly: focusOnlyFold), collapsed: collapsedFocusSections)
+        focusOnlyFold = false
         saveFocusExpandedSections()
+    }
+
+    func focusSectionShown(_ section: CoreObject) -> Bool {
+        NativeFocusOnlyFold.shows(section.text("key"), keepsOpen: section.flag("keepsOpen"), collapsed: collapsedFocusSections, focusOnly: focusOnlyFold)
     }
 
     func toggleOtherFocusSections() {
         if heldWhileBusy({ [weak self] in self?.toggleOtherFocusSections() }) { return }
-        let otherKeys = focusSectionKeys.filter { $0 != "focus" }
-        let visible = Set(focus.objects("sections").filter { $0.number("total") > 0 }.map { $0.text("key") })
-            .union(focus.objects("reviewProjects").isEmpty ? [] : ["reviewProjects"])
-        let visibleOthers = visible.intersection(Set(otherKeys))
-        guard focusControlsEnabled, !visibleOthers.isEmpty else { return }
-        if visibleOthers.contains(where: { !collapsedFocusSections.contains($0) }) {
-            collapsedFocusSections.formUnion(otherKeys)
-        } else {
-            collapsedFocusSections.subtract(otherKeys)
-        }
-        collapsedFocusSections.remove("focus")
+        let visibleOthers = focus.objects("sections").contains { $0.number("total") > 0 && $0.text("key") != "focus" }
+            || !focus.objects("reviewProjects").isEmpty
+        guard focusControlsEnabled, visibleOthers else { return }
+        let next = NativeFocusOnlyFold.toggledFocusOnly(focusOnlyFold)
+        collapsedFocusSections = next.collapsed
+        focusOnlyFold = next.focusOnly
         saveFocusExpandedSections()
     }
 
@@ -48848,6 +48851,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         preferenceDefaults.set(Dictionary(uniqueKeysWithValues: focusSectionKeys.map {
             ($0, !collapsedFocusSections.contains($0))
         }), forKey: focusExpandedSectionsPreference)
+        preferenceDefaults.set(focusOnlyFold, forKey: focusExpandedSectionsPreference + ".focusOnly")
     }
 
     func editFocusControl(_ edit: CoreObject) {

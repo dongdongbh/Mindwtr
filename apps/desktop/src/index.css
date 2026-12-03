@@ -737,6 +737,35 @@
 
 @layer components {
 
+  [data-focus-row] {
+    border: 1px solid hsl(var(--primary));
+    background-color: hsl(var(--primary) / 0.1);
+  }
+
+  .dark [data-focus-row] {
+    background-color: hsl(var(--primary) / 0.12);
+  }
+
+  [data-focus-row] .status-pill {
+    background-color: hsl(var(--card));
+  }
+
+  .theme-catppuccin-macchiato [data-focus-row] {
+    background-color: hsl(var(--primary) / 0.06);
+  }
+
+  .theme-eink [data-focus-row] {
+    border-width: 2px;
+    background-color: transparent;
+  }
+
+  @media (prefers-contrast: more) {
+    :root [data-focus-row] {
+      border-width: 2px;
+      background-color: transparent;
+    }
+  }
+
 
   [data-settings-highlight] {
     outline: 2px solid hsl(var(--primary) / 0.7);

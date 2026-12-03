@@ -10932,6 +10932,36 @@ final class FoundationUITests: XCTestCase {
     func testFocusSectionFoldsSurviveRestart() { focusFoldFlow() }
     func testFocusSectionFoldsLargestText() { focusFoldFlow() }
 
+    func testFocusOnlyKeepsOverdueTodayOpen() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("focus-only-starred", "Focus only starred", status: "next", ["isFocusedToday": true]),
+            seedTask("focus-only-overdue", "Focus only overdue", status: "next", ["dueDate": "2026-01-15"]),
+            seedTask("focus-only-next", "Focus only next", status: "next")]))]
+        app.launch()
+        boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["focus-toggle-sections"])
+        app.buttons["focus-toggle-sections"].tap()
+        XCTAssertEqual(app.buttons["focus-section-schedule"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["focus-section-next"].value as? String, "Expand")
+        XCTAssertTrue(app.buttons["task-title-focus-only-overdue"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["task-title-focus-only-next"].exists)
+        app.terminate(); app.launch()
+        boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["focus-toggle-sections"])
+        XCTAssertEqual(app.buttons["focus-section-schedule"].value as? String, "Collapse")
+        XCTAssertTrue(app.buttons["task-title-focus-only-overdue"].waitForExistence(timeout: 5))
+        app.buttons["focus-section-schedule"].tap()
+        XCTAssertEqual(app.buttons["focus-section-schedule"].value as? String, "Expand")
+        XCTAssertEqual(app.buttons["focus-section-next"].value as? String, "Expand")
+        app.buttons["focus-toggle-sections"].tap()
+        XCTAssertEqual(app.buttons["focus-section-schedule"].value as? String, "Collapse")
+        app.buttons["focus-toggle-sections"].tap()
+        XCTAssertEqual(app.buttons["focus-section-next"].value as? String, "Collapse")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Focus only keeps overdue Today open"
+        shot.lifetime = .keepAlways; add(shot); app.terminate()
+    }
+
     private func focusFoldFlow() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [

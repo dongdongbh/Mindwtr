@@ -279,7 +279,7 @@ private fun LazyListScope.stepHeading(icon: ImageVector, title: String, hint: St
 
 @Composable
 private fun ReviewRow(model: InboxViewModel, row: TaskRow) = with(model.menu) {
-    TaskRowItem(model, row, status = RowStatus.Badge, details = true, actions = RowActions(
+    TaskRowItem(model, row, status = RowStatus.Icon, details = true, actions = RowActions(
         status = { status -> act("reviewAction", setTaskStatus(row.id, status, row.taskRevision)) },
         delete = { act("reviewAction", trashTask(row.id, row.taskRevision)) },
     ))

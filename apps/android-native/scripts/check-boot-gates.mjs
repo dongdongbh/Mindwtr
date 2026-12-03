@@ -2606,7 +2606,7 @@ assert.match(source('MainActivity.kt'), /screen == Screen\.Projects && openProje
     'a project selection draws the menu dialogs once: not again over a menu screen, which draws its own');
 assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject\(null\)\s+keepProjectReturn\(null\)\s+menu\.endBulk\("project"\)/, 'closing a project ends its selection, so reopening starts clean');
 assert.match(bulkUi, /BarButton\(t\("projects\.reorderTasks"\), idle, c\.filterBg, c\.text, tag = "task-list-reorder-shortcut", action = reorder\)/, 'the bar\'s Reorder carries RN\'s test ID');
-assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Badge, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
+assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Icon, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
 
 assert.match(model, /if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+return if \(start == null\) view else readProject\(runtime, id, null, depth\)/);
 assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) keepProject\(null\)\s+project = detail/,
@@ -3691,7 +3691,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /private fun leave\(back: MenuScreen\?\) \{\s+shell\.closeRowChecklists\(\)\s+if \(leavesSavedContexts\(screen, back, own\("contexts"\)\)\) keepContextsSavedFilter\(null\)/, 'leaving the stacked Contexts screen drops its saved filter and temporary sort, as RN unmounts it (#1485 D2)');
     assert.match(menuModel, /internal fun leavesSavedContexts\(from: MenuScreen\?, to: MenuScreen\?, own: JSONObject\) =\s+from == MenuScreen\.Contexts && to != MenuScreen\.Contexts && !own\.isNull\("savedFilterId"\)/);
     const widgetListKt = source('WidgetListScreen.kt');
-    assert.match(widgetListKt, /TaskRowItem\(model, it, status = RowStatus\.Badge, details = true\)/);
+    assert.match(widgetListKt, /TaskRowItem\(model, it, status = RowStatus\.Icon, details = true\)/);
     assert.doesNotMatch(code(widgetListKt), /getString\("(id|status|title)"\)|filter\s*\{|sorted/, 'the screen draws core\'s list, no policy of its own');
 }
 
@@ -3745,7 +3745,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /"savedSearch" -> JSONObject\(\)\.put\("id", own\.optString\("id"\)\)/);
     assert.match(savedSearchUi, /confirm\(delete\.getJSONObject\("confirm"\), JSONObject\(\)\.put\("id", view\.getString\("id"\)\), "savedSearchDelete"\)/);
     assert.match(menuModel, /"savedSearchDelete" -> if \(screen == MenuScreen\.SavedSearch && own\("savedSearch"\)\.optString\("id"\) == JSONObject\(action\.title\)\.getString\("id"\)\) closeScreen\(\)/);
-    assert.match(savedSearchUi, /TaskRowItem\(model, it, status = RowStatus\.Badge, details = true\)/, 'rows keep the lists\' own commands and editor');
+    assert.match(savedSearchUi, /TaskRowItem\(model, it, status = RowStatus\.Icon, details = true\)/, 'rows keep the lists\' own commands and editor');
 
 
     assert.match(sweepKt, /private fun <T> wholeView\(read: \(\) -> T\): T \{\s+repeat\(STALE_READS - 1\) \{\s+try \{\s+return read\(\)\s+\} catch \(failure: Exception\) \{\s+if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+\}\s+\}\s+return read\(\)/);
@@ -10389,7 +10389,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(editor, /FieldHeading\(Lucide\.Type, t\("taskEdit\.titleLabel"\)[\s\S]{0,1500}testTag\("task-edit-focus-star"\)[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)[\s\S]{0,300}val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
     assert.doesNotMatch(editor, /FocusStar\(focused, !starEnabled, 22/);
 
-    assert.match(source('TaskRowView.kt'), /\.heightIn\(min = 44\.dp\)\.clip\(shape\)\.background\(colors\.bg\)\s+\.then\(tap\)/);
+    assert.match(source('TaskRowView.kt'), /Box\(Modifier\.padding\(start = 8\.dp\)\.size\(44\.dp\)\.then\(tap\), contentAlignment = Alignment\.Center\) \{\s+Icon\(Lucide\.CircleDot, null, tint = colors\.text, modifier = Modifier\.size\(20\.dp\)\)/, 'every row\'s status control is the colored 20 dp icon in a 44 dp target, as iOS draws it (#1302)');
 
 
     const attachmentLink = /if \(plan\.getString\("kind"\) == "link"\) \{([\s\S]*?)\n    \}/.exec(source('Attachments.kt'))?.[1] ?? '';

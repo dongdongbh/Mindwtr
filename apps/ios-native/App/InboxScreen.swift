@@ -1054,7 +1054,7 @@ private struct FocusSurface: View {
         Set(focusSections.map { $0.text("key") }.filter { ["schedule", "next", "upcoming", "reviewDue"].contains($0) })
             .union(reviewProjects.isEmpty ? [] : ["reviewProjects"])
     }
-    private var otherFocusSectionsOpen: Bool { !otherFocusKeys.subtracting(model.collapsedFocusSections).isEmpty }
+    private var otherFocusSectionsOpen: Bool { !model.focusOnlyFold }
     private var focusContent: some View {
         let sections = focusSections, projects = reviewProjects
         return ScrollView {
@@ -1087,7 +1087,7 @@ private struct FocusSurface: View {
                             Text(section.text("hiddenByAreaLabel")).rnFont(12).foregroundStyle(palette.secondary)
                                 .padding(.bottom, 10)
                         }
-                        if !model.collapsedFocusSections.contains(key) {
+                        if model.focusSectionShown(section) {
                             let rows = section.objects("rows")
                             ForEach(Array(zip(rows.indices, rows.map { $0.text("id") })), id: \.1) { entry in
                                 let rowIndex = entry.0
@@ -1108,7 +1108,7 @@ private struct FocusSurface: View {
                                     let groupID = laterToday ? "focus:schedule:later-today" : rowGroup?.text("id")
                                     let collapsed = groupID.map { (model.collapsedFocusGroups[key] ?? []).contains($0) } ?? false
                                     if !collapsed {
-                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails).equatable()
+                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: key == "focus").equatable()
                                             .padding(.leading, section.objects("groups").isEmpty ? 0 : 25)
                                             .overlay(alignment: .leading) {
                                                 if !section.objects("groups").isEmpty { palette.border.frame(width: 2).padding(.leading, 13) }
@@ -1335,7 +1335,7 @@ private struct FocusSurface: View {
     }
 
     private func focusSectionHeader(key: String, title: String, count: Int, first: Bool, countLabel: String = "") -> some View {
-        let open = !model.collapsedFocusSections.contains(key)
+        let open = model.focusSectionShown(model.focus.objects("sections").first { $0.text("key") == key } ?? ["key": key])
         let countText = countLabel.isEmpty ? String(count) : countLabel
         return HStack(spacing: 8) {
             Button { model.toggleFocusSection(key) } label: {
@@ -1863,16 +1863,17 @@ private struct FocusTaskRow: View, Equatable {
     let row: CoreObject
     let palette: AppPalette
     let showDetails: Bool
+    var focusHighlight = false
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.model === rhs.model && lhs.palette == rhs.palette && lhs.showDetails == rhs.showDetails
-            && NativeValueEquality.same(lhs.row, rhs.row)
+            && lhs.focusHighlight == rhs.focusHighlight && NativeValueEquality.same(lhs.row, rhs.row)
     }
 
     var body: some View {
         TaskCard(row: row, model: model, palette: palette,
                  footer: row.text("revealLabel").isEmpty ? row.text("laterTodayLabel") : row.text("revealLabel"),
-                 showDetails: showDetails, showFocusToggle: true,
+                 showDetails: showDetails, showFocusToggle: true, focusHighlight: focusHighlight,
                  onProject: { project in Task { await model.openProject(project) } })
     }
 }
@@ -2527,6 +2528,7 @@ struct TaskCard: View {
     var hideStatusBadge: Bool = false
     var showDetails: Bool = false
     var showFocusToggle: Bool = false
+    var focusHighlight: Bool = false
     var onProject: ((CoreObject) -> Void)? = nil
     var onToken: ((String) -> Void)? = nil
     var beforeAction: (() -> Void)? = nil
@@ -2546,6 +2548,7 @@ struct TaskCard: View {
     @Environment(\.taskCardPresentationContext) private var listPresentationContext
     @Environment(\.taskCardSurface) private var listSurface
     @Environment(\.layoutDirection) private var hostLayoutDirection
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var swipeCloseGeneration = 0
     @State private var selectionPressStartedAt = Date.distantPast
     @State private var statusMenu = false
@@ -2717,8 +2720,11 @@ struct TaskCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10).padding(.horizontal, 16)
+        .background(focusHighlight ? palette.focusRowFill(increasedContrast: colorSchemeContrast == .increased) : .clear,
+                    in: RoundedRectangle(cornerRadius: 14))
         .background(palette.row, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(palette.border, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(focusHighlight ? palette.tint : palette.border,
+                                                           lineWidth: focusHighlight ? palette.focusRowBorderWidth(increasedContrast: colorSchemeContrast == .increased) : 1))
         .modifier(TaskRowSwipeTray(host: swipeHost, actions: swipeActions, identity: displayedSwipeIdentity,
             rowID: row.text("id"), palette: palette, enabled: swipeCandidate,
             closeGeneration: swipeCloseGeneration, layoutDirection: hostLayoutDirection, activate: activateSwipe,

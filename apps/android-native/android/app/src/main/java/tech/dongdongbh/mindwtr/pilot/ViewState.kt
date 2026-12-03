@@ -28,6 +28,16 @@ class FocusViewState(private val raw: JSONObject, val expanded: Map<String, Bool
 
     fun with(changes: Map<String, Boolean>): FocusViewState = FocusViewState(raw, expanded + changes)
 
+    val focusOnly: Boolean get() = raw.optBoolean("focusOnly", false)
+
+    fun shows(key: String, keepsOpen: Boolean): Boolean = isOpen(key) || focusOnly && keepsOpen
+
+    fun toggledFocusOnly(): FocusViewState =
+        FocusViewState(JSONObject(raw.toString()).put("focusOnly", !focusOnly), FOCUS_SECTION_KEYS.associateWith { focusOnly || it == "focus" })
+
+    fun toggledSection(key: String, shown: Map<String, Boolean>): FocusViewState =
+        FocusViewState(JSONObject(raw.toString()).put("focusOnly", false), expanded + shown + (key to !(shown[key] ?: isOpen(key))))
+
     fun withDetails(on: Boolean): FocusViewState = FocusViewState(JSONObject(raw.toString()).put("showDetails", on), expanded)
 
 

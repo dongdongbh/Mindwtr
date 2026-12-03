@@ -229,6 +229,22 @@ describe('AgendaView', () => {
         expect(getByText('Checklist item')).toBeInTheDocument();
     });
 
+    it('marks every starred Focus row so it reads as one highlighted group, and leaves other rows plain (#1302)', () => {
+        setAgendaTasks([
+            makeAgendaTask('star-1', 'First starred', { isFocusedToday: true }),
+            makeAgendaTask('star-2', 'Second starred', { isFocusedToday: true }),
+            makeAgendaTask('plain-next', 'Plain next action'),
+        ]);
+        const { getByTestId, getByText } = renderAgenda();
+
+        const marked = [...getByTestId('todays-focus-section').querySelectorAll('[data-focus-row]')];
+        expect(marked.map((row) => row.textContent)).toEqual([
+            expect.stringContaining('First starred'),
+            expect.stringContaining('Second starred'),
+        ]);
+        expect(getByText('Plain next action').closest('[data-focus-row]')).toBeNull();
+    });
+
     it('uses a neutral surface for today focus in dark mode', () => {
         const { getByTestId } = renderAgenda();
 
@@ -237,6 +253,54 @@ describe('AgendaView', () => {
         expect(sectionClassName).toContain('border-l-amber-400');
         expect(sectionClassName).not.toContain('dark:from-yellow');
         expect(sectionClassName).not.toContain('dark:to-amber');
+    });
+
+    it('keeps Today and Review Due open on Focus only while they hold overdue or due-today work (#1302)', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(nowIso));
+        setAgendaTasks([
+            makeAgendaTask('starred', 'Starred task', { isFocusedToday: true }),
+            makeAgendaTask('overdue-task', 'Overdue task', { dueDate: '2026-02-20' }),
+            makeAgendaTask('review-due-today', 'Review due today', { status: 'waiting', reviewAt: '2026-02-27T09:00:00.000Z', dueDate: '2026-02-28' }),
+            makeAgendaTask('next-task', 'Next task'),
+        ]);
+        const { getByRole, getByText, queryByText } = renderAgenda();
+
+        fireEvent.click(getByRole('button', { name: 'Focus only' }));
+
+        expect(getByRole('button', { name: /Today\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByRole('button', { name: /Review Due\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByRole('button', { name: /Next Actions\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
+        expect(getByText('Overdue task')).toBeInTheDocument();
+        expect(getByText('Review due today')).toBeInTheDocument();
+        expect(queryByText('Next task')).not.toBeInTheDocument();
+
+        fireEvent.click(getByRole('button', { name: 'Expand sections' }));
+        expect(getByText('Next task')).toBeInTheDocument();
+    });
+
+    it('shows overdue work that came due after Focus only was saved, and lets the Today header still fold it (#1302)', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(nowIso));
+        window.localStorage.setItem(focusViewStateStorageKey, JSON.stringify({
+            expandedSections: { focus: true, schedule: false, reviewDue: false, nextActions: false, upcoming: false, reviewProjects: false },
+            focusOnly: true,
+        }));
+        setAgendaTasks([
+            makeAgendaTask('starred', 'Starred task', { isFocusedToday: true }),
+            makeAgendaTask('overdue-task', 'Overdue task', { dueDate: '2026-02-20' }),
+            makeAgendaTask('next-task', 'Next task'),
+        ]);
+        const { getByRole, getByText, queryByText } = renderAgenda();
+
+        expect(getByRole('button', { name: /Today\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'true');
+        expect(getByText('Overdue task')).toBeInTheDocument();
+        expect(queryByText('Next task')).not.toBeInTheDocument();
+
+        fireEvent.click(getByRole('button', { name: /Today\s*\(1\)/ }));
+        expect(getByRole('button', { name: /Today\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
+        expect(getByRole('button', { name: /Next Actions\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
+        expect(JSON.parse(window.localStorage.getItem(focusViewStateStorageKey) ?? '{}').focusOnly).toBe(false);
     });
 
     it('collapses populated non-focus sections while keeping Focus and every heading available', () => {
@@ -249,7 +313,7 @@ describe('AgendaView', () => {
         ));
         const tasks = [
             ...focusTasks,
-            makeAgendaTask('today-task', 'Today task', { dueDate: '2026-02-28' }),
+            makeAgendaTask('today-task', 'Today task', { startTime: '2026-02-28' }),
             makeAgendaTask('review-task', 'Review task', {
                 status: 'waiting',
                 reviewAt: '2026-02-27T09:00:00.000Z',

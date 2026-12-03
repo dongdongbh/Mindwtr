@@ -15,7 +15,10 @@ const FIXTURE = {
         { id: 'a11y-inbox', title: 'A11y inbox capture', status: 'inbox' as const },
         { id: 'a11y-due', title: 'A11y due today', status: 'next' as const, dueDate: localDateKey(0), projectId: 'a11y-project' },
         { id: 'a11y-waiting', title: 'A11y waiting item', status: 'waiting' as const },
-        { id: 'a11y-focus', title: 'A11y focus item', status: 'next' as const, isFocusedToday: true },
+        {
+            id: 'a11y-focus', title: 'A11y focus item', status: 'next' as const, isFocusedToday: true,
+            dueDate: localDateKey(0), projectId: 'a11y-project', contexts: ['@desk'], timeEstimate: '30min',
+        },
     ],
 };
 
@@ -29,10 +32,8 @@ const KNOWN_CONTRAST_VIOLATIONS = new Set<string>([
 
     'light | color-contrast | #228145 on #e0ede5',
     'material3-light | color-contrast | #228145 on #e0ede5',
-    'nord | color-contrast | #77c591 on #3f4f55',
     'nord | color-contrast | #77c591 on #43545b',
     'sepia | color-contrast | #3e743e on #dbdbc2',
-    'sepia | color-contrast | #3e743e on #dee0c9',
     'sepia | color-contrast | #3e743e on #e0e1cc',
     'sepia | color-contrast | #886134 on #e9dec8',
     'catppuccin-macchiato | color-contrast | #a5adcb on #494d64',

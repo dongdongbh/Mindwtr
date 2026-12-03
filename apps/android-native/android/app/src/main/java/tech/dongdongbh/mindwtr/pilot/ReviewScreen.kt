@@ -99,7 +99,7 @@ fun ReviewList(model: InboxViewModel) = with(model.menu) {
                     "later" -> ReviewLater(model, item.json, "review")
                     else -> item.row?.let { row ->
                         Column(Modifier.padding(start = 30.dp, top = 8.dp)) {
-                            TaskRowItem(model, row, status = RowStatus.Badge, details = true, actions = RowActions(
+                            TaskRowItem(model, row, status = RowStatus.Icon, details = true, actions = RowActions(
                                 status = { status -> act("reviewAction", setTaskStatus(row.id, status, row.taskRevision)) },
                                 delete = { act("reviewAction", trashTask(row.id, row.taskRevision)) },
                                 selecting = bulk != null, selected = row.id in selected, select = { toggleRow("review", row.id) },

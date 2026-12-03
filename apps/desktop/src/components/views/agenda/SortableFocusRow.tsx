@@ -18,7 +18,7 @@ export function SortableFocusRow({
     };
 
     return (
-        <div ref={setNodeRef} style={style}>
+        <div ref={setNodeRef} style={style} data-focus-row className="rounded-lg">
             <StoreTaskItem
                 {...storeTaskItemProps}
                 dragHandle={(

@@ -81,6 +81,7 @@ import { normalizeFocusTaskLimit } from './focus-utils';
 import {
     buildFocusTaskSections,
     getFocusModelValidUntil,
+    holdsOverdueOrDueTodayWork,
     type FocusTaskSection,
     type FocusTaskSectionKey,
 } from './focus-sections';
@@ -564,6 +565,7 @@ export type NativeFocusSection = {
 
     countLabel?: string;
     hiddenByAreaLabel?: string | null;
+    keepsOpen?: boolean;
     rows: NativeTaskRow[];
 
 
@@ -577,7 +579,7 @@ export type NativeFocusSection = {
 export type NativeFocusGroup = {
     id: string; title: string; count: number; muted: boolean; dotColor: string | null; start: number; axis: string; collapsed: boolean;
 };
-type CachedFocusSection = FocusTaskSection & { total: number; groups: NativeFocusGroup[] | null };
+type CachedFocusSection = FocusTaskSection & { total: number; groups: NativeFocusGroup[] | null; keepsOpen: boolean };
 export type NativeFocusView = {
     version: typeof NATIVE_HOST_CONTRACT_VERSION;
     revision: string;
@@ -1365,7 +1367,8 @@ export function createNativeHostContract(options: {
             cachedFocusSections = buildFocusTaskSections(lists, (key) => {
                 const value = translate(key);
                 return value === key ? undefined : value;
-            }, model.selection.globalCount).map((section): CachedFocusSection => {
+            }, model.selection.globalCount).map((unmarked): CachedFocusSection => {
+                const section = { ...unmarked, keepsOpen: holdsOverdueOrDueTodayWork(unmarked.items, now) };
                 if (section.key === 'focus') return { ...section, total: model.selection.globalCount, groups: null };
                 const grouped = (axis: string, built: FocusListItem[]): CachedFocusSection => {
                     const items: Task[] = [];
@@ -2562,7 +2565,7 @@ export function createNativeHostContract(options: {
                 ...(section.key === 'focus' ? {
                     countLabel: `${model.selection.globalCount}/${normalizeFocusTaskLimit(useTaskStore.getState().settings.gtd?.focusTaskLimit)}`,
                     hiddenByAreaLabel: getFocusHiddenByAreaLabel(model.selection, translate),
-                } : {}),
+                } : { keepsOpen: section.keepsOpen }),
                 rows: focusRows(section, 0, input.limit, now),
                 ...(controls || (section.key === 'focus' && section.total !== section.items.length) ? { rowTotal: section.items.length, groups: windowGroups(section, 0, input.limit) } : {}),
             }));

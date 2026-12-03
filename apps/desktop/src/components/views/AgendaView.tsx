@@ -16,7 +16,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, shouldShowTaskForStart, splitTodayTasksByStartTime, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -72,6 +72,7 @@ type SetFocusCollapsedGroups = (
 type FocusPersistedViewState = {
     expandedSections: Record<FocusSectionKey, boolean>;
     collapsedGroups: CollapsedGroups<NextGroupBy>;
+    focusOnly: boolean;
 };
 
 const DEFAULT_FOCUS_VIEW_STATE: FocusPersistedViewState = {
@@ -84,6 +85,7 @@ const DEFAULT_FOCUS_VIEW_STATE: FocusPersistedViewState = {
         reviewProjects: true,
     },
     collapsedGroups: emptyCollapsedGroups(FOCUS_AXES),
+    focusOnly: false,
 };
 
 function sanitizeFocusViewState(value: unknown, fallback: FocusPersistedViewState): FocusPersistedViewState {
@@ -103,6 +105,7 @@ function sanitizeFocusViewState(value: unknown, fallback: FocusPersistedViewStat
             reviewProjects: typeof expandedSections.reviewProjects === 'boolean' ? expandedSections.reviewProjects : fallback.expandedSections.reviewProjects,
         },
         collapsedGroups: sanitizeCollapsedGroups(FOCUS_AXES, parsed.collapsedGroups, fallback.collapsedGroups),
+        focusOnly: typeof parsed.focusOnly === 'boolean' ? parsed.focusOnly : fallback.focusOnly,
     };
 }
 
@@ -449,7 +452,8 @@ export function AgendaView() {
         DEFAULT_FOCUS_VIEW_STATE,
         sanitizeFocusViewState
     );
-    const expandedSections = persistedViewState.expandedSections;
+    const storedExpandedSections = persistedViewState.expandedSections;
+    const focusOnly = persistedViewState.focusOnly;
     const {
         priorities: prioritiesEnabled,
         timeEstimates: timeEstimatesEnabled,
@@ -888,9 +892,18 @@ export function AgendaView() {
     if (sections.nextActions.length > 0) visibleOtherSectionKeys.push('nextActions');
     if (sections.upcoming.length > 0) visibleOtherSectionKeys.push('upcoming');
     if (reviewDueProjects.length > 0) visibleOtherSectionKeys.push('reviewProjects');
+    const sectionsKeptOpen = useMemo(() => {
+        void localDayKey;
+        const now = new Date();
+        return new Set<FocusSectionKey>((['schedule', 'reviewDue', 'nextActions', 'upcoming'] as const)
+            .filter((sectionKey) => holdsOverdueOrDueTodayWork(sections[sectionKey], now)));
+    }, [localDayKey, sections]);
+    const expandedSections = useMemo(() => (focusOnly
+        ? Object.fromEntries(Object.entries(storedExpandedSections)
+            .map(([sectionKey, open]) => [sectionKey, open || sectionsKeptOpen.has(sectionKey as FocusSectionKey)])) as Record<FocusSectionKey, boolean>
+        : storedExpandedSections), [focusOnly, sectionsKeptOpen, storedExpandedSections]);
     const canToggleOtherSections = visibleOtherSectionKeys.length > 0;
-    const collapseOtherSections = visibleOtherSectionKeys
-        .some((sectionKey) => expandedSections[sectionKey]);
+    const collapseOtherSections = !focusOnly;
 
 
     const visibleTasks = useMemo(() => {
@@ -1001,26 +1014,27 @@ export function AgendaView() {
     const toggleSection = useCallback((sectionKey: FocusSectionKey) => {
         setPersistedViewState((current) => ({
             ...current,
+            focusOnly: false,
+            expandedSections: {
+                ...expandedSections,
+                [sectionKey]: !expandedSections[sectionKey],
+            },
+        }));
+    }, [expandedSections, setPersistedViewState]);
+    const toggleOtherSections = useCallback(() => {
+        setPersistedViewState((current) => ({
+            ...current,
+            focusOnly: !current.focusOnly,
             expandedSections: {
                 ...current.expandedSections,
-                [sectionKey]: !current.expandedSections[sectionKey],
+                schedule: current.focusOnly,
+                reviewDue: current.focusOnly,
+                nextActions: current.focusOnly,
+                upcoming: current.focusOnly,
+                reviewProjects: current.focusOnly,
             },
         }));
     }, [setPersistedViewState]);
-    const toggleOtherSections = useCallback(() => {
-        const expanded = !collapseOtherSections;
-        setPersistedViewState((current) => ({
-            ...current,
-            expandedSections: {
-                ...current.expandedSections,
-                schedule: expanded,
-                reviewDue: expanded,
-                nextActions: expanded,
-                upcoming: expanded,
-                reviewProjects: expanded,
-            },
-        }));
-    }, [collapseOtherSections, setPersistedViewState]);
     const nextActionsCount = sections.nextActions.length;
     const hasAgendaContent = focusedCount > 0
         || sections.schedule.length > 0
@@ -1084,7 +1098,7 @@ export function AgendaView() {
             onDragEnd={handleFocusDragEnd}
         >
             <SortableContext items={focusedTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                <div className="divide-y divide-border/30">
+                <div className="space-y-2">
                     {focusedTasks.map(task => (
                         <SortableFocusRow
                             key={task.id}
@@ -1109,20 +1123,21 @@ export function AgendaView() {
             </DragOverlay>
         </DndContext>
     ) : (
-        <div className="divide-y divide-border/30">
+        <div className="space-y-2">
             {focusedTasks.map(task => (
-                <StoreTaskItem
-                    key={task.id}
-                    taskId={task.id}
-                    selectionMode={selectionMode}
-                    isMultiSelected={multiSelectedIds.has(task.id)}
-                    onToggleSelectId={toggleMultiSelect}
-                    buildFocusToggle={buildFocusToggle}
-                    showProjectBadgeInActions={false}
-                    relativeScheduleDates
-                    compactMetaEnabled={showListDetails}
-                    enableDoubleClickEdit
-                />
+                <div key={task.id} data-focus-row className="rounded-lg">
+                    <StoreTaskItem
+                        taskId={task.id}
+                        selectionMode={selectionMode}
+                        isMultiSelected={multiSelectedIds.has(task.id)}
+                        onToggleSelectId={toggleMultiSelect}
+                        buildFocusToggle={buildFocusToggle}
+                        showProjectBadgeInActions={false}
+                        relativeScheduleDates
+                        compactMetaEnabled={showListDetails}
+                        enableDoubleClickEdit
+                    />
+                </div>
             ))}
         </div>
     );

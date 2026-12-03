@@ -99,7 +99,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 
-enum class RowStatus { Hidden, Icon, Badge }
+enum class RowStatus { Hidden, Icon }
 
 
 enum class RowStar { Hidden, Shown }
@@ -156,14 +156,16 @@ fun TaskRowItem(
     val showStatus = status != RowStatus.Hidden && meta.statusControl != null
 
 
-    val highlighted = (focusHighlight && showStar && task.isFocusedToday || listed == null && isHighlighted(task.id)) && !selecting
+    val highlighted = listed == null && isHighlighted(task.id) && !selecting
+    val starred = focusHighlight && showStar && task.isFocusedToday && !selecting
     val picked = selecting && actions?.selected == true
     Box(Modifier.padding(bottom = 6.dp)) {
         SwipeTray(tray, enabled = trayActions.isNotEmpty(), shape = shape, isEnabled = trayEnabled, run = runTray, onLongDone = onLongDone) {
             Row(
-                Modifier.fillMaxWidth().clip(shape).background(c.bg).background(if (available && !selecting) theme.availableBg else c.taskItemBg)
-                    .rnBorder(if (highlighted || selecting) 2.dp else 1.dp,
-                        if (highlighted || picked) c.tint else if (available && !selecting) theme.availableBorder else c.border, shape)
+                Modifier.fillMaxWidth().clip(shape).background(c.bg)
+                    .background(if (starred) theme.focusRowBg else if (available && !selecting) theme.availableBg else c.taskItemBg)
+                    .rnBorder(if (highlighted || selecting) 2.dp else if (starred) theme.focusRowBorderWidth else 1.dp,
+                        if (highlighted || picked || starred) c.tint else if (available && !selecting) theme.availableBorder else c.border, shape)
 
                     .pointerInput(canEdit, selecting, longPress != null) {
                         detectTapGestures(onLongPress = longPress?.let { { _: Offset -> if (canEdit) currentLongPress?.invoke() } }) { if (canEdit) onTap() }
@@ -234,7 +236,7 @@ fun TaskRowItem(
                         RowChecklistItems(model, task.id, selecting)
                     }
                 }
-                if (showStatus) StatusControl(model, task, status == RowStatus.Icon, completable && !selecting)
+                if (showStatus) StatusControl(model, task, completable && !selecting)
             }
         }
     }
@@ -370,7 +372,7 @@ internal fun rnLucideStyleAlpha(opacity: Float): Float = opacity * opacity * opa
 
 
 @Composable
-private fun StatusControl(model: InboxViewModel, task: TaskRow, icon: Boolean, editable: Boolean) = with(model) {
+private fun StatusControl(model: InboxViewModel, task: TaskRow, editable: Boolean) = with(model) {
     val theme = LocalTheme.current
     val colors = theme.status(task.status)
     val label = task.meta.statusControl ?: return
@@ -379,17 +381,8 @@ private fun StatusControl(model: InboxViewModel, task: TaskRow, icon: Boolean, e
     val spoken = t("task.aria.changeStatus").replace("{{status}}", label)
     val tap = Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = t("task.aria.changeStatusHint")) { showStatusMenu(task) }
         .semantics { contentDescription = spoken }
-    if (icon) {
-        Box(Modifier.padding(start = 8.dp).size(44.dp).then(tap), contentAlignment = Alignment.Center) {
-            Icon(Lucide.CircleDot, null, tint = colors.text, modifier = Modifier.size(20.dp))
-        }
-    } else {
-        val shape = RoundedCornerShape(8.dp)
-
-        Box(Modifier.padding(start = 12.dp, end = 12.dp).heightIn(min = 44.dp).clip(shape).background(colors.bg)
-            .then(tap).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Text(label.replaceFirstChar { it.uppercase() }, style = rnText(10, 600), color = colors.text)
-        }
+    Box(Modifier.padding(start = 8.dp).size(44.dp).then(tap), contentAlignment = Alignment.Center) {
+        Icon(Lucide.CircleDot, null, tint = colors.text, modifier = Modifier.size(20.dp))
     }
 }
 

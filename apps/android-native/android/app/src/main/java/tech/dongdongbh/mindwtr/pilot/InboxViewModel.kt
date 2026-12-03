@@ -1314,8 +1314,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun toggleFocusSection(key: String) {
-        focusView = focusView.with(mapOf(key to !focusView.isOpen(key)))
+    fun toggleFocusSection(key: String, shown: Map<String, Boolean>) {
+        focusView = focusView.toggledSection(key, shown)
         focusView.save(prefs)
     }
 
@@ -1338,8 +1338,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun setOtherFocusSections(open: Boolean) {
-        focusView = focusView.with(FOCUS_SECTION_KEYS.associateWith { it == "focus" || open })
+    fun toggleFocusOnly() {
+        focusView = focusView.toggledFocusOnly()
         focusView.save(prefs)
     }
 

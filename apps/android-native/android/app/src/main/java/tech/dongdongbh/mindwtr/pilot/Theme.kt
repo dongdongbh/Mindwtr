@@ -19,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
@@ -137,7 +138,7 @@ class RnSwitchProps(val trackOff: Color, val trackOn: Color, val thumbOff: Color
 
 @Immutable
 class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial: Boolean, private val statuses: Map<String, StatusColors>, private val priorities: Map<String, Color>,
-                   val isEink: Boolean = false) {
+                   val isEink: Boolean = false, focusTintAlpha: Float = 0.10f) {
 
     fun identityColorOrNull(hex: String?): Color? = coreColorOrNull(hex)?.let(::einkSafe)
 
@@ -199,6 +200,9 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
 
     fun switchThumbShade(color: Color): Color =
         Color(red = color.red * THUMB_IMAGE, green = color.green * THUMB_IMAGE, blue = color.blue * THUMB_IMAGE, alpha = color.alpha)
+
+    val focusRowBg = if (isEink) colors.taskItemBg else colors.tint.copy(alpha = focusTintAlpha).compositeOver(colors.taskItemBg)
+    val focusRowBorderWidth = if (isEink) 2.dp else 1.dp
 
     val availableBg = if (isDark) rgba(59, 130, 246, 0.08f) else rgba(59, 130, 246, 0.05f)
     val availableBorder = if (isDark) rgba(59, 130, 246, 0.34f) else rgba(59, 130, 246, 0.24f)
@@ -284,7 +288,13 @@ fun mindwtrTheme(reply: ThemeChoice.Reply?, systemDark: Boolean): MindwtrTheme {
         else -> if (dark) DARK else LIGHT
     }
     val statuses = reply?.let { if (dark) it.statusDark else it.statusLight }.orEmpty()
-    return MindwtrTheme(colors, dark, material, statuses, reply?.priority.orEmpty(), preset == "eink")
+    return MindwtrTheme(colors, dark, material, statuses, reply?.priority.orEmpty(), preset == "eink", focusTintAlpha(preset, dark))
+}
+
+private fun focusTintAlpha(preset: String?, dark: Boolean): Float = when {
+    preset == "catppuccin-macchiato" -> 0.06f
+    dark -> 0.12f
+    else -> 0.10f
 }
 
 val LocalTheme = staticCompositionLocalOf { mindwtrTheme(null, false) }

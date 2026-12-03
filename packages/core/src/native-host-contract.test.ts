@@ -2802,6 +2802,36 @@ describe('native host contract', () => {
             .toEqual(Array(visibleIds.length - 1).fill(null));
     });
 
+    it('marks the Focus sections that hold overdue or due-today work so the Focus-only fold keeps them open', async () => {
+        const now = new Date(2026, 8, 23, 10);
+        const host = await activateWith([
+            task('starred', '2026-09-01T00:00:00.000Z', { status: 'next', isFocusedToday: true, dueDate: formatLocalDate(new Date(2026, 8, 20)) }),
+            task('overdue', '2026-09-02T00:00:00.000Z', { status: 'next', dueDate: formatLocalDate(new Date(2026, 8, 20)) }),
+            task('review-overdue', '2026-09-03T00:00:00.000Z', { status: 'waiting', reviewAt: new Date(2026, 8, 22).toISOString(), dueDate: formatLocalDate(now) }),
+            task('plain', '2026-09-04T00:00:00.000Z', { status: 'next' }),
+            task('upcoming', '2026-09-05T00:00:00.000Z', { status: 'next', startTime: formatLocalDate(new Date(2026, 8, 24)) }),
+        ]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(now);
+        const result = host.getFocus({ limit: 20 });
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value.sections.map(({ key, keepsOpen }) => [key, keepsOpen])).toEqual([
+            ['focus', undefined], ['schedule', true], ['reviewDue', true], ['next', false], ['upcoming', false],
+        ]);
+    });
+
+    it('lets the Focus-only fold close Today when it only holds tasks that start today', async () => {
+        const now = new Date(2026, 8, 23, 10);
+        const host = await activateWith([
+            task('later-today', '2026-09-01T00:00:00.000Z', { status: 'next', startTime: new Date(2026, 8, 23, 17).toISOString() }),
+        ]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(now);
+        const result = host.getFocus({ limit: 20 });
+        expect(result.ok && result.value.sections.find(({ key }) => key === 'schedule')?.keepsOpen).toBe(false);
+    });
+
     it('translates Focus titles and invalidates the English revision after a language change', async () => {
         const now = new Date(2026, 8, 23, 10);
         const host = await activateWith([
@@ -2856,7 +2886,7 @@ describe('native host contract', () => {
         if (!plain.ok) throw new Error(plain.error.message);
         expect(plain.value.sections.find(({ key }) => key === 'schedule')!.groups).toBeNull();
         for (const section of plain.value.sections) {
-            expect(Object.keys(section).every((name) => ['key', 'title', 'total', 'countLabel', 'hiddenByAreaLabel', 'rows', 'rowTotal', 'groups'].includes(name)), section.key).toBe(true);
+            expect(Object.keys(section).every((name) => ['key', 'title', 'total', 'countLabel', 'hiddenByAreaLabel', 'keepsOpen', 'rows', 'rowTotal', 'groups'].includes(name)), section.key).toBe(true);
         }
         expect(Object.keys(plain.value.sections.find(({ key }) => key === 'next')!.groups![0]).sort())
             .toEqual(['axis', 'collapsed', 'count', 'dotColor', 'id', 'muted', 'start', 'title']);

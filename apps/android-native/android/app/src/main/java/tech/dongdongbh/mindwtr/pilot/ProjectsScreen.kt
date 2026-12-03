@@ -696,7 +696,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                         }
                     }
                     is DetailTask -> item(key = "task:${entry.row.id}") {
-                        TaskRowItem(model, entry.row, status = RowStatus.Badge, completable = completable,
+                        TaskRowItem(model, entry.row, status = RowStatus.Icon, completable = completable,
                             available = entry.sequenceCue == "available",
                             actions = menu.projectBulkRow(entry.row, bulkParams, readOnly = !completable))
                     }

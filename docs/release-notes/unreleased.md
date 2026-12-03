@@ -38,6 +38,8 @@ Changes collected since the latest stable release.
 
 - iPhone: the app icon has dark and tinted versions, so it matches a dark or tinted Home Screen. (#1302)
 
+- Focus: starred tasks now stand out with a light accent background and border on desktop, iPhone and Android. "Focus only" now keeps a section open while it holds overdue or due-today tasks, and Android task rows in projects, contexts, reviews and saved searches show the colored status icon instead of a text label. (#1302)
+
 - Desktop: Someday tasks no longer turn yellow or red with age, task rows show checklist progress without opening the task, the editor's help icons go away once you have read them, and a project's color is now its last detail field. (#1302)
 
 - Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)
