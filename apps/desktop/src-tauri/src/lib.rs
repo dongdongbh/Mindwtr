@@ -72,6 +72,13 @@ mod sync_crypto;
 mod sync_encryption;
 mod ui;
 mod window_state;
+mod windows_widget;
+#[cfg(target_os = "windows")]
+mod windows_widget_bindings;
+#[cfg(any(target_os = "windows", test))]
+mod windows_widget_card;
+#[cfg(target_os = "windows")]
+mod windows_widget_provider;
 mod workspaces;
 
 use audio::{
@@ -217,6 +224,7 @@ const DROPBOX_TOKEN_REFRESH_SKEW_MS: i64 = 60_000;
 const DROPBOX_DEFAULT_TOKEN_LIFETIME_SECS: i64 = 4 * 60 * 60;
 const QUICK_ADD_CLI_FLAG: &str = "--quick-add";
 const WIDGET_QUICK_ADD_CLI_FLAG: &str = "--widget-quick-add";
+pub(crate) const QUICK_CAPTURE_URL: &str = "mindwtr://capture";
 
 const STARTUP_LAUNCH_CLI_FLAG: &str = "--startup";
 #[cfg(target_os = "linux")]
@@ -930,13 +938,50 @@ fn default_global_quick_add_shortcut() -> &'static str {
     }
 }
 
+fn is_quick_capture_link(arg: &str) -> bool {
+    let arg = arg.trim();
+    arg.strip_suffix('/')
+        .unwrap_or(arg)
+        .eq_ignore_ascii_case(QUICK_CAPTURE_URL)
+}
+
+fn record_quick_capture_link_opened(app: &tauri::AppHandle, launch: &str) {
+    let diagnostic = format!(
+        "Quick capture link opened Quick Add \
+         extra.releaseCheck=v1.4.0/windows-widgets-board source=link launch={launch}"
+    );
+    log::info!("{diagnostic}");
+    append_native_log_line(app, &diagnostic);
+}
+
 fn launch_requests_quick_add<I, S>(args: I) -> bool
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    args.into_iter()
-        .any(|arg| arg.as_ref().eq_ignore_ascii_case(QUICK_ADD_CLI_FLAG))
+    args.into_iter().any(|arg| {
+        arg.as_ref().eq_ignore_ascii_case(QUICK_ADD_CLI_FLAG) || is_quick_capture_link(arg.as_ref())
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum SecondInstanceRequest {
+    WidgetQuickAdd,
+    QuickAdd,
+    QuickCaptureLink,
+    Main,
+}
+
+fn second_instance_request(args: &[String]) -> SecondInstanceRequest {
+    if launch_requests_widget_quick_add(args) {
+        SecondInstanceRequest::WidgetQuickAdd
+    } else if args.iter().any(|arg| is_quick_capture_link(arg)) {
+        SecondInstanceRequest::QuickCaptureLink
+    } else if launch_requests_quick_add(args) {
+        SecondInstanceRequest::QuickAdd
+    } else {
+        SecondInstanceRequest::Main
+    }
 }
 
 fn launch_requests_widget_quick_add<I, S>(args: I) -> bool
@@ -1533,6 +1578,11 @@ pub(crate) fn install_renderer_recovery(_window: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if windows_widget::launch_requests_widgets_board_provider(env::args()) {
+        #[cfg(target_os = "windows")]
+        windows_widget::serve_widgets_board_provider();
+        return;
+    }
     workspaces::remember_launch_environment();
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     let disable_hardware_acceleration = read_startup_disable_hardware_acceleration();
@@ -1546,20 +1596,21 @@ pub fn run() {
         launch_requests_widget_quick_add(launch_args.iter());
     let initial_launch_requests_quick_add =
         initial_launch_requests_widget_quick_add || launch_requests_quick_add(launch_args.iter());
+    let initial_launch_opens_quick_capture_link =
+        launch_args.iter().any(|arg| is_quick_capture_link(arg));
     let initial_launch_requests_startup = launch_requests_startup(launch_args.iter());
     #[cfg(target_os = "linux")]
     let flatpak_instance_listener = prepare_flatpak_instance_listener(&launch_args);
 
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if launch_requests_widget_quick_add(args.iter()) {
-                show_macos_widget_quick_add_window(app);
-            } else if launch_requests_quick_add(args.iter()) {
-                show_quick_add_window(app);
-            } else {
-                show_main(app);
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(
+            |app, args, _cwd| match second_instance_request(&args) {
+                SecondInstanceRequest::WidgetQuickAdd => show_macos_widget_quick_add_window(app),
+                SecondInstanceRequest::QuickAdd => show_quick_add_window(app),
+                SecondInstanceRequest::QuickCaptureLink => {}
+                SecondInstanceRequest::Main => show_main(app),
+            },
+        ))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(workspaces::init_script_plugin())
         .manage(QuickAddPending(Mutex::new(None)))
@@ -1750,7 +1801,18 @@ pub fn run() {
                 }
             }
             let link_app = app.handle().clone();
-            app.deep_link().on_open_url(move |_| show_main(&link_app));
+            app.deep_link().on_open_url(move |event| {
+                if event
+                    .urls()
+                    .iter()
+                    .any(|url| is_quick_capture_link(url.as_str()))
+                {
+                    record_quick_capture_link_opened(&link_app, "running");
+                    show_quick_add_window(&link_app);
+                } else {
+                    show_main(&link_app);
+                }
+            });
             #[cfg(target_os = "macos")]
             let _ = RENDERER_RECOVERY_APP.set(app.handle().clone());
             ensure_data_file(&app.handle()).ok();
@@ -2033,6 +2095,9 @@ pub fn run() {
                 if initial_launch_requests_widget_quick_add {
                     show_macos_widget_quick_add_window(&handle);
                 } else {
+                    if initial_launch_opens_quick_capture_link {
+                        record_quick_capture_link_opened(&handle, "cold");
+                    }
                     show_quick_add_window(&handle);
                 }
             }
@@ -2260,6 +2325,7 @@ pub fn run() {
             get_desktop_rendering_config,
             set_desktop_rendering_config,
             write_macos_widget_payload,
+            windows_widget::write_windows_widget_payload,
             workspaces::list_workspaces,
             workspaces::create_workspace,
             workspaces::update_workspace,
@@ -2441,6 +2507,44 @@ arch=x86_64
         assert!(launch_requests_quick_add(["mindwtr", "--QUICK-ADD"]));
         assert!(!launch_requests_quick_add(["mindwtr"]));
         assert!(!launch_requests_quick_add(["mindwtr", "--foo"]));
+    }
+
+    #[test]
+    fn quick_capture_link_requests_quick_add() {
+        assert!(launch_requests_quick_add(["mindwtr", "mindwtr://capture"]));
+        assert!(launch_requests_quick_add(["mindwtr", "mindwtr://capture/"]));
+        assert!(launch_requests_quick_add(["mindwtr", "MINDWTR://Capture"]));
+        assert!(!launch_requests_quick_add([
+            "mindwtr",
+            "mindwtr://capture?title=Milk"
+        ]));
+        assert!(!launch_requests_quick_add([
+            "mindwtr",
+            "mindwtr://open?task=capture"
+        ]));
+    }
+
+    #[test]
+    fn second_instance_leaves_the_quick_capture_link_to_the_deep_link_handler() {
+        let request = |args: &[&str]| {
+            second_instance_request(&args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>())
+        };
+        assert_eq!(
+            request(&["mindwtr", "mindwtr://capture"]),
+            SecondInstanceRequest::QuickCaptureLink
+        );
+        assert_eq!(
+            request(&["mindwtr", "--quick-add"]),
+            SecondInstanceRequest::QuickAdd
+        );
+        assert_eq!(
+            request(&["mindwtr", "--quick-add", "--widget-quick-add"]),
+            SecondInstanceRequest::WidgetQuickAdd
+        );
+        assert_eq!(
+            request(&["mindwtr", "mindwtr://open?task=a"]),
+            SecondInstanceRequest::Main
+        );
     }
 
     #[test]

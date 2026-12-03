@@ -380,6 +380,22 @@ jobs:
           RUSTFLAGS: -C target-feature=-crt-static
         run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
 
+      - name: Validate the Store package manifest with MakeAppx
+        shell: pwsh
+        run: |
+          $binaryDirectory = Join-Path $env:RUNNER_TEMP 'msix-manifest-check'
+          New-Item -ItemType Directory -Force -Path $binaryDirectory | Out-Null
+          Copy-Item "$env:SystemRoot\System32\cmd.exe" (Join-Path $binaryDirectory 'mindwtr.exe')
+          ./scripts/ci/build-msstore-package.ps1 `
+            -BinaryDirectory $binaryDirectory `
+            -IconDirectory apps/desktop/src-tauri/icons `
+            -MsixVersion '1.0.0.0' `
+            -OutputPath (Join-Path $env:RUNNER_TEMP 'manifest-check.msix')
+          [xml]$manifest = Get-Content -Raw msix-staging/AppxManifest.xml
+          $widgets = $manifest.Package.Applications.Application.Extensions.Extension |
+            Where-Object { $_.Category -eq 'windows.appExtension' }
+          if ($widgets.AppExtension.Name -ne 'com.microsoft.windows.widgets') { throw 'Widgets Board provider is missing from the Store manifest' }
+
 
   mobile:
     runs-on: ubuntu-latest

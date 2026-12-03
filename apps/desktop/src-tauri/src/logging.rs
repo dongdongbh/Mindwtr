@@ -1,8 +1,11 @@
 use crate::*;
 
 fn write_log_line(app: &tauri::AppHandle, line: &str) -> Result<String, String> {
-    let log_dir = crate::storage::get_device_data_dir(app).join("logs");
-    if let Err(err) = std::fs::create_dir_all(&log_dir) {
+    write_log_line_to_dir(&crate::storage::get_device_data_dir(app).join("logs"), line)
+}
+
+fn write_log_line_to_dir(log_dir: &Path, line: &str) -> Result<String, String> {
+    if let Err(err) = std::fs::create_dir_all(log_dir) {
         return Err(err.to_string());
     }
     let log_path = log_dir.join("mindwtr.log");
@@ -52,6 +55,11 @@ pub(crate) fn append_native_log_line(app: &tauri::AppHandle, message: &str) {
     if let Err(error) = write_log_line(app, &line) {
         log::warn!("Failed to append native app log: {error}");
     }
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) fn append_native_log_line_to_dir(log_dir: &Path, message: &str) {
+    let _ = write_log_line_to_dir(log_dir, &native_log_line(message));
 }
 
 #[tauri::command(async)]

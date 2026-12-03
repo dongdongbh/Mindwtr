@@ -2,21 +2,20 @@
 
 
 import { type AppData, type Language, getSystemDefaultLanguage, loadStoredLanguageSync, useTaskStore } from '@mindwtr/core';
-import { buildMacWidgetPayload } from './macos-widget-data';
+import { buildDesktopWidgetPayload } from './desktop-widget-data';
 import { logError, logWarn } from './app-log';
-import { isTauriRuntime } from './runtime';
+import { isMacRuntime, isTauriRuntime, isWindowsRuntime } from './runtime';
 import { invokeNativeOr } from './tauri-invoke';
 
 
-const MAC_WIDGET_SYNC_DEBOUNCE_MS = 2000;
+const DESKTOP_WIDGET_SYNC_DEBOUNCE_MS = 2000;
 
-const isMacOS = (): boolean => {
-    if (typeof navigator === 'undefined') return false;
-    const src = `${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
-    return src.includes('mac');
+export const desktopWidgetPayloadCommand = (): string | null => {
+    if (!isTauriRuntime()) return null;
+    if (isMacRuntime()) return 'write_macos_widget_payload';
+    if (isWindowsRuntime()) return 'write_windows_widget_payload';
+    return null;
 };
-
-export const isMacWidgetSyncAvailable = (): boolean => isTauriRuntime() && isMacOS();
 
 const getCurrentLanguage = (): Language => {
     if (typeof localStorage === 'undefined') return 'en';
@@ -33,19 +32,21 @@ const getSystemIsDark = (): boolean => {
 };
 
 
-export async function triggerMacWidgetPayloadWrite(data: AppData): Promise<void> {
-    if (!isMacWidgetSyncAvailable()) return;
+export async function triggerDesktopWidgetPayloadWrite(data: AppData): Promise<void> {
+    const command = desktopWidgetPayloadCommand();
+    if (!command) return;
     try {
-        const payload = buildMacWidgetPayload(data, getCurrentLanguage(), getSystemIsDark());
-        await invokeNativeOr(undefined, 'write_macos_widget_payload', {
+        const payload = buildDesktopWidgetPayload(data, getCurrentLanguage(), getSystemIsDark());
+        const hosted = await invokeNativeOr<boolean | undefined>(undefined, command, {
             payloadJson: JSON.stringify(payload),
         });
+        if (hosted === false) stopDesktopWidgetSync();
     } catch (error) {
-        void logWarn('[MacWidget] Failed to write widget payload', {
-            scope: 'macos-widget',
+        void logWarn('[DesktopWidget] Failed to write widget payload', {
+            scope: 'desktop-widget',
             extra: { error: error instanceof Error ? error.message : String(error) },
         });
-        void logError(error, { scope: 'macos-widget' });
+        void logError(error, { scope: 'desktop-widget' });
     }
 }
 
@@ -62,34 +63,34 @@ const buildFullAppData = (): AppData => {
     };
 };
 
-export async function triggerMacWidgetSyncFromStore(): Promise<void> {
-    if (!isMacWidgetSyncAvailable()) return;
-    await triggerMacWidgetPayloadWrite(buildFullAppData());
+export async function triggerDesktopWidgetSyncFromStore(): Promise<void> {
+    if (!desktopWidgetPayloadCommand()) return;
+    await triggerDesktopWidgetPayloadWrite(buildFullAppData());
 }
 
 let unsubscribeStore: (() => void) | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 
-export function startMacWidgetSync(): () => void {
-    if (unsubscribeStore) return stopMacWidgetSync;
-    if (!isMacWidgetSyncAvailable()) return () => undefined;
+export function startDesktopWidgetSync(): () => void {
+    if (unsubscribeStore) return stopDesktopWidgetSync;
+    if (!desktopWidgetPayloadCommand()) return () => undefined;
 
-    void triggerMacWidgetSyncFromStore();
+    void triggerDesktopWidgetSyncFromStore();
 
     unsubscribeStore = useTaskStore.subscribe((state, prevState) => {
         if (state.lastDataChangeAt === prevState.lastDataChangeAt) return;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             debounceTimer = null;
-            void triggerMacWidgetSyncFromStore();
-        }, MAC_WIDGET_SYNC_DEBOUNCE_MS);
+            void triggerDesktopWidgetSyncFromStore();
+        }, DESKTOP_WIDGET_SYNC_DEBOUNCE_MS);
     });
 
-    return stopMacWidgetSync;
+    return stopDesktopWidgetSync;
 }
 
-export function stopMacWidgetSync(): void {
+export function stopDesktopWidgetSync(): void {
     if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;

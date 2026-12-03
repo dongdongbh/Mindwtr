@@ -67,7 +67,7 @@ import {
     startDesktopCalendarPushSync,
     stopDesktopCalendarPushSync,
 } from './lib/desktop-calendar-push-sync';
-import { startMacWidgetSync, stopMacWidgetSync } from './lib/macos-widget-sync';
+import { startDesktopWidgetSync, stopDesktopWidgetSync } from './lib/desktop-widget-sync';
 import { SyncService } from './lib/sync-service';
 import { showSyncErrorToast } from './lib/sync-error-toast';
 import type { ExternalSyncChange, ExternalSyncChangeResolution } from './lib/sync-service';
@@ -815,7 +815,7 @@ function App() {
                     stopCalendarPush = startDesktopCalendarPushSync();
                     runFullDesktopCalendarPushSync()
                         .catch((error) => reportError('Calendar push failed', error));
-                    startMacWidgetSync();
+                    startDesktopWidgetSync();
                 }
             })
             .catch((error) => reportError('Data load failed', error));
@@ -1037,7 +1037,7 @@ function App() {
             emailCaptureController?.dispose();
             stopCalendarPush?.();
             stopDesktopCalendarPushSync();
-            stopMacWidgetSync();
+            stopDesktopWidgetSync();
             stopDesktopNotifications();
             LocalDataWatcher.stop();
             SyncService.stopFileWatcher().catch((error) => reportError('File watcher failed', error));

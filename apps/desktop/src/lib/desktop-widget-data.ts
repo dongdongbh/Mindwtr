@@ -19,15 +19,15 @@ import {
     type TaskSortBy,
 } from '@mindwtr/core';
 
-export const MAC_WIDGET_MAX_ITEMS = 12;
+export const DESKTOP_WIDGET_MAX_ITEMS = 12;
 
-export interface MacWidgetTaskItem {
+export interface DesktopWidgetTaskItem {
     id: string;
     title: string;
     statusLabel: string;
 }
 
-export interface MacWidgetPalette {
+export interface DesktopWidgetPalette {
     background: string;
     card: string;
     border: string;
@@ -37,15 +37,15 @@ export interface MacWidgetPalette {
     onAccent: string;
 }
 
-export interface MacWidgetPayload {
+export interface DesktopWidgetPayload {
     headerTitle: string;
     subtitle: string;
     focusedCount: number;
-    items: MacWidgetTaskItem[];
+    items: DesktopWidgetTaskItem[];
     emptyMessage: string;
     captureLabel: string;
     themeMode: string;
-    palette: MacWidgetPalette;
+    palette: DesktopWidgetPalette;
 }
 
 const resolveTaskSort = (data: AppData): TaskSortBy => (
@@ -53,7 +53,7 @@ const resolveTaskSort = (data: AppData): TaskSortBy => (
     resolveTaskSortByForFeatures(resolveWidgetTaskSort(data.settings?.taskSortBy), data.settings)
 );
 
-const LIGHT_PALETTE: MacWidgetPalette = {
+const LIGHT_PALETTE: DesktopWidgetPalette = {
     background: '#F8FAFC',
     card: '#FFFFFF',
     border: '#CBD5E1',
@@ -63,7 +63,7 @@ const LIGHT_PALETTE: MacWidgetPalette = {
     onAccent: '#FFFFFF',
 };
 
-const DARK_PALETTE: MacWidgetPalette = {
+const DARK_PALETTE: DesktopWidgetPalette = {
     background: '#111827',
     card: '#1F2937',
     border: '#374151',
@@ -74,7 +74,7 @@ const DARK_PALETTE: MacWidgetPalette = {
 };
 
 
-const resolveMacWidgetPalette = (themeMode: string | undefined, systemIsDark: boolean): MacWidgetPalette => {
+const resolveDesktopWidgetPalette = (themeMode: string | undefined, systemIsDark: boolean): DesktopWidgetPalette => {
     const isDark = resolveThemeColorScheme(
         (themeMode || 'system') as AppTheme,
         systemIsDark ? 'dark' : 'light',
@@ -82,7 +82,7 @@ const resolveMacWidgetPalette = (themeMode: string | undefined, systemIsDark: bo
     return isDark ? DARK_PALETTE : LIGHT_PALETTE;
 };
 
-export function buildMacWidgetPayload(data: AppData, language: Language, systemIsDark: boolean): MacWidgetPayload {
+export function buildDesktopWidgetPayload(data: AppData, language: Language, systemIsDark: boolean): DesktopWidgetPayload {
     void loadTranslations(language);
     const tr = getTranslationsSync(language);
     const tasks = data.tasks || [];
@@ -93,7 +93,7 @@ export function buildMacWidgetPayload(data: AppData, language: Language, systemI
     const resolvedAreaFilter = resolveAreaFilterSelection(data.settings?.filters, areas);
     const now = new Date();
     const themeMode = typeof data.settings?.theme === 'string' ? data.settings.theme : 'system';
-    const palette = resolveMacWidgetPalette(themeMode, systemIsDark);
+    const palette = resolveDesktopWidgetPalette(themeMode, systemIsDark);
 
     const activeTasks = tasks.filter((task) => {
         if (!isTaskActionable(task)) return false;
@@ -113,7 +113,7 @@ export function buildMacWidgetPayload(data: AppData, language: Language, systemI
     });
     const listSource = [...starredTasks, ...focusTasks];
 
-    const items = listSource.slice(0, MAC_WIDGET_MAX_ITEMS).map((task) => ({
+    const items = listSource.slice(0, DESKTOP_WIDGET_MAX_ITEMS).map((task) => ({
         id: task.id,
         title: task.title,
         statusLabel: tr[`status.${task.status}`] || task.status,
