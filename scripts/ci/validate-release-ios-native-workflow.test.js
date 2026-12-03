@@ -169,3 +169,27 @@ test('the native iOS archive and its job have time for a full Release compile wi
   expect(step('Archive iOS app')['timeout-minutes']).toBeGreaterThanOrEqual(60);
   expect(job['timeout-minutes']).toBeGreaterThanOrEqual(150);
 });
+
+test('a TestFlight-only native rebuild can take its code from a later main commit while keeping the tag version', () => {
+  for (const trigger of ['workflow_call', 'workflow_dispatch']) {
+    expect(ios.on[trigger].inputs.source_ref).toMatchObject({ required: false, type: 'string', default: '' });
+  }
+  const checkout = step('Checkout code');
+  const sha = 'a'.repeat(40);
+  expect(evaluate(checkout.with.ref, { inputs: { source_ref: sha, tag: 'v1.4.0-rc.1' }, github: { event: { inputs: {} }, ref: 'refs/heads/main' } })).toBe(sha);
+  expect(evaluate(checkout.with.ref, { inputs: { source_ref: '', tag: 'v1.4.0-rc.1' }, github: { event: { inputs: {} }, ref: 'refs/heads/main' } })).toBe('v1.4.0-rc.1');
+  expect(String(evaluate(checkout.with['fetch-depth'], { inputs: { source_ref: sha } }))).toBe('0');
+  expect(job.env.MINDWTR_RELEASE_VERSION).toContain('inputs.tag');
+
+  const validate = step('Validate iOS distribution mode');
+  const run = (env) => spawnSync('bash', ['-c', validate.run], { env: { PATH: process.env.PATH, REQUESTED_SUBMIT_FOR_REVIEW: 'false', FORCE_APPSTORE_UPLOAD: 'false', ...env } }).status;
+  expect(run({ SOURCE_REF: sha, TESTFLIGHT_ONLY: 'true', IOS_CLIENT: 'native' })).toBe(0);
+  expect(run({ SOURCE_REF: 'main', TESTFLIGHT_ONLY: 'true', IOS_CLIENT: 'native' })).not.toBe(0);
+  expect(run({ SOURCE_REF: sha, TESTFLIGHT_ONLY: 'false', IOS_CLIENT: 'native' })).not.toBe(0);
+  expect(run({ SOURCE_REF: sha, TESTFLIGHT_ONLY: 'true', IOS_CLIENT: 'rn' })).not.toBe(0);
+
+  const verify = step('Verify TestFlight source commit');
+  expect(verify.if).toContain('inputs.source_ref');
+  expect(verify.run).toContain('merge-base --is-ancestor');
+  expect(verify.run).toContain('origin/main');
+});

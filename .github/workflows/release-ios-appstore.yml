@@ -31,6 +31,11 @@ on:
         description: Release tag (e.g., v1.0.5 or v1.0.5-rc.1)
         required: false
         type: string
+      source_ref:
+        description: Native TestFlight-only rebuild from this exact main commit (40-char SHA) after the tag; the version still comes from the tag
+        required: false
+        type: string
+        default: ''
       ios_client:
         description: iOS client to build, rn (apps/mobile) or native (apps/ios-native, TestFlight only, version from the tag)
         required: false
@@ -92,6 +97,11 @@ on:
         description: Release tag (e.g., v1.0.5 or v1.0.5-rc.1)
         required: false
         type: string
+      source_ref:
+        description: Native TestFlight-only rebuild from this exact main commit (40-char SHA) after the tag; the version still comes from the tag
+        required: false
+        type: string
+        default: ''
       ios_client:
         description: iOS client to build, rn (apps/mobile) or native (apps/ios-native, TestFlight only, version from the tag)
         required: false
@@ -176,8 +186,19 @@ jobs:
           TESTFLIGHT_ONLY: ${{ inputs.testflight_only && 'true' || 'false' }}
           REQUESTED_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review && 'true' || 'false' }}
           FORCE_APPSTORE_UPLOAD: ${{ inputs.force_appstore_upload && 'true' || 'false' }}
+          SOURCE_REF: ${{ inputs.source_ref }}
         run: |
           set -euo pipefail
+          if [ -n "${SOURCE_REF:-}" ]; then
+            if [ "$TESTFLIGHT_ONLY" != "true" ] || [ "$IOS_CLIENT" != "native" ]; then
+              echo "::error::source_ref is only for a native TestFlight-only rebuild."
+              exit 1
+            fi
+            if ! [[ "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::source_ref must be an exact 40-character commit SHA, got '$SOURCE_REF'."
+              exit 1
+            fi
+          fi
           if [ "$TESTFLIGHT_ONLY" = "true" ] && { [ "$REQUESTED_SUBMIT_FOR_REVIEW" = "true" ] || [ "$FORCE_APPSTORE_UPLOAD" = "true" ]; }; then
             echo "::error::A TestFlight-only upload cannot submit for App Store review or force an App Store upload."
             exit 1
@@ -199,7 +220,26 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
+          ref: ${{ inputs.source_ref || inputs.tag || github.event.inputs.tag || github.ref }}
+          fetch-depth: ${{ inputs.source_ref && '0' || '1' }}
+
+      - name: Verify TestFlight source commit
+        if: ${{ inputs.source_ref != '' && inputs.source_ref != null }}
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          tag_commit="$(git rev-list -n 1 "refs/tags/${RELEASE_TAG}")"
+          if ! git merge-base --is-ancestor "$tag_commit" HEAD; then
+            echo "::error::source_ref does not descend from ${RELEASE_TAG}."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::source_ref is not on main."
+            exit 1
+          fi
+          echo "TestFlight rebuild of ${RELEASE_TAG} from $(git rev-parse HEAD)"
 
       - name: Setup Ruby
         run: bash scripts/ci/setup-ruby.sh 3.3
