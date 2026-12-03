@@ -88,14 +88,44 @@ final class NativeAnalyticsHeartbeatHostTests: XCTestCase {
         }
     }
 
+    func testHeartbeatDisabledSwitchClearsTheProductionHeartbeatURL() throws {
+        func heartbeat(_ disabled: String?, configured: String) throws -> String? {
+            var info: [String: Any] = ["MindwtrAnalyticsHeartbeatURL": configured]
+            if let disabled { info["MindwtrAnalyticsHeartbeatDisabled"] = disabled }
+            return try object(NativeAppInfo.encode(info: info, bundleIdentifier: "tech.dongdongbh.mindwtr",
+                systemVersion: "17.5.1", isPad: false, isDev: false))["analyticsHeartbeatUrl"] as? String
+        }
+        for configured in ["", "https://analytics.example.test/"] {
+            for disabled in ["1", "true", "TRUE", "YES", "yes", " 1 ", "\ttrue\n"] {
+                XCTAssertEqual(try heartbeat(disabled, configured: configured), "", "\(disabled) \(configured)")
+            }
+            let expected = configured.isEmpty ? NativeAppInfo.defaultAnalyticsHeartbeatURL : configured
+            for kept in [nil, "", " ", "0", "NO", "no", "false"] as [String?] {
+                XCTAssertEqual(try heartbeat(kept, configured: configured), expected, "\(kept ?? "unset") \(configured)")
+            }
+        }
+    }
+
     func testDevelopmentBundleNeitherSendsNorOffersTheOptOut() async throws {
         NativeAppInfo.install(NativeAppInfo.encode(info: ["MindwtrAnalyticsHeartbeatURL": "http://127.0.0.1:9/"],
             bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev", systemVersion: "17.5.1", isPad: false, isDev: false))
+        try await assertNeitherSendsNorOffersTheOptOut()
+    }
+
+    func testHeartbeatDisabledProductionBundleNeitherSendsNorOffersTheOptOut() async throws {
+        NativeAppInfo.install(NativeAppInfo.encode(info: ["MindwtrAnalyticsHeartbeatURL": "http://127.0.0.1:9/", "MindwtrAnalyticsHeartbeatDisabled": "1"],
+            bundleIdentifier: "tech.dongdongbh.mindwtr", systemVersion: "17.5.1", isPad: false, isDev: false))
+        try await assertNeitherSendsNorOffersTheOptOut()
+    }
+
+    private func assertNeitherSendsNorOffersTheOptOut() async throws {
         let core = host(); _ = try await core.start()
         let row = try await analytics(core)
         XCTAssertNil(row)
         let reply = try object(await core.call("sendAboutHeartbeat", argumentsJSON: "[]"))
         XCTAssertEqual(reply["sent"] as? Bool, false)
+        let optOut = try object(await core.call("syncAboutAnalyticsOptOut", argumentsJSON: "[]"))
+        XCTAssertEqual(optOut["sent"] as? Bool, false)
         let device = try object(String(decoding: Data(contentsOf: manifest), as: UTF8.self))
         XCTAssertEqual(Set(device.keys), ["@mindwtr_sync_backend", "mindwtr-analytics-distinct-id"])
     }

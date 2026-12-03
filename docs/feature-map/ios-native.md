@@ -356,7 +356,8 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Reach: Settings › Data › Diagnostics. Anonymous usage stats opt-out (RN's daily heartbeat), debug logging toggle, share log, clear log.
 - Selectors: `diagnostics-title`, `diagnostics-analytics-opt-out`, `diagnostics-debug-logging`, `diagnostics-share`, `diagnostics-clear`
 - Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeDiagnosticsLogFile.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTask197Diagnostics…)
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTask197Diagnostics…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeAnalyticsHeartbeatHostTests.swift`
+- Notes: Only the production bundle `tech.dongdongbh.mindwtr` sends the daily heartbeat. It uses the `MINDWTR_ANALYTICS_HEARTBEAT_URL` build setting, or the default endpoint when that is empty. Build with `MINDWTR_ANALYTICS_HEARTBEAT_DISABLED=1` (`true` and `YES` also work) to turn it off, as Android's `ANALYTICS_HEARTBEAT_DISABLED` does. Local test and release-check builds must set it. The TestFlight and App Store workflow must not. With no heartbeat, the analytics switch is hidden and no opt-out is sent.
 
 ## Sync and encryption
 

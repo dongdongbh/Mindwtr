@@ -18,7 +18,8 @@ public enum NativeAppInfo {
     public static func encode(info: [String: Any], bundleIdentifier: String?, systemVersion: String, isPad: Bool, isDev: Bool) -> String {
         func text(_ key: String) -> String { ((info[key] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         let configured = text("MindwtrAnalyticsHeartbeatURL")
-        let heartbeat = bundleIdentifier != NativeLaunchSelection.productionNamespace ? ""
+        let heartbeatDisabled = ["1", "true", "yes"].contains(text("MindwtrAnalyticsHeartbeatDisabled").lowercased())
+        let heartbeat = heartbeatDisabled || bundleIdentifier != NativeLaunchSelection.productionNamespace ? ""
             : configured.isEmpty ? defaultAnalyticsHeartbeatURL : configured
         let object: [String: Any] = [
             "appName": text("CFBundleDisplayName"), "version": text("CFBundleShortVersionString"),

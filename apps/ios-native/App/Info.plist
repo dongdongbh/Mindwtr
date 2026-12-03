@@ -26,6 +26,8 @@
     <string>$(MINDWTR_URL_SCHEME)://redirect</string>
     <key>MindwtrAnalyticsHeartbeatURL</key>
     <string>$(MINDWTR_ANALYTICS_HEARTBEAT_URL)</string>
+    <key>MindwtrAnalyticsHeartbeatDisabled</key>
+    <string>$(MINDWTR_ANALYTICS_HEARTBEAT_DISABLED)</string>
     <key>MindwtrReleaseVersion</key>
     <string>$(MINDWTR_RELEASE_VERSION)</string>
     <key>ITSAppUsesNonExemptEncryption</key>
