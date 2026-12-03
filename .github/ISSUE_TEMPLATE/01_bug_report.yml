@@ -1,6 +1,7 @@
 name: "\U0001F41B Bug Report"
 description: Create a report to help us improve Mindwtr
 title: "[BUG] "
+type: Bug
 labels: ["bug", "status:needs-triage"]
 body:
   - type: markdown

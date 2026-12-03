@@ -1,6 +1,7 @@
 name: "💥 Internal app error"
 description: Report an in-app error dialog or pop-up with a stack trace or diagnostic ID
 title: "[APP-ERROR] "
+type: Bug
 labels: ["bug", "status:needs-triage"]
 body:
   - type: markdown
