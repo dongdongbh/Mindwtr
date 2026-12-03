@@ -5,6 +5,7 @@ import { useTaskStore } from '@mindwtr/core';
 import { ListHeader } from './ListHeader';
 import { resolveNonDoneTaskSortBy } from '@mindwtr/core';
 import { openToolbarSelect } from '../../../test/toolbar-select';
+import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
 
 const translations: Record<string, string> = {
     'bulk.select': 'Select',
@@ -253,6 +254,33 @@ describe('ListHeader', () => {
         expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
     });
 
+
+    it('moves focus into the overflow menu and handles its arrow keys', () => {
+        render(
+            <ListHeader
+                title="Someday"
+                showNextCount={false}
+                nextCount={0}
+                taskCount={3}
+                hasFilters={false}
+                filterSummaryLabel=""
+                filterSummarySuffix=""
+                sortBy="default"
+                onChangeSortBy={vi.fn()}
+                selectionMode={false}
+                onToggleSelection={vi.fn()}
+                showListDetails={false}
+                onToggleDetails={vi.fn()}
+                onNewSomedaySection={vi.fn()}
+                t={t}
+            />
+        );
+        const trigger = screen.getByRole('button', { name: 'More options' });
+        fireEvent.click(trigger);
+        expectMenuArrowKeys(screen.getByRole('menu'));
+        fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
+        expect(trigger).toHaveFocus();
+    });
 
     it('names the details button by its action without also claiming a pressed state', () => {
         const { rerender } = render(

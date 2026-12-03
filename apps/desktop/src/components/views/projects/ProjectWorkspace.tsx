@@ -898,6 +898,7 @@ export function ProjectWorkspace({
                     title: tFallback(t, 'common.delete', 'Delete'),
                     description: tFallback(t, 'list.confirmBatchDelete', 'Delete selected tasks?'),
                     confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                    destructive: true,
                     cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
                 });
                 return confirmed && Boolean(getMutableSelectedProject());
@@ -1004,7 +1005,7 @@ export function ProjectWorkspace({
             if (cancelled) return;
             const el = document.querySelector(`[data-task-id="${highlightTaskId}"]`) as HTMLElement | null;
             if (el) {
-                el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                el.scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
                 return;
             }
             if (attempts >= 8) return;
@@ -1696,6 +1697,7 @@ export function ProjectWorkspace({
                 title: tFallback(t, 'common.delete', 'Delete'),
                 description: t('projects.deleteConfirm'),
                 confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             });
             if (confirmed && getMutableSelectedProject()?.id === projectId) {

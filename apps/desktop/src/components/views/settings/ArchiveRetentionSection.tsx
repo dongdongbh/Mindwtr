@@ -45,6 +45,7 @@ export function ArchiveRetentionSection({ t }: { t: SettingsSyncLabels }) {
                 title: t.archiveRetentionConfirmTitle,
                 description,
                 confirmLabel: t.archiveRetentionConfirmAction,
+                destructive: true,
                 cancelLabel: t.cancel,
             })) return;
         }

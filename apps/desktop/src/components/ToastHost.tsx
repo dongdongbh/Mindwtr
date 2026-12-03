@@ -10,10 +10,12 @@ export function ToastHost() {
     const dismissToast = useUiStore((state) => state.dismissToast);
     const pauseToast = useUiStore((state) => state.pauseToast);
     const resumeToast = useUiStore((state) => state.resumeToast);
-    const hostRef = useRef<HTMLDivElement>(null);
+    const hostRef = useRef<HTMLElement>(null);
     const pointerInsideRef = useRef(false);
     const dismissLabel = t('common.dismiss');
     const dismissText = dismissLabel && dismissLabel !== 'common.dismiss' ? dismissLabel : 'Dismiss';
+    const regionLabel = t('settings.notifications');
+    const regionText = regionLabel && regionLabel !== 'settings.notifications' ? regionLabel : 'Notifications';
 
     useLayoutEffect(() => {
         if (toasts.length === 0) {
@@ -34,12 +36,12 @@ export function ToastHost() {
         });
     }, []);
 
-    if (toasts.length === 0) return null;
-
     return (
-        <div
+        <section
             ref={hostRef}
-            className="fixed bottom-4 right-4 z-50 flex flex-col gap-2"
+            aria-label={regionText}
+            aria-live="polite"
+            className="fixed bottom-4 right-4 z-[85] flex flex-col gap-2"
             onPointerEnter={() => {
                 pointerInsideRef.current = true;
                 toasts.forEach((toast) => pauseToast(toast.id, 'pointer'));
@@ -53,13 +55,12 @@ export function ToastHost() {
                 <div
                     key={toast.id}
                     className={cn(
-                        "min-w-[220px] max-w-[360px] rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2",
+                        "min-w-[220px] max-w-[360px] rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg flex items-start gap-3",
                         toast.tone === 'success' && "border-success",
                         toast.tone === 'error' && "border-destructive",
                         toast.tone === 'info' && "border-border"
                     )}
-                    role="status"
-                    aria-live="polite"
+                    role={toast.tone === 'error' ? 'alert' : undefined}
                     onFocusCapture={() => pauseToast(toast.id, 'focus')}
                     onBlurCapture={(event) => {
                         const nextTarget = event.relatedTarget;
@@ -90,6 +91,6 @@ export function ToastHost() {
                     </button>
                 </div>
             ))}
-        </div>
+        </section>
     );
 }

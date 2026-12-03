@@ -95,6 +95,7 @@ export function SettingsWorkspacesSection() {
             title: t('workspaces.deleteTitle').replace('{{name}}', nameOf(workspace)),
             description: t('workspaces.deleteDesc'),
             confirmLabel: t('common.delete'),
+            destructive: true,
             cancelLabel: t('common.cancel'),
         });
         if (!confirmed) return;

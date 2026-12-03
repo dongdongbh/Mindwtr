@@ -615,6 +615,7 @@
 
   html {
     font-size: calc(16px * var(--mindwtr-text-scale));
+    overflow-x: hidden;
     overflow-x: clip;
 
 
@@ -671,6 +672,7 @@
 
   body {
     @apply bg-background text-foreground;
+    overflow-x: hidden;
     overflow-x: clip;
     overflow-y: hidden;
   }

@@ -402,6 +402,11 @@ export function DateField({
         <div
             className={cn('relative flex w-full max-w-[min(22rem,100%)] flex-col gap-1', className)}
             ref={rootRef}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !isCalendarOpen) return;
+                setIsCalendarOpen(false);
+                event.stopPropagation();
+            }}
             onBlurCapture={() => {
                 runAfterPointerRelease(() => {
                     const activeElement = document.activeElement;
@@ -436,10 +441,7 @@ export function DateField({
 
                         onClick={openCalendar}
                         onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                                setIsCalendarOpen(false);
-                                event.stopPropagation();
-                            } else if (event.key === 'ArrowDown') {
+                            if (event.key === 'ArrowDown') {
                                 openCalendar();
                                 event.preventDefault();
                             }

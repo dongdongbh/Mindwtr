@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { cn } from '../../../lib/utils';
@@ -46,21 +46,27 @@ export function SettingRow({
 }
 
 
+type SettingFieldProps = Omit<SettingKeyProps, 'children'> & {
+    children?: ReactNode | ((controlId: string) => ReactNode);
+};
+
 export function SettingField({
     settingsKey,
     title,
     description,
     className,
     children,
-}: SettingKeyProps) {
+}: SettingFieldProps) {
+    const controlId = useId();
+    const labelsControl = typeof children === 'function';
     return (
         <div
             data-settings-key={settingsKey ?? undefined}
             className={cn('flex flex-col gap-2', className)}
         >
-            <label className="text-sm font-medium">{title}</label>
+            <label htmlFor={labelsControl ? controlId : undefined} className="text-sm font-medium">{title}</label>
             {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
-            {children}
+            {labelsControl ? children(controlId) : children}
         </div>
     );
 }

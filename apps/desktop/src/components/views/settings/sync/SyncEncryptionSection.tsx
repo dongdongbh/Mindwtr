@@ -163,30 +163,33 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
         autoFocus = false,
     ) => (
         <SettingField settingsKey={null} title={label}>
-            <div className="flex items-center gap-2">
-                <input
-                    type={revealed ? 'text' : 'password'}
-                    value={value}
-                    autoFocus={autoFocus}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-label={label}
-                    onChange={(event) => {
-                        onChange(event.target.value);
-                        setMismatch(false);
-                    }}
-                    className={INPUT_CLS}
-                />
-                <button
-                    type="button"
-                    aria-label={t.syncEncryptionShowPassphrase}
-                    aria-pressed={revealed}
-                    onClick={() => setRevealed((shown) => !shown)}
-                    className="p-2 rounded-md text-muted-foreground hover:bg-muted shrink-0"
-                >
-                    {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-            </div>
+            {(controlId) => (
+                <div className="flex items-center gap-2">
+                    <input
+                        id={controlId}
+                        type={revealed ? 'text' : 'password'}
+                        value={value}
+                        autoFocus={autoFocus}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-label={label}
+                        onChange={(event) => {
+                            onChange(event.target.value);
+                            setMismatch(false);
+                        }}
+                        className={INPUT_CLS}
+                    />
+                    <button
+                        type="button"
+                        aria-label={t.syncEncryptionShowPassphrase}
+                        aria-pressed={revealed}
+                        onClick={() => setRevealed((shown) => !shown)}
+                        className="p-2 rounded-md text-muted-foreground hover:bg-muted shrink-0"
+                    >
+                        {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                </div>
+            )}
         </SettingField>
     );
 

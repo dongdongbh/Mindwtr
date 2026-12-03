@@ -101,17 +101,8 @@ export const watchSystemThemePreference = (
         onChange(theme);
     };
 
-    if (typeof mediaQuery.addEventListener === 'function') {
-        mediaQuery.addEventListener('change', handler as EventListener);
-        return () => mediaQuery.removeEventListener('change', handler as EventListener);
-    }
-
-    if (typeof mediaQuery.addListener === 'function') {
-        mediaQuery.addListener(handler as (event: MediaQueryListEvent) => void);
-        return () => mediaQuery.removeListener(handler as (event: MediaQueryListEvent) => void);
-    }
-
-    return () => { };
+    mediaQuery.addEventListener('change', handler as EventListener);
+    return () => mediaQuery.removeEventListener('change', handler as EventListener);
 };
 
 export const watchNativeSystemThemePreference = (

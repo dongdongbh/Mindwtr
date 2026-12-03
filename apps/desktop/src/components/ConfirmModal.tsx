@@ -10,6 +10,7 @@ interface ConfirmModalProps {
     cancelLabel: string;
     onConfirm: () => void;
     onCancel: () => void;
+    destructive?: boolean;
 }
 
 export function ConfirmModal({
@@ -20,16 +21,18 @@ export function ConfirmModal({
     cancelLabel,
     onConfirm,
     onCancel,
+    destructive = false,
 }: ConfirmModalProps) {
     const confirmRef = useRef<HTMLButtonElement>(null);
+    const cancelRef = useRef<HTMLButtonElement>(null);
     const titleId = useId();
     const descriptionId = useId();
 
     useEffect(() => {
         if (!isOpen) return;
-        const timer = window.setTimeout(() => confirmRef.current?.focus(), 50);
+        const timer = window.setTimeout(() => (destructive ? cancelRef : confirmRef).current?.focus(), 50);
         return () => window.clearTimeout(timer);
-    }, [isOpen]);
+    }, [destructive, isOpen]);
 
     if (!isOpen) return null;
     return (
@@ -57,7 +60,7 @@ export function ConfirmModal({
                 )}
             </DialogBody>
             <DialogFooter className="p-4 flex justify-end gap-2">
-                <Button variant="secondary" onClick={onCancel}>
+                <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
                     {cancelLabel}
                 </Button>
                 <Button ref={confirmRef} onClick={onConfirm}>

@@ -8,6 +8,7 @@ import { SortableProjectRow } from './SortableRows';
 import { LIST_END_GAP } from '../list/list-toolbar';
 import { einkSafeColor, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
 import { ProjectAreaDropZone } from './project-area-dnd';
+import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import {
     isProjectAreaCollapsed,
     type ProjectAreaSection,
@@ -414,29 +415,23 @@ export function ProjectsSidebar({
         activateProject(projectId);
     }, [activateProject, shouldIgnoreProjectSelection]);
 
+    useMenuKeyboard(Boolean(contextMenu), contextMenuRef, closeContextMenu);
+
     useEffect(() => {
         if (!contextMenu) return;
-        contextMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
         const handlePointer = (event: Event) => {
             if (contextMenuRef.current && contextMenuRef.current.contains(event.target as Node)) return;
-            closeContextMenu();
-        };
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
             closeContextMenu();
         };
         window.addEventListener('mousedown', handlePointer);
         window.addEventListener('scroll', handlePointer, true);
         window.addEventListener('resize', handlePointer);
         window.addEventListener('contextmenu', handlePointer);
-        window.addEventListener('keydown', handleKey);
         return () => {
             window.removeEventListener('mousedown', handlePointer);
             window.removeEventListener('scroll', handlePointer, true);
             window.removeEventListener('resize', handlePointer);
             window.removeEventListener('contextmenu', handlePointer);
-            window.removeEventListener('keydown', handleKey);
         };
     }, [contextMenu, closeContextMenu]);
 

@@ -875,6 +875,7 @@ function App() {
                                 + 'Close anyway? Unsaved changes will be lost.'
                             ),
                             confirmLabel: translateOrFallbackRef.current('common.close', 'Close'),
+                            destructive: true,
                             cancelLabel: translateOrFallbackRef.current('common.cancel', 'Cancel'),
                         });
                         if (!closeAnyway) {

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
+import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
 
 const renderMenu = (onToggleColumns = vi.fn()) => {
     render(
@@ -38,6 +39,12 @@ describe('ProjectTaskToolbarMenu', () => {
 
         expect(onToggleColumns).toHaveBeenCalledTimes(1);
         expect(trigger).toHaveFocus();
+    });
+
+    it('steps through its items with arrow keys', () => {
+        renderMenu();
+        fireEvent.click(screen.getByRole('button', { name: 'More options: Tasks' }));
+        expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('uses measured trigger and panel geometry to flip and constrain the menu', () => {

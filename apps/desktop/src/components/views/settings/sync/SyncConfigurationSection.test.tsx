@@ -145,6 +145,39 @@ describe('SyncConfigurationSection', () => {
         expect(cloud.queryByText(/Self-hosted sync is using HTTP/)).not.toBeInTheDocument();
     });
 
+    it('names the WebDAV and self-hosted fields by their visible labels', () => {
+        const webdav = render(<SyncConfigurationSection {...baseProps} syncBackend="webdav" />);
+        expect(webdav.getByLabelText('WebDAV URL')).toBeInstanceOf(HTMLInputElement);
+        expect(webdav.getByLabelText('Username')).toBeInstanceOf(HTMLInputElement);
+        expect(webdav.getByLabelText('Password')).toBeInstanceOf(HTMLInputElement);
+        webdav.unmount();
+
+        const cloud = render(<SyncConfigurationSection {...baseProps} syncBackend="cloud" cloudProvider="selfhosted" />);
+        expect(cloud.getByLabelText('Cloud URL')).toBeInstanceOf(HTMLInputElement);
+        expect(cloud.getByLabelText('Cloud token')).toBeInstanceOf(HTMLInputElement);
+    });
+
+    it('keeps spelling and autofill helpers out of URL, login, token and path fields', () => {
+        const noTextHelpers = { spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off' };
+        const expectAttributes = (element: HTMLElement, expected: Record<string, string>) => {
+            Object.entries({ ...noTextHelpers, ...expected }).forEach(([name, value]) => expect(element).toHaveAttribute(name, value));
+        };
+        const webdav = render(<SyncConfigurationSection {...baseProps} syncBackend="webdav" />);
+        expectAttributes(webdav.getByLabelText('WebDAV URL'), { type: 'url', autocomplete: 'url' });
+        expectAttributes(webdav.getByLabelText('Username'), { autocomplete: 'username' });
+        expectAttributes(webdav.getByLabelText('Password'), { type: 'password', autocomplete: 'current-password' });
+        webdav.unmount();
+
+        const cloud = render(<SyncConfigurationSection {...baseProps} syncBackend="cloud" cloudProvider="selfhosted" calendarFeedUrl="https://sync.example.com/feed.ics" />);
+        expectAttributes(cloud.getByLabelText('Cloud URL'), { type: 'url', autocomplete: 'url' });
+        expectAttributes(cloud.getByLabelText('Cloud token'), { type: 'password', autocomplete: 'off' });
+        expectAttributes(cloud.getByLabelText('Calendar subscription'), { type: 'url', autocomplete: 'off' });
+        cloud.unmount();
+
+        const file = render(<SyncConfigurationSection {...baseProps} syncBackend="file" />);
+        expectAttributes(file.getByLabelText('Folder'), { autocomplete: 'off' });
+    });
+
     it('offers a folder test and explains document-portal paths', () => {
         const onTestSyncPath = vi.fn();
         const { getByRole, getByText, queryByText, rerender } = render(

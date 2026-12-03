@@ -2,6 +2,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, MoreHorizon
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import { cn } from '../../../lib/utils';
 import { getProjectMenuStyle } from './project-menu-position';
 
@@ -88,26 +89,20 @@ export function ProjectSectionActionsMenu({
         };
     }, [open]);
 
+    useMenuKeyboard(open, panelRef, () => {
+        setOpen(false);
+        triggerRef.current?.focus();
+    });
+
     useEffect(() => {
         if (!open) return;
-        panelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
         const handlePointer = (event: MouseEvent) => {
             const target = event.target as Node;
             if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
             setOpen(false);
         };
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            setOpen(false);
-            triggerRef.current?.focus();
-        };
         window.addEventListener('mousedown', handlePointer);
-        window.addEventListener('keydown', handleKey);
-        return () => {
-            window.removeEventListener('mousedown', handlePointer);
-            window.removeEventListener('keydown', handleKey);
-        };
+        return () => window.removeEventListener('mousedown', handlePointer);
     }, [open]);
 
     const runAction = (action: () => void) => {

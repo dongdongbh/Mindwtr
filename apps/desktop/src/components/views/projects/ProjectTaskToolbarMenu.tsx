@@ -2,6 +2,7 @@ import { Check, CheckCircle2, Columns3, MoreHorizontal, Plus } from 'lucide-reac
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import { getProjectMenuStyle } from './project-menu-position';
 
 type ProjectTaskToolbarMenuProps = {
@@ -65,26 +66,20 @@ export function ProjectTaskToolbarMenu({
         };
     }, [open]);
 
+    useMenuKeyboard(open, panelRef, () => {
+        setOpen(false);
+        triggerRef.current?.focus();
+    });
+
     useEffect(() => {
         if (!open) return;
-        panelRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
         const handlePointer = (event: MouseEvent) => {
             const target = event.target as Node;
             if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
             setOpen(false);
         };
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            setOpen(false);
-            triggerRef.current?.focus();
-        };
         window.addEventListener('mousedown', handlePointer);
-        window.addEventListener('keydown', handleKey);
-        return () => {
-            window.removeEventListener('mousedown', handlePointer);
-            window.removeEventListener('keydown', handleKey);
-        };
+        return () => window.removeEventListener('mousedown', handlePointer);
     }, [open]);
 
     const runAction = (action: () => void) => {

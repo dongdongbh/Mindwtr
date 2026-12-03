@@ -142,3 +142,34 @@ for (const theme of THEMES) {
 test('keeps no stale entries in the known contrast violations', () => {
     expect([...KNOWN_CONTRAST_VIOLATIONS].filter((key) => !seenViolationKeys.has(key))).toEqual([]);
 });
+
+const runAxeLabelRule = async (page: Page): Promise<string[]> => {
+    await page.addScriptTag({ content: axeSource });
+    return page.evaluate(async () => {
+        const results = await (window as unknown as {
+            axe: {
+                run: (
+                    context: Document,
+                    options: { runOnly: { type: 'rule'; values: string[] } }
+                ) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: string[] }> }> }>;
+            };
+        }).axe.run(document, { runOnly: { type: 'rule', values: ['label'] } });
+        return results.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(' ')));
+    });
+};
+
+test('names every WebDAV and self-hosted field in Settings › Sync', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, FIXTURE);
+    await page.goto('/?view=settings');
+    await page.locator('#main-content').waitFor({ state: 'visible', timeout: 15_000 });
+    await page.getByRole('button', { name: 'Sync', exact: true }).click();
+
+    await page.getByRole('button', { name: 'WebDAV', exact: true }).click();
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    expect(await runAxeLabelRule(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Self-hosted', exact: true }).click();
+    await expect(page.getByLabel('Access token', { exact: true })).toBeVisible();
+    expect(await runAxeLabelRule(page)).toEqual([]);
+});

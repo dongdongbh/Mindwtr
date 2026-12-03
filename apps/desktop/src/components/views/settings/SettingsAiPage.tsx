@@ -394,20 +394,25 @@ export function SettingsAiPage({
                                     title={t.aiBaseUrl}
                                     className="rounded-lg border border-border bg-muted/30 p-3"
                                 >
-                                    <input
-                                        type="text"
-                                        aria-label={t.aiBaseUrl}
-                                        value={aiBaseUrl}
-                                        onChange={(e) => onUpdateAISettings({ baseUrl: e.target.value })}
-                                        placeholder="http://localhost:11434/v1"
-                                        className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                        autoCapitalize="off"
-                                        autoCorrect="off"
-                                        spellCheck={false}
-                                    />
-                                    <div className="text-xs text-muted-foreground">{t.aiBaseUrlHint}</div>
-                                    {showCustomBaseUrlModelHint && (
-                                        <div className="text-xs text-warning">{t.aiBaseUrlModelHint}</div>
+                                    {(controlId) => (
+                                        <>
+                                            <input
+                                                id={controlId}
+                                                type="text"
+                                                aria-label={t.aiBaseUrl}
+                                                value={aiBaseUrl}
+                                                onChange={(e) => onUpdateAISettings({ baseUrl: e.target.value })}
+                                                placeholder="http://localhost:11434/v1"
+                                                className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                                autoCapitalize="off"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                            />
+                                            <div className="text-xs text-muted-foreground">{t.aiBaseUrlHint}</div>
+                                            {showCustomBaseUrlModelHint && (
+                                                <div className="text-xs text-warning">{t.aiBaseUrlModelHint}</div>
+                                            )}
+                                        </>
                                     )}
                                 </SettingField>
                             )}
@@ -433,6 +438,7 @@ export function SettingsAiPage({
                                     {openAIExtraOpen && (
                                         <div className="space-y-2 border-t border-border p-3">
                                             <textarea
+                                                aria-label={t.aiExtraBodyParams}
                                                 value={openAIExtraDraft}
                                                 onChange={(event) => setOpenAIExtraDraft(event.target.value)}
                                                 placeholder={'{\n  "thinking": { "type": "disabled" }\n}'}
@@ -511,15 +517,24 @@ export function SettingsAiPage({
                             title={t.aiApiKey}
                             className="border-t border-border p-4"
                         >
-                            <input
-                                type="password"
-                                aria-label={t.aiApiKey}
-                                value={aiApiKey}
-                                onChange={(e) => onAiApiKeyChange(e.target.value)}
-                                placeholder={t.aiApiKey}
-                                className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                            />
-                            <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                            {(controlId) => (
+                                <>
+                                    <input
+                                        id={controlId}
+                                        type="password"
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        autoCorrect="off"
+                                        autoCapitalize="off"
+                                        aria-label={t.aiApiKey}
+                                        value={aiApiKey}
+                                        onChange={(e) => onAiApiKeyChange(e.target.value)}
+                                        placeholder={t.aiApiKey}
+                                        className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    />
+                                    <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                                </>
+                            )}
                         </SettingField>
 
                         <div className="border-t border-border">
@@ -641,20 +656,25 @@ export function SettingsAiPage({
                                 title={t.speechBaseUrl}
                                 className="rounded-lg border border-border bg-muted/30 p-3"
                             >
-                                <input
-                                    type="text"
-                                    aria-label={t.speechBaseUrl}
-                                    value={speechBaseUrl}
-                                    onChange={(e) => onUpdateSpeechSettings({ baseUrl: e.target.value })}
+                                {(controlId) => (
+                                    <>
+                                        <input
+                                            id={controlId}
+                                            type="text"
+                                            aria-label={t.speechBaseUrl}
+                                            value={speechBaseUrl}
+                                            onChange={(e) => onUpdateSpeechSettings({ baseUrl: e.target.value })}
 
 
-                                    placeholder="http://localhost:8000/v1"
-                                    className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                    autoCapitalize="off"
-                                    autoCorrect="off"
-                                    spellCheck={false}
-                                />
-                                <div className="text-xs text-muted-foreground">{t.speechBaseUrlHint}</div>
+                                            placeholder="http://localhost:8000/v1"
+                                            className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                            autoCapitalize="off"
+                                            autoCorrect="off"
+                                            spellCheck={false}
+                                        />
+                                        <div className="text-xs text-muted-foreground">{t.speechBaseUrlHint}</div>
+                                    </>
+                                )}
                             </SettingField>
                         )}
 
@@ -760,15 +780,24 @@ export function SettingsAiPage({
 
 
                             <SettingField settingsKey={null} title={t.aiApiKey}>
-                                <input
-                                    type="password"
-                                    aria-label={t.aiApiKey}
-                                    value={speechApiKey}
-                                    onChange={(e) => onSpeechApiKeyChange(e.target.value)}
-                                    placeholder={t.aiApiKey}
-                                    className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                />
-                                <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                                {(controlId) => (
+                                    <>
+                                        <input
+                                            id={controlId}
+                                            type="password"
+                                            autoComplete="off"
+                                            spellCheck={false}
+                                            autoCorrect="off"
+                                            autoCapitalize="off"
+                                            aria-label={t.aiApiKey}
+                                            value={speechApiKey}
+                                            onChange={(e) => onSpeechApiKeyChange(e.target.value)}
+                                            placeholder={t.aiApiKey}
+                                            className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                        />
+                                        <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                                    </>
+                                )}
                             </SettingField>
                         )}
 

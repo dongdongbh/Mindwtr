@@ -9,6 +9,7 @@ import { MINDWTR_NAVIGATE_EVENT } from '../../lib/navigation-events';
 import { selectToolbarOption } from '../../test/toolbar-select';
 import { expectScrolledEndGap } from '../../test/list-end-gap';
 import { holdSyncSave } from '../../test/hold-sync-save';
+import { expectMenuArrowKeys } from '../../test/menu-keyboard';
 
 
 let capturedFocusDndProps: { onDragEnd?: (event: unknown) => void } = {};
@@ -2238,6 +2239,7 @@ describe('AgendaView', () => {
         fireEvent.click(menuTrigger);
         const keyboardMenuItem = getByRole('menuitem', { name: 'Delete saved filter Desk' });
         expect(keyboardMenuItem).toHaveFocus();
+        expectMenuArrowKeys(getByRole('menu'));
         fireEvent.keyDown(keyboardMenuItem, { key: 'Escape' });
         expect(queryByRole('menuitem', { name: 'Delete saved filter Desk' })).not.toBeInTheDocument();
         expect(menuTrigger).toHaveFocus();

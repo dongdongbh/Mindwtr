@@ -4,6 +4,7 @@ import { Calendar, CheckCircle, Copy, FolderOpenDot, FolderPlus, Loader2, MoreHo
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { isImeComposing } from '../../../lib/ime';
+import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
 type ProjectProgress = {
     total: number;
@@ -149,26 +150,20 @@ export function ProjectDetailsHeader({
         };
     }, [menuOpen]);
 
+    useMenuKeyboard(menuOpen, menuPanelRef, () => {
+        setMenuOpen(false);
+        menuTriggerRef.current?.focus();
+    });
+
     useEffect(() => {
         if (!menuOpen) return;
-        menuPanelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
         const handlePointer = (event: Event) => {
             const target = event.target as Node;
             if (menuRef.current?.contains(target) || menuPanelRef.current?.contains(target)) return;
             setMenuOpen(false);
         };
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            setMenuOpen(false);
-            menuTriggerRef.current?.focus();
-        };
         window.addEventListener('mousedown', handlePointer);
-        window.addEventListener('keydown', handleKey);
-        return () => {
-            window.removeEventListener('mousedown', handlePointer);
-            window.removeEventListener('keydown', handleKey);
-        };
+        return () => window.removeEventListener('mousedown', handlePointer);
     }, [menuOpen]);
 
     const runMenuAction = (action: () => unknown) => {

@@ -541,6 +541,22 @@ describe('GlobalSearch', () => {
 
 
 
+    it('closes only the Save Search prompt when Escape cancels it', async () => {
+        useTaskStore.setState({ settings: {} });
+        render(<LanguageProvider><GlobalSearch onNavigate={vi.fn()} /></LanguageProvider>);
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:open-search', { detail: { query: 'task' } }));
+            await vi.advanceTimersByTimeAsync(200);
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save Search' }));
+        const prompt = screen.getByRole('dialog', { name: 'Save Search' });
+        fireEvent.keyDown(within(prompt).getByRole('combobox'), { key: 'Escape' });
+
+        expect(screen.queryByRole('dialog', { name: 'Save Search' })).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Search' })).toBeInTheDocument();
+    });
+
     it('keeps Escape for the IME and answers typing and arrows after a reopen that cut off a composition', async () => {
         const searchAll = vi.fn(async (value: string) => ({
             tasks: tasks.filter((task) => task.title.toLowerCase().includes(value.toLowerCase())),

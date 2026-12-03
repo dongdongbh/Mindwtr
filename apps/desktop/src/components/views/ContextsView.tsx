@@ -438,6 +438,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                 title: tFallback(t, 'common.delete', 'Delete'),
                 description: tFallback(t, 'list.confirmBatchDelete', 'Delete selected tasks?'),
                 confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             }),
         });

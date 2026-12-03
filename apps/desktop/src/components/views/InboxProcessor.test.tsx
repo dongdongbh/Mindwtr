@@ -207,7 +207,7 @@ describe('InboxProcessor links', () => {
         const dialog = view.getByRole('dialog', { name: 'attachments.addLink' });
         const input = within(dialog).getByRole('textbox');
         fireEvent.change(input, { target: { value: 'not a URL' } });
-        expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+        expect(within(dialog).getByRole('status')).toBeInTheDocument();
         expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeDisabled();
         fireEvent.keyDown(input, { key: 'Enter' });
         fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });

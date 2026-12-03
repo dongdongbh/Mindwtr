@@ -5,6 +5,7 @@ import { useTaskStore, type Area, type Project, type Task, type TaskStatus } fro
 import { describe, expect, it, vi } from 'vitest';
 
 import { getVisibleProjectIds, ProjectsSidebar } from './ProjectsSidebar';
+import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
 import { getProjectAreaCollapseKey } from './project-area-collapse';
 import { KeybindingProvider } from '../../../contexts/keybinding-context';
 import { LanguageProvider } from '../../../contexts/language-context';
@@ -309,6 +310,12 @@ function RemovableKeyboardSidebarHarness() {
 }
 
 describe('ProjectsSidebar', () => {
+    it('handles arrow keys in the project context menu', () => {
+        renderSidebarWithSpy();
+        fireEvent.contextMenu(screen.getByText('Alpha'));
+        expectMenuArrowKeys(screen.getByRole('menu'));
+    });
+
     it('keeps the native tag filter quiet while making an active tag clear', () => {
         const firstRender = renderSidebarWithSpy();
         const allTagsFilter = screen.getByRole('combobox', { name: 'Tag filter' });

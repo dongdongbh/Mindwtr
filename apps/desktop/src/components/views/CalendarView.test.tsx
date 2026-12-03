@@ -522,13 +522,22 @@ describe('CalendarView', () => {
         expect(more).toHaveAttribute('aria-expanded', 'true');
     });
 
-    it('opens an empty month day from the keyboard', async () => {
+    it('keeps the month day action and its task buttons as siblings, never nested', async () => {
+        renderCalendar();
+        await flushCalendarEffects();
+
+        const controls = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"]'));
+        expect(controls.filter((control) => control.querySelector('button, [role="button"]'))).toEqual([]);
+        expect(screen.getByRole('button', { name: /apr 5, 2026, open day view/i }).tagName).toBe('BUTTON');
+    });
+
+    it('opens an empty month day from its day button', async () => {
         renderCalendar();
         await flushCalendarEffects();
 
         const dayCell = screen.getByRole('button', { name: /apr 5, 2026, open day view/i });
         await act(async () => {
-            fireEvent.keyDown(dayCell, { key: 'Enter' });
+            fireEvent.click(dayCell);
             await Promise.resolve();
         });
 

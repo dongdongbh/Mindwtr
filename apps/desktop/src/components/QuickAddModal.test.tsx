@@ -12,6 +12,7 @@ import { MAX_AUDIO_RECORDING_SECONDS } from '../lib/audio-capture-buffer';
 import { useUiStore } from '../store/ui-store';
 import { holdSyncSave } from '../test/hold-sync-save';
 import { writeCloudConfig } from '../lib/sync-service-config';
+import { resetAppLockStoreForTests } from '../lib/app-lock';
 
 
 import { beginNotifyProfile, endNotifyProfile } from '../../../../packages/core/src/store-notify-profiler';
@@ -170,6 +171,30 @@ describe('QuickAddModal', () => {
         await waitFor(() => expect(addTask).toHaveBeenCalledWith('Test', expect.objectContaining({
             status: command.slice(1), dueDate: expect.any(String),
         })));
+    });
+
+    it('refuses to open Quick Add from a capture link or the native event while the app is locked', async () => {
+        (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+        let nativeQuickAdd: ((event: { payload: unknown }) => void) | undefined;
+        const listenForQuickAdd = async (name: string, handler: (event: { payload: unknown }) => void) => {
+            if (name === 'quick-add') nativeQuickAdd = handler;
+            return () => undefined;
+        };
+        tauriMocks.listen.mockImplementation(listenForQuickAdd as unknown as () => Promise<() => undefined>);
+        resetAppLockStoreForTests({ enabled: true, locked: true, trigger: 'manual' });
+        try {
+            renderQuickAddModal();
+            await waitFor(() => expect(nativeQuickAdd).toBeDefined());
+            await act(async () => { nativeQuickAdd?.({ payload: { target: 'main' } }); });
+            await act(async () => { window.dispatchEvent(new CustomEvent('mindwtr:quick-add')); });
+            expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+
+            act(() => resetAppLockStoreForTests({ enabled: true, locked: false }));
+            await act(async () => { nativeQuickAdd?.({ payload: { target: 'main' } }); });
+            expect(screen.getByRole('combobox')).toBeInTheDocument();
+        } finally {
+            resetAppLockStoreForTests();
+        }
     });
 
     it('keeps Quick Add open when Escape cancels an IME composition', async () => {

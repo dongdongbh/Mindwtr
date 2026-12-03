@@ -5,6 +5,7 @@ import { useTaskDeepLink } from './use-task-deep-link';
 import { CalendarOpenTaskModal } from '../components/views/calendar/CalendarModals';
 import { LanguageProvider } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
+import { resetAppLockStoreForTests } from '../lib/app-lock';
 
 const plugin = vi.hoisted(() => ({ current: vi.fn(), listen: vi.fn(), stop: vi.fn(), info: vi.fn(), warn: vi.fn() }));
 vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: plugin.current, onOpenUrl: plugin.listen }));
@@ -32,7 +33,7 @@ describe('desktop task link lifecycle', () => {
             updateTask: vi.fn(), updateSettings: vi.fn(), addTask: vi.fn() });
         useUiStore.setState({ ...initialUi, editingTaskId: null, expandedTaskIds: {}, showToast: vi.fn() });
     });
-    afterEach(() => { act(() => { useTaskStore.setState(initialState, true); useUiStore.setState(initialUi, true); }); });
+    afterEach(() => { act(() => { useTaskStore.setState(initialState, true); useUiStore.setState(initialUi, true); resetAppLockStoreForTests(); }); });
 
     it('holds a cold link until successful hydration, then opens the real task dialog outside filters without writes', async () => {
         plugin.current.mockResolvedValue([url]);
@@ -83,6 +84,21 @@ describe('desktop task link lifecycle', () => {
         expect(screen.queryByRole('textbox', { name: 'Task title' })).not.toBeInTheDocument();
         expect(useTaskStore.getState().updateTask).not.toHaveBeenCalled();
         expect(useTaskStore.getState().updateSettings).not.toHaveBeenCalled();
+    });
+
+    it('keeps a linked task closed while the app is locked and opens it after unlock', async () => {
+        resetAppLockStoreForTests({ enabled: true, locked: true, trigger: 'manual' });
+        render(<Harness />);
+        await waitFor(() => expect(plugin.current).toHaveBeenCalledOnce());
+        act(() => receive([url]));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.queryByText(task.title)).not.toBeInTheDocument();
+        expect(plugin.info).toHaveBeenCalledWith('App lock held a link until unlock', {
+            scope: 'app-lock', force: true, extra: { releaseCheck: 'v1.4.0/app-lock-guard', target: 'task-link' },
+        });
+        expect(JSON.stringify(plugin.info.mock.calls)).not.toMatch(/Private|hidden/);
+        act(() => resetAppLockStoreForTests({ enabled: true, locked: false }));
+        await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(task.title));
     });
 
     it.each(['missing', 'deleted'])('reports a %s task without fuzzy matching or creating data', async (kind) => {

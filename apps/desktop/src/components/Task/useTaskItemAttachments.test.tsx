@@ -877,7 +877,7 @@ describe('TaskAttachmentOverlays', () => {
         const pasted = 'https://example.com\n\nnot a link';
         fireEvent.change(input, { target: { value: pasted } });
 
-        expect(screen.getByRole('alert')).toHaveTextContent('3');
+        expect(screen.getByRole('status')).toHaveTextContent('3');
         expect(screen.getByText('common.save')).toBeDisabled();
         expect(input).toHaveValue(pasted);
         expect(screen.queryByText('https://example.com')).toBeNull();

@@ -174,6 +174,7 @@ export function TrashView() {
             title: t('trash.deleteConfirm'),
             description: t('trash.deleteConfirmBody'),
             confirmLabel: t('trash.deletePermanently'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (!confirmed) return;
@@ -197,6 +198,7 @@ export function TrashView() {
 
                 description: `${scope.taskIds.length} ${t('common.tasks')} · ${scope.projectIds.length} ${t('projects.title')}\n${t('trash.deleteConfirmBody')}`,
                 confirmLabel: t('trash.clearAll'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             }
             : {
@@ -205,6 +207,7 @@ export function TrashView() {
                     ? t('trash.clearAllConfirmBodyWithProjects')
                     : t('trash.clearAllConfirmBody'),
                 confirmLabel: t('trash.clearAll'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             });
         if (!confirmed) return;
@@ -223,6 +226,7 @@ export function TrashView() {
             title: task.title,
             description: t('trash.deleteConfirmBody'),
             confirmLabel: t('common.delete'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (!confirmed) return;
@@ -234,6 +238,7 @@ export function TrashView() {
             title: project.title,
             description: t('trash.deleteConfirmBody'),
             confirmLabel: t('common.delete'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (!confirmed) return;
@@ -380,6 +385,7 @@ export function TrashView() {
 
                     data-view-filter-input
                     placeholder={t('trash.searchPlaceholder')}
+                    aria-label={t('trash.searchPlaceholder')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className={VIEW_FILTER_INPUT}

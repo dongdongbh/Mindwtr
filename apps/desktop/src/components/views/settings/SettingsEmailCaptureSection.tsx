@@ -191,65 +191,94 @@ export function SettingsEmailCaptureSection({ t, isTauri, showSaved }: SettingsE
                 <div className="border-t border-border p-4 space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-3">
                         <SettingField settingsKey="emailCaptureHost" title={t.emailCaptureHost}>
-                            <input
-                                type="text"
-                                value={host}
-                                aria-label={t.emailCaptureHost}
-                                onChange={(event) => setHost(event.target.value)}
-                                placeholder="imap.gmail.com"
-                                className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            />
+                            {(controlId) => (
+                                <input
+                                    id={controlId}
+                                    type="text"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    autoCorrect="off"
+                                    autoCapitalize="off"
+                                    value={host}
+                                    aria-label={t.emailCaptureHost}
+                                    onChange={(event) => setHost(event.target.value)}
+                                    placeholder="imap.gmail.com"
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                />
+                            )}
                         </SettingField>
                         <SettingField settingsKey="emailCapturePort" title={t.emailCapturePort}>
-                            <input
-                                type="number"
-                                value={portText}
-                                aria-label={t.emailCapturePort}
-                                onChange={(event) => setPortText(event.target.value)}
-                                min={1}
-                                max={65535}
-                                className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            />
+                            {(controlId) => (
+                                <input
+                                    id={controlId}
+                                    type="number"
+                                    value={portText}
+                                    aria-label={t.emailCapturePort}
+                                    onChange={(event) => setPortText(event.target.value)}
+                                    min={1}
+                                    max={65535}
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                />
+                            )}
                         </SettingField>
                     </div>
 
                     <SettingField settingsKey="emailCaptureUsername" title={t.emailCaptureUsername}>
-                        <input
-                            type="text"
-                            value={username}
-                            aria-label={t.emailCaptureUsername}
-                            onChange={(event) => setUsername(event.target.value)}
-                            placeholder="you@example.com"
-                            autoComplete="off"
-                            className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                        />
+                        {(controlId) => (
+                            <input
+                                id={controlId}
+                                type="text"
+                                value={username}
+                                aria-label={t.emailCaptureUsername}
+                                onChange={(event) => setUsername(event.target.value)}
+                                placeholder="you@example.com"
+                                autoComplete="off"
+                                spellCheck={false}
+                                autoCorrect="off"
+                                autoCapitalize="off"
+                                className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                            />
+                        )}
                     </SettingField>
 
                     <SettingField settingsKey="emailCapturePassword" title={t.emailCapturePassword}>
-                        <input
-                            type="password"
-                            value={password}
-                            aria-label={t.emailCapturePassword}
-                            onChange={(event) => setPassword(event.target.value)}
-                            placeholder={hasPassword ? '••••••••' : ''}
-                            autoComplete="new-password"
-                            className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            {hasPassword ? t.emailCapturePasswordStored : t.emailCapturePasswordHint}
-                        </p>
+                        {(controlId) => (
+                            <>
+                                <input
+                                    id={controlId}
+                                    type="password"
+                                    value={password}
+                                    aria-label={t.emailCapturePassword}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                    placeholder={hasPassword ? '••••••••' : ''}
+                                    autoComplete="new-password"
+                                    spellCheck={false}
+                                    autoCorrect="off"
+                                    autoCapitalize="off"
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    {hasPassword ? t.emailCapturePasswordStored : t.emailCapturePasswordHint}
+                                </p>
+                            </>
+                        )}
                     </SettingField>
 
                     <SettingField settingsKey="emailCaptureFolder" title={t.emailCaptureFolder}>
-                        <input
-                            type="text"
-                            value={folder}
-                            aria-label={t.emailCaptureFolder}
-                            onChange={(event) => setFolder(event.target.value)}
-                            placeholder={DEFAULT_EMAIL_CAPTURE_FOLDER}
-                            className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                        />
-                        <p className="text-xs text-muted-foreground">{t.emailCaptureFolderHint}</p>
+                        {(controlId) => (
+                            <>
+                                <input
+                                    id={controlId}
+                                    type="text"
+                                    value={folder}
+                                    aria-label={t.emailCaptureFolder}
+                                    onChange={(event) => setFolder(event.target.value)}
+                                    placeholder={DEFAULT_EMAIL_CAPTURE_FOLDER}
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                />
+                                <p className="text-xs text-muted-foreground">{t.emailCaptureFolderHint}</p>
+                            </>
+                        )}
                     </SettingField>
 
                     <div className="flex flex-wrap items-center justify-between gap-3">

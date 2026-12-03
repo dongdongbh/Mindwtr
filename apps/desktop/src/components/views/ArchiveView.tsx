@@ -370,6 +370,7 @@ export function ArchiveView() {
                 title: t('bulk.confirmDeleteTitle'),
                 description: t('bulk.confirmDeleteBody'),
                 confirmLabel: t('common.delete'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             }),
         });
@@ -389,6 +390,7 @@ export function ArchiveView() {
             title: project.title,
             description: t('projects.deleteConfirm'),
             confirmLabel: t('common.delete'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (!confirmed) return;

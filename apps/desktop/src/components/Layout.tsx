@@ -347,17 +347,8 @@ export function Layout({
         : `${syncStatusLabel}. ${syncTooltip}`;
     const syncNowLabel = tFallback(t, 'settings.syncNow', 'Sync now');
     const manualSyncBusy = syncBusy || isManualSyncing;
-    const formatCompactSyncTime = useCallback((iso: string) => {
-        const date = new Date(iso);
-        if (Number.isNaN(date.getTime())) return iso;
-        return new Intl.DateTimeFormat(undefined, {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        }).format(date);
-    }, []);
     const compactSyncTimeLabel = lastSyncAt
-        ? formatCompactSyncTime(lastSyncAt)
+        ? safeFormatDate(lastSyncAt, 'p', lastSyncAt)
         : tFallback(t, 'settings.lastSyncNever', 'Never');
     const dismissLabel = t('common.dismiss');
     const dismissText = dismissLabel && dismissLabel !== 'common.dismiss' ? dismissLabel : 'Dismiss';
@@ -842,7 +833,7 @@ export function Layout({
                     {!isCollapsed && (
                         <img
                             src="/logo.png"
-                            alt="Mindwtr"
+                            alt=""
                             className="w-7 h-7 rounded-md"
                         />
                     )}

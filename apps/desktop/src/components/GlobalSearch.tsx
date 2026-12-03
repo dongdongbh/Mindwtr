@@ -153,7 +153,7 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                 else openSearch();
             }
 
-            if (e.key === 'Escape' && isOpenRef.current && !isImeComposing(e)) {
+            if (e.key === 'Escape' && isOpenRef.current && !e.defaultPrevented && !isImeComposing(e)) {
                 setIsOpen(false);
             }
         };
@@ -528,13 +528,13 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
             onClose={() => setIsOpen(false)}
             labelledBy={dialogTitleId}
             placement="top"
-            overlayClassName="pt-[20vh] bg-background/80 backdrop-blur-sm animate-in fade-in-0"
+            overlayClassName="pt-[20vh] bg-background/80 backdrop-blur-sm"
 
             closeOnEscape={false}
             onKeyDown={handleDialogKeyDown}
 
 
-            panelClassName="max-w-lg max-h-[76vh] animate-in zoom-in-95 duration-100"
+            panelClassName="max-w-lg max-h-[76vh] duration-100"
         >
             <h2 id={dialogTitleId} className="sr-only">{t('search.title')}</h2>
             <div className="shrink-0 flex items-center border-b px-4 py-3 gap-3">

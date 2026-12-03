@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { ConfirmModal } from './ConfirmModal';
 
@@ -45,6 +45,24 @@ describe('ConfirmModal', () => {
 
         expect(onConfirm).toHaveBeenCalledTimes(1);
         expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        [true, 'Cancel'],
+        [false, 'Delete'],
+    ])('with destructive=%s, starts focus on %s', async (destructive, focusedLabel) => {
+        render(
+            <ConfirmModal
+                isOpen
+                destructive={destructive}
+                title="Delete task"
+                confirmLabel="Delete"
+                cancelLabel="Cancel"
+                onConfirm={vi.fn()}
+                onCancel={vi.fn()}
+            />,
+        );
+        await waitFor(() => expect(screen.getByRole('button', { name: focusedLabel })).toHaveFocus());
     });
 
     it('preserves line breaks in multiline descriptions', () => {

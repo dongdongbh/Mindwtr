@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useTaskStore, type MergeStats } from '@mindwtr/core';
+import { configureDateFormatting, getDateFormattingConfig, useTaskStore, type MergeStats } from '@mindwtr/core';
 
 import { LanguageProvider } from '../contexts/language-context';
 import { KeybindingProvider } from '../contexts/keybinding-context';
@@ -398,6 +398,27 @@ describe('Layout sync conflict surface', () => {
         expect(syncButton).toHaveClass('h-9');
         expect(settingsButton.parentElement).toBe(syncStatusButton?.parentElement);
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
+    });
+
+    it.each([
+        ['12h', /^\d{1,2}:\d{2}\s?(AM|PM)$/],
+        ['24h', /^\d{2}:\d{2}$/],
+    ])('shows the last sync time in the %s time format setting', (timeFormat, pattern) => {
+        const previousFormatting = getDateFormattingConfig();
+        configureDateFormatting({ language: 'en', systemLocale: 'en-US', timeFormat });
+        try {
+            act(() => {
+                useTaskStore.setState((state) => ({
+                    ...state,
+                    settings: { ...state.settings, lastSyncAt: '2026-04-22T15:05:00.000Z', lastSyncStatus: 'success' },
+                }));
+            });
+            const { container } = renderLayout();
+            const timeLabel = container.querySelector('[data-sidebar-sync-status] > span.tabular-nums');
+            expect(timeLabel?.textContent).toMatch(pattern);
+        } finally {
+            configureDateFormatting(previousFormatting);
+        }
     });
 
     it('uses a colored dot for sync freshness without squeezing status text into the footer', () => {

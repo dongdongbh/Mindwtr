@@ -59,6 +59,7 @@ import { PromptModal } from '../PromptModal';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { FocusStarIcon } from '../FocusStarIcon';
 import { useFutureStartRevealTick, useLocalDayKey } from '../../hooks/useLocalDayKey';
+import { useMenuKeyboard } from '../../hooks/use-menu-keyboard';
 
 const AGENDA_VIRTUALIZATION_THRESHOLD = 25;
 const AGENDA_ACTIVE_STATUSES: Task['status'][] = ['inbox', 'next', 'waiting', 'someday'];
@@ -175,26 +176,20 @@ function SavedFocusFilterChip({
         };
     }, [menuOpen]);
 
+    useMenuKeyboard(menuOpen, menuPanelRef, () => {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+    });
+
     useEffect(() => {
         if (!menuOpen) return;
-        menuPanelRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
         const handlePointer = (event: Event) => {
             const target = event.target as Node;
             if (menuAnchorRef.current?.contains(target) || menuPanelRef.current?.contains(target)) return;
             setMenuOpen(false);
         };
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            setMenuOpen(false);
-            menuButtonRef.current?.focus();
-        };
         window.addEventListener('mousedown', handlePointer);
-        window.addEventListener('keydown', handleKey);
-        return () => {
-            window.removeEventListener('mousedown', handlePointer);
-            window.removeEventListener('keydown', handleKey);
-        };
+        return () => window.removeEventListener('mousedown', handlePointer);
     }, [menuOpen]);
 
     return (
@@ -808,6 +803,7 @@ export function AgendaView() {
             title: resolveText('savedFilters.deleteTitle', 'Delete saved filter?'),
             description: filter.name,
             confirmLabel: resolveText('common.delete', 'Delete'),
+            destructive: true,
             cancelLabel: t('common.cancel'),
         });
         if (!confirmed) return;
@@ -1221,6 +1217,7 @@ export function AgendaView() {
                                 title: tFallback(t, 'common.delete', 'Delete'),
                                 description: tFallback(t, 'list.confirmBatchDelete', 'Delete selected tasks?'),
                                 confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                                destructive: true,
                                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
                             }),
                         }); }}

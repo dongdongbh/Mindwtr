@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ProjectSectionActionsMenu } from './ProjectSectionActionsMenu';
+import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
 
 const renderMenu = (overrides: Partial<ComponentProps<typeof ProjectSectionActionsMenu>> = {}) => {
     const actions = {
@@ -55,6 +56,12 @@ describe('ProjectSectionActionsMenu', () => {
         openMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
         expect(actions.onDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('steps through its enabled items with arrow keys', () => {
+        renderMenu({ canMoveBack: false });
+        openMenu();
+        expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('offers the section Flow mode only when the menu is given one (#1429)', () => {

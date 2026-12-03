@@ -437,7 +437,7 @@ export function InboxProcessingQuickPanel({
     return (
         <div
             ref={panelRef}
-            className="bg-card border border-border rounded-xl animate-in fade-in overflow-visible"
+            className="bg-card border border-border rounded-xl overflow-visible"
             onKeyDown={handlePanelKeyDown}
         >
             <div className="flex items-center justify-between gap-3 px-5 py-3.5">

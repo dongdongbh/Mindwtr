@@ -9,6 +9,7 @@ vi.mock('../lib/app-log', () => ({ logInfo: vi.fn(async () => null), logWarn: vi
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => undefined) }));
 
 import { LanguageProvider } from '../contexts/language-context';
+import { logInfo } from '../lib/app-log';
 import { lockApp, resetAppLockStoreForTests, useAppLockStore } from '../lib/app-lock';
 import { setNativeInvokeTransport } from '../lib/tauri-invoke';
 import { AppLockGate } from './AppLockGate';
@@ -44,6 +45,7 @@ function renderApp() {
             <div data-testid="app-root">
                 <p>Call the bank about the mortgage</p>
                 <input aria-label="Task title draft" defaultValue="" />
+                <button type="button">Delete task</button>
             </div>
             <AppLockGate />
         </LanguageProvider>,
@@ -131,6 +133,24 @@ describe('AppLockGate', () => {
         renderApp();
         fireEvent.keyDown(window, { key: 'L', code: 'KeyL', ctrlKey: true, shiftKey: true });
         expect(useAppLockStore.getState()).toMatchObject({ locked: true, trigger: 'manual' });
+    });
+
+    it('pulls focus back to the lock screen when Tab reaches a control beneath it, without blocking the unlock button', () => {
+        resetAppLockStoreForTests({ enabled: true, locked: true, trigger: 'manual' });
+        renderApp();
+        const lockScreen = screen.getByTestId('app-lock-screen');
+
+        act(() => screen.getByRole('button', { name: 'Delete task', hidden: true }).focus());
+        expect(document.activeElement).toBe(lockScreen);
+        act(() => screen.getByLabelText('Task title draft').focus());
+        expect(document.activeElement).toBe(lockScreen);
+        expect(vi.mocked(logInfo)).toHaveBeenCalledWith('App lock kept focus on the lock screen', {
+            scope: 'app-lock', force: true, extra: { releaseCheck: 'v1.4.0/app-lock-guard', target: 'focus' },
+        });
+
+        const unlockButton = screen.getByRole('button', { name: 'Unlock' });
+        act(() => unlockButton.focus());
+        expect(document.activeElement).toBe(unlockButton);
     });
 
     it('makes dialogs opened while locked inert too', async () => {

@@ -10,6 +10,10 @@ Changes collected since the latest stable release.
 
 - Windows: the Microsoft Store version adds a Mindwtr widget to the Windows 11 Widgets Board (Win+W). It shows Today's Focus, opens a task when you click it, and has a Quick capture button. A `mindwtr://capture` link now opens Quick Add on desktop.
 
+- Desktop: while App lock is on, Tab can no longer reach the app behind the lock screen on macOS 12.0 to 12.3, Quick Add stays closed, and a `mindwtr://open?task=` link waits until you unlock before it opens the task.
+
+- Desktop accessibility: Settings fields such as the WebDAV password and the self-hosted token now carry their visible names for screen readers, and notifications are announced reliably and show above open dialogs. The workspace switcher and the More options menus now move focus into the menu, support the arrow, Home and End keys, and return focus to their button on Escape. URL, user name, password and key fields no longer spell-check or auto-capitalize, and the project view no longer smooth-scrolls when the system asks for reduced motion. Escape now closes only the top layer: a date picker inside a dialog, or the Save Search prompt over search. A confirmation that deletes or discards data now starts on Cancel. Calendar month days open the day view from a real button, and the sidebar's last sync time follows your 12-hour or 24-hour setting.
+
 - iOS: Settings › Sync always offers Dropbox when the app supports it. Before, it could be missing until the app restarted.
 
 - iOS: choosing a File sync folder works on the iPhone again, a folder under On My iPhone keeps syncing after an app update, and a folder with attachments keeps syncing. File sync works with sync encryption again, and File and Dropbox sync run on their own again when the app opens, comes back, or after an edit, as in 1.3.9. A failed automatic sync no longer asks you to close and reopen the app.

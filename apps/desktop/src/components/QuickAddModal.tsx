@@ -77,6 +77,7 @@ import { DestinationSelector } from './ui/DestinationSelector';
 import { QuickAddSyntaxHint } from './ui/QuickAddSyntaxHint';
 import { QuickAddPreview } from './QuickAddPreview';
 import { FocusStarIcon } from './FocusStarIcon';
+import { isAppLocked, logLockGuard } from '../lib/app-lock';
 
 
 const QUICK_ADD_IMAGE_CAPTURE_DIR = 'quick-add-images';
@@ -339,6 +340,10 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
 
     const openQuickAdd = useCallback(async (detail?: QuickAddOpenDetail) => {
         if (isOpenRef.current || openRequestInFlightRef.current) return false;
+        if (isAppLocked()) {
+            logLockGuard('App lock refused Quick Add', 'quick-add');
+            return false;
+        }
         openRequestInFlightRef.current = true;
         try {
             activeSubmissionSessionRef.current = submissionCoordinatorRef.current.beginSession();

@@ -882,6 +882,10 @@ fn quick_add_requires_nonactivating_panel(source: QuickAddRequestSource, os: &st
 
 fn show_quick_add_window_for_source(app: &tauri::AppHandle, source: QuickAddRequestSource) {
     if crate::app_lock::is_locked() {
+        let diagnostic = "App lock refused Quick Add \
+             extra.releaseCheck=v1.4.0/app-lock-guard target=quick-add";
+        log::info!("{diagnostic}");
+        crate::logging::append_native_log_line(app, diagnostic);
         show_main(app);
         return;
     }

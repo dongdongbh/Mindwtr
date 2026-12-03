@@ -224,6 +224,7 @@ export function PromptModal({
                         onBlur={() => setHasInteracted(true)}
                         onKeyDown={handleFieldKeyDown}
                         placeholder={placeholder}
+                        aria-label={title}
                         aria-invalid={showValidation || Boolean(refusal)}
                         aria-describedby={showValidation || refusal ? validationId : undefined}
                         className="w-full rounded-lg border border-border bg-card px-3 py-2 shadow-sm transition-colors focus:border-transparent focus:ring-2 focus:ring-primary"
@@ -235,7 +236,7 @@ export function PromptModal({
                     </p>
                 )}
                 {refusal && (
-                    <p id={validationId} role="alert" className="text-xs text-destructive">{refusal}</p>
+                    <p id={validationId} role="status" className="text-xs text-destructive">{refusal}</p>
                 )}
                 {errorMessage && (
                     <p role="alert" className="text-xs text-destructive">{errorMessage}</p>

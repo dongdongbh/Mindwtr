@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, FolderOpen } from 'lucide-react';
 
 import { useLanguage } from '../../contexts/language-context';
+import { useMenuKeyboard } from '../../hooks/use-menu-keyboard';
 import { cn } from '../../lib/utils';
 import { useWorkspaces } from './use-workspaces';
 
@@ -21,6 +22,13 @@ export function SidebarWorkspaceSwitcher({ collapsed = false }: { collapsed?: bo
     const { list, nameOf, requestSwitch, confirmModal, switching } = useWorkspaces();
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useMenuKeyboard(open, menuRef, () => {
+        setOpen(false);
+        triggerRef.current?.focus();
+    });
 
     useEffect(() => {
         if (!open) return;
@@ -39,14 +47,9 @@ export function SidebarWorkspaceSwitcher({ collapsed = false }: { collapsed?: bo
     return (
         <div ref={containerRef} className="relative mb-1.5" data-workspace-switcher>
             <button
+                ref={triggerRef}
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
-                onKeyDown={(event) => {
-                    if (event.key === 'Escape' && open) {
-                        event.preventDefault();
-                        setOpen(false);
-                    }
-                }}
                 disabled={switching}
                 className={cn(
                     'flex items-center gap-2 rounded-lg border-none bg-muted/40 text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40',
@@ -54,7 +57,7 @@ export function SidebarWorkspaceSwitcher({ collapsed = false }: { collapsed?: bo
                         ? 'h-10 w-10 justify-center hover:bg-accent hover:text-accent-foreground'
                         : 'h-9 w-full justify-between px-3',
                 )}
-                aria-haspopup="true"
+                aria-haspopup="menu"
                 aria-expanded={open}
                 aria-label={label}
                 title={label}
@@ -78,18 +81,13 @@ export function SidebarWorkspaceSwitcher({ collapsed = false }: { collapsed?: bo
             </button>
             {open && (
                 <div
+                    ref={menuRef}
                     role="menu"
                     aria-label={t('workspaces.switcherLabel')}
                     className={cn(
                         'absolute z-20 rounded-lg border border-border bg-popover p-1 shadow-lg',
                         collapsed ? 'bottom-0 left-full ml-2 w-52' : 'bottom-full mb-1 w-full',
                     )}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                            event.preventDefault();
-                            setOpen(false);
-                        }
-                    }}
                 >
                     {list.workspaces.map((workspace) => {
                         const isActive = workspace.id === list.activeId;
