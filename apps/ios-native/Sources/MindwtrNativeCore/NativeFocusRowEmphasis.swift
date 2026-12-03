@@ -1,6 +1,10 @@
 import Foundation
 
 public enum NativeFocusRowEmphasis {
+    public static func highlights(row: [String: Any]) -> Bool {
+        row["isFocusedToday"] as? Bool ?? false
+    }
+
     public static func tintOpacity(preset: String, dark: Bool, increasedContrast: Bool) -> Double {
         if preset == "eink" || increasedContrast { return 0 }
         if preset == "catppuccin-macchiato" { return 0.06 }

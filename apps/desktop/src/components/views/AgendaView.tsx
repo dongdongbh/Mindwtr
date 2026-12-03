@@ -333,20 +333,21 @@ function AgendaTaskList({
         return (
             <div className="divide-y divide-border/30">
                 {tasks.map((task) => (
-                    <StoreTaskItem
-                        key={task.id}
-                        taskId={task.id}
-                        selectionMode={selectionMode}
-                        isMultiSelected={multiSelectedIds.has(task.id)}
-                        onToggleSelectId={onToggleSelect}
-                        buildFocusToggle={buildFocusToggle}
-                        showProjectBadgeInActions={false}
-                        relativeScheduleDates
-                        compactMetaEnabled={showListDetails}
-                        enableDoubleClickEdit
-                        appearsAtLabel={getAppearsAtLabel?.(task.id)}
-                        projectDeadlineLabel={getProjectDeadlineLabel?.(task.id)}
-                    />
+                    <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="rounded-lg">
+                        <StoreTaskItem
+                            taskId={task.id}
+                            selectionMode={selectionMode}
+                            isMultiSelected={multiSelectedIds.has(task.id)}
+                            onToggleSelectId={onToggleSelect}
+                            buildFocusToggle={buildFocusToggle}
+                            showProjectBadgeInActions={false}
+                            relativeScheduleDates
+                            compactMetaEnabled={showListDetails}
+                            enableDoubleClickEdit
+                            appearsAtLabel={getAppearsAtLabel?.(task.id)}
+                            projectDeadlineLabel={getProjectDeadlineLabel?.(task.id)}
+                        />
+                    </div>
                 ))}
             </div>
         );
@@ -368,7 +369,8 @@ function AgendaTaskList({
                         key={virtualRow.key}
                         ref={rowVirtualizer.measureElement}
                         data-index={virtualRow.index}
-                        className={cn(!isLast && 'border-b border-border/30')}
+                        data-focus-row={task.isFocusedToday || undefined}
+                        className={cn('rounded-lg', !isLast && 'border-b border-border/30')}
                         style={{
                             position: 'absolute',
                             top: 0,

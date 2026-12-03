@@ -20,6 +20,12 @@ final class NativeFocusRowEmphasisTests: XCTestCase {
         XCTAssertEqual(NativeFocusRowEmphasis.tintOpacity(preset: "catppuccin-macchiato", dark: true, increasedContrast: false), 0.06)
     }
 
+    func testAStarredRowIsHighlightedInEveryFocusSectionAndOtherRowsStayPlain() {
+        XCTAssertTrue(NativeFocusRowEmphasis.highlights(row: ["id": "a", "isFocusedToday": true]))
+        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: ["id": "b", "isFocusedToday": false]))
+        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: ["id": "c"]))
+    }
+
     func testEinkAndIncreasedContrastDrawNoTintAndATwoPointBorder() {
         XCTAssertEqual(NativeFocusRowEmphasis.tintOpacity(preset: "eink", dark: false, increasedContrast: false), 0)
         XCTAssertEqual(NativeFocusRowEmphasis.borderWidth(preset: "eink", increasedContrast: false), 2)

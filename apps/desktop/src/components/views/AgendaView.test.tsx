@@ -245,6 +245,19 @@ describe('AgendaView', () => {
         expect(getByText('Plain next action').closest('[data-focus-row]')).toBeNull();
     });
 
+    it('keeps the starred highlight on a starred task that shows in another Focus section (#1302)', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(nowIso));
+        setAgendaTasks([
+            makeAgendaTask('starred-later', 'Starred for later', { isFocusedToday: true, startTime: '2026-03-03' }),
+            makeAgendaTask('plain-later', 'Plain for later', { startTime: '2026-03-03' }),
+        ]);
+        const { getByText } = renderAgenda();
+
+        expect(getByText('Starred for later').closest('[data-focus-row]')).not.toBeNull();
+        expect(getByText('Plain for later').closest('[data-focus-row]')).toBeNull();
+    });
+
     it('uses a neutral surface for today focus in dark mode', () => {
         const { getByTestId } = renderAgenda();
 
