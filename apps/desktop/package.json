@@ -86,7 +86,8 @@
     "postcss": "8.5.25",
     "postcss-selector-parser": "7.1.6",
     "vite": "7.3.7",
-    "ws": "8.21.0",
+    "ws": "8.23.1",
+    "cross-spawn": "7.1.2",
     "source-map-js": "1.2.2"
   }
 }
