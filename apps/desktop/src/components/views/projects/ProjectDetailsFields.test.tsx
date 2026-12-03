@@ -232,4 +232,32 @@ describe('ProjectDetailsFields', () => {
         fireEvent.change(startInput, { target: { value: '2026-10-05' } });
         expect(onStartDateChange).toHaveBeenCalledWith('2026-10-05');
     });
+
+    it('renders Project color as the last field in the project details grid', () => {
+        const onColorChange = vi.fn().mockResolvedValue({ success: true });
+        const { container, rerender } = render(
+            <LanguageProvider>
+                <ProjectDetailsFields {...defaultProps} onColorChange={onColorChange} />
+            </LanguageProvider>
+        );
+
+        const assertColorFieldLast = () => {
+            const grid = container.querySelector('[data-project-details-grid]');
+            const reviewInput = screen.getByLabelText('Review Date');
+            const colorButton = screen.getByRole('button', { name: 'Project color' });
+            expect(grid).not.toBeNull();
+            expect(grid?.lastElementChild?.contains(colorButton)).toBe(true);
+            expect(reviewInput.compareDocumentPosition(colorButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        };
+
+        assertColorFieldLast();
+
+        rerender(
+            <LanguageProvider>
+                <ProjectDetailsFields {...defaultProps} flowMode="sequential" onColorChange={onColorChange} />
+            </LanguageProvider>
+        );
+
+        assertColorFieldLast();
+    });
 });

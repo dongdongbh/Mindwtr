@@ -7,7 +7,7 @@ const DESKTOP_ONBOARDING_HANDOFF_HINT_KEY_PREFIX = 'mindwtr:desktop:onboarding-h
 export type DesktopOnboardingHandoffPage = 'sync' | 'data';
 
 
-export type DesktopOnboardingHint = DesktopOnboardingHandoffPage | OnboardingTopic;
+export type DesktopOnboardingHint = DesktopOnboardingHandoffPage | OnboardingTopic | 'editor-layout';
 
 type DesktopFirstRunOnboardingState = {
     hasHydratedSettings: boolean;

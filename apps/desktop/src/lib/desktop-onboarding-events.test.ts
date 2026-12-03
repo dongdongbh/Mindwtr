@@ -86,6 +86,14 @@ describe('desktop onboarding events', () => {
         expect(isDesktopOnboardingHintDismissed('sync')).toBe(false);
     });
 
+    it('keeps editor layout help dismissal separate from contextual help topics', () => {
+        dismissDesktopOnboardingHint('editor-layout');
+
+        expect(isDesktopOnboardingHintDismissed('editor-layout')).toBe(true);
+        expect(isDesktopOnboardingHintDismissed('details')).toBe(false);
+        expect(isDesktopOnboardingHintDismissed('scheduling')).toBe(false);
+    });
+
     it('uses explicit learning or dismissal, not the existence of seeded or imported projects', () => {
         expect(shouldShowInboxProjectHint(false)).toBe(true);
         expect(shouldShowInboxProjectHint(true)).toBe(false);

@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTaskDraft, type Area, type Task } from '@mindwtr/core';
 
 import { TaskItemEditor } from './TaskItemEditor';
@@ -149,6 +149,10 @@ const baseProps: Parameters<typeof TaskItemEditor>[0] = {
 };
 
 describe('TaskItemEditor', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
     it.each([false, true])('keeps configured fields once and in reading order (modal: %s)', (isModalEditor) => {
         const { getByText, getAllByText, getByRole } = render(
             <TaskItemEditor
@@ -398,8 +402,8 @@ describe('TaskItemEditor', () => {
         );
     });
 
-    it('shows task editor layout help in an inline popover', () => {
-        const { getByRole, getByText, queryByText } = render(<TaskItemEditor {...baseProps} />);
+    it('shows task editor layout help in an inline popover and removes the icon once dismissed', () => {
+        const { getByRole, getByText, queryByRole, queryByText, unmount } = render(<TaskItemEditor {...baseProps} />);
 
         fireEvent.click(getByRole('button', { name: 'Editor layout help' }));
 
@@ -408,6 +412,25 @@ describe('TaskItemEditor', () => {
         fireEvent.click(getByRole('button', { name: 'Editor layout help' }));
 
         expect(queryByText('You can customize which fields appear here in Settings -> GTD -> Task Editor Layout.')).not.toBeInTheDocument();
+        expect(queryByRole('button', { name: 'Editor layout help' })).not.toBeInTheDocument();
+
+        unmount();
+        const remounted = render(<TaskItemEditor {...baseProps} />);
+        expect(remounted.queryByRole('button', { name: 'Editor layout help' })).not.toBeInTheDocument();
+        expect(remounted.getByRole('button', { name: 'onboarding.help: Details' })).toBeInTheDocument();
+    });
+
+    it('dismisses section contextual help without hiding other editor help buttons', () => {
+        const { getByRole, queryByRole } = render(<TaskItemEditor {...baseProps} />);
+
+        fireEvent.click(getByRole('button', { name: 'onboarding.help: Details' }));
+        fireEvent.click(getByRole('button', { name: 'common.dismiss' }));
+
+        expect(queryByRole('button', { name: 'onboarding.help: Details' })).not.toBeInTheDocument();
+        expect(getByRole('button', { name: 'Editor layout help' })).toBeInTheDocument();
+
+        fireEvent.click(getByRole('button', { name: /^Scheduling/i }));
+        expect(getByRole('button', { name: 'onboarding.help: Scheduling' })).toBeInTheDocument();
     });
 
     it('keeps the configured area order through search without mutating the supplied areas (#1217)', () => {

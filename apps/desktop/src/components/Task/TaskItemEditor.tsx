@@ -10,6 +10,7 @@ import {
     type ReactNode,
 } from 'react';
 import { ContextualHelp } from '../ContextualHelp';
+import { dismissDesktopOnboardingHint, isDesktopOnboardingHintDismissed } from '../../lib/desktop-onboarding-events';
 import { ArrowRight, Check, FolderPlus, HelpCircle, Layers, MapPin, Rows3, Trash2 } from 'lucide-react';
 import {
     buildTaskMovePatch,
@@ -234,7 +235,15 @@ export function TaskItemEditor({
         'taskEdit.editorLayoutHelpText',
         'You can customize which fields appear here in Settings -> GTD -> Task Editor Layout.'
     );
+    const [editorLayoutHelpDismissed, setEditorLayoutHelpDismissed] = useState(() =>
+        isDesktopOnboardingHintDismissed('editor-layout'),
+    );
     const [editorLayoutHelpOpen, setEditorLayoutHelpOpen] = useState(false);
+    const closeEditorLayoutHelp = () => {
+        dismissDesktopOnboardingHint('editor-layout');
+        setEditorLayoutHelpDismissed(true);
+        setEditorLayoutHelpOpen(false);
+    };
 
     const destinationValue: TaskMoveDestination = editProjectId
         ? { kind: 'project', id: editProjectId }
@@ -814,26 +823,28 @@ export function TaskItemEditor({
                 'flex shrink-0 flex-wrap items-center gap-2',
                 isModalEditor ? 'border-t border-border pt-4' : 'pt-1',
             )}>
-                <div className="relative">
-                    <button
-                        type="button"
-                        aria-label={taskEditorLayoutHelpLabel}
-                        aria-expanded={editorLayoutHelpOpen}
-                        title={taskEditorLayoutHelpLabel}
-                        onClick={() => setEditorLayoutHelpOpen((open) => !open)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                        <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                    {editorLayoutHelpOpen && (
-                        <div
-                            role="note"
-                            className="absolute bottom-9 left-0 z-30 w-72 rounded-md border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg"
+                {!editorLayoutHelpDismissed && (
+                    <div className="relative">
+                        <button
+                            type="button"
+                            aria-label={taskEditorLayoutHelpLabel}
+                            aria-expanded={editorLayoutHelpOpen}
+                            title={taskEditorLayoutHelpLabel}
+                            onClick={() => (editorLayoutHelpOpen ? closeEditorLayoutHelp() : setEditorLayoutHelpOpen(true))}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         >
-                            {taskEditorLayoutHelpText}
-                        </div>
-                    )}
-                </div>
+                            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        {editorLayoutHelpOpen && (
+                            <div
+                                role="note"
+                                className="absolute bottom-9 left-0 z-30 w-72 rounded-md border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg"
+                            >
+                                {taskEditorLayoutHelpText}
+                            </div>
+                        )}
+                    </div>
+                )}
                 {editStatus === 'reference' && (
                     <button
                         type="button"
