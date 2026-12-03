@@ -14,3 +14,15 @@ test('every native app icon is opaque, since App Store Connect rejects a large i
   expect(icons.length).toBeGreaterThanOrEqual(2);
   for (const icon of icons) expect({ icon, colorType: pngColorType(icon) }).toEqual({ icon, colorType: 2 });
 });
+
+test('the iPhone app icon ships dark and tinted variants of the same 1024 px opaque mark for dark Home Screens', () => {
+  const dir = 'apps/ios-native/App/Assets.xcassets/AppIcon.appiconset';
+  const { images } = JSON.parse(readFileSync(join(dir, 'Contents.json'), 'utf8'));
+  const variant = (value) => images.find((image) => image.appearances?.some((a) => a.appearance === 'luminosity' && a.value === value));
+  for (const value of ['dark', 'tinted']) {
+    const image = variant(value);
+    expect({ value, size: image?.size, platform: image?.platform }).toEqual({ value, size: '1024x1024', platform: 'ios' });
+    const bytes = readFileSync(join(dir, image.filename));
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20), pngColorType(join(dir, image.filename))]).toEqual([1024, 1024, 2]);
+  }
+});
