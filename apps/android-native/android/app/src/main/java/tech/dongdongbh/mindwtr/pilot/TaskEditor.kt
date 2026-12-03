@@ -141,6 +141,7 @@ class EditorModel(val source: String) {
     val canCancel = reply.optBoolean("canCancel")
     val canSkipOccurrence = reply.optBoolean("canSkipOccurrence")
     val cancelLabel: String = reply.optString("cancelLabel")
+    val captured: JSONObject? = reply.optJSONObject("captured")
 
     val scheduleBase: JSONObject? = reply.optJSONObject("scheduleBase")
     val recurrenceBase: JSONObject? = reply.optJSONObject("recurrenceBase")
@@ -616,6 +617,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                     }
                 }
                 if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
+                CapturedLine(editor.view.captured)
                 Spacer(Modifier.heightIn(min = 100.dp))
             }
         } }

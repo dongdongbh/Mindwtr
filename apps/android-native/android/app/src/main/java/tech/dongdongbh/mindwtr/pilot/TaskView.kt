@@ -216,8 +216,26 @@ fun TaskViewTab(model: InboxViewModel, editor: TaskEditor, locked: Boolean, pick
                 }
             }
         }
+        CapturedLine(editor.view.captured)
         Spacer(Modifier.heightIn(min = 100.dp))
     }
+}
+
+
+internal data class CapturedText(val text: String, val spoken: String)
+
+
+internal fun capturedText(captured: JSONObject?): CapturedText? = captured?.let {
+    val label = it.getString("label")
+    CapturedText(label, "$label, ${it.getString("exactLabel")}")
+}
+
+
+@Composable
+internal fun CapturedLine(captured: JSONObject?) {
+    val line = capturedText(captured) ?: return
+    Text(line.text, style = rnText(12, 400), color = LocalTheme.current.colors.secondaryText,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = line.spoken; testTag = "task-captured" })
 }
 
 

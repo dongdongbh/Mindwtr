@@ -392,6 +392,7 @@ export const trOverrides: Record<string, string> = {
         'task.updateFailed': 'Görev güncellenemedi',
         'task.cancel': 'Görevi iptal et',
         'task.cancelRecurringSeries': 'Tekrarlanan seriyi iptal et',
+        'task.capturedAgo': '{{time}} yakalandı',
         'task.cancelled': 'İptal edildi',
         'task.cancelFailed': 'Görev iptal edilemedi',
         'projects.cancel': 'Projeyi iptal et',

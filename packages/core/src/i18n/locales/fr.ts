@@ -447,6 +447,7 @@ export const frOverrides: Record<string, string> = {
         'task.updateFailed': 'Impossible de mettre à jour la tâche',
         'task.cancel': 'Annuler la tâche',
         'task.cancelRecurringSeries': 'Annuler la série récurrente',
+        'task.capturedAgo': 'Capturé {{time}}',
         'task.cancelled': 'Annulée',
         'task.cancelFailed': 'Impossible d’annuler la tâche',
         'projects.cancel': 'Annuler le projet',

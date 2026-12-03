@@ -558,6 +558,7 @@ export const zhHant: Record<string, string> = {
         'task.updateFailed': '更新任務失敗',
         'task.cancel': '取消任務',
         'task.cancelRecurringSeries': '取消重複系列',
+        'task.capturedAgo': '記錄於 {{time}}',
         'task.cancelled': '已取消',
         'task.cancelledWithRestore': '任務已取消。你可以從「已封存」中復原它。',
         'task.completionOutcomeUnknown': '無法確認任務是否已完成。請重新啟動 Mindwtr 以重新載入已儲存的資料。',

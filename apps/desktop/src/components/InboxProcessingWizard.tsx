@@ -29,6 +29,7 @@ import {
 import { TaskEditorAiPanels } from './Task/TaskEditorAiPanels';
 import { useTaskItemAi } from './Task/useTaskItemAi';
 import { useLanguage } from '../contexts/language-context';
+import { TaskCapturedLine } from './Task/TaskCapturedLine';
 import { TokenAutocompleteInput } from './Task/TokenAutocompleteInput';
 import { TokenPicker } from './Task/TokenPicker';
 import { AutocompleteTextInput } from './ui/AutocompleteTextInput';
@@ -515,9 +516,12 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                 )}
 
                 {                }
-                <p className="text-center font-medium text-base leading-snug">
-                    {processingTitle || processingTask.title}
-                </p>
+                <div className="space-y-1">
+                    <p className="text-center font-medium text-base leading-snug">
+                        {processingTitle || processingTask.title}
+                    </p>
+                    <TaskCapturedLine createdAt={processingTask.createdAt} language={language} t={t} className="text-center" />
+                </div>
 
             {processingStep === 'refine' ? (
                 <div className="space-y-3">

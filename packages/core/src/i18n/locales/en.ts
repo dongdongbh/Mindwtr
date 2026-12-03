@@ -519,6 +519,7 @@ export const en: Record<string, string> = {
         'task.updateFailed': 'Could not update task.',
         'task.cancel': 'Cancel task',
         'task.cancelRecurringSeries': 'Cancel recurring series',
+        'task.capturedAgo': 'Captured {{time}}',
         'task.cancelled': 'Cancelled',
         'task.cancelledWithRestore': 'Task cancelled. You can restore it from Archive.',
         'task.completionOutcomeUnknown': 'Could not confirm whether the task was completed. Restart Mindwtr to reload saved data.',

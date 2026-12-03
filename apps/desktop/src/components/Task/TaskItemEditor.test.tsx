@@ -175,6 +175,19 @@ describe('TaskItemEditor', () => {
         expect(getByText('field:description')).toBeVisible();
     });
 
+    it.each([false, true])('shows when the task was captured below the fields, with the exact time on hover (modal: %s)', (isModalEditor) => {
+        const createdAt = new Date(Date.now() - 50 * 3_600_000).toISOString();
+        const view = render(<TaskItemEditor {...baseProps} isModalEditor={isModalEditor} createdAt={createdAt} />);
+        const line = view.getByText('Captured 2 days ago');
+        expect(line).toHaveAttribute('title', expect.stringMatching(/\d/));
+        for (const section of view.getAllByRole('button', { name: /^Details|organization|scheduling/i })) {
+            expect(section.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        view.unmount();
+
+        expect(render(<TaskItemEditor {...baseProps} isModalEditor={isModalEditor} />).queryByText(/^Captured /)).toBeNull();
+    });
+
     it('assigns a Someday section without changing project or project-section membership', () => {
         const setField = vi.fn();
         const somedayTask: Task = {

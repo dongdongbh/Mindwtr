@@ -54,6 +54,7 @@ import { computeGlobalSearchResults, type DuePreset, type GlobalSearchScope } fr
 import { clearGlobalSearchActiveChip, DEFAULT_GLOBAL_SEARCH_FILTERS, fetchGlobalSearchAdapterResults, getGlobalSearchActiveChips, getGlobalSearchFilterOptions, getGlobalSearchResultDate, getGlobalSearchTaskListTarget, resolveSavedSearch, GLOBAL_SEARCH_DUE_OPTIONS, GLOBAL_SEARCH_SCOPE_OPTIONS, GLOBAL_SEARCH_STATUS_OPTIONS, type GlobalSearchFilterState } from './global-search-model';
 import type { SearchProjectResult } from './storage';
 import { createSearchHighlighter } from './search-highlight';
+import { formatTaskCapturedDisplay, type TaskCapturedDisplay } from './task-captured-display';
 import { configureDateFormatting, createDateFormatter, hasTimeComponent, normalizeClockTimeInput, normalizeSystemDateFormat, safeParseDate, setHostSystemLocale, type DateFormatter, type DateFormattingConfig } from './date';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './schedule-utils';
 import { WEEKDAY_ORDER } from './recurrence-constants';
@@ -463,6 +464,7 @@ export type NativeTaskEditorModel = TaskEditorModel & {
     canSkipOccurrence: boolean;
     canPreserveChecklistOnRepeat: boolean;
     cancelLabel: string;
+    captured: TaskCapturedDisplay | null;
 
     draft: TaskDraft;
     backdatedCompletionStart: ReturnType<typeof getTaskEditorBackdatedCompletionStart>;
@@ -1740,6 +1742,8 @@ export function createNativeHostContract(options: {
             cancelLabel: task.recurrence
                 ? tFallback(translate, 'task.cancelRecurringSeries', 'Cancel recurring series')
                 : tFallback(translate, 'task.cancel', 'Cancel task'),
+            captured: formatTaskCapturedDisplay({ createdAt: task.createdAt, now, language,
+                formatDate: createDateFormatter(dateFormatting()), t: translate }),
             draft,
             backdatedCompletionStart: getTaskEditorBackdatedCompletionStart(task, draft),
             focusStar: { ...focusStar, blockedText: getFocusStarBlockedText(translate, focusStar, focusTaskLimit) },
@@ -1808,6 +1812,7 @@ export function createNativeHostContract(options: {
 
     const inboxProcessingMethods = createInboxProcessingMethods({
         readiness, save, receipts, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()),
+        language: () => language,
         revision: (now) => `${revision()}:${displayRevision(now)}`, groupDeferredProjects: options.projectPickerGroups === true,
         retainedTokenCatalog,
     });
@@ -3723,6 +3728,7 @@ type InboxProcessingDeps = {
     revision: (now: Date) => string;
     t: () => (key: string) => string;
     formatDate: () => DateFormatter;
+    language: () => string;
     groupDeferredProjects: boolean;
     retainedTokenCatalog: typeof getTaskTokenCatalog;
 };
@@ -3912,6 +3918,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 similarityIndex: similarity.index,
                 t,
                 formatDate: deps.formatDate(),
+                language: deps.language(),
                 now,
                 groupDeferredProjects: deps.groupDeferredProjects,
             }),

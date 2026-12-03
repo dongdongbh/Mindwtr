@@ -507,6 +507,7 @@ export const huOverrides: Record<string, string> = {
     'task.updateFailed': 'Nem sikerült frissíteni a feladatot.',
     'task.cancel': 'Feladat elvetése',
     'task.cancelRecurringSeries': 'Ismétlődő sorozat elvetése',
+    'task.capturedAgo': 'Rögzítve {{time}}',
     'task.cancelled': 'Elvetve',
     'task.cancelledWithRestore': 'A feladat megszakítva. Az Archívumból visszaállítható.',
     'task.completionOutcomeUnknown': 'Nem sikerült megerősíteni, hogy a feladat befejeződött-e. Indítsd újra a Mindwtr alkalmazást a mentett adatok újratöltéséhez.',

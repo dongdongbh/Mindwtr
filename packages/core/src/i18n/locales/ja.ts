@@ -523,6 +523,7 @@ export const jaOverrides: Record<string, string> = {
         'task.updateFailed': 'タスクを更新できませんでした。',
         'task.cancel': 'タスクを取り消す',
         'task.cancelRecurringSeries': '繰り返しシリーズを取り消す',
+        'task.capturedAgo': '{{time}}に記録',
         'task.cancelled': '取り消し済み',
         'task.cancelledWithRestore': 'タスクを取り消しました。アーカイブから復元できます。',
         'task.completionOutcomeUnknown': 'タスクが完了したか確認できませんでした。Mindwtr を再起動して保存済みデータを再読み込みしてください。',

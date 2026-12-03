@@ -510,6 +510,7 @@ export const daOverrides: Record<string, string> = {
     'task.updateFailed': 'Opgaven kunne ikke opdateres.',
     'task.cancel': 'Annuller opgave',
     'task.cancelRecurringSeries': 'Annuller tilbagevendende serier',
+    'task.capturedAgo': 'Registreret {{time}}',
     'task.cancelled': 'Annulleret',
     'task.cancelledWithRestore': 'Opgaven er annulleret. Du kan gendanne den fra Arkiv.',
     'task.completionOutcomeUnknown': 'Det kunne ikke bekræftes, om opgaven blev fuldført. Genstart Mindwtr for at genindlæse gemte data.',

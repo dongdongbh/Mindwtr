@@ -517,6 +517,7 @@ export const svOverrides: Record<string, string> = {
         'task.updateFailed': 'Det gick inte att uppdatera uppgiften.',
         'task.cancel': 'Avbryt uppgift',
         'task.cancelRecurringSeries': 'Avbryt återkommande serie',
+        'task.capturedAgo': 'Infångad {{time}}',
         'task.cancelled': 'Avbruten',
         'task.cancelledWithRestore': 'Uppgiften avbröts. Du kan återställa den från Arkiv.',
         'task.completionOutcomeUnknown': 'Det gick inte att bekräfta om uppgiften slutfördes. Starta om Mindwtr för att läsa in sparade data igen.',

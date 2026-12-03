@@ -558,6 +558,7 @@ export const zhHans: Record<string, string> = {
         'task.updateFailed': '更新任务失败',
         'task.cancel': '取消任务',
         'task.cancelRecurringSeries': '取消重复系列',
+        'task.capturedAgo': '记录于 {{time}}',
         'task.cancelled': '已取消',
         'task.cancelledWithRestore': '任务已取消。你可以在归档中恢复它。',
         'task.completionOutcomeUnknown': '无法确认任务是否已完成。请重新启动 Mindwtr 以重新加载已保存的数据。',

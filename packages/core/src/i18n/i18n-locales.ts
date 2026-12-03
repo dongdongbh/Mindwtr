@@ -214,7 +214,7 @@ export const LOCALES = {
         nonLatin: true,
 
 
-        translatedKeyFloor: 2560,
+        translatedKeyFloor: 2561,
     },
     it: {
         loadSync: () => require('./locales/it') as typeof import('./locales/it'),

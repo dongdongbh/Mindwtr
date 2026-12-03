@@ -45,6 +45,7 @@ import { FocusStarIcon } from '../FocusStarIcon';
 import { TaskEditorAiMenu, TaskEditorAiPanels } from './TaskEditorAiPanels';
 import type { useTaskItemAi } from './useTaskItemAi';
 import { TaskEditorSection } from './TaskEditorSection';
+import { TaskCapturedLine } from './TaskCapturedLine';
 import {
     clampTaskEditorRightColumnWidth,
     DEFAULT_TASK_EDITOR_RIGHT_COLUMN_WIDTH,
@@ -127,6 +128,7 @@ interface TaskItemEditorProps {
     sectionOpenDefaults: Record<TaskEditorSectionId, boolean>;
     renderField: (fieldId: TaskEditorFieldId) => ReactNode;
     language: string;
+    createdAt?: string;
     inputContexts: string[];
 
     inputPeople?: string[];
@@ -190,6 +192,7 @@ export function TaskItemEditor({
     sectionOpenDefaults,
     renderField,
     language,
+    createdAt,
     inputContexts,
     inputPeople,
     onAcceptTitleSuggestion,
@@ -805,6 +808,7 @@ export function TaskItemEditor({
             )}
             {!isModalEditor && detailsSection}
             </div>
+            <TaskCapturedLine createdAt={createdAt} language={language} t={t} />
             </div>
             <div className={cn(
                 'flex shrink-0 flex-wrap items-center gap-2',

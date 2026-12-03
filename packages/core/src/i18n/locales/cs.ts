@@ -465,6 +465,7 @@ export const csOverrides: Record<string, string> = {
         'task.updateFailed': 'Úkol se nepodařilo aktualizovat',
         'task.cancel': 'Zrušit úkol',
         'task.cancelRecurringSeries': 'Zrušit opakovanou sérii',
+        'task.capturedAgo': 'Zachyceno {{time}}',
         'task.cancelled': 'Zrušeno',
         'task.cancelFailed': 'Úkol se nepodařilo zrušit',
         'projects.cancel': 'Zrušit projekt',

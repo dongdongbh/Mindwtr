@@ -387,6 +387,7 @@ export const hiOverrides: Record<string, string> = {
         'task.updateFailed': 'कार्य अपडेट नहीं हो सका',
         'task.cancel': 'कार्य रद्द करें',
         'task.cancelRecurringSeries': 'आवर्ती शृंखला रद्द करें',
+        'task.capturedAgo': '{{time}} दर्ज किया गया',
         'task.cancelled': 'रद्द किया गया',
         'task.cancelFailed': 'कार्य रद्द नहीं हो सका',
         'projects.cancel': 'प्रोजेक्ट रद्द करें',

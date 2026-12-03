@@ -32,3 +32,5 @@ Changes collected since the latest stable release.
 - Desktop Quick Add: typing a status command such as /in or /ne now suggests /inbox or /next first, choosing /reference or another status in the task editor title sets that status, and the Quick Add help lists every status command (/inbox, /next, /waiting, /someday, /reference, /done, /archived).
 
 - Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)
+
+- Desktop and Android: the task editor and Process Inbox now show when a task was captured, as a small line such as "Captured 2 days ago". Hover it on desktop, or use TalkBack on Android, for the exact date and time.

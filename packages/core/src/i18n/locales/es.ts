@@ -505,6 +505,7 @@ export const esOverrides: Record<string, string> = {
 'task.updateFailed': "No se pudo actualizar la tarea.",
 'task.cancel': 'Cancelar tarea',
 'task.cancelRecurringSeries': 'Cancelar serie recurrente',
+'task.capturedAgo': 'Capturado {{time}}',
 'task.cancelled': 'Cancelada',
 'task.cancelledWithRestore': 'Tarea cancelada. Puedes restaurarla desde Archivadas.',
 'task.completionOutcomeUnknown': 'No se pudo confirmar si la tarea se completó. Reinicia Mindwtr para volver a cargar los datos guardados.',

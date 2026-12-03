@@ -256,6 +256,7 @@ export function createCoreBackend(options: { t: Translate; toasts: unknown[] }):
                     similarityIndex: createTaskSimilarityIndex(state._allTasks),
                     t,
                     formatDate: createDateFormatter({ language: 'en', dateFormat: settings.dateFormat, calendarSystem: settings.calendarSystem, timeFormat: settings.timeFormat }),
+                    language: 'en',
                     now: new Date(),
                 }),
                 taskId: task.id,

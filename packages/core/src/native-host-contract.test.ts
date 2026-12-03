@@ -1575,6 +1575,7 @@ describe('native host contract', () => {
                 canSkipOccurrence: true,
                 canPreserveChecklistOnRepeat: true,
                 cancelLabel: 'Cancel recurring series',
+                captured: { label: expect.stringMatching(/^Captured .+ ago$/), exactLabel: expect.any(String) },
                 draft,
                 backdatedCompletionStart: { initialValue: null, initialTimeSpentMinutes: null },
                 focusStar: expect.objectContaining({ isFocused: false, canToggle: false, queued: false, blockedReason: 'deferred' }),

@@ -530,6 +530,7 @@ export const ukOverrides: Record<string, string> = {
     "task.updateFailed": "Не вдалося оновити завдання.",
     "task.cancel": "Скасувати завдання",
     "task.cancelRecurringSeries": "Скасувати повторювані серії",
+    "task.capturedAgo": "Зафіксовано {{time}}",
     "task.cancelled": "Скасовано",
     "task.cancelledWithRestore": "Завдання скасовано. Його можна відновити з архіву.",
     "task.cancelFailed": "Не вдалося скасувати завдання",

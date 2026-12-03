@@ -37,6 +37,7 @@ import {
 import { filterProjectsBySelectedArea, getProjectChoiceState, getProjectSectionsForView, groupProjectsForPicker, isSelectableProjectForTaskAssignment } from './project-utils';
 import type { StoreActionResult } from './store-types';
 import { findSimilarTasks, type TaskSimilarityIndex } from './task-similarity';
+import { formatTaskCapturedDisplay, type TaskCapturedDisplay } from './task-captured-display';
 import { collectTaskTokenUsage, getTaskTokenCatalog, getTaskTokenPickerOptions } from './task-token-usage';
 import { formatTaskMarkedDoneMessage, formatTaskMovedMessage } from './undo-task-completion';
 import { getSomedaySectionChoices } from './task-editor-model';
@@ -1480,6 +1481,7 @@ export type ProcessInboxStepView = {
         title: string;
         titleLabel: string;
         returningLabel: string | null;
+        captured: TaskCapturedDisplay | null;
         description: string;
         notePreview: string;
         descriptionLabel: string;
@@ -1656,6 +1658,7 @@ export type ProcessInboxViewInput = {
     similarityIndex: TaskSimilarityIndex | null;
     t: Translate;
     formatDate: DateFormatter;
+    language: string;
     now: Date;
     groupDeferredProjects?: boolean;
 };
@@ -1952,6 +1955,7 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
             title: draft.title,
             titleLabel: t(titleLabelKey),
             returningLabel: isProcessInboxReturningTask(input.task, input.now) ? tf('process.returningItem', 'Back to clarify') : null,
+            captured: formatTaskCapturedDisplay({ createdAt: input.task.createdAt, now: input.now, language: input.language, formatDate: input.formatDate, t }),
             description: draft.description,
             notePreview: getProcessInboxNotePreview(draft.description),
             descriptionLabel: t('taskEdit.descriptionLabel'),

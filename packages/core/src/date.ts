@@ -3,6 +3,8 @@ import {
     addMonths,
     endOfMonth as endOfGregorianMonth,
     format,
+    formatDistance,
+    formatDistanceStrict,
     getYear as getGregorianYear,
     isSameDay,
     isSameMonth as isSameGregorianMonth,
@@ -573,6 +575,15 @@ export function getMonthNamesForLanguage(language: Language): string[] {
         }
     }
     return names;
+}
+
+
+export function formatTimeAgo(date: Date, now: Date, language?: string | null): string {
+    const locale = DATE_LOCALE_BY_LANGUAGE[normalizeLanguage(language)];
+    const past = date.getTime() > now.getTime() ? now : date;
+    return now.getTime() - past.getTime() < 60_000
+        ? formatDistance(past, now, { addSuffix: true, locale })
+        : formatDistanceStrict(past, now, { addSuffix: true, locale, roundingMethod: 'floor' });
 }
 
 

@@ -384,6 +384,7 @@ export const ruOverrides: Record<string, string> = {
         'task.updateFailed': 'Не удалось обновить задачу',
         'task.cancel': 'Отменить задачу',
         'task.cancelRecurringSeries': 'Отменить повторяющуюся серию',
+        'task.capturedAgo': 'Записано {{time}}',
         'task.cancelled': 'Отменено',
         'task.cancelFailed': 'Не удалось отменить задачу',
         'projects.cancel': 'Отменить проект',

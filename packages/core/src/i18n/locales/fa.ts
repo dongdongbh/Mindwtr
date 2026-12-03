@@ -520,6 +520,7 @@ export const faOverrides: Record<string, string> = {
         'task.updateFailed': 'کار به‌روزرسانی نشد.',
         'task.cancel': 'لغو کار',
         'task.cancelRecurringSeries': 'لغو مجموعه تکرارشونده',
+        'task.capturedAgo': 'ثبت‌شده {{time}}',
         'task.cancelled': 'لغوشده',
         'task.cancelledWithRestore': 'کار لغو شد. می‌توانید آن را از بایگانی بازیابی کنید.',
         'task.completionOutcomeUnknown': 'مشخص نیست کار تکمیل شده است یا نه. برای بارگیری دوبارهٔ داده‌های ذخیره‌شده، Mindwtr را دوباره راه‌اندازی کنید.',

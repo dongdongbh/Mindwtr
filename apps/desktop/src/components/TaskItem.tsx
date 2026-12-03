@@ -1628,6 +1628,7 @@ export const TaskItem = memo(function TaskItem({
         <TaskItemEditor
             isModalEditor={isModalEditor}
             t={t}
+            createdAt={task.createdAt}
             draft={draft}
             setField={setField}
             autoFocusTitle={autoFocusTitle}

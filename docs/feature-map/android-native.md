@@ -77,6 +77,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `process-inbox`, `process-title`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProcessInbox.kt`
 - Checks: `apps/android-native/scripts/check-process-inbox-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxHeaderTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxScrollTest.kt`
+- Captured time: below the item's title, a muted line such as "Captured 2 days ago" (core's `capture.captured` in the step view) shows when the task was created. TalkBack reads the line with the exact date and time. A task without a valid `createdAt` shows no line. Selector: `task-captured`. Check: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CapturedLineTest.kt`, core `native-host-contract-inbox.test.ts`.
 - Notes: The count shows 99+ above 99, but TalkBack reads the exact count. After a process death the app lands on the Inbox and resends the owed answer in the background. The project chips follow the Projects view order (areas in order, then each project's order), with Someday / Waiting projects after a heading (`process-inbox-deferred-projects`).
 
 - Notes: The processing count includes Inbox tasks and due Someday reviews. Area appears before Projects, with the selected project’s inherited Area and indented Section controls. Browse projects offers All areas, No area and named Areas without changing task assignment; search remains global.
@@ -171,6 +172,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskView.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ChecklistDrag.kt`
 - Checks: `apps/android-native/scripts/check-checklist-drag-device.mjs`, `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistAddTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistDragTest.kt`
 - Notes: Settings › GTD › Task editor layout decides whether a task opens on Preview (View) or on the Form.
+- Captured time: the last line of both the Form and the View page is a muted "Captured 2 days ago" (core's `captured` in the editor model, selector `task-captured`). TalkBack reads it with the exact date and time. It is read with the editor model and does not tick while the editor stays open.
 
 ## Task editor menu
 

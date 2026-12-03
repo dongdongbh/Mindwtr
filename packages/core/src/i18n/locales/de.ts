@@ -443,6 +443,7 @@ export const deOverrides: Record<string, string> = {
         'task.updateFailed': 'Aufgabe konnte nicht aktualisiert werden',
         'task.cancel': 'Aufgabe abbrechen',
         'task.cancelRecurringSeries': 'Wiederholungsserie abbrechen',
+        'task.capturedAgo': 'Erfasst {{time}}',
         'task.cancelled': 'Abgebrochen',
         'task.cancelFailed': 'Aufgabe konnte nicht abgebrochen werden',
         'projects.cancel': 'Projekt abbrechen',
