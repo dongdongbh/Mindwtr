@@ -8,7 +8,7 @@
 
 A free to-do app built on Getting Things Done (GTD). Works offline, no account needed.
 
-30,000+ users · Windows · macOS · Linux · iOS · Android
+Used on 12,000+ devices each month · Windows · macOS · Linux · iOS · Android
 
 [**Download**](https://mindwtr.app/#download) · [Features](#highlights) · [Docs](https://docs.mindwtr.app/) · [中文](./README_zh.md)
 
