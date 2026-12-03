@@ -322,8 +322,8 @@ jobs:
       - name: Link release macOS Rust and Swift bridges
         run: cargo build --release --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --lib
         env:
-          MACOSX_DEPLOYMENT_TARGET: "10.15"
-          CMAKE_OSX_DEPLOYMENT_TARGET: "10.15"
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+          CMAKE_OSX_DEPLOYMENT_TARGET: "12.0"
           APPLE_TEAM_ID: DEVTEAM
 
       - name: Run macOS native library tests

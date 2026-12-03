@@ -415,8 +415,8 @@ jobs:
           VITE_ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
           TAURI_LOG_LEVEL: "debug"
           RUST_LOG: "tauri=debug,tauri_bundler=debug,tauri_cli=debug"
-          MACOSX_DEPLOYMENT_TARGET: "10.15"
-          CMAKE_OSX_DEPLOYMENT_TARGET: "10.15"
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+          CMAKE_OSX_DEPLOYMENT_TARGET: "12.0"
 
           WHISPER_DONT_GENERATE_BINDINGS: "1"
           DEVELOPER_DIR: ${{ env.DEVELOPER_DIR }}
