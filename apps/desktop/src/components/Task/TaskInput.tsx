@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEventHandler, KeyboardEventHandler, RefObject } from 'react';
-import { captureAutocompleteTrigger, getTaskContextMatches, resolveFeatureFlags, useTaskStore, type Area, type Project, type TaskPriority } from '@mindwtr/core';
+import { QUICK_ADD_STATUS_COMMANDS, captureAutocompleteTrigger, getTaskContextMatches, resolveFeatureFlags, useTaskStore, type Area, type Project, type QuickAddStatusCommand, type TaskPriority } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import {
@@ -14,7 +14,7 @@ import { Sparkles } from 'lucide-react';
 type TriggerType = 'project' | 'context' | 'tag' | 'area' | 'person' | 'command';
 type SlashCommand =
     | 'due' | 'start' | 'review' | 'remind-due' | 'remind-start' | 'note' | 'link' | 'energy' | 'priority' | 'area' | 'estimate' | 'duration'
-    | 'inbox' | 'next' | 'waiting' | 'someday' | 'reference' | 'done' | 'archived' | '*';
+    | QuickAddStatusCommand | '*';
 
 interface TriggerState {
     type: TriggerType;
@@ -123,13 +123,7 @@ const SLASH_COMMANDS: Array<{
     { command: 'estimate', hint: '<duration>', requiresArgument: true },
     { command: 'duration', hint: '<duration>', requiresArgument: true },
     { command: 'area', hint: '<name>', requiresArgument: true },
-    { command: 'next', requiresArgument: false },
-    { command: 'waiting', requiresArgument: false },
-    { command: 'someday', requiresArgument: false },
-    { command: 'reference', requiresArgument: false },
-    { command: 'inbox', requiresArgument: false },
-    { command: 'done', requiresArgument: false },
-    { command: 'archived', requiresArgument: false },
+    ...QUICK_ADD_STATUS_COMMANDS.map((command) => ({ command, requiresArgument: false })),
     { command: '*', requiresArgument: false },
 ];
 
@@ -178,6 +172,7 @@ function getSlashCommandOptions(query: string, prioritiesEnabled: boolean, timeE
                 ? command === rawCommandQuery
                 : command.startsWith(rawCommandQuery) || command.includes(rawCommandQuery))
         ))
+        .sort((a, b) => Number(!a.command.startsWith(rawCommandQuery)) - Number(!b.command.startsWith(rawCommandQuery)))
         .map(({ command, hint, requiresArgument }) => {
             const label = requiresArgument
                 ? `/${command}:${rawValue || hint || ''}`

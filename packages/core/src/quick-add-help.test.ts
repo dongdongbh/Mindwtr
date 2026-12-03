@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuickAddHelp } from './quick-add';
+import { QUICK_ADD_STATUS_COMMANDS, formatQuickAddHelp, parseQuickAdd } from './quick-add';
 import { csOverrides } from './i18n/locales/cs';
 import { daOverrides } from './i18n/locales/da';
 import { deOverrides } from './i18n/locales/de';
@@ -63,6 +63,11 @@ describe('formatQuickAddHelp', () => {
             expect(both, locale).not.toMatch(/\/(?:estimate|priority):/);
             expect(both, locale).not.toMatch(/[,،、]\s*[,،、]/u);
         }
+    });
+
+    it.each(QUICK_ADD_STATUS_COMMANDS)('documents and parses the /%s status command', (command) => {
+        expect(en['quickAdd.help']).toMatch(new RegExp(`/${command}\\b`));
+        expect(parseQuickAdd(`Call Bob /${command}`).props.status).toBe(command);
     });
 
     it('leaves a locale that reworded the token alone rather than mangling it', () => {

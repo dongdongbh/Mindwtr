@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { resolveFeatureFlags, useTaskStore } from '@mindwtr/core';
+import { QUICK_ADD_STATUS_COMMANDS, resolveFeatureFlags, useTaskStore } from '@mindwtr/core';
 import { KeybindingStyle } from '../contexts/keybinding-context';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from './ui/Dialog';
 import { useAppLockStore } from '../lib/app-lock';
@@ -160,7 +160,7 @@ export function KeybindingHelpModal({
         ...(prioritiesEnabled
             ? [{ keys: '/priority:<level>', labelKey: 'taskEdit.priorityLabel' }]
             : []),
-        { keys: '/inbox /next /waiting /someday /reference /done /archived', labelKey: 'taskEdit.statusLabel' },
+        { keys: QUICK_ADD_STATUS_COMMANDS.map((command) => `/${command}`).join(' '), labelKey: 'taskEdit.statusLabel' },
         { keys: '/*', labelKey: 'agenda.addToFocus', fallbackLabel: "Add to today's focus" },
         { keys: '/area:<name> or !Area', labelKey: 'taskEdit.areaLabel' },
         { keys: '@context', labelKey: 'taskEdit.contextsLabel' },

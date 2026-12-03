@@ -373,7 +373,7 @@ export const itOverrides: Record<string, string> = {
     "accessibility.mainContent": "Contenuto principale",
 
 
-        "quickAdd.help": "La cattura rapida supporta /start:<when>, /due:<when>, /review:<when>, /remind-due:1d, /remind-start:30m, /estimate:45m, /note:<text>, /link:<url>, /energy:<level>, /priority:<level>, /next, /* focus, /area:<name> o !Area, @context, #tag, +Project, %Person (o %\"Full Name\"). Le date di scadenza restano senza orario, a meno che tu non indichi un’ora.",
+        "quickAdd.help": "La cattura rapida supporta /start:<when>, /due:<when>, /review:<when>, /remind-due:1d, /remind-start:30m, /estimate:45m, /note:<text>, /link:<url>, /energy:<level>, /priority:<level>, /inbox, /next, /waiting, /someday, /reference, /done, /archived, /* focus, /area:<name> o !Area, @context, #tag, +Project, %Person (o %\"Full Name\"). Le date di scadenza restano senza orario, a meno che tu non indichi un’ora.",
         "quickAdd.example": "Esempio: Chiama il commercialista /due:16/12 @telefono",
     "quickAdd.pastedImageTitle": "Screenshot",
     "quickAdd.pastedImageSaving": "Allegando l’immagine…",

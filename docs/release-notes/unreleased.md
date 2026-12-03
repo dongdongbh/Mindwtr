@@ -28,4 +28,7 @@ Changes collected since the latest stable release.
 
 - iPhone: the app icon has dark and tinted versions, so it matches a dark or tinted Home Screen. (#1302)
 
+||||||| parent of 6d5961ece (fix(quick-add): rank status commands that start with the typed text first, let the editor title apply them, and list every status command in the help)
+- Desktop Quick Add: typing a status command such as /in or /ne now suggests /inbox or /next first, choosing /reference or another status in the task editor title sets that status, and the Quick Add help lists every status command (/inbox, /next, /waiting, /someday, /reference, /done, /archived).
+
 - Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)

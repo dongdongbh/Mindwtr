@@ -23,6 +23,7 @@ import {
     isTaskActionable,
     resolveFocusStarAction,
     parseQuickAddDateCommands,
+    QUICK_ADD_STATUS_COMMANDS,
     parseProjectNextActionInput,
     flushPendingSave,
     buildQuickAddParseOptions,
@@ -1563,15 +1564,9 @@ export const TaskItem = memo(function TaskItem({
             return true;
         }
 
-        if (
-            suggestion.command === 'inbox'
-            || suggestion.command === 'next'
-            || suggestion.command === 'waiting'
-            || suggestion.command === 'someday'
-            || suggestion.command === 'done'
-            || suggestion.command === 'archived'
-        ) {
-            setField('status', suggestion.command);
+        const status = QUICK_ADD_STATUS_COMMANDS.find((command) => command === suggestion.command);
+        if (status) {
+            setField('status', status);
             return true;
         }
 

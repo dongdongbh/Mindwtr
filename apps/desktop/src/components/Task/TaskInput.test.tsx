@@ -251,6 +251,22 @@ describe('TaskInput autocomplete', () => {
         });
     });
 
+    it.each([['/in', '/inbox'], ['/ne', '/next'], ['/wa', '/waiting'], ['/so', '/someday'], ['/ref', '/reference'], ['/do', '/done'], ['/arc', '/archived']])(
+        'completes %s to the %s status command with Enter',
+        async (prefix, completed) => {
+            const { getAllByRole, getByRole } = render(<TaskInputHarness initialValue={`Call Bob ${prefix}`} />);
+            const input = getByRole('combobox') as HTMLInputElement;
+            input.focus();
+            input.setSelectionRange(input.value.length, input.value.length);
+            fireEvent.click(input);
+
+            expect(getAllByRole('option')[0]).toHaveTextContent(completed);
+            fireEvent.keyDown(input, { key: 'Enter' });
+
+            await waitFor(() => expect(input.value).toBe(`Call Bob ${completed} `));
+        },
+    );
+
     it('hides estimate commands while Time estimates is disabled', () => {
         const settings = useTaskStore.getState().settings;
         useTaskStore.setState({ settings: { ...settings, features: { ...settings.features, timeEstimates: false } } });

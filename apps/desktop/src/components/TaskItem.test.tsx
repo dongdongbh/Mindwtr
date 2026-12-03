@@ -4,7 +4,7 @@ import * as core from '@mindwtr/core';
 import { act, render, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TaskItem } from '../components/TaskItem';
-import { Area, Project, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
+import { Area, Project, QUICK_ADD_STATUS_COMMANDS, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
 import { LanguageProvider } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
 import { holdSyncSave } from '../test/hold-sync-save';
@@ -1130,6 +1130,47 @@ describe('TaskItem', () => {
             const updatedTask = useTaskStore.getState()._allTasks.find((task) => task.id === 'editor-title-slash-date-task');
             expect(updatedTask?.title).toBe('Email today');
             expect(updatedTask?.dueDate).toBe('2026-05-01');
+        });
+    });
+
+    it.each(QUICK_ADD_STATUS_COMMANDS)('applies an accepted /%s status command from the editor title', async (status) => {
+        const initialStatus = status === 'next' ? 'inbox' : 'next';
+        const editableTask: Task = { ...mockTask, id: `editor-title-status-${status}`, title: 'Email', status: initialStatus };
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                tasks: [editableTask],
+                _allTasks: [editableTask],
+                _tasksById: new Map([[editableTask.id, editableTask]]),
+            }));
+        });
+
+        const { findByRole, getAllByRole, getByDisplayValue, getByRole } = render(
+            <LanguageProvider>
+                <TaskItem task={editableTask} />
+            </LanguageProvider>
+        );
+
+        await act(async () => {
+            fireEvent.click(getAllByRole('button', { name: /edit/i })[0]);
+        });
+        const titleInput = getByDisplayValue('Email') as HTMLInputElement;
+        fireEvent.change(titleInput, { target: { value: `Email /${status}` } });
+        titleInput.setSelectionRange(titleInput.value.length, titleInput.value.length);
+        fireEvent.click(titleInput);
+
+        expect(await findByRole('option', { name: `/${status}` })).toBeInTheDocument();
+        await act(async () => {
+            fireEvent.keyDown(titleInput, { key: 'Enter' });
+        });
+        await waitFor(() => expect(titleInput.value).toBe('Email'));
+
+        await act(async () => {
+            fireEvent.click(getByRole('button', { name: 'Save' }));
+        });
+
+        await waitFor(() => {
+            expect(useTaskStore.getState()._allTasks.find((task) => task.id === editableTask.id)?.status).toBe(status);
         });
     });
 
