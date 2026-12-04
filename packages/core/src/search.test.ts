@@ -520,4 +520,91 @@ describe('search', () => {
         const results = filterTasksBySearch(tasks, projects, 'status:inbox');
         expect(results).toHaveLength(1);
     });
+
+    it('supports date:none and per-field none operators for undated tasks', () => {
+        const now = new Date('2025-01-01T10:00:00Z');
+        const tasks: Task[] = [
+            {
+                id: 'undated-inbox',
+                title: 'Undated inbox',
+                status: 'inbox',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'due-inbox',
+                title: 'Due inbox',
+                status: 'inbox',
+                dueDate: '2025-01-03',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'start-inbox',
+                title: 'Start inbox',
+                status: 'inbox',
+                startTime: '2025-01-02T09:00:00Z',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'review-inbox',
+                title: 'Review inbox',
+                status: 'inbox',
+                reviewAt: '2025-01-05',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'undated-next',
+                title: 'Undated next',
+                status: 'next',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+        ];
+        const projects: Project[] = [
+            {
+                id: 'p1',
+                title: 'Project without review',
+                status: 'active',
+                color: '#3b82f6',
+                order: 0,
+                tagIds: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'p2',
+                title: 'Project with review',
+                status: 'active',
+                color: '#3b82f6',
+                order: 1,
+                tagIds: [],
+                reviewAt: '2025-01-10',
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+        ];
+
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox date:none', now).map((t) => t.id)).toEqual(['undated-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox dates:none', now).map((t) => t.id)).toEqual(['undated-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox -date:none', now).map((t) => t.id)).toEqual(['due-inbox', 'start-inbox', 'review-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox due:none', now).map((t) => t.id)).toEqual(['undated-inbox', 'start-inbox', 'review-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox start:none', now).map((t) => t.id)).toEqual(['undated-inbox', 'due-inbox', 'review-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox review:none', now).map((t) => t.id)).toEqual(['undated-inbox', 'due-inbox', 'start-inbox']);
+        expect(filterTasksBySearch(tasks, projects, 'date:<=3d', now).map((t) => t.id)).toEqual(['due-inbox', 'start-inbox']);
+        expect(filterProjectsBySearch(projects, 'date:none', now)).toEqual([]);
+        expect(filterProjectsBySearch(projects, 'review:none', now).map((p) => p.id)).toEqual(['p1']);
+    });
 });

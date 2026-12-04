@@ -211,7 +211,19 @@ function normalizeContext(value: string): string {
     return normalizePrefixedToken(value, '@');
 }
 
+function hasValidDate(dateStr: string | undefined): boolean {
+    return Boolean(dateStr && safeParseDate(dateStr));
+}
+
+function hasValidDueDate(dateStr: string | undefined): boolean {
+    return Boolean(dateStr && safeParseDueDate(dateStr));
+}
+
 function matchDateField(dateStr: string | undefined, comparator: SearchComparator | null, value: string, now: Date): boolean {
+    const normalized = value.trim().toLowerCase();
+    if (!comparator && normalized === 'none') {
+        return !hasValidDate(dateStr);
+    }
     if (!dateStr) return false;
     const date = safeParseDate(dateStr);
     if (!date) return false;
@@ -232,6 +244,10 @@ function matchDateField(dateStr: string | undefined, comparator: SearchComparato
 }
 
 function matchDueDateField(dateStr: string | undefined, comparator: SearchComparator | null, value: string, now: Date): boolean {
+    const normalized = value.trim().toLowerCase();
+    if (!comparator && normalized === 'none') {
+        return !hasValidDueDate(dateStr);
+    }
     if (!dateStr) return false;
     const date = safeParseDueDate(dateStr);
     if (!date) return false;
@@ -289,6 +305,17 @@ export function matchesTask(term: SearchTerm, task: Task, projectById: Map<strin
         result = taskMatchesPerson(task, value);
     } else if (LOCATION_FIELDS.has(field)) {
         result = value.trim().length > 0 && matchesText(task.location, value);
+    } else if (field === 'date' || field === 'dates') {
+        const normalized = value.trim().toLowerCase();
+        if (!term.comparator && normalized === 'none') {
+            result = !hasValidDueDate(task.dueDate)
+                && !hasValidDate(task.startTime)
+                && !hasValidDate(task.reviewAt);
+        } else {
+            result = matchDueDateField(task.dueDate, term.comparator, value, now)
+                || matchDateField(task.startTime, term.comparator, value, now)
+                || matchDateField(task.reviewAt, term.comparator, value, now);
+        }
     } else if (DATE_FIELDS.has(field)) {
         if (field === 'due') result = matchDueDateField(task.dueDate, term.comparator, value, now);
         else if (field === 'start') result = matchDateField(task.startTime, term.comparator, value, now);
@@ -309,7 +336,7 @@ export function matchesProject(term: SearchTerm, project: Project, now: Date): b
 
     const field = term.field;
     const value = term.value;
-    if (field === 'person') return false;
+    if (field === 'person' || field === 'date' || field === 'dates') return false;
     let result = false;
 
     if (!field) {
