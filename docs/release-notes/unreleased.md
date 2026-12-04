@@ -26,7 +26,7 @@ Changes collected since the latest stable release.
 
 - iOS: choosing a File sync folder works on the iPhone again, a folder under On My iPhone keeps syncing after an app update, and a folder with attachments keeps syncing. File sync works with sync encryption again, and File and Dropbox sync run on their own again when the app opens, comes back, or after an edit, as in 1.3.9. A failed automatic sync no longer asks you to close and reopen the app.
 
-- Sync: an encryption change on a File sync folder that stopped in the middle no longer leaves sync stuck. Before, a left-over copy made Check again report the folder as partly encrypted, and the next Enable reported a wrong passphrase. Now Check again clears the notice and Enable finishes with the right passphrase. Your files were never changed.
+- Sync: an encryption change on a File sync folder that stopped in the middle no longer leaves sync stuck. Before, a left-over copy made Check again report the folder as partly encrypted, and the next Enable reported a wrong passphrase. Now Check again clears the notice and Enable finishes with the right passphrase. Your files were never changed. An encryption change that stopped while it rewrote an attachment now finishes when you run it again, on iPhone, Android and desktop. The copy of that attachment that was set aside stays in the sync folder untouched.
 
 - Sync: a sync warning that stayed after a failed upload, even though later syncs worked, now clears on the next good sync. A failed upload in a sync that changed nothing on the device now waits its retry time like other failed uploads.
 

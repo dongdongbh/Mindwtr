@@ -6,6 +6,7 @@ import { ATTACHMENTS_DIR_NAME } from './attachment-paths';
 import { inspectSyncArtifact } from './sync-crypto';
 import {
     compareSyncTransitionEntryNames,
+    SyncEncryptionPartlyEncryptedError,
     SyncEncryptionRemoteConflictError,
     type SyncEncryptionRemoteEntry,
     type SyncEncryptionRemoteInventory,
@@ -632,6 +633,23 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
         return `${TRANSITION_SCRATCH_MARKER}${kindCode}-${Date.now().toString(36)}-${transitionScratchCounter.toString(36)}-${nonce}`;
     };
 
+    const MAX_NAMED_QUARANTINE_BYTES = 180;
+    const GENERATED_ATTACHMENT_LEAF = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.[a-f0-9]{64}(?:\.[a-z0-9]{1,8})?$/;
+    const isGeneratedAttachmentLeaf = (leaf: string): boolean => GENERATED_ATTACHMENT_LEAF.test(leaf) && !leaf.includes('-p-');
+    const NAMED_QUARANTINE = /^\.mindwtr-et-q-[0-9a-z]+-[0-9a-z]+-[0-9a-z]{8}~(.+)$/;
+    const quarantineNameFor = (targetLeaf: string, inAttachments: boolean): string => {
+        if (!inAttachments || !isGeneratedAttachmentLeaf(targetLeaf)) return transitionScratchName('quarantine');
+        transitionScratchCounter += 1;
+        const nonce = Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+        const named = `${TRANSITION_SCRATCH_MARKER}q-${Date.now().toString(36)}-${transitionScratchCounter.toString(36)}-${nonce}~${targetLeaf}`;
+        return new TextEncoder().encode(named).length <= MAX_NAMED_QUARANTINE_BYTES ? named : transitionScratchName('quarantine');
+    };
+    const quarantineTargetLeaf = (name: string): string | null => {
+        if (new TextEncoder().encode(name).length > MAX_NAMED_QUARANTINE_BYTES) return null;
+        const leaf = NAMED_QUARANTINE.exec(name)?.[1];
+        return leaf && isGeneratedAttachmentLeaf(leaf) ? leaf : null;
+    };
+
     const isTransitionScratchName = (name: string): boolean => name.includes(TRANSITION_SCRATCH_MARKER);
 
     const isNameProbeName = (name: string): boolean => name.includes(`${TRANSITION_SCRATCH_MARKER}p-`);
@@ -792,9 +810,18 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             return bytes && inspectSyncArtifact(bytes).kind !== 'plaintext' ? { sealed: bytes } : null;
         };
 
+        const quarantineIdentity = (name: string): Pick<SyncEncryptionRemoteEntry, 'sealedAsTarget'> => {
+            const leaf = quarantineTargetLeaf(name);
+            return leaf ? { sealedAsTarget: { kind: 'attachment', cloudKey: `${ATTACHMENT_PREFIX}${leaf}` } } : {};
+        };
+
         const nonDocumentEntries = async (purpose: 'inventory' | 'listing'): Promise<SyncEncryptionRemoteEntry[]> => {
             const entries: SyncEncryptionRemoteEntry[] = [];
             desktopRecoveryLocations.clear();
+            const hasSyncDocument = [...documents.entries.keys()].some((name) => CANONICAL_SYNC_DOCUMENT_NAMES.has(name));
+            if (!hasSyncDocument && [...documents.entries.keys()].some((name) => name.startsWith(`${TRANSITION_SCRATCH_MARKER}q-`))) {
+                throw new SyncEncryptionPartlyEncryptedError();
+            }
             for (const [name, uri] of documents.entries) {
                 if (ATTACHMENT_INSTALLER_RECOVERY_ARTIFACT.test(name)) {
                     throw new SyncEncryptionRemoteConflictError(
@@ -803,8 +830,8 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 }
                 if (isDesktopTransitionRecoveryDir(name)) {
                     await collectDesktopRecoveryDirectory(uri, name);
-                } else if (isTransitionScratchName(name) && !await skippedStage(name, uri, purpose)) {
-                    entries.push({ name, kind: 'attachment' });
+                } else if (isTransitionScratchName(name) && purpose === 'inventory' && !await skippedStage(name, uri, purpose)) {
+                    entries.push({ name, kind: 'attachment', leftover: true });
                 }
             }
             const leftoverSealedStages: Array<{ name: string; uri: string; bytes: Uint8Array }> = [];
@@ -827,12 +854,17 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                         leftoverNameProbes.set(name, uri);
                         continue;
                     }
+                    if (purpose === 'listing' && isTransitionScratchName(name)) continue;
                     const stage = await skippedStage(name, uri, purpose);
                     if (stage) {
                         if (stage.sealed && GENERATED_STAGE_NAME.test(name)) leftoverSealedStages.push({ name, uri, bytes: stage.sealed });
                         continue;
                     }
-                    entries.push({ name: `${ATTACHMENT_PREFIX}${name}`, kind: 'attachment' });
+                    entries.push({
+                        name: `${ATTACHMENT_PREFIX}${name}`,
+                        kind: 'attachment',
+                        ...(isTransitionScratchName(name) ? { leftover: true, ...quarantineIdentity(name) } : {}),
+                    });
                 }
             }
             if (attachments && leftoverSealedStages.length > 0) {
@@ -1016,7 +1048,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                         }
                         currentUri = exact[0];
                     }
-                    quarantineName = transitionScratchName('quarantine');
+                    quarantineName = quarantineNameFor(location.leaf, location.directory === attachments);
                     quarantineUri = await location.directory.rename(currentUri, quarantineName, currentBytes);
                     const displaced = await readSyncArtifactBytes(quarantineUri);
                     if (!displaced || await versionFor(displaced) !== expectedVersion) {
@@ -1067,7 +1099,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 await testHooks.onMutationPoint?.('before-quarantine', name);
                 const exact = await location.directory.listExact(location.leaf);
                 if (exact.length !== 1) throw new SyncEncryptionRemoteConflictError(`${name} changed during sync encryption transition`);
-                const quarantineName = transitionScratchName('quarantine');
+                const quarantineName = quarantineNameFor(location.leaf, location.directory === attachments);
                 const quarantineUri = await location.directory.rename(exact[0], quarantineName, current.bytes ?? undefined);
                 const displaced = await readSyncArtifactBytes(quarantineUri);
                 if (!displaced || await versionFor(displaced) !== expectedVersion) {

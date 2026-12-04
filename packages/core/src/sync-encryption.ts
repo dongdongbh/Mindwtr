@@ -177,7 +177,13 @@ export type SyncEncryptionKeyCachePort = {
 export type SyncEncryptionRemoteEntryKind = 'document' | 'attachment';
 
 
-export type SyncEncryptionRemoteEntry = { name: string; kind: SyncEncryptionRemoteEntryKind; originalName?: string };
+export type SyncEncryptionRemoteEntry = {
+    name: string;
+    kind: SyncEncryptionRemoteEntryKind;
+    originalName?: string;
+    sealedAsTarget?: SyncArtifactContext;
+    leftover?: boolean;
+};
 
 const entryContext = (entry: SyncEncryptionRemoteEntry): SyncArtifactContext => entry.kind === 'document'
     ? { kind: 'document' } : entry.name.startsWith('attachments/') && !entry.originalName
@@ -257,6 +263,7 @@ export type SyncEncryptionRemotePort = {
 
 
     readHead?(name: string): Promise<Uint8Array | null>;
+
 };
 
 export type SyncEncryptionTransitionProgress = { phase: 'attachments' | 'documents'; completed: number; total: number };
@@ -336,6 +343,24 @@ async function triesDecrypt(bytes: Uint8Array, key: Uint8Array, prims: SyncCrypt
         if (err instanceof SyncCryptoAuthError) return false;
         throw err;
     }
+}
+
+async function triesDecryptEntry(bytes: Uint8Array, key: Uint8Array, prims: SyncCryptoPrimitives, entry: SyncEncryptionRemoteEntry): Promise<boolean> {
+    return await triesDecrypt(bytes, key, prims, entryContext(entry))
+        || (entry.sealedAsTarget !== undefined && await triesDecrypt(bytes, key, prims, entry.sealedAsTarget));
+}
+
+async function decryptEntryOrThrow(
+    bytes: Uint8Array,
+    key: Uint8Array,
+    prims: SyncCryptoPrimitives,
+    entry: SyncEncryptionRemoteEntry,
+): Promise<Uint8Array> {
+    const context = entry.sealedAsTarget && !(await triesDecrypt(bytes, key, prims, entryContext(entry)))
+        && await triesDecrypt(bytes, key, prims, entry.sealedAsTarget)
+        ? entry.sealedAsTarget
+        : entryContext(entry);
+    return decryptRemoteArtifactOrThrow(bytes, key, prims, context);
 }
 
 const KNOWN_ARTIFACT_SUFFIXES = ['.bak', '.tmp', '.previous'];
@@ -662,10 +687,16 @@ export async function runEnableSyncEncryptionOverRemote(
     let baseDocumentMaterial: SyncKeyMaterial | null = null;
     let documentMaterial: SyncKeyMaterial | null = null;
     let attachmentMaterial: SyncKeyMaterial | null = null;
+    const keptAside = new Set<string>();
     for (const entry of entries) {
         const { bytes } = snapshotRemoteRead(snapshot, entry.name);
         if (!bytes) continue;
         const inspected = inspectSyncArtifact(bytes);
+        if (entry.leftover && (inspected.kind === 'unsupported' || (inspected.kind === 'encrypted'
+            && !(await triesDecryptEntry(bytes, (await recoverMaterialForSalt(inspected.salt, inspected.params)).key, prims, entry))))) {
+            keptAside.add(entry.name);
+            continue;
+        }
         if (inspected.kind === 'unsupported') throw unsupportedArtifact(entry.name, inspected.reason);
         if (entry.kind === 'document' && entry.name.includes('.enc') && inspected.kind !== 'encrypted') {
             throw new SyncEncryptionTerminalError(
@@ -677,7 +708,7 @@ export async function runEnableSyncEncryptionOverRemote(
             continue;
         }
         const candidate = await recoverMaterialForSalt(inspected.salt, inspected.params);
-        const plaintext = await decryptRemoteArtifactOrThrow(bytes, candidate.key, prims, entryContext(entry));
+        const plaintext = await decryptEntryOrThrow(bytes, candidate.key, prims, entry);
         plaintextLengths.set(entry.name, plaintext.length);
         if (!attachmentMaterial && entry.kind === 'attachment') attachmentMaterial = candidate;
         if (entry.kind === 'document' && entry.name.includes('.enc')) {
@@ -702,7 +733,7 @@ export async function runEnableSyncEncryptionOverRemote(
 
             if (inspected.kind === 'encrypted'
                 && (entry.kind === 'document' && !entry.name.includes('.enc')
-                    || await triesDecrypt(bytes, material.key, prims, entryContext(entry)))) continue;
+                    || await triesDecryptEntry(bytes, material.key, prims, entry))) continue;
             if (encryptedSyncArtifactByteLength(plaintextLength) > maxEncryptedArtifactBytes) {
                 throw new SyncEncryptionArtifactCapacityError();
             }
@@ -710,7 +741,7 @@ export async function runEnableSyncEncryptionOverRemote(
     }
 
     const isBaseDocument = (name: string) => !KNOWN_ARTIFACT_SUFFIXES.some((s) => name.endsWith(s));
-    const attachments = entries.filter((e) => e.kind === 'attachment');
+    const attachments = entries.filter((e) => e.kind === 'attachment' && !keptAside.has(e.name));
     const encryptedDocuments = entries
         .filter((entry) => entry.kind === 'document' && entry.name.includes('.enc'))
         .sort((a, b) => Number(isBaseEncryptedDocument(a.name)) - Number(isBaseEncryptedDocument(b.name)));
@@ -748,9 +779,9 @@ export async function runEnableSyncEncryptionOverRemote(
                     }
                 });
                 snapshot.set(entry.name, verified);
-            } else if (!(await triesDecrypt(bytes, material.key, prims, entryContext(entry)))) {
+            } else if (!(await triesDecryptEntry(bytes, material.key, prims, entry))) {
                 const oldMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
-                const plain = await decryptRemoteArtifactOrThrow(bytes, oldMaterial.key, prims, entryContext(entry));
+                const plain = await decryptEntryOrThrow(bytes, oldMaterial.key, prims, entry);
                 const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
                 await ensureTransitionJournal();
                 const verified = await writeVerifiedRemoteBytes(remote, entry.name, sealed, version, async (verify) => {
@@ -769,7 +800,7 @@ export async function runEnableSyncEncryptionOverRemote(
     for (const entry of encryptedDocuments) {
         report('documents');
         const current = snapshotRemoteRead(snapshot, entry.name);
-        if (current.bytes && !(await triesDecrypt(current.bytes, material.key, prims, entryContext(entry)))) {
+        if (current.bytes && !(await triesDecryptEntry(current.bytes, material.key, prims, entry))) {
             const version = requireExistingRemoteVersion(entry.name, current);
             const inspected = inspectSyncArtifact(current.bytes);
             if (inspected.kind !== 'encrypted') {
@@ -778,7 +809,7 @@ export async function runEnableSyncEncryptionOverRemote(
                 );
             }
             const oldMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
-            const plain = await decryptRemoteArtifactOrThrow(current.bytes, oldMaterial.key, prims, entryContext(entry));
+            const plain = await decryptEntryOrThrow(current.bytes, oldMaterial.key, prims, entry);
             const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
             await ensureTransitionJournal();
             const verified = await writeVerifiedRemoteBytes(remote, entry.name, sealed, version, async (verify) => {
@@ -810,7 +841,7 @@ export async function runEnableSyncEncryptionOverRemote(
                 const target = snapshotRemoteRead(snapshot, encName);
                 if (target.bytes) {
                     requireExistingRemoteVersion(encName, target);
-                    const targetPlain = await decryptRemoteArtifactOrThrow(target.bytes, material.key, prims, entryContext(entry));
+                    const targetPlain = await decryptEntryOrThrow(target.bytes, material.key, prims, entry);
                     if (!bytesEqual(targetPlain, bytes)) {
                         throw new SyncEncryptionRemoteConflictError(`${encName} conflicts with the plaintext generation`);
                     }
@@ -856,7 +887,7 @@ export async function runDisableSyncEncryptionOverRemote(
 
     const { entries, snapshot } = await captureRemoteEntryVersions(remote);
     const isBaseEncDocument = (name: string) => !KNOWN_ARTIFACT_SUFFIXES.some((s) => name.endsWith(`.enc${s}`));
-    const attachments = entries.filter((e) => e.kind === 'attachment');
+    const readableAttachments = entries.filter((e) => e.kind === 'attachment');
     const encDocuments = entries
         .filter((e) => e.kind === 'document' && e.name.includes('.enc'))
         .sort((a, b) => Number(isBaseEncDocument(a.name)) - Number(isBaseEncDocument(b.name)));
@@ -864,10 +895,16 @@ export async function runDisableSyncEncryptionOverRemote(
 
 
     const plaintextByName = new Map<string, Uint8Array>();
-    for (const entry of [...attachments, ...encDocuments]) {
+    const keptAside = new Set<string>();
+    for (const entry of [...readableAttachments, ...encDocuments]) {
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
         const inspected = inspectSyncArtifact(current.bytes);
+        if (entry.leftover && (inspected.kind === 'unsupported'
+            || (inspected.kind === 'encrypted' && !(await triesDecryptEntry(current.bytes, key, prims, entry))))) {
+            keptAside.add(entry.name);
+            continue;
+        }
         if (inspected.kind === 'unsupported') throw unsupportedArtifact(entry.name, inspected.reason);
         if (entry.kind === 'document' && entry.name.includes('.enc') && inspected.kind !== 'encrypted') {
             throw new SyncEncryptionTerminalError(
@@ -877,11 +914,12 @@ export async function runDisableSyncEncryptionOverRemote(
         if (inspected.kind === 'encrypted') {
             plaintextByName.set(
                 entry.name,
-                await decryptRemoteArtifactOrThrow(current.bytes, key, prims, entryContext(entry)),
+                await decryptEntryOrThrow(current.bytes, key, prims, entry),
             );
         }
     }
 
+    const attachments = readableAttachments.filter((entry) => !keptAside.has(entry.name));
     const total = attachments.length + encDocuments.length;
     let completed = 0;
     const report = (phase: SyncEncryptionTransitionProgress['phase']) => onProgress?.({ phase, completed, total });
@@ -1033,24 +1071,32 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
         const bytes = current.bytes;
-        if (await triesDecrypt(bytes, newMaterial.key, prims, entryContext(entry))) {
+        if (await triesDecryptEntry(bytes, newMaterial.key, prims, entry)) {
             rewrapPlan.set(entry.name, null);
             continue;
         }
-        if (await triesDecrypt(bytes, oldKey, prims, entryContext(entry))) {
-            rewrapPlan.set(entry.name, await decryptRemoteArtifactOrThrow(bytes, oldKey, prims, entryContext(entry)));
+        if (await triesDecryptEntry(bytes, oldKey, prims, entry)) {
+            rewrapPlan.set(entry.name, await decryptEntryOrThrow(bytes, oldKey, prims, entry));
             continue;
         }
         const inspected = inspectSyncArtifact(bytes);
         if (inspected.kind !== 'encrypted') {
+            if (entry.leftover) {
+                rewrapPlan.set(entry.name, null);
+                continue;
+            }
             throw new SyncEncryptionTerminalError(
                 new SyncCryptoUnsupportedError(`${entry.name} is not a valid MWENC1 container`),
             );
         }
         const recoveredMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
+        if (entry.leftover && !(await triesDecryptEntry(bytes, recoveredMaterial.key, prims, entry))) {
+            rewrapPlan.set(entry.name, null);
+            continue;
+        }
         rewrapPlan.set(
             entry.name,
-            await decryptRemoteArtifactOrThrow(bytes, recoveredMaterial.key, prims, entryContext(entry)),
+            await decryptEntryOrThrow(bytes, recoveredMaterial.key, prims, entry),
         );
     }
 

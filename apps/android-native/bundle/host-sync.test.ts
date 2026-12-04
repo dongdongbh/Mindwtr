@@ -2180,6 +2180,46 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         folder.directory.close();
     });
 
+    it('finishes a retried Enable after a cut moved a held attachment aside, keeping the named copy sealed in place', async () => {
+        const leaf = `0b5e8f1a-3c2d-4e6f-8a9b-1c2d3e4f5a6b.${'c'.repeat(64)}.txt`;
+        let renamed = false, cut = false;
+        const folder = await storedIosFolder({ attachmentsFolder: true, failOp: (op) => {
+            if (op === 'attachmentRenameObserved') { renamed = true; return false; }
+            if (op === 'attachmentCreate' && renamed && !cut) { cut = true; return true; }
+            return false;
+        } });
+        const attachmentUri = 'file:///app/selected/attachments/' + leaf;
+        folder.files.set(attachmentUri, new TextEncoder().encode('held attachment 1203'));
+        await core.useTaskStore.getState().addTask('Holds the attachment');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        folder.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const contract = core.createNativeHostContract({ syncSettings: folder.sync.settingsHost });
+        expect(await contract.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const act = (action: Record<string, unknown>, requestId?: string) =>
+            contract.runSyncEncryptionAction({ action, revision: view().configRevision, ...(requestId ? { requestId } : {}) } as never);
+        const enable = async () => {
+            await act({ type: 'open', flow: 'enable' });
+            await act({ type: 'typed', field: 'next', value: 'synthetic held phrase' });
+            await act({ type: 'typed', field: 'confirm', value: 'synthetic held phrase' });
+            return act({ type: 'submit', flow: 'enable' }, crypto.randomUUID());
+        };
+        await enable();
+        expect(cut).toBe(true);
+        expect(folder.files.has(attachmentUri)).toBe(false);
+        const aside = () => [...folder.files.entries()].filter(([name]) => name.includes('.mindwtr-et-q-') && name.endsWith(`~${leaf}`));
+        expect(aside().map(([, bytes]) => new TextDecoder().decode(bytes))).toEqual(['held attachment 1203']);
+
+        expect(await enable()).toMatchObject({ ok: true });
+        expect(folder.files.has(attachmentUri)).toBe(false);
+        expect(aside().map(([, bytes]) => new TextDecoder().decode(bytes.subarray(0, 6)))).toEqual(['MWENC1']);
+        expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-s-'))).toEqual([]);
+        expect(folder.text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        folder.directory.close();
+    });
+
     it('answers a failed automatic File cycle with success false instead of a host failure, and closes the folder unadmitted', async () => {
         let fail = true;
         const { sync, directory, phases } = await storedIosFolder({ failBegin: () => fail });
