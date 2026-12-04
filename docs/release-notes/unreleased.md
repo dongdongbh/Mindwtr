@@ -2,28 +2,64 @@
 
 Changes collected since the latest stable release.
 
-- Encrypted sync: this version uses a stronger encryption format. If you sync with encryption on, update Mindwtr on every device first. Then, on one device, open Settings › Sync and choose Upgrade sync encryption, and enter your passphrase once. Until you do, sync stops with a message that the sync location uses older encryption. After the upgrade, versions older than this one cannot read the sync files. Your existing encrypted copies are kept.
-- Sync: when another device is writing to the sync location and Mindwtr says it will upload your changes on its own shortly, it now does. Before, the upload waited until your next edit, until you reopened the app, or until you synced by hand.
-- Sync: on desktop and mobile, an edit you make just as a WebDAV or Dropbox sync finishes no longer flips back to the old value on screen. Since v1.2.5, a second edit to the same task could then overwrite the first edit on every device.
-- Sync: on mobile, when you edited once or more while a sync failed and the next sync carried your edits, the sync badge no longer stays on syncing until your next edit. On desktop, React Native mobile and native Android, a sync you start while another is running now reports the result of the sync that carries your change. On mobile, when you pull to refresh during a sync, your sync starts about 1 s after the running one ends.
-- Sync: on desktop, an edit you make while a sync finishes no longer counts as synced. This applies after you choose to use the external sync file, and after a sync that finds nothing to change. Mindwtr now syncs that edit when you leave the window. When the sync file then changes on another device, Mindwtr shows "External sync change detected" and asks how to continue, instead of taking in the file.
-- Sync: changing a setting in Appearance, Language or another settings group whose sync is not switched on no longer makes Self-hosted sync run over and over. A group's change time now travels only with its values, and the Self-hosted server ignores groups that are not synced when it decides whether a device should sync again. (feedback d4644bd4)
-- Sync: switching on Appearance, Language or GTD settings sync no longer makes Self-hosted sync run over and over when two devices held different values under the same change time; all devices now settle on one value. A change time that an older version left on the server no longer decides which value wins. (feedback d4644bd4)
-- Self-hosted sync: update the Mindwtr server along with the apps. Until the server is updated, each change costs one extra sync cycle. (feedback d4644bd4)
-- Mobile Dropbox: Disconnect during a sync now stays disconnected. Before, a token refresh still running at that moment saved the sign-in back, so Settings showed Dropbox as Connected again.
-- Mobile Dropbox: Disconnect now also revokes the app's access at Dropbox when the saved access token has expired. Before, the revoke failed quietly and the sign-in stayed valid at Dropbox.
-- Mobile voice capture: on-device Whisper now detects the spoken language when Settings › AI is set to Auto, and uses the language you picked otherwise. Before, it always transcribed as English. English-only (`.en`) models always use English.
-- Mobile task Preview: Mark Done saves the current draft and completes the task directly, retaining Retry if saving fails. (#1514)
-- Desktop: a project's Review date uses the same date field as Start and Due. It is empty until you set it, follows your date format, and closes when you click elsewhere. (#1556)
-- Desktop: project task titles use the shared task-row typography. The Area selector summarizes the active scope and provides a direct reset to all areas. (#1532, #1525)
-- Quick add: on a library with no projects, a `+name` made of letters a-f and digits, such as `+cafe1234`, now creates a project with that name. Before, the task got a project link that pointed nowhere. A `!name` or `/area:name` that matches no area now stays in the task title instead of linking to a missing area.
-- Task notes: when you type `[[` and pick a task or project from the suggestions, the link now ends with one `]]`. Before, the closing brackets that typing `[[` adds stayed behind, so the link ended with `]]]]`.
+- Weekly Review: the Waiting For step now lists Waiting projects too, on desktop and the native iOS and Android apps. Reactivate a project from there, or open it. A project with a future review date waits under Not due yet. (#1581)
 
-- Desktop Local API and MCP: reopen ordinary done/archived tasks with optional stale-write protection, and create or restore areas by name without duplicates. Reopening reactivates the parent while leaving finished siblings finished; recurring history requires the app. (#1506)
-- Bun Local API helper: add task-list versions, stale-write protection for PATCH and completion/archive, durable retry-safe creates, and unchanged-PATCH detection. (#1506)
-- Desktop Local API and MCP: sections and people can be listed read-only. Task-list polls support query-specific ETags and bodyless unchanged responses, including retained tombstones when requested. (#1506)
+- Android: in the Weekly Review Waiting For and Someday steps, a project row now has the same space below it as a task row. Before, it touched the next row. (#1581)
 
-- Daily and Weekly Review: Waiting For prompts follow the task's review date, or its start date when no valid review date is set. Future dates defer follow-up; an explicit review date can bring a task back before it starts. (#1531)
+- macOS: Mindwtr now needs macOS 12 Monterey or later, the same as the Mac App Store version. On macOS 10.15 and 11, keep using 1.3.9.
 
-- Android widget: when you check off several tasks in a row, no row moves while any Undo is still open. All checked rows leave together three seconds after the last tap, and each one can still be undone until then. (#1211)
-- Android: returning within App Lock's Require unlock delay shows the open task without briefly displaying the unlock panel. An opaque privacy cover still hides the app while it is away. (#1423)
+- Desktop: sync now deletes leftover temporary files in the attachments folder that older versions left behind, such as `.tmp-` copies and unfinished downloads. On some computers these used many gigabytes. Files used by a task or project are never deleted, and files newer than one day are kept. The iOS and Android apps also delete the old `.tmp-` copies left by the earlier mobile app. (#1639)
+
+- Desktop: completing the last next action of an active project now opens "What's the next action?" with Complete project again. Before, it never appeared in lists that hide completed tasks, such as Next Actions, Focus and the project view. It now also opens after the `x` shortcut, saving Done in the task editor, a Board drag to Completed, a drop on Done in the sidebar, Calendar and the Pomodoro timer.
+
+- Windows: the Microsoft Store version adds a Mindwtr widget to the Windows 11 Widgets Board (Win+W). It shows Today's Focus, opens a task when you click it, and has a Quick capture button. A `mindwtr://capture` link now opens Quick Add on desktop.
+
+- Desktop: while App lock is on, Tab can no longer reach the app behind the lock screen on macOS 12.0 to 12.3, Quick Add stays closed, and a `mindwtr://open?task=` link waits until you unlock before it opens the task.
+
+- Desktop accessibility: Settings fields such as the WebDAV password and the self-hosted token now carry their visible names for screen readers, and notifications are announced reliably and show above open dialogs. The workspace switcher and the More options menus now move focus into the menu, support the arrow, Home and End keys, and return focus to their button on Escape. URL, user name, password and key fields no longer spell-check or auto-capitalize, and the project view no longer smooth-scrolls when the system asks for reduced motion. Escape now closes only the top layer: a date picker inside a dialog, or the Save Search prompt over search. A confirmation that deletes or discards data now starts on Cancel. Calendar month days open the day view from a real button, and the sidebar's last sync time follows your 12-hour or 24-hour setting.
+
+- iOS and Android: App Lock no longer locks you out on a phone with no passcode, Face ID, Touch ID or screen lock. The app opens, and Settings › General says a device passcode is needed. Sync also can no longer turn App Lock back on after you turned it off.
+
+- iOS: Settings › Sync always offers Dropbox when the app supports it. Before, it could be missing until the app restarted.
+
+- iOS and Android: turning on Dropbox, WebDAV, self-hosted, File or iCloud sync no longer falls back to Off when a task has a file that only another device has. The chosen sync method now stays selected after you leave Settings or restart the app. Before, Dropbox could also show Not connected when you opened Settings › Sync again.
+
+- iOS: choosing a File sync folder works on the iPhone again, a folder under On My iPhone keeps syncing after an app update, and a folder with attachments keeps syncing. File sync works with sync encryption again, and File and Dropbox sync run on their own again when the app opens, comes back, or after an edit, as in 1.3.9. A failed automatic sync no longer asks you to close and reopen the app.
+
+- Sync: an encryption change on a File sync folder that stopped in the middle no longer leaves sync stuck. Before, a left-over copy made Check again report the folder as partly encrypted, and the next Enable reported a wrong passphrase. Now Check again clears the notice and Enable finishes with the right passphrase. Your files were never changed. An encryption change that stopped while it rewrote an attachment now finishes when you run it again, on iPhone, Android and desktop. The copy of that attachment that was set aside stays in the sync folder untouched.
+
+- Sync: a sync warning that stayed after a failed upload, even though later syncs worked, now clears on the next good sync. A failed upload in a sync that changed nothing on the device now waits its retry time like other failed uploads.
+
+- macOS: iCloud sync now brings in the tasks already in iCloud when you turn it on. Before, they could stay missing until something else changed. After this update, the first sync downloads everything once, so tasks that went missing this way appear again.
+
+- Mobile: when Due date is moved into the Scheduling section, a task with a due date now shows that section open with its count badge.
+
+- Mobile: the task editor opens Scheduling, Organization and Details when they hold values, as intended. Before, they could open folded.
+
+- Mobile and desktop: a task saved as one web link takes the page's title, Wikipedia pages included. A Privacy setting, Look up page titles, turns these lookups off. (#1606)
+
+- Mobile: the task editor's Edit/Preview highlight now covers exactly one half of the switch. In Bulk organize, a long Apply label now wraps at large font sizes instead of cutting off Cancel.
+
+- Mobile: Weekly Review, Daily Review and project calendar links keep calendar-file (ICS) events when the device calendars cannot be read, and show a warning with them. Before, one device calendar error hid all calendar events there. (#1578)
+
+- AI Clarify and task editor suggestions can offer an existing Area for an unassigned task. Choose the Area to apply it to the draft. (#1608)
+
+- Snap: remote sync no longer reports the app as Offline when the system network is available, so Self-hosted, WebDAV, and Dropbox sync can be configured and run again. (#1612)
+
+- AI: new default models on every platform. OpenAI uses GPT-6.1 Terra (Copilot: GPT-6 Luna), Anthropic uses Claude Sonnet 5.5 (Copilot: Claude Haiku 5.5), and Gemini uses Gemini 3.8 Flash for the assistant and for speech. A saved model that its provider has retired or will retire soon is sent as its current replacement, so AI features keep working without changing settings. OpenAI Smart Parse no longer sends a temperature value to GPT-5 and later models, which can reject it.
+
+- Calendar push: a line under the push switch now explains that each device adds its own copy of each event. If your calendars sync between devices, turn push on for one device only, or each task shows up more than once.
+
+- Desktop: Settings › Data › Import Data can now import from Microsoft To Do. Export your tasks as a Tasks CSV from classic Outlook for Windows, then choose Microsoft To Do to preview them before importing.
+
+- iPhone: the app icon has dark and tinted versions, so it matches a dark or tinted Home Screen. (#1302)
+
+- Focus: starred tasks now stand out with a light accent background and border on desktop, iPhone and Android. "Focus only" now keeps a section open while it holds overdue or due-today tasks, and Android task rows in projects, contexts, reviews and saved searches show the colored status icon instead of a text label. (#1302)
+
+- Desktop: Someday tasks no longer turn yellow or red with age, task rows show checklist progress without opening the task, the editor's help icons go away once you have read them, and a project's color is now its last detail field. (#1302)
+
+- Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)
+
+- Desktop and Android: the task editor and Process Inbox now show when a task was captured, as a small line such as "Captured 2 days ago". Hover it on desktop, or use TalkBack on Android, for the exact date and time.
+
+- Mindwtr is now fully available in Indonesian (Bahasa Indonesia).

@@ -34,6 +34,8 @@ struct ListFilterControls: View {
     let onClose: () -> Void
     @State private var expanded: Set<String> = []
     @FocusState.Binding var focusedField: String?
+    var onSave: (() -> Void)? = nil
+    var saveEnabled = true
     private var filters: CoreObject { data.object("filters") }
     private var isPicker: Bool { !pickerName.isEmpty }
     private var panelTitle: String {
@@ -48,12 +50,13 @@ struct ListFilterControls: View {
                     panelBack
                     Text(panelTitle).rnFont(16, .bold).fixedSize()
                         .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                    panelSave
                     panelClear
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(panelTitle).rnFont(16, .bold).fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    HStack { panelBack; Spacer(); panelClear }
+                    HStack { panelBack; Spacer(); panelSave; panelClear }
                 }
             }
             .frame(minHeight: 44).padding(.bottom, 12)
@@ -85,6 +88,17 @@ struct ListFilterControls: View {
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(palette.tint).accessibilityIdentifier(prefix + "-panel-back")
+        }
+    }
+
+    @ViewBuilder private var panelSave: some View {
+        if !isPicker, let onSave {
+            Button { focusedField = nil; onSave() } label: {
+                Text(localized("common.save")).rnFont(14).padding(.horizontal, 8)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(!saveEnabled)
+            .accessibilityIdentifier(prefix + "-filter-save")
         }
     }
 
@@ -239,17 +253,17 @@ struct ListFilterControls: View {
         let selected = token ? item.text("state") == "included" : item.flag("selected")
         let excluded = token ? item.text("state") == "excluded" : item.flag("excluded")
         let label = item.text(token ? "value" : "title")
-        return Button { apply(item.object("edit")) } label: {
+        return PickerRowButton { apply(item.object("edit")) } label: {
             HStack(spacing: 12) {
                 Text(label).rnFont(14).strikethrough(excluded).frame(maxWidth: .infinity, alignment: .leading)
-                if selected { Image(systemName: "checkmark").font(.system(size: 16)).accessibilityHidden(true) }
-                if excluded { Text(localized("filters.excluded")).rnFont(12, .semibold) }
+                if selected { PickerCheckmark() }
+                if excluded { Text(localized("filters.excluded")).rnFont(12, .semibold).accessibilityHidden(true) }
             }
             .foregroundStyle(excluded ? palette.danger : selected ? palette.tint : palette.text)
             .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
             .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
         }
-        .buttonStyle(.plain).disabled(!pickerEnabled)
+        .disabled(!pickerEnabled)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? localized("filters.excluded") : "")
         .accessibilityIdentifier(prefix + "-filter-" + (token ? "token-" + label : "project-" + item.text("id")))
@@ -260,6 +274,7 @@ struct ListFilterControls: View {
             .submitLabel(.search).focused($focusedField, equals: id).onSubmit { focusedField = nil }
             .padding(.horizontal, 12).frame(minHeight: 44).background(palette.bg, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8)).onTapGesture { if !frozen { focusedField = id } }
             .disabled(frozen).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
@@ -358,4 +373,69 @@ struct ListFilterControls: View {
     private func apply(_ edit: CoreObject) { focusedField = nil; onEdit(edit) }
     private func applyChip(_ action: CoreObject) { focusedField = nil; onChipAction(action) }
     private func close() { focusedField = nil; onClose() }
+}
+
+struct PickerCheckmark: View {
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: 4, y: 12))
+            path.addLine(to: CGPoint(x: 9, y: 17))
+            path.addLine(to: CGPoint(x: 20, y: 6))
+        }
+        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        .frame(width: 24, height: 24)
+        .scaleEffect(16.0 / 24.0)
+        .frame(width: 16, height: 16)
+    }
+}
+
+final class PickerRowPressTracker {
+    var rowMinY: CGFloat = 0
+    var pressedAtMinY: CGFloat?
+    var scrolledWhilePressed = false
+}
+
+struct PickerRowButton<Label: View>: View {
+    let action: () -> Void
+    let label: Label
+    @State private var tracker = PickerRowPressTracker()
+
+    init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.action = action
+        self.label = label()
+    }
+
+    var body: some View {
+        let press = tracker
+        Button {
+            let scrolled = press.scrolledWhilePressed
+            press.scrolledWhilePressed = false
+            if !scrolled { action() }
+        } label: { label }
+        .buttonStyle(PickerRowButtonStyle { pressed in
+            if pressed {
+                press.pressedAtMinY = press.rowMinY
+                press.scrolledWhilePressed = false
+            } else {
+                press.pressedAtMinY = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    if press.pressedAtMinY == nil { press.scrolledWhilePressed = false }
+                }
+            }
+        })
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { minY in
+            press.rowMinY = minY
+            if let pressedAtMinY = press.pressedAtMinY, abs(minY - pressedAtMinY) > 1 { press.scrolledWhilePressed = true }
+        }
+    }
+}
+
+private struct PickerRowButtonStyle: ButtonStyle {
+    let onPressedChange: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.2 : 1)
+            .onChange(of: configuration.isPressed) { _, pressed in onPressedChange(pressed) }
+    }
 }

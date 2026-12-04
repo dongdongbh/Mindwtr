@@ -3,6 +3,7 @@ package tech.dongdongbh.mindwtr.pilot
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
@@ -12,7 +13,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import android.content.Intent
 import android.content.IntentSender
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.window.SplashScreenView
@@ -93,7 +93,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -246,13 +245,12 @@ class MainActivity : FragmentActivity() {
                                 val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
                                 val sheetFrame = moreSheetFrame(adaptive, tabBarHeight(navigation).value)?.let { it.copy(left = it.left - adaptive.insets.left) }
                                 Box(Modifier.weight(1f)) {
+                                    val quick = screen == Screen.Projects && menu.quickView != "projects"
+                                    val projectOpen = screen == Screen.Projects && openProjectId != null && !quick
                                     Row(Modifier.fillMaxSize()) {
-                                        if (railed) TabRail(model, adaptive)
+                                        if (railed && !projectOpen) TabRail(model, adaptive)
                                         Column(Modifier.weight(1f)) {
-                                            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-                                            val quick = screen == Screen.Projects && menu.quickView != "projects"
-                                            if ((screen != Screen.Projects || openProjectId == null || quick) && (!landscape || railed)) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
+                                            if (!projectOpen) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
 
                                             error?.let { message ->
                                                 FailureBanner(message) {
@@ -263,7 +261,7 @@ class MainActivity : FragmentActivity() {
                                             Box(Modifier.weight(1f)) {
                                                 Column(Modifier.fillMaxSize()) {
 
-                                                    Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).clipToBounds()) {
+                                                    Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).then(if (tabContentNeedsNavigationBarPadding(railed, projectOpen)) Modifier.navigationBarsPadding() else Modifier).clipToBounds()) {
                                                         when (screen) {
                                                             Screen.Inbox -> InboxList(model, Modifier.fillMaxSize())
                                                             Screen.Focus -> FocusList(model, Modifier.fillMaxSize())
@@ -272,18 +270,19 @@ class MainActivity : FragmentActivity() {
 
                                                         if (menu.sheet && !railed) CompositionLocalProvider(LocalMoreSheetFrame provides sheetFrame) { MoreSheet(model) }
                                                     }
-                                                    if (!railed) Box(adaptive.foregroundFrame.takeIf { adaptive.activeFeature?.vertical == true }
+                                                    if (!railed && !projectOpen) Box(adaptive.foregroundFrame.takeIf { adaptive.activeFeature?.vertical == true }
                                                         ?.let { pane -> Modifier.absolutePadding(left = (pane.x - adaptive.insets.left).dp).width(pane.width.dp) } ?: Modifier) { TabBar(model) }
                                                 }
 
                                                 Box(Modifier.fillMaxSize().navigationBarsPadding()) {
 
-                                                    if (capture == null && !railed) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(railed)))
+                                                    if (capture == null && !railed) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(projectOpen)))
                                                     capture?.let { CapturePopup(model, it) }
                                                     if (areaSheet) AreaSheet(model)
 
                                                     if (quick || screen == Screen.Inbox) MenuDialogs(model)
                                                     if (screen == Screen.Focus) FocusDialogs(model)
+                                                    if (quick && menu.list == "calendar") CalendarSheets(model)
                                                     StatusMenu(model)
                                                 }
                                             }
@@ -300,6 +299,8 @@ class MainActivity : FragmentActivity() {
                 }
 
                 FailureBannerHost(banners)
+
+                LinkCopyAlert()
 
                 if (writable && screen == Screen.Focus && modal == null && open == null && flow == null && searching == null && listed == null) PomodoroPicker(model)
 
@@ -367,7 +368,8 @@ fun Modifier.bottomBorder(color: Color) = drawBehind {
 @Composable
 private fun TopBar(model: InboxViewModel, title: String) {
     val c = LocalTheme.current.colors
-    Box(Modifier.fillMaxWidth().height(64.dp).background(c.cardBg).hairline(c.border, top = false), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(64.dp).background(c.cardBg).hairline(c.border, top = false)
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.Center) {
         Text(title, style = rnText(17, 700), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 72.dp).semantics { heading() })
         AreaTrigger(model, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
@@ -459,10 +461,12 @@ fun OwedRetry(model: InboxViewModel) {
 
 
 @Composable
-private fun tabToastBottomAboveNavigationBar(railed: Boolean): Dp {
+private fun tabToastBottomAboveNavigationBar(noTabBar: Boolean): Dp {
     val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    return (if (railed) rnToastBottom(navigation) else rnTabToastBottom(navigation)) - navigation
+    return (if (noTabBar) rnToastBottom(navigation) else rnTabToastBottom(navigation)) - navigation
 }
+
+internal fun tabContentNeedsNavigationBarPadding(railed: Boolean, projectOpen: Boolean): Boolean = railed && !projectOpen
 
 internal fun tabBarHeight(navigation: Dp): Dp = 66.dp + if (navigation >= 20.dp) navigation - 12.dp else 0.dp
 
@@ -523,7 +527,7 @@ private fun RowScope.TabItem(model: InboxViewModel, tab: Screen, icon: ImageVect
     val active = screen == tab
     val color = if (active) c.tabIconSelected else c.tabIconDefault
     Column(
-        Modifier.weight(1f).fillMaxHeight().rnTabPress(active) { menu.closeSheet(); show(tab) },
+        Modifier.weight(1f).fillMaxHeight().rnTabPress(active) { menu.closeSheet(); if (tab == Screen.Focus) menu.focusControls.openMainFocus(); show(tab) },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(if (active) 26.dp else 24.dp).fade(if (active) 1f else RN_TAB_ICON_IDLE))

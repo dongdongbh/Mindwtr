@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { isSameDay, isToday } from 'date-fns';
 import { CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Minus, Plus, Search } from 'lucide-react';
 import {
@@ -162,11 +162,6 @@ export function CalendarView() {
         event.stopPropagation();
         void updateTaskDateFromDrop(taskId, date, itemKind);
     }, [updateTaskDateFromDrop]);
-    const handleOpenDayKeyDown = useCallback((event: KeyboardEvent<HTMLElement>, date: Date) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        openDayViewForDate(date);
-    }, [openDayViewForDate]);
     const handleDropOnTimelineSlot = useCallback((event: DragEvent<HTMLElement>, date: Date) => {
         const taskId = getCalendarTaskDragTaskId(event.dataTransfer);
         if (!taskId) return;
@@ -581,22 +576,27 @@ export function CalendarView() {
                                     isSelected && "ring-2 ring-primary"
                                 )}
                                 data-calendar-drop-date={dayKey(day)}
-                                role="button"
-                                tabIndex={0}
-                                aria-label={`${day.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}, ${resolveText('calendar.openDayView', 'Open day view')}`}
                                 onClick={() => openDayViewForDate(day)}
-                                onKeyDown={(event) => handleOpenDayKeyDown(event, day)}
                                 onDragOver={handleCalendarTaskDragOver}
                                 onDrop={(event) => handleDropOnDueDate(event, day)}
                                 title={resolveText('calendar.openDayView', 'Open day view')}
                             >
                                 <div className="mb-2 flex items-center justify-between gap-2">
                                     <div className="flex min-w-0 items-center gap-1.5">
-                                        <div className="flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium sm:h-6 sm:w-6 sm:text-sm" style={todayMarkerStyle}>
+                                        <button
+                                            type="button"
+                                            aria-label={`${day.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}, ${resolveText('calendar.openDayView', 'Open day view')}`}
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                openDayViewForDate(day);
+                                            }}
+                                            className="flex h-5 w-5 items-center justify-center rounded-full text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-6 sm:w-6 sm:text-sm"
+                                            style={todayMarkerStyle}
+                                        >
                                             <span className="tabular-nums leading-none">
                                                 {getCalendarDayOfMonth(day, calendarSystem)}
                                             </span>
-                                        </div>
+                                        </button>
                                         {isToday(day) && (
                                             <span className="hidden rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-bold uppercase tracking-normal text-primary sm:inline">
                                                 {resolveText('calendar.today', 'Today')}

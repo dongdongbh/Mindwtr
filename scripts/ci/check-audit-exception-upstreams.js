@@ -1,20 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const GLOB_ADVISORY = "GHSA-3g3m-2fjr-6pw4";
-const MINIMATCH_ADVISORY = "GHSA-g3hv-75wg-m249";
+const GLOB_ADVISORIES = ["GHSA-3g3m-2fjr-6pw4", "GHSA-qxr8-q827-836c"];
+const MINIMATCH_ADVISORIES = { "GHSA-g3hv-75wg-m249": "11.0.1", "GHSA-c859-jr93-m5j4": "11.0.8" };
+const TAR_ADVISORIES = "tar <8.0.2";
+const MINIMATCH_CONSUMERS = [
+  ["eslint", "^9.39.1"], ["@eslint/config-array", "^0.21.1"], ["@eslint/eslintrc", "^3.3.3"],
+  ["glob", "^7.2.3"], ["glob", "^10.5.0"], ["glob", "^13.0.0"],
+  ["@expo/cli", "^54.0.20"], ["@expo/fingerprint", "^0.15.4"], ["@expo/metro-config", "^54.0.12"],
+];
 
 export const UPSTREAM_GUARDS = [
-  { advisory: GLOB_ADVISORY, consumer: "@expo/cli", range: "^54.0.20", dependency: "glob", fixed: "14.0.2" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "eslint", range: "^9.39.1", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "@eslint/config-array", range: "^0.21.1", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "@eslint/eslintrc", range: "^3.3.3", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "glob", range: "^7.2.3", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "glob", range: "^10.5.0", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "glob", range: "^13.0.0", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "@expo/cli", range: "^54.0.20", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "@expo/fingerprint", range: "^0.15.4", dependency: "minimatch", fixed: "11.0.1" },
-  { advisory: MINIMATCH_ADVISORY, consumer: "@expo/metro-config", range: "^54.0.12", dependency: "minimatch", fixed: "11.0.1" },
+  ...GLOB_ADVISORIES.map((advisory) => ({ advisory, consumer: "@expo/cli", range: "^54.0.20", dependency: "glob", fixed: "14.0.6" })),
+  ...Object.entries(MINIMATCH_ADVISORIES).flatMap(([advisory, fixed]) => MINIMATCH_CONSUMERS
+    .map(([consumer, range]) => ({ advisory, consumer, range, dependency: "minimatch", fixed }))),
+  { advisory: TAR_ADVISORIES, consumer: "@expo/cli", range: "^54.0.20", dependency: "tar", fixed: "8.0.2" },
 ];
 
 export const upstreamGuardFailure = (guard, ranges) => {
@@ -61,5 +61,5 @@ if (import.meta.main) {
   ];
   for (const failure of failures) console.error(failure);
   if (failures.length) process.exit(1);
-  console.log("Every locked glob and minimatch consumer is watched, and no release in those lines accepts the fix yet.");
+  console.log("Every locked glob, minimatch and tar consumer is watched, and no release in those lines accepts the fix yet.");
 }

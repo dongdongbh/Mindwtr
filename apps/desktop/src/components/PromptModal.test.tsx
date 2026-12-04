@@ -82,6 +82,18 @@ describe('PromptModal refused value', () => {
     });
 });
 
+describe('PromptModal accessibility', () => {
+    it('names the input by the prompt title and states a refusal politely instead of as an alert', () => {
+        render(<PromptModal {...baseProps} validate={(value) => (value === 'home' ? 'Taken' : null)} />);
+
+        const input = screen.getByRole('combobox', { name: 'Add link' });
+        fireEvent.change(input, { target: { value: 'home' } });
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent('Taken');
+        expect(input).toHaveAccessibleDescription('Taken');
+    });
+});
+
 describe('PromptModal multiline', () => {
     it('uses a textarea only when opted in and submits with the button', () => {
         const onConfirm = vi.fn();

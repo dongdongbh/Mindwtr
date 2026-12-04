@@ -83,7 +83,9 @@
     "archivedAt",
     "colorOverride",
     "perSectionFlow",
-    "calendarReference"
+    "calendarReference",
+    "repeatAfterCount",
+    "repeatAfterUnit"
    ],
    "pendingProduction": []
   },

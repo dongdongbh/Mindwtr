@@ -162,81 +162,101 @@ export function SettingsObsidianSection({
             {open && (
                 <div className="border-t border-border p-4 space-y-4">
                     <SettingField settingsKey="obsidianVaultPath" title={t.obsidianVaultPath}>
-                        <div className="flex gap-2">
-                            <input
-                                type="text"
-                                value={obsidianVaultPath}
-                                aria-label={t.obsidianVaultPath}
-                                onChange={(event) => onObsidianVaultPathChange(event.target.value)}
-                                placeholder="/path/to/your/Obsidian/vault"
-                                className="flex-1 bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            />
-                            <button
-                                type="button"
-                                onClick={onBrowseObsidianVault}
-                                disabled={!isTauri}
-                                className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {t.browse}
-                            </button>
-                        </div>
-                        {selectableVaults.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs text-muted-foreground">{t.obsidianDetectedVaults}</span>
-                                {selectableVaults.map((vault) => (
+                        {(controlId) => (
+                            <>
+                                <div className="flex gap-2">
+                                    <input
+                                        id={controlId}
+                                        type="text"
+                                        value={obsidianVaultPath}
+                                        aria-label={t.obsidianVaultPath}
+                                        onChange={(event) => onObsidianVaultPathChange(event.target.value)}
+                                        placeholder="/path/to/your/Obsidian/vault"
+                                        className="flex-1 bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                    />
                                     <button
-                                        key={vault.path}
                                         type="button"
-                                        title={vault.path}
-                                        onClick={() => onObsidianVaultPathChange(vault.path)}
-                                        className="text-xs px-2.5 py-1 rounded-full border border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                                        onClick={onBrowseObsidianVault}
+                                        disabled={!isTauri}
+                                        className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        {vault.name}
+                                        {t.browse}
                                     </button>
-                                ))}
-                            </div>
-                        )}
-                        <p className="text-xs text-muted-foreground">{t.obsidianVaultPathHint}</p>
-                        {obsidianVaultWarning && (
-                            <p className="text-xs text-warning">
-                                {obsidianHasVaultMarker === false ? t.obsidianMissingMarker : obsidianVaultWarning}
-                            </p>
+                                </div>
+                                {selectableVaults.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-xs text-muted-foreground">{t.obsidianDetectedVaults}</span>
+                                        {selectableVaults.map((vault) => (
+                                            <button
+                                                key={vault.path}
+                                                type="button"
+                                                title={vault.path}
+                                                onClick={() => onObsidianVaultPathChange(vault.path)}
+                                                className="text-xs px-2.5 py-1 rounded-full border border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                                            >
+                                                {vault.name}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                                <p className="text-xs text-muted-foreground">{t.obsidianVaultPathHint}</p>
+                                {obsidianVaultWarning && (
+                                    <p className="text-xs text-warning">
+                                        {obsidianHasVaultMarker === false ? t.obsidianMissingMarker : obsidianVaultWarning}
+                                    </p>
+                                )}
+                            </>
                         )}
                     </SettingField>
 
                     <SettingField settingsKey="obsidianScanFolders" title={t.obsidianScanFolders}>
-                        <textarea
-                            value={obsidianScanFoldersText}
-                            aria-label={t.obsidianScanFolders}
-                            onChange={(event) => onObsidianScanFoldersTextChange(event.target.value)}
-                            rows={3}
-                            className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            placeholder={'/\nProjects\nDaily'}
-                        />
-                        <p className="text-xs text-muted-foreground">{t.obsidianScanFoldersHint}</p>
+                        {(controlId) => (
+                            <>
+                                <textarea
+                                    id={controlId}
+                                    value={obsidianScanFoldersText}
+                                    aria-label={t.obsidianScanFolders}
+                                    onChange={(event) => onObsidianScanFoldersTextChange(event.target.value)}
+                                    rows={3}
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                    placeholder={'/\nProjects\nDaily'}
+                                />
+                                <p className="text-xs text-muted-foreground">{t.obsidianScanFoldersHint}</p>
+                            </>
+                        )}
                     </SettingField>
 
                     <SettingField settingsKey="obsidianRequiredInlineTag" title={t.obsidianRequiredInlineTag}>
-                        <input
-                            type="text"
-                            className="bg-muted p-2 rounded text-sm border border-border"
-                            value={obsidianRequiredInlineTag}
-                            aria-label={t.obsidianRequiredInlineTag}
-                            onChange={(event) => onObsidianRequiredInlineTagChange(event.target.value)}
-                            placeholder="#task"
-                        />
-                        <p className="text-xs text-muted-foreground">{t.obsidianRequiredInlineTagHint}</p>
+                        {(controlId) => (
+                            <>
+                                <input
+                                    id={controlId}
+                                    type="text"
+                                    className="bg-muted p-2 rounded text-sm border border-border"
+                                    value={obsidianRequiredInlineTag}
+                                    aria-label={t.obsidianRequiredInlineTag}
+                                    onChange={(event) => onObsidianRequiredInlineTagChange(event.target.value)}
+                                    placeholder="#task"
+                                />
+                                <p className="text-xs text-muted-foreground">{t.obsidianRequiredInlineTagHint}</p>
+                            </>
+                        )}
                     </SettingField>
                     <SettingField settingsKey="obsidianInboxFile" title={t.obsidianInboxFile}>
-                        <input
-                            type="text"
-                            value={obsidianInboxFile}
-                            aria-label={t.obsidianInboxFile}
-                            onChange={(event) => onObsidianInboxFileChange(event.target.value)}
-                            placeholder="Mindwtr/Inbox.md"
-                            className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                        />
-                        <p className="text-xs text-muted-foreground">{t.obsidianInboxFileHint}</p>
+                        {(controlId) => (
+                            <>
+                                <input
+                                    id={controlId}
+                                    type="text"
+                                    value={obsidianInboxFile}
+                                    aria-label={t.obsidianInboxFile}
+                                    onChange={(event) => onObsidianInboxFileChange(event.target.value)}
+                                    placeholder="Mindwtr/Inbox.md"
+                                    className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                />
+                                <p className="text-xs text-muted-foreground">{t.obsidianInboxFileHint}</p>
+                            </>
+                        )}
                     </SettingField>
 
                     <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
@@ -269,16 +289,21 @@ export function SettingsObsidianSection({
                         </SettingRow>
 
                         <SettingField settingsKey="obsidianNewTaskFormat" title={t.obsidianNewTaskFormat}>
-                            <select
-                                value={obsidianNewTaskFormat}
-                                onChange={(event) => onObsidianNewTaskFormatChange(event.target.value as 'auto' | 'inline' | 'tasknotes')}
-                                className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            >
-                                <option value="auto">{t.obsidianNewTaskFormatAuto}</option>
-                                <option value="inline">{t.obsidianNewTaskFormatInline}</option>
-                                <option value="tasknotes">{t.obsidianNewTaskFormatTaskNotes}</option>
-                            </select>
-                            <p className="text-xs text-muted-foreground">{t.obsidianNewTaskFormatHint}</p>
+                            {(controlId) => (
+                                <>
+                                    <select
+                                        id={controlId}
+                                        value={obsidianNewTaskFormat}
+                                        onChange={(event) => onObsidianNewTaskFormatChange(event.target.value as 'auto' | 'inline' | 'tasknotes')}
+                                        className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                    >
+                                        <option value="auto">{t.obsidianNewTaskFormatAuto}</option>
+                                        <option value="inline">{t.obsidianNewTaskFormatInline}</option>
+                                        <option value="tasknotes">{t.obsidianNewTaskFormatTaskNotes}</option>
+                                    </select>
+                                    <p className="text-xs text-muted-foreground">{t.obsidianNewTaskFormatHint}</p>
+                                </>
+                            )}
                         </SettingField>
                     </div>
 

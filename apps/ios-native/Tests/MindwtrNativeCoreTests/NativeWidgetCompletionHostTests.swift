@@ -70,7 +70,7 @@ final class NativeWidgetCompletionHostTests: XCTestCase {
                                                    "count": 3, "completedOccurrences": 0]) : NSNull()
         _ = try execute("INSERT INTO tasks(id,title,status,contexts,tags,description,startTime,dueDate,recurrence,createdAt,updatedAt,rev,revBy,isFocusedToday,showFutureRecurrence,suppressMindwtrReminders,pushCount) VALUES (?,?,'next','[]','[]',?,?,?,?, ?,?,1,'fixture',0,0,0,0)",
             [taskID, "Synthetic widget task", "Preserve private fixture note", recurring ? "2026-10-01" as Any : NSNull(),
-             recurring ? "2026-11-01" as Any : NSNull(), recurrence,
+             recurring ? "2026-10-20" as Any : NSNull(), recurrence,
              "2026-10-01T00:00:00.000Z", "2026-10-01T00:00:00.000Z"])
     }
     private func productionSource() throws -> NativeProductionWidgetCompletionSource {

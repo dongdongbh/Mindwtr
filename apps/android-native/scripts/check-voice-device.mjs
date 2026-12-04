@@ -249,7 +249,7 @@ try {
     sh(`input tap ${Math.round((dx1 + dx2) / 2)} ${Math.round((dy1 + dy2) / 2)}`);
 
     const alertShown = (current) => current.some((node) => node.text === en['quickAdd.audioPermissionTitle']);
-    const alertOk = (current) => current.find((node) => node.text === en['common.ok']);
+    const alertOk = (current) => tagged(current, 'voice-alert-ok');
     nodes = await waitFor('RN\'s permission alert', (current) => alertShown(current) && Boolean(alertOk(current)), 20_000);
     check(nodes.some((node) => node.text === en['quickAdd.audioPermissionTitle']), `(5) a refused permission shows RN's alert: ${en['quickAdd.audioPermissionTitle']}`);
     await tapExpecting(alertOk(nodes), (current) => !alertShown(current), 'the alert closed');

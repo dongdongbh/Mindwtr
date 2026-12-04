@@ -59,7 +59,7 @@ function device(options: { storage?: Record<string, string>; github?: GithubAnsw
 }
 
 let current: ReturnType<typeof device> | null = null;
-async function openContract(bound: ReturnType<typeof device> | null, language = 'en', settings: AppSettings = {}) {
+async function openContract(bound: ReturnType<typeof device> | null, language = 'en', settings: AppSettings = {}, slot: 'about' | 'analyticsAbout' = 'about') {
     await flushPendingSave();
     resetForTests();
     let data = { tasks: [], projects: [], sections: [], areas: [], people: [], settings };
@@ -71,7 +71,7 @@ async function openContract(bound: ReturnType<typeof device> | null, language = 
     await useTaskStore.getState().fetchData({ throwOnError: true });
     await flushPendingSave();
     current = bound;
-    const contract = createNativeHostContract(bound ? { about: bound.host } : {});
+    const contract = createNativeHostContract(bound ? { [slot]: bound.host } : {});
     value(await contract.setLanguage({ storedLanguage: language, systemLocale: 'en-US' }));
     value(await contract.activate({ writeSafetyReady: true }));
     return contract;
@@ -338,6 +338,46 @@ describe('native host contract: Settings › About against RN\'s frozen fixture'
         contract = await openContract(unset);
         expect(value(await contract.sendAboutHeartbeat())).toEqual({ sent: false });
         expect(unset.events).toEqual([]);
+    });
+
+    it('sends the iOS heartbeat like RN iOS from a heartbeat-only host, iPad counted as a tablet', async () => {
+        const bound = device({ heartbeatUrl: 'https://analytics.example.test/', version: '1.4.0', releaseVersion: 'v1.4.0-rc.1' });
+        bound.host.app = { ...bound.host.app, platform: 'ios', platformVersion: '17.5.1', osRelease: '17.5.1', isPad: true };
+        const contract = await openContract(bound, 'en', {}, 'analyticsAbout');
+        expect(value(contract.getDataSettings()).diagnostics.analytics?.edit).toEqual({ type: 'analyticsOptOut', value: true });
+        expect(value(await contract.sendAboutHeartbeat())).toEqual({ sent: true });
+        const fetches = bound.events.filter((event) => event[0] === 'fetch');
+        expect(fetches).toHaveLength(1);
+        const sent = fetches[0][1] as { url: string; method: string; body: Record<string, string> };
+        expect(sent.url).toBe('https://analytics.example.test/');
+        expect(sent.method).toBe('POST');
+        expect(sent.body).toEqual({ distinct_id: 'made-id', profile_id: useTaskStore.getState().settings.analyticsProfileId, platform: 'ios',
+            channel: 'app-store', app_version: '1.4.0-rc.1', version: '1.4.0-rc.1', device_class: 'tablet', os_major: 'ios-17', locale: 'en-US' });
+        expect(value(await contract.sendAboutHeartbeat())).toEqual({ sent: false });
+        expect(bound.events.filter((event) => event[0] === 'fetch')).toHaveLength(1);
+    });
+
+    it('sends RN\'s opt-out event once after the opt-out is saved, and re-arms it after opting back in', async () => {
+        const bound = device({ heartbeatUrl: 'https://analytics.example.test/', storage: { 'mindwtr-analytics-distinct-id': 'rn-id' } });
+        bound.host.app = { ...bound.host.app, platform: 'ios', platformVersion: '17.5.1', osRelease: '17.5.1' };
+        const contract = await openContract(bound, 'en', {}, 'analyticsAbout');
+        const optOuts = () => bound.events.filter((event) => event[0] === 'fetch')
+            .map((event) => (event[1] as { body: Record<string, string> }).body)
+            .filter((body) => body.event === 'opt_out');
+        expect(value(await contract.setDataSetting({ requestId: '00000000-0000-4000-8000-000000000011', edit: { type: 'analyticsOptOut', value: true } })).changed).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(optOuts()).toHaveLength(0);
+        expect(bound.storage.has('mindwtr-analytics-opt-out-sent')).toBe(false);
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: true });
+        expect(optOuts()).toHaveLength(1);
+        expect(optOuts()[0]).toMatchObject({ distinct_id: 'rn-id', analytics_enabled: 'false' });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: false });
+        expect(optOuts()).toHaveLength(1);
+        await useTaskStore.getState().updateSettings({ analytics: { heartbeatEnabled: true } });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: false });
+        await useTaskStore.getState().updateSettings({ analytics: { heartbeatEnabled: false } });
+        expect(value(await contract.syncAboutAnalyticsOptOut())).toEqual({ sent: true });
+        expect(optOuts()).toHaveLength(2);
     });
 
     it('asks for the store review when RN would, recording the attempt first', async () => {

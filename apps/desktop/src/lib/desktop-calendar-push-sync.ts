@@ -3,9 +3,9 @@
 
 import {
     buildCalendarPushEventFields,
-    getTaskCalendarOccurrenceDate,
     hasTimeComponent,
     isProjectedRecurringTask,
+    resolveCalendarPushTaskDate,
     runCalendarPushFullSync,
     runCalendarPushPartialSync,
     safeFormatDate,
@@ -43,6 +43,7 @@ import {
 const DESKTOP_CALENDAR_PUSH_ENABLED_KEY = 'mindwtr:desktop-calendar-push:enabled';
 const DESKTOP_CALENDAR_PUSH_TARGET_ID_KEY = 'mindwtr:desktop-calendar-push:target-calendar-id';
 const DESKTOP_CALENDAR_PUSH_MANAGED_ID_KEY = 'mindwtr:desktop-calendar-push:managed-calendar-id';
+const DESKTOP_CALENDAR_PUSH_INCLUDE_START_DATES_KEY = 'mindwtr:desktop-calendar-push:include-start-dates';
 const ACCOUNT_TARGET_TITLE_PREFIX = 'Mindwtr: ';
 const PROJECTED_RECURRENCE_EVENT_DATE_FORMAT = 'PP';
 
@@ -60,6 +61,7 @@ type DesktopCalendarPushDependencies = {
     getPermissionStatus: typeof getSystemCalendarPermissionStatus;
     getPlatform: typeof getSystemCalendarPlatform;
     getPushEnabled: () => Promise<boolean>;
+    getIncludeStartDates: () => Promise<boolean>;
     getStoreState: typeof useTaskStore.getState;
     getSyncEntry: (taskId: string, platform: string) => Promise<CalendarSyncEntry | null>;
     getTargetCalendarId: () => Promise<string | null>;
@@ -68,6 +70,7 @@ type DesktopCalendarPushDependencies = {
     removeManagedCalendarId: () => Promise<void>;
     setManagedCalendarId: (calendarId: string) => Promise<void>;
     setPushEnabled: (enabled: boolean) => Promise<void>;
+    setIncludeStartDates: (includeStartDates: boolean) => Promise<void>;
     setTargetCalendarId: (calendarId: string | null) => Promise<void>;
     subscribe: typeof useTaskStore.subscribe;
     updateEvent: (eventId: string, details: SystemCalendarEventDetails) => Promise<SystemCalendarEventWriteResult>;
@@ -108,6 +111,14 @@ export const getDesktopCalendarPushEnabled = async (): Promise<boolean> => (
 
 export const setDesktopCalendarPushEnabled = async (enabled: boolean): Promise<void> => {
     writeLocalStorage(DESKTOP_CALENDAR_PUSH_ENABLED_KEY, enabled ? '1' : '0');
+};
+
+export const getDesktopCalendarPushIncludeStartDates = async (): Promise<boolean> => (
+    readLocalStorage(DESKTOP_CALENDAR_PUSH_INCLUDE_START_DATES_KEY) !== '0'
+);
+
+export const setDesktopCalendarPushIncludeStartDates = async (includeStartDates: boolean): Promise<void> => {
+    writeLocalStorage(DESKTOP_CALENDAR_PUSH_INCLUDE_START_DATES_KEY, includeStartDates ? '1' : '0');
 };
 
 export const getDesktopCalendarPushTargetCalendarId = async (): Promise<string | null> => {
@@ -163,6 +174,7 @@ const defaultDependencies: DesktopCalendarPushDependencies = {
     getPermissionStatus: getSystemCalendarPermissionStatus,
     getPlatform: getSystemCalendarPlatform,
     getPushEnabled: getDesktopCalendarPushEnabled,
+    getIncludeStartDates: getDesktopCalendarPushIncludeStartDates,
     getStoreState: useTaskStore.getState,
     getSyncEntry: getCalendarSyncEntry,
     getTargetCalendarId: getDesktopCalendarPushTargetCalendarId,
@@ -171,6 +183,7 @@ const defaultDependencies: DesktopCalendarPushDependencies = {
     removeManagedCalendarId: removeDesktopCalendarPushManagedCalendarId,
     setManagedCalendarId: setDesktopCalendarPushManagedCalendarId,
     setPushEnabled: setDesktopCalendarPushEnabled,
+    setIncludeStartDates: setDesktopCalendarPushIncludeStartDates,
     setTargetCalendarId: setDesktopCalendarPushTargetCalendarId,
     subscribe: useTaskStore.subscribe,
     updateEvent: updateSystemCalendarEventResult,
@@ -240,8 +253,11 @@ function formatLocalDateOnly(date: Date): string {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function formatProjectedRecurrenceEventDate(task: Task): string {
-    return safeFormatDate(getTaskCalendarOccurrenceDate(task), PROJECTED_RECURRENCE_EVENT_DATE_FORMAT);
+function formatProjectedRecurrenceEventDate(task: Task, includeStartDates: boolean): string {
+    return safeFormatDate(
+        resolveCalendarPushTaskDate(task, { includeStartDates }),
+        PROJECTED_RECURRENCE_EVENT_DATE_FORMAT,
+    );
 }
 
 function formatCalendarEventTitle(title: string, shouldPrefixTitle: boolean, occurrenceDateLabel = ''): string {
@@ -254,20 +270,24 @@ function formatCalendarEventTitle(title: string, shouldPrefixTitle: boolean, occ
     return `${ACCOUNT_TARGET_TITLE_PREFIX}${datedTitle}`;
 }
 
-function formatProjectedRecurrenceNote(task: Task): string {
-    const occurrenceDateLabel = formatProjectedRecurrenceEventDate(task);
+function formatProjectedRecurrenceNote(task: Task, includeStartDates: boolean): string {
+    const occurrenceDateLabel = formatProjectedRecurrenceEventDate(task, includeStartDates);
     return occurrenceDateLabel
         ? `Projected recurring occurrence for ${occurrenceDateLabel}. Complete the current Mindwtr task to create the real next task.`
         : 'Projected recurring occurrence. Complete the current Mindwtr task to create the real next task.';
 }
 
-function buildEventDetails(task: Task, target: CalendarPushTarget): SystemCalendarEventDetails {
-    const dateValue = task.startTime ?? task.dueDate;
+function buildEventDetails(
+    task: Task,
+    target: CalendarPushTarget,
+    includeStartDates: boolean,
+): SystemCalendarEventDetails {
+    const dateValue = resolveCalendarPushTaskDate(task, { includeStartDates });
     const parsed = safeParseDate(dateValue);
     const startDate = parsed ?? new Date();
     const location = typeof task.location === 'string' ? task.location.trim() : '';
     const projectedOccurrenceDateLabel = isProjectedRecurringTask(task)
-        ? formatProjectedRecurrenceEventDate(task)
+        ? formatProjectedRecurrenceEventDate(task, includeStartDates)
         : '';
     const { projects, sections, settings } = dependencies.getStoreState();
     const projectName = task.projectId
@@ -276,7 +296,9 @@ function buildEventDetails(task: Task, target: CalendarPushTarget): SystemCalend
     const sectionName = task.sectionId
         ? sections.find((section) => section.id === task.sectionId)?.title
         : undefined;
-    const leadingNote = isProjectedRecurringTask(task) ? formatProjectedRecurrenceNote(task) : undefined;
+    const leadingNote = isProjectedRecurringTask(task)
+        ? formatProjectedRecurrenceNote(task, includeStartDates)
+        : undefined;
 
 
     const { notes } = buildCalendarPushEventFields(task, { projectName, sectionName, leadingNote });
@@ -321,7 +343,10 @@ function isMissingCalendarEventResult(result: SystemCalendarEventWriteResult): b
     return result.error === 'event-not-found';
 }
 
-function createCalendarPushRunPorts(target: CalendarPushTarget): CalendarPushRunPorts {
+function createCalendarPushRunPorts(
+    target: CalendarPushTarget,
+    includeStartDates: boolean,
+): CalendarPushRunPorts {
     const platform: SystemCalendarPlatform | null = dependencies.getPlatform();
     if (!platform) {
         throw new Error('system-calendar-unsupported');
@@ -330,7 +355,7 @@ function createCalendarPushRunPorts(target: CalendarPushTarget): CalendarPushRun
         platform,
         nowIso: dependencies.nowIso,
         createEvent: async (task) => {
-            const result = await dependencies.createEvent(buildEventDetails(task, target));
+            const result = await dependencies.createEvent(buildEventDetails(task, target, includeStartDates));
             if (!result.ok || !result.eventId) {
                 throw new Error(result.error ?? 'calendar-create-failed');
             }
@@ -339,7 +364,7 @@ function createCalendarPushRunPorts(target: CalendarPushTarget): CalendarPushRun
         updateEvent: async (entry, task) => {
             const result = await dependencies.updateEvent(
                 entry.calendarEventId,
-                buildEventDetails(task, target)
+                buildEventDetails(task, target, includeStartDates)
             );
             if (result.ok && result.eventId) {
                 return { status: 'updated', eventId: result.eventId };
@@ -395,13 +420,26 @@ const runFullDesktopCalendarPushSyncUnsafe = async (): Promise<void> => {
     const target = await resolveCalendarPushTarget();
     if (!target) return;
 
+    const includeStartDates = await dependencies.getIncludeStartDates();
     const { _allTasks } = dependencies.getStoreState();
     const result = await runCalendarPushFullSync({
         tasks: _allTasks as Task[],
         target,
-        ports: createCalendarPushRunPorts(target),
+        ports: createCalendarPushRunPorts(target, includeStartDates),
         concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
+        includeStartDates,
     });
+    if (!includeStartDates) {
+        void logInfo('Calendar push start-date filter applied', {
+            scope: 'calendar-push',
+            extra: {
+                includeStartDates: 'false',
+                total: String(result.total),
+                stale: String(result.stale),
+                releaseCheck: 'v1.3.10/calendar-push-start-date-filter',
+            },
+        });
+    }
     void logInfo('Full system calendar push sync complete', {
         scope: 'calendar-push',
         extra: {
@@ -427,13 +465,15 @@ const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promi
     const target = await resolveCalendarPushTarget();
     if (!target) return;
 
+    const includeStartDates = await dependencies.getIncludeStartDates();
     const { _tasksById } = dependencies.getStoreState();
     await runCalendarPushPartialSync({
         taskIds,
         tasksById: _tasksById as Map<string, Task>,
         target,
-        ports: createCalendarPushRunPorts(target),
+        ports: createCalendarPushRunPorts(target, includeStartDates),
         concurrency: CALENDAR_PUSH_SYNC_CONCURRENCY,
+        includeStartDates,
     });
 };
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createProjectTaskSortMethods, type NativeProjectTaskSortRequest } from './native-host-contract-project-sort';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { PROJECT_SQLITE_COLUMNS, projectToSqliteRow } from './project-sync-schema';
-import { PROJECT_TASK_SORT_OPTIONS, resolveNonDoneTaskSortBy } from './task-list-sort-options';
+import { getTaskSortByLabel, PROJECT_TASK_SORT_OPTIONS, resolveNonDoneTaskSortBy } from './task-list-sort-options';
 import type { AppData, Project, Section, Task } from './types';
 
 const now = '2026-09-28T15:00:00.000Z';
@@ -57,7 +57,7 @@ describe('durable Project task sort', () => {
             const sectionsBefore = structuredClone(useTaskStore.getState()._allSections);
             expect(methods.getProjectTaskSortOptions({ projectId: 'target' })).toMatchObject({ ok: true,
                 value: { label: 'sort.label', effectiveSortBy: 'default', canEdit: true,
-                    choices: PROJECT_TASK_SORT_OPTIONS.map((id) => ({ id, label: `sort.${id}`, selected: id === 'default' })) } });
+                    choices: PROJECT_TASK_SORT_OPTIONS.map((id) => ({ id, label: getTaskSortByLabel(id, (key) => key), selected: id === 'default' })) } });
             const input = request(sortBy);
             const prepared = methods.prepareProjectTaskSort(input);
             if (!prepared.ok || prepared.value.kind !== 'prepared') throw new Error(JSON.stringify(prepared));
@@ -73,13 +73,17 @@ describe('durable Project task sort', () => {
     });
 
 
-    it('never offers or accepts the shared-list-only priority sort', async () => {
-        const { methods, request } = await open();
+    it('hides and blocks priority sort while Priorities is off', async () => {
+        const { methods, request } = await open({
+            projects: [project({ taskSortBy: 'priority' })],
+            settings: { deviceId: 'sort-device', features: { priorities: false } },
+        });
         const options = methods.getProjectTaskSortOptions({ projectId: 'target' });
         if (!options.ok) throw new Error(JSON.stringify(options));
+        expect(options.value.effectiveSortBy).toBe('default');
         expect(options.value.choices.map((choice) => choice.id)).not.toContain('priority');
-        expect(methods.prepareProjectTaskSort(request('priority'))).toMatchObject({ ok: false,
-            error: { code: 'INVALID_INPUT' } });
+        expect(methods.prepareProjectTaskSort(request('priority'))).toMatchObject({ ok: true,
+            value: { kind: 'blocked' } });
     });
 
     it('clears saved sort for default, including a hidden time estimate, and no-op never saves', async () => {

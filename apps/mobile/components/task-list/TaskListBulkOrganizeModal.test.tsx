@@ -2,10 +2,11 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
 import { act, create } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { configureDateFormatting, type Area, type Project } from '@mindwtr/core';
+import { configureDateFormatting, type Area, type Project, type Task } from '@mindwtr/core';
 import { resetForTests, setStorageAdapter, useTaskStore } from '../../../../packages/core/src/store';
 
 import { TaskListBulkOrganizeModal } from './TaskListBulkOrganizeModal';
+import { styles as taskListStyles } from './task-list.styles';
 import { TaskEditProjectPicker } from '../task-edit/TaskEditProjectPicker';
 
 
@@ -25,6 +26,8 @@ if (typeof StyleSheet.flatten !== 'function') {
 vi.mock('@react-native-community/datetimepicker', () => ({
   default: (props: Record<string, unknown>) => React.createElement('DateTimePicker', props),
 }));
+
+vi.mock('../../contexts/toast-context', () => ({ ToastViewport: () => null }));
 
 const createBulkOrganizeProjectMock = vi.hoisted(() => vi.fn());
 const createBulkOrganizeAreaMock = vi.hoisted(() => vi.fn());
@@ -102,9 +105,9 @@ const t = (key: string) => ({
 }[key] ?? key);
 
 const localizedT = (key: string) => ({
-  'process.delegateWhoLabel': 'En attente de',
   'process.followUpLabel': 'Relance',
   'status.waiting': 'En attente',
+  'taskEdit.assignedTo': 'Attribué à',
   'taskEdit.contextsLabel': 'Contextes',
   'taskEdit.dueDateLabel': 'Échéance',
   'taskEdit.reviewDateLabel': 'Révision',
@@ -194,6 +197,28 @@ afterEach(() => {
 });
 
 describe('TaskListBulkOrganizeModal', () => {
+  it('keeps estimates by default, validates custom estimates, and stages explicit clearing', () => {
+    const onApply = vi.fn();
+    const tree = renderModal({ onApply });
+    const apply = () => act(() => { buttonWithText(tree, 'Apply to selected').props.onPress(); });
+    const keepOptions = tree.root.findAllByType(TouchableOpacity).filter((option) => directButtonText(option) === 'Keep existing');
+    expect(keepOptions.map((option) => option.props.accessibilityState.selected)).toEqual([true, true, true]);
+    apply();
+    expect(onApply.mock.lastCall?.[0]).not.toHaveProperty('timeEstimate');
+
+    act(() => { buttonWithText(tree, 'Custom…').props.onPress(); });
+    apply();
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const estimate = tree.root.findAllByType(TextInput).find((input) => input.props.accessibilityLabel === 'Set estimate');
+    act(() => { estimate?.props.onChangeText('1h 15m'); });
+    apply();
+    expect(onApply.mock.lastCall?.[0]).toHaveProperty('timeEstimate', 'custom:75');
+
+    act(() => { buttonWithText(tree, 'Clear estimate').props.onPress(); });
+    apply();
+    expect(onApply.mock.lastCall?.[0]).toHaveProperty('timeEstimate', null);
+  });
+
   it('stages Today/Tomorrow as local date-only values and leaves untouched dates unchanged', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 8, 30, 23, 30));
@@ -249,6 +274,18 @@ describe('TaskListBulkOrganizeModal', () => {
     expect(StyleSheet.flatten(today.props.style).minHeight).toBeGreaterThanOrEqual(44);
   });
 
+  it('wraps the Apply label instead of pushing Cancel out of the footer at large font sizes', () => {
+    const tree = renderModal();
+    const footer = tree.root.find((node) => node.props.style === taskListStyles.bulkOrganizeFooter || (Array.isArray(node.props.style) && node.props.style[0] === taskListStyles.bulkOrganizeFooter));
+    const [cancel, apply] = footer.findAllByType(TouchableOpacity);
+    const applyLabel = apply.findByType(Text);
+
+    expect(StyleSheet.flatten(cancel.props.style).flexShrink ?? 0).toBe(0);
+    expect(StyleSheet.flatten(apply.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(applyLabel.props.style).flexShrink).toBe(1);
+    expect(applyLabel.props.numberOfLines).toBeUndefined();
+  });
+
   it('names the three date inputs distinctly, including after a date is filled', () => {
     const tree = renderModal();
     const dateInputs = () => tree.root.findAllByType(TextInput)
@@ -289,9 +326,37 @@ describe('TaskListBulkOrganizeModal', () => {
     const captionedInputs = () => tree.root.findAllByType(TextInput)
       .filter((node) => ['Person or team', '@computer, @office', '#project, #admin'].includes(node.props.placeholder));
     expect(captionedInputs().map((node) => node.props.accessibilityLabel))
-      .toEqual(['En attente de', 'Contextes', 'Étiquettes']);
+      .toEqual(['Attribué à', 'Contextes', 'Étiquettes']);
     act(() => { captionedInputs()[0].props.onChangeText('Camille'); });
-    expect(captionedInputs()[0].props).toMatchObject({ value: 'Camille', accessibilityLabel: 'En attente de' });
+    expect(captionedInputs()[0].props).toMatchObject({ value: 'Camille', accessibilityLabel: 'Attribué à' });
+  });
+
+  it('applies priority and person suggestions independently with status kept', () => {
+    const known: Task = {
+      id: 'known', title: 'Known', status: 'next', assignedTo: 'Alex Rivera',
+      tags: [], contexts: [],
+      createdAt: '2026-06-16T00:00:00.000Z', updatedAt: '2026-06-16T00:00:00.000Z',
+    };
+    useTaskStore.setState({ _allTasks: [known] });
+    const onApply = vi.fn();
+    const tree = renderModal({ onApply });
+    const press = (label: string) => { act(() => { buttonWithText(tree, label).props.onPress(); }); };
+    press('high');
+    press('Alex Rivera');
+    press('Apply to selected');
+    expect(onApply).toHaveBeenLastCalledWith({ contexts: [], tags: [], priority: 'high', assignedTo: 'Alex Rivera' });
+
+    press('No priority');
+    press('Unassigned');
+    press('Apply to selected');
+    expect(onApply).toHaveBeenLastCalledWith({ contexts: [], tags: [], priority: null, assignedTo: null });
+
+    act(() => useTaskStore.setState({ settings: { features: { priorities: false } } }));
+    expect(tree.root.findAllByType(Text).some((node) => node.props.children === 'Priority')).toBe(false);
+    const person = tree.root.findAllByType(TextInput).find((node) => node.props.accessibilityLabel === 'Assigned To');
+    act(() => { person?.props.onChangeText('  New Name  '); });
+    press('Apply to selected');
+    expect(onApply).toHaveBeenLastCalledWith({ contexts: [], tags: [], assignedTo: 'New Name' });
   });
 
   it.each(['project', 'area'] as const)('retries storage before selecting a %s left visible by failed creation', async (kind) => {

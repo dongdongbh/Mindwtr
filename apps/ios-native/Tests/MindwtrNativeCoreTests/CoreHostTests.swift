@@ -314,6 +314,127 @@ final class CoreHostTests: XCTestCase {
         }
     }
 
+    func testProjectCaptureOpenedAsNextSavesNextActionThroughPreparedJournal() async throws {
+        _ = try await seedDestinationTask()
+        let core = host()
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json([
+            "initialProps": ["projectId": "destination-project-a", "status": "next"]])])))
+        let options = try XCTUnwrap(opened["options"] as? [String: Any])
+        XCTAssertEqual(options["status"] as? String, "next")
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("captureSubmit", argumentsJSON: json([json([
+            "text": "Project next action", "options": options, "captureId": id, "openAfterSave": false])]))
+        await core.close()
+        let saved = try storedTask(id)
+        XCTAssertEqual(saved["projectId"] as? String, "destination-project-a")
+        XCTAssertEqual(saved["status"] as? String, "next")
+    }
+
+    func testCapturedBareLinkOffersItsPageTitleLookupThroughTheRealBundle() async throws {
+        let core = host()
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpen"))
+        let options = try XCTUnwrap(opened["options"] as? [String: Any])
+        let id = UUID().uuidString.lowercased(), url = "https://news.mindwtr.app/story"
+        let saved = try object(await core.call("captureSubmit", argumentsJSON: json([json([
+            "text": url, "options": options, "captureId": id, "openAfterSave": false])])))
+        XCTAssertEqual(saved["kind"] as? String, "saved")
+        XCTAssertEqual(saved["taskId"] as? String, id)
+        let reply = try object(await core.call("menuRead", argumentsJSON: json(["linkTitleTarget",
+            json(["kind": "capture", "taskId": id, "text": url])])))
+        let target = try XCTUnwrap(reply["target"] as? [String: Any])
+        XCTAssertEqual(target["url"] as? String, url)
+        let change = try XCTUnwrap(target["change"] as? [String: Any])
+        XCTAssertEqual(change["uri"] as? String, url)
+        let written = try object(await core.call("iosLinkTitleWrite", argumentsJSON: json([json([
+            "requestId": UUID().uuidString.lowercased(), "change": change,
+            "html": "<html><head><title>Morning &amp; News</title></head></html>"])])))
+        XCTAssertEqual(written["applied"] as? Bool, true)
+        await core.close()
+        let stored = try storedTask(id)
+        XCTAssertEqual(stored["title"] as? String, "Morning & News")
+        XCTAssertTrue((stored["attachments"] as? String ?? "").contains(url))
+    }
+
+    private func capturePicker(_ core: CoreHost, _ picker: String, _ query: String, options: Any,
+                               id: String = UUID().uuidString.lowercased()) async throws -> [String: Any] {
+        try object(await core.call("capturePicker", argumentsJSON: json([json([
+            "picker": picker, "query": query, "text": "Picked capture", "options": options, "requestId": id])])))
+    }
+
+    private func storedRows(_ sql: String, _ parameters: [Any]) throws -> [[String: Any]] {
+        let sqlite = try SQLiteBridge(url: database)
+        defer { sqlite.close() }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sqlite.execute(sql, parametersJSON: json(parameters)).utf8)) as? [[String: Any]])
+    }
+
+    private func capturePickerHost(_ faults: HostIOFaults = HostIOFaults()) async throws -> (CoreHost, Any) {
+        _ = try await seedDestinationTask()
+        let core = host(faults)
+        _ = try await core.start()
+        let opened = try object(await core.call("captureOpen"))
+        return (core, try XCTUnwrap(opened["options"]))
+    }
+
+    func testCapturePickerCreatesAreaWithRNDefaultColorAndProjectInThatArea() async throws {
+        let (core, options) = try await capturePickerHost()
+        let areaID = UUID().uuidString.lowercased(), projectID = UUID().uuidString.lowercased()
+        let area = try await capturePicker(core, "area", "Gamma area", options: options, id: areaID)
+        XCTAssertEqual(area["created"] as? Bool, true)
+        let areaOptions = try XCTUnwrap(area["options"] as? [String: Any])
+        XCTAssertEqual(areaOptions["areaId"] as? String, areaID)
+        let project = try await capturePicker(core, "project", "Gamma project", options: areaOptions, id: projectID)
+        XCTAssertEqual(project["created"] as? Bool, true)
+        XCTAssertEqual((project["options"] as? [String: Any])?["projectId"] as? String, projectID)
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT color FROM areas WHERE id = ?", [areaID]).first?["color"] as? String, "#94a3b8")
+        XCTAssertEqual(try storedRows("SELECT areaId FROM projects WHERE id = ?", [projectID]).first?["areaId"] as? String, areaID)
+    }
+
+    func testCapturePickerExactProjectNameInAnotherAreaSelectsThatProject() async throws {
+        let (core, options) = try await capturePickerHost()
+        let area = try await capturePicker(core, "area", "Alpha area", options: options)
+        let areaOptions = try XCTUnwrap(area["options"] as? [String: Any])
+        XCTAssertEqual(areaOptions["areaId"] as? String, "destination-area-a")
+        let project = try await capturePicker(core, "project", " beta PROJECT ", options: areaOptions)
+        XCTAssertEqual(project["created"] as? Bool, false)
+        XCTAssertEqual((project["options"] as? [String: Any])?["projectId"] as? String, "destination-project-b")
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE lower(title) = ?", ["beta project"]).count, 1)
+    }
+
+    func testCapturePickerTakenAreaNameSelectsTheExistingArea() async throws {
+        let (core, options) = try await capturePickerHost()
+        let area = try await capturePicker(core, "area", "  alpha AREA ", options: options)
+        XCTAssertEqual(area["created"] as? Bool, false)
+        XCTAssertEqual((area["options"] as? [String: Any])?["areaId"] as? String, "destination-area-a")
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT id FROM areas WHERE lower(name) = ?", ["alpha area"]).count, 1)
+    }
+
+    func testCapturePickerCreateRetriesTheSameRequestAfterACommitFailure() async throws {
+        let faults = HostIOFaults()
+        let (core, options) = try await capturePickerHost(faults)
+        let id = UUID().uuidString.lowercased()
+        var failing = true, failures = 0
+        faults.beforeSQL = { sql in
+            if sql == "COMMIT", failing { failures += 1; throw HostFailure("Injected capture picker COMMIT failure") }
+        }
+        await expectFailure { _ = try await self.capturePicker(core, "project", "Retry project", options: options, id: id) }
+        XCTAssertGreaterThan(failures, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE id = ?", [id]).count, 0)
+        failing = false
+        let acknowledgment = try await core.retryPending()
+        let replay = try object(XCTUnwrap(acknowledgment))
+        XCTAssertEqual((replay["options"] as? [String: Any])?["projectId"] as? String, id)
+        await core.close()
+        XCTAssertEqual(try storedRows("SELECT title FROM projects WHERE id = ?", [id]).first?["title"] as? String, "Retry project")
+        XCTAssertEqual(try storedRows("SELECT id FROM projects WHERE title = ?", ["Retry project"]).count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+    }
+
     func testDurableEditorSavesReminderPolicyAndAdvanceLeadsOnOneTask() async throws {
         let id = try await seedDestinationTask()
         let otherWriter = host()
@@ -4760,6 +4881,45 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(reorder["screenHint"] as? String, "Opens a focused screen for reordering these tasks")
     }
 
+    func testLinkTitleTargetAdmitsCaptureAndEditorLinkKindsOnly() async throws {
+        let core = host()
+        _ = try await core.start()
+        let attachment: [String: Any] = ["kind": "attachment", "taskId": "task-1606", "attachmentId": "link-1606"]
+        let capture: [String: Any] = ["kind": "capture", "taskId": "task-1606", "text": "https://example.org/a"]
+        for input in [attachment, capture] {
+            let reply = try object(await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)])))
+            XCTAssertTrue(reply["target"] is NSNull)
+        }
+        var extra = attachment
+        extra["text"] = "https://example.org/a"
+        var unknown = attachment
+        unknown["kind"] = "project"
+        var numeric = attachment
+        numeric["attachmentId"] = 7
+        let refusals: [[String: Any]] = [extra, unknown, numeric, ["kind": "attachment", "taskId": "task-1606"]]
+        for input in refusals {
+            await expectFailure("Unsupported native link title target") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["linkTitleTarget", json(input)]))
+            }
+        }
+    }
+
+    func testFocusReadAdmitsOnlyTheTodayWidgetFilterHold() async throws {
+        let core = host()
+        _ = try await core.start()
+        let held: [String: Any] = ["limit": 50, "controls": [String: Any](), "todayWidgetFilter": "hold"]
+        let view = try object(await core.call("menuRead", argumentsJSON: json(["focus", json(held)])))
+        XCTAssertNotNil(view["controls"] as? [String: Any])
+        let refusals: [Any] = ["release", true]
+        for value in refusals {
+            var refused = held
+            refused["todayWidgetFilter"] = value
+            await expectFailure("Unsupported native Focus read") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["focus", json(refused)]))
+            }
+        }
+    }
+
     func testFocusControlsFilterSortAndSavedApplyReadWithoutWrites() async throws {
         let source = try dateBundle(at: "2026-09-27T12:00:00.000Z")
         let initializer = host(bundleURL: source)
@@ -5387,6 +5547,93 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(statements, 0); XCTAssertEqual(journalWrites, 0)
         XCTAssertEqual(try reviewReadSnapshot(), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+    }
+
+    func testWeeklyReviewWaitingProjectsThroughNativeReadAlias() async throws {
+        let source = try await seedReviewReadFixture(count: 1)
+        let sqlite = try SQLiteBridge(url: database)
+        let now = "2026-09-27T12:00:00.000Z"
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["review-blocked", "Blocked project", "waiting", "#94a3b8", 0, now, now, 1]))
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, reviewAt, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["review-later", "Later project", "waiting", "#94a3b8", "2036-01-01", 1, now, now, 1]))
+        sqlite.close()
+        let core = host(bundleURL: source)
+        _ = try await core.start()
+        let before = try reviewReadSnapshot()
+
+        let input: [String: Any] = ["checkpoint": try json(["step": "waiting", "startedAt": now]), "offset": 0, "limit": 20]
+        let page = try object(await core.call("menuRead", argumentsJSON: json(["weeklyReview", json(input)])))
+        XCTAssertEqual((page["step"] as? [String: Any])?["id"] as? String, "waiting")
+        let items = try XCTUnwrap(page["items"] as? [[String: Any]])
+        let first = try XCTUnwrap(items.first)
+        XCTAssertEqual(first["type"] as? String, "waitingProject")
+        XCTAssertEqual(first["id"] as? String, "review-blocked")
+        XCTAssertEqual(first["scheduled"] as? Bool, false)
+        XCTAssertEqual(first["projectRevision"] as? String, "1::" + now)
+        let last = try XCTUnwrap(items.last)
+        XCTAssertEqual(last["type"] as? String, "waitingProject")
+        XCTAssertEqual(last["id"] as? String, "review-later")
+        XCTAssertEqual(last["scheduled"] as? Bool, true)
+        XCTAssertTrue(items.dropFirst().dropLast().allSatisfy { $0["type"] as? String == "task" && $0["scheduled"] as? Bool == false })
+        let content = try XCTUnwrap(page["content"] as? [String: Any])
+        XCTAssertTrue(content["empty"] is NSNull)
+        XCTAssertEqual((content["scheduled"] as? [String: Any])?["count"] as? Int, 1)
+        XCTAssertEqual(try reviewReadSnapshot(), before)
+    }
+
+    func testWeeklyReviewSomedayAndRecapThroughNativeReadAlias() async throws {
+        let source = try await seedReviewReadFixture(count: 1)
+        let sqlite = try SQLiteBridge(url: database)
+        let now = "2026-09-27T12:00:00.000Z"
+        _ = try sqlite.execute("DELETE FROM tasks WHERE id = 'review-someday'")
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, reviewAt, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["review-parked", "Parked project", "someday", "#94a3b8", "2036-01-01", now, now, 1]))
+        _ = try sqlite.execute("UPDATE tasks SET status = 'done', completedAt = ? WHERE id = 'review-project-task'", parametersJSON: json([now]))
+        sqlite.close()
+        let core = host(bundleURL: source)
+        _ = try await core.start()
+        let before = try reviewReadSnapshot()
+
+        func read(_ step: String, _ options: [String: Any] = [:]) async throws -> [String: Any] {
+            var input: [String: Any] = ["checkpoint": try json(["step": step, "startedAt": now]), "offset": 0, "limit": 1]
+            input.merge(options) { _, new in new }
+            return try object(await core.call("menuRead", argumentsJSON: json(["weeklyReview", json(input)])))
+        }
+        func firstItem(_ page: [String: Any]) throws -> [String: Any] {
+            try XCTUnwrap((page["items"] as? [[String: Any]])?.first)
+        }
+
+        let someday = try await read("someday")
+        XCTAssertEqual((someday["step"] as? [String: Any])?["id"] as? String, "someday")
+        let section = try firstItem(someday)
+        XCTAssertEqual(section["type"] as? String, "somedaySection")
+        XCTAssertEqual(section["count"] as? Int, 1)
+        XCTAssertEqual(section["scheduledCount"] as? Int, 1)
+        XCTAssertFalse(try XCTUnwrap(section["scheduledLabel"] as? String).isEmpty)
+        let projectPage = try await read("someday", ["offset": 1, "revision": try XCTUnwrap(someday["revision"])])
+        let project = try firstItem(projectPage)
+        XCTAssertEqual(project["type"] as? String, "somedayProject")
+        XCTAssertEqual(project["id"] as? String, "review-parked")
+        XCTAssertEqual(project["scheduled"] as? Bool, true)
+        XCTAssertEqual(project["sectionId"] as? String, section["sectionId"] as? String)
+        XCTAssertEqual(project["projectRevision"] as? String, "1::" + now)
+
+        let collapsed = try await read("completed")
+        XCTAssertEqual(collapsed["total"] as? Int, 0)
+        let week = try XCTUnwrap((collapsed["content"] as? [String: Any])?["week"] as? [String: Any])
+        XCTAssertFalse(try XCTUnwrap(week["rangeLabel"] as? String).isEmpty)
+        let recap = try await read("completed", ["recapGroupBy": "project"])
+        let group = try firstItem(recap)
+        XCTAssertEqual(group["type"] as? String, "recapGroup")
+        XCTAssertEqual(group["title"] as? String, "Review project 000")
+        XCTAssertEqual(group["count"] as? Int, 1)
+        let revision = try XCTUnwrap(recap["revision"])
+        let next = try await read("completed", ["recapGroupBy": "project", "offset": 1, "revision": revision])
+        XCTAssertEqual(try firstItem(next)["id"] as? String, "review-project-task")
+        await expectFailure("STALE_REVISION") { _ = try await read("completed", ["recapGroupBy": "area", "offset": 1, "revision": revision]) }
+        await expectFailure("INVALID_INPUT") { _ = try await read("completed", ["recapGroupBy": "day"]) }
+        XCTAssertEqual(try reviewReadSnapshot(), before)
     }
 
     private func calendarPreferenceSettings() throws -> [String: Any] {
@@ -8994,6 +9241,18 @@ final class CoreHostTests: XCTestCase {
             XCTAssertEqual(nextIDs(due), [expected])
             let cleared = try await read(["filters": try XCTUnwrap(due["filters"]), "filterEdit": ["type": "clearDuePreset"], "limit": 50])
             XCTAssertEqual(nextIDs(cleared).count, 3)
+        }
+        let dated = try await read(["filterEdit": ["type": "setAnyDateRange", "value": ["preset": "today"]], "limit": 50])
+        XCTAssertEqual(nextIDs(dated), ["review-task-002"])
+        XCTAssertEqual((dated["filters"] as? [String: Any])?["anyDateRange"] as? [String: String], ["preset": "today"])
+        let undated = try await read(["filters": try XCTUnwrap(dated["filters"]), "filterEdit": ["type": "setAnyDateRange", "value": NSNull()], "limit": 50])
+        XCTAssertEqual(nextIDs(undated).count, 3)
+        XCTAssertNil((undated["filters"] as? [String: Any])?["anyDateRange"])
+        await expectFailure("Unsupported native Board filter edit") {
+            _ = try await read(["filterEdit": ["type": "setAnyDateRange", "value": 7], "limit": 50])
+        }
+        await expectFailure("Unsupported native Board filters") {
+            _ = try await read(["filters": ["anyDateRange": "today"], "limit": 50])
         }
         let projected = try await read(["filterEdit": ["type": "toggleProject", "value": "review-project-000"], "limit": 50])
         XCTAssertEqual((projected["columns"] as? [[String: Any]])?.flatMap { $0["cards"] as? [[String: Any]] ?? [] }.compactMap { ($0["row"] as? [String: Any])?["id"] as? String }, ["review-project-task"])
@@ -15061,11 +15320,11 @@ final class CoreHostTests: XCTestCase {
                 gtd["taskEditor"] = editor
                 if resetting {
                     var features = try XCTUnwrap(settings["features"] as? [String: Any])
-                    for feature in ["priorities", "timeEstimates"] {
+                    for (feature, enabled) in [("priorities", true), ("timeEstimates", false)] {
                         let witness = try XCTUnwrap(selected[feature] as? [String: Any])
                         XCTAssertEqual(witness["present"] as? Bool, true)
-                        XCTAssertEqual(witness["value"] as? Bool, false)
-                        features[feature] = false
+                        XCTAssertEqual(witness["value"] as? Bool, enabled)
+                        features[feature] = enabled
                     }
                     settings["features"] = features
                 }
@@ -15117,11 +15376,11 @@ final class CoreHostTests: XCTestCase {
             XCTAssertEqual(editor["defaultsVersion"] as? Int, 5)
             XCTAssertEqual((editor["order"] as? [String])?.count, 18)
             let hidden = try XCTUnwrap(editor["hidden"] as? [String])
-            XCTAssertTrue(hidden.contains("priority")); XCTAssertTrue(hidden.contains("timeEstimate"))
+            XCTAssertFalse(hidden.contains("priority")); XCTAssertTrue(hidden.contains("timeEstimate"))
             XCTAssertTrue(try XCTUnwrap(editor["sections"] as? [String: Any]).isEmpty)
             XCTAssertTrue(try XCTUnwrap(editor["sectionOpen"] as? [String: Any]).isEmpty)
             let features = try XCTUnwrap(settings["features"] as? [String: Any])
-            XCTAssertEqual(features["priorities"] as? Bool, false)
+            XCTAssertEqual(features["priorities"] as? Bool, true)
             XCTAssertEqual(features["timeEstimates"] as? Bool, false)
             XCTAssertEqual(features["retained146"] as? String, "feature")
         }
@@ -15407,16 +15666,13 @@ final class CoreHostTests: XCTestCase {
         let editor = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(editor["groups"] as? [[String: Any]])
         let fields = groups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        let fixed = Set(["status", "project", "section", "area"])
         for row in fields {
             let id = try XCTUnwrap(row["id"] as? String)
             let sheet = try XCTUnwrap(row["sheet"] as? [String: Any])
             let visible = try XCTUnwrap(sheet["visible"] as? [String: Any])
             XCTAssertEqual(visible["value"] as? Bool, row["visible"] as? Bool)
-            if fixed.contains(id) {
-                XCTAssertTrue(sheet["sections"] is NSNull)
-            } else {
-                let sections = try XCTUnwrap(sheet["sections"] as? [String: Any])
+            do {
+                let sections = try XCTUnwrap(sheet["sections"] as? [String: Any], "Every field can move to any section since #1635: " + id)
                 let choices = try XCTUnwrap(sections["options"] as? [[String: Any]])
                 XCTAssertEqual(choices.compactMap { $0["value"] as? String }, ["basic", "scheduling", "organization", "details"])
                 XCTAssertEqual(choices.filter { $0["selected"] as? Bool == true }.count, 1)
@@ -15433,7 +15689,6 @@ final class CoreHostTests: XCTestCase {
                                        "edit": ["type": "taskEditorFieldSection", "field": "description", "value": "scheduling"],
                                        "expected": witness]
         let malformedEdits: [[String: Any]] = [
-            ["type": "taskEditorFieldSection", "field": "status", "value": "scheduling"],
             ["type": "taskEditorFieldSection", "field": "unknown143", "value": "basic"],
             ["type": "taskEditorFieldSection", "field": "description", "value": "unknown143"],
             ["type": "taskEditorFieldSection", "field": "description", "value": 1],
@@ -15601,32 +15856,114 @@ final class CoreHostTests: XCTestCase {
         }
     }
 
-    func testGtdTaskEditorPresetUnsupportedLayoutIsDefiniteButReadFailureIsNot() async throws {
+    func testGtdTaskEditorUnknownSectionKeysReadLikeRNButReadFailureIsNotDefinite() async throws {
         let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
         var settings = try calendarPreferenceSettings()
         settings["gtd"] = ["taskEditor": ["defaultsVersion": 5, "hidden": [], "sectionOpen": ["future109": true]]]
         try writeCalendarPreferenceSettings(settings)
         let faults = HostIOFaults(), core = host(faults); _ = try await core.start()
         let reader = try SQLiteBridge(url: database), before = try nineTableSnapshot(reader)
-        let sections = try object(await core.call("gtdTaskEditorOpenOptions", argumentsJSON: json(["{}"])))
-        XCTAssertNotNil(sections["taskEditor"])
-        do {
-            _ = try await core.call("gtdTaskEditorPresetOptions", argumentsJSON: json(["{}"]))
-            XCTFail("Unsupported saved layout must refuse preset replacement")
-        } catch {
-            XCTAssertTrue(error is CoreHostRejection)
-            XCTAssertTrue(error.localizedDescription.hasPrefix("INVALID_INPUT:"))
+        let presets = try object(await core.call("gtdTaskEditorPresetOptions", argumentsJSON: json(["{}"])))
+        let presetExpected = try XCTUnwrap(presets["expected"] as? [String: Any])
+        XCTAssertEqual(try json(XCTUnwrap(presetExpected["sectionOpen"])), try json(["present": true, "value": ["future109": true]]))
+        let presetEditor = try XCTUnwrap(presets["taskEditor"] as? [String: Any])
+        let choices = try XCTUnwrap((presetEditor["presets"] as? [String: Any])?["options"] as? [[String: Any]])
+        XCTAssertEqual(choices.count, 3)
+        let fields = try object(await core.call("gtdTaskEditorFieldOptions", argumentsJSON: json(["{}"])))
+        XCTAssertEqual(try json(XCTUnwrap(fields["expected"])), try json(presetExpected))
+        let model = try XCTUnwrap(fields["taskEditor"] as? [String: Any])
+        let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
+        XCTAssertEqual(groups.compactMap { $0["id"] as? String }, ["basic", "scheduling", "organization", "details"])
+        XCTAssertEqual(groups.map { ($0["fields"] as? [[String: Any]])?.count ?? 0 }.reduce(0, +), 18)
+        for method in ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"] {
+            faults.beforeSQL = { _ in throw HostFailure("Injected Task Editor saved-read failure") }
+            do {
+                _ = try await core.call(method, argumentsJSON: json(["{}"]))
+                XCTFail("A failed saved read must not publish \(method)")
+            } catch { XCTAssertFalse(error is CoreHostRejection, method) }
+            faults.beforeSQL = nil
         }
-        await expectFailure("INVALID_INPUT") { _ = try await core.call("gtdTaskEditorFieldOptions", argumentsJSON: json(["{}"])) }
-        faults.beforeSQL = { _ in throw HostFailure("Injected preset saved-read failure") }
-        do {
-            _ = try await core.call("gtdTaskEditorPresetOptions", argumentsJSON: json(["{}"]))
-            XCTFail("Failed saved read must not publish preset controls")
-        } catch { XCTAssertFalse(error is CoreHostRejection) }
-        faults.beforeSQL = nil
         XCTAssertEqual(try nineTableSnapshot(reader), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         reader.close(); await core.close()
+        settings["gtd"] = ["taskEditor": ["sectionOpen": ["future109": true, "details": "false"]]]
+        try writeCalendarPreferenceSettings(settings)
+        let malformed = host(); _ = try await malformed.start()
+        for method in ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"] {
+            do {
+                _ = try await malformed.call(method, argumentsJSON: json(["{}"]))
+                XCTFail("\(method) must refuse a malformed known section value")
+            } catch {
+                XCTAssertTrue(error is CoreHostRejection, method)
+                XCTAssertTrue(error.localizedDescription.hasPrefix("INVALID_INPUT:"), method)
+            }
+        }
+        await malformed.close()
+    }
+
+    func testGtdTaskEditorPresetAndResetKeepUnknownSectionKeysThroughCoreHost() async throws {
+        let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
+        var settings = try calendarPreferenceSettings()
+        settings["gtd"] = ["taskEditor": ["defaultsVersion": 5, "hidden": [], "sectionOpen": ["future109": true, "scheduling": true]]]
+        try writeCalendarPreferenceSettings(settings)
+        let core = host(); _ = try await core.start()
+        let steps: [(edit: [String: Any], known: [String: Any])] = [
+            (["type": "taskEditorPreset", "value": "full"], ["scheduling": true, "organization": true]),
+            (["type": "taskEditorReset"], [:]),
+        ]
+        for step in steps {
+            let options = try object(await core.call("gtdTaskEditorPresetOptions", argumentsJSON: json(["{}"])))
+            let expected = try XCTUnwrap(options["expected"])
+            let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(), "edit": step.edit, "expected": expected]
+            let result = try object(await core.call("gtdWorkflow", argumentsJSON: json([json(request)])))
+            XCTAssertEqual(result["changed"] as? Bool, true)
+            let saved = try calendarPreferenceSettings()
+            let sectionOpen = ((saved["gtd"] as? [String: Any])?["taskEditor"] as? [String: Any])?["sectionOpen"]
+            XCTAssertEqual(try json(XCTUnwrap(sectionOpen)), try json(step.known.merging(["future109": true]) { known, _ in known }))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        await core.close()
+    }
+
+    func testGtdTaskEditorOpenWitnessesMatchFieldExpansionDefaultsWithUnknownSectionKeys() async throws {
+        let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
+        let sections = ["scheduling", "organization", "details"]
+        let cases: [[String: Any]] = [
+            [:],
+            ["scheduling": true],
+            ["scheduling": false, "details": true],
+            ["future109": true],
+            ["future109": true, "scheduling": true],
+            ["future109": true, "scheduling": false, "organization": true],
+        ]
+        for raw in cases {
+            var settings = try calendarPreferenceSettings()
+            var gtd = settings["gtd"] as? [String: Any] ?? [:]
+            var editor = gtd["taskEditor"] as? [String: Any] ?? [:]
+            editor["sectionOpen"] = raw; gtd["taskEditor"] = editor; settings["gtd"] = gtd
+            try writeCalendarPreferenceSettings(settings)
+            let core = host(); _ = try await core.start()
+            let open = try object(await core.call("gtdTaskEditorOpenOptions", argumentsJSON: json(["{}"])))
+            let witnesses = try XCTUnwrap(open["expected"] as? [String: [String: Any]])
+            let openRaw: [Any] = sections.map { section -> Any in
+                guard let witness = witnesses[section], witness["present"] as? Bool == true else { return NSNull() }
+                return witness["value"] ?? NSNull()
+            }
+            let resetKey = try json(openRaw)
+            XCTAssertEqual(resetKey, try json(sections.map { raw[$0] ?? NSNull() }))
+            let options = try object(await core.call("gtdTaskEditorFieldOptions", argumentsJSON: json(["{}"])))
+            let model = try XCTUnwrap(options["taskEditor"] as? [String: Any])
+            XCTAssertEqual(model["expandedResetKey"] as? String, resetKey)
+            var expanded: [String: Any] = ["basic": true]
+            for section in sections { expanded[section] = raw[section] as? Bool ?? false }
+            XCTAssertEqual(try json(XCTUnwrap(model["initiallyExpanded"])), try json(expanded))
+            let fieldExpected = try XCTUnwrap(options["expected"] as? [String: Any])
+            for section in sections {
+                XCTAssertEqual(witnesses[section]?["stampPresent"] as? Bool, fieldExpected["stampPresent"] as? Bool)
+                XCTAssertEqual(try json([witnesses[section]?["stamp"] ?? NSNull()]), try json([fieldExpected["stamp"] ?? NSNull()]))
+            }
+            await core.close()
+        }
     }
 
     func testGtdTaskEditorPresetBoundary() async throws {
@@ -39298,7 +39635,7 @@ extension CoreHostTests {
             _ = try await core.call("menuRead", argumentsJSON: json(["contexts", json(["tokens": ["@home"], "filters": [String: Any](),
                 "selectedIds": shown, "offset": 0, "limit": 50])]))
         }
-        for extra in [["rangeSelectMode": true], ["organize": [String: Any]()], ["picker": ["kind": "removeTag"]]] as [[String: Any]] {
+        for extra in [["rangeSelectMode": true], ["organize": ["bogus": 1]], ["picker": ["kind": "removeTag"]]] as [[String: Any]] {
             var input: [String: Any] = ["list": "contexts", "params": params, "taskIds": shown]
             input.merge(extra) { _, new in new }
             await expectFailure("INVALID_INPUT") { _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(input)])) }
@@ -39343,6 +39680,30 @@ extension CoreHostTests {
         XCTAssertEqual(recovery["source"] as? String, "review")
         for id in shown.prefix(2) { XCTAssertEqual(try storedTask(id)["status"] as? String, "reference") }
         await cold.close()
+    }
+
+    func testContextsOrganizeEstimateEditsReachTheJournalAndSelectedRows() async throws {
+        _ = try await seedShownListBulk()
+        let sql = try SQLiteBridge(url: database)
+        _ = try sql.execute("UPDATE settings SET data=json_set(data,'$.features.timeEstimates',json('true')) WHERE id=1")
+        sql.close()
+        let writer = host(bundleURL: try dateBundle(at: archive180Clock))
+        _ = try await writer.start()
+        let (params, shown) = try await shownListParams(writer, list: "contexts")
+        let id = try XCTUnwrap(shown.first)
+        var draft = organize743EmptyDraft
+        for edit in [["type": "setEstimate", "value": "__CUSTOM__"], ["type": "setText", "field": "estimateText", "value": "45m"]] {
+            let bulk = try object(await writer.call("menuRead", argumentsJSON: json(["bulk", json([
+                "list": "contexts", "params": params, "taskIds": [id], "organize": ["draft": draft, "edit": edit]])])))
+            draft = try XCTUnwrap((bulk["organize"] as? [String: Any])?["draft"] as? [String: String])
+        }
+        var request = try await shownListRequest(writer, list: "contexts", params: params, ids: [id])
+        request.removeValue(forKey: "status")
+        request["draft"] = draft
+        let result = try object(await writer.call("inboxTasksOrganizeWrite", argumentsJSON: json([json(request)])))
+        XCTAssertEqual(result["count"] as? Int, 1)
+        XCTAssertEqual(try storedTask(id)["timeEstimate"] as? String, "custom:45")
+        await writer.close()
     }
 
     func testReviewBulkOrganizeRidesTheInboxOrganizeFamilyAndColdRecoveryReportsReviewSource() async throws {
@@ -40086,6 +40447,34 @@ extension CoreHostTests {
         let unproven = try object(await cold.call("inboxTasksOrganizeRetryOutcome", argumentsJSON: json([json(wrong)])))
         XCTAssertEqual(unproven["kind"] as? String, "unproven"); await cold.close()
     }
+    func testInboxOrganizeAdmitsCorePriorityAndPersonChoices() async throws {
+        let ids = try await seedInboxRemove742(), core = host()
+        _ = try await core.start()
+        func read(_ draft: [String: Any], _ edit: [String: Any]) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["bulk", json([
+                "list": "inbox", "params": ["groupBy": "none"], "taskIds": ids, "organize": ["draft": draft, "edit": edit]])])))
+        }
+        var typed = organize743EmptyDraft
+        typed["status"] = "waiting"; typed["delegateWho"] = "Task1622 Team"; typed["personChoice"] = "set"; typed["priorityChoice"] = "high"
+        let edited = try await read(typed, ["type": "setText", "field": "startDate", "value": "2031-03-10"])
+        let draft = try XCTUnwrap((edited["organize"] as? [String: Any])?["draft"] as? [String: Any])
+        XCTAssertEqual(draft["personChoice"] as? String, "set")
+        XCTAssertEqual(draft["priorityChoice"] as? String, "high")
+        XCTAssertEqual(draft["startDate"] as? String, "2031-03-10")
+        let priority = try await read(organize743EmptyDraft, ["type": "setPriority", "value": "urgent"])
+        XCTAssertEqual(((priority["organize"] as? [String: Any])?["draft"] as? [String: Any])?["priorityChoice"] as? String, "urgent")
+        let person = try await read(typed, ["type": "setPerson", "value": "__NONE__"])
+        XCTAssertEqual(((person["organize"] as? [String: Any])?["draft"] as? [String: Any])?["personChoice"] as? String, "__NONE__")
+        var unknownPriority = typed
+        unknownPriority["priorityChoice"] = "huge"
+        await expectFailure("Inbox Organize draft must contain only bounded text fields") {
+            _ = try await read(unknownPriority, ["type": "setStatus", "value": "next"])
+        }
+        await expectFailure("Inbox Organize edit must match a core control") {
+            _ = try await read(typed, ["type": "setPerson", "value": "set"])
+        }
+        await core.close()
+    }
     func testInboxOrganize743DestinationCreationIsSeparateAndReceiptSurvivesDeletion() async throws {
         let ids = try await seedInboxRemove742(), faults = HostIOFaults(), core = host(faults)
         _ = try await core.start()
@@ -40453,6 +40842,14 @@ extension CoreHostTests {
         let before = try diagnostics197FullSnapshot()
         let data = try await diagnostics197Model(core)
         XCTAssertEqual(Set(data.keys), Set(["version", "revision", "title", "backup", "archiveRetention", "importData", "diagnostics"]))
+        let guided = try object(await core.call("menuRead", argumentsJSON: json(["dataSettings", json(["archiveRetentionGuide": true])])))
+        XCTAssertEqual(Set(guided.keys), Set(data.keys).union(["archiveRetentionGuide"]))
+        let guide = try XCTUnwrap(guided["archiveRetentionGuide"] as? [String: Any])
+        XCTAssertEqual(Set(guide.keys), Set(["title", "description", "url"]))
+        XCTAssertEqual(guide["url"] as? String, "https://docs.mindwtr.app/data-sync/data-lifecycle")
+        for input in [["archiveRetentionGuide": false], ["archiveRetentionGuide": 1], ["archiveRetentionGuide": true, "extra": true]] as [[String: Any]] {
+            await expectFailure { _ = try await core.call("menuRead", argumentsJSON: json(["dataSettings", json(input)])) }
+        }
         let options = try await archiveRetentionOptions(core)
         XCTAssertEqual(Set(options.keys), Set(["revision", "card"]))
         XCTAssertEqual(try json(XCTUnwrap(data["archiveRetention"])), try json(XCTUnwrap(options["card"])))
@@ -41085,6 +41482,66 @@ extension CoreHostTests {
         XCTAssertEqual(result["selectedCount"] as? Int, 1)
         let invalid = request.merging(["params": params.merging(["filterSheetOpen": true]) { _, new in new }]) { _, new in new }
         await expectFailure("INVALID_INPUT") { _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(invalid)])) }
+        XCTAssertEqual(writes, 0); XCTAssertEqual(journals, 0)
+        await core.close()
+    }
+
+    func testProjectSectionCollapseHostReadsHideTasksAndKeepPickerRevisionWithoutWrites() async throws {
+        let id = try await seedInlineChecklistHost()
+        let projectID = try XCTUnwrap(storedTask(id)["projectId"] as? String)
+        let at = "2026-10-01T12:00:00.000Z"
+        let sql = try SQLiteBridge(url: database)
+        _ = try sql.execute("INSERT INTO sections (id, projectId, title, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            parametersJSON: json(["task1611-section", projectID, "Plan", 0, at, at, 1]))
+        _ = try sql.execute("UPDATE tasks SET sectionId = 'task1611-section' WHERE id = ?", parametersJSON: json([id]))
+        sql.close()
+        let faults = HostIOFaults(), core = host(faults, bundleURL: try dateBundle(at: "2026-10-02T13:00:00.000Z"))
+        _ = try await core.start()
+        var writes = 0, journals = 0
+        faults.beforeSQL = { sql in
+            if sql.range(of: #"(?i)^\s*(INSERT|UPDATE|DELETE)\b"#, options: .regularExpression) != nil { writes += 1 }
+        }
+        faults.journalWrite = { journals += 1 }
+        func view(_ collapsed: [String], sheetOpen: Bool = false) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json(["projectDetailFilterView", json([
+                "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+                "filters": [:] as [String: Any], "filterSheetOpen": sheetOpen, "collapsedSectionIds": collapsed])])))
+        }
+        func rows(_ page: [String: Any]) -> [String] {
+            (page["items"] as? [[String: Any]] ?? []).compactMap { ($0["row"] as? [String: Any])?["id"] as? String }
+        }
+        func heading(_ page: [String: Any]) throws -> [String: Any] {
+            try XCTUnwrap((page["items"] as? [[String: Any]])?.first { $0["sectionId"] as? String == "task1611-section" })
+        }
+        let open = try await view([])
+        XCTAssertEqual(rows(open), [id])
+        XCTAssertEqual(try heading(open)["collapsed"] as? Bool, false)
+        XCTAssertEqual((open["controls"] as? [String: Any])?["collapsedSectionIds"] as? [String], [])
+        let folded = try await view(["task1611-section"])
+        XCTAssertEqual(rows(folded), [])
+        XCTAssertEqual(try heading(folded)["collapsed"] as? Bool, true)
+        XCTAssertEqual(try heading(folded)["count"] as? Int, 1)
+        XCTAssertEqual((folded["controls"] as? [String: Any])?["collapsedSectionIds"] as? [String], ["task1611-section"])
+        let sheet = try await view(["task1611-section"], sheetOpen: true)
+        let picker = try object(await core.call("menuRead", argumentsJSON: json(["projectDetailFilterOptions", json([
+            "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+            "filters": [:] as [String: Any], "picker": "tokens", "query": "", "collapsedSectionIds": ["task1611-section"]])])))
+        XCTAssertEqual(picker["viewRevision"] as? String, sheet["revision"] as? String)
+        let filters = try XCTUnwrap(open["filters"] as? [String: Any])
+        let params: [String: Any] = ["projectId": projectID, "showCompleted": false, "completedCollapsed": true,
+                                     "collapsedSectionIds": ["other-section"], "filters": try XCTUnwrap(filters["state"])]
+        let request: [String: Any] = ["list": "project", "params": params, "taskIds": [id]]
+        let selected = try object(await core.call("menuRead", argumentsJSON: json(["bulk", json(request)])))
+        XCTAssertEqual(selected["selectedIds"] as? [String], [id])
+        for bad in [[""] as Any, "task1611-section", [1], [String(repeating: "x", count: 501)]] {
+            let malformed = request.merging(["params": params.merging(["collapsedSectionIds": bad]) { _, new in new }]) { _, new in new }
+            await expectFailure("INVALID_INPUT") { _ = try await core.call("menuRead", argumentsJSON: json(["bulk", json(malformed)])) }
+            await expectFailure {
+                _ = try await core.call("menuRead", argumentsJSON: json(["projectDetailFilterView", json([
+                    "projectId": projectID, "showCompleted": false, "completedCollapsed": true, "offset": 0, "limit": 100,
+                    "filters": [:] as [String: Any], "collapsedSectionIds": bad])]))
+            }
+        }
         XCTAssertEqual(writes, 0); XCTAssertEqual(journals, 0)
         await core.close()
     }

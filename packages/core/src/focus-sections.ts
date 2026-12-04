@@ -49,6 +49,15 @@ export function isTodayScheduleCandidate(
 }
 
 
+export function holdsOverdueOrDueTodayWork(tasks: readonly Task[], now: Date): boolean {
+    const endOfTodayMs = getTodayBounds(now).endOfToday.getTime();
+    return tasks.some((task) => {
+        const due = safeParseDueDate(task.dueDate)?.getTime();
+        return due !== undefined && due <= endOfTodayMs;
+    });
+}
+
+
 export interface FocusPools {
 
 

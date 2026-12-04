@@ -22,6 +22,8 @@ final class NativeDeviceKV {
         "@mindwtr_attachment_presence_reconcile_v1", "mindwtr-external-calendars", "mindwtr-system-calendar-settings",
         "mindwtr-update-available", "mindwtr-update-last-check", "mindwtr-update-latest", "mindwtr-unreachable-attachments",
         "mindwtr:mobile:first-run-onboarding:v1", "mindwtr:local-user-prompts:v1",
+        "mindwtr-analytics-distinct-id", "mindwtr-analytics-last-heartbeat-day", "mindwtr-analytics-opt-out-sent",
+        "@mindwtr/file-sync-publication-reservations-v1",
     ].map { Data($0.utf8) })
     private static let removableSecrets: Set<Data> = Set([
         "@mindwtr_webdav_password", "@mindwtr_cloud_token", "@mindwtr_sync_encryption_key_v1", "@mindwtr_dropbox_tokens",
@@ -457,6 +459,15 @@ final class NativeDeviceKV {
         } else { before = try checkedRead() }
         guard before.values[Data(name.utf8)].map({ Data($0.utf8) }) == expected.map({ Data($0.utf8) }) else { throw Self.failure }
         try mutate(changes, skipUnchanged: true)
+    }
+
+    static let calendarPushIncludeStartDatesName = "mindwtr:calendar-push-sync:include-start-dates"
+    func writeCalendarPushIncludeStartDates(_ value: String) throws {
+        guard value == "0" || value == "1" else { throw Self.invalid }
+        try requireUsable()
+        guard pending == nil else { throw Self.failure }
+        let name = Self.calendarPushIncludeStartDatesName
+        try mutate([Change(key: name, bytes: Data(name.utf8), value: value)], skipUnchanged: true)
     }
 
     private static let calendarPushNames = [

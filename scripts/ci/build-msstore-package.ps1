@@ -25,12 +25,84 @@ if (Test-Path "$buildDir/WebView2Loader.dll") {
 Copy-Item "$iconDir/Square44x44Logo.png" "$outDir\Assets\StoreLogo.png"
 Copy-Item "$iconDir/Square150x150Logo.png" "$outDir\Assets\Square150x150Logo.png"
 Copy-Item "$iconDir/Square44x44Logo.png" "$outDir\Assets\Square44x44Logo.png"
+$widgetsBoardAssets = Join-Path $iconDir 'widgets-board'
+$hasWidgetsBoardProvider = Test-Path (Join-Path $widgetsBoardAssets 'FocusLight.png')
+$widgetsBoardDependency = ''
+$widgetsBoardExtensions = ''
+if ($hasWidgetsBoardProvider) {
+  New-Item -ItemType Directory -Force -Path "$outDir\Assets\WidgetsBoard" | Out-Null
+  Copy-Item "$widgetsBoardAssets/FocusLight.png" "$outDir\Assets\WidgetsBoard\FocusLight.png"
+  Copy-Item "$widgetsBoardAssets/FocusDark.png" "$outDir\Assets\WidgetsBoard\FocusDark.png"
+  $widgetsBoardDependency = @"
+    <PackageDependency Name="Microsoft.WindowsAppRuntime.2" MinVersion="2.0.1.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+
+"@
+  $widgetsBoardExtensions = @"
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="mindwtr.exe" Arguments="--widgets-board-provider" DisplayName="Mindwtr Widgets Board provider">
+              <com:Class Id="9B2FB7C3-A790-4194-94BE-B90AC7D03C39" DisplayName="Mindwtr Widgets Board provider" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Mindwtr" Id="MindwtrWidgetsBoard" PublicFolder="Public">
+            <uap3:Properties>
+              <WidgetProvider>
+                <ProviderIcons>
+                  <Icon Path="Assets\Square44x44Logo.png" />
+                </ProviderIcons>
+                <Activation>
+                  <CreateInstance ClassId="9B2FB7C3-A790-4194-94BE-B90AC7D03C39" />
+                </Activation>
+                <Definitions>
+                  <Definition Id="FocusList" DisplayName="Today's Focus" Description="Your focus list and quick capture">
+                    <Capabilities>
+                      <Capability>
+                        <Size Name="small" />
+                      </Capability>
+                      <Capability>
+                        <Size Name="medium" />
+                      </Capability>
+                      <Capability>
+                        <Size Name="large" />
+                      </Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons>
+                        <Icon Path="Assets\Square44x44Logo.png" />
+                      </Icons>
+                      <Screenshots>
+                        <Screenshot Path="Assets\WidgetsBoard\FocusLight.png" DisplayAltText="Mindwtr focus list widget" />
+                      </Screenshots>
+                      <DarkMode>
+                        <Screenshots>
+                          <Screenshot Path="Assets\WidgetsBoard\FocusDark.png" DisplayAltText="Mindwtr focus list widget" />
+                        </Screenshots>
+                      </DarkMode>
+                      <LightMode>
+                        <Screenshots>
+                          <Screenshot Path="Assets\WidgetsBoard\FocusLight.png" DisplayAltText="Mindwtr focus list widget" />
+                        </Screenshots>
+                      </LightMode>
+                    </ThemeResources>
+                  </Definition>
+                </Definitions>
+              </WidgetProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+
+"@
+}
+Write-Host "Widgets Board provider included: $hasWidgetsBoardProvider"
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
          xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+         xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
   <Identity Name="$IdentityName" ProcessorArchitecture="x64"
             Publisher="$Publisher"
@@ -42,7 +114,7 @@ $manifest = @"
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
-  </Dependencies>
+$widgetsBoardDependency  </Dependencies>
   <Resources>
     <Resource Language="en-us" />
   </Resources>
@@ -62,7 +134,7 @@ $manifest = @"
         <uap5:Extension Category="windows.startupTask" Executable="mindwtr.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask TaskId="MindwtrStartup" Enabled="false" DisplayName="Mindwtr" />
         </uap5:Extension>
-      </Extensions>
+$widgetsBoardExtensions      </Extensions>
     </Application>
   </Applications>
   <Capabilities>

@@ -43,13 +43,13 @@ describe('MindSweepLauncher', () => {
     });
 
     it('steps into the first group and captures items to the inbox', async () => {
-        const { addTask, getByText, getByPlaceholderText } = openFlow();
+        const { addTask, getByText, getByRole } = openFlow();
         fireEvent.click(getByText('mindSweep.start'));
 
         expect(getByText('mindSweep.group.homeStuff.title')).toBeInTheDocument();
         expect(getByText('mindSweep.group.homeStuff.p1')).toBeInTheDocument();
 
-        const input = getByPlaceholderText('mindSweep.inputPlaceholder');
+        const input = getByRole('textbox', { name: 'mindSweep.inputPlaceholder' });
         fireEvent.change(input, { target: { value: 'Fix the dripping tap' } });
         fireEvent.keyDown(input, { key: 'Enter' });
 

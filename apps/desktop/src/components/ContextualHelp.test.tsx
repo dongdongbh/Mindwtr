@@ -12,23 +12,22 @@ function SwitchLanguage() {
 const t = (key: string) => key;
 describe('ContextualHelp', () => {
     beforeEach(() => localStorage.clear());
-    it('collapses on dismissal, survives remount, and can be reopened', () => {
+    it('leaves once dismissed and stays hidden across remounts', () => {
         const { unmount } = render(<ContextualHelp topic="focus" t={t} autoReveal />);
         expect(screen.getByText('onboarding.focusHint')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'common.dismiss' }));
         expect(screen.queryByText('onboarding.focusHint')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'onboarding.help: agenda.title' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
         unmount();
-        render(<ContextualHelp topic="focus" t={t} autoReveal />);
-        const help = screen.getByRole('button', { name: 'onboarding.help: agenda.title' });
-        expect(help).toHaveAttribute('aria-expanded', 'false');
-        fireEvent.click(help);
-        expect(help).toHaveAttribute('aria-expanded', 'true');
-        expect(screen.getByRole('link')).toHaveAttribute('href', 'https://docs.mindwtr.app/use/desktop#%F0%9F%8E%AF-focus');
+        const { container } = render(<ContextualHelp topic="focus" t={t} autoReveal />);
+        expect(container.firstChild).toBeNull();
     });
     it('keeps the previous Inbox dismissal and does not transfer it to other topics', () => {
         dismissDesktopOnboardingHint('inbox-project');
         const { rerender } = render(<ContextualHelp topic="inbox-project" t={t} autoReveal />);
         expect(screen.queryByText('inbox.projectHint')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'onboarding.help: inbox.title' })).not.toBeInTheDocument();
         rerender(<ContextualHelp topic="scheduling" t={t} autoReveal />);
         expect(screen.getByText('onboarding.schedulingHint')).toBeInTheDocument();
     });
@@ -50,7 +49,7 @@ describe('ContextualHelp', () => {
         );
         expect(screen.getByRole('link')).toHaveAttribute('href', 'https://docs.mindwtr.app/fr/use/desktop#proprietes-des-taches');
     });
-    it('defaults to an icon-only editor control and never reopens on remount', () => {
+    it('defaults to an icon-only editor control, never reopens on remount, and leaves once closed', () => {
         const { unmount } = render(<ContextualHelp topic="details" t={t} />);
         expect(screen.queryByText('onboarding.detailsHint')).not.toBeInTheDocument();
         const help = screen.getByRole('button', { name: 'onboarding.help: taskEdit.details' });
@@ -59,7 +58,15 @@ describe('ContextualHelp', () => {
         fireEvent.click(help);
         expect(screen.getByText('onboarding.detailsHint')).toBeInTheDocument();
         unmount();
-        render(<ContextualHelp topic="details" t={t} />);
+        const remounted = render(<ContextualHelp topic="details" t={t} />);
         expect(screen.queryByText('onboarding.detailsHint')).not.toBeInTheDocument();
+        const remountedHelp = screen.getByRole('button', { name: 'onboarding.help: taskEdit.details' });
+        fireEvent.click(remountedHelp);
+        expect(screen.getByText('onboarding.detailsHint')).toBeInTheDocument();
+        fireEvent.click(remountedHelp);
+        expect(screen.queryByRole('button', { name: 'onboarding.help: taskEdit.details' })).not.toBeInTheDocument();
+        remounted.unmount();
+        const afterClose = render(<ContextualHelp topic="details" t={t} />);
+        expect(afterClose.container.firstChild).toBeNull();
     });
 });

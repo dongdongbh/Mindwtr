@@ -35,6 +35,7 @@ import {
 import { resolveProcessInboxPlan } from './process-inbox-plan';
 import { buildQuickAddParseOptions, parseProcessInboxTitleInput } from './quick-add';
 import { resetForTests } from './store';
+import { getTaskTokenCatalog } from './task-token-usage';
 import type { Project, Area, Task } from './types';
 
 const fixture = loadProcessInboxFixture();
@@ -147,8 +148,8 @@ describe('Process Inbox steps', () => {
         expect(outcome.draft).toMatchObject({ convertToProject: true, nextAction: 'Plan trip', projectId: null });
 
         const back = answerProcessInboxStep({ choice: 'back', answers: outcome.answers,
-            draft: outcome.draft, mode: 'quick', plan: base, task, parseTitle: (title) => ({ title }) as never });
-        expect(back).toMatchObject({ type: 'flow', answers: INITIAL_PROCESS_INBOX_ANSWERS, draft: { convertToProject: false, nextAction: '' } });
+            draft: { ...outcome.draft, title: 'Visit Paris', nextAction: 'Book flights' }, mode: 'quick', plan: base, task, parseTitle: (title) => ({ title }) as never });
+        expect(back).toMatchObject({ type: 'flow', answers: INITIAL_PROCESS_INBOX_ANSWERS, draft: { title: 'Plan trip', convertToProject: false, nextAction: '' } });
     });
 
     it('takes the saved task again after the full editor, keeping the step\'s own drafts, as RN\'s reloadEditedTask (#1445)', () => {
@@ -258,7 +259,7 @@ describe('Process Inbox steps', () => {
             mode: 'quick', plan: resolveProcessInboxPlan({ features: { timeEstimates: true }, gtd: { taskEditor: { hidden: [] } } } as never),
             settings: undefined, tasks: [task], projects: [], areas: [], people: [], similarityIndex: null,
             t: (key) => ({ 'units.minutesShort': '{{minutes}} min.', 'units.hoursShort': '{{hours}} h' }[key] ?? key),
-            formatDate: () => '', now: new Date(2026, 8, 23),
+            formatDate: () => '', language: 'en', now: new Date(2026, 8, 23),
         });
         expect(view.moreOptions.organization?.timeEstimates.map(({ label }) => label)).toContain('5 min.');
     });
@@ -274,7 +275,7 @@ describe('Process Inbox steps', () => {
             projects: [project('p-z', 9, 'a-work'), project('p-later', 0, 'a-home', 'someday'), project('p-a', 1, 'a-work'), project('p-b', 0, 'a-home'),
                 project('p-wait', 1, undefined, 'waiting'), project('p-free', 0, undefined)],
             areas: [{ id: 'a-work', name: 'Work', order: 1 }, { id: 'a-home', name: 'Home', order: 0 }] as never, people: [], similarityIndex: null,
-            t: (key) => key, formatDate: () => '', now: new Date(2026, 8, 23), groupDeferredProjects,
+            t: (key) => key, formatDate: () => '', language: 'en', now: new Date(2026, 8, 23), groupDeferredProjects,
         }).project!;
         const ids = (projects: Array<{ edit: unknown }>) => projects.map((option) => (option.edit as { value: string | null }).value);
         const grouped = build(true);
@@ -291,7 +292,7 @@ describe('Process Inbox steps', () => {
             answers: { ...INITIAL_PROCESS_INBOX_ANSWERS, actionability: 'later' },
             mode: 'guided', plan: resolveProcessInboxPlan({ gtd: { inboxProcessing: { projectFirst: true }, taskEditor: { hidden: [] } } } as never),
             settings: undefined, tasks: [task], projects: [], areas: [], people: [], similarityIndex: null,
-            t: (key) => key, formatDate: () => '', now: new Date(2026, 8, 23),
+            t: (key) => key, formatDate: () => '', language: 'en', now: new Date(2026, 8, 23),
         });
         expect(view.step).toBe('later');
         expect(view.contexts).not.toBeNull();
@@ -491,7 +492,7 @@ describe('project section in Inbox processing', () => {
         const view = (draft: ReturnType<typeof createProcessInboxDraft>, sectionList = sections) => buildProcessInboxStepView({
             task, draft, answers: { actionability: 'actionable', twoMinute: 'no', execution: 'defer', oneActionAnswered: true },
             mode: 'guided', plan, settings: undefined, tasks: [task], projects, sections: sectionList, areas: [], people: [],
-            similarityIndex: null, t: (key) => key, formatDate: ((value: unknown) => String(value)) as never, now: new Date(2026, 9, 26),
+            similarityIndex: null, t: (key) => key, formatDate: ((value: unknown) => String(value)) as never, language: 'en', now: new Date(2026, 9, 26),
         });
         const draft = { ...createProcessInboxDraft(task), sectionId: 's-review' };
         const offered = view(draft).project?.sections;
@@ -504,6 +505,31 @@ describe('project section in Inbox processing', () => {
     });
 });
 
+
+it('offers saved and retained tokens in the native Inbox catalog and toggles them independently of the typed input', () => {
+    const task: Task = { id: 'inbox', title: 'Draft', status: 'inbox', contexts: ['@home'], tags: ['#current'], createdAt: '', updatedAt: '' };
+    const retained: Task = { ...task, id: 'retained', status: 'archived', contexts: ['@retained'], tags: ['#retained'] };
+    const saved = (token: string) => ({ token, rev: 1, revBy: 'test', updatedAt: '2026-11-24T00:00:00.000Z' });
+    const settings = { gtd: { taskEditor: { hidden: [] } }, taxonomy: { contexts: [saved('@saved')], tags: [saved('#unused')] } };
+    const plan = resolveProcessInboxPlan(settings);
+    const view = (draft: ReturnType<typeof createProcessInboxDraft>) => buildProcessInboxStepView({
+        task, draft, answers: { actionability: 'actionable', twoMinute: 'no', execution: 'defer', oneActionAnswered: true },
+        mode: 'guided', plan, settings, tasks: [task], tokenCatalog: getTaskTokenCatalog([task, retained], settings.taxonomy),
+        projects: [], areas: [], people: [],
+        similarityIndex: null, t: (key) => key, formatDate: (value) => String(value), language: 'en', now: new Date('2026-11-24'),
+    });
+    const draft = { ...createProcessInboxDraft(task), tokenInput: '@typing', showAdvancedOptions: true };
+    expect(view(draft).contexts?.browse.options).toEqual([
+        { token: '@home', selected: true }, { token: '@retained', selected: false }, { token: '@saved', selected: false },
+    ]);
+    expect(view(draft).moreOptions?.tags?.browse.options).toEqual([
+        { token: '#current', selected: true }, { token: '#retained', selected: false }, { token: '#unused', selected: false },
+    ]);
+    const withContext = applyProcessInboxDraftEdit(draft, { type: 'toggleContext', value: '@saved' }, plan);
+    const withTag = applyProcessInboxDraftEdit(withContext, { type: 'toggleTag', value: '#unused' }, plan);
+    expect(withTag).toMatchObject({ contexts: ['@home', '@saved'], tags: ['#current', '#unused'], tokenInput: '@typing' });
+    expect(view(withTag).moreOptions?.tags?.browse.options).toContainEqual({ token: '#unused', selected: true });
+});
 
 describe('processing project browsing and assignment (#1566)', () => {
     const task: Task = { id: 'inbox', title: 'Draft', status: 'inbox', contexts: [], tags: [], createdAt: '', updatedAt: '' };
@@ -519,7 +545,7 @@ describe('processing project browsing and assignment (#1566)', () => {
         task, draft, answers: { actionability: 'actionable', twoMinute: 'no', execution: 'defer', oneActionAnswered: true },
         mode: 'guided', plan, settings: undefined, tasks: [task], projects, areas: offeredAreas, people: [],
         sections: [{ id: 'section', projectId: 'work-project', title: 'Design', order: 0, createdAt: '', updatedAt: '' }],
-        similarityIndex: null, t: (key) => key, formatDate: ((value: unknown) => String(value)) as never, now: new Date(2026, 10, 15),
+        similarityIndex: null, t: (key) => key, formatDate: ((value: unknown) => String(value)) as never, language: 'en', now: new Date(2026, 10, 15),
     }).project!;
     const ids = (scope?: Parameters<typeof getProcessInboxProjectChoices>[3], search = '') =>
         getProcessInboxProjectChoices(projects, 'work', search, scope).filteredProjects.map((project) => project.id);

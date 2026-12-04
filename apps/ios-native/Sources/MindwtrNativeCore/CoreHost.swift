@@ -1098,6 +1098,7 @@ public final class CoreHost: @unchecked Sendable {
     public convenience init(databaseURL: URL, bundleURL: URL,
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
+                            dropboxServerFixture: Bool = false,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1107,6 +1108,7 @@ public final class CoreHost: @unchecked Sendable {
             faults.cloudKitRequest = { try await fixture.call($0) }
         }
         #endif
+        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration() }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }
@@ -1825,6 +1827,20 @@ public final class CoreHost: @unchecked Sendable {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
         return try await perform { try $0.call("iosShortcutsSnapshot", argumentsJSON: "[]") }
+    }
+
+    public func siriReminderSnapshot(preferredID: String) async throws -> String {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        let arguments = String(decoding: try JSONSerialization.data(withJSONObject: [preferredID]), as: UTF8.self)
+        return try await perform { try $0.call("iosSiriReminderSnapshot", argumentsJSON: arguments) }
+    }
+
+    public func applySiriReminder(requestJSON: String, claimsJSON: String) async throws -> String {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        let arguments = String(decoding: try JSONSerialization.data(withJSONObject: [requestJSON, claimsJSON]), as: UTF8.self)
+        return try await perform { try $0.call("iosSiriReminderApply", argumentsJSON: arguments) }
     }
 
     #if os(iOS)
@@ -2734,6 +2750,12 @@ public final class CoreHost: @unchecked Sendable {
         defer { finishOuterAdmission() }
         return try await perform { try $0.configureIsolatedProjectFileDownloadFilledFailureOnce(metadataOnly: metadataOnly) }
     }
+
+    public func configureIsolatedCommitFailure(methods: Set<String>, count: Int) async throws {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        return try await perform { try $0.configureIsolatedCommitFailure(methods: methods, count: count) }
+    }
     #endif
     #if DEBUG && os(iOS) && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     public func configureIsolatedBoardMoveCommitFailureOnce() async throws {
@@ -2915,6 +2937,7 @@ public final class CoreHost: @unchecked Sendable {
                     receipt: receipt, expectedGeneration: expectedGeneration, cancellation: token) }
             } catch {
                 try? await perform { $0.abortPhotoProviderAttachmentV3(captureID: capture.id) }
+                if let refusal = error as? NativeAttachmentDraftRefusal { throw refusal }
                 throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery")
             }
         }, onCancel: { token.cancel() })
@@ -4754,6 +4777,9 @@ private final class Engine: @unchecked Sendable {
     private var boardReactivateLogged = false
     private var boardOrderLastDiagnosticID: String?
     private static let boardOrderJournalLimit = NativeBoardOrderJournalBudget.maximumBytes
+    #if DEBUG
+    private var invocationSerial = 0
+    #endif
     #if DEBUG && os(iOS) && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
     private var boardMoveFixtureArmed = false
     private var boardMoveFixtureOriginal: String?
@@ -5398,6 +5424,7 @@ private final class Engine: @unchecked Sendable {
             faults?.configureRuntimeLifetime?(self, runtime, runtime.virtualMachine)
             #endif
             installBridge(runtime)
+            if let appInfo = NativeAppInfo.json { runtime.setObject(appInfo, forKeyedSubscript: "__mindwtrAppInfo" as NSString) }
             runtime.evaluateScript(source, withSourceURL: bundleURL)
             try checkException()
             guard let host = runtime.objectForKeyedSubscript("MindwtrHost"), !host.isUndefined, !host.isNull else {
@@ -6078,7 +6105,7 @@ private final class Engine: @unchecked Sendable {
         case .setting:
             guard Set(input.keys) == ["requestId", "edit"], let value = input["edit"] as? [String: Any],
                   let type = value["type"] as? String,
-                  ["push", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(type) else {
+                  ["push", "pushIncludeStartDates", "pushTarget", "pushColor", "deleteMindwtrCalendar"].contains(type) else {
                 throw NativeCalendarWriteError.invalid
             }
             edit = value
@@ -6324,6 +6351,14 @@ private final class Engine: @unchecked Sendable {
 
     private func calendarPushSetState(name: String, value: String?) throws {
         let turn = try requireCalendarPushTurn()
+        if NativeCalendarWriteValidation.equalID(name, NativeDeviceKV.calendarPushIncludeStartDatesName) {
+            guard turn.edit?["type"] as? String == "pushIncludeStartDates", Self.isBoolean(turn.edit?["includeStartDates"]),
+                  let include = turn.edit?["includeStartDates"] as? Bool, value == (include ? "1" : "0") else {
+                throw NativeCalendarWriteError.unavailable
+            }
+            try turn.storage.writeCalendarPushIncludeStartDates(include ? "1" : "0")
+            return
+        }
         guard let index = Self.calendarPushStateNames.firstIndex(of: name) else { throw NativeCalendarWriteError.invalid }
         let before = try turn.storage.readCalendarPushState()
         if before[index].map({ Data($0.utf8) }) == value.map({ Data($0.utf8) }) { return }
@@ -9472,7 +9507,8 @@ private final class Engine: @unchecked Sendable {
 
     private func readTaskAICanonicalWitness(_ raw: String) throws -> [String: Any] {
         let value = try NativeTaskAIJSON.object(invoke("iosTaskAIWitness", arguments: [raw]))
-        guard Set(value.keys) == Set(["language", "projectContext", "contextTaskIDs"]),
+        _ = try NativeTaskAIJSON.areaIDs(value)
+        guard Set(value.keys).subtracting(["areaIds"]) == Set(["language", "projectContext", "contextTaskIDs"]),
               NativeTaskAIJSON.text(value["language"], maximum: 100, nonempty: true),
               let ids = value["contextTaskIDs"] as? [String], ids.count <= 20, Set(ids.map { Data($0.utf8) }).count == ids.count,
               ids.allSatisfy({ NativeTaskAIJSON.text($0, maximum: 500, nonempty: true) }) else { throw NativeTaskAIJSON.invalid }
@@ -9484,7 +9520,17 @@ private final class Engine: @unchecked Sendable {
         return value
     }
 
-    private func taskAIWitness(_ request: [String: Any], contextIDs: [String]) throws -> Any {
+    private func taskAIAreas(_ ids: [String]) throws -> [[String: Any]] {
+        guard !ids.isEmpty else { return [] }
+        let slots = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let raw = try requireDatabase().execute("SELECT id,name FROM areas WHERE id IN (\(slots)) AND deletedAt IS NULL ORDER BY id", parametersJSON: Self.ownedJSON(ids))
+        guard let areas = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [[String: Any]], areas.count == ids.count else {
+            throw NativeTaskAIJSON.unavailable
+        }
+        return areas
+    }
+
+    private func taskAIWitness(_ request: [String: Any], contextIDs: [String], areaIDs: [String]) throws -> Any {
         guard let id = request["id"] as? String, let draft = request["draft"] as? [String: Any] else { throw NativeTaskAIJSON.invalid }
         let sqlite = try requireDatabase()
         let rows = try NativeJSON.jsonObject(with: Data(sqlite.execute("SELECT rowid AS _rowid,* FROM tasks WHERE id=?", parametersJSON: Self.ownedJSON([id])).utf8)) as? [[String: Any]]
@@ -9502,7 +9548,7 @@ private final class Engine: @unchecked Sendable {
             siblings.append(try NativeJSON.jsonObject(with: Data(raw.utf8)))
         }
         let features = settings["features"] as? [String: Any] ?? [:]
-        return ["task": task, "projects": projects, "siblings": siblings, "ai": settings["ai"] ?? [:],
+        return ["task": task, "areas": try taskAIAreas(areaIDs), "projects": projects, "siblings": siblings, "ai": settings["ai"] ?? [:],
                 "timeEstimates": features["timeEstimates"] ?? NSNull(), "language": settings["language"] ?? NSNull()] as [String: Any]
     }
 
@@ -9535,9 +9581,10 @@ private final class Engine: @unchecked Sendable {
         guard let provider = NativeAISettingsProjection.Provider(rawValue: configuration["provider"] as? String ?? "openai") else { throw NativeTaskAIJSON.unavailable }
         let canonical = try readTaskAICanonicalWitness(optionsRaw)
         let contextIDs = canonical["contextTaskIDs"] as! [String]
+        let areaIDs = input["operation"] as? String == "clarify" ? try NativeTaskAIJSON.areaIDs(canonical) : []
         let language = canonical["language"] as! String
         taskAIRuntimeLanguage = language
-        let witness = try taskAIWitness(input, contextIDs: contextIDs), generation = attachmentGeneration
+        let witness = try taskAIWitness(input, contextIDs: contextIDs, areaIDs: areaIDs), generation = attachmentGeneration
         let legacy = try storage.get("mindwtr-ai-key:" + provider.rawValue)
         let registry = NativeAttachmentLocalRequests()
         #if DEBUG
@@ -9558,7 +9605,7 @@ private final class Engine: @unchecked Sendable {
                       self.aiReadmittedSettingTurn == nil,
                       self.captureAITurn == nil, !self.cleanupOwed, !self.foregroundCleanupActive,
                       try Self.bindingIdentity(self.databaseURL) == library,
-                      try Self.taskAIEqual(self.taskAIWitness(input, contextIDs: contextIDs), witness) else { throw NativeTaskAIJSON.unavailable }
+                      try Self.taskAIEqual(self.taskAIWitness(input, contextIDs: contextIDs, areaIDs: areaIDs), witness) else { throw NativeTaskAIJSON.unavailable }
                 let current = try self.editorDrafts.readOwnedCheckpoint()
                 guard current?.attempt == nil, Self.taskAIEditorEqual(current?.snapshot, editor),
                       checkpoint.map({ before in current.map { before.matches($0) } ?? false }) ?? (current == nil) else { throw NativeTaskAIJSON.unavailable }
@@ -9986,7 +10033,7 @@ private final class Engine: @unchecked Sendable {
         try NativeInboxAIJSON.witness(invoke("iosInboxAIWitness", arguments: [raw]))
     }
 
-    private func inboxAIDurableWitness(_ id: String) throws -> Any {
+    private func inboxAIDurableWitness(_ id: String, areaIDs: [String]) throws -> Any {
         let sqlite = try requireDatabase()
         let raw = try sqlite.execute("SELECT rowid AS _rowid,* FROM tasks WHERE id=?", parametersJSON: Self.ownedJSON([id]))
         guard let rows = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [[String: Any]], rows.count == 1,
@@ -9998,7 +10045,7 @@ private final class Engine: @unchecked Sendable {
         }
         let settings = try taskAISettings()
         let contexts = try NativeJSON.jsonObject(with: Data(sqlite.execute("SELECT id,contexts FROM tasks WHERE deletedAt IS NULL AND purgedAt IS NULL AND status<>'archived' AND contexts IS NOT NULL AND contexts<>'[]' ORDER BY id").utf8))
-        return ["task": task, "project": project, "contexts": contexts, "ai": settings["ai"] ?? [:],
+        return ["task": task, "areas": try taskAIAreas(areaIDs), "project": project, "contexts": contexts, "ai": settings["ai"] ?? [:],
                 "features": (settings["features"] as? [String: Any])?["timeEstimates"] ?? NSNull(),
                 "language": settings["language"] ?? NSNull()] as [String: Any]
     }
@@ -10014,7 +10061,8 @@ private final class Engine: @unchecked Sendable {
         let language = canonical["language"] as! String; taskAIRuntimeLanguage = language
         let settings = try taskAISettings(), configuration = settings["ai"] as? [String: Any] ?? [:]
         guard let provider = NativeAISettingsProjection.Provider(rawValue: configuration["provider"] as? String ?? "openai") else { throw NativeTaskAIJSON.unavailable }
-        let witness = try inboxAIDurableWitness(id), generation = attachmentGeneration
+        let areaIDs = try NativeTaskAIJSON.areaIDs(canonical)
+        let witness = try inboxAIDurableWitness(id, areaIDs: areaIDs), generation = attachmentGeneration
         let legacy = try storage.get("mindwtr-ai-key:" + provider.rawValue)
         let registry = NativeAttachmentLocalRequests()
         #if DEBUG
@@ -10036,7 +10084,7 @@ private final class Engine: @unchecked Sendable {
                       self.captureAITurn == nil,
                       !self.cleanupOwed, !self.foregroundCleanupActive, try self.editorDrafts.read() == nil,
                       try Self.bindingIdentity(self.databaseURL) == library,
-                      try Self.taskAIEqual(self.inboxAIDurableWitness(id), witness) else { throw NativeTaskAIJSON.unavailable }
+                      try Self.taskAIEqual(self.inboxAIDurableWitness(id, areaIDs: areaIDs), witness) else { throw NativeTaskAIJSON.unavailable }
                 try storage.validateAIProviderDeviceMetadataRead()
             })
         return TaskAIPreload(secrets: secrets, provider: provider, legacy: legacy, http: http)
@@ -10614,6 +10662,7 @@ private final class Engine: @unchecked Sendable {
     }
     private func attachmentDraftOperation(_ action: () throws -> String) throws -> String {
         do { return try action() }
+        catch let refusal as NativeAttachmentDraftRefusal { throw refusal }
         catch { throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery") }
     }
     func beginAttachmentDraft(expectedSession: String, expectedGeneration: Int) throws -> String {
@@ -15120,7 +15169,6 @@ private final class Engine: @unchecked Sendable {
                         guard Set(row.keys) == Set(["id", "label", "visible", "status", "visibility", "sheet"]),
                               let field = row["id"] as? String, Self.taskEditorFields.contains(field),
                               seen.insert(field).inserted,
-                              !Self.taskEditorFixedFields.contains(field) || section == "basic",
                               row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
                               let visibility = row["visibility"] as? [String: Any],
                               Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
@@ -19800,7 +19848,6 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static let taskEditorFields: Set<String> = Set(["status", "project", "area", "contexts", "dueDate", "section", "startTime", "reviewAt", "recurrence", "tags", "description", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"])
-    private static let taskEditorFixedFields: Set<String> = Set(["status", "project", "section", "area"])
 
     private static func validTaskEditorFieldSheet(_ value: Any?, row: [String: Any], groupID: String, groupTitle: String) -> Bool {
         guard let field = row["id"] as? String,
@@ -19816,7 +19863,6 @@ private final class Engine: @unchecked Sendable {
               let order = sheet["order"] as? [String: Any],
               Set(order.keys) == Set(["label", "moveUp", "moveDown"]), order["label"] is String,
               validTaskEditorMoveControl(order["moveUp"]), validTaskEditorMoveControl(order["moveDown"]) else { return false }
-        if taskEditorFixedFields.contains(field) { return sheet["sections"] is NSNull }
         let sectionIDs = ["basic", "scheduling", "organization", "details"]
         guard let sections = sheet["sections"] as? [String: Any],
               Set(sections.keys) == Set(["label", "options"]), sections["label"] is String,
@@ -19898,7 +19944,7 @@ private final class Engine: @unchecked Sendable {
         case "taskEditorPreset": return ["simple", "standard", "full"].contains(edit["value"] as? String ?? "")
         case "taskEditorSectionOpen": return ["scheduling", "organization", "details"].contains(edit["section"] as? String ?? "") && isBoolean(edit["value"])
         case "taskEditorFieldVisible": return taskEditorFields.contains(edit["field"] as? String ?? "") && isBoolean(edit["value"])
-        case "taskEditorFieldSection": return taskEditorFields.subtracting(taskEditorFixedFields).contains(edit["field"] as? String ?? "") && ["basic", "scheduling", "organization", "details"].contains(edit["value"] as? String ?? "")
+        case "taskEditorFieldSection": return taskEditorFields.contains(edit["field"] as? String ?? "") && ["basic", "scheduling", "organization", "details"].contains(edit["value"] as? String ?? "")
         case "taskEditorOrder": return taskEditorFields.contains(edit["field"] as? String ?? "") && validTaskEditorOrderValue(edit["value"])
         case "defaultArea": return (edit["value"] as? String).map { $0.utf16.count <= 500 } == true
         case "defaultScheduleTime": return (edit["value"] as? String).map { $0.utf16.count <= 50 } == true
@@ -19942,7 +19988,7 @@ private final class Engine: @unchecked Sendable {
                 if field == "sections" {
                     return map.count <= 19 && map.allSatisfy { (fields.contains($0.key) || $0.key == "textDirection") && sections.contains($0.value as? String ?? "") }
                 }
-                return map.count <= 4 && map.allSatisfy { sections.contains($0.key) && isBoolean($0.value) }
+                return map.allSatisfy { !sections.contains($0.key) || isBoolean($0.value) }
             }
         }
         if type == "taskEditorSectionOpen" {
@@ -20571,8 +20617,8 @@ private final class Engine: @unchecked Sendable {
     private static func isProjectTaskSort(_ value: Any?, chosen: Bool = false) -> Bool {
         if !chosen && value is NSNull { return true }
         guard let sort = value as? String else { return false }
-        return (chosen ? ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc"]
-                       : ["due", "start", "review", "timeEstimate", "title", "created", "created-desc", "completed"]).contains(sort)
+        return (chosen ? ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc"]
+                       : ["due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc", "completed"]).contains(sort)
     }
 
     private static func validProjectTaskSortResult(_ result: [String: Any], projectID: String) -> Bool {
@@ -20601,7 +20647,7 @@ private final class Engine: @unchecked Sendable {
               Self.isProjectTaskSort(options["effectiveSortBy"], chosen: true),
               let effective = options["effectiveSortBy"] as? String,
               let label = options["label"] as? String, label.utf16.count <= 100_000,
-              let choices = options["choices"] as? [[String: Any]], !choices.isEmpty, choices.count <= 8,
+              let choices = options["choices"] as? [[String: Any]], !choices.isEmpty, choices.count <= 9,
               choices.allSatisfy({ choice in
                   Set(choice.keys) == Set(["id", "label", "selected"])
                     && Self.isProjectTaskSort(choice["id"], chosen: true)
@@ -22061,10 +22107,11 @@ private final class Engine: @unchecked Sendable {
         guard request["source"] as? String == "project",
               ["inbox", "next", "waiting", "someday", "done", "reference"].contains(request["status"] as? String ?? ""),
               let params = request["params"] as? [String: Any],
-              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]),
+              Set(params.keys).isSubset(of: ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]),
               let projectID = params["projectId"] as? String, !projectID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               projectID.utf16.count <= 500,
               isBoolean(params["showCompleted"]), isBoolean(params["completedCollapsed"]),
+              isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
               params["filters"] is [String: Any],
               params["filterSheetOpen"] == nil || isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else { return false }
         var selection = request
@@ -22275,13 +22322,19 @@ private final class Engine: @unchecked Sendable {
         return validTaskListMoveRequest(selection, source: source)
     }
 
-    private static func validInboxOrganizeDraft(_ draft: [String: Any]) -> Bool {
-        let fields = ["status", "projectChoice", "areaChoice", "contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho"]
-        return Set(draft.keys) == Set(fields) && fields.allSatisfy {
-            guard let value = draft[$0] as? String else { return false }
-            return value.utf16.count <= 2_000_000
+    private static func validInboxOrganizeDraft(_ draft: [String: Any], complete: Bool = true) -> Bool {
+        let required: Set<String> = ["status", "projectChoice", "areaChoice", "contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho"]
+        let estimates: Set<String> = ["estimateChoice", "estimateText"]
+        guard !complete || required.isSubset(of: draft.keys) else { return false }
+        return draft.allSatisfy { field, raw in
+            guard let value = raw as? String else { return false }
+            if field == "priorityChoice" { return Self.bulkOrganizePriorityChoices.contains(value) }
+            if field == "personChoice" { return Self.bulkOrganizePersonChoices.union(["set"]).contains(value) }
+            return estimates.contains(field) ? value.utf16.count <= 100 : required.contains(field) && value.utf16.count <= 2_000_000
         }
     }
+    private static let bulkOrganizePriorityChoices: Set<String> = ["__KEEP__", "__NONE__", "low", "medium", "high", "urgent"]
+    private static let bulkOrganizePersonChoices: Set<String> = ["__KEEP__", "__NONE__"]
 
     private static func validTaskListOrganizeRequest(_ request: [String: Any], source: String = "inbox") -> Bool {
         guard Set(request.keys) == Set(["requestId", "taskIds", "taskRevisions", "draft", "params", "source"]),
@@ -22289,10 +22342,10 @@ private final class Engine: @unchecked Sendable {
         var selection = request
         selection.removeValue(forKey: "draft")
         selection["status"] = "next"
-        return validTaskListMoveRequest(selection, source: source, statusLists: reviewOrganize(request, source: source))
+        return validTaskListMoveRequest(selection, source: source, statusLists: shownListOrganize(request, source: source))
     }
-    private static func reviewOrganize(_ request: [String: Any], source: String) -> Bool {
-        source == "inbox" && request["source"] as? String == "review"
+    private static func shownListOrganize(_ request: [String: Any], source: String) -> Bool {
+        source == "inbox" && ["review", "contexts"].contains(request["source"] as? String ?? "")
     }
     private static func validTaskListOrganizeDestinationCreateRequest(_ request: [String: Any], source: String = "inbox") -> Bool {
         guard Set(request.keys) == Set(["requestId", "taskIds", "taskRevisions", "draft", "params", "source", "kind", "name", "offerRevision"]),
@@ -22305,7 +22358,7 @@ private final class Engine: @unchecked Sendable {
         selection.removeValue(forKey: "draft")
         for field in ["kind", "name", "offerRevision"] { selection.removeValue(forKey: field) }
         selection["status"] = "next"
-        return validTaskListMoveRequest(selection, source: source, statusLists: reviewOrganize(request, source: source))
+        return validTaskListMoveRequest(selection, source: source, statusLists: shownListOrganize(request, source: source))
     }
 
     private static func validTaskListRemoveTagResult(_ result: [String: Any], request: [String: Any], allowNoop: Bool = false) -> Bool {
@@ -25098,6 +25151,10 @@ private final class Engine: @unchecked Sendable {
             guard command.version == 2, command.editorDraft == nil, !retainedOrdinary else { throw NativeShortcutCaptureBatch.invalid }
             return try arguments(command.method, command.argumentsJSON)
         }
+        if ["iosSiriReminderApply", "iosProjectRepeatWrite", "iosLinkTitleWrite", "iosLinkTitleSetting", "capturePicker"].contains(command.method) {
+            guard command.version == 2, command.editorDraft == nil else { throw HostFailure("Malformed native write journal") }
+            return try arguments(command.method, command.argumentsJSON)
+        }
         if command.method == "iosWidgetCompletionCommit" {
             guard command.version == 2, command.editorDraft == nil, command.argumentsJSON.utf8.count <= 12_610_000,
                   try NativeJSON.hasUniqueObjectKeys(command.argumentsJSON),
@@ -26560,6 +26617,13 @@ private final class Engine: @unchecked Sendable {
         return true
     }
 
+    private static func isOptionalProjectSectionIDList(_ value: Any?) -> Bool {
+        guard let value else { return true }
+        return (value as? [String])?.allSatisfy({
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 500
+        }) == true
+    }
+
     private static func isBoolean(_ value: Any?) -> Bool {
         guard let number = value as? NSNumber else { return false }
         return CFGetTypeID(number) == CFBooleanGetTypeID()
@@ -26795,10 +26859,15 @@ private final class Engine: @unchecked Sendable {
                 && faults?.secretService == "mindwtr.native-keychain.fixture." + identifier
                 && Self.equalJSON(context, ["outcome": "injected"])
         #endif
+        case "Native iOS owed task view read loaded":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"])
         case "Native iOS Process Inbox editor reloaded":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"])
         case "Native iOS system search kept on app lock re-read":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-search-lock-reread", "outcome": "kept"])
+        case "Native iOS analytics heartbeat finished":
+            valid = Set(context.keys) == ["releaseCheck", "sent"] && context["releaseCheck"] as? String == "v1.3.9/ios-analytics-heartbeat"
+                && ["true", "false"].contains(context["sent"] as? String ?? "")
         case "Native iOS startup prompts read":
             valid = Set(context.keys) == ["releaseCheck", "outcome"] && context["releaseCheck"] as? String == "v1.3.9/ios-startup-prompts"
                 && ["onboarding", "donation", "announcement", "none", "held", "failed"].contains(context["outcome"] as? String ?? "")
@@ -26852,6 +26921,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-reminder-lifecycle", "outcome": "confirmed"])
         case "Native iOS foreground activation refreshed":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-foreground-activation", "outcome": "refreshed"])
+        case "Native iOS App lock skipped without a device passcode":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.0/app-lock-device-local", "outcome": "device-unavailable"])
         case "Native iOS Inbox paging recovered":
             valid = Set(context.keys) == Set(["releaseCheck", "outcome", "count"])
                 && context["releaseCheck"] as? String == "v1.3.5/ios-inbox-paging"
@@ -26933,6 +27004,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sandbox-lifecycle", fixed: ["operation": "retire", "outcome": "refused", "workspace": "personal"])
         case "Native iOS reminder response settled":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-reminder-response-settled", tokens: ["action", "outcome"])
+        case "Native iOS reminder responses resumed":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-reminder-response-resumed", fixed: ["outcome": "resumed"])
         case "Native iOS personal intake check failed":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-intake-check", fixed: ["operation": "intake-check"], tokens: ["check", "outcome", "unfinished"])
         case "Native iOS task editor dismissed on navigation":
@@ -26955,6 +27028,22 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync", tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
         case "Native iOS sync cancelled without a restart":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
+        case "Native iOS stale sync finished its operation":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS backup result shown":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-backup-result-model", fixed: ["outcome": "shown"], tokens: ["operation"])
+        case "Native iOS Someday order retry returned":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-someday-order-retry-dropped", tokens: ["reason"])
+        case "Native iOS Retry tap returned":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-retry-tap-returned", tokens: ["reason"])
+        case "Native iOS analytics opt-out finished":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-analytics-opt-out", tokens: ["optedOut", "sent"])
+        case "Native iOS link title lookup":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-link-title-fetch", tokens: ["kind", "outcome"])
+        case "Native iOS saved list kept Today widget filter":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-widget-saved-list-filter", fixed: ["outcome": "preserved"])
+        case "Native iOS attachment refusal shown":
+            valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":
             valid = Self.clientDiagnostic(context, "v1.3.5/ios-reminders-foreground", fixed: ["outcome": "stopped"])
         case "Native iOS ordinary project next action confirmed":
@@ -27051,6 +27140,7 @@ private final class Engine: @unchecked Sendable {
               let edit = request["edit"] as? [String: Any], Set(edit.keys) == Set(["type", "value"]),
               let type = edit["type"] as? String,
               type == "debugLogging" && Self.isBoolean(edit["value"])
+                || type == "analyticsOptOut" && Self.isBoolean(edit["value"])
                 || type == "archiveRetentionDays" && Self.isInteger(edit["value"])
                     && (edit["value"] as? NSNumber).map({ (0.0...36_500.0).contains($0.doubleValue) }) == true else {
             throw HostFailure("INVALID_INPUT: Invalid Data setting request")
@@ -27409,7 +27499,7 @@ private final class Engine: @unchecked Sendable {
                 guard Set(input.keys) == Set(["requestId", "sortBy", "expected"]),
                       let id = input["requestId"] as? String, id == UUID(uuidString: id)?.uuidString.lowercased(),
                       let sortBy = input["sortBy"] as? String,
-                      ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc"].contains(sortBy),
+                      ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc"].contains(sortBy),
                       let expected = input["expected"] as? [String: Any], Set(expected.keys) == Set(["sortBy"]),
                       expected["sortBy"] is NSNull || (expected["sortBy"] as? String).map({ $0.utf16.count <= 500 }) == true else {
                     throw HostFailure("INVALID_INPUT: Task list sort needs an exact choice, raw token, and lowercase UUID")
@@ -27716,7 +27806,7 @@ private final class Engine: @unchecked Sendable {
                 throw HostFailure("INVALID_INPUT: Notification open requires a bounded route payload")
             }
         }
-        if ["inboxView", "captureOpenContext", "captureAutocomplete", "captureAudioAdmit", "captureView", "captureEdit", "captureSubmit", "setAreaFilter", "taskView", "taskOpenTab", "taskViewReferenceTarget", "editDraft", "destinationPicker", "search", "mindSweepGuide", "mindSweepAdd",
+        if ["inboxView", "captureOpenContext", "captureAutocomplete", "captureAudioAdmit", "captureView", "captureEdit", "capturePicker", "captureSubmit", "setAreaFilter", "taskView", "taskOpenTab", "taskViewReferenceTarget", "editDraft", "destinationPicker", "search", "mindSweepGuide", "mindSweepAdd",
             "calendarComposerOpen", "calendarComposerEdit", "calendarComposerSave", "calendarEventTaskCreate", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome",
             "notificationSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectCalendarReferenceOptions", "projectDateWrite", "projectCalendarReferenceWrite", "projectDateRetryOutcome", "projectCalendarReferenceRetryOutcome", "projectAreaWrite", "projectAreaRetryOutcome"].contains(method) {
             guard let json = args.first as? String,
@@ -29304,12 +29394,14 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static func validateBoardFilters(_ value: Any) throws {
-        let filterFields: Set<String> = ["searchQuery", "tokens", "excludedTokens", "projects", "contextMatchMode", "tagMatchMode", "duePreset"]
+        let filterFields: Set<String> = ["searchQuery", "tokens", "excludedTokens", "projects", "contextMatchMode", "tagMatchMode", "duePreset", "anyDateRange"]
         guard let filters = value as? [String: Any], Set(filters.keys).isSubset(of: filterFields) else {
             throw HostFailure("Unsupported native Board filters")
         }
         for (field, value) in filters {
-            if ["tokens", "excludedTokens", "projects"].contains(field) {
+            if field == "anyDateRange" {
+                guard isBoardDateRange(value) else { throw HostFailure("Unsupported native Board filters") }
+            } else if ["tokens", "excludedTokens", "projects"].contains(field) {
                 guard let values = value as? [String], values.count <= 100,
                       values.allSatisfy({ $0.utf16.count <= 500 }) else { throw HostFailure("Unsupported native Board filters") }
             } else if field != "duePreset" || !(value is NSNull) {
@@ -29318,6 +29410,11 @@ private final class Engine: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    private static func isBoardDateRange(_ value: Any) -> Bool {
+        guard let range = value as? [String: Any], !range.isEmpty, range.count <= 3 else { return false }
+        return range.values.allSatisfy { ($0 as? String).map { !$0.isEmpty && $0.utf16.count <= 500 } == true }
     }
 
     private static func validateContextsFilters(_ value: Any) throws {
@@ -29351,7 +29448,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "syncBadge", "moveDialog"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -29388,7 +29485,10 @@ private final class Engine: @unchecked Sendable {
                     }
                 }
             }
-            if ["dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport"].contains(name), !input.isEmpty { throw HostFailure("INVALID_INPUT: Unsupported Data settings read") }
+            if name == "dataSettings", !input.isEmpty, !(input.count == 1 && input["archiveRetentionGuide"] as? Bool == true) {
+                throw HostFailure("INVALID_INPUT: Unsupported Data settings read")
+            }
+            if ["dataBackup", "dataCsvExport", "dataTaskNotesExport"].contains(name), !input.isEmpty { throw HostFailure("INVALID_INPUT: Unsupported Data settings read") }
             if name == "bulk" {
                 let referenceSelection = input["list"] as? String == "reference"
                 let inboxSelection = input["list"] as? String == "inbox"
@@ -29401,8 +29501,7 @@ private final class Engine: @unchecked Sendable {
                     : waitingSelection ? "Waiting" : somedaySelection ? "Someday" : reviewSelection ? "Review" : contextsSelection ? "Contexts" : "Done"
                 let selectionKeys: Set<String> = ["list", "params", "taskIds", "anchorId", "selectionEdit", "rangeSelectMode", "busy", "picker", "organize"]
                 guard json.utf8.count <= 2_000_000, ["done", "reference", "inbox", "project", "waiting", "someday", "review", "contexts"].contains(input["list"] as? String ?? ""),
-                      !(reviewSelection || contextsSelection) || ((contextsSelection ? input["organize"] == nil && input["picker"] == nil
-                          : input["picker"] == nil || input["organize"] != nil) && input["rangeSelectMode"] as? Bool != true),
+                      !(reviewSelection || contextsSelection) || ((input["picker"] == nil || input["organize"] != nil) && input["rangeSelectMode"] as? Bool != true),
                       Set(input.keys).isSubset(of: selectionKeys),
                       input["rangeSelectMode"] == nil || Self.isBoolean(input["rangeSelectMode"]),
                       input["busy"] == nil || Self.isBoolean(input["busy"]),
@@ -29418,7 +29517,7 @@ private final class Engine: @unchecked Sendable {
                     if contextsSelection { try Self.validateContextsFilters(params["filters"] as Any) }
                 } else if let params = input["params"] {
                     let parameterKeys: Set<String> = projectSelection
-                        ? ["projectId", "showCompleted", "completedCollapsed", "filters", "filterSheetOpen"]
+                        ? ["projectId", "showCompleted", "completedCollapsed", "collapsedSectionIds", "filters", "filterSheetOpen"]
                         : referenceSelection ? ["groupBy", "includeArchivedProjects", "collapsedGroupIds", "filters"]
                         : inboxSelection ? ["groupBy", "collapsedGroupIds", "filters"]
                         : waitingSelection ? ["person"]
@@ -29433,6 +29532,7 @@ private final class Engine: @unchecked Sendable {
                     guard try NativeJSON.hasUniqueObjectKeys(json), let params = input["params"] as? [String: Any],
                           let id = params["projectId"] as? String, !id.isEmpty, id.utf16.count <= 500,
                           Self.isBoolean(params["showCompleted"]), Self.isBoolean(params["completedCollapsed"]),
+                          Self.isOptionalProjectSectionIDList(params["collapsedSectionIds"]),
                           params["filters"] is [String: Any],
                           params["filterSheetOpen"] == nil || Self.isBoolean(params["filterSheetOpen"]) && params["filterSheetOpen"] as? Bool == false else {
                         throw HostFailure("INVALID_INPUT: Project selection requires the accepted project view context")
@@ -29446,30 +29546,31 @@ private final class Engine: @unchecked Sendable {
                     }
                 }
                 if let organize = input["organize"] {
-                    guard inboxSelection || projectSelection || reviewSelection, let value = organize as? [String: Any],
+                    guard inboxSelection || projectSelection || reviewSelection || contextsSelection, let value = organize as? [String: Any],
                           Set(value.keys).isSubset(of: ["draft", "edit"]) else {
                         throw HostFailure("INVALID_INPUT: Inbox Organize requires a bounded draft and edit")
                     }
                     if let draft = value["draft"] {
-                        let fields: Set<String> = ["status", "projectChoice", "areaChoice", "contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho"]
-                        guard let draft = draft as? [String: String], Set(draft.keys).isSubset(of: fields),
-                              draft.values.allSatisfy({ $0.utf16.count <= 2_000_000 }) else {
+                        guard let draft = draft as? [String: Any], Self.validInboxOrganizeDraft(draft, complete: false) else {
                             throw HostFailure("INVALID_INPUT: Inbox Organize draft must contain only bounded text fields")
                         }
                     }
                     if let edit = value["edit"] {
                         guard let edit = edit as? [String: Any], let type = edit["type"] as? String,
-                              ["setStatus", "setProject", "setArea", "setText"].contains(type),
+                              ["setStatus", "setProject", "setArea", "setEstimate", "setPriority", "setPerson", "setText"].contains(type),
                               Set(edit.keys) == Set(type == "setText" ? ["type", "field", "value"] : ["type", "value"]),
                               let text = edit["value"] as? String, text.utf16.count <= 2_000_000,
-                              type != "setText" || ["contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho"].contains(edit["field"] as? String ?? "") else {
+                              (type != "setEstimate" && edit["field"] as? String != "estimateText") || text.utf16.count <= 100,
+                              type != "setPriority" || Self.bulkOrganizePriorityChoices.contains(text),
+                              type != "setPerson" || Self.bulkOrganizePersonChoices.contains(text),
+                              type != "setText" || ["contexts", "tags", "startDate", "dueDate", "reviewDate", "delegateWho", "estimateText"].contains(edit["field"] as? String ?? "") else {
                             throw HostFailure("INVALID_INPUT: Inbox Organize edit must match a core control")
                         }
                     }
                 }
                 if let picker = input["picker"] {
                     guard let value = picker as? [String: Any], Set(value.keys).isSubset(of: ["kind", "query", "offset", "limit", "revision"]),
-                          value["kind"] as? String == "removeTag" || ((inboxSelection || projectSelection || reviewSelection) && input["organize"] != nil && ["project", "area"].contains(value["kind"] as? String ?? "")),
+                          value["kind"] as? String == "removeTag" || ((inboxSelection || projectSelection || reviewSelection || contextsSelection) && input["organize"] != nil && ["project", "area"].contains(value["kind"] as? String ?? "")),
                           value["query"] == nil || (value["query"] as? String).map({ $0.utf16.count <= 500 }) == true,
                           value["offset"] == nil || Self.isInteger(value["offset"]) && (0...9_007_199_254_740_991).contains((value["offset"] as? NSNumber)?.doubleValue ?? -1),
                           value["limit"] == nil || Self.isInteger(value["limit"]) && (1...100).contains((value["limit"] as? NSNumber)?.intValue ?? 0),
@@ -29508,6 +29609,14 @@ private final class Engine: @unchecked Sendable {
             }
             if name == "generalSettings" {
                 guard input.isEmpty, json.utf8.count <= 4_096 else { throw HostFailure("Unsupported native General Settings input") }
+            }
+            if name == "linkTitleTarget" {
+                let kind = input["kind"] as? String ?? ""
+                let keys: Set<String> = kind == "capture" ? ["kind", "taskId", "text"] : ["kind", "taskId", "attachmentId"]
+                guard ["capture", "attachment"].contains(kind), Set(input.keys) == keys,
+                      input.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 10_000 } == true }) else {
+                    throw HostFailure("INVALID_INPUT: Unsupported native link title target")
+                }
             }
             if name == "settingsMenu" {
                 guard json.utf8.count <= 2_000_000,
@@ -29601,7 +29710,7 @@ private final class Engine: @unchecked Sendable {
                 let picker = name == "projectDetailFilterOptions"
                 let required: Set<String> = ["projectId", "offset", "limit", "showCompleted", "completedCollapsed", "filters"]
                 let requiredFields = picker ? required.union(["picker", "query"]) : required
-                let allowed = requiredFields.union(picker ? ["revision"] : ["revision", "filterEdit", "filterSheetOpen"])
+                let allowed = requiredFields.union(picker ? ["revision", "collapsedSectionIds"] : ["revision", "filterEdit", "filterSheetOpen", "collapsedSectionIds"])
                 guard json.utf8.count <= 2_000_000,
                       requiredFields.isSubset(of: Set(input.keys)), Set(input.keys).isSubset(of: allowed),
                       let id = input["projectId"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -29613,7 +29722,8 @@ private final class Engine: @unchecked Sendable {
                       input["revision"] == nil || input["revision"] is String,
                       offset.doubleValue == 0 || input["revision"] is String,
                       input["filterEdit"] == nil || input["filterEdit"] is [String: Any],
-                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]) else {
+                      input["filterSheetOpen"] == nil || Self.isBoolean(input["filterSheetOpen"]),
+                      Self.isOptionalProjectSectionIDList(input["collapsedSectionIds"]) else {
                     throw HostFailure("Unsupported native Project task filter input")
                 }
                 if picker {
@@ -29656,12 +29766,13 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             let focusFields: [String: Set<String>] = [
-                "focus": ["limit", "controls", "controlEdit"],
+                "focus": ["limit", "controls", "controlEdit", "todayWidgetFilter"],
                 "focusSection": ["key", "offset", "limit", "revision", "controls"],
                 "focusControls": ["list", "offset", "limit", "revision", "controls", "query"],
             ]
             if let fields = focusFields[name] {
-                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields) else {
+                guard input["controls"] is [String: Any], Set(input.keys).isSubset(of: fields),
+                      input["todayWidgetFilter"] == nil || input["todayWidgetFilter"] as? String == "hold" else {
                     throw HostFailure("Unsupported native Focus read or missing controls object")
                 }
             }
@@ -29682,8 +29793,8 @@ private final class Engine: @unchecked Sendable {
             let reviewFields: [String: Set<String>] = [
                 "reviewOverview": ["expandedLaterProjectIds", "scope", "expandedAreaIds", "expandedProjectIds", "expansionEdit", "offset", "limit", "revision"],
                 "dailyReview": ["checkpoint", "offset", "limit", "revision"],
-                "weeklyReview": ["expandedLaterProjectIds", "checkpoint", "expandedProjectId", "keepProjectsStep", "keepStaleStep", "includeStaleProjectCards", "offset", "limit", "revision"],
-                "weeklyReviewList": ["expandedLaterProjectIds", "checkpoint", "expandedProjectId", "keepProjectsStep", "keepStaleStep", "includeStaleProjectCards", "list", "key", "offset", "limit", "revision"],
+                "weeklyReview": ["expandedLaterProjectIds", "checkpoint", "expandedProjectId", "keepProjectsStep", "keepStaleStep", "includeStaleProjectCards", "recapGroupBy", "offset", "limit", "revision"],
+                "weeklyReviewList": ["expandedLaterProjectIds", "checkpoint", "expandedProjectId", "keepProjectsStep", "keepStaleStep", "includeStaleProjectCards", "recapGroupBy", "list", "key", "offset", "limit", "revision"],
             ]
             if let fields = reviewFields[name], !Set(input.keys).isSubset(of: fields) {
                 throw HostFailure("Unsupported native Review browsing input")
@@ -29722,9 +29833,12 @@ private final class Engine: @unchecked Sendable {
                 }
                 if let value = input["filters"] { try Self.validateBoardFilters(value) }
                 if let value = input["filterEdit"] {
-                    guard let edit = value as? [String: Any], edit["type"] is String,
+                    guard let edit = value as? [String: Any], let type = edit["type"] as? String,
                           Set(edit.keys).isSubset(of: ["type", "value", "kind", "preset"]),
-                          edit.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 2000 } == true }) else {
+                          edit.allSatisfy({ entry in
+                              (entry.value as? String).map { $0.utf16.count <= 2000 } == true
+                                  || (type == "setAnyDateRange" && entry.key == "value" && (entry.value is NSNull || Self.isBoardDateRange(entry.value)))
+                          }) else {
                         throw HostFailure("Unsupported native Board filter edit")
                     }
                 }
@@ -30232,11 +30346,28 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    static func movedSyncDirectoryPath(bookmark: Data, saved: String) -> String? {
+        var stale = false
+        #if os(macOS)
+        let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
+        #else
+        let options: URL.BookmarkResolutionOptions = []
+        #endif
+        guard let resolved = try? URL(resolvingBookmarkData: bookmark, options: options, relativeTo: nil, bookmarkDataIsStale: &stale),
+              !stale, resolved.isFileURL, let savedURL = URL(string: saved), savedURL.isFileURL,
+              savedURL.lastPathComponent == "data.json" else { return nil }
+        let current = resolved.standardizedFileURL.appendingPathComponent("data.json", isDirectory: false).absoluteString
+        guard Data(current.utf8) != Data(saved.utf8), current.utf8.count <= 16 * 1024,
+              resolved.standardizedFileURL.lastPathComponent == savedURL.deletingLastPathComponent().lastPathComponent else { return nil }
+        return current
+    }
+
+    private static let storedFileDirectoryCommands: Set<String> = ["syncPull", "syncStored", "syncResume", "syncLeave", "syncChange", "runSyncEncryptionAction"]
     func foregroundDirectorySyncSettings(command: String, requestJSON: String, pickedBookmark: Data?, cancellation: NativeAttachmentCancellation) throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
         try denyCleanupOwner()
-        guard ["openSyncSettings", "syncSettings", "closeSyncSettings", "selectSyncBackend", "pickSyncFolder", "syncNow", "syncPull",
-               "continueSyncWithoutFiles"].contains(command),
+        guard ["openSyncSettings", "syncSettings", "closeSyncSettings", "selectSyncBackend", "pickSyncFolder", "syncNow",
+               "continueSyncWithoutFiles"].contains(command) || Self.storedFileDirectoryCommands.contains(command),
               requestJSON.utf8.count <= 128 * 1024, try NativeJSON.hasUniqueObjectKeys(requestJSON),
               let input = try NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
               Self.validMissingFilesAnswer(command, input, pickedBookmark: pickedBookmark, directory: true),
@@ -30276,13 +30407,22 @@ private final class Engine: @unchecked Sendable {
                 guard try NativeJSON.hasUniqueObjectKeys(text), let request = try NativeJSON.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Self.foregroundSyncFailure }
                 if request["phase"] as? String == "begin" {
                     try cancellation.check()
-                    guard command == "pickSyncFolder" || command == "syncNow" || command == "syncPull" || command == "continueSyncWithoutFiles"
+                    guard command == "pickSyncFolder" || command == "syncNow" || command == "continueSyncWithoutFiles"
+                            || Self.storedFileDirectoryCommands.contains(command)
                             || command == "selectSyncBackend" && input["option"] as? String == "file" else { throw Self.foregroundSyncFailure }
                     guard Set(request.keys) == Set(["phase", "picked", "probe", "path", "bookmark"]),
                           Self.isBoolean(request["picked"]), let picked = request["picked"] as? Bool,
                           Self.isBoolean(request["probe"]), let probe = request["probe"] as? Bool,
                           self.fileSyncTurn == nil, !self.fileSyncCloseFailed else { throw Self.foregroundSyncFailure }
-                    let saved = try storage.multiGet(names).map(\.1)
+                    var saved = try storage.multiGet(names).map(\.1)
+                    var moved = false
+                    if !picked, !probe, saved[0] == "file", let path = saved[1], !path.isEmpty, let encoded = saved[2],
+                       let decoded = Data(base64Encoded: encoded), !decoded.isEmpty,
+                       let current = Self.movedSyncDirectoryPath(bookmark: decoded, saved: path) {
+                        try storage.set("@mindwtr_sync_path", current)
+                        saved = try storage.multiGet(names).map(\.1)
+                        moved = true
+                    }
                     let bytes: Data, expected: String?
                     if picked {
                         guard command == "pickSyncFolder" || command == "continueSyncWithoutFiles", probe, !pickedConsumed, request["path"] is NSNull,
@@ -30307,7 +30447,9 @@ private final class Engine: @unchecked Sendable {
                     self.fileSyncTurn = FileSyncTurn(runtime: runtime, generation: generation, databaseURL: originalDatabase, cancellation: cancellation, jobs: jobs)
                     cancellation.setCancellationHandler { jobs.abort() }
                     hadProbe = hadProbe || probe
-                    return try Self.ownedJSON(["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()])
+                    var reply: [String: Any] = ["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()]
+                    if moved { reply["moved"] = true }
+                    return try Self.ownedJSON(reply)
                 }
                 guard request["phase"] as? String == "finish", Set(request.keys) == Set(["phase", "turn", "admit"]),
                       Self.isBoolean(request["admit"]), let admit = request["admit"] as? Bool,
@@ -30329,6 +30471,7 @@ private final class Engine: @unchecked Sendable {
             return result
         } catch {
             do { try closeCycle() } catch { fileSyncCloseFailed = true }
+            if error is CancellationError, !fileSyncCloseFailed, NativeSyncTurnCancellation.commands.contains(command) { throw CancellationError() }
             throw Self.foregroundSyncFailure
         }
     }
@@ -30420,12 +30563,18 @@ private final class Engine: @unchecked Sendable {
                     throw Self.foregroundSyncFailure
                 }
             }
-            if command == "syncPull" {
-                guard try Self.projectObject(requestJSON, maximum: 1024).isEmpty else { throw Self.foregroundSyncFailure }
+            if Self.storedFileDirectoryCommands.contains(command) {
+                if command == "runSyncEncryptionAction" { try Self.validateEncryptionUnlockRequest(requestJSON) }
+                else { guard try Self.projectObject(requestJSON, maximum: 1024).isEmpty else { throw Self.foregroundSyncFailure } }
                 let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend"])
                 if stored.first?.1 == "file" {
-                    return try foregroundDirectorySyncSettings(command: command, requestJSON: requestJSON,
-                        pickedBookmark: nil, cancellation: cancellation)
+                    do {
+                        return try foregroundDirectorySyncSettings(command: command, requestJSON: requestJSON,
+                            pickedBookmark: nil, cancellation: cancellation)
+                    } catch is CancellationError {
+                        cancelSettled = true
+                        throw CancellationError()
+                    }
                 }
             }
             if cancellation.isCancelled { cancelSettled = true; throw CancellationError() }
@@ -30527,6 +30676,7 @@ private final class Engine: @unchecked Sendable {
     private func beginDropboxForeground(command: String, requestJSON: String, runtime: JSContext,
                                         cancellation: NativeAttachmentCancellation) throws -> DropboxTurn? {
         guard let binding = dropboxAuthorization else { return nil }
+        if NativeSyncTurnCancellation.commands.contains(command), !binding.isCurrent() { return nil }
         try requirePersonalWorkspace(); try cancellation.check()
         guard binding.isCurrent(), dropboxTurn == nil else { throw Self.foregroundSyncFailure }
         var requestID: String?
@@ -30598,7 +30748,8 @@ private final class Engine: @unchecked Sendable {
         switch type {
         case "open", "submit":
             guard Set(action.keys) == Set(["type", "flow"]), let flow = action["flow"] as? String,
-                  ["unlock", "enable", "change", "disable", "abandon"].contains(flow) else { throw foregroundSyncFailure }
+                  ["unlock", "enable", "upgrade", "change", "disable", "abandon"].contains(flow)
+                    || type == "submit" && flow == "upgrade-trusted-local" else { throw foregroundSyncFailure }
         case "typed":
             guard Set(action.keys) == Set(["type", "field", "value"]), let field = action["field"] as? String,
                   ["current", "next", "confirm"].contains(field),
@@ -30835,6 +30986,30 @@ private final class Engine: @unchecked Sendable {
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
     #if DEBUG
+    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker"])
+        .union(HostMethod.registry.filter { $0.value.journaled }.keys.map { $0 + "Commit" })
+
+    func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
+        let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
+        guard !methods.isEmpty, methods.isSubset(of: Self.isolatedCommitFailureMethods), (1...20).contains(count), !closed, !invoking, pending == nil,
+              let faults, faults.beforeSQL == nil, faults.afterSQL == nil,
+              databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
+              Self.ownedDiscardUUID(identifier) == identifier,
+              try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
+            throw HostFailure("Isolated commit failure fixture is unavailable")
+        }
+        var remaining = count, failingInvocation: Int?
+        faults.beforeSQL = { [weak self] sql in
+            guard sql == "COMMIT", let self, let method = self.pending?.method, methods.contains(method) else { return }
+            if failingInvocation != self.invocationSerial {
+                guard remaining > 0 else { return }
+                remaining -= 1
+                failingInvocation = self.invocationSerial
+            }
+            throw HostFailure("Isolated " + method + " COMMIT interrupted")
+        }
+    }
+
     func configureIsolatedProjectFileDownloadFilledFailureOnce(metadataOnly: Bool = false) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, projectDownloadTurn == nil, projectFileAddTurn == nil,
@@ -32838,17 +33013,25 @@ private final class Engine: @unchecked Sendable {
     }
 
 
-    private func relocatedFileOpenURI(_ selected: [String: Any]) throws -> String? {
+    private func relocatedFileOpenURI(_ selected: [String: Any], legacyHashless: Bool = false) throws -> String? {
         guard let uri = selected["uri"] as? String else { throw Self.ownedSaveFailure }
         let managed = try mixedSaveManagedURI(), prefix = Data(managed.utf8), target = Data(uri.utf8)
         let leaf = target.dropFirst(prefix.count)
         if target.starts(with: prefix), !leaf.isEmpty, !leaf.contains(47) { return nil }
         guard let id = selected["id"] as? String, id.utf8.count == 36,
               UUID(uuidString: id)?.uuidString.lowercased() == id,
-              let hash = selected["fileHash"] as? String, hash.utf8.count == 64,
-              hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }),
               let slash = uri.lastIndex(of: "/"), slash < uri.index(before: uri.endIndex) else { throw Self.ownedSaveFailure }
         let oldPath = try Self.mixedSaveCanonicalPath(uri, directory: false)
+        if Self.relocationHashless(selected) {
+            let name = (oldPath as NSString).lastPathComponent
+            guard legacyHashless, rnAdoptionContainerURL != nil, Self.ownedEqual((name as NSString).deletingPathExtension, id),
+                  Self.relocationSize(selected) != nil else { throw Self.ownedSaveFailure }
+        } else {
+            guard let hash = selected["fileHash"] as? String, hash.utf8.count == 64,
+                  hash.utf8.allSatisfy({ (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }) else {
+                throw Self.ownedSaveFailure
+            }
+        }
         let original = String(uri[...slash])
         let current = try Self.mixedSaveCanonicalPath(managed, directory: true)
         if let container = rnAdoptionContainerURL {
@@ -32875,8 +33058,26 @@ private final class Engine: @unchecked Sendable {
         }
         return URL(fileURLWithPath: current + "/" + (oldPath as NSString).lastPathComponent, isDirectory: false).absoluteString
     }
-    private func relocatedFileOpenProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof?, selected: [String: Any]) throws {
+    private func recordLegacyHashlessOpen(_ owner: String) {
+        if let context = try? Self.ownedJSON(["releaseCheck": "v1.4.0/ios-legacy-attachment-open", "owner": owner, "outcome": "prepared"]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS RN attachment without a file hash opened after a container move", context])
+        }
+    }
+    private static func relocationHashless(_ selected: [String: Any]) -> Bool {
+        selected["fileHash"] == nil || selected["fileHash"] is NSNull
+    }
+    private static func relocationSize(_ selected: [String: Any]) -> Int64? {
+        guard let size = selected["size"], isInteger(size), let number = size as? NSNumber,
+              number.doubleValue >= 0, number.doubleValue <= 9_007_199_254_740_991 else { return nil }
+        return number.int64Value
+    }
+    private func relocatedFileOpenProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof?, selected: [String: Any],
+                                        legacyHashless: Bool = false) throws {
         guard let proof else { return }
+        if legacyHashless && Self.relocationHashless(selected) {
+            guard Self.relocationSize(selected) == proof.size else { throw Self.ownedSaveFailure }
+            return
+        }
         guard let hash = selected["fileHash"] as? String, Self.ownedEqual(proof.sha256, hash.lowercased()) else { throw Self.ownedSaveFailure }
         if let size = selected["size"] {
             guard Self.isInteger(size), let number = size as? NSNumber,
@@ -32932,7 +33133,7 @@ private final class Engine: @unchecked Sendable {
                     guard try self.mixedSaveFileBinding(self.journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
                           try self.mixedSaveFileBinding(self.editorDrafts.url, maximumBytes: 3_000_000) == relocatedEditor,
                           try self.editorDrafts.read()?.attempt == nil,
-                          Self.ownedEqual(try self.relocatedFileOpenURI(selected) ?? "", relocatedURI ?? ""),
+                          Self.ownedEqual(try self.relocatedFileOpenURI(selected, legacyHashless: true) ?? "", relocatedURI ?? ""),
                           Self.equalJSON(try self.relocatedFileOpenRow(table: "tasks", id: id, selected: selected), row) else { throw failure }
                 }
             }
@@ -32946,7 +33147,7 @@ private final class Engine: @unchecked Sendable {
                   let selected = attachments.first(where: { ($0["id"] as? String).map { Self.ownedEqual($0, selectedID) } == true }),
                   selected["kind"] as? String == "file", selected["deletedAt"] == nil,
                   let uri = selected["uri"] as? String else { throw failure }
-            relocatedURI = try relocatedFileOpenURI(selected)
+            relocatedURI = try relocatedFileOpenURI(selected, legacyHashless: true)
             if relocatedURI != nil {
                 try requireNoAttachmentDraft()
                 relocatedEditor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)
@@ -32967,7 +33168,7 @@ private final class Engine: @unchecked Sendable {
             let coordinator = try NativeAttachmentDraftCoordinator(databaseURL: databaseURL, jobs: jobs,
                 requireOwner: owner, invoke: { [unowned self] name, args in try self.invoke(name, arguments: args) })
             let before = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected, legacyHashless: true) }
             try owner()
             let result = try relocatedURI == nil
                 ? localAttachmentRequest(name: "openAttachment", requestJSON: requestJSON, cancellation: cancellation)
@@ -32998,7 +33199,7 @@ private final class Engine: @unchecked Sendable {
                       answer["open"] is NSNull, answer["message"] is NSNull || answer["message"] is String else { throw failure }
             }
             let after = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected, legacyHashless: true) }
             guard before == after else { throw failure }
             try liveTask(); try owner()
             if status == "available" {
@@ -33008,6 +33209,7 @@ private final class Engine: @unchecked Sendable {
             if let relocatedURI, status == "available" {
                 let resolved = try relocatedFileOpenResult(result, originalURI: uri, currentURI: relocatedURI)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["relocated-task-file-open", "prepared"])
+                if Self.relocationHashless(selected) { recordLegacyHashlessOpen("task") }
                 try liveTask(); try owner()
                 guard try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation) == before else { throw failure }
                 try owner()
@@ -33041,7 +33243,7 @@ private final class Engine: @unchecked Sendable {
                     guard try self.mixedSaveFileBinding(self.journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
                           try self.mixedSaveFileBinding(self.editorDrafts.url, maximumBytes: 3_000_000) == relocatedEditor,
                           try self.editorDrafts.read()?.attempt == nil,
-                          Self.ownedEqual(try self.relocatedFileOpenURI(selected) ?? "", relocatedURI ?? ""),
+                          Self.ownedEqual(try self.relocatedFileOpenURI(selected, legacyHashless: true) ?? "", relocatedURI ?? ""),
                           Self.equalJSON(try self.relocatedFileOpenRow(table: "projects", id: id, selected: selected), row) else { throw failure }
                 }
             }
@@ -33071,7 +33273,7 @@ private final class Engine: @unchecked Sendable {
             let matches = attachments.filter { ($0["id"] as? String).map { Self.ownedEqual($0, selectedID) } == true }
             guard matches.count == 1, let selected = matches.first, selected["kind"] as? String == "file",
                   selected["deletedAt"] == nil, let uri = selected["uri"] as? String, !uri.isEmpty else { throw failure }
-            relocatedURI = try relocatedFileOpenURI(selected)
+            relocatedURI = try relocatedFileOpenURI(selected, legacyHashless: true)
             if relocatedURI != nil {
                 try requireNoAttachmentDraft()
                 relocatedEditor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)
@@ -33083,7 +33285,7 @@ private final class Engine: @unchecked Sendable {
             let coordinator = try NativeAttachmentDraftCoordinator(databaseURL: databaseURL, jobs: jobs,
                 requireOwner: owner, invoke: { [unowned self] name, args in try self.invoke(name, arguments: args) })
             let before = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(before, selected: selected, legacyHashless: true) }
             try liveProject()
             let result = try invoke("projectLocalFileOpenPlan", arguments: [requestJSON, before != nil], localCancellation: cancellation)
             try liveProject()
@@ -33111,7 +33313,7 @@ private final class Engine: @unchecked Sendable {
                 guard answer["open"] is NSNull, answer["message"] is String else { throw failure }
             }
             let after = try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation)
-            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected) }
+            if relocatedURI != nil { try relocatedFileOpenProof(after, selected: selected, legacyHashless: true) }
             guard before == after else { throw failure }
             try liveProject()
             if status == "available" {
@@ -33122,6 +33324,7 @@ private final class Engine: @unchecked Sendable {
             if let relocatedURI, status == "available" {
                 let resolved = try relocatedFileOpenResult(result, originalURI: uri, currentURI: relocatedURI)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["relocated-project-file-open", "prepared"])
+                if Self.relocationHashless(selected) { recordLegacyHashlessOpen("project") }
                 try liveProject(); try owner()
                 guard try coordinator.snapshotFileOpen(attachmentID: selectedID, targetURI: observedURI, cancellation: cancellation) == before else { throw failure }
                 try owner()
@@ -33238,6 +33441,9 @@ private final class Engine: @unchecked Sendable {
         try requireEncryptionUnlockTurn()
         guard let context, let host = context.objectForKeyedSubscript("MindwtrHost") else { throw HostFailure("Core runtime unavailable") }
         invoking = true
+        #if DEBUG
+        invocationSerial &+= 1
+        #endif
         defer { invoking = false; scheduleAttachmentIdle(immediate: true) }
         let selectedTurn = taskDownloadTurn
         let selectedDownload = projectDownloadTurn
@@ -34290,7 +34496,8 @@ private final class Engine: @unchecked Sendable {
                         value = try self.requireWatchOrderingStorage().settledWatchOrderingRecord()
                     } else if self.calendarPushTurn != nil {
                         let turn = try self.requireCalendarPushTurn()
-                        guard ["mindwtr-system-calendar-settings", "mindwtr-external-calendars"].contains(key) else {
+                        guard ["mindwtr-system-calendar-settings", "mindwtr-external-calendars",
+                               NativeDeviceKV.calendarPushIncludeStartDatesName].contains(key) else {
                             throw Self.deviceStorageUnavailable
                         }
                         value = try turn.storage.get(key)
@@ -34335,7 +34542,8 @@ private final class Engine: @unchecked Sendable {
                     let pairs: [(String, String?)]
                     if self.calendarPushTurn != nil {
                         let turn = try self.requireCalendarPushTurn()
-                        guard keys.allSatisfy({ ["mindwtr-system-calendar-settings", "mindwtr-external-calendars"].contains($0) }) else {
+                        guard keys.allSatisfy({ ["mindwtr-system-calendar-settings", "mindwtr-external-calendars",
+                                                 NativeDeviceKV.calendarPushIncludeStartDatesName].contains($0) }) else {
                             throw Self.deviceStorageUnavailable
                         }
                         pairs = try turn.storage.multiGet(keys)

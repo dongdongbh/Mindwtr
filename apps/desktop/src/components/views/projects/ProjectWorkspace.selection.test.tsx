@@ -644,6 +644,26 @@ describe('ProjectWorkspace Select mode', () => {
         }
     });
 
+    it('jumps to the highlighted task without smooth scrolling when the system asks for reduced motion', () => {
+        const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+        const scrollIntoView = vi.fn();
+        HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }));
+        const highlighted = task('task-highlighted', 'Highlighted task');
+        try {
+            renderWorkspace({ allTasks: [highlighted], highlightTaskId: highlighted.id });
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+        } finally {
+            HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('sorts completed project tasks by most recent completion first', () => {
         const { container, getByRole } = renderWorkspace({
             showCompletedTasks: true,

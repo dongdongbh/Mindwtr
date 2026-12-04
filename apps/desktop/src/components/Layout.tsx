@@ -1,3 +1,4 @@
+import { isSidebarViewHidden } from '../lib/sidebar-views';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
     Calendar,
@@ -15,6 +16,7 @@ import {
     Trash2,
     History as HistoryIcon,
     BookOpen,
+    AlertCircle,
     AlertTriangle,
     Plus,
     RefreshCw,
@@ -31,6 +33,7 @@ import { useObsidianStore } from '../store/obsidian-store';
 import { reportError } from '../lib/report-error';
 import { showSyncErrorToast } from '../lib/sync-error-toast';
 import { ToastHost } from './ToastHost';
+import { openProjectNextActionPrompt, ProjectNextActionPromptHost } from './Task/ProjectNextActionPromptHost';
 import { areaFilterSelectionToFilters, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
 import { SyncService } from '../lib/sync-service';
 import { SidebarAreaFilter } from './ui/SidebarAreaFilter';
@@ -48,6 +51,76 @@ interface LayoutProps {
     contentView?: string;
     onViewChange: (view: string) => void;
     onOpenSyncSettings?: () => void;
+}
+
+type SidebarSyncIndicatorState = 'syncing' | 'offline' | 'error' | 'conflict' | 'never' | 'old' | 'stale' | 'fresh';
+
+function SidebarSyncIndicator({
+    state,
+    collapsed,
+}: {
+    state: SidebarSyncIndicatorState;
+    collapsed: boolean;
+}) {
+    const dataAttrs = collapsed
+        ? { 'data-sidebar-collapsed-sync-indicator': '', 'data-sidebar-sync-state': state }
+        : { 'data-sidebar-sync-dot': '', 'data-sidebar-sync-state': state };
+
+    if (state === 'error' || state === 'old') {
+        return (
+            <AlertCircle
+                className={cn(
+                    'shrink-0 text-destructive',
+                    collapsed
+                        ? 'pointer-events-none absolute right-1 top-1 h-3 w-3 rounded-full bg-card'
+                        : 'h-3 w-3',
+                )}
+                aria-hidden="true"
+                {...dataAttrs}
+            />
+        );
+    }
+
+    if (state === 'conflict' || state === 'stale') {
+        return (
+            <AlertTriangle
+                className={cn(
+                    'shrink-0 text-warning',
+                    collapsed
+                        ? 'pointer-events-none absolute right-1 top-1 h-3 w-3 rounded-sm bg-card'
+                        : 'h-3 w-3',
+                )}
+                aria-hidden="true"
+                {...dataAttrs}
+            />
+        );
+    }
+
+    if (state === 'offline' || state === 'never') {
+        return (
+            <span
+                className={cn(
+                    'h-2 w-2 shrink-0 rounded-full border-2 bg-card',
+                    state === 'offline' ? 'border-muted-foreground' : 'border-muted-foreground/60',
+                    collapsed && 'pointer-events-none absolute right-1.5 top-1.5 ring-2 ring-card',
+                )}
+                aria-hidden="true"
+                {...dataAttrs}
+            />
+        );
+    }
+
+    return (
+        <span
+            className={cn(
+                'h-2 w-2 shrink-0 rounded-full',
+                state === 'syncing' ? 'bg-info animate-pulse' : 'bg-success',
+                collapsed && 'pointer-events-none absolute right-1.5 top-1.5 ring-2 ring-card',
+            )}
+            aria-hidden="true"
+            {...dataAttrs}
+        />
+    );
 }
 
 type NavItem = {
@@ -233,21 +306,17 @@ export function Layout({
 
 
     const syncOff = sandboxMode || syncStatus.backend === 'off';
-    const syncFreshnessDotClass = syncBusy
-        ? 'bg-info'
+    const syncIndicatorState: SidebarSyncIndicatorState = syncBusy
+        ? 'syncing'
         : !isOnline
-        ? 'bg-muted-foreground'
-        : lastSyncStatus === 'error'
-            ? 'bg-destructive'
-            : lastSyncStatus === 'conflict'
-                ? 'bg-warning'
-            : syncFreshness === 'none'
-                ? 'bg-muted-foreground/40'
-                : syncFreshness === 'old'
-                    ? 'bg-destructive'
-                    : syncFreshness === 'stale'
-                        ? 'bg-warning'
-                        : 'bg-success';
+            ? 'offline'
+            : lastSyncStatus === 'error'
+                ? 'error'
+                : lastSyncStatus === 'conflict'
+                    ? 'conflict'
+                    : syncFreshness === 'none'
+                        ? 'never'
+                        : syncFreshness;
     const fullSyncTimestamp = lastSyncAt ? safeFormatDate(lastSyncAt, 'PPpp', lastSyncAt) : t('settings.lastSyncNever');
     const syncTooltip = !isOnline
         ? (tFallback(t, 'common.offline', 'Offline'))
@@ -271,20 +340,15 @@ export function Layout({
                             : syncFreshness === 'fresh'
                                 ? tFallback(t, 'settings.syncStatusFresh', 'Fresh')
                                 : tFallback(t, 'settings.syncStatusNever', 'Not synced');
-    const syncStatusDescription = `${syncStatusLabel}. ${syncTooltip}`;
+    const syncStatusDescription = syncTooltip === syncStatusLabel
+        || syncTooltip.startsWith(`${syncStatusLabel}:`)
+        || syncTooltip.startsWith(`${syncStatusLabel}\n`)
+        ? syncTooltip
+        : `${syncStatusLabel}. ${syncTooltip}`;
     const syncNowLabel = tFallback(t, 'settings.syncNow', 'Sync now');
     const manualSyncBusy = syncBusy || isManualSyncing;
-    const formatCompactSyncTime = useCallback((iso: string) => {
-        const date = new Date(iso);
-        if (Number.isNaN(date.getTime())) return iso;
-        return new Intl.DateTimeFormat(undefined, {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-        }).format(date);
-    }, []);
     const compactSyncTimeLabel = lastSyncAt
-        ? formatCompactSyncTime(lastSyncAt)
+        ? safeFormatDate(lastSyncAt, 'p', lastSyncAt)
         : tFallback(t, 'settings.lastSyncNever', 'Never');
     const dismissLabel = t('common.dismiss');
     const dismissText = dismissLabel && dismissLabel !== 'common.dismiss' ? dismissLabel : 'Dismiss';
@@ -384,12 +448,7 @@ export function Layout({
     ] satisfies NavSection[])
         .map((section) => ({
             ...section,
-            items: section.items.filter((item) => {
-                if (item.id === 'history') {
-                    return !(hiddenSidebarViews.includes('done') && hiddenSidebarViews.includes('archived'));
-                }
-                return !hiddenSidebarViews.includes(item.id as (typeof hiddenSidebarViews)[number]);
-            }),
+            items: section.items.filter((item) => !isSidebarViewHidden(item.id, hiddenSidebarViews)),
         }))
         .filter((section) => section.items.length > 0), [hiddenSidebarViews, inboxCount, isObsidianEnabled, isTimelineEnabled, t]);
 
@@ -532,6 +591,7 @@ export function Layout({
                 if (outcome && outcome.success === false) {
                     throw new Error(outcome.error || 'Failed to change task status');
                 }
+                if (nextStatus === 'done') openProjectNextActionPrompt(taskId);
                 showUndoToast(formatTaskMovedMessage(t, title, nextStatus), () => {
 
 
@@ -773,7 +833,7 @@ export function Layout({
                     {!isCollapsed && (
                         <img
                             src="/logo.png"
-                            alt="Mindwtr"
+                            alt=""
                             className="w-7 h-7 rounded-md"
                         />
                     )}
@@ -834,7 +894,7 @@ export function Layout({
                     {savedSearches.length > 0 && (
                         <div className={cn("mb-2 space-y-1", isCollapsed && "mb-2")}>
                             {!isCollapsed && (
-                                <div className="px-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.16em]">
+                                <div className="px-2 text-sm font-semibold text-foreground">
                                     {t('search.savedSearches')}
                                 </div>
                             )}
@@ -877,7 +937,7 @@ export function Layout({
                                         aria-expanded={!isSectionCollapsed}
                                         aria-controls={sectionId}
                                         data-sidebar-section-toggle
-                                        className="group w-full flex h-7 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.16em] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+                                        className="group w-full flex h-7 items-center gap-1 rounded-md px-2.5 text-sm font-semibold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
                                     >
                                         <ChevronDown
                                             className={cn(
@@ -990,23 +1050,15 @@ export function Layout({
                                         : "text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground"
                                 )}
                                 aria-current={currentView === 'settings' ? 'page' : undefined}
-                                title={t('nav.settings')}
-                                aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncTooltip}` : t('nav.settings')}
+                                title={isCollapsed && !syncOff ? `${t('nav.settings')}\n${syncStatusDescription}` : t('nav.settings')}
+                                aria-label={isCollapsed && !syncOff ? `${t('nav.settings')}. ${syncStatusDescription}` : t('nav.settings')}
                             >
                                 <span className="inline-flex min-w-0 items-center gap-2 text-sm font-medium">
                                     <Settings className="h-4 w-4 shrink-0" />
                                     {!isCollapsed && <span>{t('nav.settings')}</span>}
                                 </span>
                                 {isCollapsed && !syncOff && (
-                                    <span
-                                        className={cn(
-                                            "absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-card",
-                                            syncFreshnessDotClass,
-                                            syncBusy && "animate-pulse"
-                                        )}
-                                        title={syncTooltip}
-                                        aria-hidden="true"
-                                    />
+                                    <SidebarSyncIndicator state={syncIndicatorState} collapsed />
                                 )}
                             </button>
                             {!isCollapsed && !syncOff && (
@@ -1018,15 +1070,7 @@ export function Layout({
                                     aria-label={syncStatusDescription}
                                     data-sidebar-sync-status
                                 >
-                                    <span
-                                        className={cn(
-                                            "h-2 w-2 shrink-0 rounded-full",
-                                            syncFreshnessDotClass,
-                                            syncBusy && "animate-pulse"
-                                        )}
-                                        data-sidebar-sync-dot
-                                        aria-hidden="true"
-                                    />
+                                    <SidebarSyncIndicator state={syncIndicatorState} collapsed={false} />
                                     <span className="sr-only" role="status" aria-live="polite">
                                         {syncStatusLabel}
                                     </span>
@@ -1045,8 +1089,8 @@ export function Layout({
                                         "hover:bg-accent/70 hover:text-accent-foreground",
                                         isCollapsed ? "h-10 w-10" : "h-9 w-9"
                                     )}
-                                    title={`${syncNowLabel}. ${syncTooltip}`}
-                                    aria-label={`${syncNowLabel}. ${syncTooltip}`}
+                                    title={`${syncNowLabel}. ${syncStatusDescription}`}
+                                    aria-label={`${syncNowLabel}. ${syncStatusDescription}`}
                                 >
                                     <RefreshCw className={cn("h-4 w-4", manualSyncBusy && "animate-spin")} aria-hidden="true" />
                                 </button>
@@ -1122,6 +1166,7 @@ export function Layout({
                     {children}
                 </div>
             </main>
+            <ProjectNextActionPromptHost />
             <ToastHost />
         </div>
     );

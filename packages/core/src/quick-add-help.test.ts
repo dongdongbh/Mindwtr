@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuickAddHelp } from './quick-add';
+import { QUICK_ADD_STATUS_COMMANDS, formatQuickAddHelp, parseQuickAdd } from './quick-add';
 import { csOverrides } from './i18n/locales/cs';
 import { daOverrides } from './i18n/locales/da';
 import { deOverrides } from './i18n/locales/de';
@@ -8,6 +8,7 @@ import { esOverrides } from './i18n/locales/es';
 import { faOverrides } from './i18n/locales/fa';
 import { frOverrides } from './i18n/locales/fr';
 import { huOverrides } from './i18n/locales/hu';
+import { idOverrides } from './i18n/locales/id';
 import { itOverrides } from './i18n/locales/it';
 import { jaOverrides } from './i18n/locales/ja';
 import { koOverrides } from './i18n/locales/ko';
@@ -23,7 +24,7 @@ import { zhHant } from './i18n/locales/zh-Hant';
 
 const HELP_BY_LOCALE: Record<string, Record<string, string>> = {
     en, cs: csOverrides, da: daOverrides, de: deOverrides, es: esOverrides, fa: faOverrides, fr: frOverrides,
-    hu: huOverrides, it: itOverrides, ja: jaOverrides, ko: koOverrides, nl: nlOverrides, pl: plOverrides,
+    hu: huOverrides, id: idOverrides, it: itOverrides, ja: jaOverrides, ko: koOverrides, nl: nlOverrides, pl: plOverrides,
     pt: ptOverrides, sv: svOverrides, tr: trOverrides, vi: viOverrides,
     zh: zhHans, 'zh-Hant': zhHant,
 };
@@ -63,6 +64,11 @@ describe('formatQuickAddHelp', () => {
             expect(both, locale).not.toMatch(/\/(?:estimate|priority):/);
             expect(both, locale).not.toMatch(/[,،、]\s*[,،、]/u);
         }
+    });
+
+    it.each(QUICK_ADD_STATUS_COMMANDS)('documents and parses the /%s status command', (command) => {
+        expect(en['quickAdd.help']).toMatch(new RegExp(`/${command}\\b`));
+        expect(parseQuickAdd(`Call Bob /${command}`).props.status).toBe(command);
     });
 
     it('leaves a locale that reworded the token alone rather than mangling it', () => {

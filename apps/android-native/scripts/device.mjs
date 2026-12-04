@@ -74,6 +74,13 @@ export const field = (nodes) => nodes.find((node) => node.class === 'android.wid
 
 export const EDGE_SAFE_X = 160;
 export const box = (node) => node.bounds.match(/\d+/g).map(Number);
+const ownLines = (block) => {
+    const [first, ...rest] = block.split('\n');
+    const indent = /^\s*/.exec(first)[0].length;
+    const end = rest.findIndex((line) => /^\s*/.exec(line)[0].length <= indent);
+    return [first, ...(end < 0 ? rest : rest.slice(0, end))].join('\n');
+};
+export const pendingAlarms = (dump) => dump.split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/).slice(1).map(ownLines);
 
 
 const LOG_STAMP = /^\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}/;

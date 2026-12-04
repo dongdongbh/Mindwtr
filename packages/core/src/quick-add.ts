@@ -4,7 +4,7 @@ import type { Area, AppSettings, Attachment, Person, Project, Task, TaskEnergyLe
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { generateUUID } from './uuid';
 import { normalizeTaskStatus } from './task-status';
-import { normalizeLinkAttachmentInput } from './attachment-link-utils';
+import { getBareHttpUrl, normalizeLinkAttachmentInput } from './attachment-link-utils';
 import { getActiveLanguage, getMonthNamesForLanguage, isActiveDateFormatDayFirst, normalizeClockTimeInput } from './date';
 import { chronoLocale } from './quick-add-chrono';
 import type { Language } from './i18n/i18n-types';
@@ -187,6 +187,9 @@ export function splitQuickAddBulkLines(input: string): string[] {
     return lines.length > 0 && /\n[ \t]*\n/.test(normalized) ? [lines.join(' ')] : lines;
 }
 
+export const QUICK_ADD_STATUS_COMMANDS = ['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as const satisfies readonly TaskStatus[];
+export type QuickAddStatusCommand = typeof QUICK_ADD_STATUS_COMMANDS[number];
+
 const STATUS_TOKENS: Record<string, TaskStatus> = {
     inbox: 'inbox',
     next: 'next',
@@ -214,9 +217,11 @@ const QUICK_ADD_ESCAPE_CHARS = new Set(['@', '#', '+', '/', '!', '%']);
 const QUICK_ADD_FOCUS_COMMAND_PATTERN = String.raw`\*(?:\s+focus\b)?`;
 
 
+const QUICK_ADD_STATUS_PATTERN = [...QUICK_ADD_STATUS_COMMANDS, 'in-progress'].join('|');
+const QUICK_ADD_STATUS_RE = new RegExp(String.raw`(?:^|\s)\/(${QUICK_ADD_STATUS_PATTERN})(?=\s|$)`, 'i');
 const QUICK_ADD_COMMAND_START = String.raw`(?:^|\s)`;
-const QUICK_ADD_COMMAND_BOUNDARY = String.raw`(?=\s\/(?:${QUICK_ADD_FOCUS_COMMAND_PATTERN}|link:|note:|start:|due:|review:|remind-due:|remind-start:|remind:|project:|area:|energy:|priority:|estimate:|duration:|inbox\b|next\b|in-progress\b|waiting\b|someday\b|reference\b|done\b|archived\b)|$)`;
-const QUICK_ADD_INLINE_CONTROL_BOUNDARY = String.raw`(?=\s(?:[@#+!%]|\/(?:${QUICK_ADD_FOCUS_COMMAND_PATTERN}|link:|note:|start:|due:|review:|remind-due:|remind-start:|remind:|project:|area:|energy:|priority:|estimate:|duration:|inbox\b|next\b|in-progress\b|waiting\b|someday\b|reference\b|done\b|archived\b))|$)`;
+const QUICK_ADD_COMMAND_BOUNDARY = String.raw`(?=\s\/(?:${QUICK_ADD_FOCUS_COMMAND_PATTERN}|link:|note:|start:|due:|review:|remind-due:|remind-start:|remind:|project:|area:|energy:|priority:|estimate:|duration:|(?:${QUICK_ADD_STATUS_PATTERN})\b)|$)`;
+const QUICK_ADD_INLINE_CONTROL_BOUNDARY = String.raw`(?=\s(?:[@#+!%]|\/(?:${QUICK_ADD_FOCUS_COMMAND_PATTERN}|link:|note:|start:|due:|review:|remind-due:|remind-start:|remind:|project:|area:|energy:|priority:|estimate:|duration:|(?:${QUICK_ADD_STATUS_PATTERN})\b))|$)`;
 const SIMPLE_TASK_TOKEN_RE = /[@#][\p{L}\p{N}_-]+/gu;
 
 
@@ -888,6 +893,8 @@ export function parseQuickAdd(
     areas?: Area[],
     options: QuickAddParseOptions = {},
 ): QuickAddResult {
+    const bareUrl = getBareHttpUrl(input);
+    if (bareUrl) return { title: bareUrl, props: {} };
     let working = protectEscapes(input.trim());
     const preserveText = options.preserveText === true;
     const hadExplicitDueCommand = /(?:^|\s)\/due:/i.test(working);
@@ -1040,7 +1047,7 @@ export function parseQuickAdd(
     let status: TaskStatus | undefined;
 
 
-    const statusMatch = working.match(/(?:^|\s)\/(inbox|next|in-progress|waiting|someday|reference|done|archived)(?=\s|$)/i);
+    const statusMatch = working.match(QUICK_ADD_STATUS_RE);
     if (statusMatch) {
         const token = statusMatch[1].toLowerCase();
         status = STATUS_TOKENS[token] ?? normalizeTaskStatus(token);

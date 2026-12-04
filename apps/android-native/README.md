@@ -1,6 +1,26 @@
-# Android native development app
+# Android native app
 
-This isolated Compose app uses `tech.dongdongbh.mindwtr.nativeclient.dev` and its own private `mindwtr-native-dev.db`. It does not read or replace the React Native app. A release build is RN's app instead (pass O3): RN's package, version, number and name from `apps/mobile/app.json`, RN's files, and RN's widget class and shortcut targets; `./gradlew :app:checkVariantIdentity` checks each variant's merged manifest, shortcuts and storage (`scripts/check-variant-identity.mjs`). It has RN's tabs: **Inbox**, **Focus**, the quick-access tab (**Review**, **Contexts**, **Calendar**, or **Projects**, as core's setting names), and **Menu**. Each list shows its first 50 rows, loads more in windows of at most 50, and calls the shared core contract to capture, complete, and edit tasks. The app syncs with WebDAV and the self-hosted Mindwtr cloud (see Sync below); it has no fixture seeding or production upgrade path; its entry points from outside the app (links, text shares, assistant notes, RN's app shortcuts, the capture intent and context automation) are described below.
+This Kotlin and Jetpack Compose app is the Mindwtr Android client since 1.4.0 (currently in release candidates on Google Play testing tracks and GitHub prerelease APKs), replacing the frozen 1.3.x React Native app in `apps/mobile/`. A release build uses the production identity (`tech.dongdongbh.mindwtr`), storage files, widget class names, and shortcut targets so it installs as an update over 1.3.x with data and settings kept; `./gradlew :app:checkVariantIdentity` checks each variant's merged manifest, shortcuts and storage (`scripts/check-variant-identity.mjs`). The debug development variant uses `tech.dongdongbh.mindwtr.nativeclient.dev` and its own private `mindwtr-native-dev.db` so it sits next to the store app without reading or replacing its data. It has RN's tabs: **Inbox**, **Focus**, the quick-access tab (**Review**, **Contexts**, **Calendar**, or **Projects**, as core's setting names), and **Menu**. Each list shows its first 50 rows, loads more in windows of at most 50, and calls the shared core contract to capture, complete, and edit tasks. Its entry points from outside the app (links, text shares, assistant notes, RN's app shortcuts, the capture intent and context automation) and its screens and sync support are described below.
+
+## Quick start
+
+- **Prerequisites:** Bun, Node.js, JDK 17, and the Android SDK (`compileSdk` 36) with Android NDK `27.1.12297006` and CMake `3.22.1` (SDK packages `ndk;27.1.12297006` and `cmake;3.22.1`). Install JavaScript dependencies from the repository root:
+  ```sh
+  bun install --frozen-lockfile
+  ```
+- **Build the core bundle:** From the repository root, bundle `packages/core` for QuickJS:
+  ```sh
+  node apps/android-native/scripts/build-bundle.mjs
+  ```
+- **Build and run:** Build the debug development APK (`android/app/build/outputs/apk/play/debug/app-play-debug.apk`; FOSS: `apk/foss/debug/app-foss-debug.apk`) and install it on an emulator or device:
+  ```sh
+  cd apps/android-native/android
+  ./gradlew :app:assembleDebug
+  ```
+- **Run the tests:** From `apps/android-native/android`, run the JVM unit and variant identity tests:
+  ```sh
+  ./gradlew :app:testDebugUnitTest
+  ```
 
 Every word on screen comes from core. At boot the app calls core's `setLanguage` with the React Native app's saved language (AsyncStorage `mindwtr-language`, read by the upgrade build's guard; none in the dev build) and the device locale, then reads one label map through `getStrings`. The keys are the ones mobile uses for the same controls (`Labels.kt`). Core fills in English for a key a language lacks; a key core does not know shows as the key and is logged once. Core has no key for "Refresh", "Load more", "Reload", or "Storage unavailable", so the app uses **Try again** (`common.retry`) for a failed read and for the editor's reload, **More** (`common.more`) for the next window, and shows a failed boot as its message alone.
 
@@ -154,7 +174,7 @@ Every device check waits for its phone first: it runs itself again under `flock`
 
 The device checks type digits through the phone's own keyboard and never change its settings. Before launching and before any typing they read the current keyboard layout from `dumpsys input_method`; unless it is English (a Chinese Pinyin layout holds or reorders typed digits), or when the layout cannot be read, they stop with exit 3 and ask you to switch it with the globe key. `MINDWTR_KEYBOARD_OK=1` skips this after you have checked the keyboard yourself.
 
-The lifecycle check proves each owed capture was sent again exactly once (one task carries the capture UUID it read from the no-backup file before the relaunch), scrolls the landscape popup to Save, and checks that the landscape Inbox shows at least three full task rows once its Process Inbox button scrolls away. The checks read the Inbox count from that button's spoken label (0 for RN's empty Inbox). All device checks clear the language property first, so they expect the phone's language to resolve to English.
+The lifecycle check proves each owed capture was sent again exactly once (one task carries the capture UUID it read from the no-backup file before the relaunch), scrolls the landscape popup to Save, and checks that the landscape Inbox shows at least as many task rows as RN (1.2 on the S23, below RN's header) once its Process Inbox button scrolls away. The checks read the Inbox count from that button's spoken label (0 for RN's empty Inbox). All device checks clear the language property first, so they expect the phone's language to resolve to English.
 
 Rotation and process death are validated only for this development identity, not for a production identity.
 

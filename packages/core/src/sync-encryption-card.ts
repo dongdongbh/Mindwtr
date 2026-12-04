@@ -8,11 +8,13 @@ import {
     SYNC_ENCRYPTION_BACKEND_INCOMPATIBLE,
     SyncEncryptionTerminalError,
     SyncEncryptionRemoteConflictError,
+    isSyncEncryptionReconciliationRequiredError,
     isSyncEncryptionRemoteVersionUnavailableError,
     type SyncEncryptionState,
     type SyncEncryptionStatus,
     type SyncEncryptionTransitionKind,
     type SyncEncryptionTransitionProgress,
+    type SyncEncryptionUpgradeReconciliationDetails,
 } from './sync-encryption';
 
 type Translate = (key: string) => string;
@@ -34,7 +36,11 @@ export type SyncEncryptionCardFlow = 'none' | 'enable' | 'change' | 'disable' | 
 export type SyncEncryptionCardWarning = 'cleanup-deferred' | 'file-cleanup-deferred' | 'no-encrypted-remote';
 export type SyncEncryptionPassphraseField = 'current' | 'next' | 'confirm';
 
-type TransitionOptions = { appData?: AppData | null; onProgress?: (progress: SyncEncryptionTransitionProgress) => void };
+type TransitionOptions = {
+    appData?: AppData | null;
+    onProgress?: (progress: SyncEncryptionTransitionProgress) => void;
+    allowTrustedLocalPublish?: boolean;
+};
 
 
 export type SyncEncryptionCardHost = {
@@ -72,6 +78,7 @@ export type SyncEncryptionCardState = {
     progress: SyncEncryptionTransitionProgress | null;
     error: SyncEncryptionCardError | null;
     warning: SyncEncryptionCardWarning | null;
+    upgradeReconciliation: SyncEncryptionUpgradeReconciliationDetails | null;
     currentPassphrase: string;
     nextPassphrase: string;
     confirmPassphrase: string;
@@ -93,6 +100,7 @@ const INITIAL_STATE: SyncEncryptionCardState = {
     progress: null,
     error: null,
     warning: null,
+    upgradeReconciliation: null,
     currentPassphrase: '',
     nextPassphrase: '',
     confirmPassphrase: '',
@@ -149,9 +157,41 @@ export const classifySyncEncryptionUpgradeFailure = (error: unknown): 'wrong-pas
 };
 
 
-export const getSyncEncryptionCardMessages = (card: Pick<SyncEncryptionCardState, 'error' | 'progress' | 'warning'>, t: Translate) => {
-    const { error, progress, warning } = card;
+export const formatSyncEncryptionReconciliationSummary = (
+    details: SyncEncryptionUpgradeReconciliationDetails | null | undefined,
+    t: Translate,
+): string | null => {
+    if (!details) return null;
+    const parts: string[] = [];
+    const diff = details.documentDiff;
+    if (diff) {
+        const tasks = diff.localOnlyTasks + diff.remoteOnlyTasks + diff.differingTasks;
+        if (tasks > 0) parts.push(t('settings.syncEncryptionReconciliationTasks').replace('{count}', String(tasks)));
+        const projects = diff.localOnlyProjects + diff.remoteOnlyProjects + diff.differingProjects;
+        if (projects > 0) parts.push(t('settings.syncEncryptionReconciliationProjects').replace('{count}', String(projects)));
+        const sections = diff.localOnlySections + diff.remoteOnlySections + diff.differingSections;
+        if (sections > 0) parts.push(t('settings.syncEncryptionReconciliationSections').replace('{count}', String(sections)));
+        const areas = diff.localOnlyAreas + diff.remoteOnlyAreas + diff.differingAreas;
+        if (areas > 0) parts.push(t('settings.syncEncryptionReconciliationAreas').replace('{count}', String(areas)));
+        const people = diff.localOnlyPeople + diff.remoteOnlyPeople + diff.differingPeople;
+        if (people > 0) parts.push(t('settings.syncEncryptionReconciliationPeople').replace('{count}', String(people)));
+        if (diff.settingsDiffer) parts.push(t('settings.syncEncryptionReconciliationSettings'));
+    }
+    const attachments = (details.missingOrUnhashedAttachments ?? 0) + (details.mismatchedAttachments ?? 0);
+    if (attachments > 0) {
+        parts.push(t('settings.syncEncryptionReconciliationAttachments').replace('{count}', String(attachments)));
+    }
+    if (parts.length === 0) return null;
+    return t('settings.syncEncryptionReconciliationSummary').replace('{details}', parts.join(', '));
+};
+
+export const getSyncEncryptionCardMessages = (
+    card: Pick<SyncEncryptionCardState, 'error' | 'progress' | 'warning'> & Partial<Pick<SyncEncryptionCardState, 'upgradeReconciliation'>>,
+    t: Translate,
+) => {
+    const { error, progress, warning, upgradeReconciliation } = card;
     const errorMessage = error ? t(SYNC_ENCRYPTION_CARD_ERROR_KEYS[error]) : null;
+    const reconciliationSummary = formatSyncEncryptionReconciliationSummary(upgradeReconciliation, t);
     const progressLabel = progress
         ? `${progress.phase === 'attachments'
             ? t('settings.syncEncryptionProgressAttachments')
@@ -164,7 +204,7 @@ export const getSyncEncryptionCardMessages = (card: Pick<SyncEncryptionCardState
             : warning === 'no-encrypted-remote'
                 ? t('settings.syncEncryptionNoEncryptedRemote')
                 : null;
-    return { errorMessage, progressLabel, warningMessage };
+    return { errorMessage, reconciliationSummary, progressLabel, warningMessage };
 };
 
 export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
@@ -235,6 +275,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
             revealed: false,
             generated: false,
             error: null,
+            upgradeReconciliation: null,
         });
     };
 
@@ -283,7 +324,15 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
                     : 'cleanup-deferred';
                 set({ warning: cleanupDeferred });
             } else {
-                set({ error: classify?.(failure) ?? classifySyncEncryptionCardFailure(failure, terminal) });
+                const nextError = classify?.(failure) ?? classifySyncEncryptionCardFailure(failure, terminal);
+                set({
+                    error: nextError,
+                    upgradeReconciliation: isSyncEncryptionReconciliationRequiredError(failure)
+                        ? failure.details
+                        : nextError === 'wrong-passphrase' && card.flow === 'upgrade'
+                            ? card.upgradeReconciliation
+                            : null,
+                });
             }
         }
 
@@ -328,6 +377,18 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
         if (card.flow !== 'upgrade' || card.busy || !card.currentPassphrase) return Promise.resolve();
         const passphrase = card.currentPassphrase;
         return run(() => host.upgrade(passphrase, { onProgress }), 'generic', classifySyncEncryptionUpgradeFailure);
+    };
+
+    const submitUpgradeTrustedLocal = () => {
+        if (card.flow !== 'upgrade' || card.busy || !card.currentPassphrase || !card.upgradeReconciliation?.canPublishTrustedLocal) {
+            return Promise.resolve();
+        }
+        const passphrase = card.currentPassphrase;
+        return run(
+            () => host.upgrade(passphrase, { onProgress, allowTrustedLocalPublish: true }),
+            'generic',
+            classifySyncEncryptionUpgradeFailure,
+        );
     };
 
     const submitDisable = () => run(() => host.disable({ appData: host.appData(), onProgress }), 'rotation-first');
@@ -412,6 +473,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
         toggleRevealed,
         submitEnable,
         submitUpgrade,
+        submitUpgradeTrustedLocal,
         submitChange,
         submitDisable,
         submitUnlock,

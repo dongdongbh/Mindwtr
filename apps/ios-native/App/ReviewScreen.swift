@@ -18,36 +18,9 @@ struct ReviewScreen: View {
     private var overview: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    AppChipFlow {
-                        let choices = view.object("scope").objects("options")
-                        ForEach(choices.indices, id: \.self) { index in
-                            let choice = choices[index]
-                            ReviewAction(title: choice.text("label"), selected: view.object("scope").text("selected") == choice.text("id"),
-                                enabled: { model.reviewActionsShown }, palette: palette, id: "review-scope-" + choice.text("id")) {
-                                Task { await model.editReviewOverview(scope: choice.text("id")) }
-                            }
-                        }
-                        if view.object("scope").text("selected") == "all" {
-                            ReviewAction(title: model.label("nav.history"), enabled: { model.reviewActionsShown }, palette: palette, id: "review-history") {
-                                Task { await model.openHistory() }
-                            }
-                        }
-                    }
-                    Text(view.object("scope").text("help")).rnFont(12).foregroundStyle(palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                toolbar
+                .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).background(palette.card)
                 .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
-                AppChipFlow {
-                    ReviewAction(title: view.object("expansion").text("label"),
-                        enabled: { model.reviewActionsShown && !view.object("expansion").flag("disabled") }, palette: palette, id: "review-expand-cycle") {
-                        Task { await model.editReviewOverview(expansion: ["type": "cycle"]) }
-                    }
-                    ReviewAction(title: view.object("startReview").text("label"), selected: true,
-                        enabled: { model.reviewActionsShown }, palette: palette, id: "review-start") { model.openReviewPicker() }
-                }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(palette.card)
                 Group {
                     ReviewFailure(model: model, palette: palette)
                     if let notice = model.reviewNotice {
@@ -55,8 +28,8 @@ struct ReviewScreen: View {
                             .accessibilityIdentifier("review-row-notice")
                     }
                     if !view.text("empty").isEmpty {
-                        Text(view.text("empty")).rnFont(14).foregroundStyle(palette.secondary)
-                            .frame(maxWidth: .infinity).padding(.vertical, 40).accessibilityIdentifier("review-empty")
+                        Text(view.text("empty")).rnFont(16).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(32).accessibilityIdentifier("review-empty")
                     }
                     let items = view.objects("items")
                     ForEach(items.indices, id: \.self) { index in
@@ -108,6 +81,20 @@ struct ReviewScreen: View {
         }
         .accessibilityIdentifier("review-scroll")
         .refreshable { await model.pullToRefresh() }
+    }
+
+    private var toolbar: some View {
+        let expansion = ReviewExpansionButton(expansion: view.object("expansion"), enabled: { model.reviewActionsShown }, palette: palette) {
+            Task { await model.editReviewOverview(expansion: ["type": "cycle"]) }
+        }
+        let chip = ReviewScopeChip(scope: view.object("scope"), enabled: { model.reviewActionsShown }, palette: palette) { model.openReviewPicker(.scope) }
+        let start = ReviewAction(title: view.object("startReview").text("label"), selected: true,
+            enabled: { model.reviewActionsShown }, palette: palette, id: "review-start") { model.openReviewPicker() }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { expansion; chip; Spacer(minLength: 0); start }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 8) { expansion; chip }; start }
+            AppChipFlow { expansion; chip; start }
+        }
     }
 
     private func group(_ item: CoreObject) -> some View {
@@ -175,6 +162,78 @@ struct ReviewStartPicker: View {
     }
 }
 
+struct ReviewScopePicker: View {
+    let model: CoreModel
+    let palette: AppPalette
+
+    var body: some View {
+        let scope = model.reviewOverview.object("scope")
+        let choices = scope.objects("options")
+        let enabled = !model.busy && !model.retryNeeded
+        let options = VStack(alignment: .leading, spacing: 12) {
+            ForEach(choices.indices, id: \.self) { index in
+                let id = choices[index].text("id"), selected = scope.text("selected") == id
+                ReviewScopeOption(title: choices[index].text("label"),
+                    help: model.label(id == "due" ? "review.dueHelp" : "review.overviewHelp"),
+                    selected: selected, palette: palette, id: "review-scope-" + id) {
+                    Task { await model.chooseReviewScope(id) }
+                }
+            }
+            ReviewScopeOption(title: model.label("nav.done"), help: "", selected: false, palette: palette, id: "review-scope-done") {
+                Task { await model.openReviewDoneTasks() }
+            }
+            .accessibilityLabel(model.label("nav.done") + " " + model.label("common.tasks"))
+            HStack {
+                Spacer()
+                Button(model.reviewOverview.object("startReview").text("cancelLabel")) { model.closeReviewPicker() }
+                    .rnFont(16, .semibold).foregroundStyle(palette.secondary).frame(minWidth: 44, minHeight: 44)
+                    .accessibilityIdentifier("review-scope-cancel")
+            }
+        }
+        .padding(20).disabled(!enabled)
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.closeReviewPicker() }.accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    options
+                    ScrollView { options }
+                }
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: 440, maxHeight: geometry.size.height * 0.7).padding(20)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { model.closeReviewPicker() }
+        }
+    }
+}
+
+private struct ReviewScopeOption: View {
+    let title: String
+    let help: String
+    let selected: Bool
+    let palette: AppPalette
+    let id: String
+    let action: () -> Void
+    var body: some View {
+        PickerRowButton(action: action) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).rnFont(15, .bold).foregroundStyle(palette.text)
+                    if !help.isEmpty { Text(help).rnFont(12).foregroundStyle(palette.secondary) }
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                if selected { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
+                if help.isEmpty { AppIcon(name: "chevron", size: 18).rotationEffect(.degrees(-90)).foregroundStyle(palette.secondary) }
+            }
+            .multilineTextAlignment(.leading).padding(12).frame(minHeight: 48)
+            .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? palette.tint : palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 struct ReviewGuideScreen: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
@@ -182,8 +241,9 @@ struct ReviewGuideScreen: View {
     private var content: CoreObject { view.object("content") }
     private var labels: CoreObject { view.object("labels") }
     private var daily: Bool { model.reviewKind == "daily" }
+    private var someday: Bool { !daily && content.text("step") == "someday" }
     private var scheduledGroup: Bool {
-        !daily && ["waiting", "someday"].contains(content.text("step")) && content.object("scheduled").number("count") > 0
+        !daily && content.text("step") == "waiting" && content.object("scheduled").number("count") > 0
     }
     private var scheduledExpanded: Bool { model.reviewExpandedScheduled.contains(content.text("step")) }
     private var title: String {
@@ -254,9 +314,13 @@ struct ReviewGuideScreen: View {
                     if !daily && content.text("step") == "calendar" { calendarTasks }
                     let items = view.objects("items")
                     let visibleItems = scheduledGroup ? items.filter { !$0.flag("scheduled") } : items
-                    ForEach(visibleItems.indices, id: \.self) { index in
-                        guideItem(visibleItems[index])
-                        openProjectLink(after: index, in: visibleItems)
+                    if someday {
+                        somedayItems(visibleItems)
+                    } else if content.text("step") != "completed" {
+                        ForEach(visibleItems.indices, id: \.self) { index in
+                            guideItem(visibleItems[index])
+                            openProjectLink(after: index, in: visibleItems)
+                        }
                     }
                     if scheduledGroup {
                         scheduledToggle
@@ -266,16 +330,17 @@ struct ReviewGuideScreen: View {
                         }
                     }
 
+                    if content.text("step") == "completed" {
+                        completed
+                        if !daily { recap(items) }
+                    }
                     let visibleTotal = view.number("total") - (scheduledGroup && !scheduledExpanded ? content.object("scheduled").number("count") : 0)
                     if items.count < visibleTotal {
                         ReviewAction(title: model.label("common.more"), enabled: { model.reviewActionsEnabled }, palette: palette, id: "review-guide-more") {
                             Task { await model.loadMoreReview() }
                         }
                     }
-                    if content.text("step") == "completed" {
-                        completed
-                        if !daily { completedMindSweepNudge }
-                    }
+                    if !daily && content.text("step") == "completed" { completedMindSweepNudge }
                     if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .padding(16)
@@ -293,7 +358,7 @@ struct ReviewGuideScreen: View {
         .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } }
         .alert(model.reviewProjectCompletionOptions.text("title"), isPresented: Binding(
             get: { !model.reviewProjectCompletionOptions.isEmpty },
-            set: { if !$0 { model.cancelWeeklyReviewProjectCompletion() } }
+            set: { if !$0 && !model.busy { model.cancelWeeklyReviewProjectCompletion() } }
         )) {
             Button(model.label("common.cancel"), role: .cancel) { model.cancelWeeklyReviewProjectCompletion() }
                 .accessibilityIdentifier("review-project-complete-cancel")
@@ -410,8 +475,113 @@ struct ReviewGuideScreen: View {
         .accessibilityIdentifier("review-scheduled-toggle-" + content.text("step"))
     }
 
+    private func somedayItems(_ entries: [CoreObject]) -> some View {
+        let headers = entries.filter { $0.text("type") == "somedaySection" }
+        let groups = Dictionary(grouping: entries.filter { $0.text("type") != "somedaySection" }) { Data($0.text("sectionId").utf8) }
+        return ForEach(headers.indices, id: \.self) { index in
+            let header = headers[index]
+            let sectionID = header.text("sectionId")
+            let key = Data(sectionID.utf8)
+            let expanded = !model.reviewCollapsedSomedaySections.contains(key)
+            reviewDisclosure("\(header.text("title")) (\(header.number("count")))", expanded: expanded,
+                             id: "weekly-someday-section-" + sectionID) {
+                model.toggleReviewSomedaySection(sectionID)
+            }
+            if expanded {
+                let rows = groups[key] ?? []
+                somedayRows(rows.filter { !$0.flag("scheduled") })
+                if header.number("scheduledCount") > 0 {
+                    let scheduledExpanded = model.reviewExpandedSomedayScheduledSections.contains(key)
+                    reviewDisclosure(header.text("scheduledLabel"), expanded: scheduledExpanded,
+                                     id: "weekly-someday-scheduled-" + sectionID) {
+                        model.toggleReviewSomedaySection(sectionID, scheduled: true)
+                    }
+                    .padding(.leading, 12)
+                    if scheduledExpanded { somedayRows(rows.filter { $0.flag("scheduled") }) }
+                }
+            }
+        }
+    }
+
+    private func somedayRows(_ rows: [CoreObject]) -> some View {
+        ForEach(rows.indices, id: \.self) { index in
+            let row = rows[index]
+            guideItem(row)
+        }
+    }
+
+    private func deferredProject(_ project: CoreObject) -> some View {
+        let id = project.text("id")
+        let prefix = project.text("type") == "waitingProject" ? "weekly-waiting-project-" : "weekly-someday-project-"
+        return SwipeActionCard(
+            palette: palette, enabled: model.reviewActionsEnabled, busy: model.busy, id: prefix + id,
+            leftLabel: labels.text("reactivate"), rightLabel: "", leftSystemImage: "arrow.uturn.backward",
+            open: { Task { await model.openProject(project) } },
+            swipe: { _ in Task { await model.activateDeferredProject(id) } },
+            content: HStack(spacing: 10) {
+                AppIcon(name: "folder", size: 18)
+                    .foregroundStyle(project.text("color").isEmpty ? palette.secondary : palette.einkSafe(Color(hex: project.text("color"))))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(project.text("title")).rnFont(14, .semibold)
+                    if !project.text("areaName").isEmpty {
+                        Text(project.text("areaName")).rnFont(12).foregroundStyle(palette.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 10).padding(.horizontal, 12).frame(minHeight: 44)
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        )
+    }
+
+    private func reviewDisclosure(_ title: String, expanded: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right").accessibilityHidden(true)
+                Text(title).rnFont(14, .semibold).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!model.reviewActionsEnabled)
+        .accessibilityValue(model.label(expanded ? "markdown.collapse" : "markdown.expand"))
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private func recap(_ items: [CoreObject]) -> some View {
+        let week = content.object("week")
+        if !week.text("rangeLabel").isEmpty {
+            let grouping = model.reviewShownRecapGroup
+            reviewDisclosure(labels.text("details"), expanded: grouping != nil, id: "weekly-review-recap") {
+                Task { await model.setReviewRecapGroup(grouping == nil ? .project : nil) }
+            }
+            if let grouping {
+                Text(week.text("rangeLabel")).rnFont(14).foregroundStyle(palette.secondary)
+                    .accessibilityIdentifier("weekly-review-recap-range")
+                AppChipFlow {
+                    ForEach(CoreModel.ReviewRecapGroup.allCases, id: \.self) { group in
+                        ReviewAction(title: labels.text(group == .project ? "groupByProject" : "groupByArea"), selected: grouping == group,
+                                     enabled: { model.reviewActionsEnabled }, palette: palette, id: "weekly-review-recap-" + group.rawValue) {
+                            Task { await model.setReviewRecapGroup(group) }
+                        }
+                    }
+                }
+                ForEach(items.indices, id: \.self) { index in
+                    let entry = items[index]
+                    if entry.text("type") == "recapGroup" {
+                        Text("\(entry.text("title")) (\(entry.number("count")))").rnFont(14, .bold).accessibilityAddTraits(.isHeader)
+                    } else {
+                        Text(entry.text("title")).rnFont(14).padding(.leading, 12)
+                    }
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func guideItem(_ item: CoreObject) -> some View {
-        if !item.object("row").isEmpty {
+        if ["somedayProject", "waitingProject"].contains(item.text("type")) {
+            deferredProject(item)
+        } else if !item.object("row").isEmpty {
             TaskCard(row: item.object("row"), model: model, palette: palette,
                 footer: daily ? item.object("followUp").text("label") : "", hideStatusBadge: item.flag("hideStatusBadge"),
                 showFocusToggle: daily && content.text("step") == "focus", onProject: { project in Task { await model.openProject(project) } })
@@ -448,7 +618,7 @@ struct ReviewGuideScreen: View {
                         Task { await model.openWeeklyReviewProjectTask(item.text("id")) }
                     }
                 }
-                if item.flag("expanded"), content.text("step") == "projects" {
+                if item.flag("expanded"), content.text("step") == "projects", !item.flag("completionBlocked") {
                     ReviewAction(title: model.label("projects.complete"), enabled: { model.reviewActionsEnabled },
                         palette: palette, id: "review-project-complete-" + item.text("id")) {
                         Task { await model.requestWeeklyReviewProjectCompletion(item.text("id")) }
@@ -715,6 +885,46 @@ private struct ReviewAction: View {
         }
         .buttonStyle(.plain).disabled(!isEnabled).opacity(isEnabled ? 1 : 0.5)
         .accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct ReviewExpansionButton: View {
+    let expansion: CoreObject
+    let enabled: () -> Bool
+    let palette: AppPalette
+    let action: () -> Void
+    var body: some View {
+        let isEnabled = enabled() && !expansion.flag("disabled")
+        Button(action: action) {
+            AppIcon(name: "chevrons-down", size: 20).rotationEffect(.degrees(expansion.flag("allExpanded") ? 180 : 0))
+                .foregroundStyle(palette.secondary).frame(width: 44, height: 44)
+                .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!isEnabled).opacity(isEnabled ? 1 : 0.45)
+        .accessibilityLabel(expansion.text("label")).accessibilityIdentifier("review-expand-cycle")
+    }
+}
+
+private struct ReviewScopeChip: View {
+    let scope: CoreObject
+    let enabled: () -> Bool
+    let palette: AppPalette
+    let action: () -> Void
+    var body: some View {
+        let isEnabled = enabled()
+        let label = scope.objects("options").first(where: { $0.text("id") == scope.text("selected") })?.text("label") ?? ""
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(label).rnFont(14, .semibold).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true)
+                AppIcon(name: "chevron", size: 16).foregroundStyle(palette.secondary)
+            }
+            .padding(.horizontal, 10).frame(minHeight: 44)
+            .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!isEnabled).opacity(isEnabled ? 1 : 0.5)
+        .accessibilityLabel(label).accessibilityHint(scope.text("help")).accessibilityIdentifier("review-scope")
     }
 }
 

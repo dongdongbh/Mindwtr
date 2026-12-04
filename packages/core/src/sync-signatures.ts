@@ -1,4 +1,5 @@
 import { normalizeProjectCalendarReference } from './project-calendar-reference-schema';
+import { normalizeProjectRepeatFields } from './project-sync-schema';
 import { normalizeTaskReminderPolicy } from './task-reminder-policy';
 import type { Area, Attachment, Person, Project, Section, Task } from './types';
 import { normalizeProjectSequentialScope, normalizeProjectTaskSortBy } from './project-utils';
@@ -137,7 +138,7 @@ export const normalizeTaskForContentComparison = (task: Task): Record<string, un
 
 export const normalizeProjectForContentComparison = (project: Project): Record<string, unknown> => {
     const comparable: Record<string, unknown> = {
-        ...project,
+        ...normalizeProjectRepeatFields(project),
         colorOverride: project.colorOverride ?? undefined,
         calendarReference: normalizeProjectCalendarReference(project.calendarReference) ?? undefined,
         tagIds: normalizeOptionalArrayForComparison(project.tagIds),

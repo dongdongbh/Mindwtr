@@ -14,6 +14,8 @@ import {
     getCalendarPushColorDescription,
     getCalendarPushColorLabel,
     getCalendarPushColorOptions,
+    getCalendarPushIncludeStartDatesDescription,
+    getCalendarPushIncludeStartDatesLabel,
     getCalendarTestRange,
     getDocsGuideUrl,
     generateUUID,
@@ -49,12 +51,14 @@ import {
     deleteMindwtrCalendar,
     getCalendarPushColor,
     getCalendarPushEnabled,
+    getCalendarPushIncludeStartDates,
     getCalendarPushTargetCalendarId,
     getCalendarPushTargetCalendars,
     getCalendarWritePermissionStatus,
     requestCalendarWritePermission,
     runFullCalendarSync,
     setCalendarPushEnabled,
+    setCalendarPushIncludeStartDates,
     setCalendarPushTargetCalendarId,
     startCalendarPushSync,
     stopCalendarPushSync,
@@ -136,6 +140,7 @@ export function CalendarSettingsScreen() {
 
 
     const [calendarPushEnabled, setCalendarPushEnabledState] = useState(false);
+    const [calendarPushIncludeStartDates, setCalendarPushIncludeStartDatesState] = useState(true);
     const [calendarPushPermission, setCalendarPushPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
     const [calendarPushTargetCalendarId, setCalendarPushTargetCalendarIdState] = useState<string | null>(null);
     const [calendarPushTargets, setCalendarPushTargets] = useState<CalendarPushTargetCalendar[]>([]);
@@ -147,14 +152,16 @@ export function CalendarSettingsScreen() {
     const loadCalendarPushTargetState = useCallback(async () => {
         setIsCalendarPushTargetLoading(true);
         try {
-            const [targetId, targets, color] = await Promise.all([
+            const [targetId, targets, color, includeStartDates] = await Promise.all([
                 getCalendarPushTargetCalendarId(),
                 getCalendarPushTargetCalendars(),
                 getCalendarPushColor(),
+                getCalendarPushIncludeStartDates(),
             ]);
             setCalendarPushTargetCalendarIdState(targetId);
             setCalendarPushTargets(targets);
             setCalendarPushColorState(color);
+            setCalendarPushIncludeStartDatesState(includeStartDates);
         } catch (error) {
             console.error(error);
             showToast(calendarSettingsToasts(tr, t).loadWritableCalendarsFailed());
@@ -165,12 +172,14 @@ export function CalendarSettingsScreen() {
 
     useEffect(() => {
         void (async () => {
-            const [enabled, permission] = await Promise.all([
+            const [enabled, permission, includeStartDates] = await Promise.all([
                 getCalendarPushEnabled(),
                 getCalendarWritePermissionStatus(),
+                getCalendarPushIncludeStartDates(),
             ]);
             setCalendarPushEnabledState(enabled);
             setCalendarPushPermission(permission);
+            setCalendarPushIncludeStartDatesState(includeStartDates);
             if (permission === 'granted') {
                 await loadCalendarPushTargetState();
             } else {
@@ -212,6 +221,15 @@ export function CalendarSettingsScreen() {
             void runFullCalendarSync();
         }
         showToast(calendarSettingsToasts(tr, t).pushTargetUpdated());
+    };
+
+    const handleToggleCalendarPushIncludeStartDates = async (includeStartDates: boolean) => {
+        if (includeStartDates === calendarPushIncludeStartDates) return;
+        await setCalendarPushIncludeStartDates(includeStartDates);
+        setCalendarPushIncludeStartDatesState(includeStartDates);
+        if (calendarPushEnabled) {
+            void runFullCalendarSync();
+        }
     };
 
     const handleSelectCalendarPushColor = async (color: string) => {
@@ -474,6 +492,7 @@ export function CalendarSettingsScreen() {
             const range = getCalendarTestRange(new Date());
             let failedFeeds = 0;
             const { events } = await fetchExternalCalendarEvents(range.start, range.end, {
+                deviceCalendars: 'exclude',
                 onFeedError: () => { failedFeeds += 1; },
             });
             showToast(calendarSettingsToasts(tr, t).testResult(events.length, failedFeeds, language));
@@ -518,6 +537,9 @@ export function CalendarSettingsScreen() {
                             />
                         )}
                     />
+                    <Text style={[styles.settingDescription, { color: tc.secondaryText, marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 }]}>
+                        {t('settings.calendarPushDeviceCopiesHint')}
+                    </Text>
 
                     {calendarPushOpen && calendarPushEnabled && calendarPushPermission === 'denied' && (
                         <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: tc.border }}>
@@ -624,6 +646,22 @@ export function CalendarSettingsScreen() {
                                     </View>
                                 </View>
                             )}
+
+                            <View style={[styles.settingRow, { borderTopWidth: 1, borderTopColor: tc.border }]}>
+                                <View style={styles.settingInfo}>
+                                    <Text style={[styles.settingLabel, { color: tc.text }]}>
+                                        {getCalendarPushIncludeStartDatesLabel(t)}
+                                    </Text>
+                                    <Text style={[styles.settingDescription, { color: tc.secondaryText }]}>
+                                        {getCalendarPushIncludeStartDatesDescription(t)}
+                                    </Text>
+                                </View>
+                                <Switch
+                                    value={calendarPushIncludeStartDates}
+                                    onValueChange={(v) => void handleToggleCalendarPushIncludeStartDates(v)}
+                                    trackColor={{ false: '#767577', true: '#3B82F6' }}
+                                />
+                            </View>
 
                             <TouchableOpacity
                                 accessibilityRole="button"

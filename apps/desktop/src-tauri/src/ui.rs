@@ -268,6 +268,29 @@ fn read_kde_color_scheme_preference() -> Option<&'static str> {
 }
 
 #[tauri::command(async)]
+pub(crate) fn get_windows_regional_date() -> Option<(String, String)> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SNAME, LOCALE_SSHORTDATE};
+        let read = |field| {
+            let mut buffer = [0u16; 128];
+            let length = unsafe {
+                GetLocaleInfoEx(
+                    std::ptr::null(),
+                    field,
+                    buffer.as_mut_ptr(),
+                    buffer.len() as i32,
+                )
+            };
+            (length > 1).then(|| String::from_utf16_lossy(&buffer[..length as usize - 1]))
+        };
+        Some((read(LOCALE_SNAME)?, read(LOCALE_SSHORTDATE)?))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+#[tauri::command(async)]
 pub(crate) fn get_system_theme_preference() -> Option<String> {
     if let Some(preference) = read_portal_color_scheme() {
         return Some(preference.to_string());
@@ -859,6 +882,10 @@ fn quick_add_requires_nonactivating_panel(source: QuickAddRequestSource, os: &st
 
 fn show_quick_add_window_for_source(app: &tauri::AppHandle, source: QuickAddRequestSource) {
     if crate::app_lock::is_locked() {
+        let diagnostic = "App lock refused Quick Add \
+             extra.releaseCheck=v1.4.0/app-lock-guard target=quick-add";
+        log::info!("{diagnostic}");
+        crate::logging::append_native_log_line(app, diagnostic);
         show_main(app);
         return;
     }

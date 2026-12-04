@@ -57,9 +57,9 @@ const prepareSingle = (db: Database, sql: string): Statement => {
             get: (...params: unknown[]) => unknown;
         };
         return {
-            run: (params: unknown[] = []) => statement.run(...params),
-            all: (params: unknown[] = []) => statement.all(...params),
-            get: (params: unknown[] = []) => statement.get(...params),
+            run: (...params: unknown[]) => statement.run(...params),
+            all: (...params: unknown[]) => statement.all(...params),
+            get: (...params: unknown[]) => statement.get(...params),
         };
     }
     if (typeof db.query === 'function') return db.query(sql);
@@ -188,5 +188,30 @@ describeSqlite('schema replay through single-statement execute (op-sqlite emulat
             "SELECT COUNT(*) as count FROM sqlite_master WHERE type = 'trigger'"
         ).get() as { count: number };
         expect(Number(triggerCount.count)).toBeGreaterThanOrEqual(10);
+    });
+
+    it('migrates monthly repeats and persists interval changes and clearing across a reload', async () => {
+        db.exec(SQLITE_BASE_SCHEMA);
+        db.exec(`
+            ALTER TABLE projects DROP COLUMN repeatAfterCount;
+            ALTER TABLE projects DROP COLUMN repeatAfterUnit;
+            ALTER TABLE projects ADD COLUMN repeatAfterMonths INTEGER;
+            INSERT INTO projects (id, title, status, color, createdAt, updatedAt, rev, repeatAfterMonths)
+            VALUES ('old', 'Old project', 'active', '#6b7280', '2026-01-01', '2026-01-01', 1, 6);
+        `);
+        const client = createSingleStatementClient(db);
+        const adapter = new SqliteAdapter(client);
+        const prior = await adapter.getData();
+        const [project] = prior.projects;
+        expect(project).toMatchObject({ repeatAfterCount: 6, repeatAfterUnit: 'month', rev: 1 });
+        expect(prepareSingle(db, 'SELECT repeatAfterCount, repeatAfterUnit FROM projects').get())
+            .toEqual({ repeatAfterCount: 6, repeatAfterUnit: 'month' });
+        await adapter.saveData({ ...prior, projects: [{ ...project, repeatAfterCount: 2, repeatAfterUnit: 'week', rev: 2 }] });
+        const reopened = new SqliteAdapter(client);
+        const saved = await reopened.getData();
+        expect(saved.projects[0]).toMatchObject({ id: 'old', repeatAfterCount: 2, repeatAfterUnit: 'week' });
+        await reopened.saveData({ ...saved, projects: [{ ...saved.projects[0], repeatAfterCount: undefined, repeatAfterUnit: undefined, rev: 3 }] });
+        const cleared = await new SqliteAdapter(client).getData();
+        expect(cleared.projects[0]).toMatchObject({ repeatAfterCount: undefined, repeatAfterUnit: undefined, rev: 3 });
     });
 });

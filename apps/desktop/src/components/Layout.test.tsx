@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useTaskStore, type MergeStats } from '@mindwtr/core';
+import { configureDateFormatting, getDateFormattingConfig, useTaskStore, type MergeStats } from '@mindwtr/core';
 
 import { LanguageProvider } from '../contexts/language-context';
 import { KeybindingProvider } from '../contexts/keybinding-context';
@@ -9,6 +9,7 @@ import { useObsidianStore } from '../store/obsidian-store';
 import { SyncService } from '../lib/sync-service';
 import { CALENDAR_TASK_DRAG_MIME } from '../lib/calendar-task-drag';
 import { Layout } from './Layout';
+import { openProjectNextActionPrompt } from './Task/ProjectNextActionPromptHost';
 
 const initialTaskState = useTaskStore.getState();
 const initialUiState = useUiStore.getState();
@@ -118,6 +119,21 @@ describe('Layout shared view actions', () => {
 
         expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    });
+
+    it('hosts the project next-action prompt outside every task row', async () => {
+        const now = new Date().toISOString();
+        act(() => {
+            useTaskStore.setState({
+                _allProjects: [{ id: 'p1', title: 'Trip', status: 'active', color: '#2563eb', order: 0, tagIds: [], createdAt: now, updatedAt: now }],
+                _allTasks: [{ id: 't1', title: 'Book flights', status: 'done', tags: [], contexts: [], projectId: 'p1', createdAt: now, updatedAt: now }],
+                lastDataChangeAt: 1,
+            });
+        });
+        renderLayout('next');
+        act(() => openProjectNextActionPrompt('t1'));
+        expect(await screen.findByRole('dialog', { name: "What's the next action?" })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Complete project' })).toBeInTheDocument();
     });
 });
 
@@ -384,6 +400,27 @@ describe('Layout sync conflict surface', () => {
         expect(syncButton.parentElement).toBe(syncStatusButton?.parentElement);
     });
 
+    it.each([
+        ['12h', /^\d{1,2}:\d{2}\s?(AM|PM)$/],
+        ['24h', /^\d{2}:\d{2}$/],
+    ])('shows the last sync time in the %s time format setting', (timeFormat, pattern) => {
+        const previousFormatting = getDateFormattingConfig();
+        configureDateFormatting({ language: 'en', systemLocale: 'en-US', timeFormat });
+        try {
+            act(() => {
+                useTaskStore.setState((state) => ({
+                    ...state,
+                    settings: { ...state.settings, lastSyncAt: '2026-04-22T15:05:00.000Z', lastSyncStatus: 'success' },
+                }));
+            });
+            const { container } = renderLayout();
+            const timeLabel = container.querySelector('[data-sidebar-sync-status] > span.tabular-nums');
+            expect(timeLabel?.textContent).toMatch(pattern);
+        } finally {
+            configureDateFormatting(previousFormatting);
+        }
+    });
+
     it('uses a colored dot for sync freshness without squeezing status text into the footer', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-04-22T12:10:00.000Z'));
@@ -399,12 +436,89 @@ describe('Layout sync conflict surface', () => {
         });
 
         const { container, getByRole, getByText } = renderLayout();
-        const syncStatusButton = getByRole('button', { name: /Synced\..*Last sync/i });
+        const syncStatusButton = getByRole('button', { name: /^Synced\..*Last sync/i });
         const syncStatusDot = container.querySelector('[data-sidebar-sync-dot]');
 
         expect(syncStatusButton).toBeInTheDocument();
         expect(syncStatusDot).toHaveClass('bg-success');
         expect(getByText('Synced')).toHaveClass('sr-only');
+    });
+
+    it('includes the sync status label and timestamp in collapsed Settings and Sync now tooltips', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-22T12:10:00.000Z'));
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    sidebarCollapsed: true,
+                    lastSyncAt: '2026-04-22T12:05:00.000Z',
+                    lastSyncStatus: 'success',
+                },
+            }));
+        });
+
+        const { container, getByRole } = renderLayout();
+        const settingsButton = getByRole('button', { name: /Settings\. Synced\..*Last sync/i });
+        const syncButton = getByRole('button', { name: /Sync now\. Synced\..*Last sync/i });
+        const collapsedIndicator = container.querySelector('[data-sidebar-collapsed-sync-indicator]');
+
+        expect(settingsButton.getAttribute('title')).toMatch(/^Settings\nSynced\. Last sync:/);
+        expect(syncButton.getAttribute('title')).toMatch(/^Sync now\. Synced\. Last sync:/);
+        expect(collapsedIndicator).toHaveAttribute('data-sidebar-sync-state', 'fresh');
+        expect(collapsedIndicator).not.toHaveAttribute('title');
+    });
+
+    it('distinguishes non-fresh sync states with non-color shapes in both expanded and collapsed sidebars', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-04-22T12:10:00.000Z'));
+
+        const neverRender = renderLayout();
+        const neverIndicator = neverRender.container.querySelector('[data-sidebar-sync-dot]');
+        expect(neverIndicator?.tagName.toLowerCase()).toBe('span');
+        expect(neverIndicator).toHaveAttribute('data-sidebar-sync-state', 'never');
+        expect(neverIndicator).toHaveClass('border-2', 'bg-card');
+        neverRender.unmount();
+
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    lastSyncAt: '2026-04-22T11:20:00.000Z',
+                    lastSyncStatus: 'success',
+                },
+            }));
+        });
+        const staleRender = renderLayout();
+        const staleIndicator = staleRender.container.querySelector('[data-sidebar-sync-dot]');
+        expect(staleIndicator?.tagName.toLowerCase()).toBe('svg');
+        expect(staleIndicator).toHaveAttribute('data-sidebar-sync-state', 'stale');
+        expect(staleIndicator).toHaveClass('text-warning');
+        staleRender.unmount();
+
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: {
+                    ...state.settings,
+                    sidebarCollapsed: true,
+                    lastSyncAt: '2026-04-22T09:00:00.000Z',
+                    lastSyncStatus: 'error',
+                    lastSyncError: 'Network timeout',
+                },
+            }));
+        });
+        const errorRender = renderLayout();
+        const errorIndicator = errorRender.container.querySelector('[data-sidebar-collapsed-sync-indicator]');
+        const settingsButton = errorRender.getByRole('button', { name: /Settings\. Sync failed: Network timeout/i });
+        expect(errorIndicator?.tagName.toLowerCase()).toBe('svg');
+        expect(errorIndicator).toHaveAttribute('data-sidebar-sync-state', 'error');
+        expect(errorIndicator).toHaveClass('text-destructive');
+        expect(settingsButton.getAttribute('title')).toMatch(/^Settings\nSync failed: Network timeout\nLast sync:/);
+        expect(settingsButton.getAttribute('title')).not.toContain('Sync failed. Sync failed');
+        errorRender.unmount();
     });
 
     it('runs manual sync from the sidebar sync button', async () => {

@@ -258,6 +258,9 @@ final class NativeAttachmentFiles {
             try checkCancellation()
             return Reply(value: Self.digest(bytes), bytes: nil)
         }
+        if op == "getInfo", let uri = request["uri"] as? String, (try? reference(uri)) == nil, Self.outsideEveryAppContainer(uri) {
+            return Reply(value: ["exists": false], bytes: nil)
+        }
         let path = try reference(request["uri"])
         switch op {
         case "getInfo":
@@ -1390,6 +1393,16 @@ final class NativeAttachmentFiles {
         return path
     }
     private static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
+    static func outsideEveryAppContainer(_ uri: String) -> Bool {
+        guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { return false }
+        guard let path = try? filePath(uri) else { return true }
+        let components = parts(path)
+        return !components.indices.contains { index in
+            index >= 3 && equalName(components[index - 3], "Containers")
+                && (equalName(components[index - 1], "Application") || equalName(components[index - 1], "AppGroup"))
+                && components[index].utf8.count == 36 && UUID(uuidString: components[index]) != nil
+        }
+    }
     private static func equalName(_ a: String, _ b: String) -> Bool { Array(a.utf8) == Array(b.utf8) }
 
     private static func integer(_ value: Any?) throws -> Int {

@@ -4,20 +4,23 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { basename, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, isOn, Stopped, inboxCount, tab, tagged, withDescription } from './device.mjs';
+import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, inboxCount, isOn, pendingAlarms, Stopped, tab, tagged, withDescription } from './device.mjs';
 import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
 import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections, corePublication, count, firstDifference, isRnPayloadPrefsWrite, publicationContext, widgetPrefs } from './widget-payload.mjs';
 
-const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15'];
-const USAGE = `usage: node check-upgrade-device.mjs <adb-serial> [--only=${SCENARIOS.join(',')}] [--keep]`;
+const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
+const RN_SOURCES = ['1.3.2', '1.3.9'];
+const USAGE = `usage: node check-upgrade-device.mjs <adb-serial> [--only=${SCENARIOS.join(',')}] [--from=${RN_SOURCES.join('|')}] [--keep]`;
 const args = process.argv.slice(2);
 const serials = args.filter((arg) => !arg.startsWith('--'));
 const onlyArg = args.find((arg) => arg.startsWith('--only=')) ?? (process.env.MINDWTR_UPGRADE_ONLY ? `--only=${process.env.MINDWTR_UPGRADE_ONLY}` : undefined);
 const only = onlyArg?.slice('--only='.length).split(',');
-if (serials.length !== 1 || args.some((arg) => arg.startsWith('--') && arg !== '--keep' && arg !== onlyArg)
-    || (only && only.some((scenario) => !SCENARIOS.includes(scenario)))) {
+const fromArg = args.find((arg) => arg.startsWith('--from=')) ?? (process.env.MINDWTR_UPGRADE_FROM ? `--from=${process.env.MINDWTR_UPGRADE_FROM}` : undefined);
+const from = fromArg?.slice('--from='.length) ?? '1.3.2';
+if (serials.length !== 1 || args.some((arg) => arg.startsWith('--') && arg !== '--keep' && arg !== onlyArg && arg !== fromArg)
+    || (only && only.some((scenario) => !SCENARIOS.includes(scenario))) || !RN_SOURCES.includes(from)) {
     console.error(USAGE);
     process.exit(2);
 }
@@ -36,11 +39,13 @@ try {
     console.error(`REFUSED: no ${harness}/apks/manifest.json; run build-upgrade-harness.mjs first`);
     process.exit(2);
 }
-if (built.rnSource !== V132 || !built.recoverySource || !built.rn155) {
+if (built.rnSource !== V132 || !built.recoverySource || !built.rn155 || (from === '1.3.9' && !built.rn139)) {
     console.error('REFUSED: apks/manifest.json predates the pinned sources; rerun build-upgrade-harness.mjs');
     process.exit(2);
 }
-const APKS = { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path };
+const APKS = from === '1.3.9'
+    ? { rn152: built.rn139.path, native153: built.native153.path, rn154: built.rn139Recovery.path, rn155: built.rn139Recovery.path }
+    : { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path };
 
 for (const apk of Object.values(APKS)) {
     const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
@@ -295,13 +300,22 @@ const sameCell = (table, name, before, after) => {
 };
 
 
-const rowChanges = (pre, db) => Object.entries(pre).flatMap(([table, { names, keys, rows: preRows }]) => {
+const sameJson = (table, name, before, after) => {
+    try {
+        const parse = (literal) => JSON.parse(literal.slice(1, -1).replaceAll("''", "'"));
+        return isDeepStrictEqual(parse(before), parse(after));
+    } catch {
+        return false;
+    }
+};
+
+const rowChanges = (pre, db, same = sameCell) => Object.entries(pre).flatMap(([table, { names, keys, rows: preRows }]) => {
     const keyOf = (row) => keys.map((name) => row[name]).join('|');
     const now = new Map(tableRows(db, table, names).map((row) => [keyOf(row), row]));
     return preRows.flatMap((row) => {
         const current = now.get(keyOf(row));
         if (!current) return [`${table} ${keyOf(row)} missing`];
-        return names.filter((name) => !sameCell(table, name, row[name], current[name]))
+        return names.filter((name) => !same(table, name, row[name], current[name]))
             .map((name) => `${table} ${keyOf(row)} ${name}${changedKeys(row[name], current[name])}`);
     });
 });
@@ -1286,7 +1300,7 @@ const scenarioCloudToken = async () => {
 
 const encryptionTool = (op, input, secret) => JSON.parse(execFileSync('bun', ['-e', `
     import { readFileSync, writeFileSync } from 'node:fs';
-    import { decryptLegacySyncArtifactForUpgrade, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from '${coreSrc}/sync-crypto.ts';
+    import { decryptLegacySyncArtifactForUpgrade, decryptSyncArtifact, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from '${coreSrc}/sync-crypto.ts';
     import { buildSyncLocationScope } from '${coreSrc}/sync-encryption.ts';
     const input = JSON.parse(process.env.TOOL_INPUT);
     const salt = Uint8Array.from(Buffer.from(input.salt, 'hex'));
@@ -1298,7 +1312,8 @@ const encryptionTool = (op, input, secret) => JSON.parse(execFileSync('bun', ['-
         const key = Uint8Array.from(Buffer.from(process.env.TOOL_SECRET, 'base64'));
         const bytes = new Uint8Array(readFileSync(input.from));
         const header = inspectSyncArtifact(bytes);
-        const doc = JSON.parse(new TextDecoder().decode(await decryptLegacySyncArtifactForUpgrade(bytes, key)));
+        const plain = header.formatVersion === 1 ? await decryptLegacySyncArtifactForUpgrade(bytes, key) : await decryptSyncArtifact(bytes, key, undefined, { kind: 'document' });
+        const doc = JSON.parse(new TextDecoder().decode(plain));
         doc.tasks.push(input.task);
         writeFileSync(input.to, await encryptSyncArtifact(new TextEncoder().encode(JSON.stringify(doc)), { key, salt, params: input.params }, undefined, { kind: 'document' }));
         console.log(JSON.stringify({ formatVersion: header.formatVersion, salt: Buffer.from(header.salt).toString('hex'), titles: doc.tasks.map((task) => task.title) }));
@@ -1347,9 +1362,11 @@ const scenarioEncryptionKey = async () => {
         await nativeScreen();
         await openNativeSettings(en['settings.sync']);
         await waitFor('native Settings > Sync with RN\'s WebDAV form', (current) => Boolean(tagged(current, 'sync-url')), 30_000);
-        const legacy = await syncNow();
-        check((legacy.failed ?? '').includes('SYNC_ENCRYPTION_LEGACY') && !asksPassphrase(legacy.nodes),
-            `(14) on RN's format-1 library native stops with the one-time format upgrade error, not a passphrase request (${legacy.failed})`);
+        if (from === '1.3.2') {
+            const legacy = await syncNow();
+            check((legacy.failed ?? '').includes('SYNC_ENCRYPTION_LEGACY') && !asksPassphrase(legacy.nodes),
+                `(14) on RN's format-1 library native stops with the one-time format upgrade error, not a passphrase request (${legacy.failed})`);
+        }
 
         const rnDocument = resolve(work, '14-rn-data.json.enc');
         const nextDocument = resolve(work, '14-next-data.json.enc');
@@ -1357,12 +1374,16 @@ const scenarioEncryptionKey = async () => {
         const at = new Date().toISOString();
         const opened = encryptionTool('reseal', { salt, params, from: rnDocument, to: nextDocument,
             task: { id: randomUUID(), title: later, status: 'inbox', contexts: [], tags: [], createdAt: at, updatedAt: at } }, key);
-        check(opened.formatVersion === 1 && opened.salt === salt, `(14) RN encrypted its library with the seeded key (format ${opened.formatVersion}, the seeded salt)`);
+        check(opened.formatVersion === (from === '1.3.9' ? 2 : 1) && opened.salt === salt, `(14) RN encrypted its library with the seeded key (format ${opened.formatVersion}, the seeded salt)`);
         dav.state.files.set(encryptedDocument().path, { body: readFileSync(nextDocument), etag: `"host-${run}"` });
         console.log('INJECTED (14): the library re-encrypted in format 2 with the same key and one more task, as after another device ran the v1.3.9 upgrade');
 
         const done = await syncNow();
-        check(done.failed === null && !asksPassphrase(done.nodes), `(14) native Sync now completed with no passphrase request${done.failed ? `: ${done.failed}` : ''}`);
+        check(!done.failed && !asksPassphrase(done.nodes), `(14) native Sync now finished with no error and no passphrase request${done.failed ? `: ${done.failed}` : ''}`);
+        if (done.failed === '') {
+            await until('the queued sync retry to bring the re-encrypted task', () => rows(pullDatabase('14-retry-poll'), 'SELECT title FROM tasks').some((task) => task.title === later), 60_000);
+            check(!asksPassphrase(await screen()), '(14) the queued retry asked for no passphrase either');
+        }
         neverLogged('14', [key, password, passphrase]);
         await stopApp();
         check(rows(pullDatabase('14-native-db'), 'SELECT title FROM tasks').some((task) => task.title === later),
@@ -1423,6 +1444,693 @@ const scenarioAIKeys = async () => {
     plainNowhere('15', asyncStorage('15-native-rkstorage'), Object.values(keys));
 };
 
+const RICH_PORT = Number(process.env.MINDWTR_UPGRADE_RICH_PORT ?? 18777);
+const AI_CONSENT = 'mindwtr-ai-provider-consent-v1';
+const SYNC_STATUS_KEY = /^lastSync/;
+const LOCAL_SYNC_STATUS = '@mindwtr_local_sync_status_v1';
+const PENDING_WRITE = ['pendingRemoteWriteAt', 'pendingRemoteWriteRetryAt', 'pendingRemoteWriteAttempts'];
+const pendingWrite = (settings) => Object.fromEntries(PENDING_WRITE.filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]));
+const settingsData = (db) => JSON.parse(rows(db, 'SELECT data FROM settings WHERE id = 1')[0]?.data ?? '{}');
+const ftsHits = (db, word) => JSON.parse(execFileSync('bun', ['-e', `
+    import { Database } from 'bun:sqlite';
+    const db = new Database(process.env.CHECK_DB);
+    console.log(JSON.stringify(db.query('SELECT t.id FROM tasks_fts f JOIN tasks t ON f.rowid = t.rowid WHERE tasks_fts MATCH ? AND t.deletedAt IS NULL ORDER BY t.id')
+        .all(process.env.WORD).map((row) => row.id)));
+`], { encoding: 'utf8', env: { ...process.env, CHECK_DB: db, WORD: word } }).trim());
+const logLines = () => runAs("sh -c 'cat files/logs/mindwtr.log* 2>/dev/null || true'").split('\n').filter(Boolean);
+const patchRnSettings = (name, patch) => {
+    const db = pullDatabase(name);
+    execFileSync('bun', ['-e', `
+        import { Database } from 'bun:sqlite';
+        const db = new Database(process.env.CHECK_DB);
+        const data = JSON.parse(db.query('SELECT data FROM settings WHERE id = 1').get().data);
+        const patch = JSON.parse(process.env.PATCH);
+        for (const [key, value] of Object.entries(patch)) data[key] = { ...(data[key] ?? {}), ...value };
+        db.query('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(data));
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        db.close();
+    `], { env: { ...process.env, CHECK_DB: db, PATCH: JSON.stringify(patch) } });
+    pushPrivate(db, DB);
+    runAs(`rm -f ${DB}-wal ${DB}-shm`);
+    const backup = asyncStorage(`${name}-backup`).get(JSON_BACKUP);
+    if (!backup) return;
+    const doc = JSON.parse(backup);
+    for (const [key, value] of Object.entries(patch)) doc.settings = { ...doc.settings, [key]: { ...(doc.settings?.[key] ?? {}), ...value } };
+    seedAsyncStorage(`${name}-backup-on`, { [JSON_BACKUP]: JSON.stringify(doc) });
+};
+
+const scenarioRichLibrary = async () => {
+    console.log('\n# 16 a full RN library: areas, people, sections, saved filters, tombstones, an attachment, a pending sync write and device-local state');
+    const folder = `/dav/mindwtr-upgrade-rich-${run}`;
+    const user = `rnrich${run}`;
+    const password = `rnrichpw${run}secret`;
+    const url = `http://127.0.0.1:${RICH_PORT}${folder}`;
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const stamp = { rev: 1, revBy: 'harness-device', createdAt: at, updatedAt: at };
+    const gone = { ...stamp, deletedAt: at };
+    const id = () => randomUUID();
+    const word = { live: `zebra${run}`, gone: `ghost${run}` };
+    const titles = { inbox: `161${run}`, next: `162${run}`, done: `163${run}`, gone: `164${run}`, pending: `165${run}`, native: `168${run}` };
+    const attachmentBytes = Buffer.from(`Harness attachment ü 😀 ${run}\n`);
+    const editedBytes = Buffer.from(`Harness attachment edited ü 😀 ${run} with more text\n`);
+    const attachmentId = id();
+    const attachmentPath = `files/attachments/${attachmentId}.txt`;
+    const areas = [{ id: id(), name: `Area16${run}`, color: '#123456', order: 0, ...stamp }, { id: id(), name: `GoneArea16${run}`, order: 1, ...gone }];
+    const people = [{ id: id(), name: `Person16${run}`, note: 'Harness note ü', ...stamp }, { id: id(), name: `GonePerson16${run}`, ...gone }];
+    const projects = [{ id: id(), title: `Project16${run}`, status: 'active', color: '#2563EB', order: 0, tagIds: [], areaId: areas[0].id, ...stamp },
+        { id: id(), title: `GoneProject16${run}`, status: 'active', color: '#2563EB', order: 1, tagIds: [], ...gone }];
+    const sections = [{ id: id(), projectId: projects[0].id, title: `Section16${run}`, order: 0, ...stamp },
+        { id: id(), projectId: projects[0].id, title: `GoneSection16${run}`, order: 1, ...gone }];
+    const tasks = [
+        { id: id(), title: titles.inbox, status: 'inbox', description: `Notes ü 😀 ${word.live}\nsecond line`, priority: 'high', dueDate: '2030-01-15',
+            tags: ['#harness'], contexts: ['@desk'], checklist: [{ id: id(), title: 'Step', isCompleted: true }], areaId: areas[0].id, assignedTo: people[0].name, ...stamp },
+        { id: id(), title: titles.next, status: 'next', projectId: projects[0].id, sectionId: sections[0].id, tags: [], contexts: [], ...stamp },
+        { id: id(), title: titles.done, status: 'done', completedAt: at, tags: [], contexts: [], ...stamp },
+        { id: id(), title: titles.gone, status: 'inbox', description: word.gone, tags: [], contexts: [], ...gone },
+    ];
+    const savedFilters = [{ id: id(), name: `Filter16${run}`, view: 'focus', criteria: { contexts: ['@desk'] }, createdAt: at, updatedAt: at },
+        { id: id(), name: `GoneFilter16${run}`, view: 'next', criteria: {}, createdAt: at, updatedAt: at, deletedAt: at }];
+    const seeded = { tasks, projects, sections, areas, people, saved_filters: savedFilters };
+    const pending = { id: id(), title: titles.pending, createdAt: new Date().toISOString(), source: 'android-quick-capture' };
+    const local = { [AI_CONSENT]: JSON.stringify({ openai: true }), [DISTINCT_ID]: `rn-distinct-${run}` };
+    const dav = await serveWebdav({ port: RICH_PORT, username: user, password });
+    adbRaw('reverse', `tcp:${RICH_PORT}`, `tcp:${RICH_PORT}`);
+    try {
+        await rnFirstStart();
+        patchRnSettings('16-settings', { syncPreferences: { savedFilters: true }, diagnostics: { loggingEnabled: true } });
+        dav.state.files.set(folder, { dir: true });
+        dav.state.files.set(`${folder}/data.json`, { body: Buffer.from(JSON.stringify({ tasks, projects, sections, areas, people, settings: { savedFilters } })), etag: `"seed-${run}"` });
+        seedAsyncStorage('16-rkstorage', { '@mindwtr_sync_backend': 'webdav', '@mindwtr_webdav_url': url, '@mindwtr_webdav_username': user,
+            '@mindwtr_webdav_allow_insecure_http': 'true', '@mindwtr_webdav_password': password, ...local });
+        console.log('INJECTED (16): saved-filter sync and diagnostics logging on in RN\'s settings row, RN\'s WebDAV setup, AI consent and the heartbeat id in RKStorage, '
+            + 'a library on the WebDAV folder (areas, people, a project with sections, tasks, a saved filter, and a tombstone of each)');
+
+        device.launch(RN_ACTIVITY);
+        const rnHas = (db) => Object.entries(seeded).every(([table, items]) => {
+            const present = new Set(rows(db, `SELECT id FROM ${table}`).map((row) => row.id));
+            return items.filter((item) => !item.deletedAt).every((item) => present.has(item.id));
+        });
+        await until('RN to sync the library in', () => rnHas(pullDatabase('16-rn-poll')), 120_000).catch((error) => {
+            const db = pullDatabase('16-rn-evidence');
+            console.log(`evidence - RN rows: ${JSON.stringify(counts(db))}; pendingRemoteWriteAt: ${settingsData(db).pendingRemoteWriteAt}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+
+        const file = resolve(work, '16-attachment.txt');
+        writeFileSync(file, attachmentBytes);
+        runAs('mkdir -p files/attachments');
+        pushPrivate(file, attachmentPath);
+        const added = pullDatabase('16-attach');
+        const edited = new Date().toISOString();
+        const attachment = { id: attachmentId, kind: 'file', title: 'harness-note.txt', uri: `file:///data/user/0/${PKG}/${attachmentPath}`, mimeType: 'text/plain',
+            size: attachmentBytes.length, createdAt: edited, updatedAt: edited };
+        execFileSync('bun', ['-e', `
+            import { Database } from 'bun:sqlite';
+            const db = new Database(process.env.CHECK_DB);
+            db.query('UPDATE tasks SET attachments = ?, updatedAt = ?, rev = rev + 1 WHERE id = ?').run(process.env.ATTACHMENTS, process.env.EDITED, process.env.TASK);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            db.close();
+        `], { env: { ...process.env, CHECK_DB: added, ATTACHMENTS: JSON.stringify([attachment]), EDITED: edited, TASK: tasks[0].id } });
+        pushPrivate(added, DB);
+        runAs(`rm -f ${DB}-wal ${DB}-shm`);
+        console.log(`INJECTED (16): one file in ${attachmentPath} and RN's attachment row for it on task ${titles.inbox}, as after the user attached it`);
+        const uploaded = () => [...dav.state.files.keys()].find((path) => path.includes(attachmentId));
+        device.launch(RN_ACTIVITY);
+        await until('RN to upload the attachment and record its cloud copy', () => {
+            const [row] = rows(pullDatabase('16-attach-poll'), `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`);
+            return Boolean(uploaded()) && Boolean(JSON.parse(row?.attachments ?? '[]')[0]?.cloudKey);
+        }, 120_000).catch((error) => {
+            console.log(`evidence - RN attachment row: ${rows(pullDatabase('16-attach-evidence'), `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+
+        dav.state.failWrites = 1_000_000;
+        queue([pending]);
+        console.log('INJECTED (16): one queued capture; the folder now refuses every data.json write');
+        device.launch(RN_ACTIVITY);
+        await until('RN to import the capture and mark the write it could not send', () => {
+            const db = pullDatabase('16-pending-poll');
+            return rows(db, `SELECT id FROM tasks WHERE id = '${pending.id}'`).length === 1 && Object.keys(pendingWrite(settingsData(db))).length > 0;
+        }, 120_000).catch((error) => {
+            console.log(`evidence - pending write: ${JSON.stringify(pendingWrite(settingsData(pullDatabase('16-pending-evidence'))))}; WebDAV requests: ${dav.state.requests.slice(-10).join(', ')}`);
+            throw error;
+        });
+        await sleep(3_000);
+        await stopApp();
+        const editedFile = resolve(work, '16-attachment-edited.txt');
+        writeFileSync(editedFile, editedBytes);
+        pushPrivate(editedFile, attachmentPath);
+        const marked = pullDatabase('16-content');
+        execFileSync('bun', ['-e', `
+            import { Database } from 'bun:sqlite';
+            const db = new Database(process.env.CHECK_DB);
+            const row = db.query('SELECT attachments FROM tasks WHERE id = ?').get(process.env.TASK);
+            const [attachment, ...rest] = JSON.parse(row.attachments);
+            const edited = { ...attachment, fileHash: process.env.HASH, size: Number(process.env.SIZE), contentSize: Number(process.env.SIZE),
+                contentRev: (attachment.contentRev ?? 0) + 1, pendingContentUpload: true };
+            db.query('UPDATE tasks SET attachments = ? WHERE id = ?').run(JSON.stringify([edited, ...rest]), process.env.TASK);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+            db.close();
+        `], { env: { ...process.env, CHECK_DB: marked, TASK: tasks[0].id, HASH: createHash('sha256').update(editedBytes).digest('hex'), SIZE: String(editedBytes.length) } });
+        pushPrivate(marked, DB);
+        runAs(`rm -f ${DB}-wal ${DB}-shm`);
+        console.log('INJECTED (16): the attachment file edited on the phone, and its row marked as RN marks content it could not upload yet (new hash and size, pendingContentUpload)');
+        dav.state.down = true;
+
+        const before = snapshot();
+        const preDb = pullDatabase('16-pre');
+        const pre = readState(preDb);
+        const preSettings = settingsData(preDb);
+        const preAsync = asyncStorage('16-pre-rkstorage');
+        const preLog = logLines();
+        for (const [table, items] of Object.entries(seeded)) {
+            const stored = new Map(rows(preDb, `SELECT id, deletedAt FROM ${table}`).map((row) => [row.id, row]));
+            check(items.every((item) => stored.has(item.id) && Boolean(stored.get(item.id).deletedAt) === Boolean(item.deletedAt)),
+                `(16) before: RN's sync stored every seeded ${table} row, ${items.filter((item) => item.deletedAt).length} tombstone(s) included (${items.length})`);
+        }
+        check(isDeepStrictEqual(ftsHits(preDb, word.live), [tasks[0].id]) && ftsHits(preDb, word.gone).length === 0, '(16) before: RN\'s search index finds the live task\'s notes word and not the tombstone\'s');
+        const rnAttachment = JSON.parse(rows(preDb, `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments ?? '[]')[0] ?? {};
+        check(before.get(attachmentPath) === createHash('sha256').update(editedBytes).digest('hex') && rnAttachment.uri?.endsWith(attachmentPath)
+            && Boolean(rnAttachment.cloudKey) && !rnAttachment.deletedAt && rnAttachment.pendingContentUpload === true
+            && dav.state.files.get(`${folder}/${rnAttachment.cloudKey}`)?.body.equals(attachmentBytes),
+            `(16) before: the edited attachment sits at its stored URI, RN uploaded the first version as ${rnAttachment.cloudKey}, and the edit waits to upload`);
+        check(Object.keys(pendingWrite(preSettings)).length > 0, `(16) before: RN holds a pending sync write ${JSON.stringify(pendingWrite(preSettings))}`);
+        check(preSettings.diagnostics?.loggingEnabled === true && preLog.length > 0, `(16) before: diagnostics logging is on and RN wrote ${preLog.length} lines to files/logs/mindwtr.log`);
+        check(Object.entries(local).every(([key, value]) => preAsync.get(key) === value), '(16) before: AI consent and the heartbeat id sit in RKStorage');
+        console.log(`pre-upgrade rows: ${JSON.stringify(pre.counts)}; ${before.size} files hashed`);
+
+        const verify = async (label, nativeTasks) => {
+            const db = pullDatabase(`16-${label}`);
+            const now = settingsData(db);
+            const changes = rowChanges(Object.fromEntries(Object.entries(pre.rows).filter(([table]) => table !== 'settings')), db,
+                (table, name, before, after) => before === after || sameJson(table, name, before, after));
+            check(changes.length === 0, `(16 ${label}) all ${rowCount(pre.rows) - 1} pre-upgrade rows of every core table but settings keep every pre-upgrade value `
+                + `(a JSON cell may only change its key order)${shortList(changes)}`);
+            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(now)])].filter((key) => !isDeepStrictEqual(preSettings[key], now[key]));
+            check(settingsChanged.every((key) => SYNC_STATUS_KEY.test(key)), `(16 ${label}) the settings row keeps every setting; only sync status changed${shortList(settingsChanged)}`);
+            check(isDeepStrictEqual(pendingWrite(now), pendingWrite(preSettings)) && now.diagnostics?.loggingEnabled === true && now.syncPreferences?.savedFilters === true,
+                `(16 ${label}) the pending sync write, the diagnostics switch and the saved-filter sync choice are kept`);
+            const nowCounts = counts(db);
+            check(isDeepStrictEqual(nowCounts, { ...pre.counts, tasks: pre.counts.tasks + nativeTasks }), `(16 ${label}) no row is duplicated: ${JSON.stringify(nowCounts)}`);
+            check(isDeepStrictEqual(ftsHits(db, word.live), [tasks[0].id]) && ftsHits(db, word.gone).length === 0, `(16 ${label}) search finds the RN task's notes word and not the tombstone's`);
+            const after = snapshot();
+            check(after.get(attachmentPath) === before.get(attachmentPath), `(16 ${label}) the attachment file at its stored URI is byte-identical`);
+            const asyncNow = asyncStorage(`16-${label}-rkstorage`);
+            const asyncChanged = asyncChanges(preAsync, asyncNow).filter((key) => key !== LOCAL_SYNC_STATUS
+                || !Object.keys(JSON.parse(asyncNow.get(key) ?? '{}')).every((name) => SYNC_STATUS_KEY.test(name)));
+            check(asyncChanged.length === 0, `(16 ${label}) every RKStorage row is kept, AI consent, the heartbeat id and the WebDAV setup included; `
+                + `only ${LOCAL_SYNC_STATUS} may hold the failed sync's status${shortList(asyncChanged)}`);
+            const missing = preLog.filter((line) => !logLines().includes(line));
+            check(missing.length === 0, `(16 ${label}) RN's ${preLog.length} diagnostics log lines are kept${shortList(missing)}`);
+            const changed = differences(before, after, {
+                changedOk: (path) => isDatabase(path) || path === `files/pending-captures/${pending.id}.json` || isAsyncStorage(path) || isWidgetPayload(path),
+                newOk: (path) => isDatabase(path) || path === `${DB}.prewrite` || isAsyncStorage(path) || isRnCheckpoint(path) || isWidgetPayload(path) || isPomodoroPrefs(path),
+            });
+            checkLedger(`16 ${label}`, after);
+            checkOwedUploads(`16 ${label}`, after);
+            check(changed.length === 0, `(16 ${label}) every other non-database file is unchanged${shortList(changed)}`);
+            return db;
+        };
+
+        install(APKS.native153, true);
+        device.launch(NATIVE_ACTIVITY);
+        let nodes = await nativeScreen();
+        check(!unavailable(nodes), `(16) native boot succeeded ${unavailable(nodes) ?? ''}`);
+        const inbox = [titles.inbox, titles.pending];
+        check(header(nodes) === inbox.length && inbox.every((title) => hasText(nodes, title)) && !hasText(nodes, titles.gone),
+            `(16) native Inbox shows RN's ${inbox.length} live Inbox tasks and not the tombstone`);
+        await type(titles.native);
+        await tap(button(await waitFor('the Save button clear of the sync toast', (current) => Boolean(button(current, 'Save')), 30_000), 'Save'));
+        nodes = await waitFor('the native capture', (current) => header(current) === inbox.length + 1 && draftText(current) === '');
+        await stopApp();
+        await verify('post', 1);
+
+        device.launch(NATIVE_ACTIVITY);
+        nodes = await nativeScreen();
+        check(!unavailable(nodes) && header(nodes) === inbox.length + 1 && hasText(nodes, titles.native), '(16) relaunch shows the same Inbox with the native capture');
+        await sleep(3_000);
+        await stopApp();
+        const relaunched = await verify('relaunch', 1);
+        check(rows(relaunched, `SELECT id FROM tasks WHERE title = '${titles.native}' AND deletedAt IS NULL`).length === 1, '(16 relaunch) the native capture is stored once');
+
+        dav.state.down = false;
+        dav.state.failWrites = 0;
+        device.launch(NATIVE_ACTIVITY);
+        await nativeScreen();
+        await openNativeSettings(en['settings.sync']);
+        await waitFor('native Settings > Sync with RN\'s WebDAV form', (current) => Boolean(tagged(current, 'sync-url')), 30_000);
+        const done = await syncNow();
+        check(done.failed === null, `(16) native Sync now completed with RN's WebDAV setup${done.failed ? `: ${done.failed}` : ''}`);
+        await stopApp();
+        const remote = webdavDocument(dav, folder) ?? fail('(16) the WebDAV folder holds no data.json');
+        const liveRemote = (title) => remote.tasks.filter((task) => task.title === title && !task.deletedAt).length;
+        check(liveRemote(titles.pending) === 1 && liveRemote(titles.native) === 1,
+            `(16) the next sync pushed RN's pending write and the native capture, once each (${liveRemote(titles.pending)}, ${liveRemote(titles.native)})`);
+        const synced = pullDatabase('16-synced');
+        const leftover = pendingWrite(settingsData(synced));
+        check(!leftover.pendingRemoteWriteAt, '(16) the pending sync write marker is cleared after the push');
+        if (Object.keys(leftover).length > 0) console.log(`note - (16) core keeps RN's retry schedule after the push succeeded: ${JSON.stringify(leftover)}`);
+        const syncedIds = Object.fromEntries(Object.keys(seeded).map((table) => [table, new Set(rows(synced, `SELECT id FROM ${table}`).map((row) => row.id))]));
+        check(Object.entries(seeded).every(([table, items]) => items.every((item) => syncedIds[table].has(item.id))), '(16) after the sync every seeded row is still stored');
+        const syncedAttachment = JSON.parse(rows(synced, `SELECT attachments FROM tasks WHERE id = '${tasks[0].id}'`)[0]?.attachments ?? '[]')[0] ?? {};
+        const remoteAttachment = remote.tasks.find((task) => task.id === tasks[0].id)?.attachments?.[0] ?? {};
+        check(syncedAttachment.uri === rnAttachment.uri && !syncedAttachment.deletedAt && remoteAttachment.cloudKey === rnAttachment.cloudKey && !remoteAttachment.deletedAt
+            && dav.state.files.get(`${folder}/${rnAttachment.cloudKey}`)?.body.equals(editedBytes) && !syncedAttachment.pendingContentUpload,
+            '(16) after the sync the attachment stays live with its file and URI, the folder holds the edited bytes under RN\'s cloud key, and nothing waits to upload');
+
+        install(APKS.rn154, true);
+        device.launch(RN_ACTIVITY);
+        openLink('mindwtr-upgradetest://inbox');
+        await waitFor('the RN recovery Inbox with the native capture', (current) => hasText(current, titles.native), 90_000);
+        await sleep(3_000);
+        await stopApp();
+        const recovered = pullDatabase('16-recovery');
+        check(rows(recovered, `SELECT id FROM tasks WHERE title = '${titles.native}' AND deletedAt IS NULL`).length === 1, '(16) RN recovery over the native app keeps the native capture, once');
+        const recoveredChanges = rowChanges(Object.fromEntries(Object.entries(readState(synced).rows).filter(([table]) => table !== 'settings')), recovered,
+            (table, name, before, after) => before === after || sameJson(table, name, before, after));
+        check(recoveredChanges.length === 0, `(16) RN recovery keeps every row the native app left (a JSON cell may only change its key order)${shortList(recoveredChanges)}`);
+    } finally {
+        try { adbRaw('reverse', '--remove', `tcp:${RICH_PORT}`); } catch { }
+        await dav.close();
+    }
+};
+
+const injectJsonAhead = (n, title) => {
+    const backup = JSON.parse(asyncStorage(`${n}-seeded-rkstorage`).get(JSON_BACKUP));
+    const source = backup.tasks.find((task) => task.status === 'inbox' && !task.deletedAt);
+    const at = new Date().toISOString();
+    const extra = { ...source, id: randomUUID(), title, description: `Imported ü 😀 ${run}`, createdAt: at, updatedAt: at, rev: 1 };
+    backup.tasks.push(extra);
+    const backupFile = resolve(work, `${n}-backup.json`);
+    writeFileSync(backupFile, JSON.stringify(backup));
+    rewriteAsyncStorage(`${n}-rkstorage`, `UPDATE catalystLocalStorage SET value = CAST(readfile('${backupFile}') AS TEXT) WHERE key = '${JSON_BACKUP}'; `
+        + `INSERT OR REPLACE INTO catalystLocalStorage (key, value) VALUES ('${MARKER}', '1');`);
+    return extra;
+};
+const startStages = [['guard', GUARD], ['import', IMPORT], ['preflight', 'native-android-legacy-preflight'], ['drain', 'Native Android queue drain'],
+    ['sync', 'Native Android sync started']];
+const stagesIn = (text) => startStages.filter(([, marker]) => text.includes(marker)).map(([name]) => name).join('+') || 'none';
+const tagLog = () => adbRaw('logcat', '-d', '-s', `${TAG}:*`).toString('utf8').replace(/\\/g, '');
+const endProcess = async (how) => {
+    const target = pid();
+    if (!target) return;
+    for (let attempt = 0; attempt < 20 && pid() === target; attempt += 1) {
+        try { if (how === 'stop' || attempt >= 8) sh(`am force-stop ${PKG}`); else runAs(`kill -9 ${target}`); } catch { }
+        await sleep(250);
+    }
+    if (pid() === target) fail(`the app process ${target} did not end`);
+    if (pid()) console.log(`info - (17) the system started the app again at once as process ${pid()} (a queued background job)`);
+};
+
+const scenarioKilledStart = async () => {
+    console.log('\n# 17 the app is killed again and again during its first native start');
+    fresh();
+    const t = await seed('17');
+    const secret = `sk-rn${run}plain`;
+    seedAsyncStorage('17-secret', { 'mindwtr-ai-key:openai': secret });
+    const extra = injectJsonAhead('17', t.backupOnly);
+    const queued = { id: randomUUID(), title: t.queued, createdAt: new Date().toISOString(), source: 'android-quick-capture' };
+    queue([queued]);
+    console.log(`INJECTED (17): one task in RN's ${JSON_BACKUP} backup that SQLite never took and ${MARKER}, one queued capture, and a plain AI key in RKStorage`);
+    const before = snapshot();
+    const pre = readState(pullDatabase('17-pre'));
+    const preAsync = asyncStorage('17-pre-rkstorage');
+
+    const attempts = [];
+    sh('logcat -c');
+    install(APKS.native153, true);
+    for (let wait = 0; wait < 40 && !pid(); wait += 1) await sleep(100);
+    const background = Boolean(pid());
+    await endProcess('kill');
+    attempts.push(`after install (${background ? 'background start' : 'no process'}): ${stagesIn(tagLog())}`);
+
+    for (const [how, ms] of [['kill', 0], ['kill', 200], ['stop', 450], ['kill', 600], ['kill', 700], ['kill', 800], ['stop', 900], ['kill', 1000],
+        ['kill', 1100], ['stop', 1600], ['kill', 2300], ['kill', 3500]]) {
+        sh('logcat -c');
+        sh(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${NATIVE_ACTIVITY}`);
+        await sleep(ms);
+        await endProcess(how);
+        attempts.push(`${how === 'stop' ? 'force-stop' : 'kill -9'} at ${ms} ms: ${stagesIn(tagLog())}`);
+    }
+    await stopApp();
+    const late = { id: randomUUID(), title: t.native, createdAt: new Date().toISOString(), source: 'android-quick-capture' };
+    sh(`setprop debug.mindwtr.native.queue_stop delete`);
+    try {
+        queue([late]);
+        sh('logcat -c');
+        sh(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${NATIVE_ACTIVITY}`);
+        await until('the queue stop at the capture file delete', () => tagLog().includes('queue stop at=delete'), 60_000);
+        await until('the queue stop to end the process', () => !pid(), 30_000).catch(async () => { await endProcess('kill'); });
+        attempts.push(`queue stop at the capture file delete: ${stagesIn(tagLog())}${tagLog().includes('queue stop at=delete') ? ' (stopped there)' : ''}`);
+    } finally {
+        sh("setprop debug.mindwtr.native.queue_stop ''");
+    }
+
+    sh('logcat -c');
+    device.launch(NATIVE_ACTIVITY);
+    await nativeScreen();
+    await endProcess('kill');
+    attempts.push(`kill -9 after the first screen: ${stagesIn(tagLog())}`);
+    console.log(`info - (17) ${attempts.length} interrupted starts, each with the start steps it logged:\n  ${attempts.join('\n  ')}`);
+
+    const expected = [...liveInbox(pre.tasks), t.backupOnly, t.queued, t.native].sort();
+    device.launch(NATIVE_ACTIVITY);
+    const nodes = await nativeScreen();
+    check(!unavailable(nodes), `(17) the start after ${attempts.length} interruptions succeeded ${unavailable(nodes) ?? ''}`);
+    check(header(nodes) === expected.length, `(17) native Inbox counts RN's ${expected.length - 3} Inbox tasks, the imported one and both queued captures`);
+    await sleep(3_000);
+    await stopApp();
+
+    const after = snapshot();
+    const post = pullDatabase('17-post');
+    const changes = rowChanges(pre.rows, post);
+    check(changes.length === 0, `(17) all ${rowCount(pre.rows)} pre-upgrade rows are unchanged in every pre-upgrade column${shortList(changes)}`);
+    check(isDeepStrictEqual(counts(post), { ...pre.counts, tasks: pre.counts.tasks + 3 }), `(17) no row is duplicated: ${JSON.stringify(counts(post))}`);
+    const once = (id) => rows(post, `SELECT id FROM tasks WHERE id = '${id}' AND deletedAt IS NULL`).length === 1;
+    check(once(extra.id) && once(queued.id) && once(late.id) && isDeepStrictEqual(liveInbox(rows(post, TASK_SQL)), expected),
+        '(17) the imported task and both queued captures are stored once each, and the live Inbox is exactly the expected titles');
+    check(rows(post, `SELECT description FROM tasks WHERE id = '${extra.id}'`)[0]?.description === extra.description, '(17) the imported task keeps its notes byte for byte');
+    const postAsync = asyncStorage('17-post-rkstorage');
+    check(!postAsync.has(MARKER), '(17) the json-ahead marker is gone');
+    const asyncChanged = asyncChanges(preAsync, postAsync);
+    check(asyncChanged.length === 0 && postAsync.get('mindwtr-ai-key:openai') === secret,
+        `(17) every other RKStorage row, the plain AI key and the ${JSON_BACKUP} backup included, is unchanged${shortList(asyncChanged)}`);
+    check(checkpointMatches(before, after), `(17) ${RN_CHECKPOINT} holds the RKStorage files from before the first start byte for byte`);
+    pull(`${DB}.prewrite`, resolve(work, '17-post/mindwtr.db.prewrite'));
+    check(rowChanges(pre.rows, resolve(work, '17-post/mindwtr.db.prewrite')).length === 0, '(17) .prewrite holds every pre-upgrade row');
+    const changed = differences(before, after, {
+        changedOk: (path) => isDatabase(path) || path === `files/pending-captures/${queued.id}.json` || isAsyncStorage(path) || isWidgetPayload(path),
+        newOk: (path) => isDatabase(path) || path === `${DB}.prewrite` || isAsyncStorage(path) || isRnCheckpoint(path) || isWidgetPayload(path) || isPomodoroPrefs(path),
+    });
+    checkLedger('17', after);
+    checkOwedUploads('17', after);
+    check(changed.length === 0, `(17) every other file is unchanged${shortList(changed)}`);
+
+    install(APKS.rn154, true);
+    device.launch(RN_ACTIVITY);
+    openLink('mindwtr-upgradetest://inbox');
+    await waitFor('the RN recovery Inbox', (current) => hasText(current, t.inbox[0]), 90_000);
+    await sleep(3_000);
+    await stopApp();
+    const recovered = pullDatabase('17-recovery');
+    check(isDeepStrictEqual(counts(recovered).tasks, counts(post).tasks) && isDeepStrictEqual(liveInbox(rows(recovered, TASK_SQL)), expected),
+        `(17) RN recovery adds no task and keeps the same live Inbox (${counts(recovered).tasks} task rows)`);
+    const recoveredChanges = rowChanges(readState(post).rows, recovered, (table, name, before, after) => before === after || sameJson(table, name, before, after));
+    check(recoveredChanges.length === 0, `(17) RN recovery keeps every row the native app left${shortList(recoveredChanges)}`);
+};
+
+const rebootPhone = async (label) => {
+    console.log(`info - (${label}) restarting the phone`);
+    adbRaw('reboot');
+    await sleep(15_000);
+    adbRaw('wait-for-device');
+    await until('the phone to finish booting', () => sh('getprop sys.boot_completed') === '1', 240_000);
+    await sleep(20_000);
+    sh('input keyevent KEYCODE_WAKEUP');
+    sh('wm dismiss-keyguard');
+    sh('input keyevent KEYCODE_HOME');
+    await until('the home screen', () => front().includes(`${home}/`), 60_000);
+};
+const nativeAlarmsAt = (dueAt) => packageAlarms().filter((alarm) => alarm.native && alarm.at === dueAt).length;
+
+const scenarioRestart = async () => {
+    console.log('\n# 18 the phone restarts after the update, before and after the first native start');
+    const { item, dueAt, title } = await armRnReminder('18');
+    const pre = readState(pullDatabase('18-pre'));
+    const native = `188${run}`;
+    install(APKS.native153, true);
+    await sleep(5_000);
+    console.log(`info - (18) after the install, before any restart: native alarms at the due time ${nativeAlarmsAt(dueAt)}, RN alarms ${packageAlarms().filter((alarm) => alarm.rn).length}`);
+
+    await rebootPhone('18 before the first open');
+    await until('the native alarm re-armed after the restart', () => nativeAlarmsAt(dueAt) === 1, 120_000).catch((error) => {
+        console.log(`evidence - this package's alarms: ${JSON.stringify(packageAlarms())}; due ${dueAt}`);
+        throw error;
+    });
+    check(nativeAlarmsAt(dueAt) === 1 && !packageAlarms().some((alarm) => alarm.rn),
+        `(18) restart before the first open: the native app armed RN's reminder for ${title} once, at its due time, and no RN alarm is left`);
+    const first = pullDatabase('18-restart1');
+    const firstChanges = rowChanges(pre.rows, first);
+    check(firstChanges.length === 0 && isDeepStrictEqual(counts(first), pre.counts), `(18) restart before the first open: every RN row is kept, none added${shortList(firstChanges)}`);
+
+    device.launch(NATIVE_ACTIVITY);
+    let nodes = await nativeScreen();
+    check(!unavailable(nodes), `(18) the first open after the restart succeeded ${unavailable(nodes) ?? ''}`);
+    await type(native);
+    await tap(button(await screen(), 'Save'));
+    nodes = await waitFor('the native capture', (current) => hasText(current, native) && draftText(current) === '');
+    await sleep(2_000);
+    await stopApp();
+
+    await rebootPhone('18 after the first open');
+    await until('the native alarm after the second restart', () => nativeAlarmsAt(dueAt) === 1, 120_000).catch((error) => {
+        console.log(`evidence - this package's alarms: ${JSON.stringify(packageAlarms())}; due ${dueAt}`);
+        throw error;
+    });
+    check(nativeAlarmsAt(dueAt) === 1, '(18) restart after the first open: the reminder is armed once at its due time');
+    const second = pullDatabase('18-restart2');
+    const secondChanges = rowChanges(pre.rows, second);
+    check(secondChanges.length === 0, `(18) restart after the first open: every RN row is kept${shortList(secondChanges)}`);
+    check(rows(second, `SELECT id FROM tasks WHERE title = '${native}' AND deletedAt IS NULL`).length === 1
+        && isDeepStrictEqual(counts(second), { ...pre.counts, tasks: pre.counts.tasks + 1 }), '(18) the native capture is stored once, and nothing else was added');
+    check(rows(second, `SELECT dueDate FROM tasks WHERE id = '${item.id}'`)[0]?.dueDate === rows(first, `SELECT dueDate FROM tasks WHERE id = '${item.id}'`)[0]?.dueDate,
+        '(18) the reminder task keeps its due time');
+    device.launch(NATIVE_ACTIVITY);
+    check(!unavailable(await nativeScreen()), '(18) the native app opens after the second restart');
+    await stopApp();
+};
+
+const WAV_HEADER = 44;
+const silentWave = (seconds) => {
+    const data = 16_000 * 2 * seconds;
+    const wav = Buffer.alloc(WAV_HEADER + data);
+    wav.write('RIFF', 0); wav.writeUInt32LE(36 + data, 4); wav.write('WAVE', 8); wav.write('fmt ', 12);
+    wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16_000, 24); wav.writeUInt32LE(32_000, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(data, 40);
+    return wav;
+};
+
+const scenarioQueues = async () => {
+    console.log('\n# 19 every RN queue the widget can leave at the upgrade');
+    fresh();
+    const t = await seed('19');
+    const seeded = pullDatabase('19-seeded');
+    const project = rows(seeded, `SELECT id FROM projects WHERE title = '${t.projectName}' AND deletedAt IS NULL`)[0].id;
+    const inbox = rows(seeded, TASK_SQL).filter((task) => task.status === 'inbox' && !task.deletedAt);
+    const now = new Date().toISOString();
+    const titles = { destination: `19a${run}`, intent: `19b${run}`, created: `19c${run}`, audio: `19d${run}`, newProject: `New19${run}` };
+    const destination = { id: randomUUID(), title: titles.destination, note: 'Widget note ü', createdAt: now, source: 'android-quick-capture', status: 'next',
+        destination: { kind: 'project', id: project } };
+    const intent = { id: randomUUID(), title: titles.intent, createdAt: now, source: 'android-capture-intent' };
+    const created = { id: randomUUID(), title: titles.created, createdAt: now, source: 'android-quick-capture', status: 'next',
+        destination: { kind: 'none' }, projectToCreate: { title: titles.newProject } };
+    const complete = { id: randomUUID(), kind: 'complete', taskId: inbox[0].id, completedAt: now, source: 'android-widget' };
+    const audioId = randomUUID();
+    const audioFile = `files/quick-capture-audio/${audioId}.wav`;
+    const audio = { kind: 'audio', id: audioId, audioPath: `file:///data/user/0/${PKG}/${audioFile}`, source: 'android-quick-capture', createdAt: now, title: titles.audio };
+    queue([destination, intent, created, complete, audio]);
+    const wav = resolve(work, '19-voice.wav');
+    writeFileSync(wav, silentWave(1));
+    runAs('mkdir -p files/quick-capture-audio');
+    pushPrivate(wav, audioFile);
+    const pendingPath = 'files/mindwtr-widget-checkoff-pending.json';
+    const pending = resolve(work, '19-pending.json');
+    writeFileSync(pending, JSON.stringify({ version: 1, pending: [{ id: inbox[1].id, at: Date.now() - 60_000 }] }));
+    pushPrivate(pending, pendingPath);
+    console.log('INJECTED (19): with RN closed, the widget queue holds a capture with a project destination, a capture intent, a capture that creates a project, '
+        + 'a check-off and a voice note with its recording, and RN\'s widget check-off file holds one more check-off');
+    const before = snapshot();
+    const preDb = pullDatabase('19-pre');
+    const pre = readState(preDb);
+    const done = [inbox[0].id, inbox[1].id];
+    const preRev = new Map(rows(preDb, 'SELECT id, rev FROM tasks').map((task) => [task.id, task.rev]));
+
+    install(APKS.native153, true);
+    device.launch(NATIVE_ACTIVITY);
+    check(!unavailable(await nativeScreen()), '(19) native boot succeeded');
+    const applied = (db) => [destination, intent, created].every((item) => rows(db, `SELECT id FROM tasks WHERE id = '${item.id}'`).length === 1)
+        && done.every((id) => rows(db, `SELECT status FROM tasks WHERE id = '${id}'`)[0]?.status === 'done');
+    await until('the native app to apply every queued item', () => applied(pullDatabase('19-poll')), 60_000);
+    await sleep(5_000);
+    await stopApp();
+
+    const post = pullDatabase('19-post');
+    const task = (id) => rows(post, `SELECT title, status, projectId, description, deletedAt FROM tasks WHERE id = '${id}'`);
+    const [toProject] = task(destination.id);
+    check(task(destination.id).length === 1 && toProject.title === titles.destination && toProject.status === 'next' && toProject.projectId === project
+        && toProject.description === destination.note, '(19) the capture with a project destination is stored once, in RN\'s project, as Next, with its note');
+    check(task(intent.id).length === 1 && task(intent.id)[0].status === 'inbox', '(19) the capture intent is stored once, in the Inbox');
+    const newProjects = rows(post, `SELECT id FROM projects WHERE title = '${titles.newProject}' AND deletedAt IS NULL`);
+    check(newProjects.length === 1 && task(created.id).length === 1 && task(created.id)[0].projectId === newProjects[0].id,
+        '(19) the capture that creates a project made that project once and filed the task in it');
+    for (const id of done) {
+        const [row] = rows(post, `SELECT status, rev FROM tasks WHERE id = '${id}'`);
+        check(row.status === 'done' && row.rev === preRev.get(id) + 1, `(19) the widget check-off of ${id.slice(0, 8)} is applied once (rev ${preRev.get(id)} to ${row.rev})`);
+    }
+    check(JSON.parse(runAs(`cat ${pendingPath}`)).pending.length === 0, '(19) RN\'s widget check-off file is empty');
+    const after = snapshot();
+    check(after.get(`files/pending-captures/${audioId}.json`) === before.get(`files/pending-captures/${audioId}.json`) && after.get(audioFile) === before.get(audioFile)
+        && rows(post, `SELECT id FROM tasks WHERE id = '${audioId}'`).length === 0,
+        '(19) with no speech-to-text set up, the voice note and its recording stay queued byte for byte and wait; no task is made from them');
+    check(runAs('ls files/pending-captures').split(/\s+/).filter((name) => name.endsWith('.json')).join(' ') === `${audioId}.json`, '(19) only the voice note is left in the queue');
+    const allowed = new Set(['status', 'rev', 'revBy', 'updatedAt', 'completedAt']);
+    const changes = rowChanges(pre.rows, post).filter((change) => {
+        const [table, id, column] = change.split(' ');
+        return !(table === 'tasks' && done.some((doneId) => id === `'${doneId}'`) && allowed.has(column));
+    });
+    check(changes.length === 0, `(19) every other pre-upgrade row and column is unchanged${shortList(changes)}`);
+    check(isDeepStrictEqual(counts(post), { ...pre.counts, tasks: pre.counts.tasks + 3, projects: pre.counts.projects + 1 }), `(19) no row is duplicated: ${JSON.stringify(counts(post))}`);
+
+    device.launch(NATIVE_ACTIVITY);
+    await nativeScreen();
+    await sleep(5_000);
+    await stopApp();
+    const again = pullDatabase('19-relaunch');
+    const revs = (db) => rows(db, 'SELECT id, rev FROM tasks ORDER BY id');
+    check(isDeepStrictEqual(revs(again), revs(post)) && isDeepStrictEqual(counts(again), counts(post)), '(19) a relaunch applies nothing twice');
+    check(snapshot().get(audioFile) === before.get(audioFile), '(19) the recording is still kept after the relaunch');
+};
+
+const scenarioInstallJournal = async () => {
+    console.log('\n# 20 an attachment install RN left half done');
+    fresh();
+    const t = await seed('20');
+    const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+    runAs('mkdir -p files/attachments');
+    const appDir = `/data/data/${PKG}`;
+    const root = `${appDir}/files/attachments`;
+    const cache = `${appDir}/cache`;
+    const original = Buffer.from(`Original attachment ü ${run}\n`);
+    const replacement = Buffer.from(`Downloaded replacement ü ${run}\n`);
+    const download = Buffer.from(`Interrupted download ü ${run} ${'x'.repeat(4096)}\n`);
+    const ids = { replaced: randomUUID(), downloading: randomUUID() };
+    const artifact = (id) => `.mindwtr-install-${sha(`${root}/${id}.txt`).slice(0, 32)}`;
+    const hex = (text) => Buffer.from(text, 'utf8').toString('hex');
+    const journal = (id, candidateSha, expectedLocal, displaced) => ['version=2', `target=${hex(`${root}/${id}.txt`)}`, `staged=${hex(`${cache}/attachment-downloads/${id}.part`)}`,
+        `candidateSha256=${candidateSha}`, `expectedLocalSha256=${expectedLocal ?? '-'}`, `displacedSha256=${displaced ?? '-'}`, 'preservationPath=-', ''].join('\n');
+    const put = (name, bytes) => {
+        const local = resolve(work, `20-${name}`);
+        writeFileSync(local, bytes);
+        pushPrivate(local, `files/attachments/${name}`);
+    };
+    put(`${artifact(ids.replaced)}.quarantine`, original);
+    put(`${artifact(ids.replaced)}.candidate`, replacement);
+    put(`${artifact(ids.replaced)}.journal`, journal(ids.replaced, sha(replacement), sha(original), sha(original)));
+    put(`${artifact(ids.downloading)}.candidate`, download.subarray(0, 1024));
+    put(`${artifact(ids.downloading)}.journal`, journal(ids.downloading, sha(download), null, null));
+    const taskId = rows(pullDatabase('20-seeded-db'), TASK_SQL).find((task) => task.status === 'inbox' && !task.deletedAt).id;
+    const at = new Date().toISOString();
+    const attachments = [
+        { id: ids.replaced, kind: 'file', title: 'kept.txt', uri: `file:///data/user/0/${PKG}/files/attachments/${ids.replaced}.txt`, mimeType: 'text/plain',
+            size: original.length, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original), createdAt: at, updatedAt: at },
+        { id: ids.downloading, kind: 'file', title: 'pending.txt', uri: '', mimeType: 'text/plain', size: download.length,
+            cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download), createdAt: at, updatedAt: at },
+    ];
+    const db = pullDatabase('20-attach');
+    execFileSync('bun', ['-e', `
+        import { Database } from 'bun:sqlite';
+        const db = new Database(process.env.CHECK_DB);
+        db.query('UPDATE tasks SET attachments = ?, updatedAt = ?, rev = rev + 1 WHERE id = ?').run(process.env.ATTACHMENTS, process.env.EDITED, process.env.TASK);
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        db.close();
+    `], { env: { ...process.env, CHECK_DB: db, ATTACHMENTS: JSON.stringify(attachments), EDITED: at, TASK: taskId } });
+    pushPrivate(db, DB);
+    runAs(`rm -f ${DB}-wal ${DB}-shm`);
+    console.log(`INJECTED (20): two attachments on task ${t.inbox[0]}; RN's installer stopped while it replaced the first (the original moved aside, the new copy staged, journal written) `
+        + 'and while it downloaded the second (half a file staged, journal written)');
+    const before = snapshot();
+    const pre = readState(pullDatabase('20-pre'));
+    const listing = () => runAs('ls -a files/attachments').split(/\s+/).filter((name) => name && name !== '.' && name !== '..').sort();
+
+    sh('logcat -c');
+    install(APKS.native153, true);
+    device.launch(NATIVE_ACTIVITY);
+    check(!unavailable(await nativeScreen()), '(20) native boot succeeded');
+    await sleep(3_000);
+    const recovery = adbRaw('logcat', '-d', '-s', `${TAG}:*`).toString('utf8').split('\n').filter((line) => line.includes('install recovery'));
+    await stopApp();
+    console.log(`info - (20) recovery log: ${recovery.map((line) => line.slice(line.indexOf('Native Android'))).join(' | ') || 'none'}; files/attachments now: ${listing().join(' ')}`);
+    const after = snapshot();
+    check(after.get(`files/attachments/${ids.replaced}.txt`) === sha(original), '(20) the original file is back at its stored URI, byte for byte');
+    const left = listing().filter((name) => name.startsWith('.mindwtr-install-') || name.startsWith('.mindwtr-preserved-'));
+    check(left.length === 0, `(20) no journal, staged copy or moved-aside copy is left${shortList(left)}`);
+    check(!after.has(`files/attachments/${ids.downloading}.txt`), '(20) the half download did not become the attachment; its cloud copy stays the source');
+    const post = pullDatabase('20-post');
+    const changes = rowChanges(pre.rows, post);
+    check(changes.length === 0, `(20) every row is unchanged, both attachment records included${shortList(changes)}`);
+    const changed = differences(before, after, {
+        changedOk: (path) => isDatabase(path) || isAsyncStorage(path) || isWidgetPayload(path) || path.startsWith('files/attachments/.mindwtr-'),
+        newOk: (path) => isDatabase(path) || path === `${DB}.prewrite` || isAsyncStorage(path) || isRnCheckpoint(path) || isWidgetPayload(path) || isPomodoroPrefs(path)
+            || path === `files/attachments/${ids.replaced}.txt` || path === 'files/attachments/.mindwtr-attachment-installer.lock',
+    }).filter((line) => !/^removed files\/attachments\/\.mindwtr-install-/.test(line));
+    checkLedger('20', after);
+    checkOwedUploads('20', after);
+    check(changed.length === 0, `(20) every other file is unchanged${shortList(changed)}`);
+};
+
+const LEGACY_PORT = Number(process.env.MINDWTR_UPGRADE_LEGACY_PORT ?? 18778);
+const scenarioLegacySecrets = async () => {
+    console.log('\n# 21 secrets RN still held in plain RKStorage at the upgrade');
+    const folder = `/dav/mindwtr-upgrade-legacy-${run}`;
+    const user = `rnlegacy${run}`;
+    const password = `rnlegacypw${run}secret`;
+    const aiKey = `sk-rn${run}legacy`;
+    const url = `http://127.0.0.1:${LEGACY_PORT}${folder}`;
+    const dav = await serveWebdav({ port: LEGACY_PORT, username: user, password });
+    adbRaw('reverse', `tcp:${LEGACY_PORT}`, `tcp:${LEGACY_PORT}`);
+    try {
+        await rnFirstStart();
+        seedAsyncStorage('21-rkstorage', { '@mindwtr_sync_backend': 'webdav', '@mindwtr_webdav_url': url, '@mindwtr_webdav_username': user,
+            '@mindwtr_webdav_allow_insecure_http': 'true', '@mindwtr_webdav_password': password, 'mindwtr-ai-key:openai': aiKey });
+        console.log('INJECTED (21): RN\'s WebDAV setup with the password, and an OpenAI key, still under RN\'s plain RKStorage keys; RN did not start again, so it never sealed them');
+        check(!sealedByRn('mindwtr_webdav_password', password) && !sealedByRn('mindwtr-ai-key_openai', aiKey), '(21) before: neither secret is in RN\'s secret store');
+
+        install(APKS.native153, true);
+        device.launch(NATIVE_ACTIVITY);
+        await nativeScreen();
+        await openNativeSettings(en['settings.sync']);
+        await waitFor('native Settings > Sync with RN\'s WebDAV form', (current) => Boolean(tagged(current, 'sync-url')), 30_000);
+        const done = await syncNow();
+        check(!done.failed, `(21) native Sync now finished with no error${done.failed ? `: ${done.failed}` : ''}`);
+        await until('the native sync to sign in with RN\'s plain password', () => dav.state.authorized.some((request) => request.startsWith(`PUT ${folder}/data.json`)), 60_000);
+        check(true, '(21) the native app synced with the password RN left in plain RKStorage (the folder took its signed-in write)');
+        await stopApp();
+        device.launch(NATIVE_ACTIVITY);
+        await nativeScreen();
+        await openNativeSettings(en['settings.advanced'], en['settings.ai']);
+        await unfoldTag('ai-assistant-card', 'ai-enabled');
+        const chip = await revealTag('ai-provider-openai');
+        if (!isOn(chip)) await tap(chip);
+        await waitFor('openai chosen', (current) => isOn(tagged(current, 'ai-provider-openai')), 20_000);
+        check((await revealTag('ai-assistant-key')).text === masked(aiKey), `(21) native AI settings show the plain OpenAI key as stored (${aiKey.length} characters, masked)`);
+        neverLogged('21', [password, aiKey]);
+        await stopApp();
+        check(sealedByRn('mindwtr_webdav_password', password) && sealedByRn('mindwtr-ai-key_openai', aiKey),
+            '(21) the native app moved both into RN\'s secret store, sealed, under RN\'s names');
+        plainNowhere('21', asyncStorage('21-native-rkstorage'), [password, aiKey]);
+
+        const before = dav.state.authorized.length;
+        const requestsBefore = dav.state.requests.length;
+        install(APKS.rn154, true);
+        device.launch(RN_ACTIVITY);
+        await until('RN recovery to reach the folder with the password the native app sealed', () => dav.state.authorized.slice(before).some((request) => request.includes(`${folder}/`)), 90_000)
+            .catch((error) => {
+                console.log(`evidence - (21) RN recovery requests: ${dav.state.requests.slice(requestsBefore).join(', ') || 'none'}; signed in: ${dav.state.authorized.slice(before).join(', ') || 'none'}; `
+                    + `RKStorage backend ${asyncStorage('21-rn-evidence').get('@mindwtr_sync_backend')}`);
+                throw error;
+            });
+        check(dav.state.requests.slice(requestsBefore).length === dav.state.authorized.slice(before).length,
+            `(21) RN recovery over the native app reads the password the native app sealed: every request it sent was signed in (${dav.state.authorized.slice(before).join(', ')})`);
+        await stopApp();
+    } finally {
+        try { adbRaw('reverse', '--remove', `tcp:${LEGACY_PORT}`); } catch { }
+        await dav.close();
+    }
+};
 
 const RN_FILE = 'File';
 const RN_SELECT_FOLDER = 'Select Folder';
@@ -1515,7 +2223,7 @@ const scenarioFileSync = async () => {
 const RN_RECEIVER = 'com.emekalites.react.alarm.notification.AlarmReceiver';
 const NATIVE_FIRE = 'tech.dongdongbh.mindwtr.reminder.FIRE';
 
-const packageAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+const packageAlarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(PKG))
     .map((block) => ({ rn: block.includes(RN_RECEIVER), native: block.includes(`*walarm*:${NATIVE_FIRE}`), at: Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN) }))
 
@@ -1531,21 +2239,20 @@ const killWithoutStop = async () => {
     }
     if (pid()) fail('the app process did not end');
 };
-const scenarioAlarms = async () => {
-    console.log('\n# 7 reminder alarms: RN\'s cancelled, the native app\'s set, once each');
+const armRnReminder = async (n) => {
     fresh();
     const zone = sh('getprop persist.sys.timezone') || 'UTC';
     const dueAt = Math.ceil((Number(sh('date +%s')) * 1000 + 2 * 3600_000) / 60_000) * 60_000;
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
         minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(dueAt)).map((part) => [part.type, part.value]));
-    const title = `77${run}`;
+    const title = `${n}7${run}`;
     const item = { id: randomUUID(), title: `${title} /next /due:${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`, createdAt: new Date().toISOString(), source: 'android-quick-capture' };
 
 
     device.launch(RN_ACTIVITY);
-    await until('RN\'s settings row', () => rows(pullDatabase('7-first'), 'SELECT id FROM settings WHERE id = 1').length === 1, 60_000);
+    await until('RN\'s settings row', () => rows(pullDatabase(`${n}-first`), 'SELECT id FROM settings WHERE id = 1').length === 1, 60_000);
     await stopApp();
-    const db = pullDatabase('7-reminders-on');
+    const db = pullDatabase(`${n}-reminders-on`);
     execFileSync('bun', ['-e', `
         import { Database } from 'bun:sqlite';
         const db = new Database(process.env.CHECK_DB);
@@ -1556,8 +2263,8 @@ const scenarioAlarms = async () => {
     pushPrivate(db, DB);
     runAs(`rm -f ${DB}-wal ${DB}-shm`);
 
-    if (asyncStorage('7-backup').has(JSON_BACKUP)) {
-        rewriteAsyncStorage('7-backup-on', `UPDATE catalystLocalStorage SET value = json_set(value, '$.settings.notificationsEnabled', json('true')) WHERE key = '${JSON_BACKUP}';`);
+    if (asyncStorage(`${n}-backup`).has(JSON_BACKUP)) {
+        rewriteAsyncStorage(`${n}-backup-on`, `UPDATE catalystLocalStorage SET value = json_set(value, '$.settings.notificationsEnabled', json('true')) WHERE key = '${JSON_BACKUP}';`);
     }
     queue([item]);
     device.launch(RN_ACTIVITY);
@@ -1576,12 +2283,18 @@ const scenarioAlarms = async () => {
         await until('RN\'s alarm for the task', rnAlarmed, 60_000);
     } catch (error) {
         console.log(`evidence - due ${dueAt} (${item.title}); this package's alarm lines:\n${sh('dumpsys alarm').split('\n').filter((line) => line.includes(PKG) || /origWhen/.test(line)).slice(0, 30).join('\n')}`);
-        console.log(`evidence - RN's map: ${asyncStorage('7-evidence').get('mindwtr:local:alarms:v1')}`);
-        console.log(`evidence - RN's task: ${JSON.stringify(rows(pullDatabase('7-evidence'), `SELECT title, dueDate, status FROM tasks WHERE id = '${item.id}'`))}`);
-        console.log(`evidence - RN's reminders switch: ${JSON.stringify(rows(pullDatabase('7-evidence-settings'), "SELECT json_extract(data, '$.notificationsEnabled') AS on_ FROM settings WHERE id = 1"))}`);
+        console.log(`evidence - RN's map: ${asyncStorage(`${n}-evidence`).get('mindwtr:local:alarms:v1')}`);
+        console.log(`evidence - RN's task: ${JSON.stringify(rows(pullDatabase(`${n}-evidence`), `SELECT title, dueDate, status FROM tasks WHERE id = '${item.id}'`))}`);
+        console.log(`evidence - RN's reminders switch: ${JSON.stringify(rows(pullDatabase(`${n}-evidence-settings`), "SELECT json_extract(data, '$.notificationsEnabled') AS on_ FROM settings WHERE id = 1"))}`);
         throw error;
     }
     await killWithoutStop();
+    return { item, dueAt, title };
+};
+
+const scenarioAlarms = async () => {
+    console.log('\n# 7 reminder alarms: RN\'s cancelled, the native app\'s set, once each');
+    const { item, dueAt, title } = await armRnReminder('7');
     const before = packageAlarms();
     console.log(`info - this package's alarms before the upgrade: ${JSON.stringify(before.map(({ rn, native, at }) => ({ rn, native, at })))}; due ${dueAt}`);
     const rnMap = JSON.parse(asyncStorage('7-rn').get('mindwtr:local:alarms:v1') ?? '{}');
@@ -1624,7 +2337,7 @@ const RN_BREAK_MINUTES = 'Break minutes';
 const RN_CAPTURE_SWITCH = 'Quick capture in notification bar';
 
 const POMODORO_FIRE = 'tech.dongdongbh.mindwtr.pomodoro.FIRE';
-const pomodoroAlarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+const pomodoroAlarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(PKG) && block.includes(`*walarm*:${POMODORO_FIRE}`))
     .map((block) => Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN)).filter((at) => at > 1e12);
 const unxml = (value) => value.replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -1821,7 +2534,7 @@ const scenarioPomodoroRnFix = async () => {
     check(packageAlarms().filter(rnAt).length === 1 && Date.now() < fireAtMs,
         '(9c) RN 155 arms its Pomodoro alarm again before the phase end, once (its record matched, its library held none)');
 
-    const rnBlock = sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+    const rnBlock = pendingAlarms(sh('dumpsys alarm'))
         .find((block) => block.includes(PKG) && block.includes(RN_RECEIVER)) ?? '';
     console.log(`info - RN 155's alarm: ${/window[= ]\S+/.exec(rnBlock)?.[0] ?? 'no window line'} ${/exactAllowReason[= ]\S+/.exec(rnBlock)?.[0] ?? ''}`);
     await killWithoutStop();
@@ -2036,12 +2749,13 @@ try {
     mkdirSync(work, { recursive: true });
     console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sh('getprop ro.build.version.sdk')})`);
     for (const [name, apk] of Object.entries(APKS)) console.log(`${name}: ${apk} sha256 ${createHash('sha256').update(readFileSync(apk)).digest('hex')}`);
-    console.log(`RN source ${built.rnSource}; recovery source ${built.recoverySource}`);
+    console.log(from === '1.3.9' ? `RN source v1.3.9 ${built.rn139Source}; recovery source v1.3.9 ${built.rn139Source} at versionCode 154`
+        : `RN source ${built.rnSource}; recovery source ${built.recoverySource}`);
     const current = front();
     if (!current.includes(`${PKG}/`) && !current.includes(`${home}/`)) throw new Stopped(`another app is in front: ${current.trim()}`);
     if (want('1')) {
         const upgraded = await scenarioUpgrade();
-        if (want('4') && built.recoverySource !== V132) await scenarioRecovery(upgraded);
+        if (want('4') && (from === '1.3.9' || built.recoverySource !== V132)) await scenarioRecovery(upgraded);
         else if (want('4')) {
 
 
@@ -2077,6 +2791,12 @@ try {
     if (want('13')) await scenarioCloudToken();
     if (want('14')) await scenarioEncryptionKey();
     if (want('15')) await scenarioAIKeys();
+    if (want('16')) await scenarioRichLibrary();
+    if (want('17')) await scenarioKilledStart();
+    if (want('18')) await scenarioRestart();
+    if (want('19')) await scenarioQueues();
+    if (want('20')) await scenarioInstallJournal();
+    if (want('21')) await scenarioLegacySecrets();
     console.log(`\nUpgrade device check passed${blocked4 ? '; scenario 4 BLOCKED (see above)' : ''}`);
 } catch (error) {
     evidenced(error);

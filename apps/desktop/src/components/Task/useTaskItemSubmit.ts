@@ -12,6 +12,7 @@ import {
 } from '@mindwtr/core';
 import { webAttachmentUploadMessage } from '../../lib/web-attachment-upload';
 import { useInboxCompletion } from '../../contexts/inbox-session-context';
+import { openProjectNextActionPrompt } from './ProjectNextActionPromptHost';
 
 type UseTaskItemSubmitParams = {
     baselineTask: Task;
@@ -170,9 +171,12 @@ export function useTaskItemSubmit({
                 }
                 return result;
             };
-            return patch.status === 'done'
-                ? trackInboxCompletion([task.id], savePreparedDraft)
-                : savePreparedDraft();
+            if (patch.status !== 'done') return savePreparedDraft();
+            const result = await trackInboxCompletion([task.id], savePreparedDraft);
+            if (result?.success && !options?.statusOverride && baselineTask.status !== 'done') {
+                openProjectNextActionPrompt(task.id);
+            }
+            return result;
         };
         const running = operation().finally(() => { if (inFlightRef.current === running) inFlightRef.current = null; });
         inFlightRef.current = running;

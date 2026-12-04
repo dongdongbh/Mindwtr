@@ -20,6 +20,25 @@
      "assistant: a key and an endpoint saved while it is off list no models before consent: new scenario, no model list asked.",
      "assistant: an unreadable consent record asks again, step 0: the screen reads the consent record when it opens, so its warning comes then too."
     ]
+   },
+   {
+    "base": "4d34ea44c",
+    "command": "cd apps/mobile && MINDWTR_DUMP_AI_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/ai-settings-screen.parity.test.tsx, with the refreshed AI model catalog in place (OpenAI GPT-6, Claude 5.5, Gemini 3.8 Flash, gpt-transcribe as the only OpenAI speech option); only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "assistant: defaults, folded rows and the timeout picker: default and offered model ids follow the new catalog",
+     "assistant: turning it on asks for consent once: default and offered model ids follow the new catalog",
+     "assistant: a provider change while on asks for that provider: default and offered model ids follow the new catalog",
+     "assistant: an unreadable consent record asks again: default and offered model ids follow the new catalog",
+     "assistant: models, pickers and the OpenAI panel: default and offered model ids follow the new catalog",
+     "assistant: a key and an endpoint saved while it is off list no models before consent: default and offered model ids follow the new catalog",
+     "assistant: Anthropic thinking: default and offered model ids follow the new catalog",
+     "assistant: live model lists and a failed list: default and offered model ids follow the new catalog",
+     "assistant: a legacy plain key moves into the secure store: default and offered model ids follow the new catalog",
+     "speech: cloud providers: default and offered model ids follow the new catalog",
+     "assistant: in German: default and offered model ids follow the new catalog",
+     "assistant: models, pickers and the OpenAI panel: presses gpt-6.2-sol instead of gpt-5.6 (inputs).",
+     "speech: cloud providers: presses gpt-transcribe instead of gpt-4o-transcribe, and opens the Gemini model picker from gemini-3.8-flash (inputs)."
+    ]
    }
   ]
  },
@@ -277,7 +296,7 @@
     ],
     [
      "press",
-     "gpt-5.6"
+     "gpt-6.2-sol"
     ],
     [
      "type",
@@ -534,7 +553,7 @@
     ],
     [
      "press",
-     "gpt-4o-transcribe"
+     "gpt-transcribe"
     ],
     [
      "type",
@@ -570,7 +589,7 @@
     ],
     [
      "press",
-     "gemini-3.6-flash"
+     "gemini-3.8-flash"
     ],
     [
      "press",
@@ -802,13 +821,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -925,13 +944,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1061,13 +1080,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1218,13 +1237,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1354,13 +1373,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1520,13 +1539,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1656,13 +1675,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1786,13 +1805,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -1961,13 +1980,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2078,13 +2097,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2105,7 +2124,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -2204,13 +2223,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2321,13 +2340,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2348,7 +2367,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -2447,13 +2466,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2564,13 +2583,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2591,7 +2610,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -2690,13 +2709,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2822,13 +2841,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -2948,13 +2967,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -3104,13 +3123,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -3221,13 +3240,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -3248,7 +3267,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to Gemini using your API key. Mindwtr does not collect this data. Provider privacy policy: https://policies.google.com/privacy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to Gemini using your API key. Mindwtr does not collect this data. Provider privacy policy: https://policies.google.com/privacy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -3343,12 +3362,12 @@
     ],
     "inputs": [
      [
-      "gemini-3.6-flash",
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-3.8-flash",
       false
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite",
       false
      ],
@@ -3365,7 +3384,7 @@
        "ai": {
         "enabled": true,
         "provider": "gemini",
-        "model": "gemini-3.6-flash",
+        "model": "gemini-3.8-flash",
         "copilotModel": "gemini-3.5-flash-lite",
         "reasoningEffort": "low",
         "thinkingBudget": 0
@@ -3471,12 +3490,12 @@
     ],
     "inputs": [
      [
-      "gemini-3.6-flash",
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-3.8-flash",
       false
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite",
       false
      ],
@@ -3493,7 +3512,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to Anthropic (Claude) using your API key. Mindwtr does not collect this data. Provider privacy policy: https://www.anthropic.com/privacy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to Anthropic (Claude) using your API key. Mindwtr does not collect this data. Provider privacy policy: https://www.anthropic.com/privacy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -3588,12 +3607,12 @@
     ],
     "inputs": [
      [
-      "gemini-3.6-flash",
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-3.8-flash",
       false
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite",
       false
      ],
@@ -3700,13 +3719,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -3727,8 +3746,8 @@
        "ai": {
         "enabled": true,
         "provider": "openai",
-        "model": "gpt-5.6-terra",
-        "copilotModel": "gpt-5.6-luna",
+        "model": "gpt-6.1-terra",
+        "copilotModel": "gpt-6-luna",
         "reasoningEffort": "low",
         "thinkingBudget": 0
        }
@@ -3827,12 +3846,12 @@
     ],
     "inputs": [
      [
-      "gemini-3.6-flash",
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-3.8-flash",
       false
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite",
       false
      ],
@@ -3849,7 +3868,7 @@
        "ai": {
         "enabled": true,
         "provider": "gemini",
-        "model": "gemini-3.6-flash",
+        "model": "gemini-3.8-flash",
         "copilotModel": "gemini-3.5-flash-lite",
         "reasoningEffort": "low",
         "thinkingBudget": 0
@@ -3949,12 +3968,12 @@
     ],
     "inputs": [
      [
-      "gemini-3.6-flash",
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-3.8-flash",
       false
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite",
       false
      ],
@@ -3971,7 +3990,7 @@
        "ai": {
         "enabled": false,
         "provider": "gemini",
-        "model": "gemini-3.6-flash",
+        "model": "gemini-3.8-flash",
         "copilotModel": "gemini-3.5-flash-lite",
         "reasoningEffort": "low",
         "thinkingBudget": 0
@@ -4052,13 +4071,13 @@
     ],
     "inputs": [
      [
-      "claude-sonnet-5",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
       false
      ],
      [
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
       false
      ],
      [
@@ -4074,8 +4093,8 @@
        "ai": {
         "enabled": false,
         "provider": "anthropic",
-        "model": "claude-sonnet-5",
-        "copilotModel": "claude-haiku-4-5",
+        "model": "claude-sonnet-5-5",
+        "copilotModel": "claude-haiku-5-5",
         "reasoningEffort": "low",
         "thinkingBudget": 0
        }
@@ -4213,13 +4232,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -4330,13 +4349,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -4362,7 +4381,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to OpenAI using your API key. Mindwtr does not collect this data. Provider privacy policy: https://openai.com/policies/privacy-policy. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -4461,13 +4480,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -4628,13 +4647,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -4750,8 +4769,8 @@
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -4817,9 +4836,10 @@
      "▸",
      "Model",
      "gpt-custom",
-     "gpt-5.6",
-     "gpt-5.6-terra",
-     "gpt-5.6-luna"
+     "gpt-6.2-astra",
+     "gpt-6.2-sol",
+     "gpt-6.1-terra",
+     "gpt-6-luna"
     ],
     "controls": [
      [
@@ -4875,15 +4895,19 @@
       true
      ],
      [
-      "gpt-5.6",
+      "gpt-6.2-astra",
       false
      ],
      [
-      "gpt-5.6-terra",
+      "gpt-6.2-sol",
       false
      ],
      [
-      "gpt-5.6-luna",
+      "gpt-6.1-terra",
+      false
+     ],
+     [
+      "gpt-6-luna",
       false
      ]
     ],
@@ -4897,8 +4921,8 @@
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -5009,13 +5033,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -5034,7 +5058,7 @@
       "updateSettings",
       {
        "ai": {
-        "model": "gpt-5.6"
+        "model": "gpt-6.2-sol"
        }
       }
      ]
@@ -5135,8 +5159,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5160,7 +5184,7 @@
       "updateSettings",
       {
        "ai": {
-        "model": "gpt-5.6",
+        "model": "gpt-6.2-sol",
         "copilotModel": "fast-one"
        }
       }
@@ -5208,9 +5232,10 @@
      "▸",
      "Copilot model",
      "fast-one",
-     "gpt-5.6",
-     "gpt-5.6-terra",
-     "gpt-5.6-luna"
+     "gpt-6.2-astra",
+     "gpt-6.2-sol",
+     "gpt-6.1-terra",
+     "gpt-6-luna"
     ],
     "controls": [
      [
@@ -5266,15 +5291,19 @@
       true
      ],
      [
-      "gpt-5.6",
+      "gpt-6.2-astra",
       false
      ],
      [
-      "gpt-5.6-terra",
+      "gpt-6.2-sol",
       false
      ],
      [
-      "gpt-5.6-luna",
+      "gpt-6.1-terra",
+      false
+     ],
+     [
+      "gpt-6-luna",
       false
      ]
     ],
@@ -5283,8 +5312,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5400,8 +5429,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5517,8 +5546,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5542,7 +5571,7 @@
       "updateSettings",
       {
        "ai": {
-        "model": "gpt-5.6",
+        "model": "gpt-6.2-sol",
         "copilotModel": "fast-one",
         "reasoningEffort": "high"
        }
@@ -5645,8 +5674,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5670,7 +5699,7 @@
       "updateSettings",
       {
        "ai": {
-        "model": "gpt-5.6",
+        "model": "gpt-6.2-sol",
         "copilotModel": "fast-one",
         "reasoningEffort": "high",
         "baseUrl": "http://localhost:1234/v1"
@@ -5784,8 +5813,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -5922,8 +5951,8 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
       false
      ],
      [
@@ -6088,13 +6117,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -6205,13 +6234,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -6331,13 +6360,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -8091,13 +8120,13 @@
     ],
     "inputs": [
      [
-      "claude-sonnet-5",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
       false
      ],
      [
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
       false
      ],
      [
@@ -8197,13 +8226,13 @@
     ],
     "inputs": [
      [
-      "claude-sonnet-5",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
       false
      ],
      [
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
       false
      ],
      [
@@ -8314,13 +8343,13 @@
     ],
     "inputs": [
      [
-      "claude-sonnet-5",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
       false
      ],
      [
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
       false
      ],
      [
@@ -8414,13 +8443,13 @@
     ],
     "inputs": [
      [
-      "claude-sonnet-5",
-      "claude-sonnet-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
       false
      ],
      [
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
       false
      ],
      [
@@ -9037,9 +9066,10 @@
      "▸",
      "Model",
      "qwen3:8b",
-     "gpt-5.6",
-     "gpt-5.6-terra",
-     "gpt-5.6-luna"
+     "gpt-6.2-astra",
+     "gpt-6.2-sol",
+     "gpt-6.1-terra",
+     "gpt-6-luna"
     ],
     "controls": [
      [
@@ -9095,15 +9125,19 @@
       true
      ],
      [
-      "gpt-5.6",
+      "gpt-6.2-astra",
       false
      ],
      [
-      "gpt-5.6-terra",
+      "gpt-6.2-sol",
       false
      ],
      [
-      "gpt-5.6-luna",
+      "gpt-6.1-terra",
+      false
+     ],
+     [
+      "gpt-6-luna",
       false
      ]
     ],
@@ -9522,13 +9556,13 @@
     ],
     "inputs": [
      [
-      "gpt-5.6",
-      "gpt-5.6-terra",
+      "gpt-6.2-astra",
+      "gpt-6.1-terra",
       false
      ],
      [
-      "gpt-5.6",
-      "gpt-5.6-luna",
+      "gpt-6.2-astra",
+      "gpt-6-luna",
       false
      ],
      [
@@ -9749,10 +9783,8 @@
      "Title",
      "Description",
      "Speech model",
-     "gpt-transcribe",
-     "gpt-4o-mini-transcribe",
-     "gpt-4o-transcribe",
-     "whisper-1"
+     "whisper-1",
+     "gpt-transcribe"
     ],
     "controls": [
      [
@@ -9800,20 +9832,12 @@
       false
      ],
      [
-      "gpt-transcribe",
-      false
-     ],
-     [
-      "gpt-4o-mini-transcribe",
-      false
-     ],
-     [
-      "gpt-4o-transcribe",
-      false
-     ],
-     [
       "whisper-1",
       true
+     ],
+     [
+      "gpt-transcribe",
+      false
      ]
     ],
     "switches": [
@@ -9932,7 +9956,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -9959,7 +9983,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local/v1",
          "language": "de",
          "mode": "transcribe_only",
@@ -10059,7 +10083,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -10086,7 +10110,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "de",
          "mode": "transcribe_only",
@@ -10196,7 +10220,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -10223,7 +10247,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "english",
          "mode": "transcribe_only",
@@ -10323,7 +10347,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -10350,7 +10374,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "auto",
          "mode": "transcribe_only",
@@ -10450,7 +10474,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -10477,7 +10501,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "auto",
          "mode": "smart_parse",
@@ -10577,7 +10601,7 @@
     "inputs": [
      [
       null,
-      "gpt-4o-transcribe",
+      "gpt-transcribe",
       false
      ],
      [
@@ -10604,7 +10628,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "openai",
-         "model": "gpt-4o-transcribe",
+         "model": "gpt-transcribe",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "auto",
          "mode": "smart_parse",
@@ -10635,7 +10659,7 @@
      "Gemini",
      "On-device (Whisper)",
      "Speech model",
-     "gemini-3.6-flash",
+     "gemini-3.8-flash",
      "▾",
      "API key",
      "Stored locally on this device. Never synced. Official OpenAI requires a key. Custom OpenAI-compatible endpoints may also require one; leave it blank only if your endpoint allows unauthenticated requests.",
@@ -10673,7 +10697,7 @@
       false
      ],
      [
-      "gemini-3.6-flash|▾",
+      "gemini-3.8-flash|▾",
       false
      ],
      [
@@ -10720,7 +10744,7 @@
         "speechToText": {
          "enabled": true,
          "provider": "gemini",
-         "model": "gemini-3.6-flash",
+         "model": "gemini-3.8-flash",
          "baseUrl": "http://stt.local:9000/v1",
          "language": "auto",
          "mode": "smart_parse",
@@ -10752,7 +10776,7 @@
      "Gemini",
      "On-device (Whisper)",
      "Speech model",
-     "gemini-3.6-flash",
+     "gemini-3.8-flash",
      "▾",
      "API key",
      "Stored locally on this device. Never synced. Official OpenAI requires a key. Custom OpenAI-compatible endpoints may also require one; leave it blank only if your endpoint allows unauthenticated requests.",
@@ -10790,7 +10814,7 @@
       false
      ],
      [
-      "gemini-3.6-flash|▾",
+      "gemini-3.8-flash|▾",
       false
      ],
      [
@@ -10872,7 +10896,7 @@
      "Gemini",
      "On-device (Whisper)",
      "Speech model",
-     "gemini-3.6-flash",
+     "gemini-3.8-flash",
      "▾",
      "API key",
      "Stored locally on this device. Never synced. Official OpenAI requires a key. Custom OpenAI-compatible endpoints may also require one; leave it blank only if your endpoint allows unauthenticated requests.",
@@ -10888,8 +10912,8 @@
      "Title",
      "Description",
      "Speech model",
+     "gemini-3.8-flash",
      "gemini-3.6-flash",
-     "gemini-3.5-flash",
      "gemini-3.5-flash-lite"
     ],
     "controls": [
@@ -10914,7 +10938,7 @@
       false
      ],
      [
-      "gemini-3.6-flash|▾",
+      "gemini-3.8-flash|▾",
       false
      ],
      [
@@ -10938,11 +10962,11 @@
       true
      ],
      [
-      "gemini-3.6-flash",
+      "gemini-3.8-flash",
       true
      ],
      [
-      "gemini-3.5-flash",
+      "gemini-3.6-flash",
       false
      ],
      [
@@ -12230,7 +12254,7 @@
     "alerts": [
      [
       "Enable AI features?",
-      "To use AI assistant, your task text and optional notes will be sent directly to your configured OpenAI-compatible endpoint (for example, a local or self-hosted LLM server) using your API key. Mindwtr does not collect this data. Do you want to continue?",
+      "Area suggestions also send the names and IDs of eligible Areas. To use AI assistant, your task text and optional notes will be sent directly to your configured OpenAI-compatible endpoint (for example, a local or self-hosted LLM server) using your API key. Mindwtr does not collect this data. Do you want to continue?",
       [
        "Cancel",
        "Agree"
@@ -13230,7 +13254,7 @@
      "Gemini",
      "Auf dem Gerät (Whisper)",
      "Sprachmodell",
-     "gemini-3.6-flash",
+     "gemini-3.8-flash",
      "▾",
      "API-Schlüssel",
      "Lokal gespeichert. Wird nie synchronisiert.",
@@ -13312,7 +13336,7 @@
       false
      ],
      [
-      "gemini-3.6-flash|▾",
+      "gemini-3.8-flash|▾",
       false
      ],
      [

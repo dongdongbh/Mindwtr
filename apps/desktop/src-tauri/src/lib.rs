@@ -47,6 +47,7 @@ mod email_capture;
 mod gmail_capture;
 mod file_sync_attachment_publication;
 mod install;
+mod link_title;
 mod system_fonts;
 #[cfg(target_os = "linux")]
 mod linux_deep_link;
@@ -63,6 +64,7 @@ mod macos_widget;
 mod obsidian_paths;
 mod obsidian_watcher;
 mod obsidian_writer;
+mod os_version;
 mod platform;
 mod storage;
 mod storage_layout;
@@ -71,6 +73,13 @@ mod sync_crypto;
 mod sync_encryption;
 mod ui;
 mod window_state;
+mod windows_widget;
+#[cfg(target_os = "windows")]
+mod windows_widget_bindings;
+#[cfg(any(target_os = "windows", test))]
+mod windows_widget_card;
+#[cfg(target_os = "windows")]
+mod windows_widget_provider;
 mod workspaces;
 
 use audio::{
@@ -137,8 +146,8 @@ use storage::{
     create_data_snapshot, delete_calendar_sync_entry, get_all_calendar_sync_entries,
     get_calendar_sync_entry, get_data, get_data_path_cmd, get_db_path_cmd,
     get_device_config_path_for_startup, list_data_snapshots, query_tasks, read_data_json,
-    read_data_snapshot, read_sync_encryption_trusted_local, save_data, save_task, search_fts,
-    upsert_calendar_sync_entry,
+    read_data_snapshot, read_sync_encryption_trusted_local, remove_unreferenced_managed_attachment,
+    save_data, save_task, search_fts, upsert_calendar_sync_entry,
 };
 use sync::{
     acquire_file_sync_lease, clear_sync_path, cloud_get_json, cloud_put_json, connect_dropbox,
@@ -216,6 +225,7 @@ const DROPBOX_TOKEN_REFRESH_SKEW_MS: i64 = 60_000;
 const DROPBOX_DEFAULT_TOKEN_LIFETIME_SECS: i64 = 4 * 60 * 60;
 const QUICK_ADD_CLI_FLAG: &str = "--quick-add";
 const WIDGET_QUICK_ADD_CLI_FLAG: &str = "--widget-quick-add";
+pub(crate) const QUICK_CAPTURE_URL: &str = "mindwtr://capture";
 
 const STARTUP_LAUNCH_CLI_FLAG: &str = "--startup";
 #[cfg(target_os = "linux")]
@@ -546,6 +556,8 @@ async fn send_replacing_notification(
     Err("unsupported_platform".to_string())
 }
 
+#[cfg(target_os = "macos")]
+const MENU_SETTINGS_ID: &str = "app_settings";
 #[cfg(target_os = "macos")]
 const MENU_HELP_DOCS_ID: &str = "help_docs";
 #[cfg(target_os = "macos")]
@@ -927,13 +939,50 @@ fn default_global_quick_add_shortcut() -> &'static str {
     }
 }
 
+fn is_quick_capture_link(arg: &str) -> bool {
+    let arg = arg.trim();
+    arg.strip_suffix('/')
+        .unwrap_or(arg)
+        .eq_ignore_ascii_case(QUICK_CAPTURE_URL)
+}
+
+fn record_quick_capture_link_opened(app: &tauri::AppHandle, launch: &str) {
+    let diagnostic = format!(
+        "Quick capture link opened Quick Add \
+         extra.releaseCheck=v1.4.0/windows-widgets-board source=link launch={launch}"
+    );
+    log::info!("{diagnostic}");
+    append_native_log_line(app, &diagnostic);
+}
+
 fn launch_requests_quick_add<I, S>(args: I) -> bool
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    args.into_iter()
-        .any(|arg| arg.as_ref().eq_ignore_ascii_case(QUICK_ADD_CLI_FLAG))
+    args.into_iter().any(|arg| {
+        arg.as_ref().eq_ignore_ascii_case(QUICK_ADD_CLI_FLAG) || is_quick_capture_link(arg.as_ref())
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum SecondInstanceRequest {
+    WidgetQuickAdd,
+    QuickAdd,
+    QuickCaptureLink,
+    Main,
+}
+
+fn second_instance_request(args: &[String]) -> SecondInstanceRequest {
+    if launch_requests_widget_quick_add(args) {
+        SecondInstanceRequest::WidgetQuickAdd
+    } else if args.iter().any(|arg| is_quick_capture_link(arg)) {
+        SecondInstanceRequest::QuickCaptureLink
+    } else if launch_requests_quick_add(args) {
+        SecondInstanceRequest::QuickAdd
+    } else {
+        SecondInstanceRequest::Main
+    }
 }
 
 fn launch_requests_widget_quick_add<I, S>(args: I) -> bool
@@ -1530,6 +1579,11 @@ pub(crate) fn install_renderer_recovery(_window: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if windows_widget::launch_requests_widgets_board_provider(env::args()) {
+        #[cfg(target_os = "windows")]
+        windows_widget::serve_widgets_board_provider();
+        return;
+    }
     workspaces::remember_launch_environment();
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     let disable_hardware_acceleration = read_startup_disable_hardware_acceleration();
@@ -1543,20 +1597,21 @@ pub fn run() {
         launch_requests_widget_quick_add(launch_args.iter());
     let initial_launch_requests_quick_add =
         initial_launch_requests_widget_quick_add || launch_requests_quick_add(launch_args.iter());
+    let initial_launch_opens_quick_capture_link =
+        launch_args.iter().any(|arg| is_quick_capture_link(arg));
     let initial_launch_requests_startup = launch_requests_startup(launch_args.iter());
     #[cfg(target_os = "linux")]
     let flatpak_instance_listener = prepare_flatpak_instance_listener(&launch_args);
 
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if launch_requests_widget_quick_add(args.iter()) {
-                show_macos_widget_quick_add_window(app);
-            } else if launch_requests_quick_add(args.iter()) {
-                show_quick_add_window(app);
-            } else {
-                show_main(app);
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(
+            |app, args, _cwd| match second_instance_request(&args) {
+                SecondInstanceRequest::WidgetQuickAdd => show_macos_widget_quick_add_window(app),
+                SecondInstanceRequest::QuickAdd => show_quick_add_window(app),
+                SecondInstanceRequest::QuickCaptureLink => {}
+                SecondInstanceRequest::Main => show_main(app),
+            },
+        ))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(workspaces::init_script_plugin())
         .manage(QuickAddPending(Mutex::new(None)))
@@ -1584,6 +1639,11 @@ pub fn run() {
     let builder = builder
         .menu(|handle| {
             let menu = Menu::default(handle)?;
+            if let Some(app_submenu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+                let settings_item =
+                    MenuItem::with_id(handle, MENU_SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
+                app_submenu.insert(&settings_item, 2)?;
+            }
             if let Some(help_submenu) = menu
                 .get(HELP_SUBMENU_ID)
                 .and_then(|item| item.as_submenu().cloned())
@@ -1607,7 +1667,11 @@ pub fn run() {
             }
             Ok(menu)
         })
-        .on_menu_event(|_app, event| match event.id().as_ref() {
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            MENU_SETTINGS_ID => {
+                show_main(app);
+                let _ = app.emit_to("main", "open-settings", ());
+            }
             MENU_HELP_DOCS_ID => {
                 let _ = open::that_detached("https://github.com/dongdongbh/Mindwtr#readme");
             }
@@ -1738,7 +1802,18 @@ pub fn run() {
                 }
             }
             let link_app = app.handle().clone();
-            app.deep_link().on_open_url(move |_| show_main(&link_app));
+            app.deep_link().on_open_url(move |event| {
+                if event
+                    .urls()
+                    .iter()
+                    .any(|url| is_quick_capture_link(url.as_str()))
+                {
+                    record_quick_capture_link_opened(&link_app, "running");
+                    show_quick_add_window(&link_app);
+                } else {
+                    show_main(&link_app);
+                }
+            });
             #[cfg(target_os = "macos")]
             let _ = RENDERER_RECOVERY_APP.set(app.handle().clone());
             ensure_data_file(&app.handle()).ok();
@@ -1778,6 +1853,9 @@ pub fn run() {
                     return Err(std::io::Error::new(std::io::ErrorKind::Other, error).into());
                 }
             }
+
+            #[cfg(target_os = "windows")]
+            install::configure_store_attachment_access(app.handle());
 
             let config = read_config(&app.handle());
 
@@ -2018,6 +2096,9 @@ pub fn run() {
                 if initial_launch_requests_widget_quick_add {
                     show_macos_widget_quick_add_window(&handle);
                 } else {
+                    if initial_launch_opens_quick_capture_link {
+                        record_quick_capture_link_opened(&handle, "cold");
+                    }
                     show_quick_add_window(&handle);
                 }
             }
@@ -2063,6 +2144,7 @@ pub fn run() {
             check_microsoft_store_update,
             get_data,
             read_sync_encryption_trusted_local,
+            remove_unreferenced_managed_attachment,
             read_data_json,
             save_data,
             save_task,
@@ -2100,6 +2182,9 @@ pub fn run() {
             get_webdav_config,
             get_webdav_password,
             set_webdav_config,
+            sync::local_webdav::local_webdav_prepare,
+            sync::local_webdav::local_webdav_send,
+            sync::local_webdav::local_webdav_close,
             webdav_get_json,
             webdav_put_json,
             get_cloud_config,
@@ -2210,6 +2295,8 @@ pub fn run() {
             get_log_file_path,
             consume_quick_add_pending,
             get_system_theme_preference,
+            ui::get_windows_regional_date,
+            os_version::get_os_major,
             set_global_quick_add_shortcut,
             hide_quick_add_window,
             get_install_source,
@@ -2236,9 +2323,11 @@ pub fn run() {
             gmail_capture_poll,
             gmail_capture_validate,
             gmail_capture_commit,
+            link_title::load_public_link_html,
             get_desktop_rendering_config,
             set_desktop_rendering_config,
             write_macos_widget_payload,
+            windows_widget::write_windows_widget_payload,
             workspaces::list_workspaces,
             workspaces::create_workspace,
             workspaces::update_workspace,
@@ -2420,6 +2509,44 @@ arch=x86_64
         assert!(launch_requests_quick_add(["mindwtr", "--QUICK-ADD"]));
         assert!(!launch_requests_quick_add(["mindwtr"]));
         assert!(!launch_requests_quick_add(["mindwtr", "--foo"]));
+    }
+
+    #[test]
+    fn quick_capture_link_requests_quick_add() {
+        assert!(launch_requests_quick_add(["mindwtr", "mindwtr://capture"]));
+        assert!(launch_requests_quick_add(["mindwtr", "mindwtr://capture/"]));
+        assert!(launch_requests_quick_add(["mindwtr", "MINDWTR://Capture"]));
+        assert!(!launch_requests_quick_add([
+            "mindwtr",
+            "mindwtr://capture?title=Milk"
+        ]));
+        assert!(!launch_requests_quick_add([
+            "mindwtr",
+            "mindwtr://open?task=capture"
+        ]));
+    }
+
+    #[test]
+    fn second_instance_leaves_the_quick_capture_link_to_the_deep_link_handler() {
+        let request = |args: &[&str]| {
+            second_instance_request(&args.iter().map(|arg| arg.to_string()).collect::<Vec<_>>())
+        };
+        assert_eq!(
+            request(&["mindwtr", "mindwtr://capture"]),
+            SecondInstanceRequest::QuickCaptureLink
+        );
+        assert_eq!(
+            request(&["mindwtr", "--quick-add"]),
+            SecondInstanceRequest::QuickAdd
+        );
+        assert_eq!(
+            request(&["mindwtr", "--quick-add", "--widget-quick-add"]),
+            SecondInstanceRequest::WidgetQuickAdd
+        );
+        assert_eq!(
+            request(&["mindwtr", "mindwtr://open?task=a"]),
+            SecondInstanceRequest::Main
+        );
     }
 
     #[test]

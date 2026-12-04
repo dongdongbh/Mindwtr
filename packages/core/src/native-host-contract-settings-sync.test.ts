@@ -205,6 +205,10 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
             const kind = (entry as { cleanup: string }).cleanup === 'file-lock' ? 'file-lock' : 'remote-fence';
             throw new SyncEncryptionCleanupDeferredError(undefined, new Error('cleanup'), 0, kind);
         }
+        if (entry && typeof entry === 'object' && 'reconciliation' in entry) {
+            const { SyncEncryptionReconciliationRequiredError } = await import('./sync-encryption');
+            throw new SyncEncryptionReconciliationRequiredError('mismatch', (entry as { reconciliation: never }).reconciliation);
+        }
         if (entry && typeof entry === 'object' && 'error' in entry) throw new Error(String((entry as { error: string }).error));
         device.encryption.state = after;
     };
@@ -266,7 +270,9 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
             isBackendPending: async () => device.encryption.pending,
             transitions: {
                 upgrade: async (passphrase, options) => {
-                    calls.push(['upgradeSyncEncryption', passphrase]);
+                    calls.push(options.allowTrustedLocalPublish
+                        ? ['upgradeSyncEncryption', passphrase, { allowTrustedLocalPublish: true }]
+                        : ['upgradeSyncEncryption', passphrase]);
                     return transition('upgrade', 'enabled', options.onProgress);
                 },
                 enable: async (passphrase, options) => {
@@ -1306,8 +1312,13 @@ describe('native Settings › Sync internal selected Enable + Unlock admission',
     });
 });
 
-describe.each(['saved-webdav', 'saved-webdav-or-local'] as const)('native Settings › Sync internal selected %s transitions', (mode) => {
-    const selected = { ...WEBDAV_STORED, mode };
+const FILE_STORED = { storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: 'file:///app/Sync/data.json' }, secrets: {} };
+describe.each([
+    ['saved-webdav', 'WebDAV', WEBDAV_STORED],
+    ['saved-webdav-or-local', 'WebDAV', WEBDAV_STORED],
+    ['saved-webdav-or-local', 'File', FILE_STORED],
+] as const)('native Settings › Sync internal selected %s %s transitions', (mode, _location, stored) => {
+    const selected = { ...stored, mode };
     const view = (contract: Host) => value(contract.getSyncSettings());
     const rows = (contract: Host) => view(contract).encryption?.rows ?? [];
     const actions = (contract: Host) => rows(contract).filter((row) => row.kind === 'action').map((row) => row.action);
@@ -1335,6 +1346,58 @@ describe.each(['saved-webdav', 'saved-webdav-or-local'] as const)('native Settin
         await type(contract, 'current', 'synthetic phrase');
         value(await act(contract, { type: 'submit', flow: 'upgrade' }, undefined, generateUUID()));
         expect(device.calls.filter((call) => call[0] === 'upgradeSyncEncryption')).toEqual([['upgradeSyncEncryption', 'synthetic phrase']]);
+        expect(rows(contract).filter((row) => row.kind === 'field')).toEqual([]);
+    });
+
+    it('offers trusted-local confirmation after a document mismatch and rejects it before a mismatch', async () => {
+        const { contract } = await start({
+            ...selected,
+            encryption: { state: 'enabled' },
+            queues: {
+                upgrade: [{
+                    reconciliation: {
+                        reason: 'document-mismatch',
+                        canPublishTrustedLocal: true,
+                        documentDiff: {
+                            localOnlyTasks: 2,
+                            remoteOnlyTasks: 0,
+                            differingTasks: 1,
+                            localOnlyProjects: 0,
+                            remoteOnlyProjects: 0,
+                            differingProjects: 0,
+                            localOnlySections: 0,
+                            remoteOnlySections: 0,
+                            differingSections: 0,
+                            localOnlyAreas: 0,
+                            remoteOnlyAreas: 0,
+                            differingAreas: 0,
+                            localOnlyPeople: 0,
+                            remoteOnlyPeople: 0,
+                            differingPeople: 0,
+                            settingsDiffer: false,
+                        },
+                    },
+                }, 'ok'],
+            },
+        });
+        value(await act(contract, { type: 'open', flow: 'upgrade' }));
+        await type(contract, 'current', 'synthetic phrase');
+        expect(await act(contract, { type: 'submit', flow: 'upgrade-trusted-local' }, undefined, generateUUID()))
+            .toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
+
+        await type(contract, 'current', 'synthetic phrase');
+        value(await act(contract, { type: 'submit', flow: 'upgrade' }, undefined, generateUUID()));
+        expect(rows(contract)).toContainEqual({ kind: 'text', text: en['settings.syncEncryptionErrorReconciliation'], tone: 'danger' });
+        expect(rows(contract)).toContainEqual({ kind: 'text', text: 'Differences found: 3 tasks', tone: 'description' });
+        expect(rows(contract)).toContainEqual({ kind: 'text', text: en['settings.syncEncryptionUpgradeUseLocalWarning'], tone: 'warning' });
+        expect(actions(contract)).toContainEqual({ type: 'submit', flow: 'upgrade-trusted-local' });
+
+        await type(contract, 'current', 'synthetic phrase');
+        value(await act(contract, { type: 'submit', flow: 'upgrade-trusted-local' }, undefined, generateUUID()));
+        expect(device.calls.filter((call) => call[0] === 'upgradeSyncEncryption')).toEqual([
+            ['upgradeSyncEncryption', 'synthetic phrase'],
+            ['upgradeSyncEncryption', 'synthetic phrase', { allowTrustedLocalPublish: true }],
+        ]);
         expect(rows(contract).filter((row) => row.kind === 'field')).toEqual([]);
     });
 
@@ -1430,7 +1493,8 @@ describe.each(['saved-webdav', 'saved-webdav-or-local'] as const)('native Settin
     it('blocks unproven, Off, wrong-backend, partly encrypted and unavailable transitions, retaining Retry', async () => {
         for (const patch of [
             { storage: { ...WEBDAV_STORED.storage, [SYNC_BACKEND_KEY]: 'off' } },
-            { storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' } },
+            ...(mode === 'saved-webdav' ? [{ storage: { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' } }] : []),
+            { storage: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted', [CLOUD_URL_KEY]: 'https://sync.example.com/v1' } },
             { encryption: { state: 'enabled' as const, partly: true } },
             { encryption: { state: 'enabled' as const, unavailable: true } },
         ]) {

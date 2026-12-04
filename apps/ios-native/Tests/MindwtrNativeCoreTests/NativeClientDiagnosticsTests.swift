@@ -48,6 +48,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
         var result: [(String, [String: Any])] = [
             ("Native iOS retained editor draft protected from late close", ["releaseCheck": "v1.3.5/ios-editor-retained-close", "outcome": "ignored"]),
             ("Native iOS Process Inbox editor reloaded", ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"]),
+            ("Native iOS owed task view read loaded", ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"]),
             ("Native iOS Weekly Review project completion confirmed", ["releaseCheck": "v1.3.9/ios-weekly-review-complete-project", "outcome": "confirmed"]),
             ("Native iOS system search kept on app lock re-read", ["releaseCheck": "v1.3.9/ios-search-lock-reread", "outcome": "kept"]),
             ("Native iOS legacy Shortcuts snapshot removed", ["releaseCheck": "v1.3.9/ios-legacy-shortcuts-snapshot", "outcome": "removed"]),
@@ -61,6 +62,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS Sandbox personal return confirmed", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "return", "outcome": "confirmed", "workspace": "personal"]),
             ("Native iOS workspace retirement refused", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "retire", "outcome": "refused", "workspace": "personal"]),
             ("Native iOS reminder response settled", ["releaseCheck": "v1.3.9/ios-reminder-response-settled", "action": "synthetic-action", "outcome": "synthetic-outcome"]),
+            ("Native iOS reminder responses resumed", ["releaseCheck": "v1.3.10/ios-reminder-response-resumed", "outcome": "resumed"]),
             ("Native iOS personal intake check failed", ["releaseCheck": "v1.3.9/ios-intake-check", "operation": "intake-check", "check": "synthetic-check", "outcome": "synthetic-outcome", "unfinished": "synthetic-unfinished"]),
             ("Native iOS task editor dismissed on navigation", ["releaseCheck": "v1.3.9/ios-editor-navigation", "outcome": "closed-clean"]),
             ("Native iOS reminder dismissed", ["releaseCheck": "v1.3.9/ios-reminder-dismiss-background", "appState": "synthetic-appstate"]),
@@ -72,6 +74,13 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS background sync hold ended", ["releaseCheck": "v1.3.9/ios-background-sync-hold", "outcome": "synthetic-outcome", "heldMs": "synthetic-heldms"]),
             ("Native iOS background sync ended", ["releaseCheck": "v1.3.9/ios-background-sync", "outcome": "synthetic-outcome", "backend": "synthetic-backend", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS sync cancelled without a restart", ["releaseCheck": "v1.3.9/ios-sync-clean-cancel", "operation": "synthetic-operation"]),
+            ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),
+            ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),
+            ("Native iOS Someday order retry returned", ["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": "synthetic-reason"]),
+            ("Native iOS Retry tap returned", ["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": "synthetic-reason"]),
+            ("Native iOS link title lookup", ["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "synthetic-kind", "outcome": "synthetic-outcome"]),
+            ("Native iOS saved list kept Today widget filter", ["releaseCheck": "v1.4.0/ios-widget-saved-list-filter", "outcome": "preserved"]),
+            ("Native iOS attachment refusal shown", ["releaseCheck": "v1.3.10/ios-attachment-refused-message", "source": "synthetic-source", "outcome": "shown"]),
             ("Native Reminders foreground import stopped", ["releaseCheck": "v1.3.5/ios-reminders-foreground", "outcome": "stopped"]),
             ("Native iOS ordinary project next action confirmed", ["releaseCheck": "v1.3.9/ios-ordinary-project-next-action", "completionSource": "synthetic-completionsource", "outcome": "synthetic-outcome", "scope": "synthetic-scope"]),
             ("Native iOS Preview task completion saved", ["releaseCheck": "v1.3.9/preview-mark-done", "platform": "ios", "outcome": "saved"]),
@@ -111,6 +120,9 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             for outcome in ["captured", "retired", "capture-refused", "admitting", "confirmed", "refused", "uncertain"] {
                 result.append(("Native iOS reminder response", ["releaseCheck": "v1.3.5/ios-reminder-response", "action": action, "outcome": outcome]))
             }
+        }
+        for sent in ["true", "false"] {
+            result.append(("Native iOS analytics heartbeat finished", ["releaseCheck": "v1.3.9/ios-analytics-heartbeat", "sent": sent]))
         }
         for outcome in ["onboarding", "donation", "announcement", "none", "held", "failed"] {
             result.append(("Native iOS startup prompts read", ["releaseCheck": "v1.3.9/ios-startup-prompts", "outcome": outcome]))
@@ -207,6 +219,12 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ["releaseCheck": "v1.3.5/ios-bulk-ui", "operation": "restore", "outcome": "confirmed", "taskId": "private"],
         ] {
             refused.append(try json(["Native iOS bulk operation acknowledged", json(context)]))
+        }
+        for context in [
+            ["releaseCheck": "v1.3.9/ios-analytics-heartbeat", "sent": "maybe"],
+            ["releaseCheck": "v1.3.9/ios-analytics-heartbeat", "sent": "true", "url": "private"],
+        ] {
+            refused.append(try json(["Native iOS analytics heartbeat finished", json(context)]))
         }
         for context in [
             ["releaseCheck": "v1.3.9/ios-startup-prompts", "outcome": "update-reminder"],

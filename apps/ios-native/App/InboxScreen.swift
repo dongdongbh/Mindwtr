@@ -21,6 +21,7 @@ struct InboxScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var bottomSafeInset: CGFloat = 0
+    @State private var keptTabAccessibilityProbe = ""
     private var palette: AppPalette { AppPalette(theme: model.theme, system: systemScheme) }
     private var menuListPrefix: String {
         model.selectedSurface == .savedSearch ? "saved-search" : model.selectedSurface == .widgetList ? "widget-list" : model.selectedSurface == .contexts ? "contexts" : model.selectedSurface == .trash ? "trash" : model.selectedSurface == .history ? "history" : model.selectedSurface == .reference ? "reference" : model.selectedSurface == .someday ? "someday" : "waiting"
@@ -95,12 +96,13 @@ struct InboxScreen: View {
 
     private var primarySurfaceContent: AnyView {
         let fullScreen = fullScreenSurfaceShown
+        let keptTabSelected: CoreModel.Surface = fullScreen ? .calendar : model.selectedSurface
         return AnyView(ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 if !fullScreen { InboxHeader(model: model, palette: palette) }
                 if model.ready {
                     ZStack(alignment: .top) {
-                        KeptTabSurfaces(model: model, palette: palette, selected: fullScreen ? .calendar : model.selectedSurface)
+                        KeptTabSurfaces(model: model, palette: palette, selected: keptTabSelected)
                             .id(model.hostIdentity)
                         if !fullScreen {
                             if model.selectedSurface == .calendar { CalendarScreen(model: model, palette: palette) }
@@ -121,6 +123,25 @@ struct InboxScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(palette.bg)
             }
+            if KeptTabAccessibilityProbe.enabled {
+                Text(keptTabAccessibilityProbe).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
+                    .accessibilityIdentifier("kept-tab-accessibility-probe")
+                    .frame(maxWidth: .infinity, alignment: .leading).allowsHitTesting(false)
+                    .task(id: "\(keptTabSelected) \(model.menuPanelPresented)") {
+                        while true {
+                            do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                            let next = "shown=\(keptTabSelected) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
+                            if next != keptTabAccessibilityProbe { keptTabAccessibilityProbe = next }
+                        }
+                    }
+            }
+            #if DEBUG || NATIVE_DEVICE_TEST
+            if VisibleBusyProbe.enabled {
+                Text("ready=\(model.ready ? 1 : 0) visible-busy-after-ready=\(model.visibleBusyAfterReadyCount)").font(.system(size: 1)).frame(width: 1, height: 1).clipped()
+                    .accessibilityIdentifier("visible-busy-probe")
+                    .frame(maxWidth: .infinity, alignment: .trailing).allowsHitTesting(false)
+            }
+            #endif
         })
     }
 
@@ -233,10 +254,10 @@ struct InboxScreen: View {
                 && (model.reviewGuidePresented || model.reviewPickerPresented)))
             .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
                 || (model.selectedSurface == .review && (model.reviewGuidePresented || model.reviewPickerPresented)))
-            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLock.concealed {
+            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLockConcealed {
                 InboxBulkTagDialog(model: model, palette: palette)
             }
-            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLock.concealed {
+            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLockConcealed {
                 InboxBulkRemoveTagDialog(model: model, palette: palette)
             }
             if model.bulkOrganizeVisible {
@@ -262,8 +283,11 @@ struct InboxScreen: View {
                     .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.mindSweepPresented || model.processInboxPresented)
                     .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.areaPickerPresented || model.taskPresented || model.mindSweepPresented || model.processInboxPresented)
             }
-            if model.selectedSurface == .review && model.reviewPickerPresented {
+            if model.selectedSurface == .review && model.reviewPicker == .start {
                 ReviewStartPicker(model: model, palette: palette)
+            }
+            if model.selectedSurface == .review && model.reviewPicker == .scope {
+                ReviewScopePicker(model: model, palette: palette)
             }
             if model.selectedSurface == .calendar && model.calendarItemPresented {
                 CalendarItemSheet(model: model, palette: palette)
@@ -278,6 +302,7 @@ struct InboxScreen: View {
                 ProcessInboxSheet(model: model, palette: palette)
                     .disabled(model.taskPresented).accessibilityHidden(model.taskPresented)
             }
+            RefreshControlSettlerHost(model: model)
             if model.capturePresented {
                 Color.black.opacity(0.35).ignoresSafeArea()
                     .onTapGesture { model.requestCaptureClose() }
@@ -346,8 +371,7 @@ struct InboxScreen: View {
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { return }
                 guard model.selectedSurface == .focus || model.selectedSurface == .review || model.selectedSurface == .calendar || model.selectedSurface == .board, scenePhase == .active else { return }
-
-
+                guard !model.bulkDialogOpen else { continue }
                 await model.refresh()
             }
         }
@@ -483,7 +507,8 @@ struct InboxScreen: View {
                     Text(error).rnFont(13).foregroundStyle(palette.danger)
                         .accessibilityIdentifier("focus-reorder-error")
                     Button { Task { await model.retryFocusOrder() } } label: {
-                        Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                        Text(model.label("common.retry")).rnFont(14, .semibold)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(palette.tint).modifier(ModelDisabled { model.busy })
                     .accessibilityIdentifier("focus-reorder-retry")
@@ -626,7 +651,6 @@ private struct KeptTabSurfaces: View {
     let palette: AppPalette
     let selected: CoreModel.Surface
     @State private var visited: Set<CoreModel.Surface> = []
-    @State private var accessibilityProbe = ""
     private static let kept: [CoreModel.Surface] = [.inbox, .review, .focus]
 
     var body: some View {
@@ -634,12 +658,6 @@ private struct KeptTabSurfaces: View {
             tab(.inbox) { InboxSurface(model: model, palette: palette) }
             tab(.review) { ReviewScreen(model: model, palette: palette) }
             tab(.focus) { FocusSurface(model: model, palette: palette) }
-        }
-        .overlay(alignment: .topLeading) {
-            if KeptTabAccessibilityProbe.enabled {
-                Text(accessibilityProbe).font(.system(size: 1)).frame(width: 1, height: 1).clipped()
-                    .accessibilityIdentifier("kept-tab-accessibility-probe")
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             visited = [selected]
@@ -650,15 +668,6 @@ private struct KeptTabSurfaces: View {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
             if surface == .inbox { Task { await model.recordInboxViewBoundaryRendered() } }
-            if KeptTabAccessibilityProbe.enabled {
-                Task {
-                    for delay: UInt64 in [1_000_000_000, 2_000_000_000] {
-                        try? await Task.sleep(nanoseconds: delay)
-                        guard surface == selected else { return }
-                        accessibilityProbe = "shown=\(surface) reachable=" + KeptTabAccessibilityProbe.reachable().joined(separator: ",")
-                    }
-                }
-            }
         }
     }
 
@@ -670,7 +679,7 @@ private struct KeptTabSurfaces: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(palette.bg)
-        .background(KeptTabListAccessibility(listID: "\(surface)-scroll", covered: surface != selected))
+        .background(KeptTabListAccessibility(listID: "\(surface)-scroll", covered: surface != selected || model.morePresented))
         .opacity(surface == selected ? 1 : 0)
         .zIndex(surface == selected ? 1 : 0)
         .accessibilityElement(children: surface != selected ? .ignore : .contain)
@@ -746,8 +755,18 @@ final class KeptTabListAccessibilityView: UIView {
     }
 }
 
+#if DEBUG || NATIVE_DEVICE_TEST
+enum VisibleBusyProbe {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-visible-busy-probe")
+}
+#endif
+
 @MainActor enum KeptTabAccessibilityProbe {
+    #if DEBUG || NATIVE_DEVICE_TEST
     static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-kept-tab-accessibility")
+    #else
+    static let enabled = false
+    #endif
 
     static func reachable() -> [String] {
         var found = Set<String>()
@@ -826,7 +845,6 @@ private struct InboxSurface: View {
                         .buttonStyle(.plain).modifier(ModelDisabled { model.busyShown || model.retryNeeded || model.menuPanelPresented })
                         .accessibilityIdentifier("inbox-more")
                     }
-                    ModelShown { model.busyShown && !model.capturePresented } content: { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .listRowInsets(EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12))
                 .listRowSeparator(.hidden)
@@ -836,6 +854,11 @@ private struct InboxSurface: View {
             .scrollContentBackground(.hidden)
             .accessibilityIdentifier("inbox-scroll")
             .refreshable { await model.pullToRefresh() }
+            .overlay(alignment: .bottom) {
+                ModelShown { model.busyShown && !model.capturePresented } content: {
+                    ProgressView().frame(maxWidth: .infinity).padding(12).allowsHitTesting(false)
+                }
+            }
             .background { InboxAutomaticPageReplay(model: model) }
         }
         .background {
@@ -1031,7 +1054,7 @@ private struct FocusSurface: View {
         Set(focusSections.map { $0.text("key") }.filter { ["schedule", "next", "upcoming", "reviewDue"].contains($0) })
             .union(reviewProjects.isEmpty ? [] : ["reviewProjects"])
     }
-    private var otherFocusSectionsOpen: Bool { !otherFocusKeys.subtracting(model.collapsedFocusSections).isEmpty }
+    private var otherFocusSectionsOpen: Bool { !model.focusOnlyFold }
     private var focusContent: some View {
         let sections = focusSections, projects = reviewProjects
         return ScrollView {
@@ -1064,7 +1087,7 @@ private struct FocusSurface: View {
                             Text(section.text("hiddenByAreaLabel")).rnFont(12).foregroundStyle(palette.secondary)
                                 .padding(.bottom, 10)
                         }
-                        if !model.collapsedFocusSections.contains(key) {
+                        if model.focusSectionShown(section) {
                             let rows = section.objects("rows")
                             ForEach(Array(zip(rows.indices, rows.map { $0.text("id") })), id: \.1) { entry in
                                 let rowIndex = entry.0
@@ -1085,7 +1108,7 @@ private struct FocusSurface: View {
                                     let groupID = laterToday ? "focus:schedule:later-today" : rowGroup?.text("id")
                                     let collapsed = groupID.map { (model.collapsedFocusGroups[key] ?? []).contains($0) } ?? false
                                     if !collapsed {
-                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails).equatable()
+                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: NativeFocusRowEmphasis.highlights(row: row)).equatable()
                                             .padding(.leading, section.objects("groups").isEmpty ? 0 : 25)
                                             .overlay(alignment: .leading) {
                                                 if !section.objects("groups").isEmpty { palette.border.frame(width: 2).padding(.leading, 13) }
@@ -1312,7 +1335,7 @@ private struct FocusSurface: View {
     }
 
     private func focusSectionHeader(key: String, title: String, count: Int, first: Bool, countLabel: String = "") -> some View {
-        let open = !model.collapsedFocusSections.contains(key)
+        let open = model.focusSectionShown(model.focus.objects("sections").first { $0.text("key") == key } ?? ["key": key])
         let countText = countLabel.isEmpty ? String(count) : countLabel
         return HStack(spacing: 8) {
             Button { model.toggleFocusSection(key) } label: {
@@ -1395,7 +1418,7 @@ private struct AreaOptionRow: View {
         let included = option.text("state") == "included"
         let excluded = option.text("state") == "excluded"
         let tone = excluded ? palette.danger : included ? palette.tint : palette.text
-        Button { Task { await model.selectArea(option.object("next")) } } label: {
+        PickerRowButton { Task { await model.selectArea(option.object("next")) } } label: {
             HStack(spacing: 12) {
                 if !option.text("color").isEmpty {
                     Circle().fill(palette.einkSafe(Color(hex: option.text("color")))).frame(width: 8, height: 8)
@@ -1420,7 +1443,7 @@ private struct AreaOptionRow: View {
             .background(included || excluded ? tone.opacity(0.094) : palette.card, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(included || excluded ? tone : palette.border, lineWidth: 1))
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
+        .modifier(ModelDisabled { model.busy || model.retryNeeded })
         .accessibilityLabel(excluded ? option.text("label") + " (" + model.label("filters.excluded") + ")" : option.text("label"))
         .accessibilityAddTraits(included ? .isSelected : [])
         .accessibilityValue(excluded ? model.label("filters.excluded") : "")
@@ -1542,7 +1565,7 @@ private struct InboxHeader: View {
                         AppIcon(name: "chevron", size: 13)
                     }
                     .foregroundStyle(model.defaultAreaScope ? palette.secondary : palette.tint)
-                    .frame(minHeight: 48).padding(.horizontal, 6).frame(maxWidth: 160, alignment: .leading)
+                    .frame(minHeight: 48).padding(.horizontal, 6).frame(maxWidth: 160, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded })
                 .accessibilityLabel(model.label("projects.areaFilter") + ": " + model.area.text("summary"))
@@ -1585,7 +1608,7 @@ private struct InboxToolbar: View {
                     .background(palette.filter, in: Capsule())
                     .overlay(Capsule().stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                     .padding(.horizontal, counted ? 6 : 0)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { field == "sort" ? !model.inboxSortShown : field == "group" ? !model.inboxGroupShown : !model.inboxFiltersShown })
                 .accessibilityLabel(model.inbox.object("toolbar").object(field).text("accessibilityLabel"))
@@ -1640,7 +1663,7 @@ private struct InboxTabBar: View {
                 .foregroundStyle(model.morePresented ? palette.tint : palette.secondary)
                 .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded })
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.retryNeeded })
             .accessibilityLabel(model.syncBadge.isEmpty ? model.label("tab.menu")
                 : model.label("tab.menu") + ", " + model.syncBadge.text("accessibilityLabel"))
             .accessibilityIdentifier("tab-menu")
@@ -1682,7 +1705,7 @@ private struct InboxTabBar: View {
             .foregroundStyle(selected ? palette.tint : palette.secondary)
             .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { surface == nil || !model.ready || model.busyShown || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { surface == nil || !model.ready || model.retryNeeded })
         .accessibilityLabel(label)
         .accessibilityIdentifier(surface == .focus ? "tab-focus" : surface == .inbox ? "tab-inbox" : "tab-" + icon)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -1708,7 +1731,7 @@ private struct InboxTabBar: View {
             .foregroundStyle(selected ? palette.tint : palette.secondary)
             .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { !["projects", "review", "calendar", "board", "contexts"].contains(model.quickAccessView) || !model.ready || model.busyShown || model.retryNeeded })
+        .buttonStyle(.plain).modifier(ModelDisabled { !["projects", "review", "calendar", "board", "contexts"].contains(model.quickAccessView) || !model.ready || model.retryNeeded })
         .accessibilityLabel(model.quickAccessLabel).accessibilityIdentifier("tab-" + model.quickAccessView)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1840,16 +1863,17 @@ private struct FocusTaskRow: View, Equatable {
     let row: CoreObject
     let palette: AppPalette
     let showDetails: Bool
+    var focusHighlight = false
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.model === rhs.model && lhs.palette == rhs.palette && lhs.showDetails == rhs.showDetails
-            && NativeValueEquality.same(lhs.row, rhs.row)
+            && lhs.focusHighlight == rhs.focusHighlight && NativeValueEquality.same(lhs.row, rhs.row)
     }
 
     var body: some View {
         TaskCard(row: row, model: model, palette: palette,
                  footer: row.text("revealLabel").isEmpty ? row.text("laterTodayLabel") : row.text("revealLabel"),
-                 showDetails: showDetails, showFocusToggle: true,
+                 showDetails: showDetails, showFocusToggle: true, focusHighlight: focusHighlight,
                  onProject: { project in Task { await model.openProject(project) } })
     }
 }
@@ -1860,6 +1884,62 @@ private struct InboxAutomaticPage: ViewModifier {
     let pages: Bool
     func body(content: Content) -> some View {
         content.onAppear { if pages { Task { await model.loadMore(automaticRow: identity) } } }
+    }
+}
+
+private struct RefreshControlSettlerHost: View {
+    let model: CoreModel
+    var body: some View {
+        RefreshControlSettler(token: "\(model.busy) \(model.selectedSurface) \(model.items.count) \(model.focusLoading) \(model.processInboxPresented)")
+            .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct RefreshControlSettler: UIViewRepresentable {
+    let token: String
+
+    final class Coordinator {
+        var token = ""
+        var generation = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        let coordinator = context.coordinator
+        guard coordinator.token != token else { return }
+        coordinator.token = token
+        coordinator.generation &+= 1
+        let generation = coordinator.generation
+        func check(_ remaining: ArraySlice<Double>, after elapsed: Double) {
+            guard let delay = remaining.first else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay - elapsed) { [weak view, weak coordinator] in
+                guard let coordinator, coordinator.generation == generation, let window = view?.window else { return }
+                Self.settle(window)
+                check(remaining.dropFirst(), after: delay)
+            }
+        }
+        check([0.3, 1.0, 2.5], after: 0)
+    }
+
+    private static func settle(_ view: UIView) {
+        if let scroll = view as? UIScrollView, let control = scroll.refreshControl, !control.isRefreshing,
+           !scroll.isDragging, !scroll.isDecelerating, scroll.contentOffset.y >= -scroll.adjustedContentInset.top {
+            removeAnimations(control.layer)
+        }
+        view.subviews.forEach(settle)
+    }
+
+    private static func removeAnimations(_ layer: CALayer) {
+        layer.removeAllAnimations()
+        layer.sublayers?.forEach(removeAnimations)
     }
 }
 
@@ -1985,6 +2065,7 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             }
             self.enabled = enabled
             press.marker = self
+            press.reattach = { [weak self] in self?.attach() }
             press.configure(enabled: enabled, action: action)
             attach()
         }
@@ -2018,9 +2099,12 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
     final class CardLongPress: UILongPressGestureRecognizer, UIGestureRecognizerDelegate {
         weak var marker: UIView?
         private weak var enclosingScroll: UIScrollView?
+        var reattach: (() -> Void)?
         private var requestedEnabled = false
         private var retired = false
         private var fired = false
+        private var touching = false
+        private var waitingForEnable = false
         private var action: (() -> Void)?
         private var recognizing: Bool { state == .began || state == .changed }
 
@@ -2037,14 +2121,17 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
         func configure(enabled: Bool, action: (() -> Void)?) {
             requestedEnabled = enabled && !retired
             self.action = requestedEnabled ? action : nil
-
-
+            if requestedEnabled, waitingForEnable, recognizing, !fired {
+                waitingForEnable = false
+                fired = true
+                self.action?()
+            }
             if !requestedEnabled && !recognizing { detach() }
         }
         func attach(to host: UIView, scroll: UIScrollView) {
             guard requestedEnabled, !retired else { return }
             if view !== host {
-                guard !recognizing else { return }
+                guard !recognizing, !touching else { return }
                 detach()
                 host.addGestureRecognizer(self)
             }
@@ -2052,10 +2139,24 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             isEnabled = true
         }
         func detach() {
-            guard !recognizing else { return }
+            guard !recognizing, !touching else { return }
             view?.removeGestureRecognizer(self)
             enclosingScroll = nil
             isEnabled = false
+        }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if state == .possible { touching = true }
+            super.touchesBegan(touches, with: event)
+        }
+        override func reset() {
+            touching = false
+            waitingForEnable = false
+            fired = false
+            super.reset()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                if self.retired || !self.requestedEnabled { self.detach() } else { self.reattach?() }
+            }
         }
         func retire() {
             retired = true
@@ -2065,9 +2166,13 @@ private struct TaskCardLongPressRegistrar: UIViewRepresentable {
             detach()
         }
         @objc private func handlePress() {
-            if state == .began, requestedEnabled, !retired, !fired {
-                fired = true
-                action?()
+            if state == .began, !retired, !fired {
+                if requestedEnabled {
+                    fired = true
+                    action?()
+                } else {
+                    waitingForEnable = true
+                }
             } else if state == .ended || state == .cancelled || state == .failed {
                 fired = false
                 if !requestedEnabled || retired || marker?.window == nil { detach() }
@@ -2316,8 +2421,12 @@ struct LongPressButton<Label: View>: View {
 
     @ViewBuilder var body: some View {
         if #available(iOS 18.0, *) {
-            Button(action: action) { label() }
+            label()
+                .onTapGesture(perform: action)
                 .modifier(TaskCardStackLongPress(identity: identity, enabled: enabled, action: longPress))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { action() }
         } else {
             label()
                 .onTapGesture(perform: action)
@@ -2419,6 +2528,7 @@ struct TaskCard: View {
     var hideStatusBadge: Bool = false
     var showDetails: Bool = false
     var showFocusToggle: Bool = false
+    var focusHighlight: Bool = false
     var onProject: ((CoreObject) -> Void)? = nil
     var onToken: ((String) -> Void)? = nil
     var beforeAction: (() -> Void)? = nil
@@ -2438,6 +2548,7 @@ struct TaskCard: View {
     @Environment(\.taskCardPresentationContext) private var listPresentationContext
     @Environment(\.taskCardSurface) private var listSurface
     @Environment(\.layoutDirection) private var hostLayoutDirection
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var swipeCloseGeneration = 0
     @State private var selectionPressStartedAt = Date.distantPast
     @State private var statusMenu = false
@@ -2609,8 +2720,11 @@ struct TaskCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10).padding(.horizontal, 16)
+        .background(focusHighlight ? palette.focusRowFill(increasedContrast: colorSchemeContrast == .increased) : .clear,
+                    in: RoundedRectangle(cornerRadius: 14))
         .background(palette.row, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(palette.border, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(focusHighlight ? palette.tint : palette.border,
+                                                           lineWidth: focusHighlight ? palette.focusRowBorderWidth(increasedContrast: colorSchemeContrast == .increased) : 1))
         .modifier(TaskRowSwipeTray(host: swipeHost, actions: swipeActions, identity: displayedSwipeIdentity,
             rowID: row.text("id"), palette: palette, enabled: swipeCandidate,
             closeGeneration: swipeCloseGeneration, layoutDirection: hostLayoutDirection, activate: activateSwipe,
@@ -2736,6 +2850,7 @@ struct TaskCard: View {
     }
 
     private func activateSwipe(_ action: CoreObject, identity: String) {
+        if model.heldWhileBusy({ activateSwipe(action, identity: identity) }) { return }
         let displayed = row, actions = swipeActions
         guard identity == swipeReadIdentity, swipeEnabled, action.flag("enabled"),
               (actions.objects("swipeRight") + actions.objects("swipeLeft")).contains(where: {
@@ -3118,7 +3233,7 @@ struct FailureBanner: View {
                 Text(model.label("common.retry").isEmpty ? "Retry" : model.label("common.retry"))
                     .rnFont(14, .semibold).frame(minHeight: 44).contentShape(Rectangle())
             }
-            .disabled(model.busy)
+            .modifier(ModelDisabled { model.busyShown })
             .accessibilityIdentifier("persistence-retry")
             #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
             .accessibilityValue(model.settingsAIGeminiRetryFixtureValue)
@@ -3622,7 +3737,7 @@ private struct InboxBulkRemoveTagDialog: View {
                     options
                 }
             }
-            .scrollDismissesKeyboard(.interactively).frame(minHeight: 44, maxHeight: 480)
+            .scrollDismissesKeyboard(.never).frame(minHeight: 44, maxHeight: 480)
             .accessibilityIdentifier("inbox-bulk-remove-tag-scroll")
             actions
         }
@@ -3685,7 +3800,6 @@ private struct InboxBulkOrganizeDialog: View {
                         }
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(maxHeight: max(120, geometry.size.height - 230))
                     .accessibilityIdentifier(prefix + "-scroll")
                     if model.inboxBulkOrganizeReading || model.busy { ProgressView().frame(maxWidth: .infinity) }
                     if let error = model.inboxBulkOrganizeReadError {
@@ -3697,29 +3811,31 @@ private struct InboxBulkOrganizeDialog: View {
                         } label: { Text(model.label("common.retry")).frame(minHeight: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).disabled(model.busy).accessibilityIdentifier(prefix + "-retry")
                     }
-                    HStack {
+                    HStack(spacing: 10) {
+                        Spacer(minLength: 0)
                         Button {
                             if model.inboxBulkOrganizePickerKind != nil { model.closeInboxOrganizePicker() }
                             else { model.closeInboxBulkOrganize() }
                         } label: {
                             Text(view.text("cancelLabel").isEmpty ? model.label("common.cancel") : view.text("cancelLabel"))
-                                .frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
+                                .rnFont(14, .bold).foregroundStyle(palette.secondary).fixedSize()
+                                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeCloseEnabled)
+                        .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeCloseEnabled).layoutPriority(1)
                         .accessibilityIdentifier(prefix + "-cancel")
-                        Spacer(minLength: 0)
                         if model.inboxBulkOrganizePickerKind == nil {
                             Button { Task { await model.applyInboxBulkOrganize() } } label: {
-                                Text(view.text("applyLabel")).rnFont(14, .semibold).fixedSize(horizontal: false, vertical: true)
-                                    .padding(.horizontal, 12).frame(minHeight: 44).foregroundStyle(palette.onTint)
-                                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+                                Text(view.text("applyLabel")).rnFont(14, .bold).fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal, 14).frame(minHeight: 44).foregroundStyle(palette.onTint)
+                                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).disabled(!model.inboxBulkOrganizeApplyEnabled)
                             .accessibilityIdentifier(prefix + "-apply")
                         }
                     }
                 }
-                .padding(16).frame(maxWidth: 480).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                .padding(16).frame(maxWidth: 440).frame(maxHeight: geometry.size.height * 0.86)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(16)
             }
             .foregroundStyle(palette.text).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
@@ -3735,20 +3851,34 @@ private struct InboxBulkOrganizeDialog: View {
                 let statusRows = view.objects("statuses")
                 ForEach(statusRows.indices, id: \.self) { index in
                     let item = statusRows[index]
-                    Button { model.editInboxBulkOrganize(item.object("edit")) } label: {
+                    PickerRowButton { model.editInboxBulkOrganize(item.object("edit")) } label: {
                         Text(item.text("label")).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
                             .frame(minHeight: 44).foregroundStyle(item.flag("selected") ? palette.onTint : palette.text)
                             .background(item.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(locked)
+                    .disabled(locked)
                     .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-status-" + item.text("value"))
                 }
             }
+            if view["priority"] is CoreObject {
+                let priority = view.object("priority")
+                Text(priority.text("label")).rnFont(14, .semibold)
+                organizeChoices(priority.objects("options"), field: "priority")
+            }
+            if view["estimate"] is CoreObject { estimate(view.object("estimate")) }
             destination("project"); destination("area")
-            if view["waitingFor"] is CoreObject {
-                input("delegateWho", part: view.object("waitingFor"))
+            if view["person"] is CoreObject {
+                let person = view.object("person")
+                input("delegateWho", part: person, maxLength: 500)
+                organizeChoices(person.objects("options"), field: "person")
+                AppChipFlow {
+                    ForEach(Array(person.objects("suggestions").enumerated()), id: \.offset) { index, suggestion in
+                        organizeChip(suggestion.text("name"), selected: false, id: "person-suggestion-\(index)",
+                                     edit: suggestion.object("edit"))
+                    }
+                }
             }
             ForEach(Array(view.objects("dates").enumerated()), id: \.offset) { _, dateField in
                 AnyView(date(dateField))
@@ -3761,6 +3891,33 @@ private struct InboxBulkOrganizeDialog: View {
             }
         }
         .padding(.bottom, 8)
+    }
+    private func estimate(_ part: CoreObject) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(part.text("label")).rnFont(14, .semibold)
+            organizeChoices(part.objects("options"), field: "estimate")
+            if part["custom"] is CoreObject { input("estimateText", part: part.object("custom"), maxLength: 100) }
+        }
+    }
+    private func organizeChoices(_ options: [CoreObject], field: String) -> some View {
+        AppChipFlow {
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
+                organizeChip(option.text("label"), selected: option.flag("selected"),
+                             id: field + "-" + option.text("value"), edit: option.object("edit"))
+            }
+        }
+    }
+    private func organizeChip(_ label: String, selected: Bool, id: String, edit: CoreObject) -> some View {
+        PickerRowButton { model.editInboxBulkOrganize(edit) } label: {
+            Text(label).rnFont(14).padding(.horizontal, 12).padding(.vertical, 10)
+                .frame(minHeight: 44).foregroundStyle(selected ? palette.onTint : palette.text)
+                .background(selected ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+        }
+        .disabled(locked)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(prefix + "-" + id)
     }
     private func destination(_ kind: String) -> some View {
         let part = view.object(kind)
@@ -3778,18 +3935,24 @@ private struct InboxBulkOrganizeDialog: View {
         .buttonStyle(.plain).disabled(locked || !model.inboxBulkOrganizeCurrent || part.flag("disabled"))
         .accessibilityLabel(part.text("accessibilityLabel")).accessibilityIdentifier(prefix + "-" + kind)
     }
-    private func input(_ field: String, part: CoreObject) -> some View {
+    private func input(_ field: String, part: CoreObject, maxLength: Int? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(part.text("label")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
-            TextField(part.text("placeholder"), text: Binding(
-                get: { shownText(field, part: part) },
-                set: { if !isDisplayEcho(field, $0, part: part) { model.setInboxBulkOrganizeText(field, value: $0) } }))
-                .focused($editingField, equals: field)
-                .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).disabled(locked)
-                .accessibilityLabel(part.text("label")).accessibilityIdentifier(prefix + "-" + field)
+            inputField(field, part: part, maxLength: maxLength)
         }
+    }
+    private func inputField(_ field: String, part: CoreObject, maxLength: Int? = nil) -> some View {
+        TextField(part.text("placeholder"), text: Binding(
+            get: { shownText(field, part: part) },
+            set: { value in
+                let bounded = maxLength.map { String(decoding: value.utf16.prefix($0), as: UTF16.self) } ?? value
+                if !isDisplayEcho(field, bounded, part: part) { model.setInboxBulkOrganizeText(field, value: bounded) }
+            }))
+            .focused($editingField, equals: field)
+            .rnFont(16).textInputAutocapitalization(.never).autocorrectionDisabled()
+            .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).disabled(locked)
+            .accessibilityLabel(part.text("label")).accessibilityIdentifier(prefix + "-" + field)
     }
     private func shownText(_ field: String, part: CoreObject) -> String {
         let typed = model.inboxBulkOrganizeInputs[field] ?? part.text("value")
@@ -3802,27 +3965,40 @@ private struct InboxBulkOrganizeDialog: View {
     }
     private func date(_ part: CoreObject) -> some View {
         let field = part.text("field")
+        let quickDates = part.objects("quickDates")
         return VStack(alignment: .leading, spacing: 8) {
-            input(field, part: part)
-            AppChipFlow {
-                ForEach(part.objects("quickDates").indices, id: \.self) { index in
-                    let quick = part.objects("quickDates")[index]
-                    Button { model.editInboxBulkOrganize(quick.object("edit")) } label: {
-                        Text(quick.text("label")).rnFont(14).padding(.horizontal, 12).frame(minHeight: 44)
-                            .foregroundStyle(quick.flag("selected") ? palette.onTint : palette.text)
-                            .background(quick.flag("selected") ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 10))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
-                    .accessibilityIdentifier(prefix + "-" + field + "-" + quick.text("preset"))
-                }
+            Text(part.text("label")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
+            HStack(spacing: 8) {
+                inputField(field, part: part)
                 Button {
                     guard let date = TaskDatePickerComponents.date(["date": part.text("pickerStart"), "time": "12:00"]) else { return }
                     pickerDate = date; dateField = field
-                } label: { AppIcon(name: "calendar", size: 18).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                } label: {
+                    AppIcon(name: "calendar", size: 18).foregroundStyle(palette.secondary).frame(width: 44, height: 44)
+                        .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+                }
                 .buttonStyle(.plain).disabled(locked).accessibilityLabel(part.text("calendarAccessibilityLabel"))
                 .accessibilityIdentifier(prefix + "-" + field + "-calendar")
             }
+            HStack(spacing: 6) {
+                ForEach(Array(quickDates.enumerated()), id: \.offset) { _, quick in
+                    let selected = quick.flag("selected")
+                    PickerRowButton { model.editInboxBulkOrganize(quick.object("edit")) } label: {
+                        Text(quick.text("label")).rnFont(12, .semibold).multilineTextAlignment(.center).lineLimit(2)
+                            .foregroundStyle(selected ? palette.onTint : palette.secondary)
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(selected ? palette.tint : palette.filter, in: Capsule())
+                            .overlay(Capsule().stroke(selected ? palette.tint : palette.border, lineWidth: 1))
+                            .contentShape(Capsule())
+                    }
+                    .disabled(locked).accessibilityLabel(quick.text("accessibilityLabel"))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier(prefix + "-" + field + "-" + quick.text("preset"))
+                }
+            }
+            .padding(.trailing, 4)
             if dateField == field {
                 DatePicker(part.text("label"), selection: Binding(get: { pickerDate }, set: { value in
                     let next = TaskDatePickerComponents.string(value, time: false)
@@ -3851,7 +4027,7 @@ private struct InboxBulkOrganizeDialog: View {
             LazyVStack(alignment: .leading, spacing: 4) {
                 ForEach(items.indices, id: \.self) { index in
                     let item = items[index]
-                    Button { model.chooseInboxOrganizePicker(item) } label: {
+                    PickerRowButton { model.chooseInboxOrganizePicker(item) } label: {
                         HStack {
                             Text(item.text("label")).rnFont(16).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -3859,7 +4035,7 @@ private struct InboxBulkOrganizeDialog: View {
                         }
                         .padding(10).frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(locked || !model.inboxBulkOrganizePickerCurrent || model.inboxBulkOrganizePickerReading)
+                    .disabled(locked || !model.inboxBulkOrganizePickerCurrent || model.inboxBulkOrganizePickerReading)
                     .accessibilityAddTraits(item.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier(prefix + "-picker-choice-" + String(index))
                 }

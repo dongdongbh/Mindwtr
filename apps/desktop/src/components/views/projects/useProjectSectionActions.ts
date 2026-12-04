@@ -57,6 +57,7 @@ export function useProjectSectionActions({
             title: t('projects.sectionsLabel'),
             description: t('projects.deleteSectionConfirm'),
             confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (confirmed && !isReadOnly()) {

@@ -24,6 +24,7 @@ import { resolveProcessInboxPlan } from './process-inbox-plan';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { noopStorage } from './storage';
 import { replayAfterRestart } from './screen-parity.replay';
+import { formatTaskCapturedDisplay } from './task-captured-display';
 import { createTaskSimilarityIndex } from './task-similarity';
 import { generateUUID } from './uuid';
 import { requestRowId } from './native-request-receipts';
@@ -406,10 +407,11 @@ describe('native host contract: Process Inbox', () => {
         const started = host.startInboxProcessing({ mode: 'guided' });
         expect(started).toMatchObject({ ok: true, value: { queue: { total: 3, taskIds: ['inbox-a', 'inbox-c', 'inbox-b'] } } });
         if (!started.ok || !started.value.view) return;
-        const { version, revision, sessionId, taskId, progress, draft, aiClarify, ...view } = started.value.view;
+        const { version, revision, sessionId, taskId, progress, draft, aiClarify, suggestionRevision, ...view } = started.value.view;
         expect({ version, sessionId, taskId, progress, aiClarify }).toEqual({
             version: 1, sessionId: started.value.sessionId, taskId: 'inbox-a', progress: { processed: 0, total: 3, label: '0/3 tasks' }, aiClarify: null,
         });
+        expect(suggestionRevision).toBe(0);
         expect(revision).toEqual(expect.any(String));
         const state = useTaskStore.getState();
         const task = state._tasksById.get('inbox-a')!;
@@ -417,7 +419,7 @@ describe('native host contract: Process Inbox', () => {
         expect(view).toEqual(buildProcessInboxStepView({
             task, draft, answers: INITIAL_PROCESS_INBOX_ANSWERS, mode: 'guided', plan: resolveProcessInboxPlan(state.settings),
             settings: state.settings, tasks: state.tasks, projects: state.projects, areas: state.areas, people: state.people,
-            similarityIndex: createTaskSimilarityIndex(state._allTasks), t: getTranslator('en'), formatDate, now: new Date(),
+            similarityIndex: createTaskSimilarityIndex(state._allTasks), t: getTranslator('en'), formatDate, language: 'en', now: new Date(),
         }));
 
         const sessionIdValue = started.value.sessionId!;
@@ -441,6 +443,21 @@ describe('native host contract: Process Inbox', () => {
             toast: null,
             view: { taskId: 'inbox-a', step: 'later' },
         } });
+    });
+
+    it('shows when the current item and its editor were captured, with the exact time for a tooltip or screen reader', async () => {
+        freezeClock();
+        const { host } = await openHost(scenario('start later'));
+        const started = host.startInboxProcessing({ mode: 'guided' });
+        if (!started.ok || !started.value.view) throw new Error('Process Inbox did not start');
+        const task = useTaskStore.getState()._tasksById.get(started.value.view.taskId)!;
+        const state = useTaskStore.getState();
+        const formatDate = createDateFormatter({ language: 'en', dateFormat: state.settings.dateFormat, calendarSystem: state.settings.calendarSystem, timeFormat: state.settings.timeFormat, systemLocale: null });
+        const captured = formatTaskCapturedDisplay({ createdAt: task.createdAt, now: new Date(), language: 'en', formatDate, t: getTranslator('en') });
+        expect(captured?.label).toMatch(/^Captured .+ ago$/);
+        expect(started.value.view.capture.captured).toEqual(captured);
+        const editor = host.getTaskEditorModel({ id: task.id });
+        expect(editor.ok && editor.value.captured).toEqual(captured);
     });
 
     it('carries the note preview, More-options edit, and picked-day edit for every visible date row', async () => {

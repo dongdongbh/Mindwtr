@@ -12,8 +12,8 @@ import { Task,
     type TaskStatus,
     buildTaskEditorMonthlyCustomRRule,
     getTaskEditorMonthlyCustom,
-    getRetainedTaskContexts,
-    getSavedTaxonomyTokens,
+    getTaskTokenCatalog,
+    formatTaskTokenInput,
     isTaskEditorTimeSpentEnabled,
     getTaskEditorBackdatedCompletionStart,
     resolveAutoTextDirection,
@@ -257,9 +257,10 @@ function TaskEditModalInner({
             && allTasks.some((savedTask) => savedTask.id === task.id) ? task.id : undefined,
         [allTasks, task],
     );
-    const contextHistory = useMemo(
-        () => Array.from(new Set([...getRetainedTaskContexts(allTasks), ...getSavedTaxonomyTokens(settings, 'context')])),
-        [allTasks, settings],
+    const taxonomy = settings.taxonomy;
+    const tokenCatalog = useMemo(
+        () => getTaskTokenCatalog(allTasks, taxonomy),
+        [allTasks, taxonomy],
     );
     const { t, language } = useLanguage();
 
@@ -307,6 +308,7 @@ function TaskEditModalInner({
         descriptionDraft,
         descriptionDraftRef,
         editTab,
+        getAreaDestination,
         isAIWorking,
         isDirtyRef,
         isContextInputFocused,
@@ -412,8 +414,10 @@ function TaskEditModalInner({
     } = useTaskEditCopilot({
         settings,
         language,
-        aiEnabled,
+        aiEnabled: aiEnabled && !readOnly,
         aiProvider,
+        areas,
+        getAreaDestination,
         timeEstimatesEnabled,
         titleDraft,
         descriptionDraft,
@@ -477,13 +481,15 @@ function TaskEditModalInner({
         try { await pickImageAttachment(); }
         finally { pendingAttachmentImportsRef.current -= 1; }
     }, [pickImageAttachment]);
+    const canCompletePreview = useCallback(() => !readOnlyRef.current && pendingAttachmentImportsRef.current === 0
+        && !isAIWorking && !audioLoading && !audioTranscribing, [audioLoading, audioTranscribing, isAIWorking]);
     const handleCompletePreview = useCallback(() => {
-        if (!readOnlyRef.current && pendingAttachmentImportsRef.current === 0 && !isAIWorking && !audioLoading && !audioTranscribing) {
-            void draftLifecycle.complete();
-        }
-    }, [audioLoading, audioTranscribing, draftLifecycle, isAIWorking]);
+        if (canCompletePreview()) void draftLifecycle.complete();
+    }, [canCompletePreview, draftLifecycle]);
 
     const {
+        contextSuggestionPool,
+        tagSuggestionPool,
         contextTokenSuggestions,
         tagTokenSuggestions,
         frequentContextSuggestions,
@@ -495,8 +501,8 @@ function TaskEditModalInner({
         editedTags: draftTags,
         contextInputDraft,
         tagInputDraft,
-        contextHistory,
-        allTags,
+        contextHistory: tokenCatalog.contexts,
+        allTags: tokenCatalog.tags,
         contextTokenUsage,
         tagTokenUsage,
     });
@@ -566,8 +572,9 @@ function TaskEditModalInner({
         t,
     });
     const destinationFields = useMemo(
-        () => basicFields.filter((fieldId) => fieldId === 'project' || fieldId === 'area'),
-        [basicFields],
+        () => [...basicFields, ...schedulingFields, ...organizationFields, ...detailsFields]
+            .filter((fieldId) => fieldId === 'project' || fieldId === 'area'),
+        [basicFields, schedulingFields, organizationFields, detailsFields],
     );
     const isReference = (taskEditDraft?.draft.status ?? task?.status) === 'reference';
     const readOnlyProjectSections = useMemo(() => {
@@ -690,9 +697,9 @@ function TaskEditModalInner({
     const [customMonthDays, setCustomMonthDays] = useState<number[]>([monthlyAnchorDate.getDate()]);
     const [waitingAssignmentModalVisible, setWaitingAssignmentModalVisible] = useState(false);
     const [waitingAssignmentInput, setWaitingAssignmentInput] = useState('');
-    const [completedAtPickerVisible, setCompletedAtPickerVisible] = useState(false);
+    const [completedAtPickerMode, setCompletedAtPickerMode] = useState<'draft' | 'complete' | null>(null);
     useEffect(() => {
-        setCompletedAtPickerVisible(false);
+        setCompletedAtPickerMode(null);
     }, [task?.id, visible]);
     const waitingAssignmentSuggestions = useMemo(
         () => getAssignedToSuggestions(tasks, waitingAssignmentInput, MAX_VISIBLE_SUGGESTIONS, people),
@@ -809,11 +816,11 @@ function TaskEditModalInner({
 
     const updateContextInput = useCallback((text: string) => {
         setContextInputDraft(text);
-        setDraftField('contexts', parseTokenList(text, '@').join(', '));
+        setDraftField('contexts', formatTaskTokenInput(parseTokenList(text, '@')));
     }, [setContextInputDraft, setDraftField]);
     const updateTagInput = useCallback((text: string) => {
         setTagInputDraft(text);
-        setDraftField('tags', parseTokenList(text, '#').join(', '));
+        setDraftField('tags', formatTaskTokenInput(parseTokenList(text, '#')));
     }, [setDraftField, setTagInputDraft]);
     const applyContextSuggestion = useCallback((token: string) => {
         updateContextInput(replaceTrailingToken(contextInputDraft, token));
@@ -853,16 +860,25 @@ function TaskEditModalInner({
         requestStatusChange('next');
     }, [requestStatusChange]);
     const requestBackdatedCompletion = useCallback(() => {
-        setCompletedAtPickerVisible(true);
+        setCompletedAtPickerMode('draft');
     }, []);
+    const requestPreviewCompletionTime = useCallback(() => {
+        if (canCompletePreview()) setCompletedAtPickerMode('complete');
+    }, [canCompletePreview]);
     const confirmBackdatedCompletion = useCallback((completedAt: string, timeSpentMinutes?: number) => {
-        setCompletedAtPickerVisible(false);
+        setCompletedAtPickerMode(null);
+        if (completedAtPickerMode === 'complete') {
+            if (canCompletePreview()) {
+                void draftLifecycle.complete(timeSpentEnabled ? { completedAt, timeSpentMinutes } : { completedAt });
+            }
+            return;
+        }
         setDraftField('status', 'done');
         setDraftField('completedAt', completedAt);
         if (timeSpentEnabled) {
             setDraftField('timeSpentMinutes', timeSpentMinutes);
         }
-    }, [setDraftField, timeSpentEnabled]);
+    }, [canCompletePreview, completedAtPickerMode, draftLifecycle, setDraftField, timeSpentEnabled]);
     const toggleQuickContextToken = useCallback((token: string) => {
         updateContextInput(toggleTaskEditorToken(contextInputDraft, token, '@'));
     }, [contextInputDraft, updateContextInput]);
@@ -871,11 +887,11 @@ function TaskEditModalInner({
     }, [tagInputDraft, updateTagInput]);
     const commitContextDraft = useCallback(() => {
         setIsContextInputFocused(false);
-        updateContextInput(parseTokenList(contextInputDraft, '@').join(', '));
+        updateContextInput(formatTaskTokenInput(parseTokenList(contextInputDraft, '@')));
     }, [contextInputDraft, setIsContextInputFocused, updateContextInput]);
     const commitTagDraft = useCallback(() => {
         setIsTagInputFocused(false);
-        updateTagInput(parseTokenList(tagInputDraft, '#').join(', '));
+        updateTagInput(formatTaskTokenInput(parseTokenList(tagInputDraft, '#')));
     }, [setIsTagInputFocused, tagInputDraft, updateTagInput]);
 
     const {
@@ -908,6 +924,7 @@ function TaskEditModalInner({
         formatDate,
         formatDueDate,
         formatTimeEstimateLabel,
+        getAreaDestination,
         isAIWorking,
         onClose,
         prioritiesEnabled,
@@ -968,6 +985,7 @@ function TaskEditModalInner({
         commitTagDraft,
         checklist: taskEditDraft?.checklist,
         contextInputDraft,
+        contextSuggestionPool,
         contextTokenSuggestions,
         createAssignedToPerson,
         customWeekdays,
@@ -1035,6 +1053,7 @@ function TaskEditModalInner({
         showDescriptionPreview,
         styles,
         tagInputDraft,
+        tagSuggestionPool,
         tagTokenSuggestions,
         task,
         t,
@@ -1062,6 +1081,7 @@ function TaskEditModalInner({
         commitTagDraft,
         taskEditDraft?.checklist,
         contextInputDraft,
+        contextSuggestionPool,
         contextTokenSuggestions,
         createAssignedToPerson,
         customWeekdays,
@@ -1127,6 +1147,7 @@ function TaskEditModalInner({
         showDatePicker,
         showDescriptionPreview,
         tagInputDraft,
+        tagSuggestionPool,
         tagTokenSuggestions,
         task,
         t,
@@ -1161,7 +1182,7 @@ function TaskEditModalInner({
             || pendingAttachmentImportsRef.current > 0 || isAIWorking || audioLoading || audioTranscribing
             || audioModalVisible || linkModalVisible || imagePreviewAttachment || aiModal
             || showDatePicker || showAreaPicker || showProjectPicker || showSectionPicker
-            || customRecurrenceVisible || waitingAssignmentModalVisible || completedAtPickerVisible
+            || customRecurrenceVisible || waitingAssignmentModalVisible || completedAtPickerMode !== null
             || projectConversionOpen || descriptionEditor.descriptionExpanded)) return 'preserved-draft';
         if (readOnly) onClose();
         else draftLifecycle.discard();
@@ -1392,6 +1413,7 @@ function TaskEditModalInner({
                                     showStatusField={showStatusField}
                                     readOnly={submissionPending || completionRetryPending}
                                     onComplete={handleCompletePreview}
+                                    onChooseCompletionTime={requestPreviewCompletionTime}
                                     completionPending={submissionPending || pendingAttachmentImportsRef.current > 0 || isAIWorking || audioLoading || audioTranscribing}
                                     completionRetryPending={completionRetryPending}
                                     completionError={completionError}
@@ -1497,12 +1519,12 @@ function TaskEditModalInner({
             {                                                                      }
             <ThemedAlertHost />
         </Modal>
-        {visible && !readOnly && completedAtPickerVisible ? (
+        {visible && !readOnly && completedAtPickerMode ? (
             <CompletedAtPicker
                 initialValue={backdatedCompletionStart?.initialValue ?? undefined}
                 initialTimeSpentMinutes={backdatedCompletionStart?.initialTimeSpentMinutes ?? undefined}
                 showTimeSpent={timeSpentEnabled}
-                onCancel={() => setCompletedAtPickerVisible(false)}
+                onCancel={() => setCompletedAtPickerMode(null)}
                 onConfirm={confirmBackdatedCompletion}
                 t={t}
                 tc={tc}

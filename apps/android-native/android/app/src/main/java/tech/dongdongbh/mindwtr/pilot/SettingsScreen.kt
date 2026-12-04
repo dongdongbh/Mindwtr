@@ -1,6 +1,8 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import android.content.ClipData
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.max
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -55,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -402,11 +403,13 @@ private fun GeneralSettings(model: InboxViewModel, view: JSONObject) = with(mode
     Card {
 
         val lock = privacy.getJSONObject("appLock")
-        SettingRow(lock.getString("label"), lock.getString("description"), failure = model.lock.switchFailure(lock)) {
+        val lockNote = if (model.lock.deviceUnavailable && lock.getBoolean("value")) "\n" + t("appLock.unavailable") else ""
+        SettingRow(lock.getString("label"), lock.getString("description") + lockNote, failure = model.lock.switchFailure(lock)) {
             RnSwitch(lock.getBoolean("value"), model.failedAction == null && !model.lock.authenticating, lock.getString("label"), theme.generalSwitch) { model.lock.toggle(lock) }
         }
 
         privacy.optJSONObject("appLockRelockDelay")?.let { PressRow(it.getString("label"), it.getString("value"), true, idle) { open("appLockRelockDelay") } }
+        privacy.optJSONObject("fetchLinkTitles")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
         privacy.optJSONObject("appSearch")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
     }
     SectionTitle(language.getString("title"), top = 16)
@@ -432,7 +435,7 @@ private fun DataSettings(model: InboxViewModel, view: JSONObject) = with(model.m
     OnboardingHandoffCard(model)
     BackupCard(model, view.getJSONObject("backup"))
     ImportCard(model, view.getJSONObject("importData"))
-    ArchiveRetentionCard(model, view.getJSONObject("archiveRetention"))
+    ArchiveRetentionCard(model, view.getJSONObject("archiveRetention"), view.getJSONObject("archiveRetentionGuide"))
     val diagnostics = view.getJSONObject("diagnostics")
     SectionTitle(diagnostics.getString("title"), top = 24, color = c.text)
     Card {
@@ -458,7 +461,7 @@ private fun DataSettings(model: InboxViewModel, view: JSONObject) = with(model.m
 
 
 @Composable
-private fun ArchiveRetentionCard(model: InboxViewModel, card: JSONObject) = with(model.menu) {
+private fun ArchiveRetentionCard(model: InboxViewModel, card: JSONObject, guide: JSONObject) = with(model.menu) {
     val c = LocalTheme.current.colors
     val days = card.getInt("days")
     var draft by rememberSaveable(days) { mutableStateOf(if (days > 0) "$days" else "") }
@@ -469,12 +472,25 @@ private fun ArchiveRetentionCard(model: InboxViewModel, card: JSONObject) = with
     val never = card.getJSONObject("never")
     val shape = RoundedCornerShape(8.dp)
     val focus = LocalFocusManager.current
+    val open = settings.local.optBoolean("archiveOpen")
+    val toggle = { settings.editLocal { put("archiveOpen", !open) } }
+    val title = card.getString("title")
+    val current = card.getString("current")
     Card(top = 16) {
-        Column(Modifier.padding(16.dp)) {
-            Text(card.getString("title"), style = rnText(16, 500, 21), color = c.text)
-            Text(card.getString("description"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clearAndSetSemantics { contentDescription = "$title, $current"; role = Role.Button; testTag = "archive-retention-disclosure"
+                onClick { toggle(); true }; if (open) collapse { toggle(); true } else expand { toggle(); true } }
+            .clickable(onClick = toggle).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 28.dp)) {
+                Text(title, style = rnText(16, 500, 21), color = c.text)
+                Text(current, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp).testTag("archive-retention-current"))
+            }
+            Icon(if (open) SettingsIonicons.ChevronUp else SettingsIonicons.ChevronDown, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+        }
+        if (open) Column(Modifier.fillMaxWidth().rnBorderTop(c.border).padding(16.dp)) {
+            Text(card.getString("description"), style = rnText(13, 400, 18), color = c.secondaryText)
             Text(card.getString("safety"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 8.dp))
-            Text(card.getString("current"), style = rnText(16, 500, 21), color = c.text, modifier = Modifier.padding(top = 12.dp))
+            Box(Modifier.padding(top = 8.dp)) { GuideLink(guide, "archive-retention-guide-link", bottom = 0) }
             val label = card.getString("daysLabel")
             Text(label, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 12.dp))
             BasicTextField(draft, { draft = it; settings.archiveSaveFailed(false) }, singleLine = true, cursorBrush = SolidColor(c.tint), textStyle = rnText(14, 400).copy(color = c.text),
@@ -502,10 +518,10 @@ private fun ArchiveRetentionReview(model: InboxViewModel, review: JSONObject) = 
     val c = theme.colors
     val close = { settings.editLocal { remove("archiveReview") } }
     BackHandler { close() }
-    Box(Modifier.fillMaxSize().background(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { close() } }.padding(20.dp),
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { close() } }.padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.7f).dp).clip(shape).background(c.cardBg)
+        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.7f).clip(shape).background(c.cardBg)
             .rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).testTag("archive-retention-review")) {
             Text(review.getString("title"), style = rnText(16, 700), color = c.text, modifier = Modifier.padding(bottom = 12.dp).semantics { heading() })
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -1231,14 +1247,10 @@ private fun SettingsDialogs(model: InboxViewModel, page: SettingsPage) = with(mo
     if (settings.screen == "data" && settings.local.optBoolean("analyticsConfirm")) page.view.getJSONObject("diagnostics").optJSONObject("analytics")?.let { analytics ->
         val confirm = analytics.getJSONObject("confirm")
         val close = { settings.editLocal { remove("analyticsConfirm") } }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = close,
-            title = { Text(confirm.getString("title")) },
-            text = { Text(confirm.getString("message")) },
-            confirmButton = { androidx.compose.material3.TextButton({ close(); settings.data(analytics.getJSONObject("edit")) }, Modifier.testTag("analytics-disable")) {
-                Text(confirm.getString("disableLabel").uppercase()) } },
-            dismissButton = { androidx.compose.material3.TextButton(close, Modifier.testTag("analytics-keep")) { Text(confirm.getString("keepLabel").uppercase()) } },
-        )
+        ThemedAlert(confirm.getString("title"), confirm.getString("message"), listOf(
+            AlertButton(confirm.getString("keepLabel"), "cancel", "analytics-keep", close),
+            AlertButton(confirm.getString("disableLabel"), "default", "analytics-disable") { close(); settings.data(analytics.getJSONObject("edit")) },
+        ), close)
     }
     if (settings.screen == "calendar") CalendarSettingsDialogs(model)
     if (settings.screen == "gtd-capture") GmailLabelPicker(model)
@@ -1267,10 +1279,10 @@ private fun Picker(model: InboxViewModel, view: JSONObject, picker: String) = wi
         else listOf(source.menuObjects("options"))
     val write = { edit: JSONObject -> keepDialog(null); when (picker) { "defaultArea" -> settings.gtd(edit); "weeklyReviewDay", "taskReminderDefault" -> settings.notifications(edit); else -> settings.general(edit) } }
     BackHandler { keepDialog(null) }
-    Box(Modifier.fillMaxSize().background(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { keepDialog(null) } }.padding(20.dp),
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.settingsScrim).pointerInput(Unit) { detectTapGestures { keepDialog(null) } }.padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.7f).dp).clip(shape).background(c.cardBg)
+        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.7f).clip(shape).background(c.cardBg)
             .rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).testTag("settings-picker")) {
             Text(source.getString("pickerTitle"), style = rnText(16, 700), color = c.text, modifier = Modifier.padding(bottom = 12.dp).semantics { heading() })
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1319,7 +1331,7 @@ private fun ManageEditor(model: InboxViewModel, view: JSONObject, open: JSONObje
     val canSave = owed || (idle && checked != null && !checked.getBoolean("saveDisabled"))
 
     BackHandler(enabled = !owed) { keepDialog(null) }
-    Box(Modifier.fillMaxSize().background(theme.settingsScrim).pointerInput(owed) { detectTapGestures { if (!owed) keepDialog(null) } }.imePadding().padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.settingsScrim).pointerInput(owed) { detectTapGestures { if (!owed) keepDialog(null) } }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -1378,10 +1390,10 @@ private fun FieldSheet(model: InboxViewModel, field: JSONObject) = with(model.me
     val sheet = field.getJSONObject("sheet")
     val close = { editLocal { remove("sheetField") } }
     BackHandler { close() }
-    Box(Modifier.fillMaxSize().background(theme.scrim).pointerInput(Unit) { detectTapGestures { close() } }) {
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).pointerInput(Unit) { detectTapGestures { close() } }) {
         val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
-            .pointerInput(Unit) { detectTapGestures { } }.padding(bottom = 24.dp).testTag("settings-field-sheet")) {
+            .pointerInput(Unit) { detectTapGestures { } }.padding(bottom = 16.dp + max(windowNavigationBottom(), 8.dp)).testTag("settings-field-sheet")) {
             Box(Modifier.padding(top = 10.dp, bottom = 2.dp).align(Alignment.CenterHorizontally).size(42.dp, 5.dp).clip(CircleShape).background(c.border))
             Column(Modifier.padding(16.dp)) {
                 Text(sheet.getString("title"), style = rnText(16, 700), color = c.text, modifier = Modifier.padding(bottom = 4.dp).semantics { heading() })

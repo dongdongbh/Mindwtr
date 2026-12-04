@@ -15,7 +15,10 @@ const FIXTURE = {
         { id: 'a11y-inbox', title: 'A11y inbox capture', status: 'inbox' as const },
         { id: 'a11y-due', title: 'A11y due today', status: 'next' as const, dueDate: localDateKey(0), projectId: 'a11y-project' },
         { id: 'a11y-waiting', title: 'A11y waiting item', status: 'waiting' as const },
-        { id: 'a11y-focus', title: 'A11y focus item', status: 'next' as const, isFocusedToday: true },
+        {
+            id: 'a11y-focus', title: 'A11y focus item', status: 'next' as const, isFocusedToday: true,
+            dueDate: localDateKey(0), projectId: 'a11y-project', contexts: ['@desk'], timeEstimate: '30min',
+        },
     ],
 };
 
@@ -29,12 +32,9 @@ const KNOWN_CONTRAST_VIOLATIONS = new Set<string>([
 
     'light | color-contrast | #228145 on #e0ede5',
     'material3-light | color-contrast | #228145 on #e0ede5',
-    'nord | color-contrast | #77c591 on #3f4f55',
     'nord | color-contrast | #77c591 on #43545b',
     'sepia | color-contrast | #3e743e on #dbdbc2',
-    'sepia | color-contrast | #3e743e on #dee0c9',
     'sepia | color-contrast | #3e743e on #e0e1cc',
-    'sepia | color-contrast | #855e33 on #efe2c7',
     'sepia | color-contrast | #886134 on #e9dec8',
     'catppuccin-macchiato | color-contrast | #a5adcb on #494d64',
     'dracula | color-contrast | #bd93f9 on #3b3c4f',
@@ -141,4 +141,35 @@ for (const theme of THEMES) {
 
 test('keeps no stale entries in the known contrast violations', () => {
     expect([...KNOWN_CONTRAST_VIOLATIONS].filter((key) => !seenViolationKeys.has(key))).toEqual([]);
+});
+
+const runAxeLabelRule = async (page: Page): Promise<string[]> => {
+    await page.addScriptTag({ content: axeSource });
+    return page.evaluate(async () => {
+        const results = await (window as unknown as {
+            axe: {
+                run: (
+                    context: Document,
+                    options: { runOnly: { type: 'rule'; values: string[] } }
+                ) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: string[] }> }> }>;
+            };
+        }).axe.run(document, { runOnly: { type: 'rule', values: ['label'] } });
+        return results.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(' ')));
+    });
+};
+
+test('names every WebDAV and self-hosted field in Settings › Sync', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, FIXTURE);
+    await page.goto('/?view=settings');
+    await page.locator('#main-content').waitFor({ state: 'visible', timeout: 15_000 });
+    await page.getByRole('button', { name: 'Sync', exact: true }).click();
+
+    await page.getByRole('button', { name: 'WebDAV', exact: true }).click();
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    expect(await runAxeLabelRule(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Self-hosted', exact: true }).click();
+    await expect(page.getByLabel('Access token', { exact: true })).toBeVisible();
+    expect(await runAxeLabelRule(page)).toEqual([]);
 });

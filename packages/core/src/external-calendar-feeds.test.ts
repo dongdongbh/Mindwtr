@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getProjectCalendarReferenceCandidates, resolveProjectCalendarReference } from './project-calendar-reference';
 import { hasCalendarPushTaskMarker } from './calendar-scheduling';
 import {
     createExternalCalendarFeeds,
@@ -86,6 +87,39 @@ describe('external calendar feeds behind the host ports', () => {
         vi.useRealTimers();
     });
 
+    it('links an Apple occurrence across devices while retaining the saved snapshot on missing or ambiguous matches', async () => {
+        const calendar = { id: 'calendar-A', title: 'Holidays', source: { type: 'caldav', name: 'iCloud' } };
+        const occurrence = { calendarId: calendar.id, id: 'local-A', externalIdentifier: 'holiday-series',
+            isRecurring: true, allDay: true, originalStartDate: '2027-01-06T00:00:00Z',
+            startDate: '2027-01-06T00:00:00Z', endDate: '2027-01-07T00:00:00Z', title: 'Holiday' };
+        const now = new Date('2026-12-01T12:00:00Z');
+        const load = async (calendars: DeviceCalendar[], events: DeviceCalendarEvent[], permission = 'granted') =>
+            device({ platform: 'ios', calendars, events, permission,
+                storage: { [SYSTEM_CALENDAR_SETTINGS_KEY]: JSON.stringify({ enabled: true, selectAll: true }) },
+            }).feeds.fetchExternalCalendarEvents(now, new Date('2027-02-01T00:00:00Z'));
+        const first = await load([calendar], [occurrence]);
+        const [saved] = JSON.parse(JSON.stringify(getProjectCalendarReferenceCandidates(first.events, first.calendars, now)));
+        expect(saved).toMatchObject({ uid: 'holiday-series', recurrenceId: '2027-01-06', title: 'Holiday' });
+        const second = { ...calendar, id: 'calendar-B' };
+        const moved = { ...occurrence, calendarId: second.id, id: 'local-B', startDate: '2027-01-07T00:00:00Z', endDate: '2027-01-08T00:00:00Z' };
+        const next = { ...moved, originalStartDate: '2027-01-13T00:00:00Z', startDate: '2027-01-13T00:00:00Z', endDate: '2027-01-14T00:00:00Z' };
+        const peer = await load([second], [moved, next]);
+        expect(resolveProjectCalendarReference(saved, peer.events, true, now).event?.start).toBe('2027-01-07T00:00:00.000Z');
+        for (const result of [
+            await load([second], [next]), await load([second], [moved], 'denied'),
+            await load([second], [moved, { ...moved, id: 'duplicate' }]),
+            await load([calendar, second], [moved]),
+            await load([second], [{ ...moved, originalStartDate: undefined }]),
+            await load([second], [{ ...moved, externalIdentifier: undefined }]),
+        ]) {
+            expect(resolveProjectCalendarReference(saved, result.events, true, now)).toEqual({ status: 'unavailable' });
+        }
+        const single = await load([second], [{ ...moved, isRecurring: false, originalStartDate: undefined }]);
+        const [singleReference] = getProjectCalendarReferenceCandidates(single.events, single.calendars, now);
+        expect(singleReference?.uid).toBe('holiday-series');
+        expect(singleReference.recurrenceId).toBeUndefined();
+    });
+
     it('reads each enabled feed through fetch, a local file through readLocalFile, and skips a failing or disabled one', async () => {
         const { feeds, calls } = device({
             storage: { [EXTERNAL_CALENDARS_KEY]: JSON.stringify([
@@ -134,6 +168,33 @@ describe('external calendar feeds behind the host ports', () => {
         const result = await feeds.fetchExternalCalendarEvents(...SEPT, { onFeedError: (calendarId) => { failed.push(calendarId); } });
         expect(result.events).toHaveLength(1);
         expect(failed).toEqual(['broken', 'missing-file']);
+    });
+
+    it('keeps local ICS events and reports that the device calendar read failed when requested', async () => {
+        const url = 'content://downloads/42';
+        const { feeds, host, logs, storage } = device({
+            storage: {
+                [EXTERNAL_CALENDARS_KEY]: JSON.stringify([feed('local', url)]),
+                [SYSTEM_CALENDAR_SETTINGS_KEY]: JSON.stringify({ enabled: true, selectedCalendarIds: ['work'] }),
+            },
+            files: { [url]: ics([['l1', '20260911T090000Z', 'Local event']]) },
+        });
+        const providerError = new Error('Calendars could not be found');
+        host.calendars.getCalendars = vi.fn().mockRejectedValue(providerError);
+        const originalSettings = storage.get(SYSTEM_CALENDAR_SETTINGS_KEY);
+        const onError = vi.fn();
+
+        const result = await feeds.fetchExternalCalendarEvents(...SEPT, { deviceCalendars: { onError } });
+
+        expect(result.events.map((event) => event.title)).toEqual(['Local event']);
+        expect(onError).toHaveBeenCalledExactlyOnceWith(providerError);
+        expect(logs).toContainEqual(['Calendar subscription events loaded after device calendar read failed', {
+            scope: 'calendar',
+            extra: { releaseCheck: 'v1.3.10/calendar-subscriptions-after-device-error', platform: 'android', eventCount: '1' },
+        }]);
+        await expect(feeds.fetchExternalCalendarEvents(...SEPT)).rejects.toThrow(providerError);
+        await expect(feeds.getSystemCalendars()).rejects.toThrow('Calendar provider unavailable');
+        expect(storage.get(SYSTEM_CALENDAR_SETTINGS_KEY)).toBe(originalSettings);
     });
 
     it('refuses a feed or local file over 20 MiB and still loads the others', async () => {

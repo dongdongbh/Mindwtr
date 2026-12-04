@@ -5,6 +5,8 @@ import { sanitizeLogContext } from './log-sanitize';
 
 const RELEASE_CHECK_FIELD_NAMES = [
     'minutes',
+    'owner',
+    'sent',
 
     'staleTaskCount', 'staleProjectCount',
     'pruned',
@@ -27,6 +29,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'entries', 'writes',
 
     'cleaned',
+    'removed',
 
 
     'sectionDefaults',
@@ -68,6 +71,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
 
     'step', 'gateWaitMs',
+    'includeStartDates',
 
     'nullEntries', 'untitledTasks', 'untitledProjects', 'untitledSections', 'unnamedAreas', 'missingCreatedAt', 'orphanSections',
 
@@ -114,6 +118,14 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'axis', 'collapsedCount',
 
+    'publishMode', 'canPublishTrustedLocal',
+    'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
+    'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
+    'localOnlySections', 'remoteOnlySections', 'differingSections',
+    'localOnlyAreas', 'remoteOnlyAreas', 'differingAreas',
+    'localOnlyPeople', 'remoteOnlyPeople', 'differingPeople',
+    'settingsDiffer', 'missingOrUnhashedAttachments', 'mismatchedAttachments',
+
 
     'applied',
 
@@ -128,6 +140,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'affectedCount',
 
     'owed',
+
+    'queued', 'saved', 'left',
 
     'slot',
 
@@ -220,9 +234,11 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'items', 'outcome',
 
-    'engine', 'cache',
+    'engine', 'cache', 'load',
 
     'rows',
+
+    'replies',
 
     'mode',
 
@@ -240,7 +256,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'action', 'focusCount', 'timerPhase', 'timerRunning',
 
-    'operation',
+    'operation', 'tasks', 'projects', 'sections', 'areas', 'checklistItems', 'standaloneTasks',
 
 
     'format', 'artifactKind',
@@ -374,6 +390,39 @@ describe('release diagnostics field names', () => {
     it.each(['created', 'already-created', 'destination-unavailable', 'invalid-destination'])('preserves capture destination %s evidence', outcome => {
         const receipt = { releaseCheck: 'v1.3.9/android-capture-destination', kind: 'audio', destination: 'area', outcome };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves content-free sync encryption upgrade reconciliation diagnostics', () => {
+        const mismatchReceipt = {
+            releaseCheck: 'v1.4.0/sync-encryption-upgrade-reconcile',
+            outcome: 'reconciliation-required',
+            publishMode: 'strict',
+            reason: 'document-mismatch',
+            canPublishTrustedLocal: 'true',
+            localOnlyTasks: '2',
+            remoteOnlyTasks: '1',
+            differingTasks: '3',
+            localOnlyProjects: '0',
+            remoteOnlyProjects: '0',
+            differingProjects: '0',
+            localOnlySections: '0',
+            remoteOnlySections: '0',
+            differingSections: '0',
+            localOnlyAreas: '0',
+            remoteOnlyAreas: '0',
+            differingAreas: '0',
+            localOnlyPeople: '0',
+            remoteOnlyPeople: '0',
+            differingPeople: '0',
+            settingsDiffer: 'true',
+        };
+        expect(sanitizeLogContext(mismatchReceipt)).toEqual(mismatchReceipt);
+        const upgradedReceipt = {
+            releaseCheck: 'v1.4.0/sync-encryption-upgrade-reconcile',
+            outcome: 'upgraded',
+            publishMode: 'trusted-local',
+        };
+        expect(sanitizeLogContext(upgradedReceipt)).toEqual(upgradedReceipt);
     });
 
     it('survive the log sanitizer intact', () => {

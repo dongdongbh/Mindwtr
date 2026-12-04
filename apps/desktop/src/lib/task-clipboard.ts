@@ -1,4 +1,4 @@
-import { translateWithFallback, type Task } from '@mindwtr/core';
+import { buildEntityOpenUrl, translateWithFallback, type Task } from '@mindwtr/core';
 import { useUiStore } from '../store/ui-store';
 import { logInfo, logWarn } from './app-log';
 
@@ -24,6 +24,14 @@ export async function copyTaskTitles(
     await writeTaskClipboard(text, t, message, source, input);
 }
 
+export async function copyTaskDescription(
+    description: string,
+    t: (key: string) => string,
+    input: TaskClipboardInput,
+): Promise<void> {
+    await writeTaskClipboard(description, t, translateWithFallback(t, 'task.descriptionCopied', 'Description copied'), 'menu', input);
+}
+
 export async function copyTaskDetails(
     task: Pick<Task, 'title' | 'description' | 'checklist' | 'startTime' | 'dueDate'>,
     projectTitle: string | undefined,
@@ -46,7 +54,7 @@ export async function copyTaskReference(
     input?: TaskClipboardInput,
 ): Promise<void> {
     await writeTaskClipboard(
-        kind === 'link' ? `mindwtr://open?task=${encodeURIComponent(taskId)}` : taskId,
+        kind === 'link' ? buildEntityOpenUrl('task', taskId) : taskId,
         t,
         translateWithFallback(t, 'list.taskCopied', 'Task copied to clipboard'),
         'menu',

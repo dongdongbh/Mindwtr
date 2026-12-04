@@ -1,6 +1,6 @@
 import type { NativeCalendarHost } from '../../../packages/core/src/native-host-contract-settings-calendar';
 import { CALENDAR_PUSH_ENABLED_KEY, CALENDAR_PUSH_CALENDAR_ID_KEY, CALENDAR_PUSH_TARGET_ID_KEY,
-    CALENDAR_PUSH_COLOR_KEY, CALENDAR_PUSH_CREATION_INTENT_KEY, CALENDAR_PUSH_PENDING_KEY,
+    CALENDAR_PUSH_COLOR_KEY, CALENDAR_PUSH_CREATION_INTENT_KEY, CALENDAR_PUSH_PENDING_KEY, CALENDAR_PUSH_INCLUDE_START_DATES_KEY,
     type CalendarPushEventDetails, type CalendarPushEventIdentity, type DeviceCalendarSource } from '../../../packages/core/src/calendar-push-service';
 import type { CalendarSyncEntry, SqliteAdapter } from '../../../packages/core/src/sqlite-adapter';
 
@@ -252,7 +252,7 @@ export function createIOSCalendarHost(deps: {
         setItem: async (name, value) => {
             const adapter = deps.adapter();
             if (name === CALENDAR_PUSH_PENDING_KEY) throw new Error('Calendar push request is invalid');
-            if (stateNames.includes(name)) await completed({ op: 'setState', name, value });
+            if (stateNames.includes(name) || name === CALENDAR_PUSH_INCLUDE_START_DATES_KEY) await completed({ op: 'setState', name, value });
             else await guarded(() => deps.storage.setItem(name, value));
             checkAdapter(adapter);
         },

@@ -214,7 +214,17 @@ export const LOCALES = {
         nonLatin: true,
 
 
-        translatedKeyFloor: 2560,
+        translatedKeyFloor: 2561,
+    },
+    id: {
+        loadSync: () => require('./locales/id') as typeof import('./locales/id'),
+        loadAsync: () => import('./locales/id'),
+        file: 'id',
+        export: 'idOverrides',
+        mode: 'overrides',
+        native: 'Bahasa Indonesia',
+        nonLatin: false,
+        translatedKeyFloor: 'all',
     },
     it: {
         loadSync: () => require('./locales/it') as typeof import('./locales/it'),
@@ -224,7 +234,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'Italiano',
         nonLatin: false,
-        translatedKeyFloor: 1581,
+        translatedKeyFloor: 3088,
     },
     tr: {
         loadSync: () => require('./locales/tr') as typeof import('./locales/tr'),

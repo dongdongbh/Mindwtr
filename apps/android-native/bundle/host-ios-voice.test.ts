@@ -283,6 +283,16 @@ describe('private Watch OpenAI speech bridge', () => {
         }
         expect(f.effects).toEqual([]); expect(f.writes).toEqual([]); expect(f.log()).toBe('');
     });
+    it('gives the Watch the current transcription model for a retired one on the official endpoint', async () => {
+        const f = await fixture(); const selected = seed();
+        selected.settings.ai.speechToText = { ...selected.settings.ai.speechToText, provider: 'openai', model: 'whisper-1' };
+        delete selected.settings.ai.speechToText.baseUrl;
+        await f.boot(selected);
+        const runtime = await f.poll(f.host.iosWatchOpenAIRuntime());
+        expect(runtime).toMatchObject({ ok: true, value: { model: 'gpt-transcribe', endpoint: 'https://api.openai.com/v1/audio/transcriptions' } });
+        const built = await f.call('iosVoiceOpenAITranscriptionBuild', { model: 'whisper-1', language: 'en', endpoint: runtime.value.endpoint });
+        expect(built).toMatchObject({ ok: true, value: { fields: [['model','gpt-transcribe'],['languages[]','en'],['response_format','json']] } });
+    });
     it('refuses absent owner, unexpected secret fields and malformed provider replies without leaking content', async () => {
         const f = await fixture(); await f.boot();
         const input = { model: 'whisper-1', language: 'auto', endpoint: 'https://api.openai.com/v1/audio/transcriptions' };

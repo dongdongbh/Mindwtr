@@ -13,11 +13,13 @@ import { canUseJalaliCalendar, createDateFormatter, getSystemWeekStart, normaliz
 import { isArchiveRetentionDays } from './archive-retention';
 import {
     buildArchiveRetentionCard,
+    buildArchiveRetentionGuide,
     buildArchiveRetentionReview,
     buildDataSettingsModel,
     buildDataSettingsUpdate,
     isDataSettingStored,
     type ArchiveRetentionCard,
+    type DataSettingsGuide,
     type ArchiveRetentionReview,
     type DataSettingsEdit,
     type DataSettingsModel,
@@ -112,14 +114,14 @@ type Translate = (key: string) => string;
 
 export function buildNativeGeneralSettingsModel(settings: import('./types').AppSettings, deps: Pick<SettingsDeps,
     't' | 'language' | 'systemLocale' | 'dateFormatting'>, deviceTheme?: string | null,
-appSearch: { supported: boolean; enabled: boolean } = { supported: false, enabled: false }): GeneralSettingsModel {
+appSearch: { supported: boolean; enabled: boolean } = { supported: false, enabled: false }, fetchLinkTitlesRow = false): GeneralSettingsModel {
     const locale = deps.systemLocale() ?? '';
     const sample = createDateFormatter({ ...deps.dateFormatting(), dateFormat: 'system',
         calendarSystem: settings.calendarSystem, timeFormat: settings.timeFormat })(new Date(), 'P');
     return buildGeneralSettingsModel({ settings,
         themeMode: resolveGeneralThemeMode(settings.theme, deviceTheme), language: deps.language(),
         systemLocale: locale, systemWeekStart: getSystemWeekStart(locale), systemDateSample: sample,
-        appSearch, t: deps.t() });
+        appSearch, fetchLinkTitlesRow, t: deps.t() });
 }
 
 export type SettingsDeps = {
@@ -265,6 +267,7 @@ function readGeneralEdit(value: unknown, calendarSystemShown: boolean): GeneralS
             case 'showTaskAge':
             case 'appLock':
             case 'appSearch':
+            case 'fetchLinkTitles':
                 return typeof v === 'boolean';
             default: return false;
         }
@@ -387,9 +390,9 @@ export function createSettingsMethods(deps: SettingsDeps) {
         ...(persistentCapture ? { persistentCapture } : {}),
     });
 
-    const generalModel = (input: { deviceTheme?: string | null; appSearch?: { supported: boolean; enabled: boolean } }) => {
+    const generalModel = (input: { deviceTheme?: string | null; appSearch?: { supported: boolean; enabled: boolean }; fetchLinkTitlesRow?: boolean }) => {
         const state = useTaskStore.getState();
-        return buildNativeGeneralSettingsModel(state.settings, deps, input.deviceTheme, input.appSearch);
+        return buildNativeGeneralSettingsModel(state.settings, deps, input.deviceTheme, input.appSearch, input.fetchLinkTitlesRow === true);
     };
 
 
@@ -726,14 +729,15 @@ export function createSettingsMethods(deps: SettingsDeps) {
         },
 
 
-        getGeneralSettings(input: { deviceTheme?: string | null; appSearch?: { supported: boolean; enabled: boolean } } = {}): NativeHostResult<NativeGeneralSettings> {
+        getGeneralSettings(input: { deviceTheme?: string | null; appSearch?: { supported: boolean; enabled: boolean }; fetchLinkTitlesRow?: boolean } = {}): NativeHostResult<NativeGeneralSettings> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             if (!isObjectRecord(input)
                 || (input.deviceTheme !== undefined && input.deviceTheme !== null && !isText(input.deviceTheme, 100))
                 || (input.appSearch !== undefined && (!isObjectRecord(input.appSearch)
-                    || typeof input.appSearch.supported !== 'boolean' || typeof input.appSearch.enabled !== 'boolean'))) {
-                return fail('INVALID_INPUT', 'deviceTheme must be text or null, and appSearch { supported, enabled } booleans');
+                    || typeof input.appSearch.supported !== 'boolean' || typeof input.appSearch.enabled !== 'boolean'))
+                || (input.fetchLinkTitlesRow !== undefined && typeof input.fetchLinkTitlesRow !== 'boolean')) {
+                return fail('INVALID_INPUT', 'deviceTheme must be text or null, appSearch { supported, enabled } booleans, and fetchLinkTitlesRow a boolean');
             }
             return {
                 ok: true,
@@ -1014,11 +1018,16 @@ export function createSettingsMethods(deps: SettingsDeps) {
         },
 
 
-        getDataSettings(): NativeHostResult<NativeDataSettings> {
+        getDataSettings(input: { archiveRetentionGuide?: true } = {}): NativeHostResult<NativeDataSettings & { archiveRetentionGuide?: DataSettingsGuide }> {
+            if (!isObjectRecord(input) || Object.keys(input).some((key) => key !== 'archiveRetentionGuide')
+                || (input.archiveRetentionGuide !== undefined && input.archiveRetentionGuide !== true)) {
+                return fail('INVALID_INPUT', 'Data settings accept only the archive retention guide flag');
+            }
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const model = buildDataSettingsModel(useTaskStore.getState().settings, deps.t(), heartbeat() !== null, deps.language());
-            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...model } };
+            const guide = input.archiveRetentionGuide ? { archiveRetentionGuide: buildArchiveRetentionGuide(deps.t(), deps.language()) } : {};
+            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...model, ...guide } };
         },
 
         getArchiveRetentionOptions(): NativeHostResult<{ revision: string; card: ArchiveRetentionCard }> {
@@ -1160,8 +1169,10 @@ export function createSettingsMethods(deps: SettingsDeps) {
 
                 const bound = edit.type === 'analyticsOptOut' && written.ok ? heartbeat() : null;
                 if (bound) {
-                    const follow = edit.value ? sendMobileAnalyticsOptOut(bound.config, bound.device) : resetHeartbeatOptOutMarker(bound.device.storage);
-                    void follow.catch(() => undefined);
+                    if (bound.device.platform !== 'ios') {
+                        const follow = edit.value ? sendMobileAnalyticsOptOut(bound.config, bound.device) : resetHeartbeatOptOutMarker(bound.device.storage);
+                        void follow.catch(() => undefined);
+                    }
                     logInfo('Native analytics opt-out changed', { scope: 'analytics', context: { releaseCheck: 'v1.3.5/native-analytics-opt-out', optedOut: String(edit.value) } });
                 }
                 return settleWrite(written, { changed: true, deviceWrites: [] });

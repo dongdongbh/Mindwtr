@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { JALALI_LOCALE_TAG, useTaskStore } from '@mindwtr/core';
+import { JALALI_LOCALE_TAG, configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
 import { useNativeDateInputLocale } from '../../hooks/use-native-date-input-locale';
@@ -99,6 +99,34 @@ describe('DateField', () => {
         expect(screen.getByRole('dialog', { name: 'Host dialog' }).contains(popover)).toBe(true);
     });
 
+
+    it('closes only the innermost layer on Escape: the calendar first, then the host dialog', () => {
+        const onClose = vi.fn();
+        render(
+            <Dialog onClose={onClose} label="Host dialog">
+                <DialogBody>
+                    <DateField
+                        t={t}
+                        label="Due"
+                        dateAriaLabel="Due"
+                        dateValue="2026-04-19"
+                        selectedDate={new Date(2026, 3, 19)}
+                        nativeDateInputLocale="en-US"
+                        dateInputClassName="border"
+                        onDateChange={vi.fn()}
+                    />
+                </DialogBody>
+            </Dialog>
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Due Calendar' }));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Next month' }), { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Due Calendar' })).toBeNull();
+        expect(onClose).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Due' }), { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
 
     it('keeps the calendar open and pages it when a month arrow is pressed', () => {
         render(
@@ -386,5 +414,38 @@ describe('DateField', () => {
 
         fireEvent.change(input, { target: { value: '1405-02-01' } });
         expect(onDateChange).toHaveBeenCalledWith('2026-04-21');
+    });
+
+    it('follows the active system short-date pattern order when dateFormatSetting is system', () => {
+        const previousFormatting = getDateFormattingConfig();
+        const onDateChange = vi.fn();
+        configureDateFormatting({
+            language: 'en',
+            dateFormat: 'system',
+            systemLocale: 'en-US',
+            systemDateFormat: 'dd-MM-yyyy',
+        });
+        try {
+            render(
+                <DateField
+                    t={t}
+                    dateAriaLabel="Due"
+                    dateValue="2026-11-23"
+                    selectedDate={new Date(2026, 10, 23)}
+                    dateFormatSetting="system"
+                    nativeDateInputLocale="en-US"
+                    dateInputClassName="border"
+                    onDateChange={onDateChange}
+                />
+            );
+
+            const input = screen.getByLabelText('Due') as HTMLInputElement;
+            expect(input.value).toBe('23/11/2026');
+
+            fireEvent.change(input, { target: { value: '24/11/2026' } });
+            expect(onDateChange).toHaveBeenCalledWith('2026-11-24');
+        } finally {
+            configureDateFormatting(previousFormatting);
+        }
     });
 });

@@ -38,6 +38,7 @@ describe('native task draft destination picker', () => {
         setStorageAdapter({
             getData: async () => ({
                 tasks: [task('edit', { projectId: 'p-z', sectionId: 's-z', rev: 7 }),
+                    task('empty'),
                     task('readonly', { status: 'reference', projectId: 'p-old' }), task('deleted', { deletedAt: DELETED })],
                 projects: [project('p-z', ' Zeta ', 9, 'a-work'), project('p-a', 'Alpha', 1, 'a-work'),
                     project('p-b', 'Beta', 0, 'a-home'), project('p-later', 'Later', 2, 'a-home', { status: 'someday' }),
@@ -130,20 +131,26 @@ describe('native task draft destination picker', () => {
     });
 
     it('uses actual layout order and visibility, including populated hidden fields', () => {
-        const draft = { ...draftOf(), projectId: '', areaId: '', sectionId: '' };
+        const emptyDraft = draftOf('empty');
+        const emptyGroupIds = () => Object.fromEntries(read(emptyDraft, '', 'empty').destination.groups.map(
+            (group) => [group.kind, group.choices.map((choice) => choice.id)],
+        ));
         useTaskStore.setState({ settings: { gtd: { taskEditor: { order: ['area', 'project'], hidden: [] } } } });
-        expect(read(draft).destination.fieldId).toBe('area');
+        expect(read(emptyDraft, '', 'empty').destination.fieldId).toBe('area');
         useTaskStore.setState({ settings: { gtd: { taskEditor: { hidden: ['project', 'section'] } } } });
-        expect(read(draft).destination.fieldId).toBe('area');
-        expect(groupIds(draft)).not.toHaveProperty('project');
-        expect(read(draft).section).toMatchObject({ visible: false, choices: [] });
+        expect(read(emptyDraft, '', 'empty').destination.fieldId).toBe('area');
+        expect(emptyGroupIds()).not.toHaveProperty('project');
+        expect(read(emptyDraft, '', 'empty').section).toMatchObject({ visible: false, choices: [] });
+        expect(read({ ...draftOf(), projectId: '', areaId: '', sectionId: '' }).destination.fieldId).toBe('project');
         useTaskStore.setState({ settings: { gtd: { taskEditor: { hidden: ['project', 'area', 'section'] } } } });
-        expect(read(draft).destination.fieldId).toBeNull();
-        expect(groupIds(draft)).toEqual({ none: [''] });
-        expect(read(draft).destination.groups[0].choices[0]).toMatchObject({ selected: true, label: 'None' });
+        expect(read(emptyDraft, '', 'empty').destination.fieldId).toBeNull();
+        expect(emptyGroupIds()).toEqual({ none: [''] });
+        expect(read(emptyDraft, '', 'empty').destination.groups[0].choices[0]).toMatchObject({ selected: true, label: 'None' });
 
         expect(read(draftOf()).destination.fieldId).toBe('project');
         expect(read(draftOf()).section.visible).toBe(true);
+        const clearedDraft = { ...draftOf(), projectId: '', areaId: '', sectionId: '' };
+        expect(read(clearedDraft).destination.fieldId).toBe('project');
         expect(saveData).not.toHaveBeenCalled();
     });
 
@@ -209,9 +216,9 @@ describe('native task draft destination picker', () => {
             expect(picker.section.emptyLabel).toBe(query === 'does not match' ? noMatches : null);
         }
         useTaskStore.setState({ settings: { gtd: { taskEditor: { hidden: ['project', 'area'] } } } });
-        const emptyDraft = { ...draftOf(), projectId: '', sectionId: '', areaId: '' };
+        const emptyDraft = draftOf('empty');
         for (const query of ['', '   ', 'does not match']) {
-            const picker = read(emptyDraft, query);
+            const picker = read(emptyDraft, query, 'empty');
             expect(picker.destination.groups).toHaveLength(1);
             expect(picker.destination.groups[0].kind).toBe('none');
             expect(picker.destination.emptyLabel).toBe(noMatches);

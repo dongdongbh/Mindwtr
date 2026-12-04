@@ -7,6 +7,7 @@ export type ConfirmationRequestOptions = {
     description?: string;
     confirmLabel: string;
     cancelLabel: string;
+    destructive?: boolean;
 };
 
 type PendingConfirmation = ConfirmationRequestOptions & {
@@ -50,6 +51,7 @@ export function useConfirmDialog() {
             description={pending?.description}
             confirmLabel={pending?.confirmLabel ?? 'Confirm'}
             cancelLabel={pending?.cancelLabel ?? 'Cancel'}
+            destructive={pending?.destructive}
             onCancel={() => settle(false)}
             onConfirm={() => settle(true)}
         />

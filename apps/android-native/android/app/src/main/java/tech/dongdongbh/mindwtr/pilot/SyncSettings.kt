@@ -24,16 +24,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -403,22 +399,11 @@ internal fun SyncSettings(model: InboxViewModel, view: JSONObject) {
 
 @Composable
 private fun MissingFilesDialog(sync: SyncSettingsModel, question: JSONObject) {
-    AlertDialog(
-        onDismissRequest = { sync.answerMissingFiles(question.getString("questionId"), false) },
-        title = { Text(question.getString("title")) },
-
-        text = { Text(question.getString("message"), modifier = Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = {
-            TextButton(onClick = { sync.answerMissingFiles(question.getString("questionId"), true) }, Modifier.testTag("sync-missing-files-continue")) {
-                Text(question.getString("continueLabel").uppercase())
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { sync.answerMissingFiles(question.getString("questionId"), false) }, Modifier.testTag("sync-missing-files-cancel")) {
-                Text(question.getString("cancelLabel").uppercase())
-            }
-        },
-    )
+    val answer = { proceed: Boolean -> sync.answerMissingFiles(question.getString("questionId"), proceed) }
+    ThemedAlert(question.getString("title"), question.getString("message"), listOf(
+        AlertButton(question.getString("cancelLabel"), "cancel", "sync-missing-files-cancel") { answer(false) },
+        AlertButton(question.getString("continueLabel"), "default", "sync-missing-files-continue") { answer(true) },
+    )) { answer(false) }
 }
 
 

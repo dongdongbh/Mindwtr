@@ -16,6 +16,16 @@ const translations: Record<string, string> = {
     'projects.perSection': 'Per section',
     'projects.reviewAt': 'Review Date',
     'projects.reviewAtHint': 'Review reminders keep projects visible in Review.',
+    'projects.repeatInvalidInterval': 'Enter a whole number from 1 to 1200.',
+    'projects.repeatTaskConflict': 'Turn off repeats on active tasks before setting this project to repeat.',
+    'recurrence.afterCompletion': 'Repeat after completion',
+    'recurrence.repeatEvery': 'Repeat every',
+    'recurrence.dayUnit': 'day(s)',
+    'recurrence.weekUnit': 'week(s)',
+    'recurrence.monthUnit': 'month(s)',
+    'recurrence.yearUnit': 'year(s)',
+    'common.save': 'Save',
+    'settings.off': 'Off',
     'projects.sequenceMode': 'Flow Mode',
     'projects.sequential': 'Sequential',
     'projects.sequentialAcrossSections': 'Across sections',
@@ -69,11 +79,56 @@ const defaultProps = {
     onStartDateChange: vi.fn(),
     dueDateValue: '',
     onDueDateChange: vi.fn(),
+    onRepeatAfterChange: vi.fn(),
     reviewAtValue: '',
     onReviewAtChange: vi.fn(),
 };
 
 describe('ProjectDetailsFields', () => {
+    it('validates and saves the count and unit together, keeping the draft on conflict', async () => {
+        const save = vi.fn(async () => ({ success: false, error: 'PROJECT_REPEAT_TASK_RECURRENCE' }));
+        render(<LanguageProvider><ProjectDetailsFields {...defaultProps} onRepeatAfterChange={save} /></LanguageProvider>);
+        const repeat = screen.getByRole('textbox', { name: 'Repeat after completion' });
+        const unit = screen.getByRole('combobox', { name: 'Repeat every' });
+        expect(repeat).toHaveAttribute('placeholder', 'Off');
+        expect(unit).toHaveValue('month');
+        expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+        expect(Array.from(unit.querySelectorAll('option'), (option) => option.textContent))
+            .toEqual(['day(s)', 'week(s)', 'month(s)', 'year(s)']);
+        fireEvent.change(repeat, { target: { value: '1201' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(screen.getByRole('alert')).toHaveTextContent('Enter a whole number from 1 to 1200.');
+        expect(save).not.toHaveBeenCalled();
+        fireEvent.change(repeat, { target: { value: '10' } });
+        fireEvent.blur(repeat);
+        fireEvent.change(unit, { target: { value: 'week' } });
+        expect(save).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Turn off repeats on active tasks'));
+        expect(save).toHaveBeenCalledExactlyOnceWith({ repeatAfterCount: 10, repeatAfterUnit: 'week' });
+        expect(repeat).toHaveValue('10');
+        expect(unit).toHaveValue('week');
+        expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('displays a saved interval and clears both fields in one update', async () => {
+        const save = vi.fn(async () => ({ success: true }));
+        const { rerender } = render(<LanguageProvider>
+            <ProjectDetailsFields {...defaultProps} project={buildProject({ repeatAfterCount: 3, repeatAfterUnit: 'year' })} onRepeatAfterChange={save} />
+        </LanguageProvider>);
+        const repeat = screen.getByRole('textbox', { name: 'Repeat after completion' });
+        const unit = screen.getByRole('combobox', { name: 'Repeat every' });
+        expect(repeat).toHaveValue('3');
+        expect(unit).toHaveValue('year');
+        fireEvent.change(repeat, { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        rerender(<LanguageProvider><ProjectDetailsFields {...defaultProps} onRepeatAfterChange={save} /></LanguageProvider>);
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+        expect(save).toHaveBeenCalledExactlyOnceWith({ repeatAfterCount: undefined, repeatAfterUnit: undefined });
+        expect(repeat).toHaveValue('');
+        expect(unit).toHaveValue('month');
+    });
+
     it('picks Parallel, Sequential or Per section, and shows the scope only for Sequential (#1429)', () => {
         const onFlowModeChange = vi.fn();
         const { rerender } = render(<LanguageProvider><ProjectDetailsFields {...defaultProps} onFlowModeChange={onFlowModeChange} /></LanguageProvider>);
@@ -176,5 +231,33 @@ describe('ProjectDetailsFields', () => {
 
         fireEvent.change(startInput, { target: { value: '2026-10-05' } });
         expect(onStartDateChange).toHaveBeenCalledWith('2026-10-05');
+    });
+
+    it('renders Project color as the last field in the project details grid', () => {
+        const onColorChange = vi.fn().mockResolvedValue({ success: true });
+        const { container, rerender } = render(
+            <LanguageProvider>
+                <ProjectDetailsFields {...defaultProps} onColorChange={onColorChange} />
+            </LanguageProvider>
+        );
+
+        const assertColorFieldLast = () => {
+            const grid = container.querySelector('[data-project-details-grid]');
+            const reviewInput = screen.getByLabelText('Review Date');
+            const colorButton = screen.getByRole('button', { name: 'Project color' });
+            expect(grid).not.toBeNull();
+            expect(grid?.lastElementChild?.contains(colorButton)).toBe(true);
+            expect(reviewInput.compareDocumentPosition(colorButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        };
+
+        assertColorFieldLast();
+
+        rerender(
+            <LanguageProvider>
+                <ProjectDetailsFields {...defaultProps} flowMode="sequential" onColorChange={onColorChange} />
+            </LanguageProvider>
+        );
+
+        assertColorFieldLast();
     });
 });

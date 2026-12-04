@@ -1,4 +1,5 @@
 import type { ExternalCalendarSubscription } from './ics';
+import type { PROJECT_REPEAT_UNITS } from './project-sync-schema';
 
 export type TaskStatus = 'inbox' | 'next' | 'waiting' | 'someday' | 'reference' | 'done' | 'archived';
 
@@ -8,6 +9,7 @@ export type TaskEnergyLevel = 'low' | 'medium' | 'high';
 export type TimeEstimatePreset = '5min' | '10min' | '15min' | '30min' | '1hr' | '2hr' | '3hr' | '4hr' | '4hr+';
 export type CustomTimeEstimate = `custom:${number}`;
 export type TimeEstimate = TimeEstimatePreset | CustomTimeEstimate;
+export type TimeEstimateFilterValue = TimeEstimate | 'none';
 
 
 export type TaskSortBy = 'default' | 'due' | 'start' | 'review' | 'title' | 'timeEstimate' | 'priority' | 'created' | 'created-desc' | 'completed';
@@ -85,6 +87,8 @@ export type ProjectSequentialScope = 'project' | 'section';
 
 export type ProjectFlowMode = 'parallel' | 'sequential' | 'perSection';
 
+export type ProjectRepeatUnit = typeof PROJECT_REPEAT_UNITS[number];
+
 export type ProjectCalendarReference = {
     sourceId: string;
     uid: string;
@@ -115,6 +119,8 @@ export interface Project {
     startDate?: string;
     dueDate?: string;
     reviewAt?: string;
+    repeatAfterCount?: number;
+    repeatAfterUnit?: ProjectRepeatUnit;
     cancelledAt?: string;
     archivedAt?: string;
     areaId?: string;
@@ -333,7 +339,7 @@ export interface FilterCriteria {
     assignedTo?: string[];
     locations?: string[];
     timeEstimateRange?: { min?: number; max?: number };
-    timeEstimates?: TimeEstimate[];
+    timeEstimates?: TimeEstimateFilterValue[];
     hasDescription?: boolean;
     isStarred?: boolean;
 }
@@ -592,6 +598,7 @@ export interface AppSettings extends NotificationSettings {
 
 
     quickAddAutoClean?: boolean;
+    fetchLinkTitles?: boolean;
 
 
     markdownEditorAssist?: boolean;

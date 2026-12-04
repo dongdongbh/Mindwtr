@@ -5,8 +5,10 @@ import {
     formatCalendarInputDate,
     getCalendarDayOfMonth,
     getCalendarMonthIndex,
+    getDateFormattingConfig,
     getQuickDate,
     getShortWeekdayLabels,
+    getSystemDateFormatOrder,
     isJalaliCalendarLocale,
     isQuickDatePresetSelected,
     QUICK_DATE_PRESETS_EXTENDED,
@@ -92,6 +94,9 @@ function getDateInputOrder(dateFormatSetting: string | null | undefined, locale:
     if (dateFormat === 'dmy') return 'dmy';
     if (dateFormat === 'mdy') return 'mdy';
     if (dateFormat === 'ymd') return 'ymd';
+
+    const systemPatternOrder = getSystemDateFormatOrder(getDateFormattingConfig().systemDateFormat);
+    if (systemPatternOrder) return systemPatternOrder;
 
     const formatter = new Intl.DateTimeFormat(getCalendarLocale(locale), {
         year: 'numeric',
@@ -212,6 +217,8 @@ type DateFieldProps = {
 
     autoFocus?: boolean;
 
+    compact?: boolean;
+
     className?: string;
 };
 
@@ -233,6 +240,7 @@ export function DateField({
     onDateOnly,
     hasValue,
     autoFocus,
+    compact = false,
     className,
 }: DateFieldProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
@@ -394,6 +402,11 @@ export function DateField({
         <div
             className={cn('relative flex w-full max-w-[min(22rem,100%)] flex-col gap-1', className)}
             ref={rootRef}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !isCalendarOpen) return;
+                setIsCalendarOpen(false);
+                event.stopPropagation();
+            }}
             onBlurCapture={() => {
                 runAfterPointerRelease(() => {
                     const activeElement = document.activeElement;
@@ -408,8 +421,8 @@ export function DateField({
                     {labelToken && <QuickAddTokenBadge t={t} token={labelToken} />}
                 </TaskEditorFieldLabel>
             ) : null}
-            <div className="flex w-full items-center gap-2">
-                <div className="relative min-w-0 flex-1">
+            <div className={cn('flex w-full items-center', compact ? 'gap-1.5' : 'gap-2', timeInput && 'flex-wrap')}>
+                <div className={cn('relative min-w-0 flex-1', timeInput && (compact ? 'basis-28' : 'basis-36'))}>
                     <input
                         ref={inputRef}
                         autoFocus={autoFocus}
@@ -428,16 +441,14 @@ export function DateField({
 
                         onClick={openCalendar}
                         onKeyDown={(event) => {
-                            if (event.key === 'Escape') {
-                                setIsCalendarOpen(false);
-                                event.stopPropagation();
-                            } else if (event.key === 'ArrowDown') {
+                            if (event.key === 'ArrowDown') {
                                 openCalendar();
                                 event.preventDefault();
                             }
                         }}
                         className={cn(
-                            `${dateInputClassName} w-full pr-8`,
+                            `${dateInputClassName} w-full`,
+                            compact ? 'pr-7' : 'pr-8',
                             isDraftInvalid && 'border-warning ring-1 ring-inset ring-warning/50',
                         )}
                     />

@@ -1,6 +1,7 @@
 name: "🔄 Sync / Data Issue"
 description: Report sync conflicts, missing data, duplicated tasks, or attachment sync problems
 title: "[SYNC] "
+type: Bug
 labels: ["bug", "area:sync", "status:needs-triage"]
 body:
   - type: markdown

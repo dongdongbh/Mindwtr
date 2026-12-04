@@ -40,7 +40,7 @@ struct BoardDragMeasurements: Equatable {
               status != capture.status,
               (status == "done" ? capture.completionAllowed : capture.moveAllowed && ["inbox", "next", "waiting", "someday"].contains(status)),
               point.x.isFinite, point.y.isFinite, viewports.count == 1,
-              geometry(for: capture)?.canBegin(capture) == true else { return nil }
+              geometry(for: capture)?.canContinue(capture) == true else { return nil }
         let areas = columns.filter { $0.status == status }
         guard areas.count == 1, BoardDragGeometry.valid(viewports[0]), BoardDragGeometry.valid(areas[0].frame),
               CGRect(origin: .zero, size: areas[0].frame.size).contains(point),
@@ -70,7 +70,7 @@ struct BoardDragGeometry: Equatable {
             && frame.size.width > 0 && frame.size.height > 0
     }
 
-    private func visibleRows(_ capture: BoardOrderDragCapture) -> [BoardDragRowFrame]? {
+    private func visibleRows(_ capture: BoardOrderDragCapture, inFlight: Bool = false) -> [BoardDragRowFrame]? {
         guard Self.valid(viewport), Self.valid(area),
               Set(capture.ids).count == capture.ids.count, rows.count == capture.ids.count,
               Set(rows.map(\.id)).count == rows.count, Set(rows.map(\.id)) == Set(capture.ids),
@@ -84,8 +84,12 @@ struct BoardDragGeometry: Equatable {
         let visible = ordered.filter {
             viewport.contains($0.frame.offsetBy(dx: area.minX, dy: area.minY))
         }
-        guard visible.contains(where: { $0.id == capture.taskID }) else { return nil }
+        guard inFlight || visible.contains(where: { $0.id == capture.taskID }) else { return nil }
         return visible
+    }
+
+    func canContinue(_ capture: BoardOrderDragCapture) -> Bool {
+        visibleRows(capture, inFlight: true) != nil
     }
 
     func canBegin(_ capture: BoardOrderDragCapture) -> Bool {
@@ -94,7 +98,7 @@ struct BoardDragGeometry: Equatable {
     }
 
     func position(at point: CGPoint, capture: BoardOrderDragCapture) -> BoardDropPosition? {
-        guard point.x.isFinite, point.y.isFinite, let visible = visibleRows(capture), visible.count > 1,
+        guard point.x.isFinite, point.y.isFinite, let visible = visibleRows(capture, inFlight: true),
               let first = visible.first, let last = visible.last,
               point.y >= first.frame.minY, point.y <= last.frame.maxY,
               visible.allSatisfy({ point.x >= $0.frame.minX && point.x <= $0.frame.maxX }) else { return nil }
@@ -171,7 +175,7 @@ struct BoardDragState {
             guard prior.id.utf8.elementsEqual(current.id.utf8) else { return refuse(.rowIdentity) }
             guard prior.frame == current.frame else { return refuse(.rowFrame) }
         }
-        guard next.geometry(for: capture)?.canBegin(capture) == true else { return refuse(.sourceIneligible) }
+        guard next.geometry(for: capture)?.canContinue(capture) == true else { return refuse(.sourceIneligible) }
         measurements = next
         return true
     }
@@ -458,7 +462,7 @@ struct BoardScreen: View {
         let filters = model.boardView.object("filters")
         let orderActions = model.boardOrderActions(item, column: column, filters: filters)
         let actionCard = SwipeActionCard(
-            palette: palette, enabled: model.boardActionsEnabled, id: "board-task-" + id,
+            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, id: "board-task-" + id,
             leftLabel: model.boardSwipeAction("left") == nil ? "" : swipes.object("left").text("label"),
             rightLabel: model.boardSwipeAction("right") == nil ? "" : swipes.object("right").text("label"),
             leftSystemImage: "doc.on.doc",
@@ -524,7 +528,9 @@ struct BoardScreen: View {
 
         guard drag.claim == nil else { return NSItemProvider() }
         func refuse(_ reason: String) -> NSItemProvider {
-            cancelDrag(reason: "new-drag"); dragDiagnostics.begin()
+            if drag.capture.map({ $0.taskID.utf8.elementsEqual(item.object("row").text("id").utf8) }) != true {
+                cancelDrag(reason: "new-drag"); dragDiagnostics.begin()
+            }
             traceDrag(.begin, reason: reason)
             return NSItemProvider()
         }
@@ -726,6 +732,7 @@ struct BoardScreen: View {
 struct SwipeActionCard<Content: View>: View {
     let palette: AppPalette
     let enabled: Bool
+    var busy: Bool = false
     let id: String
     let leftLabel: String
     let rightLabel: String
@@ -749,11 +756,11 @@ struct SwipeActionCard<Content: View>: View {
 
         content
             .contentShape(Rectangle())
-            .onTapGesture { if enabled { open() } }
+            .onTapGesture { if enabled || busy { open() } }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default) { if enabled { open() } }
-            .disabled(!enabled)
+            .accessibilityAction(.default) { if enabled || busy { open() } }
+            .disabled(!enabled && !busy)
             .accessibilityIdentifier(id)
             .accessibilityActions {
                 if !completeLabel.isEmpty { Button(completeLabel) { complete() }.disabled(!enabled) }
@@ -848,6 +855,7 @@ struct BoardFiltersSheet: View {
     let palette: AppPalette
     @State private var picker = ""
     @State private var dueExpanded = false
+    @State private var datesExpanded = false
     @FocusState private var pickerSearchFocused: Bool
     private var sheet: CoreObject { model.boardView.object("sheet") }
     private var filters: CoreObject { model.boardView.object("filters") }
@@ -949,21 +957,60 @@ struct BoardFiltersSheet: View {
             .buttonStyle(.plain).accessibilityLabel(due.text("accessibilityLabel"))
             .accessibilityValue(dueExpanded ? "1" : "0").accessibilityIdentifier("board-filter-due")
             if dueExpanded {
-                AppChipFlow {
+                AppChipColumns {
                     let presets = due.objects("presets")
                     ForEach(presets.indices, id: \.self) { index in
                         let preset = presets[index]
                         BoardButton(title: preset.text("label"), selected: preset.flag("selected"), palette: palette,
-                                    enabled: model.boardControlsEnabled, id: "board-due-" + preset.text("preset")) {
+                                    enabled: model.boardControlsEnabled, fill: true, id: "board-due-" + preset.text("preset")) {
                             model.editBoardFilters(["type": "toggleDuePreset", "preset": preset.text("preset")])
                         }
                     }
                 }
             }
+            taskDates
             BoardButton(title: model.label("filters.contexts"), palette: palette, enabled: model.boardControlsEnabled,
                         id: "board-picker-tokens") { openPicker("tokens") }
             BoardButton(title: model.label("filters.projects"), palette: palette, enabled: model.boardControlsEnabled,
                         id: "board-picker-projects") { openPicker("projects") }
+        }
+    }
+
+    private static let datePresets = ["today", "next_7_days", "overdue_next_7_days", "next_14_days", "next_30_days", "upcoming"]
+
+    @ViewBuilder private var taskDates: some View {
+        let chosen = filters.object("anyDateRange").text("preset")
+        let anyTime = model.label("filters.anyTime")
+        let summary = Self.datePresets.contains(chosen) ? model.label("filters.datePreset." + chosen) : anyTime
+        Button { datesExpanded.toggle() } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.label("filters.taskDates")).rnFont(14, .semibold)
+                    Text(summary).rnFont(12).lineLimit(2).foregroundStyle(summary == model.label("common.all") ? palette.secondary : palette.tint)
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                AppIcon(name: "chevron", size: 18).rotationEffect(.degrees(datesExpanded ? 180 : 0)).foregroundStyle(palette.secondary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 60)
+            .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityValue(model.label(datesExpanded ? "markdown.collapse" : "markdown.expand"))
+        .accessibilityIdentifier("board-filter-taskDates")
+        if datesExpanded {
+            AppChipColumns {
+                BoardButton(title: anyTime, selected: filters["anyDateRange"] == nil, palette: palette,
+                            enabled: model.boardControlsEnabled, fill: true, id: "board-dates-any") {
+                    model.editBoardFilters(["type": "setAnyDateRange", "value": NSNull()])
+                }
+                ForEach(Self.datePresets, id: \.self) { preset in
+                    BoardButton(title: model.label("filters.datePreset." + preset), selected: preset == chosen, palette: palette,
+                                enabled: model.boardControlsEnabled, fill: true, id: "board-dates-" + preset) {
+                        model.editBoardFilters(["type": "setAnyDateRange", "value": ["preset": preset]])
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -982,18 +1029,18 @@ struct BoardFiltersSheet: View {
                     let selected = token ? item.text("state") == "included" : item.flag("selected")
                     let excluded = token && item.text("state") == "excluded"
                     let value = item.text(token ? "value" : "id")
-                    Button { model.editBoardFilters(["type": token ? "toggleToken" : "toggleProject", "value": value]) } label: {
+                    PickerRowButton { model.editBoardFilters(["type": token ? "toggleToken" : "toggleProject", "value": value]) } label: {
                         HStack(spacing: 12) {
                             Text(item.text(token ? "value" : "title")).rnFont(14).strikethrough(excluded)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                            if excluded { Text(model.label("filters.excluded")).rnFont(12, .semibold) }
+                            if selected { PickerCheckmark() }
+                            if excluded { Text(model.label("filters.excluded")).rnFont(12, .semibold).accessibilityHidden(true) }
                         }
                         .foregroundStyle(excluded ? palette.danger : selected ? palette.tint : palette.text)
                         .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
                         .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
                     }
-                    .buttonStyle(.plain).disabled(!model.boardControlsEnabled)
+                    .disabled(!model.boardControlsEnabled)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityValue(excluded ? model.label("filters.excluded") : selected ? "1" : "0")
                     .accessibilityIdentifier("board-filter-" + (token ? "token-" : "project-") + value)
@@ -1067,17 +1114,19 @@ private struct BoardButton: View {
     var excluded = false
     let palette: AppPalette
     var enabled = true
+    var fill = false
     let id: String
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if !icon.isEmpty { AppIcon(name: icon, size: 14) }
-                Text(title).rnFont(13, .semibold).strikethrough(excluded)
+                Text(title).rnFont(13, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(excluded ? palette.danger : selected ? palette.onTint : palette.text)
-            .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 44)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: 44, maxHeight: fill ? .infinity : nil)
             .background(selected && !excluded ? palette.tint : palette.filter, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(excluded ? palette.danger : selected ? palette.tint : palette.border, lineWidth: 1))
             .contentShape(Rectangle())

@@ -68,7 +68,7 @@ enum NativeCalendarPushRequest: Sendable {
         case "setState":
             try fields(object, ["op", "name", "value"])
             let name = try text(object, "name"), value = try optionalText(object, "value")
-            let names = ["enabled", "calendar-id", "target-calendar-id", "color", "creation-intent"]
+            let names = ["enabled", "calendar-id", "target-calendar-id", "color", "creation-intent", "include-start-dates"]
             guard names.contains(where: { NativeCalendarWriteValidation.equalID(name, "mindwtr:calendar-push-sync:" + $0) }),
                   value.map(NativeCalendarWriteValidation.text) ?? true else { throw NativeCalendarWriteError.invalid }
             return .setState(name: name, value: value)

@@ -28,6 +28,7 @@ import {
 } from './sync-service-utils';
 import type { SyncCycleIO, SyncCycleResult } from './sync-types';
 import { mergeAppData, mergeAppDataWithStats, performSyncCycle } from './sync';
+import { consoleLogger, setLogger, type LogPayload } from './logger';
 import {
     SyncRemoteMutationFenceBusyError,
     SyncRemoteMutationFenceLostError,
@@ -4145,6 +4146,95 @@ describe('sync cycle cost cuts', () => {
         expect(info?.localWriteSkipped).toBe(true);
     });
 
+    const settleUnchangedLocalWrite = async (scope: string) => {
+        const bundle = createHarness({ fastSyncScope: scope });
+        await bundle.run();
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        await bundle.run({ manual: true });
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        return bundle;
+    };
+
+    it('clears a retry marker left without its pending write on the next good sync', async () => {
+        const bundle = await settleUnchangedLocalWrite('scope-orphan-retry-marker');
+        const orphanSettings = {
+            ...bundle.harness.persisted.settings,
+            pendingRemoteWriteRetryAt: '2026-07-14T00:00:05.000Z',
+            pendingRemoteWriteAttempts: 1,
+            lastSyncStatus: 'error' as const,
+            lastSyncError: 'Remote write failed. Retrying in the background.',
+        };
+        bundle.harness.persisted = { ...bundle.harness.persisted, settings: orphanSettings };
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        const logs: LogPayload[] = [];
+        setLogger((payload) => logs.push(payload));
+        try {
+            const first = await bundle.run({ manual: true });
+            bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+            const second = await bundle.run({ manual: true });
+
+            expect(first.success).toBe(true);
+            expect(first.remoteWriteDeferred).toBeUndefined();
+            expect(first.error).toBeUndefined();
+            expect(second.remoteWriteDeferred).toBeUndefined();
+            expect(bundle.harness.persisted.settings.pendingRemoteWriteAt).toBeUndefined();
+            expect(bundle.harness.persisted.settings.pendingRemoteWriteRetryAt).toBeUndefined();
+            expect(bundle.harness.persisted.settings.pendingRemoteWriteAttempts).toBeUndefined();
+            expect(logs.filter((entry) => entry.context?.releaseCheck === 'v1.4.0/stale-retry-marker')).toHaveLength(1);
+        } finally {
+            setLogger(consoleLogger);
+        }
+    });
+
+    it('waits out a retry marker left without its pending write while its backoff is still running', async () => {
+        const bundle = await settleUnchangedLocalWrite('scope-orphan-retry-backoff');
+        bundle.harness.persisted = {
+            ...bundle.harness.persisted,
+            settings: {
+                ...bundle.harness.persisted.settings,
+                pendingRemoteWriteRetryAt: new Date(Date.now() + 30_000).toISOString(),
+                pendingRemoteWriteAttempts: 2,
+            },
+        };
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        vi.mocked(bundle.io.readRemote).mockClear();
+
+        const result = await bundle.run({ manual: true });
+
+        expect(result).toMatchObject({ success: true, skipped: 'pendingRemoteWriteBackoff', remoteWriteDeferred: true });
+        expect(bundle.io.readRemote).not.toHaveBeenCalled();
+    });
+
+    it('keeps a failed remote write after an unchanged merge as a pending write that waits its backoff', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') });
+        const bundle = await settleUnchangedLocalWrite('scope-unchanged-write-fails');
+        bundle.harness.remote = createData([]);
+        vi.mocked(bundle.io.writeRemote).mockRejectedValueOnce(new Error('backend down'));
+
+        const failed = await bundle.run({ manual: true });
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+
+        expect(failed.success).toBe(false);
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteAt).toBe(new Date(Date.now()).toISOString());
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteRetryAt).toBe(new Date(Date.now() + 5_000).toISOString());
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteAttempts).toBe(1);
+
+        const waiting = await bundle.run({ manual: true });
+        expect(waiting).toMatchObject({ success: true, skipped: 'pendingRemoteWriteBackoff', remoteWriteDeferred: true });
+
+        vi.setSystemTime(Date.now() + 10_000);
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        const recovered = await bundle.run({ manual: true });
+
+        expect(recovered.success).toBe(true);
+        expect(recovered.remoteWriteDeferred).toBeUndefined();
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteAt).toBeUndefined();
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteRetryAt).toBeUndefined();
+        expect(bundle.harness.persisted.settings.pendingRemoteWriteAttempts).toBeUndefined();
+        expect(bundle.harness.remote?.tasks.map((task) => task.id)).toEqual(['t-local']);
+        vi.useRealTimers();
+    });
+
     it('still writes locally when the merge brings in a remote change', async () => {
         const bundle = createHarness({ fastSyncScope: 'scope-local-write-needed' });
         await bundle.run();
@@ -4788,6 +4878,55 @@ describe('device-local AI settings survive a disk-vs-memory reconcile', () => {
         expect(ai?.speechToText?.baseUrl).toBe('http://old-speech/v1');
         expect(ai?.speechToText?.offlineModelPath).toBe('/old/model.bin');
         expect(harness.remote?.settings.ai?.baseUrl).toBeUndefined();
+    });
+});
+
+
+describe('App Lock stays device-local through a sync cycle', () => {
+    const lockOn: AppData['settings'] = { security: { mobileAppLockEnabled: true } };
+    const lockOff: AppData['settings'] = { security: { mobileAppLockEnabled: false } };
+
+    it('keeps App Lock off when it was turned off while the cycle ran', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')], lockOff),
+            remote: createData([createTask('t-remote', 'Remote task')]),
+            policy: { preSyncAttachmentsBeforeFastCheck: true },
+            io: {
+                syncAttachments: vi.fn(async () => cloneAppData(createData([createTask('t-1', 'Task')], lockOn))),
+                readRemote: vi.fn(async () => {
+                    harness.lastDataChangeAt += 1;
+                    return cloneAppData(harness.remote!);
+                }),
+            },
+        });
+
+        await run();
+
+        expect(harness.persisted.settings.security?.mobileAppLockEnabled).toBe(false);
+    });
+
+    it('keeps App Lock off when the disk copy still had it on', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')], lockOff),
+            remote: createData([createTask('t-remote', 'Remote task')]),
+        });
+        harness.persisted = cloneAppData(createData([createTask('t-1', 'Task')], lockOn));
+
+        await run();
+
+        expect(harness.persisted.settings.security?.mobileAppLockEnabled).toBe(false);
+    });
+
+    it('never turns App Lock on from a remote document', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')]),
+            remote: createData([createTask('t-remote', 'Remote task')], lockOn),
+        });
+
+        await run();
+
+        expect(harness.persisted.settings.security).toBeUndefined();
+        expect(harness.remote?.settings.security).toBeUndefined();
     });
 });
 

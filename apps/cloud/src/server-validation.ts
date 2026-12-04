@@ -5,6 +5,7 @@ import {
     isTaxonomyCatalog,
     isTaskSectionProjectArchiveReference,
     normalizeCancellationTimestamp,
+    isValidProjectRepeatInterval,
     normalizeRecurrenceForLoad,
     normalizeRelativeStartOffset,
     normalizeRepeatReminderMinutes,
@@ -213,6 +214,9 @@ function validateTaskPropValues(value: Record<string, unknown>): string | null {
 function validateProjectPropValues(value: Record<string, unknown>): string | null {
     if (value.calendarReference != null && !isProjectCalendarReference(value.calendarReference)) {
         return 'Invalid project calendarReference';
+    }
+    if (!isValidProjectRepeatInterval(value)) {
+        return 'Invalid project repeat interval';
     }
     if (value.perSectionFlow != null && typeof value.perSectionFlow !== 'boolean') {
         return 'Invalid project perSectionFlow';

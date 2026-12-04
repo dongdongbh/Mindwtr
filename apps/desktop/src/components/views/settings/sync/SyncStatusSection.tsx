@@ -160,6 +160,7 @@ export function SyncStatusSection({
             title: t.recoverySnapshotsConfirmTitle,
             description: t.recoverySnapshotsConfirm.replace('{snapshot}', snapshot),
             confirmLabel: t.recoverySnapshotsRestore,
+            destructive: true,
             cancelLabel: t.recoverySnapshotsConfirmCancel,
         });
         if (!confirmed) return;

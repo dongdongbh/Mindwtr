@@ -45,6 +45,7 @@ export default defineConfig({
   },
 
   build: {
+    target: ['chrome107', 'safari15'],
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -16,6 +16,7 @@ import {
     nextRevision,
 } from './store-helpers';
 import { isProjectCancelled } from './project-status';
+import { normalizeProjectRepeatFields } from './project-sync-schema';
 import { getAutoArchiveDays, shouldAutoArchiveCompletedTask } from './task-utils';
 import { isTaskActionable, isTaskFinished } from './task-status';
 import { generateUUID as uuidv4 } from './uuid';
@@ -323,7 +324,7 @@ const promoteScheduledTasksMigration: LoadMigration = {
                     logInfo('Dated Inbox task kept in Inbox after its date', {
                         scope: 'store',
                         category: 'storage',
-                        context: { releaseCheck: 'v1.3.8/inbox-choice-after-date-kept' },
+                        context: { },
                     });
                 }
                 return task;
@@ -438,6 +439,14 @@ const normalizeProjectStatusAndTagsMigration: LoadMigration = {
                 : { ...project, status: normalizedStatus, tagIds };
         });
         return { ...data, projects };
+    },
+};
+
+const normalizeProjectRepeatIntervalMigration: LoadMigration = {
+    name: 'normalize-project-repeat-interval',
+    run: (data) => {
+        const projects = data.projects.map(normalizeProjectRepeatFields);
+        return projects.some((project, index) => project !== data.projects[index]) ? { ...data, projects } : null;
     },
 };
 
@@ -772,6 +781,7 @@ const LOAD_MIGRATIONS: LoadMigration[] = [
     promoteScheduledTasksMigration,
     autoArchiveStaleTasksMigration,
     normalizePeopleForLoadMigration,
+    normalizeProjectRepeatIntervalMigration,
     normalizeProjectStatusAndTagsMigration,
     migrateProjectOrderMigration,
     migrateLegacyAreasMigration,

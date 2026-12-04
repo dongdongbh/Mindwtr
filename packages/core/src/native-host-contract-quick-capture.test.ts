@@ -90,6 +90,63 @@ describe('native host contract: the capture popup', () => {
         expect(host.openQuickCapture({ initialProps: { projectId: 'missing' } })).toMatchObject({ ok: false });
     });
 
+    it('saves a project capture opened as Next as a Next action in that project', async () => {
+        const { host } = await openHost();
+        const plain = value(host.openQuickCapture({ initialProps: { projectId: 'p-home' } })).options;
+        expect(plain.status).toBeUndefined();
+        const opened = value(host.openQuickCapture({ initialProps: { projectId: 'p-home', status: 'next' } })).options;
+        expect(opened.status).toBe('next');
+        const shown = value(host.getQuickCaptureView({ text: 'Order paint', options: opened })).options;
+        const options = value(host.editQuickCapture({ text: 'Order paint', options: shown, edit: { type: 'setNote', value: 'Two cans' } })).view.options;
+        expect(options).toMatchObject({ status: 'next', note: 'Two cans' });
+        const captureId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: 'Order paint', options, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
+        const plainId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: 'Plain capture', options: plain, captureId: plainId }))).toMatchObject({ kind: 'saved' });
+        await flushPendingSave();
+        const tasks = useTaskStore.getState()._allTasks;
+        expect(tasks.find(task => task.id === captureId)).toMatchObject({ projectId: 'p-home', status: 'next' });
+        expect(tasks.find(task => task.id === plainId)).toMatchObject({ projectId: 'p-home', status: 'inbox' });
+        expect(host.openQuickCapture({ initialProps: { status: 'next' } })).toMatchObject({ ok: false });
+        expect(host.openQuickCapture({ initialProps: { projectId: 'p-home', status: 'waiting' } })).toMatchObject({ ok: false });
+        expect(host.getQuickCaptureView({ text: 'x', options: { ...options, status: 'waiting' as 'next' } })).toMatchObject({ ok: false });
+    });
+
+    it('keeps a captured bare link as an attachment so its page title can be looked up (#1606)', async () => {
+        const { host } = await openHost();
+        const options = value(host.openQuickCapture()).options;
+        const url = 'https://news.mindwtr.app/story';
+        const preparedId = generateUUID();
+        const prepared = value(host.prepareQuickCapture({ text: url, options, captureId: preparedId }));
+        if (prepared.kind !== 'prepared') throw new Error(prepared.kind);
+        expect(prepared.prepared.task).toMatchObject({ title: url, attachments: [expect.objectContaining({ kind: 'link', uri: url, title: 'news.mindwtr.app/story' })] });
+        const committed = value(await host.commitPreparedQuickCapture(JSON.parse(JSON.stringify({ request: prepared.prepared.request, prepared: prepared.prepared }))));
+        expect(committed).toMatchObject({ kind: 'saved', taskId: preparedId });
+        await flushPendingSave();
+        expect(value(host.getLinkTitleTarget({ kind: 'capture', taskId: preparedId, text: url })).target?.url).toBe(url);
+        const captureId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: url, options, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
+        await flushPendingSave();
+        expect(useTaskStore.getState()._tasksById.get(captureId)?.attachments).toEqual([expect.objectContaining({ kind: 'link', uri: url })]);
+        expect(value(host.getLinkTitleTarget({ kind: 'capture', taskId: captureId, text: url })).target?.url).toBe(url);
+        const plainId = generateUUID();
+        expect(value(await host.submitQuickCapture({ text: `Read ${url}`, options, captureId: plainId }))).toMatchObject({ kind: 'saved' });
+        await flushPendingSave();
+        expect(useTaskStore.getState()._tasksById.get(plainId)?.attachments ?? []).toEqual([]);
+    });
+
+    it('moves a kept global draft into a project as a Next action', async () => {
+        const { host } = await openHost();
+        const kept = value(host.getQuickCaptureView({ text: 'Stale draft 1600', options: value(host.openQuickCapture()).options })).options;
+        const moved = value(host.editQuickCapture({ text: 'Stale draft 1600', options: { ...kept, status: 'next' },
+            edit: { type: 'selectDestination', destination: { kind: 'project', id: 'p-home' } } })).view;
+        expect(moved.destination.value).toEqual({ kind: 'project', id: 'p-home' });
+        expect(moved.options.status).toBe('next');
+        const captureId = generateUUID();
+        const prepared = value(host.prepareQuickCapture({ text: 'Stale draft 1600', options: moved.options, captureId }));
+        expect(prepared).toMatchObject({ kind: 'prepared', prepared: { task: { title: 'Stale draft 1600', projectId: 'p-home', status: 'next' } } });
+    });
+
     it('retains an autocomplete project that disappears before selection and refuses a fallback save', async () => {
         const { host } = await openHost();
         const text = 'Call +La';

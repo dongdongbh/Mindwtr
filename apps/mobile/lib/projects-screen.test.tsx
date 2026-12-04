@@ -21,6 +21,10 @@ const asyncStorageMock = vi.hoisted(() => ({
 
 const routeParams = vi.hoisted(() => ({ current: {} as Record<string, string> }));
 const areaModals = vi.hoisted(() => ({ props: null as React.ComponentProps<typeof import('../components/projects-screen/ProjectAreaModals').ProjectAreaModals> | null }));
+const projectCapture = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
+vi.mock('@/components/CaptureForm', () => ({
+  CaptureForm: (props: Record<string, any>) => { projectCapture.props = props; return null; },
+}));
 const detailModal = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
 const tagPicker = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
 const taskEditModal = vi.hoisted(() => ({ props: null as Record<string, any> | null }));
@@ -467,7 +471,7 @@ describe('ProjectsScreen project quick add ordering', () => {
     Platform.OS = originalOS;
   });
 
-  const openProjectAndQuickAdd = async () => {
+  const openProjectAndQuickAdd = async (sectionId?: string) => {
     routeParams.current = { projectId: testProject.id, openToken: 'token-1' };
     let tree!: ReturnType<typeof create>;
     await act(async () => {
@@ -475,16 +479,16 @@ describe('ProjectsScreen project quick add ordering', () => {
       await Promise.resolve();
     });
     await act(async () => {
-      detailModal.props?.onOpenQuickAdd?.(testProject);
+      detailModal.props?.onOpenQuickAdd?.(testProject, sectionId);
       await Promise.resolve();
     });
     return tree;
   };
 
 
-  it('on iOS opens capture only after the project sheet reports dismissal', async () => {
+  it.each([undefined, 'section-prep'])('on iOS waits for project dismissal before opening capture for section %s', async (sectionId) => {
     Platform.OS = 'ios';
-    const tree = await openProjectAndQuickAdd();
+    const tree = await openProjectAndQuickAdd(sectionId);
 
     expect(detailModal.props?.project).toBeNull();
     expect(openQuickCaptureMock).not.toHaveBeenCalled();
@@ -496,7 +500,7 @@ describe('ProjectsScreen project quick add ordering', () => {
 
     expect(openQuickCaptureMock).toHaveBeenCalledTimes(1);
     expect(openQuickCaptureMock).toHaveBeenCalledWith(expect.objectContaining({
-      initialProps: { projectId: testProject.id, status: 'next' },
+      initialProps: { projectId: testProject.id, sectionId, status: 'next' },
       returnTo: expect.any(String),
     }));
 
@@ -550,11 +554,15 @@ describe('ProjectsScreen project quick add ordering', () => {
     }
   });
 
-  it('on Android opens capture at once (Modal.onDismiss is iOS-only)', async () => {
+  it.each([undefined, 'section-prep'])('on Android keeps the project open behind capture and on cancel for section %s', async (sectionId) => {
     Platform.OS = 'android';
-    const tree = await openProjectAndQuickAdd();
+    const tree = await openProjectAndQuickAdd(sectionId);
 
-    expect(openQuickCaptureMock).toHaveBeenCalledTimes(1);
+    expect(openQuickCaptureMock).not.toHaveBeenCalled();
+    expect(detailModal.props?.project?.id).toBe(testProject.id);
+    expect(JSON.parse(projectCapture.props?.params.initialProps)).toEqual({ projectId: testProject.id, sectionId, status: 'next' });
+    await act(async () => projectCapture.props?.projectModal.close());
+    expect(detailModal.props?.project?.id).toBe(testProject.id);
 
     await act(async () => {
       tree.unmount();

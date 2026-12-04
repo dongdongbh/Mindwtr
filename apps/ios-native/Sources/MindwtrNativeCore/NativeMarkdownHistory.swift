@@ -93,6 +93,23 @@ public struct NativeMarkdownHistory: Sendable {
         return text.replacingCharacters(in: NSRange(location: edit.start, length: 1), with: "").utf16.elementsEqual(typed.utf16)
     }
 
+    public mutating func applyReference(_ ticket: Ticket, before: NativeMarkdownEdit, start: Int, end: Int, token: String) -> NativeMarkdownEdit? {
+        guard isCurrent(ticket, text: before.text), !token.isEmpty,
+              let edit = Self.referenceInsertion(before.text, start: start, end: end, token: token) else { return nil }
+        record(before)
+        return edit
+    }
+
+    public static func referenceInsertion(_ text: String, start: Int, end: Int, token: String) -> NativeMarkdownEdit? {
+        let units = Array(text.utf16)
+        guard start >= 0, start <= end, end <= units.count else { return nil }
+        let closing = units[end...].prefix(2).prefix(while: { $0 == UInt16(UInt8(ascii: "]")) }).count
+        let rest = units[(end + closing)...]
+        let inserted = Array(token.utf16)
+        let value = String(decoding: Array(units[..<start]) + inserted + Array(rest), as: UTF16.self)
+        return NativeMarkdownEdit(text: value, start: start + inserted.count, end: start + inserted.count)
+    }
+
     public mutating func applyToolbar(_ ticket: Ticket, current: String, before: NativeMarkdownEdit, reply: [String: Any]) -> NativeMarkdownEdit? {
         guard isCurrent(ticket, text: current), ticket.expected.utf16.elementsEqual(before.text.utf16),
               let edit = NativeMarkdownEdit(reply: reply) else { return nil }

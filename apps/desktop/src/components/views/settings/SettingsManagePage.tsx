@@ -588,6 +588,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
             title: resolveText('common.delete', 'Delete'),
             description: formatI18nTemplate(resolveText(messageKey, fallback), params),
             confirmLabel: resolveText('common.delete', 'Delete'),
+            destructive: true,
             cancelLabel: resolveText('common.cancel', 'Cancel'),
         });
         if (confirmed) onConfirm();

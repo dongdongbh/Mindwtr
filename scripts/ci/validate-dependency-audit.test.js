@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -12,11 +12,31 @@ import { UPSTREAM_GUARDS, bunLockedVersions, unwatchedLockedVersions, upstreamGu
 
 const rootRequire = createRequire(import.meta.url);
 
+test("chrono maintenance exception rejects changed versions and additional consumers", () => {
+  const workflow = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8"));
+  const steps = workflow.jobs["cargo-audit"].steps;
+  const guard = steps.find((step) => step.name === "Assert chrono remains limited to the reviewed IMAP dependency");
+  expect(steps.find((step) => step.name === "Audit Rust dependencies").run).toContain("--ignore RUSTSEC-2026-0543");
+  for (const [tree, status] of [
+    ["chrono v0.4.42\nimap v2.4.1", 0],
+    ["chrono v0.4.43\nimap v2.4.1", 1],
+    ["chrono v0.4.42\nimap v2.4.1\nother v1.0.0", 1],
+  ]) {
+    const result = spawnSync("bash", ["-c", `cargo() { printf '%s\\n' "$CHRONO_TEST_TREE"; }; ${guard.run}`], {
+      env: { ...process.env, CHRONO_TEST_TREE: tree }, encoding: "utf8",
+    });
+    expect(result.status).toBe(status);
+  }
+});
+
 const IMAGE_SIZE_ADVISORIES = ["GHSA-5p2g-fcmc-qvqq", "GHSA-w3rx-r6r6-pgpr"];
 const DEEPMERGE_ADVISORY = "GHSA-gcqx-w48m-w2h4";
 const GLOB_ADVISORY = "GHSA-3g3m-2fjr-6pw4";
+const GLOB_IGNORE_ADVISORY = "GHSA-qxr8-q827-836c";
 const MINIMATCH_ADVISORY = "GHSA-g3hv-75wg-m249";
-const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, DEEPMERGE_ADVISORY, GLOB_ADVISORY, MINIMATCH_ADVISORY];
+const MINIMATCH_ESCAPE_ADVISORY = "GHSA-c859-jr93-m5j4";
+const TAR_ADVISORIES = Object.keys(AUDIT_EXCEPTIONS.tar.advisories);
+const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, GLOB_ADVISORY, MINIMATCH_ADVISORY, MINIMATCH_ESCAPE_ADVISORY, ...TAR_ADVISORIES];
 const profiles = {mobile: "apps/mobile", eas: "tools/eas-cli", desktop: "apps/desktop"};
 const npmLock = (profile) => JSON.parse(readFileSync(`${profiles[profile]}/package-lock.json`, "utf8"));
 const bunLock = () => {
@@ -191,11 +211,19 @@ const advisory = (name, id, range, severity) => ({
 
 const allowedReport = (profile) => {
   const vulnerabilities = {
-    minimatch: {name: "minimatch", severity: "moderate", via: [advisory("minimatch", MINIMATCH_ADVISORY, ">=7.0.0 <11.0.1", "moderate")], nodes: ["node_modules/minimatch"]},
+    minimatch: {name: "minimatch", severity: "moderate", via: [
+      advisory("minimatch", MINIMATCH_ADVISORY, ">=7.0.0 <11.0.1", "moderate"),
+      advisory("minimatch", MINIMATCH_ESCAPE_ADVISORY, ">=7.4.0 <=11.0.7", "moderate"),
+    ], nodes: ["node_modules/minimatch"]},
   };
   if (profile !== "desktop") {
-    vulnerabilities.deepmerge = {name: "deepmerge", severity: "low", via: [advisory("deepmerge", DEEPMERGE_ADVISORY, ">=4.2.0 <=4.3.1", "low")], nodes: ["node_modules/deepmerge"]};
-    vulnerabilities.glob = {name: "glob", severity: "moderate", via: [advisory("glob", GLOB_ADVISORY, ">=9.0.0 <=14.0.1", "moderate"), "minimatch"], nodes: ["node_modules/glob"]};
+    vulnerabilities.glob = {name: "glob", severity: "moderate", via: [
+      advisory("glob", GLOB_ADVISORY, ">=9.0.0 <13.0.7", "moderate"),
+      advisory("glob", GLOB_IGNORE_ADVISORY, ">=13.0.5 <=14.0.5", "moderate"),
+      "minimatch",
+    ], nodes: ["node_modules/glob"]};
+    vulnerabilities.tar = {name: "tar", severity: "high", nodes: ["node_modules/tar"], via: Object.entries(AUDIT_EXCEPTIONS.tar.advisories)
+      .map(([id, {range, severity}]) => advisory("tar", id, range, severity))};
   }
   if (profile === "mobile") vulnerabilities["image-size"] = {
     name: "image-size", severity: "high", via: [
@@ -255,17 +283,17 @@ test("npm exceptions reject malformed reports, API errors, unknown records, and 
     (r) => { delete r.metadata; },
     (r) => { r.metadata.vulnerabilities.total = 999; },
     (r) => { r.metadata.vulnerabilities.high = -1; },
-    (r) => { r.vulnerabilities.deepmerge.name = "unrelated"; },
-    (r) => { r.vulnerabilities.deepmerge.severity = "unknown"; },
-    (r) => { r.vulnerabilities.deepmerge.nodes = ["node_modules/unknown"]; },
-    (r) => { r.vulnerabilities.deepmerge.via[0].dependency = "unrelated"; },
-    (r) => { r.vulnerabilities.deepmerge.via[0].url = `https://evil.example/advisories/${DEEPMERGE_ADVISORY}`; },
-    (r) => { r.vulnerabilities.deepmerge.via[0].range = "*"; },
-    (r) => { r.vulnerabilities.deepmerge.via[0].severity = "critical"; },
-    (r) => { delete r.vulnerabilities.deepmerge.via[0].severity; },
-    (r) => { r.vulnerabilities.deepmerge.via.push(null); },
-    (r) => { r.vulnerabilities.deepmerge.via.push("unrelated"); },
-    (r) => { r.vulnerabilities.deepmerge.via.push(r.vulnerabilities.deepmerge.via[0]); },
+    (r) => { r.vulnerabilities.glob.name = "unrelated"; },
+    (r) => { r.vulnerabilities.glob.severity = "unknown"; },
+    (r) => { r.vulnerabilities.glob.nodes = ["node_modules/unknown"]; },
+    (r) => { r.vulnerabilities.glob.via[0].dependency = "unrelated"; },
+    (r) => { r.vulnerabilities.glob.via[0].url = `https://evil.example/advisories/${GLOB_ADVISORY}`; },
+    (r) => { r.vulnerabilities.glob.via[0].range = "*"; },
+    (r) => { r.vulnerabilities.glob.via[0].severity = "critical"; },
+    (r) => { delete r.vulnerabilities.glob.via[0].severity; },
+    (r) => { r.vulnerabilities.glob.via.push(null); },
+    (r) => { r.vulnerabilities.glob.via.push("unrelated"); },
+    (r) => { r.vulnerabilities.glob.via.push(r.vulnerabilities.glob.via[0]); },
   ]) {
     const report = allowedReport("mobile");
     mutate(report);
@@ -273,16 +301,27 @@ test("npm exceptions reject malformed reports, API errors, unknown records, and 
   }
 });
 
+test("withdrawn deepmerge advisory no longer has an audit exception", () => {
+  const report = allowedReport("mobile");
+  report.vulnerabilities.deepmerge = {
+    name: "deepmerge", severity: "low", nodes: ["node_modules/deepmerge"],
+    via: [advisory("deepmerge", DEEPMERGE_ADVISORY, ">=4.2.0 <=4.3.1", "low")],
+  };
+  report.metadata.vulnerabilities.low += 1;
+  report.metadata.vulnerabilities.total += 1;
+  expect(() => validateMobileAuditReport(report)).toThrow(/unexpected direct advisories/);
+});
+
 test("npm advisory closure rejects missing dependencies and unrelated cycles", () => {
   const missing = allowedReport("mobile");
-  missing.vulnerabilities["@expo/config"] = {
-    name: "@expo/config", severity: "low", via: ["deepmerge"], nodes: ["node_modules/@expo/config"],
+  missing.vulnerabilities["@expo/cli"] = {
+    name: "@expo/cli", severity: "moderate", via: ["glob"], nodes: ["node_modules/@expo/cli"],
   };
-  missing.metadata.vulnerabilities.low += 1;
+  missing.metadata.vulnerabilities.moderate += 1;
   missing.metadata.vulnerabilities.total += 1;
   expect(() => validateMobileAuditReport(missing)).not.toThrow();
-  delete missing.vulnerabilities.deepmerge;
-  missing.metadata.vulnerabilities.low -= 1;
+  delete missing.vulnerabilities.glob;
+  missing.metadata.vulnerabilities.moderate -= 1;
   missing.metadata.vulnerabilities.total -= 1;
   expect(() => validateMobileAuditReport(missing)).toThrow(/unexpected direct advisories/);
   const unrelated = allowedReport("mobile");
@@ -311,27 +350,27 @@ test("Bun exceptions reject new runtime consumers, nested copies, and changed ve
 
 test("Hono is pinned to the patched version throughout the Bun lock", () => {
   const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-  expect(manifest.overrides.hono).toBe("4.13.13");
-  expect(manifest.resolutions.hono).toBe("4.13.13");
+  expect(manifest.overrides.hono).toBe("4.13.19");
+  expect(manifest.resolutions.hono).toBe("4.13.19");
   const versions = Object.values(bunLock().packages).filter((metadata) => metadata[0].startsWith("hono@"));
-  expect(versions.map((metadata) => metadata[0])).toEqual(["hono@4.13.13"]);
+  expect(versions.map((metadata) => metadata[0])).toEqual(["hono@4.13.19"]);
 });
 
 const buildToolImportNames = [
   "braces", "node-forge", "image-size", "micromatch", "chokidar", "fast-glob", "tailwindcss", "metro", "metro-config",
   "@expo/cli", "@expo/code-signing-certificates", "@expo/pkcs12", "jks-js", "nativewind/metro",
-  "deepmerge", "@expo/config", "expo/config", "glob", "minimatch",
+  "deepmerge", "@expo/config", "expo/config", "glob", "minimatch", "tar",
 ];
 
 
 const EXPO_CONFIG_BUILD_TOOLS = ["@expo/cli", "@expo/metro-config", "@expo/prebuild-config", "eas-cli"];
 const EXPO_CONFIG_RUNTIME_PACKAGES = ["expo", "expo-constants", "expo-manifests"];
-test("deepmerge stays a build-time dependency of @expo/config only, at the excepted version", () => {
+test("deepmerge retains its build-only topology without the withdrawn advisory exception", () => {
   const workflow = readFileSync(".github/workflows/dependency-audit.yml", "utf8");
   const excepted = AUDIT_EXCEPTIONS.deepmerge;
-  expect(excepted.advisories).toEqual({[DEEPMERGE_ADVISORY]: {range: ">=4.2.0 <=4.3.1", severity: "low"}});
+  expect(excepted.advisories).toEqual({});
   expect(excepted.versions).toEqual(["4.3.1"]);
-  expect(workflow).toContain(`if [ "$deepmerge_latest" != "${excepted.versions[0]}" ]; then`);
+  expect(workflow).not.toContain(DEEPMERGE_ADVISORY);
   const consumers = new Set();
   const configUsers = new Set();
   for (const profile of Object.keys(profiles)) {
@@ -415,34 +454,51 @@ test("shipped runtime sources never import the excepted Node build-tool chains",
   expect(imports).toEqual([]);
 }, 20_000);
 
-test("glob and minimatch exceptions name only the reviewed advisories and fail once a locked line accepts the fix", () => {
+test("glob, minimatch and tar exceptions name only the reviewed advisories and fail once a locked line accepts the fix", () => {
   const workflow = readFileSync(".github/workflows/dependency-audit.yml", "utf8");
-  expect(AUDIT_EXCEPTIONS.glob).toEqual({versions: ["6.0.4", "7.2.3", "10.5.0", "13.0.1", "13.0.6"],
-    advisories: {[GLOB_ADVISORY]: {range: ">=9.0.0 <=14.0.1", severity: "moderate"}}});
-  expect(AUDIT_EXCEPTIONS.minimatch).toEqual({versions: ["3.1.5", "5.1.8", "9.0.9", "10.2.4", "10.2.6"],
-    advisories: {[MINIMATCH_ADVISORY]: {range: ">=7.0.0 <11.0.1", severity: "moderate"}}});
+  expect(AUDIT_EXCEPTIONS.glob).toEqual({versions: ["6.0.4", "7.2.3", "10.5.0", "13.0.1", "13.0.6"], advisories: {
+    [GLOB_ADVISORY]: {range: ">=9.0.0 <13.0.7", severity: "moderate"},
+    [GLOB_IGNORE_ADVISORY]: {range: ">=13.0.5 <=14.0.5", severity: "moderate"},
+  }});
+  expect(AUDIT_EXCEPTIONS.minimatch).toEqual({versions: ["3.1.5", "5.1.8", "9.0.9", "10.2.4", "10.2.6"], advisories: {
+    [MINIMATCH_ADVISORY]: {range: ">=7.0.0 <11.0.1", severity: "moderate"},
+    [MINIMATCH_ESCAPE_ADVISORY]: {range: ">=7.4.0 <=11.0.7", severity: "moderate"},
+  }});
+  expect(AUDIT_EXCEPTIONS.tar.versions).toEqual(["7.5.24"]);
+  expect(TAR_ADVISORIES).toHaveLength(19);
+  expect(Object.values(AUDIT_EXCEPTIONS.tar.advisories).every(({range}) => !Bun.semver.satisfies("8.0.2", range))).toBe(true);
   const steps = parse(workflow).jobs["bun-audit"].steps;
   const upstream = steps.at(-1);
   expect(upstream.name).toBe("Check upstream fixes for audit exceptions");
   expect(upstream.if).toBe("always()");
-  expect(upstream.run).toContain('if [ "$deepmerge_latest" != "4.3.1" ]; then');
+  expect(upstream.run).not.toContain("deepmerge");
   expect(upstream.run.trim().endsWith("bun scripts/ci/check-audit-exception-upstreams.js")).toBe(true);
   expect(steps.slice(0, -1).some((step) => /check-audit-exception-upstreams|npm view deepmerge/.test(step.run ?? ""))).toBe(false);
   expect(UPSTREAM_GUARDS.filter((guard) => guard.dependency === "glob").map((guard) => [guard.consumer, guard.fixed, guard.advisory]))
-    .toEqual([["@expo/cli", "14.0.2", GLOB_ADVISORY]]);
+    .toEqual([["@expo/cli", "14.0.6", GLOB_ADVISORY], ["@expo/cli", "14.0.6", GLOB_IGNORE_ADVISORY]]);
   const minimatchConsumers = UPSTREAM_GUARDS.filter((guard) => guard.dependency === "minimatch");
-  expect(minimatchConsumers.every((guard) => guard.fixed === "11.0.1" && guard.advisory === MINIMATCH_ADVISORY)).toBe(true);
-  expect(minimatchConsumers.map((guard) => guard.consumer)).toEqual([
+  const consumerNames = [
     "eslint", "@eslint/config-array", "@eslint/eslintrc", "glob", "glob", "glob", "@expo/cli", "@expo/fingerprint", "@expo/metro-config",
-  ]);
+  ];
+  for (const [id, fixed] of [[MINIMATCH_ADVISORY, "11.0.1"], [MINIMATCH_ESCAPE_ADVISORY, "11.0.8"]]) {
+    const guards = minimatchConsumers.filter((guard) => guard.advisory === id);
+    expect(guards.every((guard) => guard.fixed === fixed)).toBe(true);
+    expect(guards.map((guard) => guard.consumer)).toEqual(consumerNames);
+  }
+  expect(minimatchConsumers).toHaveLength(consumerNames.length * 2);
+  expect(UPSTREAM_GUARDS.filter((guard) => guard.dependency === "tar").map((guard) => [guard.consumer, guard.range, guard.fixed]))
+    .toEqual([["@expo/cli", "^54.0.20", "8.0.2"]]);
   const [globGuard] = UPSTREAM_GUARDS;
   expect(upstreamGuardFailure(globGuard, ["^13.0.0", "^13.0.0"])).toBeNull();
   expect(upstreamGuardFailure(globGuard, "^13.0.0")).toBeNull();
-  expect(upstreamGuardFailure(globGuard, ["^13.0.0", "^13.0.0 || ^14.0.2"])).toContain("drop the GHSA-3g3m-2fjr-6pw4 audit exception");
-  expect(upstreamGuardFailure(globGuard, ["^14.0.0"])).toContain("now accepts glob 14.0.2");
+  expect(upstreamGuardFailure(globGuard, ["^13.0.0", "^13.0.0 || ^14.0.6"])).toContain("drop the GHSA-3g3m-2fjr-6pw4 audit exception");
+  expect(upstreamGuardFailure(globGuard, ["^14.0.0"])).toContain("now accepts glob 14.0.6");
   expect(upstreamGuardFailure(globGuard, [])).toContain("no longer depends on glob");
   expect(upstreamGuardFailure(minimatchConsumers[0], ["^3.1.5"])).toBeNull();
   expect(upstreamGuardFailure(minimatchConsumers[0], ["^11.0.1"])).toContain("now accepts minimatch 11.0.1");
+  const tarGuard = UPSTREAM_GUARDS.find((guard) => guard.dependency === "tar");
+  expect(upstreamGuardFailure(tarGuard, ["^7.5.2"])).toBeNull();
+  expect(upstreamGuardFailure(tarGuard, ["^7.5.2 || ^8.0.2"])).toContain("now accepts tar 8.0.2");
 });
 
 test("every locked glob and minimatch consumer in bun.lock sits inside a guarded release line", () => {
@@ -452,15 +508,20 @@ test("every locked glob and minimatch consumer in bun.lock sits inside a guarded
   const movedLine = lockText.replace('["@expo/cli@54.0.20"', '["@expo/cli@55.0.1"');
   expect(unwatchedLockedVersions(movedLine)).toEqual([
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-3g3m-2fjr-6pw4 guard ranges ^54.0.20 for glob: move the guard to the locked line.",
+    "@expo/cli@55.0.1 in bun.lock is outside the GHSA-qxr8-q827-836c guard ranges ^54.0.20 for glob: move the guard to the locked line.",
     "@expo/cli@55.0.1 in bun.lock is outside the GHSA-g3hv-75wg-m249 guard ranges ^54.0.20 for minimatch: move the guard to the locked line.",
+    "@expo/cli@55.0.1 in bun.lock is outside the GHSA-c859-jr93-m5j4 guard ranges ^54.0.20 for minimatch: move the guard to the locked line.",
+    "@expo/cli@55.0.1 in bun.lock is outside the tar <8.0.2 guard ranges ^54.0.20 for tar: move the guard to the locked line.",
   ]);
   const newGlobLine = lockText.replace('["glob@7.2.3"', '["glob@8.1.0"');
   expect(unwatchedLockedVersions(newGlobLine)).toEqual([
     "glob@8.1.0 in bun.lock is outside the GHSA-g3hv-75wg-m249 guard ranges ^7.2.3, ^10.5.0, ^13.0.0 for minimatch: move the guard to the locked line.",
+    "glob@8.1.0 in bun.lock is outside the GHSA-c859-jr93-m5j4 guard ranges ^7.2.3, ^10.5.0, ^13.0.0 for minimatch: move the guard to the locked line.",
   ]);
   const dropped = lockText.replaceAll('["@expo/fingerprint@0.15.4"', '["@expo/fingerprint-gone@0.15.4"');
   expect(unwatchedLockedVersions(dropped)).toEqual([
     "@expo/fingerprint is no longer in bun.lock: re-check the GHSA-g3hv-75wg-m249 guard for minimatch.",
+    "@expo/fingerprint is no longer in bun.lock: re-check the GHSA-c859-jr93-m5j4 guard for minimatch.",
   ]);
 });
 

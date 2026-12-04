@@ -13,3 +13,8 @@ cutout brings back the white rim on dark themes that #937 fixed: export with a
 real alpha matte, and check the outer ~2px of every PNG afterwards, not just the
 files a report names — `apps/desktop/public/logo.png` is a separate asset from
 `icon.png` and was missed once already.
+
+**`widgets-board/`** holds the Windows Widgets Board picker previews
+(`FocusLight.png`, `FocusDark.png`, 300x304). The Store package declares the
+widget only when this folder exists. They are rendered mockups; replace them
+with real captures from a Windows 11 Widgets Board when one is available.

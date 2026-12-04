@@ -10,7 +10,7 @@ import { buildProjectOrderMap,
     createTaskFilterPredicate,
     DEFAULT_AREA_COLOR,
     executeCaptureTransaction,
-    formatTimeEstimateLabel,
+    formatTimeEstimateFilterLabel,
     getListSearchChipLabel,
     getQuickAddProjectInitialProps,
     getTaskMetadataFilterVisibility,
@@ -37,8 +37,8 @@ import { buildProjectOrderMap,
     shouldShowTaskForStart,
     sortTasksBy,
     TaskPriority,
-    TimeEstimate,
-    TIME_ESTIMATE_OPTIONS,
+    TimeEstimateFilterValue,
+    TIME_ESTIMATE_FILTER_OPTIONS,
     resolveI18nText,
     useTaskStore, tFallback,
     baseTextCollator,
@@ -64,6 +64,7 @@ import { InboxProcessor } from './InboxProcessor';
 import { MindSweepModal, MindSweepTrigger } from '../MindSweepModal';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
 import { useLanguage } from '../../contexts/language-context';
+import { enrichDesktopCapturedLinkTitle, getLinkTitleCapture } from '../../lib/link-title';
 import { useKeybindings } from '../../contexts/keybinding-context';
 import { useListCopilot } from './list/useListCopilot';
 import { useUiStore } from '../../store/ui-store';
@@ -128,7 +129,7 @@ interface ListViewProps {
 }
 
 const EMPTY_PRIORITIES: TaskPriority[] = [];
-const EMPTY_ESTIMATES: TimeEstimate[] = [];
+const EMPTY_ESTIMATES: TimeEstimateFilterValue[] = [];
 
 const SOMEDAY_NO_SECTION_GROUP_ID = 'view-section:someday:';
 
@@ -301,7 +302,6 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const undoNotificationsEnabled = settings?.undoNotificationsEnabled !== false;
     const showQuickDone = statusFilter !== 'done' && statusFilter !== 'archived';
     const readOnly = statusFilter === 'done';
-    const showViewFilterInput = statusFilter !== 'inbox';
     const normalizedSearchQuery = searchQuery.trim().toLowerCase();
     const referenceSearchPredicate = useMemo(
         () => createReferenceSearchPredicate(searchQuery),
@@ -613,7 +613,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                     const person = getWaitingPerson(t);
                     if (!person || person.toLowerCase() !== deferredFilterInputs.selectedWaitingPerson.toLowerCase()) return false;
                 }
-                if (showViewFilterInput && normalizedSearchQuery) {
+                if (normalizedSearchQuery) {
                     if (deferredFilterInputs.statusFilter === 'reference') {
                         if (!referenceSearchPredicate(t)) return false;
                     } else if (!t.title.toLowerCase().includes(normalizedSearchQuery)) {
@@ -640,7 +640,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
             return sortTasksBy(filtered, deferredFilterInputs.sortBy);
         });
-    }, [deferredFilterInputs, nextVisibilityDayKey, nextVisibilityTick, normalizedSearchQuery, referenceSearchPredicate, showViewFilterInput]);
+    }, [deferredFilterInputs, nextVisibilityDayKey, nextVisibilityTick, normalizedSearchQuery, referenceSearchPredicate]);
     const activeNextGroupBy: NextGroupBy = statusFilter !== 'reference' && statusFilter !== 'done' && statusFilter !== 'someday'
         ? nextGroupBy as NextGroupBy
         : 'none';
@@ -1059,6 +1059,8 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
             if (transaction.createdTaskId) {
                 setHighlightTask(transaction.createdTaskId);
+                const linkCapture = getLinkTitleCapture(transaction.createdTaskId, newTaskTitle);
+                if (linkCapture) enrichDesktopCapturedLinkTitle(linkCapture);
             }
         } catch (error) {
             reportError('Failed to add task from quick add', error);
@@ -1082,8 +1084,8 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         );
     }, [areas, newTaskTitle, projects, quickAddParseOptions, showQuickAdd, t]);
     const priorityOptions = PRIORITY_FILTER_OPTIONS;
-    const timeEstimateOptions = TIME_ESTIMATE_OPTIONS;
-    const formatEstimate = (value: TimeEstimate) => formatTimeEstimateLabel(value, { t });
+    const timeEstimateOptions = TIME_ESTIMATE_FILTER_OPTIONS;
+    const formatEstimate = (value: TimeEstimateFilterValue) => formatTimeEstimateFilterLabel(value, { t });
     const excludedLabel = resolveText('filters.excluded', 'Excluded');
     const chipDeps: ActiveFilterChipDeps = {
         t,
@@ -1369,7 +1371,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         onOpenMindSweep={openMindSweep}
                     />
 
-                    {showViewFilterInput && !isProcessing && (
+                    {!isProcessing && (
                         <input
                             type="text"
                             data-view-filter-input

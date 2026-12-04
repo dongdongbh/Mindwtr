@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Project } from '@mindwtr/core';
 
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
+import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
 
 const translations: Record<string, string> = {
     'common.delete': 'Delete',
@@ -77,6 +78,17 @@ describe('ProjectDetailsHeader', () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+
+    it('steps through the project actions menu with arrow keys', () => {
+        render(<ProjectDetailsHeader
+            project={buildProject()} projectColor="#2563eb" isSequential={false}
+            editTitle="Launch site" onEditTitleChange={vi.fn()} onCommitTitle={vi.fn()} onResetTitle={vi.fn()}
+            detailsExpanded={false} onToggleDetails={vi.fn()} onDuplicate={vi.fn()}
+            onArchive={vi.fn()} onReactivate={vi.fn()} onDelete={vi.fn()} t={t}
+        />);
+        openMenu();
+        expectMenuArrowKeys(screen.getByRole('menu'));
     });
 
     it('keeps conversion visible with a reason when blocked', () => {

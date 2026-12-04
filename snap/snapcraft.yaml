@@ -1,6 +1,6 @@
 name: mindwtr
 base: core22
-version: '1.3.8'
+version: '1.4.0'
 summary: Get tasks out of your head and see the next step
 description: |
   Mindwtr is a free, open-source to-do app built on the Getting Things Done
@@ -18,11 +18,18 @@ confinement: strict
 apps:
   mindwtr:
     command: usr/bin/mindwtr
+    desktop: usr/share/applications/Mindwtr.desktop
     extensions: [gnome]
+    environment:
+      ALSA_CONFIG_PATH: $SNAP/etc/mindwtr-asound.conf
+      ALSA_PLUGIN_DIR: $SNAP/usr/lib/alsa-lib
     plugs:
+      - audio-playback
+      - audio-record
       - home
       - network
       - network-bind
+      - network-status
       - desktop
       - desktop-legacy
       - wayland
@@ -31,5 +38,18 @@ apps:
 parts:
   mindwtr:
     plugin: dump
-    source: apps/desktop/src-tauri/target/release/bundle/deb/mindwtr_1.3.8_amd64.deb
+    source: apps/desktop/src-tauri/target/release/bundle/deb/mindwtr_1.4.0_amd64.deb
     source-type: deb
+
+  alsa-pulse:
+    plugin: dump
+    source: snap/local/alsa-pulse
+    stage-packages:
+      - libasound2-plugins
+    organize:
+      asound.conf: etc/mindwtr-asound.conf
+      usr/lib/*/alsa-lib/libasound_module_pcm_pulse.so: usr/lib/alsa-lib/
+    stage:
+      - etc/mindwtr-asound.conf
+      - usr/lib/alsa-lib/libasound_module_pcm_pulse.so
+      - usr/share/doc/libasound2-plugins/copyright

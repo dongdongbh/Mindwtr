@@ -295,6 +295,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   bulkOrganizeApplyButton: {
+    flexShrink: 1,
     minHeight: 40,
     borderRadius: 8,
     flexDirection: 'row',
@@ -304,6 +305,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   bulkOrganizeApplyText: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -581,6 +583,23 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingTop: 10,
     paddingBottom: 6,
+  },
+  projectSectionHeader: {
+    paddingTop: 0,
+    paddingBottom: 0,
+  },
+  projectSectionHeaderControl: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  projectSectionAddButton: {
+    width: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionHeaderTitleBlock: {
     flex: 1,

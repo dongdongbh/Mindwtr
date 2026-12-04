@@ -3,7 +3,7 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, check, connect, evidenced, fail, inEditor, isOn, Stopped, switchOn, tab, tagged, taskRows, withDescription } from './device.mjs';
+import { box, check, connect, evidenced, fail, inEditor, isOn, pendingAlarms, Stopped, switchOn, tab, tagged, taskRows, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -93,7 +93,7 @@ const enqueue = (item) => {
     const bytes = Buffer.from(JSON.stringify(item), 'utf8').toString('base64');
     runAs(`mkdir -p ${QUEUE} && echo ${bytes} | base64 -d > ${QUEUE}/${item.id}.tmp && mv ${QUEUE}/${item.id}.tmp ${QUEUE}/${item.id}.json`);
 };
-const alarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+const alarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(`*walarm*:${FIRE}`) && block.includes(PKG))
     .map((block) => Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN)).sort();
 const notifications = () => sh('dumpsys notification --noredact').split(/\n(?=\s*NotificationRecord\()/)
@@ -206,7 +206,7 @@ try {
     try {
         await waitFor('the real reminder alarm', () => alarms().includes(due), 60_000, 2000);
     } catch (error) {
-        const blocks = sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/).filter((block) => block.includes(PKG));
+        const blocks = pendingAlarms(sh('dumpsys alarm')).filter((block) => block.includes(PKG));
         console.log(`evidence - due ${due} (${local(due)}); ${blocks.length} ${PKG} alarms in dumpsys alarm:\n${blocks.map((block) => block.trim().slice(0, 600)).join('\n')}`);
         const row = realRows().tasks.find((task) => String(task.title).startsWith(realTitle));
         console.log(`evidence - the stored task: ${JSON.stringify(row ?? null)}`);

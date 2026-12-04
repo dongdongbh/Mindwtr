@@ -27,6 +27,7 @@ import { createDeadlineFetch, createIosDirectoryFileSync, createNativeSync } fro
 import { serveWebdav, webdavDocument } from '../scripts/webdav-harness.mjs';
 import type { NativeAttachmentBindings } from './host-attachments';
 import { createMemoryFileSystem, CACHE, DOCUMENTS, MANAGED } from '../../../packages/core/src/__fixtures__/mobile-attachment-fakes';
+import { defaultSyncCryptoPrimitives } from '../../../packages/core/src/sync-crypto';
 
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -1909,18 +1910,14 @@ it('cancels a new folder\'s missing-files question through the foreground entry 
         ensureIosManualSync: () => undefined, diagnosticsLog: { append: async () => undefined },
         NativeAttachmentCleanupUnconfirmedError, MENU_COMMANDS: {
             answerSyncMissingFiles: (input: { questionId: string; continue: boolean }) => contract.answerSyncMissingFiles(input),
-            saveSyncBackend: () => { throw new Error('A stored folder refuses other foreground commands'); },
         },
     });
     const program = source.slice(capabilityStart, capabilityEnd) + '\n' + 'globalThis.entry = {' + source.slice(methodStart, methodEnd) + '};';
     runInContext((await transform(program, { loader: 'ts', target: 'es2022' })).code, sandbox);
 
     const cancelled = await sandbox.entry.iosForegroundSync('answerSyncMissingFiles', JSON.stringify({ questionId, continue: false }), () => '{}');
-    const refused = await sandbox.entry.iosForegroundSync('saveSyncBackend', JSON.stringify({ requestId: crypto.randomUUID(), revision: 'r',
-        webdav: { url: 'https://dav.example.com', username: 'u', password: null, allowInsecureHttp: false } }), () => '{}');
 
     expect(cancelled).toEqual({ ok: true, value: null });
-    expect(refused).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
     const after = contract.getSyncSettings(); if (!after.ok) throw new Error('No Settings view');
     expect(after.value.missingFiles).toBeNull();
     expect(manifest()).toBe(before);
@@ -1942,4 +1939,530 @@ it('native directory projection failure closes before core can activate a picked
     expect(phases).toEqual(['begin', 'finish']);
     expect(fixture.kv.get(SYNC_BACKEND_KEY)).toBe('off');
     directory.close(); resetForTests();
+});
+
+const storedIosFolder = async (options: { failBegin?: () => boolean; failOpen?: boolean; attachmentsFolder?: boolean; failOp?: (op: string) => boolean; movedFrom?: string } = {}) => {
+    const refusedList = () => { throw new Error('Native File Sync lists only the folder root'); };
+    resetForTests(); iosFiles();
+    globals.__mindwtrCryptoCall = async (request: Record<string, unknown>) => {
+        const bytes = (name: string) => request[name] as Uint8Array;
+        if (request.op === 'argon2id') {
+            const pass = bytes('pass'), salt = bytes('salt');
+            return Uint8Array.from({ length: request.dkLen as number }, (_, index) => (pass[index % pass.length] ^ salt[index % salt.length] ^ index) & 0xff);
+        }
+        if (request.op === 'aesGcmSeal') return defaultSyncCryptoPrimitives.aesGcmSeal(bytes('key'), bytes('nonce'), bytes('data'), bytes('aad'));
+        return defaultSyncCryptoPrimitives.aesGcmOpen(bytes('key'), bytes('nonce'), bytes('data'), bytes('aad'));
+    };
+    let local: AppData = { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+    core.setStorageAdapter({ getData: async () => structuredClone(local), saveData: async (data) => { local = structuredClone(data); } });
+    const root = 'file:///app/selected/', path = root + 'data.json', bookmark = 'b3JpZ2luYWw=';
+    const fixture = host({ [SYNC_BACKEND_KEY]: 'file', '@mindwtr_sync_path': options.movedFrom ?? path, '@mindwtr_sync_path_bookmark': bookmark },
+        false, async () => structuredClone(local), async () => false);
+    core.useTaskStore.setState({ _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {}, error: null, persistenceFailure: null, isLoading: false, editLockCount: 0, lastDataChangeAt: 0 } as never);
+    await core.useTaskStore.getState().fetchData({ throwOnError: true });
+    await core.flushPendingSave();
+    const files = new Map<string, Uint8Array>(), phases: string[] = [];
+    let turn = 0, active: string | null = null;
+    const control = (text: string) => {
+        const request = JSON.parse(text);
+        if (request.phase === 'begin') {
+            if (options.failBegin?.()) return '!MindwtrNativeError:Directory File Sync is unavailable';
+            expect(active).toBeNull(); active = 'directory-' + (++turn);
+            phases.push('begin:' + request.picked);
+            const moved = !request.picked && options.movedFrom !== undefined && fixture.kv.get('@mindwtr_sync_path') === options.movedFrom;
+            if (moved) fixture.kv.set('@mindwtr_sync_path', path);
+            return JSON.stringify({ turn: active, bookmark, expectedPath: request.picked ? null : fixture.kv.get('@mindwtr_sync_path'), ...(moved ? { moved: true } : {}) });
+        }
+        phases.push('finish:' + request.admit);
+        active = null;
+        return JSON.stringify({ closed: true });
+    };
+    const call: import('./host-file-sync').NativeFileSyncCall = async (request) => {
+        expect(request.turn).toBe(active);
+        if (options.failOp?.(String(request.op))) return { id: 'reply', error: 'FILE_SYNC_PATH_OWNER_TERMINATED' };
+        const uri = String(request.uri), bytes = files.get(uri);
+        const attachmentsRoot = root + 'attachments/';
+        const reply = (value: unknown) => ({ id: 'reply', value });
+        const children = (directory: string) => [...files.keys()].filter((name) => name.startsWith(directory) && !name.slice(directory.length).includes('/'))
+            .map((name) => decodeURIComponent(name.slice(directory.length)));
+        switch (request.op) {
+        case 'prepare': return reply({ rootURI: root, canonicalPath: path });
+        case 'open': if (options.failOpen) return { id: 'reply', error: 'FILE_SYNC_PATH_OWNER_TERMINATED' }; return reply(null);
+        case 'revalidate': case 'close': return reply(null);
+        case 'list': return reply(uri === root ? [...children(root), ...(options.attachmentsFolder ? ['attachments'] : [])] : refusedList());
+        case 'info': return reply(uri === root ? { exists: true, size: 0 } : bytes ? { exists: true, size: bytes.length } : { exists: false });
+        case 'read': return bytes ? { id: 'reply', value: 'bytes', body: true, base64: core.bytesToBase64(bytes) } : reply('absent');
+        case 'create': if (files.has(uri)) return reply('exists'); files.set(uri, new Uint8Array()); return reply('created');
+        case 'writeCreated': files.set(uri, core.base64ToBytes(String(request.base64))); return reply(null);
+        case 'renameObserved': {
+            expect(bytes).toEqual(core.base64ToBytes(String(request.base64)));
+            const target = root + encodeURIComponent(String(request.name)); expect(files.has(target)).toBe(false);
+            files.set(target, bytes!); files.delete(uri); return reply(target);
+        }
+        case 'deleteOwned': expect(bytes).toEqual(core.base64ToBytes(String(request.base64))); files.delete(uri); return reply(null);
+        case 'attachmentDirectory': return reply(null);
+        case 'attachmentInfo': return reply(uri.endsWith('/attachments/') ? { exists: true, isDirectory: true, size: 0, modificationTime: 1 }
+            : bytes ? { exists: true, isDirectory: false, size: bytes.length, modificationTime: 1 } : { exists: false });
+        case 'attachmentList': return reply(children(root + 'attachments/'));
+        case 'attachmentRead': return bytes ? { id: 'reply', value: 'bytes', body: true, base64: core.bytesToBase64(bytes) } : reply('absent');
+        case 'attachmentCreate': expect(uri.startsWith(attachmentsRoot)).toBe(true); if (files.has(uri)) return reply('exists'); files.set(uri, new Uint8Array()); return reply('created');
+        case 'attachmentWriteCreated': expect(files.get(uri)?.length).toBe(0); files.set(uri, core.base64ToBytes(String(request.base64))); return reply(null);
+        case 'attachmentRenameObserved': {
+            expect(bytes).toEqual(core.base64ToBytes(String(request.base64)));
+            const target = attachmentsRoot + String(request.name); expect(files.has(target)).toBe(false);
+            files.set(target, bytes!); files.delete(uri); return reply(target);
+        }
+        case 'attachmentDeleteOwned': expect(bytes).toEqual(core.base64ToBytes(String(request.base64))); files.delete(uri); return reply(null);
+        default: throw new Error('Unexpected native operation ' + String(request.op));
+        }
+    };
+    const secrets = new Map<string, string>();
+    fixture.bindings.secrets = { getSecret: async (name) => secrets.get(name) ?? null,
+        setSecret: async (name, value) => { secrets.set(name, value); }, deleteSecret: async (name) => { secrets.delete(name); } };
+    let directory: ReturnType<typeof createIosDirectoryFileSync> | null = null;
+    const owner = () => { if (!directory) throw new Error('No directory owner'); return directory; };
+    const sync = createNativeSync({ ...fixture.bindings, performFileSync: (path, options) => owner().performFileSync(path, options),
+        withFileFolder: (run) => owner().withFileFolder(run), pickSyncFolder: () => owner().pickSyncFolder() });
+    directory = createIosDirectoryFileSync(fixture.bindings, call, control, sync.encryptionState);
+    const text = (name: string) => { const bytes = files.get(root + name); return bytes ? new TextDecoder().decode(bytes) : null; };
+    return { fixture, sync, directory: owner(), files, phases, text, path };
+};
+
+describe('native iOS stored File Sync matches RN 1.3.9', () => {
+    afterEach(() => resetForTests());
+
+    it('syncs automatically on startup, waits out RN\'s 45 s File resume window and schedules a change after RN\'s 8 s File debounce', async () => {
+        const { fixture, sync, directory, phases, text } = await storedIosFolder();
+        await core.useTaskStore.getState().addTask('Automatic folder task');
+        await core.flushPendingSave();
+        expect(sync.syncChangeObservation()).toEqual({ pending: true });
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toContain('Automatic folder task');
+        expect(phases).toEqual(['begin:false', 'finish:true']);
+        expect(sync.syncChangeObservation()).toEqual({ pending: false });
+        expect(await sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: true });
+        expect(phases).toHaveLength(2);
+        await core.useTaskStore.getState().addTask('Second folder task');
+        const { delayMs } = sync.syncChangeSchedule(true);
+        expect(delayMs).toBeGreaterThanOrEqual(7_000);
+        expect(delayMs).toBeLessThanOrEqual(30_000);
+        expect(fixture.entries.some((entry) => entry.context?.releaseCheck === 'v1.4.0/ios-file-auto-sync'
+            && entry.context.operation === 'startup' && entry.context.outcome === 'synced')).toBe(true);
+        directory.close();
+    });
+
+    it('syncs a folder that already holds an attachments folder, as every folder does after its first attachment', async () => {
+        const { sync, directory, files, text } = await storedIosFolder({ attachmentsFolder: true });
+        files.set('file:///app/selected/attachments/peer.txt', new TextEncoder().encode('peer file'));
+        await core.useTaskStore.getState().addTask('Folder with attachments task');
+        await core.flushPendingSave();
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toContain('Folder with attachments task');
+        expect(await sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        directory.close();
+    });
+
+    it('turns encryption on and off for a folder that already holds attachment files, finishing an Enable interrupted after the attachments on retry', async () => {
+        let failCreate = false;
+        const folder = await storedIosFolder({ attachmentsFolder: true,
+            failOp: (op) => { if (op === 'create' && failCreate) { failCreate = false; return true; } return false; } });
+        const peer = 'file:///app/selected/attachments/peer-1203.bin', original = new TextEncoder().encode('peer attachment bytes 1203');
+        folder.files.set(peer, original);
+        await core.useTaskStore.getState().addTask('Attachment folder task');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        folder.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const contract = core.createNativeHostContract({ syncSettings: folder.sync.settingsHost });
+        expect(await contract.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const act = (action: Record<string, unknown>, requestId?: string) =>
+            contract.runSyncEncryptionAction({ action, revision: view().configRevision, ...(requestId ? { requestId } : {}) } as never);
+        const flows = () => (view().encryption?.rows ?? []).filter((row) => row.kind === 'action').map((row) => (row.action as { flow?: string }).flow);
+        const enable = async () => {
+            await act({ type: 'open', flow: 'enable' });
+            await act({ type: 'typed', field: 'next', value: 'synthetic attachment phrase' });
+            await act({ type: 'typed', field: 'confirm', value: 'synthetic attachment phrase' });
+            return act({ type: 'submit', flow: 'enable' }, crypto.randomUUID());
+        };
+        const scratch = () => [...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-'));
+        failCreate = true;
+        await enable();
+        expect(flows()).toContain('abandon');
+        expect(folder.text('data.json')).not.toBeNull();
+        expect(folder.text('data.json.enc')).toBeNull();
+        expect(new TextDecoder().decode(folder.files.get(peer)!.slice(0, 6))).toBe('MWENC1');
+        expect(scratch()).toEqual([]);
+        const interrupted = folder.fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.0/ios-file-encryption');
+        expect(interrupted.at(-1)?.context).toMatchObject({ operation: 'enable', outcome: 'failed' });
+        expect(await enable()).toMatchObject({ ok: true });
+        expect(view().encryption?.rows).toContainEqual(expect.objectContaining({ text: 'Sync encryption is on' }));
+        expect(folder.text('data.json')).toBeNull();
+        expect(folder.text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        const sealed = folder.files.get(peer)!;
+        expect(new TextDecoder().decode(sealed.slice(0, 6))).toBe('MWENC1');
+        expect(new TextDecoder().decode(sealed)).not.toContain('peer attachment bytes');
+        expect(scratch()).toEqual([]);
+        await contract.closeSyncSettings({});
+        await core.useTaskStore.getState().addTask('After encrypted attachments');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        await act({ type: 'open', flow: 'disable' });
+        expect(await act({ type: 'submit', flow: 'disable' }, crypto.randomUUID())).toMatchObject({ ok: true });
+        expect(folder.files.get(peer)).toEqual(original);
+        expect(folder.text('data.json')).toContain('After encrypted attachments');
+        expect(folder.text('data.json.enc')).toBeNull();
+        expect(scratch()).toEqual([]);
+        folder.directory.close();
+    });
+
+    it('follows a saved folder whose app container path moved, as RN follows its bookmark', async () => {
+        const { sync, directory, fixture, text } = await storedIosFolder({ movedFrom: 'file:///old-container/selected/data.json' });
+        await core.useTaskStore.getState().addTask('Moved folder task');
+        await core.flushPendingSave();
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toContain('Moved folder task');
+        expect(fixture.entries.some((entry) => entry.context?.releaseCheck === 'v1.4.0/ios-file-folder-moved')).toBe(true);
+        directory.close();
+    });
+
+    it('keeps every original file after an Enable stopped in the middle of an attachment rewrite and Abandon, then rechecks the folder as plain and enables again with the right passphrase', async () => {
+        let failRename = false;
+        const folder = await storedIosFolder({ attachmentsFolder: true,
+            failOp: (op) => { if (op === 'attachmentRenameObserved' && failRename) { failRename = false; return true; } return false; } });
+        const peer = 'file:///app/selected/attachments/peer-mid-1203.bin';
+        folder.files.set(peer, new TextEncoder().encode('mid rewrite attachment 1203'));
+        await core.useTaskStore.getState().addTask('Mid rewrite task');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        folder.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const contract = core.createNativeHostContract({ syncSettings: folder.sync.settingsHost });
+        expect(await contract.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const act = (action: Record<string, unknown>, requestId?: string) =>
+            contract.runSyncEncryptionAction({ action, revision: view().configRevision, ...(requestId ? { requestId } : {}) } as never);
+        const flows = () => (view().encryption?.rows ?? []).filter((row) => row.kind === 'action').map((row) => (row.action as { flow?: string }).flow);
+        const enable = async () => {
+            await act({ type: 'open', flow: 'enable' });
+            await act({ type: 'typed', field: 'next', value: 'synthetic mid phrase' });
+            await act({ type: 'typed', field: 'confirm', value: 'synthetic mid phrase' });
+            return act({ type: 'submit', flow: 'enable' }, crypto.randomUUID());
+        };
+        failRename = true;
+        await enable();
+        expect(flows()).toContain('abandon');
+        await act({ type: 'open', flow: 'abandon' });
+        expect(await act({ type: 'submit', flow: 'abandon' }, crypto.randomUUID())).toMatchObject({ ok: true });
+        const texts = (view().encryption?.rows ?? []).filter((row) => row.kind === 'text').map((row) => (row as { text: string }).text);
+        expect(texts.some((text) => text.startsWith('This sync location is partly encrypted'))).toBe(true);
+        expect(new TextDecoder().decode(folder.files.get(peer))).toBe('mid rewrite attachment 1203');
+        expect(folder.text('data.json')).toContain('Mid rewrite task');
+        expect(folder.text('data.json.enc')).toBeNull();
+        expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-s-'))).toHaveLength(1);
+
+        expect(await act({ type: 'recheck' }, crypto.randomUUID())).toMatchObject({ ok: true });
+        const rechecked = (view().encryption?.rows ?? []).filter((row) => row.kind === 'text').map((row) => (row as { text: string }).text);
+        expect(rechecked.some((text) => text.startsWith('This sync location is partly encrypted'))).toBe(false);
+        expect(flows()).toContain('enable');
+        expect(await enable()).toMatchObject({ ok: true });
+        expect(view().encryption?.rows.some((row) => row.kind === 'text' && (row as { text: string }).text.includes('passphrase does not open'))).toBe(false);
+        expect(folder.text('data.json')).toBeNull();
+        expect(folder.text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        expect(new TextDecoder().decode(folder.files.get(peer)!.subarray(0, 6))).toBe('MWENC1');
+        expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-'))).toEqual([]);
+        await contract.closeSyncSettings({});
+        await core.useTaskStore.getState().addTask('After retried enable 1203');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        expect(folder.text('data.json.enc')).not.toContain('After retried enable 1203');
+        folder.directory.close();
+    });
+
+    it('finishes a retried Enable after a cut moved a held attachment aside, keeping the named copy sealed in place', async () => {
+        const leaf = `0b5e8f1a-3c2d-4e6f-8a9b-1c2d3e4f5a6b.${'c'.repeat(64)}.txt`;
+        let renamed = false, cut = false;
+        const folder = await storedIosFolder({ attachmentsFolder: true, failOp: (op) => {
+            if (op === 'attachmentRenameObserved') { renamed = true; return false; }
+            if (op === 'attachmentCreate' && renamed && !cut) { cut = true; return true; }
+            return false;
+        } });
+        const attachmentUri = 'file:///app/selected/attachments/' + leaf;
+        folder.files.set(attachmentUri, new TextEncoder().encode('held attachment 1203'));
+        await core.useTaskStore.getState().addTask('Holds the attachment');
+        await core.flushPendingSave();
+        expect(await folder.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        folder.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const contract = core.createNativeHostContract({ syncSettings: folder.sync.settingsHost });
+        expect(await contract.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const act = (action: Record<string, unknown>, requestId?: string) =>
+            contract.runSyncEncryptionAction({ action, revision: view().configRevision, ...(requestId ? { requestId } : {}) } as never);
+        const enable = async () => {
+            await act({ type: 'open', flow: 'enable' });
+            await act({ type: 'typed', field: 'next', value: 'synthetic held phrase' });
+            await act({ type: 'typed', field: 'confirm', value: 'synthetic held phrase' });
+            return act({ type: 'submit', flow: 'enable' }, crypto.randomUUID());
+        };
+        await enable();
+        expect(cut).toBe(true);
+        expect(folder.files.has(attachmentUri)).toBe(false);
+        const aside = () => [...folder.files.entries()].filter(([name]) => name.includes('.mindwtr-et-q-') && name.endsWith(`~${leaf}`));
+        expect(aside().map(([, bytes]) => new TextDecoder().decode(bytes))).toEqual(['held attachment 1203']);
+
+        expect(await enable()).toMatchObject({ ok: true });
+        expect(folder.files.has(attachmentUri)).toBe(false);
+        expect(aside().map(([, bytes]) => new TextDecoder().decode(bytes.subarray(0, 6)))).toEqual(['MWENC1']);
+        expect([...folder.files.keys()].filter((name) => name.includes('.mindwtr-et-s-'))).toEqual([]);
+        expect(folder.text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        folder.directory.close();
+    });
+
+    it('answers a failed automatic File cycle with success false instead of a host failure, and closes the folder unadmitted', async () => {
+        let fail = true;
+        const { sync, directory, phases } = await storedIosFolder({ failBegin: () => fail });
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: false, skipped: false });
+        expect(phases).toEqual([]);
+        fail = false;
+        const second = await storedIosFolder({ failOpen: true });
+        expect(await second.sync.performStoredAutomaticSync('startup')).toEqual({ success: false, skipped: false });
+        expect(second.phases).toEqual(['begin:false', 'finish:false']);
+        directory.close(); second.directory.close();
+    });
+
+    it('enables encryption on a stored File folder from Settings › Sync, then syncs it encrypted and refuses a device without the passphrase', async () => {
+        const { sync, directory, files, text, fixture } = await storedIosFolder();
+        await core.useTaskStore.getState().addTask('Private folder task');
+        await core.flushPendingSave();
+        expect(await sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const contract = core.createNativeHostContract({ syncSettings: sync.settingsHost });
+        expect(await contract.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await contract.openSyncSettings({})).ok).toBe(true);
+        const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const act = async (action: Record<string, unknown>, requestId?: string) => {
+            const result = await contract.runSyncEncryptionAction({ action, revision: view().configRevision, ...(requestId ? { requestId } : {}) } as never);
+            if (!result.ok) throw new Error(result.error.message);
+            return result.value;
+        };
+        expect(view().encryption?.rows.filter((row) => row.kind === 'action').map((row) => row.action)).toEqual([{ type: 'open', flow: 'enable' }]);
+        await act({ type: 'open', flow: 'enable' });
+        await act({ type: 'typed', field: 'next', value: 'correct horse battery staple' });
+        await act({ type: 'typed', field: 'confirm', value: 'correct horse battery staple' });
+        await act({ type: 'submit', flow: 'enable' }, crypto.randomUUID());
+        await contract.closeSyncSettings({});
+        expect(text('data.json')).toBeNull();
+        expect(text('data.json.enc')?.startsWith('MWENC1')).toBe(true);
+        await core.useTaskStore.getState().addTask('Second private task');
+        await core.flushPendingSave();
+        const changed = await sync.performStoredAutomaticSync('change');
+        expect(changed).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toBeNull();
+        expect(text('data.json.enc')).not.toContain('Private folder task');
+        expect(text('data.json.enc')).not.toContain('correct horse');
+        expect(JSON.stringify(fixture.entries)).not.toContain('correct horse');
+
+        const other = await storedIosFolder();
+        for (const [name, bytes] of files) other.files.set(name, bytes);
+        expect(await other.sync.performStoredAutomaticSync('startup')).toEqual({ success: false, skipped: false });
+        expect(other.text('data.json')).toBeNull();
+        other.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+        const reader = core.createNativeHostContract({ syncSettings: other.sync.settingsHost });
+        expect(await reader.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+        expect((await reader.openSyncSettings({})).ok).toBe(true);
+        const readerView = () => { const read = reader.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+        const unlock = async (action: Record<string, unknown>, requestId?: string) => {
+            const result = await reader.runSyncEncryptionAction({ action, revision: readerView().configRevision, ...(requestId ? { requestId } : {}) } as never);
+            if (!result.ok) throw new Error(result.error.message);
+        };
+        expect(readerView().encryption?.rows.filter((row) => row.kind === 'action').map((row) => row.action)).toContainEqual({ type: 'open', flow: 'unlock' });
+        await unlock({ type: 'open', flow: 'unlock' });
+        await unlock({ type: 'typed', field: 'current', value: 'correct horse battery staple' });
+        await unlock({ type: 'submit', flow: 'unlock' }, crypto.randomUUID());
+        await reader.closeSyncSettings({});
+        expect(await other.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+        expect(core.useTaskStore.getState()._allTasks.map((task) => task.title)).toContain('Private folder task');
+        expect(other.text('data.json')).toBeNull();
+        directory.close(); other.directory.close();
+    });
+});
+it('picks an encrypted File folder on a second device with RN\'s encrypted-location notice, then unlocks it and reads the owner\'s task', async () => {
+    const owner = await storedIosFolder();
+    await core.useTaskStore.getState().addTask('Owner folder task');
+    await core.flushPendingSave();
+    expect(await owner.sync.performStoredManualSync()).toEqual({ success: true, skipped: false });
+    owner.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+    const enabling = core.createNativeHostContract({ syncSettings: owner.sync.settingsHost });
+    await enabling.activate({ writeSafetyReady: true });
+    await enabling.openSyncSettings({});
+    const act = async (contract: typeof enabling, action: Record<string, unknown>, requestId?: string) => {
+        const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view');
+        const result = await contract.runSyncEncryptionAction({ action, revision: read.value.configRevision, ...(requestId ? { requestId } : {}) } as never);
+        if (!result.ok) throw new Error(result.error.message);
+    };
+    await act(enabling, { type: 'open', flow: 'enable' });
+    await act(enabling, { type: 'typed', field: 'next', value: 'synthetic folder phrase' });
+    await act(enabling, { type: 'typed', field: 'confirm', value: 'synthetic folder phrase' });
+    await act(enabling, { type: 'submit', flow: 'enable' }, crypto.randomUUID());
+    await enabling.closeSyncSettings({});
+    const sealed = new Map(owner.files);
+    owner.directory.close();
+
+    const reader = await storedIosFolder();
+    for (const name of [SYNC_BACKEND_KEY, '@mindwtr_sync_path', '@mindwtr_sync_path_bookmark']) reader.fixture.kv.delete(name);
+    for (const [name, bytes] of sealed) reader.files.set(name, bytes);
+    reader.sync.settingsHost.encryption.mode = 'saved-webdav-or-local';
+    const contract = core.createNativeHostContract({ syncSettings: reader.sync.settingsHost });
+    await contract.activate({ writeSafetyReady: true });
+    await contract.openSyncSettings({});
+    expect((await contract.selectSyncBackend({ requestId: crypto.randomUUID(), option: 'file' })).ok).toBe(true);
+    const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
+    const picked = await contract.pickSyncFolder({ requestId: crypto.randomUUID(), revision: view().configRevision });
+    expect(picked).toEqual({ ok: true, value: { toasts: [expect.objectContaining({ tone: 'warning',
+        message: 'This sync location is encrypted. Enter its sync passphrase to continue syncing.' })] } });
+    expect(reader.fixture.kv.get(SYNC_BACKEND_KEY)).toBe('file');
+    expect(view().encryption?.rows.filter((row) => row.kind === 'action').map((row) => row.action)).toContainEqual({ type: 'open', flow: 'unlock' });
+    await act(contract, { type: 'open', flow: 'unlock' });
+    await act(contract, { type: 'typed', field: 'current', value: 'synthetic folder phrase' });
+    await act(contract, { type: 'submit', flow: 'unlock' }, crypto.randomUUID());
+    await contract.closeSyncSettings({});
+    expect(await reader.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+    expect(core.useTaskStore.getState()._allTasks.map((task) => task.title)).toContain('Owner folder task');
+    expect(reader.text('data.json')).toBeNull();
+    reader.directory.close();
+});
+
+
+it('offers Dropbox in Settings › Sync after an earlier sync call without the Dropbox owner built the iOS sync without it', async () => {
+    const source = readFileSync(join(import.meta.dir, 'host-entry.ts'), 'utf8');
+    const start = source.indexOf('let iosDropboxControl:'), end = source.indexOf('let iosProjectAttachmentDownload', start);
+    expect(start >= 0 && end > start).toBe(true);
+    let built = 0;
+    const sandbox = createContext({ TextEncoder, JSON, Error, Object, Array, Date, Promise,
+        readNativeIosDropboxConfiguration: (await import('./host-ios-dropbox')).readNativeIosDropboxConfiguration,
+        createNativeSync: (bindings: { dropbox: { configuration(): unknown } }) => ({ built: ++built, dropboxBinding: bindings.dropbox.configuration() ? { owner: 'dropbox' } : null }),
+        nativeSyncBindings: {}, iosCloudKitAvailable: () => false, iosCloudKitRecords: {}, createNativeCloudKitAssets: () => ({}),
+        iosCloudKitCall: () => undefined, iosDirectorySync: null, iosCleanupCallback: null, iosManualSync: null,
+        generateUUID: () => 'uuid', NativeAttachmentCleanupUnconfirmedError, diagnosticsLog: { append: async () => null },
+    });
+    const program = source.slice(start, end) + '\nglobalThis.setControl = (control) => { iosDropboxControl = control; };\nglobalThis.ensure = ensureIosManualSync;';
+    runInContext((await transform(program, { loader: 'ts', target: 'es2022' })).code, sandbox);
+    const control = (text: string) => JSON.parse(text).phase === 'configuration'
+        ? JSON.stringify({ version: 1, clientId: 'publicTest123', redirectUri: 'mindwtr://redirect' }) : JSON.stringify({ current: true });
+    const early = sandbox.ensure();
+    expect(early.dropboxBinding).toBeNull();
+    sandbox.setControl(control);
+    const owned = sandbox.ensure();
+    expect(owned.dropboxBinding).toEqual({ owner: 'dropbox' });
+    sandbox.setControl(null);
+    expect(sandbox.ensure()).toBe(owned);
+    sandbox.setControl(control);
+    expect(sandbox.ensure()).toBe(owned);
+    expect(built).toBe(2);
+});
+
+it('lets a saved File folder switch Settings › Sync to Dropbox, WebDAV or Self-hosted, as RN does', async () => {
+    const { fixture, directory, contract } = await missingFilesFolder({ [SYNC_BACKEND_KEY]: 'file', '@mindwtr_sync_path': 'file:///app/old/data.json', '@mindwtr_sync_path_bookmark': 'b2xkLWZvbGRlcg==' });
+    directory.close();
+    const source = readFileSync(join(import.meta.dir, 'host-entry.ts'), 'utf8');
+    const capabilityStart = source.indexOf('let iosDropboxControl:');
+    const capabilityEnd = source.indexOf('const iosDropboxNowConfigured', capabilityStart);
+    const methodStart = source.indexOf('    iosForegroundSync(name:');
+    const methodEnd = source.indexOf('    gettingStartedOutcome(json: string): string {', methodStart);
+    expect([capabilityStart, capabilityEnd, methodStart, methodEnd].every((value) => value >= 0)).toBe(true);
+    const selected: string[] = [];
+    const sandbox = createContext({ TextEncoder, AbortController, JSON, Error, Object, Array,
+        readNativeIosDropboxConfiguration: (await import('./host-ios-dropbox')).readNativeIosDropboxConfiguration,
+        __mindwtrHostPlatform: 'ios', __mindwtrSyncSecrets: {},
+        submit: (work: (signal: AbortSignal) => Promise<unknown>) => work(new AbortController().signal),
+        localAttachments: {}, nativeSync: null, bootAdapter: {}, iosForegroundFailure: null,
+        iosCleanupCallback: null, iosTaskAttachmentPreparation: false, iosProjectFilePreparation: false,
+        isSandboxMode: () => false, isWorkspaceTransitionActive: () => false, native: () => ({ kvMultiGet: () => '' }),
+        iosCloudKitAvailable: () => false, requireSaved: () => undefined, getPersistenceStatus: () => ({}),
+        keyValue: { get: async (name: string) => fixture.kv.get(name) ?? null }, SYNC_BACKEND_KEY, CLOUD_PROVIDER_KEY,
+        isNativeIosSelfHostedProvider: () => false, contract,
+        iosManualSync: { settingsHost: { encryption: { mode: 'saved-webdav-or-local' } }, assertSelfHostedSyncAdmission: async () => undefined },
+        ensureIosManualSync: () => undefined, diagnosticsLog: { append: async () => undefined },
+        NativeAttachmentCleanupUnconfirmedError, MENU_COMMANDS: {
+            selectSyncBackend: (input: { option: string }) => { selected.push(input.option); return { ok: true, value: { toasts: [] } }; },
+        },
+    });
+    const program = source.slice(capabilityStart, capabilityEnd) + '\n' + 'globalThis.entry = {' + source.slice(methodStart, methodEnd) + '};';
+    runInContext((await transform(program, { loader: 'ts', target: 'es2022' })).code, sandbox);
+    const control = (text: string) => JSON.parse(text).phase === 'configuration'
+        ? JSON.stringify({ version: 1, clientId: 'publicTest123', redirectUri: 'mindwtr://redirect' }) : JSON.stringify({ current: true });
+    for (const option of ['dropbox', 'webdav', 'selfhosted']) {
+        const answer = await sandbox.entry.iosForegroundSync('selectSyncBackend', JSON.stringify({ requestId: crypto.randomUUID(), option }), () => '{}', undefined, control);
+        expect(answer).toEqual({ ok: true, value: { toasts: [] } });
+    }
+    expect(selected).toEqual(['dropbox', 'webdav', 'selfhosted']);
+    expect(fixture.kv.get(SYNC_BACKEND_KEY)).toBe('file');
+    resetForTests();
+});
+
+describe('switching Settings › Sync away from every stored state an RN 1.3.9 upgrade can bring', () => {
+    const states: { label: string; stored: Record<string, string>; cloudKit: boolean; key: boolean; owner?: false }[] = [
+        { label: 'nothing stored', stored: {}, cloudKit: true, key: true },
+        { label: 'off', stored: { [SYNC_BACKEND_KEY]: 'off' }, cloudKit: true, key: true },
+        { label: 'file', stored: { [SYNC_BACKEND_KEY]: 'file', '@mindwtr_sync_path': 'file:///app/old/data.json', '@mindwtr_sync_path_bookmark': 'b2xk' }, cloudKit: true, key: true },
+        { label: 'webdav', stored: { [SYNC_BACKEND_KEY]: 'webdav' }, cloudKit: true, key: true },
+        { label: 'cloud + selfhosted', stored: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted' }, cloudKit: true, key: true },
+        { label: 'cloud + dropbox', stored: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'dropbox' }, cloudKit: true, key: true },
+        { label: 'cloud + dropbox on a build without a Dropbox key', stored: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'dropbox' }, cloudKit: true, key: false },
+        { label: 'cloud + dropbox when the call carries no Dropbox owner', stored: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'dropbox' }, cloudKit: true, key: true, owner: false },
+        { label: 'cloud + an RN-only provider', stored: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'unknown-rn-provider' }, cloudKit: true, key: true },
+        { label: 'cloudkit', stored: { [SYNC_BACKEND_KEY]: 'cloudkit' }, cloudKit: true, key: true },
+        { label: 'cloudkit where iCloud is unavailable', stored: { [SYNC_BACKEND_KEY]: 'cloudkit' }, cloudKit: false, key: true },
+    ];
+    const entry = async (state: typeof states[number]) => {
+        const kv = new Map(Object.entries(state.stored));
+        const calls: string[] = [];
+        const source = readFileSync(join(import.meta.dir, 'host-entry.ts'), 'utf8');
+        const capabilityStart = source.indexOf('let iosDropboxControl:');
+        const capabilityEnd = source.indexOf('const iosDropboxNowConfigured', capabilityStart);
+        const foregroundStart = source.indexOf('    iosDirectorySyncSettings(name:');
+        const foregroundEnd = source.indexOf('    beginStartupPrompts(json: string): string {', foregroundStart);
+        expect([capabilityStart, capabilityEnd, foregroundStart, foregroundEnd].every((value) => value >= 0)).toBe(true);
+        const command = (name: string) => (input: { option?: string }) => { calls.push(name + (input.option ? ':' + input.option : '')); return { ok: true, value: { toasts: [] } }; };
+        const sandbox = createContext({ TextEncoder, AbortController, JSON, Error, Object, Array, Date,
+            readNativeIosDropboxConfiguration: (await import('./host-ios-dropbox')).readNativeIosDropboxConfiguration,
+            __mindwtrHostPlatform: 'ios', __mindwtrSyncSecrets: {}, __mindwtrFileSyncCall: () => undefined,
+            submit: (work: (signal: AbortSignal) => Promise<unknown>) => work(new AbortController().signal),
+            localAttachments: {}, nativeSync: null, bootAdapter: {}, iosForegroundFailure: null, iosDirectorySync: null,
+            iosCleanupCallback: null, iosTaskAttachmentPreparation: false, iosProjectFilePreparation: false,
+            isSandboxMode: () => false, isWorkspaceTransitionActive: () => false, native: () => ({ kvMultiGet: () => '' }),
+            iosCloudKitAvailable: () => state.cloudKit, requireSaved: () => undefined, getPersistenceStatus: () => ({}), flushPendingSave: async () => undefined,
+            keyValue: { get: async (name: string) => kv.get(name) ?? null }, SYNC_BACKEND_KEY, CLOUD_PROVIDER_KEY,
+            isNativeIosSelfHostedProvider: (provider: string | null) => !provider?.trim() || provider.trim() === 'selfhosted',
+            contract: { getSyncSettings: () => ({ ok: true, value: { panel: { kind: 'off' }, backend: { options: [] } } }) },
+            iosManualSync: { settingsHost: { encryption: { mode: 'saved-webdav-or-local' } }, assertSelfHostedSyncAdmission: async () => undefined },
+            ensureIosManualSync: () => ({ settingsHost: { encryption: {} }, encryptionState: {} }),
+            createIosDirectoryFileSync: () => ({ close: () => undefined }), nativeSyncBindings: {},
+            diagnosticsLog: { append: async () => undefined }, NativeAttachmentCleanupUnconfirmedError,
+            MENU_COMMANDS: { selectSyncBackend: command('select'), openSyncSettings: command('open') },
+        });
+        const program = source.slice(capabilityStart, capabilityEnd) + '\n' + 'globalThis.entry = {' + source.slice(foregroundStart, foregroundEnd) + '};';
+        runInContext((await transform(program, { loader: 'ts', target: 'es2022' })).code, sandbox);
+        const control = state.key && state.owner !== false ? (text: string) => JSON.parse(text).phase === 'configuration'
+            ? JSON.stringify({ version: 1, clientId: 'publicTest123', redirectUri: 'mindwtr://redirect' }) : JSON.stringify({ current: true }) : undefined;
+        return { sandbox, calls, kv, control };
+    };
+    it.each(states)('opens Settings › Sync and selects every offered backend from $label without touching the stored choice', async (state) => {
+        const { sandbox, calls, kv, control } = await entry(state);
+        const before = JSON.stringify([...kv]);
+        expect(await sandbox.entry.iosForegroundSync('openSyncSettings', '{}', () => '{}', undefined, control)).toEqual({ ok: true, value: { toasts: [] } });
+        const targets = ['webdav', 'selfhosted', ...(control ? ['dropbox'] : []), ...(state.cloudKit ? ['cloudkit'] : [])];
+        for (const option of targets) {
+            const answer = await sandbox.entry.iosForegroundSync('selectSyncBackend', JSON.stringify({ requestId: crypto.randomUUID(), option }), () => '{}', undefined, control);
+            expect({ option, answer }).toEqual({ option, answer: { ok: true, value: { toasts: [] } } });
+        }
+        for (const option of ['off', 'file']) {
+            const answer = await sandbox.entry.iosDirectorySyncSettings('selectSyncBackend', JSON.stringify({ requestId: crypto.randomUUID(), option }), () => '{}');
+            expect({ option, answer }).toEqual({ option, answer: { ok: true, value: { toasts: [] } } });
+        }
+        expect(calls).toEqual(['open', ...[...targets, 'off', 'file'].map((option) => 'select:' + option)]);
+        expect(JSON.stringify([...kv])).toBe(before);
+    });
 });

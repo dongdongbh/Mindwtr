@@ -1,4 +1,4 @@
-import type { AiSettings, AppData, GtdSettings, SavedFilter, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings } from './types';
+import type { AiSettings, AppData, GtdSettings, SavedFilter, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings, TaskEditorFieldId } from './types';
 import { mergeTaxonomyCatalog } from './taxonomy-catalog';
 import {
     AI_PROVIDER_VALUE_SET,
@@ -32,7 +32,7 @@ import { chooseDeterministicWinner } from './sync-signatures';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 import { normalizeExternalCalendarColor } from './external-calendar-colors';
 import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
-import { DEFAULT_TASK_EDITOR_HIDDEN } from './task-editor-layout';
+import { isDefaultTaskEditorHiddenList } from './task-editor-layout';
 import { logInfo } from './logger';
 
 const parseSyncTimestamp = (value?: string): number => {
@@ -58,8 +58,7 @@ const isMigrationTaskEditorDefault = (value: Record<string, unknown>): boolean =
         && value.defaultsVersion > 0
         && Object.keys(value).every((field) => field === 'hidden' || field === 'defaultsVersion')
         && Array.isArray(hidden)
-        && hidden.length === DEFAULT_TASK_EDITOR_HIDDEN.length
-        && DEFAULT_TASK_EDITOR_HIDDEN.every((field) => hidden.includes(field));
+        && isDefaultTaskEditorHiddenList(hidden as TaskEditorFieldId[]);
 };
 
 const getSavedFilterOperationTime = (filter: SavedFilter): number => {
@@ -83,6 +82,9 @@ const legacySavedFilterProjection = (filter: SavedFilter, inventedAt: string | u
 
     delete criteria.anyDateRange;
     delete criteria.excludedProjects;
+    if (Array.isArray(criteria.timeEstimates)) {
+        criteria.timeEstimates = criteria.timeEstimates.filter((estimate) => estimate !== 'none');
+    }
     for (const field of ['dueDateRange', 'startDateRange']) {
         const range = criteria[field];
         if (isObjectRecord(range) && typeof range.preset === 'string'
@@ -252,6 +254,23 @@ export const restoreDeviceLocalAiSettings = (merged: AppData, deviceLocal: AppDa
     }
     return { ...merged, settings: { ...merged.settings, ai } };
 };
+
+const restoreDeviceLocalSecurity = (merged: AppData, deviceLocal: AppData): AppData => {
+    const security = deviceLocal.settings.security;
+    if (security === undefined || isDeepJsonEqual(security, merged.settings.security)) return merged;
+    logInfo('Synced App Lock value ignored', {
+        scope: 'sync',
+        context: {
+            releaseCheck: 'v1.4.0/app-lock-device-local',
+            outcome: 'synced-ignored',
+            enabled: security.mobileAppLockEnabled === true,
+        },
+    });
+    return { ...merged, settings: { ...merged.settings, security: cloneSettingValue(security) } };
+};
+
+export const restoreDeviceLocalSettings = (merged: AppData, deviceLocal: AppData): AppData =>
+    restoreDeviceLocalSecurity(restoreDeviceLocalAiSettings(merged, deviceLocal), deviceLocal);
 
 const SETTINGS_SYNC_GROUP_KEYS: SettingsSyncGroup[] = ['appearance', 'language', 'gtd', 'externalCalendars', 'ai', 'savedFilters'];
 const SETTINGS_SYNC_UPDATED_AT_KEYS: Array<SettingsSyncGroup | 'preferences'> = ['preferences', ...SETTINGS_SYNC_GROUP_KEYS];

@@ -441,6 +441,7 @@
             return this.protocol + '//' + credentials + this.host + this.pathname + query + this.hash;
         };
         global.URL.prototype.toJSON = function () { return this.toString(); };
+        Object.defineProperty(global.URL.prototype, 'href', { configurable: true, get: function () { return this.toString(); } });
     }
 
     if (typeof global.URLSearchParams !== 'function') {
@@ -889,15 +890,36 @@
     }
 
 
+    var IOS_SECRET_SLOTS = 2;
+    var iosSecretsInFlight = 0;
+    var iosSecretsWaiting = [];
+    var releaseIosSecretSlot = function () {
+        iosSecretsInFlight -= 1;
+        var waiting = iosSecretsWaiting.shift();
+        if (waiting) waiting();
+    };
     var secretCall = function (op, key, value, refuse, accessibility) {
         return new Promise(function (resolve, reject) {
             if (refuse) refuseIfCancelled();
+            var ios = global.__mindwtrHostPlatform === 'ios';
             var payload = { op: op, key: String(key), value: value };
-            if (op === 'set' && global.__mindwtrHostPlatform === 'ios' && accessibility !== undefined) payload.accessibility = accessibility;
-            startIo(hostCall(native().secretCall(JSON.stringify(payload))), function (answer) {
-                if (answer.error !== undefined) reject(new Error(answer.error));
-                else resolve(op === 'get' ? answer.value : undefined);
-            });
+            if (op === 'set' && ios && accessibility !== undefined) payload.accessibility = accessibility;
+            var send = function () {
+                if (ios) iosSecretsInFlight += 1;
+                try {
+                    if (refuse) refuseIfCancelled();
+                    startIo(hostCall(native().secretCall(JSON.stringify(payload))), function (answer) {
+                        if (ios) releaseIosSecretSlot();
+                        if (answer.error !== undefined) reject(new Error(answer.error));
+                        else resolve(op === 'get' ? answer.value : undefined);
+                    });
+                } catch (error) {
+                    if (ios) releaseIosSecretSlot();
+                    reject(error);
+                }
+            };
+            if (ios && iosSecretsInFlight >= IOS_SECRET_SLOTS) iosSecretsWaiting.push(send);
+            else send();
         });
     };
     var secrets = function (refuse) {

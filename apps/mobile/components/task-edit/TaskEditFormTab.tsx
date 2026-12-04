@@ -339,6 +339,7 @@ function TaskEditFormTabComponent({
     const schedulingFilledCount = countFilledFields(schedulingFields);
     const organizationFilledCount = countFilledFields(organizationFields);
     const detailsFilledCount = countFilledFields(detailsFields);
+    const sectionResetKey = `${formResetKey ?? 'task'}:${draft ? 'loaded' : 'pending'}`;
 
     return (
         <View
@@ -473,17 +474,20 @@ function TaskEditFormTabComponent({
                                 <Text style={[styles.copilotText, { color: tc.text }]}>
                                     {t('copilot.suggested')}
                                 </Text>
-                                {pendingCopilotParts.map((part) => (
-                                    <TouchableOpacity
-                                        key={`${part.kind}:${part.value}`}
-                                        accessibilityRole="button"
-                                        accessibilityLabel={part.value}
-                                        style={[styles.copilotChip, { borderColor: tc.border, backgroundColor: tc.cardBg }]}
-                                        onPress={() => applyCopilotPart(part)}
-                                    >
-                                        <Text style={[styles.copilotText, { color: tc.text }]}>{part.value}</Text>
-                                    </TouchableOpacity>
-                                ))}
+                                {pendingCopilotParts.map((part) => {
+                                    const label = part.kind === 'area' ? `${t('taskEdit.areaLabel')}: ${part.label}` : part.value;
+                                    return (
+                                        <TouchableOpacity
+                                            key={`${part.kind}:${part.value}`}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={label}
+                                            style={[styles.copilotChip, { borderColor: tc.border, backgroundColor: tc.cardBg }]}
+                                            onPress={() => applyCopilotPart(part)}
+                                        >
+                                            <Text style={[styles.copilotText, { color: tc.text }]}>{label}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                                 {pendingCopilotParts.length > 1 && (
                                     <TouchableOpacity
                                         accessibilityRole="button"
@@ -540,7 +544,7 @@ function TaskEditFormTabComponent({
 
                     {schedulingFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:scheduling`}
+                            resetKey={`${sectionResetKey}:scheduling`}
                             title={t('taskEdit.scheduling')}
                             badge={schedulingFilledCount}
                             defaultExpanded={sectionOpenDefaults.scheduling || schedulingFilledCount > 0}
@@ -554,7 +558,7 @@ function TaskEditFormTabComponent({
 
                     {organizationFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:organization`}
+                            resetKey={`${sectionResetKey}:organization`}
                             title={t('taskEdit.organization')}
                             badge={organizationFilledCount}
                             defaultExpanded={sectionOpenDefaults.organization || organizationFilledCount > 0}
@@ -567,7 +571,7 @@ function TaskEditFormTabComponent({
 
                     {detailsFields.length > 0 && (
                         <CollapsibleSection
-                            resetKey={`${formResetKey ?? 'task'}:details`}
+                            resetKey={`${sectionResetKey}:details`}
                             title={t('taskEdit.details')}
                             badge={detailsFilledCount}
                             defaultExpanded={sectionOpenDefaults.details || detailsFilledCount > 0}

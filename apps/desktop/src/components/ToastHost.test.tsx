@@ -5,8 +5,11 @@ import { useUiStore } from '../store/ui-store';
 import { ToastHost } from './ToastHost';
 
 vi.mock('../contexts/language-context', () => ({
-    useLanguage: () => ({ t: (key: string) => key === 'common.dismiss' ? 'Dismiss' : key }),
+    useLanguage: () => ({ t: (key: string) => ({ 'common.dismiss': 'Dismiss', 'settings.notifications': 'Notifications' })[key] ?? key }),
 }));
+
+const region = () => screen.getByRole('region', { name: 'Notifications' });
+const toastItems = () => Array.from(region().children) as HTMLElement[];
 
 const showToast = (...args: Parameters<ReturnType<typeof useUiStore.getState>['showToast']>) => {
     act(() => useUiStore.getState().showToast(...args));
@@ -23,13 +26,31 @@ describe('ToastHost', () => {
         vi.useRealTimers();
     });
 
+    it('keeps one polite live region mounted before any toast arrives, above portal dialogs', () => {
+        render(<ToastHost />);
+        const host = region();
+        expect(host).toHaveAttribute('aria-live', 'polite');
+        expect(host).toBeEmptyDOMElement();
+        expect(host).toHaveClass('z-[85]');
+        expect(host).not.toHaveClass('z-50');
+
+        showToast('Saved', 'success', 0);
+        expect(region()).toBe(host);
+        expect(within(host).getByText('Saved')).toBeInTheDocument();
+        expect(within(host).queryByRole('status')).toBeNull();
+        expect(within(host).queryByRole('alert')).toBeNull();
+
+        showToast('Sync failed', 'error', 0);
+        expect(within(host).getByRole('alert')).toHaveTextContent('Sync failed');
+    });
+
     it('uses an opaque surface while retaining severity borders', () => {
         showToast('Success', 'success', 0);
         showToast('Error', 'error', 0);
         showToast('Info', 'info', 0);
         render(<ToastHost />);
 
-        const statuses = screen.getAllByRole('status');
+        const statuses = toastItems();
         statuses.forEach((toast) => expect(toast).toHaveClass('bg-popover', 'text-popover-foreground'));
         expect(statuses[0]).toHaveClass('border-success');
         expect(statuses[1]).toHaveClass('border-destructive');
@@ -43,13 +64,13 @@ describe('ToastHost', () => {
     it('pauses a toast added while the host is already hovered', async () => {
         render(<ToastHost />);
         showToast('First', 'info', 1000);
-        const host = screen.getByRole('status').parentElement!;
+        const host = region();
 
         await act(async () => vi.advanceTimersByTimeAsync(400));
         fireEvent.pointerEnter(host);
         showToast('Second', 'info', 1000);
         await act(async () => vi.advanceTimersByTimeAsync(2000));
-        expect(screen.getAllByRole('status')).toHaveLength(2);
+        expect(toastItems()).toHaveLength(2);
 
         fireEvent.pointerLeave(host);
         await act(async () => vi.advanceTimersByTimeAsync(600));
@@ -63,8 +84,8 @@ describe('ToastHost', () => {
         const action = vi.fn();
         render(<ToastHost />);
         showToast('Retry sync', 'error', 1000, { label: 'Retry', onClick: action });
-        const toast = screen.getByRole('status');
-        const host = toast.parentElement!;
+        const [toast] = toastItems();
+        const host = region();
         const actionButton = within(toast).getByRole('button', { name: 'Retry' });
 
         fireEvent.pointerEnter(host);
@@ -81,7 +102,7 @@ describe('ToastHost', () => {
     it('resumes a hovered toast when the host unmounts and keeps dismiss operable', async () => {
         const view = render(<ToastHost />);
         showToast('Unmounted', 'info', 1000);
-        fireEvent.pointerEnter(screen.getByRole('status').parentElement!);
+        fireEvent.pointerEnter(region());
 
         view.unmount();
         await act(async () => vi.advanceTimersByTimeAsync(1000));

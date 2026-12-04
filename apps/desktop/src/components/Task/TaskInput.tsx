@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEventHandler, KeyboardEventHandler, RefObject } from 'react';
-import { captureAutocompleteTrigger, getTaskContextMatches, resolveFeatureFlags, useTaskStore, type Area, type Project, type TaskPriority } from '@mindwtr/core';
+import { QUICK_ADD_STATUS_COMMANDS, captureAutocompleteTrigger, getTaskContextMatches, resolveFeatureFlags, useTaskStore, type Area, type Project, type QuickAddStatusCommand, type TaskPriority } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import {
@@ -14,7 +14,7 @@ import { Sparkles } from 'lucide-react';
 type TriggerType = 'project' | 'context' | 'tag' | 'area' | 'person' | 'command';
 type SlashCommand =
     | 'due' | 'start' | 'review' | 'remind-due' | 'remind-start' | 'note' | 'link' | 'energy' | 'priority' | 'area' | 'estimate' | 'duration'
-    | 'inbox' | 'next' | 'waiting' | 'someday' | 'reference' | 'done' | 'archived' | '*';
+    | QuickAddStatusCommand | '*';
 
 interface TriggerState {
     type: TriggerType;
@@ -82,6 +82,8 @@ export type TaskInputAcceptedSuggestion =
     | { kind: 'person'; label: string; value: string }
     | { kind: 'command'; label: string; value: string; command: SlashCommand };
 
+type SuggestionResult = boolean | 'insert';
+
 interface TaskInputProps {
     id?: string;
     value: string;
@@ -92,7 +94,7 @@ interface TaskInputProps {
     areas?: Area[];
     people?: readonly string[];
     onCreateProject?: (title: string) => Promise<string | null>;
-    onAcceptSuggestion?: (suggestion: TaskInputAcceptedSuggestion) => boolean | Promise<boolean>;
+    onAcceptSuggestion?: (suggestion: TaskInputAcceptedSuggestion) => SuggestionResult | Promise<SuggestionResult>;
     placeholder?: string;
     className?: string;
     containerClassName?: string;
@@ -121,13 +123,7 @@ const SLASH_COMMANDS: Array<{
     { command: 'estimate', hint: '<duration>', requiresArgument: true },
     { command: 'duration', hint: '<duration>', requiresArgument: true },
     { command: 'area', hint: '<name>', requiresArgument: true },
-    { command: 'next', requiresArgument: false },
-    { command: 'waiting', requiresArgument: false },
-    { command: 'someday', requiresArgument: false },
-    { command: 'reference', requiresArgument: false },
-    { command: 'inbox', requiresArgument: false },
-    { command: 'done', requiresArgument: false },
-    { command: 'archived', requiresArgument: false },
+    ...QUICK_ADD_STATUS_COMMANDS.map((command) => ({ command, requiresArgument: false })),
     { command: '*', requiresArgument: false },
 ];
 
@@ -176,6 +172,7 @@ function getSlashCommandOptions(query: string, prioritiesEnabled: boolean, timeE
                 ? command === rawCommandQuery
                 : command.startsWith(rawCommandQuery) || command.includes(rawCommandQuery))
         ))
+        .sort((a, b) => Number(!a.command.startsWith(rawCommandQuery)) - Number(!b.command.startsWith(rawCommandQuery)))
         .map(({ command, hint, requiresArgument }) => {
             const label = requiresArgument
                 ? `/${command}:${rawValue || hint || ''}`
@@ -524,8 +521,8 @@ export function TaskInput({
                         : option.kind === 'context'
                             ? { kind: 'context', label: option.label, value: option.value }
                             : { kind: 'tag', label: option.label, value: option.value };
-            const handled = await onAcceptSuggestion(acceptedSuggestion);
-            if (handled) {
+            const result = await onAcceptSuggestion(acceptedSuggestion);
+            if (result === true) {
                 const next = removeAcceptedTriggerText(active.text, activeTrigger);
                 pushUndoEntry(active.text, active.selection);
                 valueRef.current = next.value;
@@ -534,7 +531,7 @@ export function TaskInput({
                 scheduleSelectionRestore({ start: next.caret, end: next.caret });
                 return;
             }
-            if (option.kind === 'command') {
+            if (result === false && option.kind === 'command') {
                 closeTrigger();
                 return;
             }

@@ -1192,4 +1192,69 @@ final class BackupDocumentHostTests: XCTestCase {
         try assertWarningCodesOnly(await core.mergeBackupImport(preview.id))
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
+
+
+    func testResultModelValidatorAcceptsEveryCoreOperationResultAndRejectsDrift() async throws {
+        let core = host(); _ = try await core.start()
+        _ = try await capture(core, "Existing before result models")
+        var replies: [String] = []
+        func importReply(_ name: String, _ text: String, _ action: NativeBackupImportAction) async throws -> String {
+            let url = root.appendingPathComponent(name)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            let preview = try await core.prepareBackupImport(url, action: action)
+            XCTAssertEqual(try object(preview.json)["valid"] as? Bool, true, name)
+            return try await core.mergeBackupImport(preview.id)
+        }
+        let (mergeURL, _) = try await source(core, title: "Result model merge")
+        let merge = try await core.prepareBackupImport(mergeURL)
+        replies.append(try await core.mergeBackupImport(merge.id))
+        let mergeRoster = try await snapshots(core)
+        let mergeSnapshot = try json(XCTUnwrap(mergeRoster.first))
+        let csvID = UUID().uuidString.lowercased()
+        replies.append(try await importReply("result-model.csv",
+            "Title,Status,Project,Section,Area,Checklist,Due Date,ID\nResult model CSV,next,,,,,,\(csvID)\n", .csv))
+        replies.append(try await importReply("Result.csv",
+            "TYPE,CONTENT,PRIORITY,INDENT,DATE,DESCRIPTION\ntask,Result model Todoist,1,1,,\n", .todoist))
+        replies.append(try await importReply("TickTick.csv",
+            "Folder Name,List Name,Title,Content,Due Date,Is All Day,Repeat,Tags,Status,taskId,parentId\nWork,Launch,Result model TickTick,,,,,,0,300,\n", .ticktick))
+        let (replaceURL, _) = try await source(core, title: "Result model replace")
+        let replace = try await core.prepareBackupImport(replaceURL, action: .replace)
+        let replaceReply = try await core.mergeBackupImport(replace.id)
+        replies.append(replaceReply)
+        let replaceName = try XCTUnwrap(try object(replaceReply)["snapshotName"] as? String)
+        let roster = try await snapshots(core)
+        let undoSnapshot = try json(XCTUnwrap(roster.first { $0["name"] as? String == replaceName }))
+        replies.append(try await core.restoreBackupSnapshot(undoSnapshot))
+        replies.append(try await core.restoreBackupSnapshot(mergeSnapshot))
+        var operations: [String] = []
+        var models: [[String: Any]] = []
+        for reply in replies {
+            operations.append(try XCTUnwrap(try object(reply)["operation"] as? String))
+            models.append(try object(await core.backupDocumentResultModel(reply)))
+        }
+        XCTAssertEqual(operations, ["merge", "csv", "todoist", "ticktick", "replace", "restore", "restore"])
+        for (index, model) in models.enumerated() {
+            XCTAssertTrue(NativeBackupResultModel.accepts(model), operations[index] + " result model must be accepted")
+        }
+        var valid = try XCTUnwrap(models.first)
+        valid["durationMs"] = NSNull()
+        XCTAssertTrue(NativeBackupResultModel.accepts(valid))
+        valid["durationMs"] = 2500
+        XCTAssertTrue(NativeBackupResultModel.accepts(valid))
+        var missing = valid; missing.removeValue(forKey: "title")
+        var nonString = valid; nonString["message"] = 7
+        var emptyTitle = valid; emptyTitle["title"] = ""
+        var extra = valid; extra["unexpected"] = "value"
+        var noDuration = valid; noDuration.removeValue(forKey: "durationMs")
+        var negative = valid; negative["durationMs"] = -1
+        var fraction = valid; fraction["durationMs"] = 1.5
+        var boolean = valid; boolean["durationMs"] = true
+        var text = valid; text["durationMs"] = "2500"
+        let rejected: [(String, [String: Any])] = [("missing", missing), ("non-string", nonString), ("empty title", emptyTitle),
+            ("extra", extra), ("no duration", noDuration), ("negative", negative), ("fraction", fraction),
+            ("boolean", boolean), ("text duration", text)]
+        for (name, model) in rejected {
+            XCTAssertFalse(NativeBackupResultModel.accepts(model), name)
+        }
+    }
 }

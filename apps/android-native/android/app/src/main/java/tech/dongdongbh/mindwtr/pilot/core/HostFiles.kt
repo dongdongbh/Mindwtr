@@ -98,8 +98,8 @@ class HostFiles(
             val size = checkNotNull(content) { "No content resolver" }.size(uri)
             return JSONObject().put("exists", true).put("isDirectory", false).put("uri", uri).apply { size?.let { put("size", it) } }
         }
-        val file = local(uri)
-        if (!file.exists()) return JSONObject().put("exists", false).put("isDirectory", false).put("uri", uri)
+        val file = try { local(uri) } catch (_: IllegalArgumentException) { null }
+        if (file == null || !file.exists()) return JSONObject().put("exists", false).put("isDirectory", false).put("uri", uri)
 
         return JSONObject().put("exists", true).put("isDirectory", file.isDirectory).put("uri", uri)
             .put("size", if (file.isDirectory) 0 else file.length()).put("modificationTime", file.lastModified() / 1000.0)

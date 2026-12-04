@@ -175,4 +175,32 @@ describe('keyboard guard', () => {
         expect(press({ key: 'p', ctrlKey: true })).toBe(false);
         expect(rightClick()).toBe(false);
     });
+
+    it('blocks Enter and Space on a control beneath the lock screen, but not on the lock screen itself', () => {
+        installAppLockKeyboardGuard();
+        const hiddenButton = document.createElement('button');
+        const lockScreen = document.createElement('div');
+        lockScreen.setAttribute('data-app-lock-screen', '');
+        const unlockButton = document.createElement('button');
+        lockScreen.append(unlockButton);
+        document.body.append(hiddenButton, lockScreen);
+        const press = (target: Element, type: 'keydown' | 'keyup', key: string) => {
+            const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+
+        resetAppLockStoreForTests({ enabled: true, locked: true });
+        for (const type of ['keydown', 'keyup'] as const) {
+            expect(press(hiddenButton, type, 'Enter')).toBe(true);
+            expect(press(hiddenButton, type, ' ')).toBe(true);
+            expect(press(unlockButton, type, 'Enter')).toBe(false);
+            expect(press(unlockButton, type, ' ')).toBe(false);
+        }
+
+        resetAppLockStoreForTests({ enabled: true, locked: false });
+        expect(press(hiddenButton, 'keydown', 'Enter')).toBe(false);
+        hiddenButton.remove();
+        lockScreen.remove();
+    });
 });

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
     generateDicewarePassphrase,
+    isSyncEncryptionReconciliationRequiredError,
     isSyncEncryptionRemoteVersionUnavailableError,
     SYNC_ENCRYPTION_BACKEND_INCOMPATIBLE,
     type SyncBackend,
     type SyncEncryptionTransitionProgress,
     type SyncEncryptionTransitionKind,
+    type SyncEncryptionUpgradeOptions,
+    type SyncEncryptionUpgradeReconciliationDetails,
 } from '@mindwtr/core';
 
 import { logError } from '../../../../lib/app-log';
@@ -62,6 +65,7 @@ export function useSyncEncryptionSettings(
     const [progress, setProgress] = useState<SyncEncryptionTransitionProgress | null>(null);
     const [error, setError] = useState<SyncEncryptionErrorKind | null>(null);
     const [warning, setWarning] = useState<SyncEncryptionWarningKind | null>(null);
+    const [upgradeReconciliation, setUpgradeReconciliation] = useState<SyncEncryptionUpgradeReconciliationDetails | null>(null);
 
 
     const readState = useCallback(async (): Promise<SyncEncryptionController['state']> => {
@@ -126,13 +130,17 @@ export function useSyncEncryptionSettings(
         try {
             await operation(setProgress);
             succeeded = true;
+            setUpgradeReconciliation(null);
         } catch (failure) {
             void logError(failure, { scope: 'sync-encryption', step: 'transition' });
             if (isSyncEncryptionCleanupDeferredError(failure)) {
                 succeeded = true;
                 setWarning('cleanup-deferred');
+                setUpgradeReconciliation(null);
             } else {
-                setError(classify?.(failure) ?? classifyFailure(failure, terminal));
+                const nextError = classify?.(failure) ?? classifyFailure(failure, terminal);
+                setError(nextError);
+                setUpgradeReconciliation(isSyncEncryptionReconciliationRequiredError(failure) ? failure.details : null);
             }
         }
 
@@ -150,8 +158,10 @@ export function useSyncEncryptionSettings(
         'generic',
     ), [run]);
 
-    const upgrade = useCallback((passphrase: string) => run(
-        (onProgress) => SyncService.upgradeSyncEncryption(passphrase, onProgress),
+    const upgrade = useCallback((passphrase: string, options?: SyncEncryptionUpgradeOptions) => run(
+        (onProgress) => (options
+            ? SyncService.upgradeSyncEncryption(passphrase, onProgress, options)
+            : SyncService.upgradeSyncEncryption(passphrase, onProgress)),
         'generic',
         classifySyncEncryptionUpgradeFailure,
     ), [run]);
@@ -229,7 +239,11 @@ export function useSyncEncryptionSettings(
         progress,
         error,
         warning,
-        clearError: useCallback(() => setError(null), []),
+        upgradeReconciliation,
+        clearError: useCallback(() => {
+            setError(null);
+            setUpgradeReconciliation(null);
+        }, []),
         clearWarning: useCallback(() => setWarning(null), []),
         retryState,
         generatePassphrase: useCallback(() => generateDicewarePassphrase(), []),

@@ -1,5 +1,9 @@
 # Mindwtr Mobile
 
+> **Legacy app (frozen at 1.3.x).** The React Native mobile app is frozen after release 1.3.9. It never ships 1.4.x and gets no new work. Since 1.4.0, mobile work goes only to the native apps: [`apps/ios-native`](../ios-native/README.md) (Swift + SwiftUI) and [`apps/android-native`](../android-native/README.md) (Kotlin + Jetpack Compose).
+>
+> This directory stays in the repository for now because the native apps still compile shared modules from `apps/mobile/modules` (such as `sync-file-lock`, `attachment-file-installer`, `cloudkit-sync`, `watch-connectivity`, `whisper-engine`, and `android-widget`) and the iOS widget and Watch sources (`apps/mobile/widgets-ios`, `apps/mobile/targets/watch`), the F-Droid and IzzyOnDroid build recipes still point here until they switch to native, and parity test fixtures were captured from it. It will be removed once native has been rolled out for at least 30 days and two native maintenance releases have shipped.
+
 React Native mobile app for the Mindwtr productivity system.
 
 ## Features

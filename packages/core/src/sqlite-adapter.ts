@@ -10,6 +10,7 @@ export type CalendarSyncEntry = {
 };
 import { SEARCH_RESULT_LIMIT, StorageConflictError, type SearchProjectResult, type SearchResults, type SearchTaskResult, type TaskQueryOptions } from './storage';
 import { taskEditValuesEqual } from './json-value-equality';
+import { readSiriReminderReceipt, type SiriReminderReceipt } from './siri-reminder-receipts';
 import { buildTaskWhere } from './task-query';
 import { FTS_MAINTENANCE_TRIGGERS, SQLITE_BASE_SCHEMA, SQLITE_FTS_SCHEMA, SQLITE_INDEX_SCHEMA } from './sqlite-schema';
 import { normalizeTaskStatus } from './task-status';
@@ -909,12 +910,29 @@ export class SqliteAdapter {
     }
 
     private async ensureProjectColumns() {
-        const columns = await this.client.all<{ name?: string }>('PRAGMA table_info(projects)');
-        const names = new Set(columns.map((col) => col.name));
-        const definitions = PROJECT_SQLITE_MIGRATION_COLUMNS;
-        for (const definition of definitions) {
-            if (!names.has(definition.name)) {
-                await this.client.run(definition.sql);
+        const projectColumnNames = async () => new Set(
+            (await this.client.all<{ name?: string }>('PRAGMA table_info(projects)')).map((col) => col.name),
+        );
+        const names = await projectColumnNames();
+        if (names.has('repeatAfterMonths') || PROJECT_SQLITE_MIGRATION_COLUMNS.some(({ name }) => !names.has(name))) {
+            await this.client.run('BEGIN IMMEDIATE');
+            try {
+                const currentNames = await projectColumnNames();
+                for (const definition of PROJECT_SQLITE_MIGRATION_COLUMNS) {
+                    if (!currentNames.has(definition.name)) await this.client.run(definition.sql);
+                }
+                if (currentNames.has('repeatAfterMonths')) {
+                    await this.client.run(`
+                        UPDATE projects SET repeatAfterCount = repeatAfterMonths, repeatAfterUnit = 'month'
+                        WHERE repeatAfterCount IS NULL AND repeatAfterUnit IS NULL
+                            AND typeof(repeatAfterMonths) = 'integer' AND repeatAfterMonths BETWEEN 1 AND 1200
+                    `);
+                    await this.client.run('ALTER TABLE projects DROP COLUMN repeatAfterMonths');
+                }
+                await this.client.run('COMMIT');
+            } catch (error) {
+                await this.client.run('ROLLBACK').catch(() => undefined);
+                throw error;
             }
         }
         await this.client.run(
@@ -1519,16 +1537,56 @@ export class SqliteAdapter {
     }
 
     async saveDataIfUnchanged(data: AppData, expectedData: AppData): Promise<void> {
-        return this.exclusive('saveDataIfUnchanged', async () => {
-            const current = await this.getDataNow(undefined, true);
-            if (!taskEditValuesEqual(current, expectedData)) throw new StorageConflictError();
-            const token = this.readTokenOf(current);
-            if (!token) throw new Error('SQLite conditional write has no read token');
-            await this.saveDataNow(data, { token, onStale: () => new StorageConflictError() });
+        return this.exclusive('saveDataIfUnchanged', () => this.saveDataIfUnchangedNow(data, expectedData));
+    }
+
+    async getSiriReminderReceipt(id: string): Promise<SiriReminderReceipt | null> {
+        return this.exclusive('getSiriReminderReceipt', async () => {
+            const table = await this.client.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'siri_reminder_receipts'");
+            if (!table) return null;
+            const row = await this.client.get<{ fingerprint: string; reply: string }>(
+                'SELECT fingerprint, reply FROM siri_reminder_receipts WHERE request_id = ?', [id]);
+            return row ? readSiriReminderReceipt(id, row.fingerprint, row.reply) : null;
         });
     }
 
-    protected async saveDataNow(data: AppData, options?: { token?: SqliteReadToken } & SqliteStaleOption): Promise<void> {
+    async saveSiriReminder(data: AppData, expectedData: AppData, receipt: SiriReminderReceipt, canWrite: () => boolean,
+        claimedIds?: readonly string[]): Promise<void> {
+        return this.exclusive('saveSiriReminder', async () => {
+            if (!canWrite()) throw new StorageConflictError();
+            const reply = JSON.stringify(receipt.task);
+            readSiriReminderReceipt(receipt.id, receipt.fingerprint, reply);
+            await this.saveDataIfUnchangedNow(data, expectedData, async () => {
+                if (!canWrite()) throw new StorageConflictError();
+                await this.client.run(`CREATE TABLE IF NOT EXISTS siri_reminder_receipts (
+                    request_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, reply TEXT NOT NULL, saved_at INTEGER NOT NULL
+                )`);
+                if (await this.client.get('SELECT 1 FROM siri_reminder_receipts WHERE request_id = ?', [receipt.id])) {
+                    throw new StorageConflictError();
+                }
+                const now = Date.now();
+                if (claimedIds) {
+                    const retained = [receipt.id, ...claimedIds];
+                    await this.client.run(
+                        `DELETE FROM siri_reminder_receipts WHERE saved_at < ? AND request_id NOT IN (${retained.map(() => '?').join(', ')})`,
+                        [now - 24 * 60 * 60 * 1000, ...retained]);
+                }
+                await this.client.run('INSERT INTO siri_reminder_receipts (request_id, fingerprint, reply, saved_at) VALUES (?, ?, ?, ?)',
+                    [receipt.id, receipt.fingerprint, reply, now]);
+                if (!canWrite()) throw new StorageConflictError();
+            });
+        });
+    }
+
+    private async saveDataIfUnchangedNow(data: AppData, expectedData: AppData, beforeCommit?: () => Promise<void>): Promise<void> {
+        const current = await this.getDataNow(undefined, true);
+        if (!taskEditValuesEqual(current, expectedData)) throw new StorageConflictError();
+        const token = this.readTokenOf(current);
+        if (!token) throw new Error('SQLite conditional write has no read token');
+        await this.saveDataNow(data, { token, onStale: () => new StorageConflictError(), beforeCommit });
+    }
+
+    protected async saveDataNow(data: AppData, options?: { token?: SqliteReadToken; beforeCommit?: () => Promise<void> } & SqliteStaleOption): Promise<void> {
         await this.ensureSchemaNow();
         const token = options?.token;
         if (options?.onStale && !token) {
@@ -1955,6 +2013,7 @@ export class SqliteAdapter {
 
             saveStep = 'before-commit';
             await this.beforeCommit({ data });
+            if (options?.beforeCommit) await options.beforeCommit();
 
             saveStep = 'commit';
             const commitStartedAt = Date.now();

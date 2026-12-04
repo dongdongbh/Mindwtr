@@ -349,3 +349,56 @@ describe('guarded mixed Trash bulk Restore', () => {
         } finally { await sqlite.close(); }
     });
 });
+
+describe('Trash bulk Restore of a deleted project with one selected child', () => {
+    const ago = (seconds: number) => new Date(Date.parse(NOW) - seconds * 1000).toISOString();
+    const SEEDED = '2026-01-01T00:00:00.000Z', PROJECT_DELETED = ago(60), SEPARATELY_DELETED = ago(30);
+    const row = (id: string, fields: Partial<Task> = {}): Task => ({ id, title: id, status: 'next', tags: [], contexts: [],
+        createdAt: SEEDED, updatedAt: SEEDED, ...fields });
+    const fixture = (separateProjectId: string | undefined): Partial<AppData> => ({
+        tasks: [row('task503-child', { projectId: 'task503-project', deletedAt: PROJECT_DELETED }),
+            row('task503-cascade', { projectId: 'task503-project', deletedAt: PROJECT_DELETED }),
+            row('task503-independent', { projectId: separateProjectId, deletedAt: SEPARATELY_DELETED }),
+            ...Array.from({ length: 135 }, (_, index) => row(`task503-zz-paged-${String(index).padStart(3, '0')}`,
+                { status: 'inbox', areaId: index < 66 ? 'task503-area-a' : 'task503-area-b', deletedAt: ago(300 + index) })),
+            row('task503-live', { status: 'inbox' })],
+        projects: [{ id: 'task503-project', title: 'Task503 project', status: 'active', color: '#6B7280', order: 0, tagIds: [],
+            areaId: 'task503-area-a', createdAt: SEEDED, updatedAt: SEEDED, deletedAt: PROJECT_DELETED },
+        { id: 'task503-other-project', title: 'Task503 other project', status: 'active', color: '#6B7280', order: 1, tagIds: [],
+            areaId: 'task503-area-b', createdAt: SEEDED, updatedAt: SEEDED, deletedAt: ago(90) }],
+        areas: [area('task503-area-a'), area('task503-area-b', { order: 1 })],
+        settings: { deviceId: 'device-a', analyticsProfileId: ID },
+    });
+
+    it.each([['task503-project'], [undefined]])('restores the pair and its same-time child, and keeps a task deleted separately (project %s)', async (separateProjectId) => {
+        vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW));
+        const sqlite = await openSqliteHost(fixture(separateProjectId));
+        try {
+            const host = createNativeHostContract({ replayTokens: 'optional' });
+            value(await host.setLanguage({ storedLanguage: 'en', systemLocale: null }));
+            value(await host.activate({ writeSafetyReady: true, recoveryLoad: true }));
+            const before = value(host.getTrashView({ offset: 0, limit: 50, selected: { taskIds: ['task503-child'], projectIds: ['task503-project'] } }));
+            expect(before).toMatchObject({ summary: '138 tasks · 2 projects', taskCount: 138, projectCount: 2, total: 140,
+                selected: { taskIds: ['task503-child'], projectIds: ['task503-project'] } });
+
+            const input = request(['task503-child'], ['task503-project']);
+            const command = { request: input, prepared: value(await host.prepareTrashItemsRestore(input)).prepared };
+            expect(command.prepared.effect.tasks.map((pair) => pair.before.id).sort()).toEqual(['task503-cascade', 'task503-child']);
+            expect(value(await host.commitPreparedTrashItemsRestore(command))).toEqual({ count: 2 });
+            await flushPendingSave();
+
+            const after = value(host.getTrashView({ offset: 0, limit: 50 }));
+            expect(after).toMatchObject({ summary: '136 tasks · 1 project', taskCount: 136, projectCount: 1, total: 137 });
+            const shown = after.items.map((item) => item.type === 'task' ? item.row.id : item.id);
+            expect(shown[0]).toBe('task503-independent');
+            expect(shown).not.toEqual(expect.arrayContaining(['task503-child', 'task503-cascade', 'task503-project']));
+
+            const state = useTaskStore.getState();
+            for (const id of ['task503-child', 'task503-cascade']) expect(state._tasksById.get(id)?.deletedAt).toBeUndefined();
+            expect(state._projectsById.get('task503-project')?.deletedAt).toBeUndefined();
+            expect(state._tasksById.get('task503-independent')).toMatchObject({ deletedAt: SEPARATELY_DELETED, projectId: separateProjectId });
+            expect(await sqlite.sql('SELECT deletedAt FROM tasks WHERE id = ?', ['task503-independent']))
+                .toEqual([{ deletedAt: SEPARATELY_DELETED }]);
+        } finally { await sqlite.close(); }
+    });
+});

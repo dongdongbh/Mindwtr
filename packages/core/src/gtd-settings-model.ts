@@ -16,8 +16,8 @@ import {
     DEFAULT_TASK_EDITOR_VISIBLE,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isDefaultTaskEditorHiddenList,
     isTaskEditorSectionableField,
-    TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
 } from './task-editor-layout';
 import type { AppSettings, Area, DefaultProjectFlowMode, FeatureSettings, TaskEditorFieldId, TaskEditorSectionId } from './types';
@@ -237,7 +237,11 @@ function resolveTaskEditorLayout(settings: AppSettings) {
     const known = new Set(DEFAULT_TASK_EDITOR_ORDER);
     const savedOrder = (settings.gtd?.taskEditor?.order ?? []).filter((id) => known.has(id));
     const order = [...savedOrder, ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !savedOrder.includes(id))];
-    const savedHidden = settings.gtd?.taskEditor?.hidden ?? defaultHidden;
+    const usesLegacyDefaultHidden = !settings.gtd?.taskEditor?.order?.length
+        && isDefaultTaskEditorHiddenList(settings.gtd?.taskEditor?.hidden);
+    const savedHidden = usesLegacyDefaultHidden
+        ? defaultHidden
+        : (settings.gtd?.taskEditor?.hidden ?? defaultHidden);
     const hidden = new Set(savedHidden.filter((id) => known.has(id)));
     return { featureHiddenFields, defaultHidden, order, hidden };
 }
@@ -252,6 +256,12 @@ export function resolveGtdPomodoroDurations(settings: AppSettings, focusText: st
         breakMinutes: Number.isFinite(breakValue) ? breakValue : current.breakMinutes,
     });
 }
+
+
+const unknownSectionOpen = (sectionOpen: unknown): TaskEditorPresetConfig['sectionOpen'] =>
+    sectionOpen && typeof sectionOpen === 'object' && !Array.isArray(sectionOpen)
+        ? Object.fromEntries(Object.entries(sectionOpen).filter(([section]) => !isTaskEditorSectionId(section)))
+        : {};
 
 
 export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsEdit): Partial<AppSettings> | null {
@@ -308,8 +318,10 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
             return withGtd({ defaultAreaMode: 'none', defaultAreaId: null });
         case 'taskOpenMode':
             return null;
-        case 'taskEditorPreset':
-            return withTaskEditor(buildTaskEditorPresetConfig(edit.value, resolveTaskEditorLayout(settings).featureHiddenFields));
+        case 'taskEditorPreset': {
+            const preset = buildTaskEditorPresetConfig(edit.value, resolveTaskEditorLayout(settings).featureHiddenFields);
+            return withTaskEditor({ ...preset, sectionOpen: { ...unknownSectionOpen(gtd.taskEditor?.sectionOpen), ...preset.sectionOpen } });
+        }
         case 'taskEditorFieldVisible': {
             const { order, hidden } = resolveTaskEditorLayout(settings);
             const nextHidden = new Set(hidden);
@@ -339,7 +351,7 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
         case 'taskEditorReset': {
             const { defaultHidden } = resolveTaskEditorLayout(settings);
             return withTaskEditor(
-                { order: [...DEFAULT_TASK_EDITOR_ORDER], hidden: [...defaultHidden], sections: {}, sectionOpen: {} },
+                { order: [...DEFAULT_TASK_EDITOR_ORDER], hidden: [...defaultHidden], sections: {}, sectionOpen: unknownSectionOpen(gtd.taskEditor?.sectionOpen) },
                 { ...(settings.features ?? {}), priorities: !defaultHidden.includes('priority'), timeEstimates: !defaultHidden.includes('timeEstimate') },
             );
         }
@@ -754,10 +766,7 @@ function buildTaskEditor(
     const sectionLabel = (id: TaskEditorSectionId) => t(`taskEdit.${id}`);
     const groupFields = TASK_EDITOR_SECTION_ORDER.map((id) => ({
         id,
-        fields: order.filter((fieldId) => (
-            (id === 'basic' && TASK_EDITOR_FIXED_FIELDS.includes(fieldId))
-            || (isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id)
-        )),
+        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id),
     }));
     const move = (fieldId: TaskEditorFieldId, delta: number, fields: TaskEditorFieldId[], label: string): GtdTaskEditorMove => {
         const groupOrder = order.filter((id) => fields.includes(id));
@@ -773,7 +782,7 @@ function buildTaskEditor(
     };
     const field = (fieldId: TaskEditorFieldId): GtdTaskEditorField => {
         const label = fieldLabel(fieldId, t);
-        const visible = !hidden.has(fieldId);
+        const visible = !hidden.has(fieldId) && !featureHiddenFields.has(fieldId);
         const edit: GtdSettingsEdit = { type: 'taskEditorFieldVisible', field: fieldId, value: !visible };
         const group = groupFields.find((entry) => entry.fields.includes(fieldId)) ?? null;
         const fields = group?.fields ?? [];

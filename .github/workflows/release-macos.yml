@@ -50,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-14
+          - platform: macos-15
             rust_target: aarch64-apple-darwin
             artifact_name: release-macos-arm64
           - platform: macos-15-intel
@@ -58,7 +58,7 @@ jobs:
             artifact_name: release-macos-x64
     runs-on: ${{ matrix.platform }}
     name: macOS Build (${{ matrix.rust_target }})
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       MINDWTR_GMAIL_PRODUCTION_VERIFIED: ${{ vars.MINDWTR_GMAIL_PRODUCTION_VERIFIED }}
       MINDWTR_GMAIL_CLIENT_ID: ${{ secrets.MINDWTR_GMAIL_CLIENT_ID }}
@@ -350,7 +350,7 @@ jobs:
         shell: bash
 
       - name: Build App
-        timeout-minutes: 40
+        timeout-minutes: 70
         run: |
           set -euo pipefail
           if [ -n "${KEYCHAIN_PATH:-}" ] && [ -n "${KEYCHAIN_PASSWORD:-}" ]; then
@@ -415,8 +415,8 @@ jobs:
           VITE_ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
           TAURI_LOG_LEVEL: "debug"
           RUST_LOG: "tauri=debug,tauri_bundler=debug,tauri_cli=debug"
-          MACOSX_DEPLOYMENT_TARGET: "10.15"
-          CMAKE_OSX_DEPLOYMENT_TARGET: "10.15"
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+          CMAKE_OSX_DEPLOYMENT_TARGET: "12.0"
 
           WHISPER_DONT_GENERATE_BINDINGS: "1"
           DEVELOPER_DIR: ${{ env.DEVELOPER_DIR }}

@@ -120,15 +120,14 @@ const all = en['common.all'];
 
 const clickableAround = (nodes, label) => {
     const area = (node) => { const [l, t, r, b] = box(node); return (r - l) * (b - t); };
-    for (const labelNode of nodes.filter((node) => node.text === label || node['content-desc'] === label)) {
-        const [x1, y1, x2, y2] = box(labelNode);
-        const found = nodes.filter((node) => node.clickable === 'true').filter((node) => {
-            const [l, t, r, b] = box(node);
-            return l <= x1 && t <= y1 && r >= x2 && b >= y2;
-        }).sort((a, b) => area(a) - area(b))[0];
-        if (found) return found;
-    }
-    return undefined;
+    const encloses = (outer, inner) => {
+        const [l, t, r, b] = box(outer);
+        const [x1, y1, x2, y2] = box(inner);
+        return l <= x1 && t <= y1 && r >= x2 && b >= y2;
+    };
+    const labels = nodes.filter((node) => node.text === label || node['content-desc'] === label);
+    return nodes.filter((node) => node.clickable === 'true' && labels.some((labelNode) => encloses(node, labelNode)))
+        .sort((a, b) => area(a) - area(b))[0];
 };
 const hideKeyboard = async () => {
     if (!/mInputShown=true/.test(sh('dumpsys input_method'))) return;

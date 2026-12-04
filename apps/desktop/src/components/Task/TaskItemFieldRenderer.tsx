@@ -753,7 +753,7 @@ export function TaskItemFieldRenderer({
         });
     };
     const dateInputClassName = 'min-w-0 flex-1 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground';
-    const timeInputClassName = 'w-24 shrink-0 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground';
+    const timeInputClassName = 'w-20 shrink-0 text-xs bg-muted/50 border border-border rounded px-1.5 py-1 text-foreground';
     const dateIssueLabel = getTaskDateCoherenceIssues({
         startTime: editStartTime || undefined,
         dueDate: editDueDate || undefined,
@@ -804,6 +804,7 @@ export function TaskItemFieldRenderer({
                 onClear={onClear}
                 onDateOnly={onDateOnly}
                 hasValue={hasValue}
+                compact
             />
             {warning && (
                 <p className="text-xs text-warning" role="note">

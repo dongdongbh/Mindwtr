@@ -54,7 +54,7 @@ export type NativeReminderBindings = {
 const log = (message: string, context: Record<string, unknown>, warn = false) => {
     try {
 
-        (warn ? logWarn : logInfo)(`[Local Notifications] ${message}`, { scope: 'notifications', context, force: typeof context.releaseCheck === 'string' });
+        (warn ? logWarn : logInfo)(`[Local Notifications] ${message}`, { scope: 'notifications', context, force: message === 'Background reminder reconciliation' || typeof context.releaseCheck === 'string' });
     } catch {                                                    }
 };
 
@@ -175,7 +175,7 @@ export const createNativeReminders = (bindings: NativeReminderBindings) => {
         async background(reason: 'capture' | 'sync') {
             if (isSandboxMode()) return { mode: 'sandbox', outcome: 'skipped' };
             const receipt = (outcome: string) => log('Background reminder reconciliation',
-                { releaseCheck: 'v1.3.8/native-background-reminders', reason, outcome }, outcome === 'failed');
+                { reason, outcome }, outcome === 'failed');
             try {
                 const summary = await cycle(false);
                 receipt('cycle-completed');

@@ -35,9 +35,10 @@ const DB = 'mindwtr-native-dev.db';
 const PHONE_DIR = '/sdcard/Download/mindwtr-test-a2';
 const work = resolve(app, 'android/build/attachments-check');
 const { en } = await import(resolve(repo, 'packages/core/src/i18n/locales/en.ts'));
-const { getAttachmentDisplayTitle } = await import(resolve(repo, 'packages/core/src/attachment-link-utils.ts'));
-
-const linkRow = (uri) => getAttachmentDisplayTitle({ kind: 'link', title: uri, uri });
+const linkRow = (uri) => JSON.parse(execFileSync('bun', ['-e', `
+    const { getAttachmentDisplayTitle } = await import(${JSON.stringify(resolve(repo, 'packages/core/src/attachment-link-utils.ts'))});
+    console.log(JSON.stringify(getAttachmentDisplayTitle({ kind: 'link', title: ${JSON.stringify(uri)}, uri: ${JSON.stringify(uri)} })));
+`], { encoding: 'utf8', cwd: repo }).trim().split('\n').pop());
 
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;

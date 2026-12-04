@@ -8,6 +8,7 @@ import {
     FOCUS_TASK_LIMIT_OPTIONS,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
     isTaskEditorSectionableField,
     normalizeClockTimeInput,
     normalizeFocusTaskLimit,
@@ -15,7 +16,6 @@ import {
     resolveDefaultNewTaskAreaId,
     resolveFeatureFlags,
     sanitizePomodoroDurations,
-    TASK_EDITOR_FIXED_FIELDS,
     TASK_EDITOR_SECTION_ORDER,
 } from '@mindwtr/core';
 
@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
+import { writeStoredTaskEditorRightColumnWidth } from '../../Task/task-editor-column-width';
 import { reportSettingsFailure } from './settings-feedback';
 import { dispatchDesktopOnboardingEvent } from '../../../lib/desktop-onboarding-events';
 import { useUiStore } from '../../../store/ui-store';
@@ -75,6 +76,8 @@ type Labels = {
     captureSaveAudioDesc: string;
     quickAddAutoClean: string;
     quickAddAutoCleanDesc: string;
+    fetchLinkTitles: string;
+    fetchLinkTitlesHint: string;
     naturalLanguageDates: string;
     naturalLanguageDatesDesc: string;
     markdownEditorAssist: string;
@@ -88,6 +91,8 @@ type Labels = {
     taskEditorPresentationInlineDesc: string;
     taskEditorPresentationModal: string;
     taskEditorPresentationModalDesc: string;
+    taskEditorLeftColumn: string;
+    taskEditorRightColumn: string;
     taskEditorLayoutReset: string;
     taskEditorSection: string;
     taskEditorDefaultOpen: string;
@@ -180,7 +185,10 @@ const resolveTaskEditorLayout = (settings: AppSettings) => {
         ...savedOrder.filter((id) => DEFAULT_TASK_EDITOR_ORDER.includes(id)),
         ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !savedOrder.includes(id)),
     ];
-    return { order, hidden: new Set(settings.gtd?.taskEditor?.hidden ?? defaultHidden), defaultHidden };
+    const savedHidden = isPersistedDefaultTaskEditorHidden(settings.gtd?.taskEditor)
+        ? defaultHidden
+        : (settings.gtd?.taskEditor?.hidden ?? defaultHidden);
+    return { order, hidden: new Set(savedHidden), defaultHidden };
 };
 
 export function SettingsGtdPage({
@@ -222,6 +230,7 @@ export function SettingsGtdPage({
         : defaultAreaId;
     const saveAudioAttachments = safeSettings.gtd?.saveAudioAttachments !== false;
     const quickAddAutoClean = safeSettings.quickAddAutoClean === true;
+    const fetchLinkTitles = safeSettings.fetchLinkTitles !== false;
     const naturalLanguageDates = safeSettings.gtd?.naturalLanguageDates !== false;
     const markdownEditorAssist = safeSettings.markdownEditorAssist !== false;
     const speechEnabled = safeSettings.ai?.speechToText?.enabled === true;
@@ -486,10 +495,7 @@ export function SettingsGtdPage({
     const fieldGroups: { id: TaskEditorSectionId; title: string; fields: TaskEditorFieldId[] }[] = TASK_EDITOR_SECTION_ORDER.map((sectionId) => ({
         id: sectionId,
         title: taskEditorSectionLabel(sectionId),
-        fields: taskEditorOrder.filter((fieldId) => {
-            if (sectionId === 'basic' && TASK_EDITOR_FIXED_FIELDS.includes(fieldId)) return true;
-            return isTaskEditorSectionableField(fieldId) && taskEditorSections[fieldId] === sectionId;
-        }),
+        fields: taskEditorOrder.filter((fieldId) => isTaskEditorSectionableField(fieldId) && taskEditorSections[fieldId] === sectionId),
     }));
 
     return (
@@ -804,6 +810,15 @@ export function SettingsGtdPage({
                         }}
                     />
                 </SettingRow>
+                <SettingRow padded settingsKey="fetchLinkTitles" title={t.fetchLinkTitles} description={t.fetchLinkTitlesHint}>
+                    <Switch
+                        aria-label={t.fetchLinkTitles}
+                        checked={fetchLinkTitles}
+                        onCheckedChange={(checked) => {
+                            saveFromLatest(() => ({ fetchLinkTitles: checked }), 'Failed to update link title settings');
+                        }}
+                    />
+                </SettingRow>
                 <SettingRow padded settingsKey="naturalLanguageDates" title={t.naturalLanguageDates} description={t.naturalLanguageDatesDesc}>
                     <Switch
                         aria-label={t.naturalLanguageDates}
@@ -988,6 +1003,7 @@ export function SettingsGtdPage({
                         <button
                             type="button"
                             onClick={() => {
+                                writeStoredTaskEditorRightColumnWidth(null);
                                 saveTaskEditor((latest) => {
                                     const { defaultHidden } = resolveTaskEditorLayout(latest);
                                     return {
@@ -1007,15 +1023,26 @@ export function SettingsGtdPage({
                     </div>
                     {fieldGroups.map((group) => {
                         const groupOrder = taskEditorOrder.filter((id) => group.fields.includes(id));
-                        const sectionOpenSectionId = group.id === 'basic' ? null : group.id;
+                        const isModalDetails = taskEditorPresentation === 'modal' && group.id === 'details';
+                        const sectionOpenSectionId = group.id === 'basic' || isModalDetails ? null : group.id;
                         const isOpenByDefault = sectionOpenSectionId ? taskEditorSectionOpen[sectionOpenSectionId] : false;
+                        const columnBadge = taskEditorPresentation === 'modal'
+                            ? (group.id === 'details' ? t.taskEditorLeftColumn : t.taskEditorRightColumn)
+                            : null;
                         return (
                             <div key={group.id} className="space-y-2">
                                 <div className="flex items-center justify-between gap-3">
-                                    <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
-                                        {group.title}
+                                    <div className="flex items-center gap-2">
+                                        <div className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+                                            {group.title}
+                                        </div>
+                                        {columnBadge && (
+                                            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                {columnBadge}
+                                            </span>
+                                        )}
                                     </div>
-                                    {sectionOpenSectionId && (
+                                    {sectionOpenSectionId ? (
                                         <div className="flex items-center gap-2">
                                             <span className="text-[11px] text-muted-foreground">
                                                 {t.taskEditorOpenByDefault}
@@ -1026,7 +1053,11 @@ export function SettingsGtdPage({
                                                 onCheckedChange={() => updateSectionOpenDefault(sectionOpenSectionId, !isOpenByDefault)}
                                             />
                                         </div>
-                                    )}
+                                    ) : isModalDetails ? (
+                                        <span className="text-[11px] text-muted-foreground">
+                                            {t.taskEditorOpenByDefault}
+                                        </span>
+                                    ) : null}
                                 </div>
                                 {groupOrder.map((fieldId, index) => {
                                     const isVisible = !hiddenSet.has(fieldId);

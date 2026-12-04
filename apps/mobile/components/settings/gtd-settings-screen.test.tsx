@@ -190,7 +190,7 @@ describe('GtdSettingsScreen task editor layout', () => {
       gtd: expect.objectContaining({
         taskEditor: expect.objectContaining({
           order: DEFAULT_TASK_EDITOR_ORDER,
-          hidden: ['section', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location', 'status'],
+          hidden: ['section', 'energyLevel', 'timeEstimate', 'assignedTo', 'location', 'status'],
         }),
       }),
     }));

@@ -20,6 +20,7 @@ export const SYNC_ENCRYPTION_KEY_KEY = '@mindwtr_sync_encryption_key_v1';
 export const CLOUDKIT_CHANGE_TOKEN_KEY = '@mindwtr_cloudkit_change_token';
 export const CLOUDKIT_SEEDED_KEY = '@mindwtr_cloudkit_seeded';
 export const CLOUDKIT_ZONE_CREATED_KEY = '@mindwtr_cloudkit_zone_created';
+export const CLOUDKIT_TOKEN_RESET_KEY = '@mindwtr_cloudkit_token_reset_v1';
 
 
 export const BACKGROUND_SYNC_LAST_REGISTERED_INTERVAL_KEY = '@mindwtr_background_sync_last_registered_interval';

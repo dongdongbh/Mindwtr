@@ -1,3 +1,4 @@
+import MindwtrNativeCore
 import SwiftUI
 
 
@@ -6,6 +7,7 @@ struct AppPalette: Equatable {
     let dark: Bool
     let material: Bool
     let eink: Bool
+    let preset: String
     var bg: Color { color(0) }
     var card: Color { color(1) }
     var row: Color { color(2) }
@@ -23,12 +25,18 @@ struct AppPalette: Equatable {
     var captureForeground: Color { material ? Color(hex: dark ? "D7E2FF" : "001B3E") : onTint }
     var focusStar: Color { einkSafe(Color(hex: "F59E0B")) }
     func einkSafe(_ color: Color) -> Color { eink ? Color(hex: "000000") : color }
+    func focusRowFill(increasedContrast: Bool) -> Color {
+        tint.opacity(NativeFocusRowEmphasis.tintOpacity(preset: preset, dark: dark, increasedContrast: increasedContrast))
+    }
+    func focusRowBorderWidth(increasedContrast: Bool) -> CGFloat {
+        NativeFocusRowEmphasis.borderWidth(preset: preset, increasedContrast: increasedContrast)
+    }
     private func color(_ index: Int) -> Color { Color(hex: values[index]) }
 
     init(theme: CoreObject, system: ColorScheme) {
         dark = theme.text("scheme").isEmpty ? system == .dark : theme.text("scheme") == "dark"
         material = theme.flag("material")
-        let preset = theme.object("presets").text(dark ? "dark" : "light")
+        preset = theme.object("presets").text(dark ? "dark" : "light")
         eink = preset == "eink"
         if let colors = Self.presets[preset] { values = colors }
         else if material {

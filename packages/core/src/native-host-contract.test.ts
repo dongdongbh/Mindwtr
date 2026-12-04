@@ -1575,6 +1575,7 @@ describe('native host contract', () => {
                 canSkipOccurrence: true,
                 canPreserveChecklistOnRepeat: true,
                 cancelLabel: 'Cancel recurring series',
+                captured: { label: expect.stringMatching(/^Captured .+ ago$/), exactLabel: expect.any(String) },
                 draft,
                 backdatedCompletionStart: { initialValue: null, initialTimeSpentMinutes: null },
                 focusStar: expect.objectContaining({ isFocused: false, canToggle: false, queued: false, blockedReason: 'deferred' }),
@@ -1591,11 +1592,11 @@ describe('native host contract', () => {
             expect(layout.sections.map(({ id, fields }) => [id, fields])).toEqual([
                 ['basic', ['status', 'project', 'area', 'contexts', 'dueDate', 'section']],
                 ['scheduling', ['startTime', 'reviewAt', 'recurrence']],
-                ['organization', ['tags']],
+                ['organization', ['tags', 'priority']],
                 ['details', ['description', 'attachments', 'checklist']],
             ]);
             expect(layout.sections.map(({ titleKey, open, filledCount }) => [titleKey, open, filledCount])).toEqual([
-                [null, true, 1], ['taskEdit.scheduling', true, 1], ['taskEdit.organization', true, 1], ['taskEdit.details', false, 0],
+                [null, true, 4], ['taskEdit.scheduling', true, 1], ['taskEdit.organization', true, 1], ['taskEdit.details', false, 0],
             ]);
             expect(layout.recurrence).toEqual({ dailyInterval: 2, monthlyPattern: 'date' });
             expect(options.projects).toEqual([
@@ -2073,6 +2074,19 @@ describe('native host contract', () => {
                 .toMatchObject({ ok: true, value: { matches: [{ value: '@saved unused', text: '@saved unused, ' }] } });
             expect(host.getTaskEditorSuggestions({ id: 'edit', field: 'tags', query: 'saved', limit: 4 }))
                 .toMatchObject({ ok: true, value: { matches: [{ value: '#saved unused', text: '#saved unused, ' }] } });
+            expect(host.getTaskEditorSuggestions({ id: 'edit', field: 'contexts', query: '@OFFICE', limit: 1 }))
+                .toMatchObject({ ok: true, value: { browse: expect.arrayContaining([
+                    expect.objectContaining({ token: '@OFFICE', selected: true }),
+                    expect.objectContaining({ token: '@office', selected: false }),
+                    expect.objectContaining({ token: '@home', selected: false }),
+                    expect.objectContaining({ token: '@offsite', selected: false }),
+                    expect.objectContaining({ token: '@saved unused', selected: false }),
+                    expect.objectContaining({ token: '@Seasonal Planning', selected: false }),
+                ]) } });
+            expect(host.getTaskEditorSuggestions({ id: 'edit', field: 'tags', query: '', limit: 1 }))
+                .toMatchObject({ ok: true, value: { browse: [
+                    { token: '#launch', selected: false }, { token: '#saved unused', selected: false },
+                ] } });
             expect(contexts.ok && contexts.value.draftValue).toBe('@o');
             expect(host.getTaskEditorSuggestions({ id: 'edit', field: 'tags', query: '', limit: 4 }))
                 .toMatchObject({ ok: true, value: { matches: [], quick: [{ value: '#launch', selected: false, text: '#launch' }] } });
@@ -2088,6 +2102,28 @@ describe('native host contract', () => {
             ]) {
                 expect(host.getTaskEditorSuggestions(input as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
             }
+        });
+
+        it('saves a browsed tag with punctuation and reopens the exact tag as selected', async () => {
+            const host = createNativeHostContract();
+            getData.mockResolvedValue(editorData([editTask({ tags: ['#Client', '#client'] })]));
+            expect(await host.activate({ writeSafetyReady: true })).toEqual({ ok: true, value: null });
+            const token = '#Research, "Planning" \\ backlog';
+            await useTaskStore.getState().addTag(token);
+
+            const base = '#Client, #client';
+            const suggestions = host.getTaskEditorSuggestions({ id: 'edit', field: 'tags', query: base, limit: 1 });
+            if (!suggestions.ok) throw new Error(suggestions.error.message);
+            const choice = suggestions.value.browse?.find((item) => item.token === token);
+            expect(choice).toMatchObject({ selected: false });
+            if (!choice || !suggestions.value.draftTokens) throw new Error('Expected browsable token text');
+            const tags = [...suggestions.value.draftTokens, choice.text].join(', ');
+            expect(await host.saveTaskDraft({ id: 'edit', base: { tags: base }, patch: { tags }, requestId: newRequestId() })).toMatchObject({ ok: true });
+            expect(useTaskStore.getState()._tasksById.get('edit')?.tags).toEqual(['#Client', '#client', token]);
+            expect(host.getTaskEditorModel({ id: 'edit' })).toMatchObject({ ok: true, value: { draft: { tags } } });
+            expect(host.getTaskEditorSuggestions({ id: 'edit', field: 'tags', query: tags, limit: 1 })).toMatchObject({
+                ok: true, value: { draftValue: tags, browse: expect.arrayContaining([expect.objectContaining({ token, selected: true })]) },
+            });
         });
 
         it('rejects read-only tasks and invalid drafts without writing', async () => {
@@ -2656,7 +2692,7 @@ describe('native host contract', () => {
                 }
             });
 
-            it('lays out the editor for the host\'s edited checklist, as React Native does before a save', async () => {
+            it('lays out the editor for the host\'s edited checklist and keeps a cleared saved checklist, as React Native does before a save', async () => {
                 freezeClock();
                 const saved = [{ id: 'c-saved', title: 'Saved', isCompleted: false }];
                 const host = await activateEditor([
@@ -2678,7 +2714,7 @@ describe('native host contract', () => {
                 expect(layout('edit', unsaved)).toMatchObject({ fields: expect.arrayContaining(['checklist']), filledCount: 1, open: true });
 
                 expect(layout('listed')?.fields).toContain('checklist');
-                expect(layout('listed', [])?.fields).not.toContain('checklist');
+                expect(layout('listed', [])?.fields).toContain('checklist');
 
                 expect(layout('reference')?.fields ?? []).not.toContain('checklist');
                 expect(layout('reference', unsaved)?.fields).toContain('checklist');
@@ -2766,6 +2802,36 @@ describe('native host contract', () => {
             .toEqual(Array(visibleIds.length - 1).fill(null));
     });
 
+    it('marks the Focus sections that hold overdue or due-today work so the Focus-only fold keeps them open', async () => {
+        const now = new Date(2026, 8, 23, 10);
+        const host = await activateWith([
+            task('starred', '2026-09-01T00:00:00.000Z', { status: 'next', isFocusedToday: true, dueDate: formatLocalDate(new Date(2026, 8, 20)) }),
+            task('overdue', '2026-09-02T00:00:00.000Z', { status: 'next', dueDate: formatLocalDate(new Date(2026, 8, 20)) }),
+            task('review-overdue', '2026-09-03T00:00:00.000Z', { status: 'waiting', reviewAt: new Date(2026, 8, 22).toISOString(), dueDate: formatLocalDate(now) }),
+            task('plain', '2026-09-04T00:00:00.000Z', { status: 'next' }),
+            task('upcoming', '2026-09-05T00:00:00.000Z', { status: 'next', startTime: formatLocalDate(new Date(2026, 8, 24)) }),
+        ]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(now);
+        const result = host.getFocus({ limit: 20 });
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value.sections.map(({ key, keepsOpen }) => [key, keepsOpen])).toEqual([
+            ['focus', undefined], ['schedule', true], ['reviewDue', true], ['next', false], ['upcoming', false],
+        ]);
+    });
+
+    it('lets the Focus-only fold close Today when it only holds tasks that start today', async () => {
+        const now = new Date(2026, 8, 23, 10);
+        const host = await activateWith([
+            task('later-today', '2026-09-01T00:00:00.000Z', { status: 'next', startTime: new Date(2026, 8, 23, 17).toISOString() }),
+        ]);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(now);
+        const result = host.getFocus({ limit: 20 });
+        expect(result.ok && result.value.sections.find(({ key }) => key === 'schedule')?.keepsOpen).toBe(false);
+    });
+
     it('translates Focus titles and invalidates the English revision after a language change', async () => {
         const now = new Date(2026, 8, 23, 10);
         const host = await activateWith([
@@ -2820,7 +2886,7 @@ describe('native host contract', () => {
         if (!plain.ok) throw new Error(plain.error.message);
         expect(plain.value.sections.find(({ key }) => key === 'schedule')!.groups).toBeNull();
         for (const section of plain.value.sections) {
-            expect(Object.keys(section).every((name) => ['key', 'title', 'total', 'countLabel', 'hiddenByAreaLabel', 'rows', 'rowTotal', 'groups'].includes(name)), section.key).toBe(true);
+            expect(Object.keys(section).every((name) => ['key', 'title', 'total', 'countLabel', 'hiddenByAreaLabel', 'keepsOpen', 'rows', 'rowTotal', 'groups'].includes(name)), section.key).toBe(true);
         }
         expect(Object.keys(plain.value.sections.find(({ key }) => key === 'next')!.groups![0]).sort())
             .toEqual(['axis', 'collapsed', 'count', 'dotColor', 'id', 'muted', 'start', 'title']);

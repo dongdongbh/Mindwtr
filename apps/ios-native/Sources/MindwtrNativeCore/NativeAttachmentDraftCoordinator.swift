@@ -29,6 +29,10 @@ final class AttachmentDraftHostHooks: @unchecked Sendable {
 }
 #endif
 
+public struct NativeAttachmentDraftRefusal: LocalizedError, Sendable {
+    public let message: String
+    public var errorDescription: String? { message }
+}
 
 final class NativeAttachmentDraftCoordinator {
     typealias Store = NativeAttachmentDraftStore
@@ -43,6 +47,11 @@ final class NativeAttachmentDraftCoordinator {
     var hooks: AttachmentDraftHostHooks?
     #endif
     private static let failure = HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery")
+    private static func refusal(_ prepared: [String: Any]) -> NativeAttachmentDraftRefusal? {
+        guard prepared["kind"] as? String == "refused", Set(prepared.keys) == ["kind", "message"],
+              let message = prepared["message"] as? String, !message.isEmpty, message.utf16.count <= 4_000 else { return nil }
+        return NativeAttachmentDraftRefusal(message: message)
+    }
 
     init(databaseURL: URL, jobs: NativeAttachmentFileJobs, maximumReadBytes: Int? = nil, requireOwner: @escaping () throws -> Void = {},
          invoke: @escaping (String, [Any]) throws -> String) throws {
@@ -852,6 +861,7 @@ final class NativeAttachmentDraftCoordinator {
         let frozenJSON = try mixedInvokeJSON(record.version == 4 ? "attachmentDraftPrepareV4" : "attachmentDraftPrepareV3", input, binding: loaded.binding, cancellation: cancellation)
         try requireMixedAdd(loaded.binding, editorBinding, cancellation)
         let frozen = try Self.object(frozenJSON, limit: 2 * 1024 * 1024)
+        if let refusal = Self.refusal(frozen) { throw refusal }
         guard let afterPayload = frozen["afterPayloadJSON"] as? String, let target = frozen["targetURI"] as? String else { throw Self.failure }
         let before = record.session.checkpoint
         let after = EditorDraftSnapshot(sessionID: before.sessionID, taskID: before.taskID,
@@ -2361,6 +2371,7 @@ final class NativeAttachmentDraftCoordinator {
             "requestId": request.id, "picked": request.picked!, "measuredSize": source.size, "managedDirectoryURI": managedURI]
         let frozenJSON = try invoke(record.version == 2 ? "attachmentDraftPrepareV2" : "attachmentDraftPrepare", [Self.json(input)])
         let frozen = try Self.object(frozenJSON, limit: 2 * 1024 * 1024)
+        if let refusal = Self.refusal(frozen) { throw refusal }
         guard let afterPayload = frozen["afterPayloadJSON"] as? String, let target = frozen["targetURI"] as? String else { throw Self.failure }
         let before = record.session.checkpoint
         let after = EditorDraftSnapshot(sessionID: before.sessionID, taskID: before.taskID, generation: before.generation + 1, payloadJSON: afterPayload)

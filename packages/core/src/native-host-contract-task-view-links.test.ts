@@ -76,6 +76,16 @@ describe('Task View reference target', () => {
         expect(writes).not.toHaveBeenCalled();
     });
 
+    it('follows a link and pages the checklist after the clock passes a minute and midnight since the view opened', () => {
+        vi.setSystemTime(Date.parse(at) + 60_000);
+        expect(read(input(0, 0))).toEqual({ ok: true, value: { kind: 'task', id: 'live' } });
+        expect(value(host.getTaskView({ ...view, offset: 0, limit: 1, revision })).revision).toBe(revision);
+        vi.setSystemTime(Date.parse(at) + 86_400_000);
+        expect(read(input(2, 1))).toEqual({ ok: true, value: { kind: 'project', id: 'target' } });
+        changeTask('live', { title: 'Changed target' });
+        expect(read(input(0, 0))).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+    });
+
     it('resolves only the rendered Project and exact context and tag tokens', () => {
         changeTask('source', { projectId: 'target', contexts: ['  Deep Work  ', 'same', 'same'], tags: ['MiXeD', 'same', 'same'] });
         view = { ...view, draft: createTaskDraft(saved()) };

@@ -188,7 +188,7 @@ describe('SettingsAiPage', () => {
 
     it('saves extra OpenAI-compatible request parameters from folded JSON input', () => {
         const onUpdateAISettings = vi.fn();
-        const { getByPlaceholderText, getByRole, getByText } = render(
+        const { getByRole, getByText } = render(
             <SettingsAiPage
                 {...baseProps}
                 onUpdateAISettings={onUpdateAISettings}
@@ -198,7 +198,7 @@ describe('SettingsAiPage', () => {
         fireEvent.click(getByRole('button', { name: /Enable AI assistant/i }));
         expect(getByText('Extra request parameters')).toBeInTheDocument();
         fireEvent.click(getByRole('button', { name: /Extra request parameters/i }));
-        fireEvent.change(getByPlaceholderText(/thinking/), {
+        fireEvent.change(getByRole('textbox', { name: 'Extra request parameters' }), {
             target: { value: '{ "thinking": { "type": "disabled" } }' },
         });
         fireEvent.click(getByRole('button', { name: 'Save parameters' }));

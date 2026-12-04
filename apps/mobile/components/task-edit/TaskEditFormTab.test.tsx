@@ -17,6 +17,7 @@ vi.mock('react-native', async (importOriginal) => {
   return {
     ...actual,
     findNodeHandle: mockFindNodeHandle,
+    LayoutAnimation: { configureNext: vi.fn(), Presets: {} },
     ScrollView: ReactModule.forwardRef((props: any, ref) => {
       ReactModule.useImperativeHandle(ref, () => ({ scrollTo: mockScrollTo }));
       return ReactModule.createElement('ScrollView', props, props.children);
@@ -822,6 +823,53 @@ describe('TaskEditFormTab keyboard handling', () => {
 
     expect(detailsHeader?.props.accessibilityState).toMatchObject({ expanded: true });
     expect(renderField).toHaveBeenCalledWith('description');
+  });
+
+  it('opens filled sections when the task draft loads after the editor opens', () => {
+    const renderField = vi.fn((fieldId) => (
+      <TextInput accessibilityLabel={fieldId} value={`field:${fieldId}`} />
+    ));
+    const sectionProps: React.ComponentProps<typeof TaskEditFormTab> = {
+      ...baseProps,
+      formResetKey: 'task-1:open',
+      schedulingFields: ['startTime'],
+      organizationFields: ['contexts', 'tags'],
+      detailsFields: ['description'],
+      renderField,
+    };
+    const loadedDraft = {
+      ...baseProps.draft,
+      startTime: '2026-12-01',
+      contexts: '@home',
+      tags: '#reno',
+      description: 'Compare samples',
+    };
+    const sectionExpanded = (tree: ReturnType<typeof create>, title: string) => tree.root.findAllByType(Pressable)
+      .find((pressable) => pressable.props.accessibilityLabel === title)?.props.accessibilityState?.expanded;
+    let tree!: ReturnType<typeof create>;
+
+    act(() => {
+      tree = create(<TaskEditFormTab {...sectionProps} draft={null} />);
+    });
+    act(() => {
+      tree.update(<TaskEditFormTab {...sectionProps} draft={loadedDraft} />);
+    });
+
+    expect(sectionExpanded(tree, 'taskEdit.scheduling')).toBe(true);
+    expect(sectionExpanded(tree, 'taskEdit.organization')).toBe(true);
+    expect(sectionExpanded(tree, 'taskEdit.details')).toBe(true);
+
+    act(() => {
+      tree.root.findAllByType(Pressable)
+        .find((pressable) => pressable.props.accessibilityLabel === 'taskEdit.organization')
+        ?.props.onPress();
+    });
+    act(() => {
+      tree.update(<TaskEditFormTab {...sectionProps} draft={{ ...loadedDraft, tags: '#reno, #kitchen' }} />);
+    });
+
+    expect(sectionExpanded(tree, 'taskEdit.organization')).toBe(false);
+    expect(sectionExpanded(tree, 'taskEdit.details')).toBe(true);
   });
 });
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider } from '../../contexts/language-context';
 import type { WorkspaceList } from '../../lib/workspaces';
+import { expectMenuArrowKeys } from '../../test/menu-keyboard';
 
 const { listMock, switchMock, deleteMock } = vi.hoisted(() => ({
     listMock: vi.fn(),
@@ -68,6 +69,18 @@ describe('SidebarWorkspaceSwitcher', () => {
 
         expect(typeof switchMock.mock.calls[0][1]).toBe('function');
     });
+
+    it('moves focus into the menu, steps through it with arrow keys and returns focus to the trigger on Escape', async () => {
+        listMock.mockResolvedValue(withWork);
+        renderWithLanguage(<SidebarWorkspaceSwitcher />);
+        const trigger = await screen.findByRole('button', { name: 'Workspace: Default' });
+
+        fireEvent.click(trigger);
+        expectMenuArrowKeys(screen.getByRole('menu'));
+        fireEvent.keyDown(screen.getByRole('menuitemradio', { name: 'Work' }), { key: 'Escape' });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+    });
 });
 
 describe('SettingsWorkspacesSection', () => {
@@ -76,7 +89,10 @@ describe('SettingsWorkspacesSection', () => {
         deleteMock.mockResolvedValue(undefined);
         const { container } = renderWithLanguage(<SettingsWorkspacesSection />);
 
-        await screen.findByText('Work');
+        const toggle = await screen.findByRole('button', { name: /^Workspaces/ });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByText('Work')).not.toBeInTheDocument();
+        fireEvent.click(toggle);
         const deleteButtons = container.querySelectorAll('[data-workspace-delete]');
         expect(deleteButtons).toHaveLength(1);
         expect(container.querySelector(`[data-workspace-row="${WORK}"] [data-workspace-delete]`)).not.toBeNull();

@@ -666,7 +666,7 @@ assert.match(hostEntry, /createNativeSync\(nativeSyncBindings\)/);
     assert(rawSql.length >= 6 && rawSql.every((line) => /withConnection\(|withHostConnection\(/.test(line)), `host SQL outside the adapter lock: ${rawSql.filter((line) => !/withConnection\(|withHostConnection\(/.test(line)).join(' | ')}`);
     assert.match(hostEntry, /const withHostConnection = <T,>\(work: \(\) => Promise<T>\): Promise<T> => \(bootAdapter \? bootAdapter\.withConnection\(work, \{ write: true \}\) : work\(\)\);/);
     const coreAdapter = readFileSync(resolve(app, '../../packages/core/src/sqlite-adapter.ts'), 'utf8');
-    assert.match(coreAdapter, /await this\.beforeCommit\(\{ data \}\);\s*saveStep = 'commit';\s*const commitStartedAt = Date\.now\(\);\s*await runTimed\('COMMIT'\);/);
+    assert.match(coreAdapter, /await this\.beforeCommit\(\{ data \}\);\s*if \(options\?\.beforeCommit\) await options\.beforeCommit\(\);\s*saveStep = 'commit';\s*const commitStartedAt = Date\.now\(\);\s*await runTimed\('COMMIT'\);/);
     assert.match(coreAdapter, /await this\.beforeCommit\(\{ task \}\);\s*await this\.client\.run\('COMMIT'\);/);
     const coreReceipts = readFileSync(resolve(app, '../../packages/core/src/native-request-receipts.ts'), 'utf8');
     assert.match(coreReceipts, /CREATE TABLE IF NOT EXISTS native_request_receipts \(/);
@@ -791,6 +791,7 @@ const sandboxUi = source('Sandbox.kt');
 assert.match(source('ProcessCoreHost.kt'), /fun recovered\(app: Application, runtime: CoreHost, deferSync: Boolean = false\): Boolean = isSandbox\(runtime\) \|\| StartOrder\.afterReplay\(/,
     'a sandbox process never drains the real capture queue or widget check-offs into the sample data; they wait for the real workspace');
 assert.match(source('ProcessCoreHost.kt'), /private fun drainAudio\([^\n]*\{\s+if \(isSandbox\(runtime\)\) return/, 'a sandbox process never takes the real widget recordings');
+assert.match(source('ProcessCoreHost.kt'), /fun aboutStartup\(runtime: CoreHost\) \{\s+if \(isSandbox\(runtime\) \|\| !aboutStarted\.compareAndSet\(false, true\)\) return/, 'a sandbox process sends no heartbeat, as RN skips it in sandbox mode');
 assert.match(sandboxUi, /val request = runCatching \{ runtime\.sandboxRequest\(display\) \}\.getOrElse \{[\s\S]{0,200}?runtime\.sandboxRelease\(\)[\s\S]{0,120}?if \(!Workspace\.store\(app\)\.write\(request\)\) \{\s+runtime\.sandboxRelease\(\)[\s\S]{0,300}?runtime\.logLine\("Native Android sandbox switch requested"[\s\S]{0,140}?Workspace\.restart\(app\)/,
     'Enter and Reset store core\'s request before the restart and release the switch when they cannot');
 assert.match(sandboxUi, /fun exit\(\) \{[\s\S]{0,200}?if \(!Workspace\.store\(app\)\.write\(null\)\)[\s\S]{0,80}?val closed = JSONObject\(\)\.put\("releaseCheck", "v1\.3\.9\/native-sandbox"\)\.put\("outcome", "exited"\)\s+if \(runtime != null\) runtime\.logLine\("Native Android sandbox closed", closed\)\s+else Log\.i\(CoreHost\.TAG, "Native Android sandbox closed \$closed"\)\s+Workspace\.restart\(app\)/,
@@ -913,6 +914,9 @@ assert.match(source('InboxViewModel.kt'), /showToast\(null, toast\.getString\("m
 assert.match(source('TaskEditor.kt'), /if \(deferred\.isNotEmpty\(\)\) PickerHeading\(t\("projects\.deferredSection"\)\)/, 'the editor lists Someday \/ Waiting projects after the active ones');
 assert.match(source('ProcessInbox.kt'), /if \(index == deferredFrom\?\.getInt\("index"\)\) Text\(deferredFrom\.getString\("label"\)/, 'Process Inbox heads its Someday \/ Waiting projects');
 assert.match(readFileSync(resolve(app, 'bundle/host-entry.ts'), 'utf8'), /^    projectPickerGroups: true,$/m, 'Android and iOS ask core for grouped pickers');
+assert.match(hostEntry, /^    \.\.\.\(globalThis\.__mindwtrHostPlatform === 'android' \|\| globalThis\.__mindwtrHostPlatform === 'ios' \? \{ repeatingProjectCompletion: true \} : \{\}\),$/m,
+    'native Android and native iOS complete repeating projects; the sandbox host and other hosts keep the refusal');
+assert.equal(hostEntry.match(/repeatingProjectCompletion/g)?.length, 1, 'no second binding of repeatingProjectCompletion');
 
 
 
@@ -928,8 +932,105 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     ['TaskRowView.kt', /fun StatusMenu[\s\S]{0,600}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.menuScrim\)/],
     ['TaskEditor.kt', /internal fun PickerDialog[\s\S]{0,300}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.pickerScrim\)/],
     ['MenuWidgets.kt', /fun ChoiceModal[\s\S]{0,300}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.pickerScrim\)/],
-    ['WeeklyReviewScreen.kt', /fun WeeklyProjectCompletePrompt[\s\S]{0,400}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.promptScrim\)/]]) {
+    ['WeeklyReviewScreen.kt', /fun WeeklyProjectCompletePrompt[\s\S]{0,400}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.promptScrim\)/],
+    ['BulkBar.kt', /fun OrganizeDialog[\s\S]{0,400}?BoxWithConstraints\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.pickerScrim\)/],
+    ['BulkBar.kt', /private fun OrganizePicker[\s\S]{0,400}?Box\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.pickerScrim\)/]]) {
     assert.match(source(file), opener, `${file}: the scrim dims the whole window and centers the card on it, as RN's Modal does`);
+}
+{
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    const fullWindowHosts = new Set(['AboutSettings.kt:FeedbackModal', 'AreaOrderSheet.kt:AreaOrderSheet', 'Attachments.kt:LinkSheetDialog', 'Attachments.kt:ImagePreview',
+        'Attachments.kt:AudioPlayer', 'CompletedAtFlow.kt:TimeSpentCard', 'MoreSheet.kt:MoreSheet', 'NextActionPrompt.kt:NextActionPrompt', 'ProjectDetails.kt:Overlay',
+        'SearchScreen.kt:FilterSheet', 'SearchScreen.kt:SaveSearchDialog', 'StartupPrompts.kt:PromptWindow', 'StartupPrompts.kt:WelcomeSheet',
+        'TaskEditor.kt:WaitingPrompt', 'TaskEditor.kt:MonthlyCustomDialog', 'ThemedAlert.kt:ThemedAlert']);
+    const plainScrims = new Set();
+    for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
+        const text = readFileSync(resolve(pilot, file), 'utf8');
+        for (const scrim of text.matchAll(/\.background\((?:theme|LocalTheme\.current)\.(?:scrim|\w+Scrim)\)/g)) {
+            const owner = [...text.slice(0, scrim.index).matchAll(/^(?:private |internal )?fun (?:Modifier\.)?(\w+)\(/gm)].at(-1)?.[1];
+            plainScrims.add(`${file}:${owner}`);
+        }
+    }
+    for (const modal of plainScrims) {
+        assert(fullWindowHosts.has(modal),
+            `${modal}: a modal hosted below the app header dims the whole window and centers on it with windowScrim, as RN's Modal does`);
+    }
+    for (const modal of fullWindowHosts) assert(plainScrims.has(modal), `${modal} no longer has a plain scrim: drop it from the full-window list`);
+    for (const file of ['BulkBar.kt', 'ContextsScreen.kt', 'ReviewScreen.kt', 'WeeklyReviewScreen.kt', 'FocusControls.kt', 'CaptureScreen.kt', 'MenuWidgets.kt', 'SettingsScreen.kt', 'CalendarScreen.kt', 'BoardScreen.kt']) {
+        assert.doesNotMatch(source(file), /windowScrim\([^\n]*\.imePadding\(\)|windowScrim[\s\S]{0,400}?Alignment\.BottomCenter\)\.imePadding\(\)/, `${file}: a window-wide modal pads by the whole keyboard height, since its host already took the navigation bar`);
+    }
+    const calendarUi = source('CalendarScreen.kt');
+    assert.doesNotMatch(calendarUi.slice(calendarUi.indexOf('fun CalendarList('), calendarUi.indexOf('fun CalendarSheets(')), /ItemSheet\(|ComposerSheet\(/,
+        'the calendar sheets are not drawn inside the clipped tab content, so they can dim the whole window like RN\'s Modal');
+    assert.match(activity, /if \(screen == Screen\.Focus\) FocusDialogs\(model\)\s+if \(quick && menu\.list == "calendar"\) CalendarSheets\(model\)/);
+    assert.match(source('MenuWidgets.kt'), /MenuDialogs\(model\)\s+if \(menu\.list == "calendar"\) CalendarSheets\(model\)/);
+    assert.match(source('MenuWidgets.kt'), /val bottom = max\(12\.dp, windowNavigationBottom\(\) \+ 8\.dp\)\s+BoxWithConstraints\(Modifier\.fillMaxSize\(\)\.windowScrim\(theme\.overflowScrim\)[\s\S]{0,400}?heightIn\(max = maxHeight \* 0\.82f\)/,
+        'the list overflow sheet copies RN: 82% of the space under its 24 dp top padding, bottom padding max(12, nav + 8)');
+    for (const file of ['SettingsScreen.kt', 'GmailCapture.kt', 'AISettings.kt']) {
+        assert.doesNotMatch(source(file), /windowScrim\(theme\.settingsScrim\)[\s\S]{0,300}?screenHeightDp \* 0\.7f/, `${file}: a settings picker caps at 70% of the padded overlay, as RN's pickerCard does`);
+    }
+    assert.match(source('CaptureScreen.kt'), /val sheetMax = max\(260\.dp, maxHeight - max\(statusTop, 12\.dp\) - 8\.dp\)/, 'quick capture caps its sheet like RN: window height minus the status bar and 8 dp');
+}
+{
+    const capture = source('CaptureScreen.kt');
+    assert.match(capture, /if \(kind == "destination"\) return CaptureDestinationPicker\(draft, picker, locked\)/, 'quick capture opens RN\'s Destination picker, not the generic capture picker card');
+    assert.match(capture, /fun InboxViewModel\.CaptureDestinationPicker[\s\S]{0,300}?PickerDialog\(picker\.getString\("title"\), this::closeCapturePicker, search = \{[\s\S]{0,900}?listOf\("area" to areaLabel, "project" to projectsLabel, "deferred" to t\("projects\.deferredSection"\)\)[\s\S]{0,200}?PickerHeading\(heading\)/,
+        'the capture Destination picker groups Area, Projects and Someday / Waiting under RN\'s headings, with RN\'s Cancel button');
+    assert.match(capture, /Row\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 10\.dp\)[^\n]*\n[^\n]*copy\.getString\("title"\)[^\n]*\n[^\n]*\n\s+Box\(Modifier\.height\(36\.dp\)\.requiredSize\(48\.dp\)\.clip\(CircleShape\)/,
+        'the capture header is RN\'s: the 48 dp close button takes 36 dp of height (marginVertical -6)');
+    assert.match(capture, /TitleField\(draft\.text, copy\.getString\("inputLabel"\), !locked, Modifier\.weight\(1f\)\.overhangVertically\(2\.dp\)/,
+        'the 44 dp title field takes 40 dp of row height and overhangs 2 dp above and below, as RN\'s inputRow measures on the phone');
+    assert.match(capture, /private fun Modifier\.overhangVertically\(overhang: Dp\) = layout \{[\s\S]{0,200}?placeable\.height - 2 \* overhang\.roundToPx\(\)[\s\S]{0,120}?placeable\.place\(0, \(height - placeable\.height\) \/ 2\)/);
+    const rnTitleInput = readFileSync(resolve(app, '../mobile/components/quick-capture-sheet/QuickCaptureTitleInput.tsx'), 'utf8');
+    assert.match(rnTitleInput, /<View style=\{\{ flex: 1, minWidth: 0 \}\}>\s+<CompactTextInput \{\.\.\.props\} ref=\{inputRef\} value=\{value\} style=\{style\}/,
+        'RN wraps its flex: 1 title input in a column, so Yoga keeps it at its 44 dp minHeight and the text scrolls inside');
+    assert.match(capture, /\}\.fillMaxWidth\(\)\.height\(44\.dp\)\.clip\(shape\)\.background\(c\.inputBg\)/, 'the capture title field stays 44 dp and scrolls a long title, as RN\'s does on the phone');
+    assert.doesNotMatch(capture, /heightIn\(min = 44\.dp, max = 120\.dp\)/, 'the capture title field does not grow with its text');
+    assert.match(capture, /Row\(Modifier\.padding\(top = 8\.dp\)\) \{\s+OptionChip\(Lucide\.Folder,[^\n]*\n[^\n]*fill = false,/, 'the Destination chip fits its text, as RN\'s destinationChip (alignSelf flex-start) does');
+    const focus = source('FocusControls.kt');
+    const viewOptions = focus.slice(focus.indexOf('private fun ViewOptionsSheet('), focus.indexOf('private fun FocusFilterSheet('));
+    assert.equal(viewOptions.match(/GrowingChipRows\(/g)?.length, 3, 'Focus View options lays out its Sort, Group and Details chips as RN\'s growing FilterChips');
+    assert.doesNotMatch(viewOptions, /ChipFlow\(|FlowRow\(|spacedBy\(10\.dp\)/, 'Focus View options has no fit-to-text chips and no gaps RN\'s sheet lacks');
+    const menuWidgets = source('MenuWidgets.kt');
+    assert.match(menuWidgets, /private val RN_FILTER_CHIP_BASIS = 104\.dp[\s\S]{0,800}?for \(row in \(0 until count\)\.chunked\(columns\)\)[^\n]*\n\s+for \(index in row\) Box\(Modifier\.weight\(1f\)\.fillMaxHeight\(\), propagateMinConstraints = true\)/,
+        'a growing chip row puts as many chips on a line as RN\'s 104 dp FilterChip flexBasis allows, whatever their text, and fills the line like RN\'s flexGrow');
+    assert.doesNotMatch(focus, /fun GrowingChipRows\(/, 'one growing chip row, shared from MenuWidgets.kt');
+    assert.match(menuWidgets, /internal fun SheetChip\([^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s+Row\(Modifier\.heightIn\(min = 44\.dp\)\.clip\(shape\)/,
+        'a strip chip (Focus active filters, Contexts saved filters) fits its text, as RN\'s FilterChip does in a horizontal scroll; growing rows set the 104 dp basis themselves');
+    assert.doesNotMatch(menuWidgets, /widthIn\(min = 104\.dp\)/, 'no chip carries its own 104 dp minimum width');
+    assert.match(menuWidgets, /internal fun ChipFlow\(options: List<JSONObject>, enabled: Boolean, onEdit: \(JSONObject\) -> Unit\) = GrowingChipRows\(options\.size\)/,
+        'filter sheet chips (status, task dates, time, energy, priority) grow like RN\'s FilterChip, not fit their text');
+    assert.match(menuWidgets, /SheetLabel\(t\("filters\.active"\)\)\s+GrowingChipRows\(it\.size\)/, 'the list filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(focus, /SheetLabel\(text\.getString\("active"\)\)\s+val remove = text\.getString\("removeFilter"\)\s+GrowingChipRows\(chips\.size \+ advanced\.size\)/, 'the Focus filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(menuWidgets, /summary: String\? = null, onEdit: \(JSONObject\) -> Unit\) = Column \{\s+OverviewRow\(label,/,
+        'a disclosure row and its chips sit in one block, so the chips start 10 dp under the row as in RN, without the sheet\'s 8 dp row gap');
+    for (const [file, text] of [['MenuWidgets.kt', menuWidgets], ['FocusControls.kt', focus]]) {
+        assert.match(text, /if \(visibility\.optBoolean\("priority"\) \|\| visibility\.optBoolean\("location"\)\) Column \{/, `${file}: More filters and its panel sit in one block, as RN's wrapper View does`);
+        assert.doesNotMatch(text, /FlowRow\(/, `${file}: no filter sheet chip row fits its text`);
+    }
+    const board = source('BoardScreen.kt');
+    assert.match(board, /DueSection\(model, sheetView\.getJSONObject\("due"\), open\)\s+Column\(verticalArrangement = Arrangement\.spacedBy\(8\.dp\)\) \{\s+TaskDates\(model, filters, open\)/, 'Board filters show RN\'s Task dates row first in the overview rows');
+    assert.match(board, /put\("type", "setAnyDateRange"\)[\s\S]{0,900}?OverviewRow\(t\("filters\.taskDates"\)[\s\S]{0,400}?GrowingChipRows\(options\.size\)[\s\S]{0,300}?board\.filterEdit\(option\.getJSONObject\("edit"\)\)/,
+        'the Board Task dates row edits core\'s board filter through setAnyDateRange, with RN\'s growing chips');
+    assert.match(board, /if \(expanded\) GrowingChipRows\(presets\.size\)/, 'the Board Due date chips grow like RN\'s FilterChips');
+    assert.match(board, /SheetLabel\(t\("filters\.active"\)\)\s+val active = chips \+ extra\s+GrowingChipRows\(active\.size\)/, 'the Board filter sheet\'s active chips grow like RN\'s FilterChip');
+    assert.match(source('CalendarScreen.kt'), /val primary = buttons\.indexOfLast \{ it\.getString\("style"\) == "default" \}\.takeIf \{ it == buttons\.lastIndex \} \?: -1/,
+        'a calendar sheet fills only a last default button, as RN\'s themed alert does');
+    const contexts = source('ContextsScreen.kt');
+    assert.match(contexts, /Icon\(Lucide\.SlidersHorizontal, null, tint = c\.tint, modifier = Modifier\.size\(20\.dp\)\)\s+\}\s+view\.optJSONObject\("sort"\)\?\.let \{ sort ->\s+DirectControl\(Lucide\.ArrowUpDown/,
+        'the Contexts header shows RN\'s sliders Filter button before Sort');
+    assert.doesNotMatch(contexts, /Lucide\.Filter\b/, 'the Contexts header uses RN\'s sliders icon, not a funnel');
+    assert.match(contexts, /item\(key = "saved-filters"\) \{\s+Row\(Modifier\.horizontalScroll\(rememberScrollState\(\)\)\.padding\(8\.dp\), horizontalArrangement = Arrangement\.spacedBy\(8\.dp\)\)/,
+        'the Contexts saved-filter strip pads 8 dp on every side, as RN\'s ScrollView padding: 8 does');
+    assert.doesNotMatch(contexts, /openContextsSave/, 'the Contexts header has no Save button; RN puts Save in the Filters sheet');
+    assert.match(menuWidgets, /onSave = if \(list == "contexts" && it\.optBoolean\("canSave"\)\) \(\{ openContextsSave\(\) \}\) else null/,
+        'the Contexts Filters sheet offers Save under RN\'s canSave rule');
+    assert.match(menuWidgets, /if \(picker == null && onSave != null\) Text\(t\("common\.save"\)[^\n]*Modifier\.padding\(end = 8\.dp\)\.heightIn\(min = 44\.dp\)\n[^\n]*\{ onSave\(\) \}[^\n]*\n\s+if \(filters\.getBoolean\("hasActive"\)/,
+        'Save sits in the Filters sheet header on the overview page, 8 dp before Clear (RN\'s action gap), as in RN');
+    assert.match(source('MenuModel.kt'), /open\.optString\("kind"\) == "contextsSave" -> \{ openDialog\("filters"\); reload\(\) \}/,
+        'cancelling the Contexts save name returns to the Filters sheet, as RN\'s overlay does');
+    assert.match(source('MenuModel.kt'), /put\("kind", "contextsSave"\)\.put\("text", own\("contexts"\)\.optJSONArray\("tokens"\)\.ids\(\)\.joinToString\(" \+ "\)\)/,
+        'the Contexts save name starts as the selected contexts joined by " + ", as RN\'s does');
 }
 assert.match(rowUi, /Box\(if \(offset\.value != 0f\) Modifier\.clipToBounds\(\) else Modifier\) \{/, 'an open tray clips the moved row at the row bounds, as RN\'s Swipeable does');
 assert.match(rowUi, /background\(theme\.einkSafe\(coreColorOrNull\(part\.dotColor\) \?: c\.tint\)\)/, 'a row\'s project and area dot goes through einkSafe, as RN\'s row does');
@@ -943,10 +1044,13 @@ assert.match(weeklyUi, /private fun PromptButton[\s\S]{0,800}?\.padding\(horizon
 assert.match(menuUi, /drawBehind \{ if \(headerStrip\) drawRect\(c\.cardBg, size = Size\(size\.width, statusBar\.toFloat\(\)\)\) \}\.systemBarsPadding\(\)/, 'a menu screen paints its status-bar strip in the header color, as RN does');
 assert.match(editorUi, /"destination" -> PickerDialog\(t\("task\.destination"\), \{ picker = null \}, search = \{/, 'the editor\'s Destination picker has RN\'s search field');
 assert.match(editorUi, /internal fun PickerHeading\(text: String\) \{\s+Text\(text, style = rnText\(16, 700\), color = LocalTheme\.current\.colors\.secondaryText\)/, 'picker headings sit at the list\'s left edge, as RN\'s do');
-assert.match(activity, /if \(capture == null && !railed\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does');
+assert.match(activity, /if \(capture == null && !railed\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(projectOpen\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does, and above the navigation bar in a full-screen project');
 assert.match(activity, /if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}\s+if \(capture == null && railed\) Box\(Modifier\.fillMaxSize\(\)\.navigationBarsPadding\(\)\) \{\s+ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed\)\)\)/, 'beside the rail the toast draws above the More card, as RN\'s does');
-assert.match(activity, /quick\) && \(!landscape \|\| railed\)\) TopBar\(/, 'a window with the rail keeps the top bar in landscape, as RN always shows its header');
-assert.match(activity, /return \(if \(railed\) rnToastBottom\(navigation\) else rnTabToastBottom\(navigation\)\) - navigation/, 'beside the rail a tab toast sits where RN\'s overlay puts it with no tab bar');
+assert.match(activity, /if \(!projectOpen\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
+assert.doesNotMatch(activity, /ORIENTATION_LANDSCAPE/, 'no tab screen hides its header in landscape');
+assert.match(activity, /private fun TopBar\(model: InboxViewModel, title: String\) \{\s+val c = LocalTheme\.current\.colors\s+Box\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.background\(c\.cardBg\)\.hairline\(c\.border, top = false\)\s+\.windowInsetsPadding\(WindowInsets\.displayCutout\.only\(WindowInsetsSides\.Horizontal\)\)/,
+    'the tab top bar moves its area switcher, title and Search clear of a side camera cutout, as RN\'s header pads by the safe-area insets; the list rows do not');
+assert.match(activity, /return \(if \(noTabBar\) rnToastBottom\(navigation\) else rnTabToastBottom\(navigation\)\) - navigation/, 'beside the rail a tab toast sits where RN\'s overlay puts it with no tab bar');
 assert.match(activity, /internal fun tabBarHeight\(navigation: Dp\): Dp = 66\.dp \+ if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp[\s\S]{0,2000}?val inset = if \(navigation >= 20\.dp\) navigation - 12\.dp else 0\.dp\s+Row\(Modifier\.fillMaxWidth\(\)\.height\(66\.dp \+ inset\)/, 'the toast reads the tab bar\'s own height rule');
 assert.match(menuUi, /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = toastBottomAboveNavigationBar\(\)\)\)/, 'a menu screen toast sits where RN\'s overlay puts it');
 assert.match(editorUi, /internal fun PickerDialog[\s\S]{0,400}?windowScrim\(theme\.pickerScrim\)[^\n]*\.padding\(WindowInsets\.ime\.asPaddingValues\(\)\)/, 'a centered picker pads by the whole keyboard height, so its card never sits under the keyboard on 3-button navigation');
@@ -956,6 +1060,8 @@ assert.match(editorUi, /destinationMatches\(destinationQuery, it\.title\)/, 'the
 assert.match(source('DailyReviewScreen.kt'), /Modifier\.size\(48\.dp\)\.fade\(rnLucideStyleAlpha\(0\.9f\)\)/, 'the Daily Review empty icon is as faint as RN\'s lucide icon with style opacity 0.9, which renders at 0.9 cubed');
 assert.match(source('MenuWidgets.kt'), /onLongClick = moveLabel\?\.let \{ \{ if \(enabled\) menu\.openProjectMove\(id, revision\) \} \}/);
 assert.match(source('SomedayScreen.kt'), /ParkedProject\(model, item\.json\.getJSONObject\("project"\), item\.json\.getString\("activateLabel"\), view\.getJSONObject\("text"\)\.getString\("moveToSection"\)\)/);
+assert.match(rowUi, /Box\(Modifier\.padding\(bottom = TaskRowGap\)\) \{\n\s*SwipeTray\(/, 'task rows keep the shared row gap');
+assert.match(weeklyUi, /"waitingProject"\) Box\(Modifier\.padding\(bottom = TaskRowGap\)\) \{ ParkedProject\(/, 'a weekly review project row keeps the task-row gap below it, so it never touches the next row (#1581)');
 assert.doesNotMatch(code(rowUi + activity), /IconButton\(onClick = \{ complete\(/, 'no visible Done button: RN has none');
 
 
@@ -1076,6 +1182,12 @@ assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.t
 assert.match(editorUi, /val backdate = if \(status == "done"\) t\("task\.completeBackdateHintMobile"\) to \{ completedAt\.openEditor\(\) \} else null/);
 assert.match(source('TaskView.kt'), /StatusPill\(status, row\.getString\("value"\), editable, pickStatus,\s+if \(status == "done"\) \{ \{ completedAt\.openEditor\(\) \} \} else null\)/);
 assert.match(source('TaskView.kt'), /if \(enabled && backdate != null\) onLongClick\(t\("task\.completeBackdateHintMobile"\)\) \{ backdate\(\); true \}/);
+assert.match(source('TaskView.kt'), /\.testTag\("task-preview-mark-done"\)\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = t\("task\.completeBackdateHintMobile"\), onLongClick = \{ completedAt\.openEditor\(saveOnPick = true\) \}\) \{ completeEditor\(\) \}/);
+const completedAtFlow = source('CompletedAtFlow.kt');
+assert.match(completedAtFlow, /if \(owner\.saveOnPick\) shell\.completeEditor\(edit\) else shell\.editDraft\(edit\)/);
+assert.match(model, /val queued = current\.previewCompletionQueued\(backdated\)\s+if \(queued === current\) return\s+keepEditor\(queued\)\s+saveQueued = true\s+pumpEdits\(\)/);
+assert.match(completedAtFlow, /ClockPickerDialog\(hour, minute, [^\n]+, open\.opt\("is24Hour"\) as\? Boolean\)/);
+assert.match(completedAtFlow, /\.testTag\("completed-at-timestamp"\)\s+\.clickable\([^\n]+\) \{\s+focus\.clearFocus\(\)\s+flow\.repick\(\)/);
 assert.equal(code(editorUi).match(/toggle = true/g).length, 2, 'only the quick token chips and "Repeat after completion" toggle');
 
 assert.match(editorUi, /if \(status == "waiting" && !active\) openWaitingPrompt\(\) else editFields\(mapOf\("status" to status\)\)/);
@@ -1199,7 +1311,8 @@ assert.match(model, /focus = pending\.focus\s+focusRevision = pending\.focus\?\.
 assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> ui \{ host = runtime; restore\(pending, storedProcessing, storedCapture\); keepRoutes\(\) \}/g).length, 2);
 assert.match(model, /runtime\.completeTask\(id, taskRevision\)\s+acknowledged\(action\)/);
 const sendDraftFn = model.slice(model.indexOf('private fun sendDraft('), model.indexOf('\n    fun reloadEditor('));
-assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+if \(UPDATE_REFUSALS\.any \{ failure\.message\?\.startsWith\(it\) == true \}\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+throw failure\s+\}\s+acknowledged\(action\)\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+\}\s+\}/);
+assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+if \(UPDATE_REFUSALS\.any \{ failure\.message\?\.startsWith\(it\) == true \}\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+throw failure\s+\}\s+acknowledged\(action\)\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) \{/);
+assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+\}\s+\}/);
 
 for (const [call, fn] of [
     ['runtime\\.setTaskFocus\\(id, focused, taskRevision\\)', 'fun setTaskFocus('], ['runtime\\.setProjectFocus\\(id, focused, projectRevision\\)', 'fun setProjectFocus('],
@@ -1244,8 +1357,12 @@ assert.doesNotMatch(owner, /SharedPreferences|SavedStateHandle|File\(app\.filesD
 assert.match(model, /ProcessCoreHost\.get\(/);
 
 assert.equal(coreHost.match(/JSCallFunction \{/g).length, 1, 'the only JS callback constructor is guarded');
+assert.match(coreHost, /bridge\.setProperty\("sqlAllArrays", guarded \{ args -> traced\("sql:all"\) \{ database\(\)\.allArrays\(args\[0\] as String, args\[1\] as String\) \} \}\)/,
+    'the array reply is a guarded, traced SQL read');
+assert.match(hostEntry, /return bridge\.sqlAllArrays \? rowsFromArrayReply<T>\(checked\(bridge\.sqlAllArrays\(sql, values\)\)\) : JSON\.parse\(checked\(bridge\.sqlAll\(sql, values\)\)\) as T\[\];/,
+    'SQL reads use the array reply when the host has it and the object reply otherwise (native iOS, an older host)');
 const bridgeCallbacks = coreHost.match(/bridge\.setProperty\([^\n]*/g);
-assert.equal(bridgeCallbacks.length, 56, 'the SQL calls, trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret and sync crypto calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), Gmail\'s authorization call, receipts file call and receipts SQL (G2), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
+assert.equal(bridgeCallbacks.length, 57, 'the SQL calls (with the array reply), trace, nowMs, randomBytes, rnStateCommit, collationKey, dateTimeFormat, log, the fetch, secret and sync crypto calls, logFile, the key-value calls, hostEvent, the queue\'s file calls, Settings › Data\'s three channel calls, its debug property and memory probe (D1c), the attachment file, delete, abort and installer calls and the reminder alarms\' calls: and the widgets\' three calls, the background sync\'s schedule, the device calendar call, system search\'s info and call (O2d), and File Sync\'s document and lock calls (S5), Gmail\'s authorization call, receipts file call and receipts SQL (G2), voice capture\'s microphone call (V3) and Dropbox\'s sign-in call: each guarded');
 
 
 assert(bridgeCallbacks.includes('bridge.setProperty("gmailCall", guarded { args -> io.gmail(args[0] as String, authorization) }) }'));
@@ -1458,7 +1575,7 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     const iosPreparedCommits = ['captureCommit', 'captureLinesCommit', 'draftCommit'];
 
 
-    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment'];
+    const iosOnlyWrites = ['commitPreparedInboxTasksOrganize', 'commitPreparedInboxOrganizeDestinationCreate', 'commitPreparedNotificationSetting', 'commitReminderCompletion', 'retryReminderCompletion', 'commitReminderSnooze', 'retryReminderSnooze', 'setCalendarPreference', 'setFocusGroupChecked', 'commitPreparedSomedaySectionTask', 'submitAttachmentLinks', 'removeAttachment', 'applyLinkTitle'];
 
 
     const unwiredWrites = [];
@@ -1541,7 +1658,17 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
     assert.deepEqual([...new Set(writeCalls)].sort(), [...coreWrites].sort(), 'the journaled methods call exactly core\'s write commands');
 
 
-    const readCalls = [...methods.filter((m) => !writes.includes(m.name) && !iosOnlyMethods.includes(m.name)).flatMap((m) => called(m.body)),
+    const iosJournaledSharedWrites = { iosProjectRepeatWrite: ['runProjectEdit'], iosLinkTitleSetting: ['setGeneralSetting'] };
+    {
+        const registry = readFileSync(resolve(app, '../ios-native/Sources/MindwtrNativeCore/HostMethod.swift'), 'utf8');
+        for (const [name, shared] of Object.entries(iosJournaledSharedWrites)) {
+            const method = methods.find((m) => m.name === name);
+            assert(method, `${name} is a host method`);
+            assert.deepEqual(called(method.body), shared, `${name} calls only its shared write`);
+            assert.match(registry, new RegExp(`"${name}": \\.writeText,`), `${name} is journaled by the iOS host`);
+        }
+    }
+    const readCalls = [...methods.filter((m) => !writes.includes(m.name) && !iosOnlyMethods.includes(m.name) && !(m.name in iosJournaledSharedWrites)).flatMap((m) => called(m.body)),
         ...called(table('MENU_READS'))];
     assert.deepEqual(readCalls.filter((name) => coreWrites.includes(name)), [], 'no unjournaled host method calls a core write');
 
@@ -1925,7 +2052,7 @@ assert.match(model, /error = editRefusal\s+saveQueued = false/);
 assert.match(editorUi, /LaunchedEffect\(coreValue\) \{ if \(!pending\) text = coreValue \}/);
 assert.match(editorUi, /RetryButton\(model::reloadEditor, !busy && !failed && !editsPending\)/);
 assert.match(model, /\.put\("amount", amount \?: latest\?\.get\("amount"\) \?: shown\.getInt\("amount"\)\)/);
-assert.match(model, /fun editFields\(values: Map<String, Any\?>\) =\s*editDraft\(JSONObject\(\)\.put\("type", "fields"\)/);
+assert.match(model, /fun editFields\(values: Map<String, Any\?>\) \{\s*if \("projectId" in values \|\| "areaId" in values\) ai\.destinationEdited\(\)\s*editDraft\(JSONObject\(\)\.put\("type", "fields"\)/);
 assert.match(editorUi, /if \(\(current\[field\] \?: "null"\) != \(sent\[field\] \?: "null"\)\) current\[field\] \?: "null" else reply\.draft\[field\] \?: "null"/);
 
 assert.match(editorUi, /DateButton\(part\.label, label, !locked, Modifier\.weight\(1f\)\) \{ pickDate\(id\) \}/);
@@ -1943,7 +2070,7 @@ assert.equal(editorUi.match(/pickerStart\(/g).length, 2, 'defined once, used onc
 
 
 assert.match(editorUi, /val dialog = DatePickerDialog\(systemDialogContext\(context, dark\)\)\s+pickerStart\(start\)\?\.let \{ \(year, month, day\) -> dialog\.updateDate\(year, month, day\) \}\s+dialog\.setOnDateSetListener \{ _, year, month, day -> picked\(pickedDay\(year, month, day\)\) \}/);
-assert.match(editorUi, /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, hour, minute -> picked\(pickedTime\(hour, minute\)\) \}, hour, minute, DateFormat\.is24HourFormat\(context\)\)/);
+assert.match(editorUi, /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, hour, minute -> picked\(pickedTime\(hour, minute\)\) \}, hour, minute, is24Hour \?: DateFormat\.is24HourFormat\(context\)\)/);
 assert.match(editorUi, /^import android\.app\.DatePickerDialog$/m);
 {
     const { readdirSync } = await import('node:fs');
@@ -2000,9 +2127,15 @@ assert.match(editorUi, /clickable\(enabled = !busy && !failed && editor\.preview
 
 assert.match(coreHost, /fun focus\(limit: Int, controls: String = "", controlEdit: String = "", folds: String = ""\): JSONObject =\s*callAsync\("focus", limit, controls, controlEdit, folds\)/);
 assert.match(coreHost, /fun focusWindow\(key: String, offset: Int, limit: Int, revision: String, controls: String = "", folds: String = ""\): JSONObject =\s*callAsync\("focusWindow", key, offset, limit, revision, controls, folds\)/);
-assert.match(hostEntry, /focus\(limit: number, controls = '', controlEdit = '', folds = ''\): string \{\s*return submit\(async \(\) => \{\s*requireSaved\(\);\s*const focus = unwrap\(contract\.getFocus\(\{ limit, \.\.\.\(controls \? \{ controls: JSON\.parse\(controls\) \} : \{\}\), \.\.\.\(controlEdit \? \{ controlEdit: JSON\.parse\(controlEdit\) \} : \{\}\),\s*\.\.\.\(folds \? \{ collapsedGroupIds: JSON\.parse\(folds\) \} : \{\}\) \}\)\);/);
+assert.match(hostEntry, /focus\(limit: number, controls = '', controlEdit = '', folds = ''\): string \{\s*return submit\(async \(\) => \{\s*const \{ todayWidgetFilter, \.\.\.edit \} = controlEdit \? JSON\.parse\(controlEdit\) : \{\};\s*if \(todayWidgetFilter === 'hold' \|\| todayWidgetFilter === 'release'\) todayWidgetFilterHeld = todayWidgetFilter === 'hold';\s*requireSaved\(\);\s*const focus = unwrap\(contract\.getFocus\(\{ limit, \.\.\.\(controls \? \{ controls: JSON\.parse\(controls\) \} : \{\}\), \.\.\.\(Object\.keys\(edit\)\.length \? \{ controlEdit: edit \} : \{\}\),\s*\.\.\.\(folds \? \{ collapsedGroupIds: JSON\.parse\(folds\) \} : \{\}\) \}\)\);\s*cacheIOSFocusWidgetFilter\(focus\);\s*if \(!todayWidgetFilterHeld\) widgets\?\.focusFilter\(focus\.controls\?\.widgetFilter\);/);
 assert.match(hostEntry, /focusWindow\(key: string, offset: number, limit: number, revision: string, controls = '', folds = ''\): string \{\s*return submit\(async \(\) => \{\s*requireSaved\(\);\s*return unwrap\(contract\.getFocusSectionWindow\(\{ key: key as FocusTaskSectionKey, offset, limit, revision, \.\.\.\(controls \? \{ controls: JSON\.parse\(controls\) \} : \{\}\),\s*\.\.\.\(folds \? \{ collapsedGroupIds: JSON\.parse\(folds\) \} : \{\}\) \}\)\);/);
 assert.equal(model.match(/runtime\.focus\(/g).length, 1);
+assert.match(menuModel, /private fun openWidgetFocusFilter\(id: String\) \{\s+toTabs\(\)\s+shell\.show\(Screen\.Focus\)\s+focusControls\.openWidgetSavedList\(id\)/, 'a widget saved list holds the Today widget filter');
+assert.match(menuModel, /event\.optString\("type"\) == "linkTitle"\) shell\.ui \{ whenIdle \{ shell\.refresh\(\) \} \}[\s\S]{0,200}ProcessCoreHost\.listenSync\(linkTitleListener\)\s+shell\.addCloseable \{ ProcessCoreHost\.unlistenSync\(linkTitleListener\) \}/, 'a looked-up page title refreshes the shown lists');
+assert.match(focusModelKt, /snapshotFlow \{ widgetSavedListShown\(shell\.screen, menu\.screen\) \}\.first \{ !it \}\s+menu\.whenIdle \{ widgetSavedList\.end\(\)\?\.let\(::returnToMainControls\) \}/, 'leaving Focus ends the widget saved list once the hold read is done');
+assert.match(focusModelKt, /WidgetSavedList\(\{ saved\.get<String>\(MAIN_CONTROLS\) \},[\s\S]{0,200}\{ shell\.fresh\(shell\.issue\(\), Part\.Focus\) \}/, 'ending a widget saved list retires older Focus replies');
+assert.match(code(source('EntryPoints.kt')), /route == "\/focus" -> \{\s+menu\.toTabs\(\)\s+menu\.focusControls\.openMainFocus\(\)\s+show\(Screen\.Focus\)/, 'the Today widget\'s Focus link opens the main Focus controls');
+assert.match(code(source('MainActivity.kt')), /rnTabPress\(active\) \{ menu\.closeSheet\(\); if \(tab == Screen\.Focus\) menu\.focusControls\.openMainFocus\(\); show\(tab\) \}/, 'the Focus tab opens the main Focus controls');
 assert.equal(model.match(/runtime\.focusWindow\(/g).length, 1);
 assert.match(model, /FocusView\.parse\(runtime\.focus\(PAGE, controls, edit, folds\)\)/, 'every Focus read sends the control state and the folds');
 assert.match(model, /view\.append\(runtime\.focusWindow\(key, loaded\.rows\.size, PAGE, view\.revision, state, folds\)\)/, 'later windows go with the state core answered');
@@ -2080,24 +2213,25 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
     assert.equal(hostGmail.match(/\berrorKey\b/g).length, 1);
     const gmailErrorKeys = quoted(/gmailCaptureErrorTranslation = [\s\S]*?\}\)\[error\.kind\]/.exec(coreSource('gmail-capture.ts'))[0]);
     const kotlinLiterals = [];
+    const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
     const DYNAMIC_LABEL_SITES = {
         'AreaOrderSheet.kt: t(key)': [1, kotlinLiterals],
-        'Attachments.kt: ::t': [1, kotlinLiterals],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
         'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
-        'InboxViewModel.kt: t(it)': [1, kotlinLiterals],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],
         'InboxViewModel.kt: t(notice.titleKey)': [2, kotlinLiterals],
         'MainActivity.kt: t(if (screen == Screen.Projects) menu.quickLabel else screen.label)': [1, kotlinLiterals],
         'MainActivity.kt: t(label)': [1, kotlinLiterals],
         'MenuWidgets.kt: t(screen.title)': [1, kotlinLiterals],
+        'ProjectDetails.kt: t("recurrence.${unit}Unit")': [1, projectRepeatUnitKeys],
+        'ProjectDetails.kt: t("recurrence.${value}Unit")': [1, projectRepeatUnitKeys],
         'ProjectDetails.kt: t("status.${row.optString("status")}")': [1, statusKeys],
         'ProjectDetails.kt: t(field.second)': [1, kotlinLiterals],
-        'ProjectDetails.kt: t(it)': [2, kotlinLiterals],
-        'ProjectDetails.kt: t(key)': [4, kotlinLiterals],
-        'ProjectsScreen.kt: ::t': [1, kotlinLiterals],
+        'ProjectDetails.kt: t(it)': [1, kotlinLiterals],
+        'ProjectDetails.kt: t(key)': [5, kotlinLiterals],
         'ProjectsScreen.kt: t(heading)': [1, kotlinLiterals],
-        'TaskEditor.kt: ::t': [4, kotlinLiterals],
+        'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
+        'TaskEditor.kt: ::t': [3, kotlinLiterals],
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
         'TaskEditor.kt: t("priority.$it")': [1, priorityKeys],
         'TaskEditor.kt: t("recurrence.ordinal." + when (ordinal) { "-1" -> "last"; "2" -> "second"; "3" -> "third"; "4" -> "fourth"; else -> "first" })': [1, ordinalKeys],
@@ -2197,6 +2331,12 @@ assert.match(source('CoreWork.kt'), /fun retryDrain\(context: Context\) = enqueu
     assert.equal(coreWork.match(/enqueueUniqueWork\(SYNC_WORK/g).length, 2, 'the sync job is queued only by core\'s decision and by its own run');
     assert.match(coreWork, /syncAgain = \{ isStopped \|\| runCatching \{ syncAgain\(app\)\.result\.get\(STORE_WAIT_SECONDS, TimeUnit\.SECONDS\) \}/, 'a cancelled run queues no next one; a next run not stored retries this one (review S4a 3)');
     assert.match(source('MindwtrApplication.kt'), /runCatching \{ CoreWork\.cancelRnSync\(this\) \}/);
+    const application = source('MindwtrApplication.kt');
+    assert.deepEqual(application.match(/.*registerBenchmarkMemoryProbe\(\)$/gm), ['        if (BuildConfig.BUILD_TYPE.startsWith("benchmark")) registerBenchmarkMemoryProbe()'],
+        'only Benchmark builds register the exported memory probe receiver');
+    const probeAction = /BENCHMARK_MEMORY_PROBE = "([\w.]+)"/.exec(application)?.[1];
+    assert.ok(probeAction && readFileSync(resolve(app, 'scripts/measure-memory-soak-device.mjs'), 'utf8').includes(`am broadcast -a ${probeAction} `),
+        'the soak script sends the probe action the app listens for');
     assert.match(hostEntry, /scheduleBackgroundSync: \(on\) => \{ const bridge = native\(\); if \(bridge\.bgSyncSchedule\) checked\(bridge\.bgSyncSchedule\(on\)\); \},/);
     const tested = spawnSync('bun', ['test', 'apps/android-native/bundle/host-sync.test.ts'], { cwd: resolve(app, '../..'), encoding: 'utf8' });
     assert.equal(tested.status, 0, `bundle/host-sync.test.ts: ${tested.stderr.slice(-1500)}`);
@@ -2245,7 +2385,7 @@ assert.match(owner, /\.put\("error", message\.substringBefore\(':'\)\)\)\s+Start
 assert.match(owner, /runtime\.logLine\("Native Android queue drain", JSONObject\(\)\.put\("outcome", "drained"\)\.put\("ingested", ingested\)\)/);
 assert.match(owner, /runtime\.logLine\("Native Android queue drain", JSONObject\(\)\.put\("outcome", "failed"\)\.put\("error", message\.substringBefore\(':'\)\)\)/);
 assert.match(coreHost, /fun logLine\(message: String, context: JSONObject\) \{\s+runCatching \{ callAsync\("logLine", message, context\.toString\(\)\) \}\.onFailure \{ Log\.i\(TAG, "\$message \$context"\) \}/);
-assert.match(hostEntry, /logLine\(message: string, contextJson: string\): string \{\s+return submit\(async \(\) => \{\s+try \{\s+const warning = \['Native iOS reminder response settled', 'Native iOS personal intake check failed'\]\.includes\(message\);\s+\(warning \? logWarn : logInfo\)\(message, \{ scope: globalThis\.__mindwtrHostPlatform === 'ios' \? 'native-ios' : 'native-android',\s+\.\.\.\(warning \|\| \['Native iOS capture copilot completed', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'\]\.includes\(message\) \? \{ force: true \} : \{\}\), context: JSON\.parse\(contextJson\) as Record<string, unknown> \}\);/);
+assert.match(hostEntry, /logLine\(message: string, contextJson: string\): string \{\s+return submit\(async \(\) => \{\s+try \{\s+const warning = \['Native iOS reminder response settled', 'Native iOS personal intake check failed'\]\.includes\(message\);\s+\(warning \? logWarn : logInfo\)\(message, \{ scope: globalThis\.__mindwtrHostPlatform === 'ios' \? 'native-ios' : 'native-android',\s+\.\.\.\(warning \|\| \['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS analytics opt-out finished', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'\]\.includes\(message\) \? \{ force: true \} : \{\}\), context: JSON\.parse\(contextJson\) as Record<string, unknown> \}\);/);
 assert.match(coreHost, /fun ingestPendingCaptures\(requestId: String\): JSONObject = callAsync\("ingest", requestId\)/);
 assert.equal(kotlinFiles.join('\n').match(/runtime\.language\(|runtime\.strings\(/g).length, 2);
 
@@ -2309,7 +2449,7 @@ for (const bar of [tabBar, tabRail]) {
     assert.deepEqual([...bar.matchAll(/TabItem\(model, Screen\.(\w+)|CaptureButton\(model\)|MenuTab\(model\)/g)]
         .map(([whole, tab]) => tab ?? (whole.startsWith('Capture') ? 'capture' : 'menu')), ['Focus', 'Inbox', 'capture', 'Projects', 'menu']);
 }
-assert.match(activity, /if \(railed\) TabRail\(model, adaptive\)[\s\S]*?if \(!railed\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
+assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)[\s\S]*?if \(!railed && !projectOpen\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
     'a window 840 dp or wider swaps the bottom tabs for RN\'s side rail, and the More sheet floats over it');
 assert.match(tabRail, /Column\(Modifier\.width\(adaptive\.navigationWidth\.dp\)[\s\S]*?\.padding\(start = 8\.dp, end = 8\.dp, bottom = 16\.dp \+ if \(pane == null\) navigation else 0\.dp\)[\s\S]*?verticalArrangement = Arrangement\.Bottom/, 'RN\'s rail: 8 dp sides, 16 dp bottom, items at the bottom');
 assert.match(activity, /Row\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.offset\(y = barLift\)/, 'RN\'s rail items are 64 dp tall');
@@ -2327,7 +2467,7 @@ assert.match(banner, /Text\(message,[\s\S]*?liveRegion = LiveRegionMode\.Asserti
     const order = ['MenuScreenHost(model, listed)', 'Screen.Inbox -> InboxList(', 'FailureBannerHost(banners)', 'PomodoroPicker(model)', 'StartupPromptOverlays(model)'].map((text) => root.indexOf(text));
     assert(order.every((index, i) => index > (i ? order[i - 1] : -1)), `the banner floats over every screen and under RN's modals ${order}`);
 }
-assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.clipToBounds\(\)\)/);
+assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.then\(if \(tabContentNeedsNavigationBarPadding\(railed, projectOpen\)\) Modifier\.navigationBarsPadding\(\) else Modifier\)\.clipToBounds\(\)\)/);
 
 assert.match(activity, /clearAndSetSemantics \{ text = AnnotatedString\(spoken\); heading\(\) \}/);
 assert.match(activity, /val spoken = listOfNotNull\(title, note, count\?\.toString\(\)\)\.joinToString\(" · "\)/);
@@ -2440,7 +2580,11 @@ assert.equal(model.match(/runtime\.projects\(projectTagFilter\)/g).length, 2, 'r
 
 
 assert.equal(model.match(/projectWindow\(runtime, /g).length, 3, 'the first window, the next, and a filter edit\'s first window');
-assert.match(model, /runtime\.menuRead\("projectDetailFilterView", JSONObject\(\)\.put\("projectId", id\)[\s\S]{0,200}\.put\("showCompleted", projectShowCompleted\)\.put\("completedCollapsed", projectCompletedCollapsed\)\s+\.put\("filters", projectDetails\.listFilterState\)\.put\("filterSheetOpen", projectDetails\.listFilterSheet != null\)/);
+assert.match(model, /runtime\.menuRead\("projectDetailFilterView", JSONObject\(\)\.put\("projectId", id\)[\s\S]{0,200}\.put\("showCompleted", projectShowCompleted\)\.put\("completedCollapsed", projectCompletedCollapsed\)\s+\.put\("collapsedSectionIds", projectSectionFolds\(prefs, id\)\)\s+\.put\("filters", projectDetails\.listFilterState\)\.put\("filterSheetOpen", projectDetails\.listFilterSheet != null\)/);
+assert.match(model, /GroupCollapse\.axis\(prefs, "all", "project:\$projectId", 200\)/);
+assert.match(model, /fun toggleProjectSection\(sectionId: String\) \{\s+toggleProjectSectionFold\(prefs, openProjectId \?: return, sectionId\)\s+refreshProjects\(\)/);
+assert.match(model, /GroupCollapse\.toggle\(prefs, "all", "project:\$projectId", sectionId\)/);
+assert.doesNotMatch(model, /collapsedProjectSectionIds/);
 assert.match(source('ViewState.kt'), /const val PROJECT_SHOW_COMPLETED_KEY = "mindwtr:view:project-detail:show-completed:v1"/);
 assert.match(model, /prefs\.edit\(\)\.putString\(PROJECT_SHOW_COMPLETED_KEY, on\.toString\(\)\)\.apply\(\)/);
 assert.equal([activity, owner, editorUi, focusUi, projectsUi].join('\n').match(/\.projects\(\)|projectDetail\(/g), null);
@@ -2464,7 +2608,7 @@ assert.match(source('MainActivity.kt'), /screen == Screen\.Projects && openProje
     'a project selection draws the menu dialogs once: not again over a menu screen, which draws its own');
 assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject\(null\)\s+keepProjectReturn\(null\)\s+menu\.endBulk\("project"\)/, 'closing a project ends its selection, so reopening starts clean');
 assert.match(bulkUi, /BarButton\(t\("projects\.reorderTasks"\), idle, c\.filterBg, c\.text, tag = "task-list-reorder-shortcut", action = reorder\)/, 'the bar\'s Reorder carries RN\'s test ID');
-assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Badge, completable = completable,\s*note = entry\.sequenceCue\?\.let\(CUE_KEYS::get\)\?\.let\(::t\), available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
+assert.match(projectsUi, /TaskRowItem\(model, entry\.row, status = RowStatus\.Icon, completable = completable,\s*available = entry\.sequenceCue == "available",\s*actions = menu\.projectBulkRow\(entry\.row, bulkParams, readOnly = !completable\)\)/);
 
 assert.match(model, /if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+return if \(start == null\) view else readProject\(runtime, id, null, depth\)/);
 assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) keepProject\(null\)\s+project = detail/,
@@ -2472,7 +2616,7 @@ assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) k
 assert.match(model, /if \(failure\.message\?\.startsWith\("TASK_NOT_FOUND"\) != true\) throw failure\s+null/);
 
 assert.match(projectsUi, /LaunchedEffect\(owner\) \{\s*owner\.repeatOnLifecycle\(Lifecycle\.State\.RESUMED\) \{ model\.refreshProjects\(\) \}/);
-assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 7, 'the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
+assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 8, 'section collapse, the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
 assert.match(hostEntry, /projectList\(tagFilter = '__all__'\): string \{\s+return submit\(async \(\) => \{\s+requireSaved\(\);\s+return unwrap\(contract\.getFilteredProjects\(\{ tagFilter, moves: true \}\)\);/,
     'the Projects list asks core to match the Tag filter (RN buildProjectGroups), with the moves');
 assert.match(projectsUi, /val heading = if \(active\) "\$\{t\("projects\.tagFilter"\)\}: \$\{projectTagLabel\(projectTagFilter\)\}" else t\("projects\.tagFilter"\)\s+val action = t\(if \(projectTagFilterOpen\) "filters\.hide" else "filters\.show"\)/,
@@ -2606,7 +2750,8 @@ assert.match(coreHost, /fun createQuickCaptureSnapshot\(snapshots: File, protect
 for (const read of ['captureOpen(): string', 'captureView(json: string): string', 'captureEdit(json: string): string']) {
     assert.match(hostEntry, new RegExp(`${read.replace(/[()]/g, '\\$&')} \\{\\s*return submit\\(async \\(\\) => \\{\\s*requireSaved\\(\\);`), `${read} waits for an owed save`);
 }
-for (const [method, operation, call] of [['captureSubmit', 'quickCapture', 'submitQuickCapture'], ['captureLines', 'quickCaptureLines', 'submitQuickCaptureLines'],
+assert.match(hostEntry, /captureSubmit\(json: string\): string \{\s*return submit\(async \(\) => \{\s*const input = JSON\.parse\(json\);\s*const result = taskResult\('quickCapture', await contract\.submitQuickCapture\(input\)\);\s*if \(result\.kind === 'saved' && input\.openAfterSave !== true\) enrichAndroidCaptureTitle\(result\.taskId, input\.text\);\s*return result;/);
+for (const [method, operation, call] of [['captureLines', 'quickCaptureLines', 'submitQuickCaptureLines'],
     ['capturePicker', 'quickCapturePicker', 'submitQuickCapturePickerQuery']]) {
     assert.match(hostEntry, new RegExp(`${method}\\(json: string\\): string \\{\\s*return submit\\(async \\(\\) => taskResult\\('${operation}', await contract\\.${call}\\(JSON\\.parse\\(json\\)\\)\\)\\);`));
 }
@@ -2906,7 +3051,7 @@ for (const call of ['purgeItem(kind, id, revision)', 'purgeItems(view.getJSONObj
     assert(at > 0 && trashUi.slice(Math.max(0, at - 160), at).includes('confirm('), `Trash sends ${call} only from core's confirmation`);
 }
 assert.equal(code(trashUi).match(/\b(purgeItem|purgeItems|emptyTrash)\(/g).length, 3, 'Trash builds each destructive action once, inside its confirmation');
-assert.match(menuUi, /confirmButton = \{ TextButton\(onClick = \{ keepDialog\(null\); act\(open\.optString\("command", "archiveAction"\), open\.getJSONObject\("action"\)\) \}, enabled = idle\)/);
+assert.match(menuUi, /AlertButton\(open\.getString\("confirmLabel"\), "destructive"\) \{ if \(idle\) \{ keepDialog\(null\); act\(open\.optString\("command", "archiveAction"\), open\.getJSONObject\("action"\)\) \} \}/);
 
 assert.match(contextsUi, /confirm\(bulk\.getJSONObject\("deleteConfirmation"\), trashTasks\(selected, revisions\), "contextsAction"\)/);
 assert.match(reviewUi, /"delete" -> confirm\(bulk\.getJSONObject\("deleteConfirmation"\), trashTasks\(selected, bulk\.getJSONObject\("taskRevisions"\)\), "reviewAction"\)/);
@@ -3140,7 +3285,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /val page: MenuPage\? get\(\) = loaded\?\.takeIf \{ it\.list == list \}/);
 
 
-    assert.match(menuModel, /bulk\?\.let \{ input -> page = page\.withBulk\(runtime\.menuRead\("bulk", JSONObject\(input\.toString\(\)\)\.put\("params", sent\)\.toString\(\)\)\) \}/);
+    assert.match(menuModel, /bulk\?\.let \{ input ->\s+val scope = if \(list == "contexts"\) sent\.contextsBulkScope\(\) else sent\s+if \(list != "contexts" \|\| first\.getJSONArray\("selectedIds"\)\.length\(\) > 0\) \{\s+page = page\.withBulk\(runtime\.menuRead\("bulk", JSONObject\(input\.toString\(\)\)\.put\("params", scope\)\.toString\(\)\)\)/);
+    assert.match(menuModel, /private fun JSONObject\.contextsBulkScope\(\): JSONObject = JSONObject\(toString\(\)\)\.apply \{\s+remove\("selectedIds"\)\s+remove\("filterSheetOpen"\)\s+\}/);
+    assert.match(menuModel, /if \(list == "contexts"\) put\("params", \(page \?: return null\)\.params\.contextsBulkScope\(\)\)/);
     assert.match(menuModel, /bulk\.optJSONArray\("except"\)\?\.let \{ put\("selectAll", JSONObject\(\)\.put\("except", it\)\) \} \?: put\("taskIds", bulk\.optJSONArray\("selected"\) \?: JSONArray\(\)\)/);
     assert.match(menuModel, /bulk\.optJSONObject\("selectAll"\)\?\.let \{ put\("selectAll", it\) \}\s+\?: put\("taskIds", bulk\.getJSONArray\("selectedIds"\)\)\.put\("taskRevisions", bulk\.getJSONObject\("taskRevisions"\)\)/,
         'an action takes core\'s own Select all object, or the explicit selection with the revisions core\'s bar showed');
@@ -3212,8 +3359,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     assert.match(menuModel, /first\.optJSONObject\("bulk"\)\?\.takeIf \{ list == "review" \}/);
     assert.match(menuModel, /JSONObject\(params\.toString\(\)\)\.apply \{\s+remove\("organize"\); remove\("picker"\)/, 'later windows go without the dialog\'s inputs');
-    for (const list of ['review']) assert.match(menuModel, new RegExp(`"${list}" -> kept\\([\\s\\S]{0,240}?\\.also \\{ dialogInputs\\(list, it\\) \\}`), `${list}'s read carries its open dialog`);
-    assert.match(menuModel, /"contexts" -> kept\(listOf\("tokens", "matchMode", "searchQuery", "filters", "preservedCriteria", "savedFilterId"\)\)\s+\.put\("sortOverride", own\.opt\("sortOverride"\) \?: JSONObject\.NULL\)[\s\S]{0,120}\.also \{\s+if \(dialog\?\.optString\("kind"\) == "filters"\) it\.put\("filterSheetOpen", true\)\s+dialogInputs\(list, it\)\s+\}/, 'Contexts carries the filter sheet and its open dialog');
+    assert.match(menuModel, /"review" -> kept\([\s\S]{0,240}?\.also \{ listDialogInputs\(list, dialog, it\) \}/, 'Review carries its open dialog');
+    assert.match(menuModel, /"contexts" -> kept\(listOf\("tokens", "matchMode", "searchQuery", "filters", "preservedCriteria", "savedFilterId"\)\)\s+\.put\("sortOverride", own\.opt\("sortOverride"\) \?: JSONObject\.NULL\)[\s\S]{0,120}\.also \{\s+if \(dialog\?\.optString\("kind"\) == "filters"\) it\.put\("filterSheetOpen", true\)\s+listDialogInputs\(list, dialog, it\)\s+\}/, 'the Contexts list read carries filter and token picker inputs');
+    assert.match(menuModel, /private fun bulkInput\(list: String\): JSONObject\? \{\s+if \(list == "contexts"\) \{[\s\S]{0,450}?\.put\("taskIds", selected\)\.also \{ organizeDialogInputs\(open, it\) \}/, 'Contexts uses the separate bulk read for the Organize dialog and destination picker');
     assert.match(menuModel, /if \(list == "review"\) bulkEdit\?\.optJSONObject\("organizeEdit"\)\?\.let \{ params\.optJSONObject\("organize"\)\?\.put\("edit", it\) \}/);
     assert.match(organizeKt, /into\.put\("organize", JSONObject\(\)\.put\("draft", open\.optJSONObject\("draft"\) \?: JSONObject\(\)\)\)/);
     assert.match(bulkUi, /val bulk = page\?\.bulk\?\.takeIf \{ list in BULK_LISTS \} \?: return/, 'the lists\' bar never draws Review\'s');
@@ -3271,7 +3419,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
         assert.match(hostEntry, new RegExp(`^\\s+${name}: \\(input\\) => contract\\.${method}\\(input\\),$`, 'm'), `menuRead ${name} is core's ${method}`);
     }
 
-    assert.match(hostEntry, /^\s+generalSettings: \(input\) => contract\.getGeneralSettings\(nativeAppSearch\n\s+\? \{ \.\.\.\(input as Parameters<typeof contract\.getGeneralSettings>\[0\]\), appSearch: nativeAppSearch\.device\(\) \} : input\),$/m);
+    assert.match(hostEntry, /^\s+generalSettings: \(input\) => contract\.getGeneralSettings\(\{ \.\.\.\(input as Parameters<typeof contract\.getGeneralSettings>\[0\]\),\n\s+\.\.\.\(nativeAppSearch \? \{ appSearch: nativeAppSearch\.device\(\) \} : \{\}\),\n\s+\.\.\.\(globalThis\.__mindwtrHostPlatform === 'android' \|\| globalThis\.__mindwtrHostPlatform === 'ios' \? \{ fetchLinkTitlesRow: true \} : \{\}\) \}\),$/m);
+    assert.match(code(settingsUi), /privacy\.optJSONObject\("appLockRelockDelay"\)[^\n]*\n\s+privacy\.optJSONObject\("fetchLinkTitles"\)\?\.let \{ ToggleRow\(model, it, true, props = theme\.generalSwitch\) \{ edit -> settings\.general\(edit\) \} \}\n\s+privacy\.optJSONObject\("appSearch"\)/, 'Look up page titles sits between App lock and System search, as in RN');
     for (const [name, method] of [['generalSetting', 'setGeneralSetting'], ['gtdSetting', 'setGtdSetting'], ['manageEditor', 'saveManageEditor'],
         ['manageDelete', 'deleteManageItem'], ['somedayRename', 'renameSomedaySection'], ['somedayReorder', 'reorderSomedaySections'], ['somedayDelete', 'deleteSomedaySection']]) {
         assert.match(hostEntry, new RegExp(`^\\s+${name}: \\(input\\) => contract\\.${method}\\(input\\),$`, 'm'), `menuCommand ${name} is core's ${method}`);
@@ -3405,7 +3554,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     const followLink = /val follow = \{ target: JSONObject ->([\s\S]*?)\n        Unit\n    \}/.exec(editorUi)?.[1];
     assert(followLink, 'the editor has an explicit link-follow handler');
-    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\), ::t\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) go\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
+    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) go\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
     assert.match(taskViewUi, /withLink\(LinkAnnotation\.Clickable\(target\.toString\(\), TextLinkStyles\(SpanStyle\(color = tint, textDecoration = TextDecoration\.Underline\)\)\) \{ follow\(target\) \}\)/);
 
     for (const [name, text] of Object.entries(pass10)) {
@@ -3453,7 +3602,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     assert.match(lockKt, /Lifecycle\.Event\.ON_PAUSE -> model\.lock\.paused\(activity\?\.isChangingConfigurations == true\)/);
-    assert.match(lockKt, /if \(!enabled \|\| authenticating \|\| rotating\) return\s+relock\.left\(unlocked = !locked\)\s+locked = true\s+failure = null\s+locks \+= 1/);
+    assert.match(lockKt, /if \(!enabled \|\| deviceUnavailable \|\| authenticating \|\| rotating\) return\s+relock\.left\(unlocked = !locked\)\s+locked = true\s+failure = null\s+locks \+= 1/);
 
     assert.match(lockKt, /Lifecycle\.Event\.ON_RESUME -> model\.lock\.resumed\(\)/);
     assert.match(lockKt, /fun resumed\(\) \{\s+if \(!enabled\) return\s+if \(relock\.returned\(authenticating\)\) \{ locked = false; failure = null \}/);
@@ -3544,7 +3693,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /private fun leave\(back: MenuScreen\?\) \{\s+shell\.closeRowChecklists\(\)\s+if \(leavesSavedContexts\(screen, back, own\("contexts"\)\)\) keepContextsSavedFilter\(null\)/, 'leaving the stacked Contexts screen drops its saved filter and temporary sort, as RN unmounts it (#1485 D2)');
     assert.match(menuModel, /internal fun leavesSavedContexts\(from: MenuScreen\?, to: MenuScreen\?, own: JSONObject\) =\s+from == MenuScreen\.Contexts && to != MenuScreen\.Contexts && !own\.isNull\("savedFilterId"\)/);
     const widgetListKt = source('WidgetListScreen.kt');
-    assert.match(widgetListKt, /TaskRowItem\(model, it, status = RowStatus\.Badge, details = true\)/);
+    assert.match(widgetListKt, /TaskRowItem\(model, it, status = RowStatus\.Icon, details = true\)/);
     assert.doesNotMatch(code(widgetListKt), /getString\("(id|status|title)"\)|filter\s*\{|sorted/, 'the screen draws core\'s list, no policy of its own');
 }
 
@@ -3598,7 +3747,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /"savedSearch" -> JSONObject\(\)\.put\("id", own\.optString\("id"\)\)/);
     assert.match(savedSearchUi, /confirm\(delete\.getJSONObject\("confirm"\), JSONObject\(\)\.put\("id", view\.getString\("id"\)\), "savedSearchDelete"\)/);
     assert.match(menuModel, /"savedSearchDelete" -> if \(screen == MenuScreen\.SavedSearch && own\("savedSearch"\)\.optString\("id"\) == JSONObject\(action\.title\)\.getString\("id"\)\) closeScreen\(\)/);
-    assert.match(savedSearchUi, /TaskRowItem\(model, it, status = RowStatus\.Badge, details = true\)/, 'rows keep the lists\' own commands and editor');
+    assert.match(savedSearchUi, /TaskRowItem\(model, it, status = RowStatus\.Icon, details = true\)/, 'rows keep the lists\' own commands and editor');
 
 
     assert.match(sweepKt, /private fun <T> wholeView\(read: \(\) -> T\): T \{\s+repeat\(STALE_READS - 1\) \{\s+try \{\s+return read\(\)\s+\} catch \(failure: Exception\) \{\s+if \(failure\.message\?\.startsWith\("STALE_REVISION"\) != true\) throw failure\s+\}\s+\}\s+return read\(\)/);
@@ -3700,6 +3849,33 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
         assert.doesNotMatch(gradle, /wang\.harlon\.quickjs/, 'the engine is built from the vendored source');
         assert.match(readFileSync(resolve(wrapper, 'quickjs/VERSION'), 'utf8'), /^\d{4}-\d{2}-\d{2}\n$/);
         assert.match(source('ProcessCoreHost.kt'), /BytecodeCache\(File\(app\.codeCacheDir, "core-host\.qjsc"\), BuildConfig\.QUICKJS_ENGINE\)/);
+        assert.match(source('ProcessCoreHost.kt'), /BytecodeCache\.readShipped\(BuildConfig\.QUICKJS_ENGINE, hash\) \{ app\.assets\.open\("core-host\.qjsc"\) \}/, 'shipped bytecode is keyed like the cache');
+        assert.match(coreHost, /val shipped = if \(cached != null && cached\.bytecode == null\) bundle\.shipped\(\) else null/, 'shipped bytecode runs only when the device cache missed');
+        assert.match(coreHost, /shippedCheck = BytecodeCache\.Read\(null, shipped\?\.outcome \?: "absent", shipped\?\.digest\)/);
+        assert.match(coreHost, /logShippedBytecode\(shippedCheck, compiled\)/, 'the device compile checks the shipped bytes');
+        assert.match(gradle, /"\$assets\/core-host\.qjsc", "quickjs-\$quickjsVersion"\)/, 'the shipped container names the engine built into the app');
+        assert.match(gradle, /tasks\.named\("preBuild"\) \{ dependsOn\(buildShippedBytecode\) \}/);
+        const compiler = readFileSync(resolve(app, 'scripts/compile-bytecode.c'), 'utf8');
+        const cmake = readFileSync(resolve(wrapper, 'CMakeLists.txt'), 'utf8');
+        const wrapperCompile = /jbyteArray QuickJSWrapper::compile[\s\S]*?\n\}\n/.exec(readFileSync(resolve(wrapper, 'native/cpp/quickjs_wrapper.cpp'), 'utf8'))?.[0] ?? assert.fail('the wrapper has no compile');
+        const appRuntime = readFileSync(resolve(wrapper, 'native/cpp/quickjs_context_jni.cpp'), 'utf8');
+        const hostCommand = /val buildBytecodeCompiler by tasks\.registering\(Exec::class\) \{[\s\S]*?commandLine\(([\s\S]*?)\)\n    inputs/.exec(gradle)?.[1] ?? assert.fail('no host bytecode compiler command');
+        const hostSources = /val engineSources = listOf\(([^)]*)\)/.exec(gradle)?.[1] ?? assert.fail('no host engine sources');
+        const appDefines = (/target_compile_definitions\(\s*quickjs-android-wrapper\s+PRIVATE\s+([^)]*)\)/.exec(cmake)?.[1] ?? assert.fail('no engine defines'))
+            .trim().split(/\s+/).filter((define) => define !== 'IS_ANDROID=TRUE').map((define) => define.replace('"${QUICKJS_VERSION}"', '"<quickjs VERSION>"'));
+        const hostDefines = [...hostCommand.matchAll(/"-D((?:[^"\\]|\\.)*)"/g)].map(([, define]) => define.replace('\\"$quickjsVersion\\"', '"<quickjs VERSION>"'));
+        assert.deepEqual([...hostDefines].sort(), [...appDefines, 'NDEBUG'].sort(), 'the shipped bytecode is compiled with the app engine defines (CMake defines plus Release NDEBUG)');
+        for (const name of readdirSync(resolve(wrapper, 'quickjs')).filter((name) => /\.[ch]$/.test(name))) {
+            assert.doesNotMatch(readFileSync(resolve(wrapper, 'quickjs', name), 'utf8'), /IS_ANDROID/, `QuickJS ${name} reads IS_ANDROID, which the host bytecode compiler does not define`);
+        }
+        assert.deepEqual([...hostSources.matchAll(/"(\w+\.c)"/g)].map(([, file]) => file).sort(),
+            [...cmake.matchAll(/^\s+quickjs\/(\w+\.c)$/gm)].map(([, file]) => file).sort(), 'the host bytecode compiler builds the app engine sources');
+        const flag = (text, pattern, what) => pattern.exec(text)?.[1] ?? assert.fail(`no ${what}`);
+        assert.equal(flag(compiler, /JS_SetStripInfo\(runtime, (\w+)\);/, 'host strip setting'), flag(appRuntime, /auto \*rt = JS_NewRuntime\(\);\s+JS_SetStripInfo\(rt, (\w+)\);/, 'app strip setting'), 'the build strips like the app runtime');
+        assert.equal(flag(compiler, /JS_Eval\(context, source, strlen\(source\), argv\[2\], ([^)]+)\);/, 'host eval flags'), flag(wrapperCompile, /auto eval_flags = +([^;]+);/, 'app eval flags'), 'the build parses the bundle like the app');
+        assert.equal(flag(compiler, /JS_WriteObject\(context, &size, compiled, ([^)]+)\);/, 'host write flags'), flag(wrapperCompile, /JS_WriteObject\(context, &bufferLength, compiled, ([^)]+)\);/, 'app write flags'), 'the build writes bytecode like the app');
+        assert.match(coreHost, /compiler\.compile\(String\(bytes, Charsets\.UTF_8\), "core-host\.js"\)/, 'the app compiles the bundle as a script named core-host.js');
+        assert.match(readFileSync(resolve(app, 'scripts/build-bytecode.mjs'), 'utf8'), /execFileSync\(compiler, \[bundlePath, 'core-host\.js', raw\]/, 'the build names the bundle core-host.js like the app');
         assert.match(readFileSync(resolve(wrapper, 'native/cpp/quickjs_context_jni.cpp'), 'utf8'), /auto \*rt = JS_NewRuntime\(\);\s+JS_SetStripInfo\(rt, JS_STRIP_SOURCE\);/, 'cached bytecode carries no function source');
         const toJava = /QuickJSWrapper::toJavaObject[\s\S]*?default:/.exec(readFileSync(resolve(wrapper, 'native/cpp/quickjs_wrapper.cpp'), 'utf8'))?.[0] ?? assert.fail('toJavaObject has no tag switch');
         assert.match(toJava, /case JS_TAG_STRING_ROPE:\s+case JS_TAG_STRING: \{\s+result = toJavaString\(env, value\);/, 'a rope string reaches Kotlin as a string, not null');
@@ -3962,7 +4138,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.throws(() => checkDiagnosticFields('diagnosticsLog.append({ extra: { outcome: "lost" } });'));
     assert.throws(() => checkDiagnosticFields('diagnosticsLog.append({ message, extra });'));
     checkDiagnosticFields(hostEntry);
-    assert.match(hostEntry, /^\s+dataSettings: \(\) => contract\.getDataSettings\(\),$/m);
+    assert.match(hostEntry, /^\s+dataSettings: \(input\) => contract\.getDataSettings\(input\),$/m);
+    assert.match(source('SettingsModel.kt'), /screen == "data" -> "dataSettings" to JSONObject\(\)\.put\("archiveRetentionGuide", true\)/, 'only Android asks for the archive retention guide; the iOS data settings keys stay exact');
     assert.match(hostEntry, /^\s+dataSetting: \(input\) => contract\.setDataSetting\(input\),$/m);
 
 
@@ -4033,7 +4210,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert(gtd.includes('<SettingToggleRow') && !/trackColor|thumbColor/.test(gtd), 'RN\'s GTD switches keep SettingToggleRow\'s default');
 
     const general = rnSource('components/settings/general-settings-screen.tsx');
-    assert.equal(general.match(/trackColor=\{\{ false: tc\.secondaryText, true: tc\.tint \}\}/g)?.length, 3);
+    const generalSwitches = general.match(/<(?:Switch|SettingToggleRow)\b[\s\S]*?\/>/g) ?? [];
+    assert.ok(generalSwitches.length > 0);
+    for (const control of generalSwitches) assert.match(control, /trackColor=\{\{ false: tc\.secondaryText, true: tc\.tint \}\}/);
     assert.doesNotMatch(general, /thumbColor/);
     assert.equal(props('generalSwitch'), 'colors.secondaryText, colors.tint');
 
@@ -4062,7 +4241,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(graphic, /offset\(x = if \(on\) 10\.dp else \(-10\)\.dp\)\.size\(20\.dp\)/);
 
     const settingsUiKt = code(source('SettingsScreen.kt'));
-    assert.equal(settingsUiKt.match(/theme\.generalSwitch/g)?.length, 4, 'General\'s three switches and the Sandbox page\'s Show task age, which is General\'s own setting');
+    assert.equal(settingsUiKt.match(/theme\.generalSwitch/g)?.length, 5, 'General\'s four switches and the Sandbox page\'s Show task age, which is General\'s own setting');
     assert.match(settingsUiKt, /props: RnSwitchProps = LocalTheme\.current\.settingsSwitch/);
     assert.match(code(captureUi), /RnSwitch\(on, enabled = !locked, label = label, props = theme\.captureSwitch\)/);
     assert.match(code(menuUi), /RnSwitchGraphic\(on, true, LocalTheme\.current\.referenceSwitch\)/);
@@ -4122,8 +4301,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
         ['captureModalDiscard', 'discardCaptureModal']]) {
         assert.match(hostEntry, new RegExp(`^\\s+${name}: \\(input\\) => contract\\.${call}\\(input\\),$`, 'm'), `${name} is a Menu read`);
     }
+    assert.match(hostEntry, /captureModalSubmit\(json: string\): string \{\s*return submit\(async \(\) => \{\s*const input = JSON\.parse\(json\);\s*const result = taskResult\('captureModal', await contract\.submitCaptureModal\(input\)\);\s*if \(result\.kind === 'saved' && input\.openAfterSave !== true\) enrichAndroidCaptureTitle\(result\.taskId, input\.draft\.text\);\s*return result;/);
     for (const [method, operation, call] of [['captureModalSubmit', 'captureModal', 'submitCaptureModal'], ['captureModalLines', 'captureModalLines', 'submitCaptureModalLines']]) {
-        assert.match(hostEntry, new RegExp(`${method}\\(json: string\\): string \\{\\s*return submit\\(async \\(\\) => taskResult\\('${operation}', await contract\\.${call}\\(JSON\\.parse\\(json\\)\\)\\)\\);`));
+        if (method === 'captureModalLines') assert.match(hostEntry, new RegExp(`${method}\\(json: string\\): string \\{\\s*return submit\\(async \\(\\) => taskResult\\('${operation}', await contract\\.${call}\\(JSON\\.parse\\(json\\)\\)\\)\\);`));
         assert.match(coreHost, new RegExp(`fun ${call}\\(json: String\\): JSONObject = callAsync\\("${method}", json\\)`), `CoreHost.${call} reaches ${method}`);
         assert.match(modalKt, new RegExp(`runtime\\.${call}\\(request\\)`));
     }
@@ -4171,8 +4351,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(captureModalUi, /if \(modal\.confirm != null\) cancelLines\(\) else if \(modal\.destinationQuery != null\) closeDestination\(\) else cancel\(leave = false\)/);
 
 
-    assert.match(captureModalUi, /Box\(Modifier\.fillMaxSize\(\)\.background\(c\.bg\)\.imePadding\(\)\.semantics \{ testTagsAsResourceId = true \}\.testTag\("capture-modal"\)\)/);
-    assert.match(readFileSync(resolve(app, '../mobile/app/capture-modal.tsx'), 'utf8'), /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
+    assert.match(captureModalUi, /Box\(Modifier\.fillMaxSize\(\)\.background\(c\.bg\)\.systemBarsPadding\(\)\.imePadding\(\)\.semantics \{ testTagsAsResourceId = true \}\.testTag\("capture-modal"\)\)/);
+    assert.match(readFileSync(resolve(app, '../mobile/components/CaptureForm.tsx'), 'utf8'), /behavior=\{Platform\.OS === 'ios' \? 'padding' : 'height'\}/);
 
 
     assert.match(model, /internal fun openSavedTask\(taskId: String, projectId: String\?\) = menu\.whenIdle \{\s+closeSearch\(\)\s+menu\.closeSheet\(\)\s+if \(projectId != null\) openFromSearch\(Screen\.Projects, projectId\) else \{ menu\.toTabs\(\); show\(Screen\.Focus\); highlight\(taskId\) \}\s+menu\.whenIdle \{ openEditor\(taskId, "task"\) \}/);
@@ -4270,7 +4450,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     const pendingTs = readFileSync(resolve(app, '../../packages/core/src/pending-captures.ts'), 'utf8');
     assert.equal(/const val DIRECTORY = "([^"]+)"/.exec(rnWidget('PendingCaptureWriter.kt'))[1], /export const PENDING_CAPTURES_DIRECTORY = '([^']+)'/.exec(pendingTs)[1]);
     assert.match(hostEntry, /const QUEUE = `files\/\$\{PENDING_CAPTURES_DIRECTORY\}`;/);
-    assert.match(hostEntry, /ingest\(requestId: string\): string \{\s+return submit\(async \(\) => taskResult\('ingest', await contract\.ingestPendingCaptures\(\{ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord \}\)\)\);/);
+    assert.match(hostEntry, /ingest\(requestId: string\): string \{\s+return submit\(async \(\) => taskResult\('ingest', await contract\.ingestPendingCaptures\(\{ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord,\s+onTextCaptureSaved: enrichAndroidCaptureTitle \}\)\)\);/);
 
     const settingsModel = source('SettingsModel.kt');
     assert.match(settingsModel, /input\.put\("captureIntent", JSONObject\(\)\.put\("enabled", it\.getOrNull\(\)\?\.enabled \?: JSONObject\.NULL\)\)/);
@@ -5147,14 +5327,15 @@ export function setSha256HexProvider() {
 const hostSyncTs = readFileSync(resolve(app, 'bundle/host-sync.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-attachments.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-reminders.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-widgets.ts'), 'utf8')
     + readFileSync(resolve(app, 'bundle/host-calendar.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-gmail.ts'), 'utf8')
-    + readFileSync(resolve(app, 'bundle/host-widget-audio.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-voice.ts'), 'utf8');
+    + readFileSync(resolve(app, 'bundle/host-widget-audio.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-voice.ts'), 'utf8')
+    + readFileSync(resolve(app, 'bundle/host-link-title.ts'), 'utf8') + readFileSync(resolve(app, 'bundle/host-file-sync.ts'), 'utf8');
 const syncOnly = [...new Set([...hostSyncTs.matchAll(/^import \{([\s\S]*?)\} from '@mindwtr\/core';/gm)].flatMap((m) => [...m[1].matchAll(/^\s+(\w+),$/gm)].map((n) => n[1])))]
     .filter((name) => !new RegExp(`export (?:async )?(?:function|const|class) ${name}\\b|export \\{[^}]*\\b${name}\\b`).test(fakeCore));
 assert(syncOnly.includes('createMobileSyncService') && syncOnly.includes('createMobileSyncTriggers'), 'host-sync.ts\'s core imports parsed');
 
 
 assert(/probeLocationCiphertext: \(target\) => transitions\.probeSyncLocationCiphertext\(target\),/.test(hostSyncTs), 'the native sync service asks whether the location holds ciphertext');
-assert(/recheck: async \(\) => \{\s*const outcome = await transitions\.recheckPartlyEncryptedLocation\(\);/.test(hostSyncTs), 'the native encryption card rechecks a partly encrypted location');
+assert(/recheck: async \(\) => \{\s*const outcome = await selectedTransitions\(\(service\) => service\.recheckPartlyEncryptedLocation\(\), 'recheck'\);/.test(hostSyncTs), 'the native encryption card rechecks a partly encrypted location');
 const fakeCoreWithSync = `${fakeCore}\n${syncOnly.map((name) => `export const ${name} = () => { throw new Error('${name}: sync is not bound in the gates'); };`).join('\n')}\n`;
 const built = await build({
     entryPoints: [resolve(app, 'bundle/host-entry.ts')], bundle: true, write: false, format: 'iife',
@@ -5604,7 +5785,8 @@ const poll = async (state, id) => {
     const lines = state.logText.split('\n').filter(line => line.includes(marker));
     assert.equal(lines.length, 1);
     assert.deepEqual(JSON.parse(lines[0]).context, { releaseCheck: marker, outcome: 'saved' });
-    assert(!lines[0].includes(request.requestId) && !lines[0].includes('123') && !lines[0].includes('256') && !lines[0].includes('PRIVATE698'));
+    const loggedWithoutTime = JSON.stringify({ ...JSON.parse(lines[0]), ts: undefined });
+    assert(!loggedWithoutTime.includes(request.requestId) && !loggedWithoutTime.includes('123') && !loggedWithoutTime.includes('256') && !loggedWithoutTime.includes('PRIVATE698'));
     assert.equal(JSON.stringify(state.fakeData.settings), rawSentinel, 'bridge routing never rewrites saved private neighbors');
     for (const dispatch of ['menuRead', 'menuCommand']) {
         for (const route of ['iosAIGeminiThinkingBudget', ...routes.map(([route]) => route), 'iosAIGeminiThinkingBudgetAcknowledged'])
@@ -6316,7 +6498,7 @@ const poll = async (state, id) => {
         state.__mindwtrNative.ioBody = () => '';
     };
     const local = makeState(0, [], 'ios', configureHTTP);
-    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'startupPromptHost']);
+    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'repeatingProjectCompletion', 'startupPromptHost']);
     assert.equal(typeof local.__mindwtrNative.kvMultiGet, 'undefined');
     local.MindwtrHost.nativeHTTPDelivered();
     assert.equal(local.logText, null, 'No preboot transport receipt');
@@ -6358,7 +6540,7 @@ for (const [bridge, receipt, operation] of [
         state.__mindwtrNative.ioBody = () => '';
     };
     const local = makeState(0, [], 'ios', configurePort);
-    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'startupPromptHost']);
+    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'repeatingProjectCompletion', 'startupPromptHost']);
     assert.equal(typeof local.__mindwtrNative.kvMultiGet, 'undefined');
     local.MindwtrHost[receipt]();
     assert.equal(local.logText, null, 'No preboot native primitive receipt');
@@ -6402,7 +6584,7 @@ for (const [bridge, receipt, operation] of [
         };
     };
     const local = makeState(0, [], 'ios', configureKV);
-    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'startupPromptHost'], 'KV does not enable iOS Sync or AI');
+    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'repeatingProjectCompletion', 'startupPromptHost'], 'KV does not enable iOS Sync or AI');
     for (const name of names) assert.equal(typeof local.__mindwtrNative[name], 'function');
     for (const [method] of receipts) local.MindwtrHost[method]();
     assert.equal(local.logText, null, 'No preboot device storage receipt');
@@ -6587,11 +6769,13 @@ export function createNativeSync() {
     foreground.storedBackend = 'cloud';
     for (const provider of ['dropbox', 'cloudkit', 'file', 'unknown']) {
         foreground.storedProvider = provider;
-        const refusal = await foregroundCommand('openSyncSettings', {});
+        const opened = await foregroundCommand('openSyncSettings', {});
+        assert.equal(opened.value.ok, true, 'An unsupported stored provider still opens Sync settings, so the user can switch away');
+        const refusal = await foregroundCommand('syncStored', {});
         assert.equal(refusal.value.error.code, 'ACTION_FAILED');
         assert.equal(foreground.storedProvider, provider, 'Unsupported provider authority is never rewritten');
     }
-    assert.equal(foreground.syncFactoryCalls, 0);
+    assert.equal(foreground.syncFactoryCalls, 1);
     for (const provider of [undefined, '', 'selfhosted', ' selfhosted ']) {
         foreground.storedProvider = provider;
         const model = await foregroundCommand('openSyncSettings', {});
@@ -6848,7 +7032,7 @@ export function createNativeSync() {
     assert.ok(hostEntry.includes("name === 'syncResume' ? { message: 'Native iOS resume Sync command settled', releaseCheck: 'v1.3.5/ios-resume-sync' }"));
     assert.match(hostEntry, /context: \{ releaseCheck: diagnostic\.releaseCheck, operation: name, outcome:/);
     const local = makeState(0, [], 'ios', configureLocal);
-    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'attachments', 'startupPromptHost'], 'local capability enables neither Sync nor AI');
+    assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'attachments', 'repeatingProjectCompletion', 'startupPromptHost'], 'local capability enables neither Sync nor AI');
     assert.equal(local.localShaInstallCount, 1, 'successful local construction installs native SHA once');
     assert.equal((await poll(local, local.MindwtrHost.boot())).ok, true);
     const owner = { kind: 'task', taskId: 'task215', attachments: [] };
@@ -6895,7 +7079,7 @@ export function createNativeSync() {
             if (variant === 'refused') state.__mindwtrNative.fileDirectories = () => '!MindwtrNativeError:fixed unavailable';
         });
         assert.deepEqual(Object.keys(unavailable.contractBindings).filter((name) => unavailable.contractBindings[name] !== undefined),
-            variant === 'android' ? ['reminderPlatform', 'projectPickerGroups'] : ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'startupPromptHost'], `${variant} capability offers no local fallback`);
+            variant === 'android' ? ['reminderPlatform', 'projectPickerGroups'] : ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'repeatingProjectCompletion', 'startupPromptHost'], `${variant} capability offers no local fallback`);
         assert.equal(unavailable.localShaInstallCount, 0, 'failed optional discovery leaves SHA binding unchanged');
         assert.equal((await poll(unavailable, unavailable.MindwtrHost.boot())).ok, true, 'optional local failure does not fail boot');
     }
@@ -8267,7 +8451,7 @@ export function createNativeSync() {
                 state.__mindwtrNative[name] = () => { calls++; throw new Error('Unexpected device service activation'); };
             }
         });
-        assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'attachments', 'startupPromptHost']);
+        assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'attachments', 'repeatingProjectCompletion', 'startupPromptHost']);
         assert.equal((await poll(local, local.MindwtrHost.boot())).ok, true);
         assert.equal(local.localShaInstallCount, 1);
         assert.equal(call(local), '{"outcome":"removed"}', 'existing synchronous local Discard remains admitted');
@@ -9861,7 +10045,7 @@ globalThis.standStore = useTaskStore;
     globalThis.reminderInfos = [];
     assert.equal((await counted.background('sync')).outcome, 'cycle-completed');
     const receipt = globalThis.reminderInfos.find(([message]) => message === '[Local Notifications] Background reminder reconciliation');
-    assert.deepEqual([receipt?.[1].context, receipt?.[1].force], [{ releaseCheck: 'v1.3.8/native-background-reminders', reason: 'sync', outcome: 'cycle-completed' }, true]);
+    assert.deepEqual([receipt?.[1].context, receipt?.[1].force], [{ reason: 'sync', outcome: 'cycle-completed' }, true]);
     const failing = mod.createNativeReminders({
         plan: async () => ({ ok: false, error: { code: 'NOT_READY', message: 'storage' } }),
         planSnooze: () => { throw new Error('no snooze here'); },
@@ -10207,11 +10391,11 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(editor, /FieldHeading\(Lucide\.Type, t\("taskEdit\.titleLabel"\)[\s\S]{0,1500}testTag\("task-edit-focus-star"\)[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)[\s\S]{0,300}val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
     assert.doesNotMatch(editor, /FocusStar\(focused, !starEnabled, 22/);
 
-    assert.match(source('TaskRowView.kt'), /\.heightIn\(min = 44\.dp\)\.clip\(shape\)\.background\(colors\.bg\)\s+\.then\(tap\)/);
+    assert.match(source('TaskRowView.kt'), /Box\(Modifier\.padding\(start = 8\.dp\)\.size\(44\.dp\)\.then\(tap\), contentAlignment = Alignment\.Center\) \{\s+Icon\(Lucide\.CircleDot, null, tint = colors\.text, modifier = Modifier\.size\(20\.dp\)\)/, 'every row\'s status control is the colored 20 dp icon in a 44 dp target, as iOS draws it (#1302)');
 
 
     const attachmentLink = /if \(plan\.getString\("kind"\) == "link"\) \{([\s\S]*?)\n    \}/.exec(source('Attachments.kt'))?.[1] ?? '';
-    assert.match(attachmentLink, /openExternalLink\(context, uri, t, \{ failure -> Log\.w\(CoreHost\.TAG, attachmentLaunchLog\("link", uri, failure\)\) \}, diagnostic\)/, 'a failed attachment link offers Copy link');
+    assert.match(attachmentLink, /openExternalLink\(context, uri, \{ failure -> Log\.w\(CoreHost\.TAG, attachmentLaunchLog\("link", uri, failure\)\) \}, diagnostic\)/, 'a failed attachment link offers Copy link');
     assert.doesNotMatch(attachmentLink, /failedMessage/);
     for (const file of ['TaskEditor.kt', 'ProjectDetails.kt', 'InboxViewModel.kt']) {
         assert.match(source(file), /openExternalLink\(context, target\.getString\("href"\)/, `${file}'s external links offer Copy link`);
@@ -10223,9 +10407,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const kotlinSet = (name) => [...new RegExp(`val ${name} = setOf\\(([^)]*)\\)`).exec(source('ViewState.kt'))[1].matchAll(/"([\w-]+)"/g)].map((m) => m[1]);
     assert.deepEqual(kotlinSet('LIST_VIEW_GROUP_OPTIONS'), coreList('menu-views-model.ts', 'DONE_LIST_GROUP_OPTIONS'));
     assert.deepEqual(kotlinSet('LIST_VIEW_GROUP_OPTIONS'), coreList('archive-view-model.ts', 'ARCHIVE_TASK_GROUP_OPTIONS'));
-    assert.deepEqual(kotlinSet('LIST_VIEW_SORT_OPTIONS'), [...coreList('task-list-sort-options.ts', 'TASK_LIST_SORT_OPTIONS').filter((option) => option !== 'priority'), 'completed']);
+    assert.deepEqual(kotlinSet('LIST_VIEW_SORT_OPTIONS'), [...coreList('task-list-sort-options.ts', 'TASK_LIST_SORT_OPTIONS'), 'completed']);
     assert.match(readFileSync(resolve(app, '../../packages/core/src/task-list-sort-options.ts'), 'utf8'),
-        /DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy\[\] = \[\s+\.\.\.TASK_LIST_SORT_OPTIONS\.filter\(\(option\) => option !== 'priority'\),\s+'completed',\s+\];/);
+        /DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy\[\] = \[\s+\.\.\.TASK_LIST_SORT_OPTIONS,\s+'completed',\s+\];/);
     const calendar = source('CalendarSettings.kt');
     assert.match(calendar, /rememberLauncherForActivityResult\(ActivityResultContracts\.OpenDocument\(\)\) \{ uri -> uri\?\.let \{ screen\.addFile\(it, revision\) \} \}/,
         'the local .ics picker is OpenDocument, feeding addFile');
@@ -10259,8 +10443,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(source('StartupPrompts.kt'), /shell\.menu\.whenIdle \{ shell\.menu\.openProjects\(projectId\) \}/);
 
 
-    assert.match(header, /\{ openProjectId\?\.let\(::openProjectCapture\) \}[\s\S]{0,200}testTag\("project-add-task-button"\)/);
-    assert.match(source('InboxViewModel.kt'), /fun openProjectCapture\(projectId: String\) \{[\s\S]{0,200}put\("initialProps", JSONObject\(\)\.put\("projectId", projectId\)\.put\("status", "next"\)\.toString\(\)\)\s+\.put\("returnTo", "\/projects-screen\?projectId=\$\{android\.net\.Uri\.encode\(projectId\)\}"\)[\s\S]{0,300}ui \{ val back = projectReturn; closeProject\(\); keepProjectReturn\(back\); captureModal\.opened\(params, reply\) \}/);
+    assert.match(header, /\{ openProjectId\?\.let \{ openProjectCapture\(it\) \} \}[\s\S]{0,200}testTag\("project-add-task-button"\)/);
+    assert.match(source('InboxViewModel.kt'), /fun openProjectCapture\(projectId: String, sectionId: String\? = null\) \{[\s\S]{0,200}val initialProps = JSONObject\(\)\.put\("projectId", projectId\)\.put\("status", "next"\)\.put\("sectionId", sectionId\)\s+val params = JSONObject\(\)\.put\("initialProps", initialProps\.toString\(\)\)\s+\.put\("returnTo", "\/projects-screen\?projectId=\$\{android\.net\.Uri\.encode\(projectId\)\}"\)[\s\S]{0,300}ui \{ captureModal\.opened\(params, reply\) \}/);
     assert.match(source('CaptureModalModel.kt'), /private fun end\(close: JSONObject, leave: Boolean = true\) \{\s+keep\(null\)\s+inFlight = null\s+close\.menuText\("returnToProjectId"\)\?\.let \{ id -> shell\.menu\.whenIdle \{ shell\.openProject\(id\) \} \}/);
 
     assert.doesNotMatch(source('CaptureScreen.kt') + source('InboxViewModel.kt'), /presetPatch|withPreset|val preset: JSONObject/);
@@ -10271,7 +10455,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const header = source('ProjectsScreen.kt'), details = source('ProjectDetails.kt');
     assert.match(header, /\{ projectDetails\.openViewOptions\(\) \}[\s\S]{0,200}testTag\("project-task-view-options-button"\)/);
     assert.match(header, /val active = projectShowCompleted \|\| projectDetails\.customSort/);
-    assert.match(header, /if \(entry\.collapsible\) CompletedHeading\(entry, enabled = !busy && failedAction == null, toggle = model::toggleProjectCompleted\)/);
+    assert.match(header, /val enabled = !busy && failedAction == null[\s\S]{0,600}entry\.collapsible -> SyntheticSectionHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)/);
     assert.match(details, /"project-view-sort-option"[\s\S]{0,600}"project-view-completed-option"/);
     assert.match(details, /edit\(projectId, "sort", answer = \{ readSort\(\) \}\) \{ put\("sortBy", sortBy\) \}/);
     assert.match(hostEntry, /projectTaskSortOptions: \(input\) => contract\.getProjectTaskSortOptions\(input\)/);
@@ -10435,13 +10619,16 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
     assert.match(popup, /TitleField\(draft\.text, [^\n]*\n\s+MicButton\(voice\.state\) \{ voice\.toggle\(draft\.text, draft\.options\) \}\n\s+\}\n\s+NoteField\(draft, copy\.getString\("notePlaceholder"\), copy\.getString\("noteLabel"\), !locked\)/);
     assert.doesNotMatch(popup, /Text\(noteLabel, style = rnText\(12, 600\)/);
+    const expandedOptions = popup.slice(popup.indexOf('if (draft.expanded) Column('), popup.indexOf('val help = copy.getString("syntaxHelp")'));
+    assert.deepEqual([...expandedOptions.matchAll(/openCapturePicker\("(\w+)"\)/g)].map(([, kind]) => kind).filter((kind, index, all) => all.indexOf(kind) === index),
+        ['context', 'area', 'project', 'priority'], 'quick capture More shows RN\'s Contexts, Area, Project and Priority chips in RN\'s order');
     assert.match(popup, /\.padding\(top = 8\.dp\)\.fillMaxWidth\(\)\.heightIn\(min = 44\.dp, max = 96\.dp\)\.clip\(shape\)/);
 }
 
 
 {
     const projects = source('ProjectsScreen.kt');
-    assert.match(projects, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 64\.3\.dp\)\.background\(c\.cardBg\)\.bottomBorder\(c\.border\)\.padding\(horizontal = 8\.dp\),/);
+    assert.match(projects, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 64\.3\.dp\)\.background\(c\.cardBg\)\.bottomBorder\(c\.border\)\.padding\(start = 12\.dp, end = 11\.dp\),/);
 }
 
 
@@ -10469,7 +10656,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const { readdirSync } = await import('node:fs');
     const dir = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
     const all = readdirSync(dir).filter((file) => file.endsWith('.kt')).map((file) => readFileSync(resolve(dir, file), 'utf8')).join('\n');
-    assert.equal(all.match(/\.hairline\(/g)?.length, 18 + 1, 'the 17 hairline sites, the Gmail section\'s body (G4), and the helper itself');
+    assert.equal(all.match(/\.hairline\(/g)?.length, 19 + 1, 'the 17 hairline sites, the Gmail section\'s body (G4), the Project details repeat row, and the helper itself');
     assert.ok((all.match(/\.rnBorder(Bottom|Top)\(/g)?.length ?? 0) >= 68, 'RN\'s borderWidth 1 lines are rnBorderBottom / rnBorderTop');
 }
 
@@ -10606,7 +10793,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(coreHost, /fun ingestPendingAudio\(\): JSONObject = callLong\("ingestAudio"\)/);
     assert.match(hostEntry, /ingestAudio\(\): string \{\s*return submit\(async \(\) => \{\s*if \(!widgetAudioPort\) return \{ ingested: 0 \};\s*const result = unwrap\(await contract\.ingestPendingAudio\(\{ queue: pendingCaptureQueue, lastApplied: lastAppliedRecord, audio: widgetAudioPort \}\)\);/);
 
-    assert.match(hostEntry, /contract\.ingestPendingCaptures\(\{ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord \}\)/);
+    assert.match(hostEntry, /contract\.ingestPendingCaptures\(\{ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord,\s+onTextCaptureSaved: enrichAndroidCaptureTitle \}\)/);
     assert.match(processHost, /syncHost = runtime\s*network\.start\(\)\s*drainAudio\(app, runtime, SystemClock\.uptimeMillis\(\)\)/);
     assert.match(processHost, /if \(state == "active"\) application\?\.let \{ drainAudio\(it, runtime, resumedAt, quietSince = resumedAt\) \{ appState != "active" \} \}/);
 
@@ -10696,6 +10883,191 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(activity, /val label = t\(if \(model\.voice\.defaultAudio\) "quickAdd\.audioCaptureLabel" else "nav\.addTask"\)/);
     assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\) \}/);
     assert.match(source('EntryPoints.kt'), /openedCapture\(it, capture\.getString\("text"\), AutoRecord\.forCaptureLink\(url\)\)/);
+}
+{
+    const firstAt = (text, needles) => needles.map((needle) => text.indexOf(needle)).every((at) => at >= 0)
+        ? needles.map((needle, rank) => [text.indexOf(needle), rank]).sort(([a], [b]) => a - b).map(([, rank]) => rank) : null;
+    const sections = ['status', 'priority', 'estimate', 'project', 'area', 'person', 'dates', 'contexts', 'tags'];
+    const rnOrganize = readFileSync(resolve(app, '../mobile/components/task-list/TaskListBulkOrganizeModal.tsx'), 'utf8');
+    const rnOrder = firstAt(rnOrganize, ['{dialog.statusLabel}', '{priority.label}', '{estimate.label}', '{dialog.project.label}',
+        '{dialog.area.label}', '{person.label}', 'dialog.dates.map', '{dialog.contexts.label}', '{dialog.tags.label}']);
+    const organizeUi = code(bulkUi.slice(bulkUi.indexOf('fun OrganizeDialog(')));
+    const nativeOrder = firstAt(organizeUi, ['organize.getString("statusLabel")', 'organize.optJSONObject("priority")', 'organize.optJSONObject("estimate")',
+        'listOf("project", "area")', 'listOf("project", "area")', 'organize.optJSONObject("person")', 'organize.menuObjects("dates")',
+        'listOf("contexts", "tags")', 'listOf("contexts", "tags")']);
+    assert.deepEqual(rnOrder?.map((rank) => sections[rank]), sections, 'RN Bulk Organize keeps its section order');
+    assert.deepEqual(nativeOrder?.map((rank) => sections[rank]), sections, 'native Bulk Organize lists its sections in RN order');
+    assert.match(organizeUi, /ModalInput\(open\.optString\("typed:\$name", tokens\.getString\("value"\)\), tokens\.getString\("placeholder"\), tokens\.getString\("label"\), enabled = !locked\)/,
+        'Contexts and Tags lock with the rest of the dialog');
+
+    const browse = code(source('TokenBrowsePicker.kt'));
+    assert.doesNotMatch(browse, /Checkbox\(|OutlinedTextField/, 'Browse rows have no Material checkbox and the search box has no floating label, like RN');
+    assert.match(browse, /\.background\(if \(option\.selected\) colors\.filterBg else colors\.cardBg\)/, 'a selected Browse row is tinted filterBg');
+    assert.match(browse, /Text\(option\.token, style = rnText\(14, 400\), color = colors\.text, modifier = Modifier\.weight\(1f\)\)\s+if \(option\.selected\) Icon\(Lucide\.Check, contentDescription = null, tint = colors\.tint, modifier = Modifier\.size\(18\.dp\)\)/,
+        'the token comes first and a trailing check marks the selected row');
+    assert.match(browse, /if \(query\.isEmpty\(\)\) Text\(searchLabel, style = rnText\(14, 400\), color = colors\.secondaryText\)/, 'Search is a placeholder');
+    assert.match(browse, /Text\(noMatchesLabel,[^\n]*\n[^\n]*\n\s+\.semantics \{ liveRegion = LiveRegionMode\.Polite \}\)/, 'No matches is a polite live region');
+
+    const heading = code(projectsUi.slice(projectsUi.indexOf('private fun ProjectSectionHeading('), projectsUi.indexOf('private fun projectTagLabel(')));
+    assert.match(heading, /val addLabel = t\("viewSections\.addTask"\)\.replace\("\{section\}", entry\.title\)/, 'the section Add button reads RN\'s "Add task to {section}"');
+    assert.match(labelsKt, /"viewSections\.addTask"/);
+    assert.match(heading, /Text\(entry\.title\.uppercase\(\), style = rnText\(13, 700, letterSpacing = 0\.6f\), color = if \(entry\.muted\) colors\.secondaryText else colors\.text,/,
+        'the section title uses RN\'s 13 pt text color');
+    assert.match(heading, /Text\("\$\{entry\.count\}", style = rnText\(11, 600\), color = colors\.secondaryText\)/, 'the count is bare, like RN');
+    assert.match(heading, /Icon\(Lucide\.PlusPlain, null,/, 'RN\'s Plus icon');
+    console.log('Browse rows, Bulk Organize order and the project section heading match RN');
+}
+{
+    const rnChips = readFileSync(resolve(app, '../mobile/components/QuickDateChips.tsx'), 'utf8');
+    const rnBulkDate = readFileSync(resolve(app, '../mobile/components/task-list/TaskListBulkDateField.tsx'), 'utf8');
+    assert.match(rnChips, /chip: \{[^}]*flexBasis: 92,\s+flexGrow: 1,\s+flexShrink: 1,\s+paddingHorizontal: 10,\s+paddingVertical: 7,/, 'RN quick date chips grow to share the row');
+    assert.match(rnChips, /content: \{[^}]*gap: 6,\s+paddingRight: 4,/);
+    assert.match(rnBulkDate, /presets=\{\['today', 'tomorrow'\]\}/, 'RN Bulk organize offers two quick dates, so they always fit one row');
+    const rnListStyles = readFileSync(resolve(app, '../mobile/components/task-list/task-list.styles.ts'), 'utf8');
+    assert.match(rnListStyles, /bulkOrganizeCard: \{[^}]*maxHeight: '86%',/);
+    assert.match(rnListStyles, /modalOverlay: \{[^}]*justifyContent: 'center',[^}]*padding: 20,/, 'RN centers Bulk organize in a 20 dp padded overlay');
+    assert.match(code(bulkUi.slice(bulkUi.indexOf('fun OrganizeDialog('))), /Column\(Modifier\.widthIn\(max = 440\.dp\)\.fillMaxWidth\(\)\.heightIn\(max = maxHeight \* 0\.86f\)/,
+        'Bulk organize caps the card at 86% of the padded overlay, like RN\'s maxHeight, not of the whole screen');
+    const dateField = code(bulkUi.slice(bulkUi.indexOf('private fun DateField('), bulkUi.indexOf('private fun OrganizePicker(')));
+    assert.match(dateField, /Row\(Modifier\.padding\(end = 4\.dp\), horizontalArrangement = Arrangement\.spacedBy\(6\.dp\)\) \{\s+for \(chip in date\.menuObjects\("quickDates"\)\)/,
+        'Bulk organize quick dates share one row with RN\'s 6 dp gap');
+    assert.match(dateField, /Box\(Modifier\.weight\(1f\)\.widthIn\(min = 44\.dp\)\.heightIn\(min = 44\.dp\)/, 'each quick date chip takes an equal share of the row, like RN\'s flexGrow');
+    assert.match(dateField, /\.padding\(horizontal = 10\.dp, vertical = 7\.dp\)/);
+    assert.match(dateField, /Text\(chip\.getString\("label"\), style = rnText\(12, 600\)\.compact\(\), color = if \(on\) c\.onTint else c\.secondaryText, textAlign = TextAlign\.Center, maxLines = 2\)/,
+        'quick date labels are centered RN CompactText in secondaryText');
+
+    const rnTabs = readFileSync(resolve(app, '../mobile/components/task-edit/TaskEditTabs.tsx'), 'utf8');
+    assert.match(rnTabs, /onLayout=\{\(event\) => setTrackWidth\(event\.nativeEvent\.layout\.width\)\}/, 'RN measures the editor tab track');
+    assert.match(rnTabs, /const indicatorWidth = \(trackWidth - 2 \* TRACK_BORDER_WIDTH\) \/ 2;/, 'RN sizes the editor tab indicator to half the track inside its border');
+    assert.match(rnTabs, /width: indicatorWidth,[\s\S]{0,300}?outputRange: \[0, indicatorWidth\]/, 'RN slides the indicator by one half of the track');
+    assert.doesNotMatch(rnTabs, /containerWidth \/ 2/, 'RN no longer sizes the indicator from the pager width');
+    assert.match(rnTabs, /modeTabs: \{[^}]*paddingHorizontal: 16,/);
+    const tabs = code(source('TaskView.kt').slice(source('TaskView.kt').indexOf('fun EditorTabs('), source('TaskView.kt').indexOf('fun TaskViewTab(')));
+    assert.match(tabs, /BoxWithConstraints\(Modifier\.padding\(horizontal = 16\.dp, vertical = 10\.dp\)\.fillMaxWidth\(\)\.clip\(shape\)\.background\(c\.filterBg\)\.rnBorder\(1\.dp, c\.border, shape\)\) \{\s+val indicatorWidth = maxWidth \/ 2/,
+        'the editor tab indicator is half the track inside its border, like RN\'s measured track');
+    assert.doesNotMatch(tabs, /unbounded = true/, 'the indicator fits inside the track');
+    assert.match(tabs, /offset\(x = indicatorOffset\)\.width\(indicatorWidth\)\.clip\(shape\)\.background\(c\.tint\)/, 'one sliding indicator, clipped by the track');
+    assert.doesNotMatch(tabs, /background\(if \(open\) c\.tint/, 'tabs do not paint their own half of the track');
+    console.log('Bulk organize centers on the window, its quick dates share the row, and the editor tab indicator covers one half of the track like RN');
+}
+{
+    const rnSettingStyles = readFileSync(resolve(app, '../mobile/components/settings/settings.styles.ts'), 'utf8');
+    assert.match(rnSettingStyles, /settingRow: \{[^}]*padding: 16,\s+gap: 12,/, 'RN setting rows put a 12 gap before the trailing control');
+    assert.match(rnSettingStyles, /settingInfo: \{ flex: 1, minWidth: 0, marginRight: 16 \}/, 'RN setting info keeps a 16 margin before the trailing control');
+    const calendarSettings = source('CalendarSettings.kt');
+    const calendarRow = code(calendarSettings.slice(calendarSettings.indexOf('private fun CalendarRow('), calendarSettings.indexOf('private fun Label(')));
+    assert.match(calendarRow, /\.padding\(16\.dp\),\s+horizontalArrangement = Arrangement\.spacedBy\(12\.dp\), verticalAlignment = Alignment\.Top\) \{\s+Column\(Modifier\.weight\(1f\)\.padding\(end = 16\.dp\), content = info\)/,
+        'calendar rows keep RN\'s 12 gap plus 16 margin before the switch, so Include start dates wraps like RN (#1325)');
+
+    const rnList = readFileSync(resolve(app, '../mobile/components/task-list.tsx'), 'utf8');
+    assert.match(rnList, /if \(!isProjectSection && item\.collapsible\) return headerContent;\s+return \(\s+<View style=\{\[styles\.sectionHeader, isProjectSection && styles\.projectSectionHeader\]\}>/,
+        'RN draws No section and the other plain project headings with sectionHeader');
+    const plainHeading = code(projectsUi.slice(projectsUi.indexOf('private fun SyntheticSectionHeading('), projectsUi.indexOf('private fun ProjectSectionHeading(')));
+    assert.match(plainHeading, /\.padding\(start = 6\.dp, end = 6\.dp, top = 10\.dp, bottom = 6\.dp\)/, 'RN sectionHeader padding');
+    assert.match(plainHeading, /Text\(entry\.title\.uppercase\(\), style = rnText\(13, 700, letterSpacing = 0\.6f\), color = if \(entry\.muted\) c\.secondaryText else c\.text,/,
+        'the heading title uses RN\'s sectionTitle, without a fade');
+    assert.match(plainHeading, /entry\.flowLabel\?\.let \{ Text\(it, style = rnText\(11, 600\), color = c\.secondaryText\) \}/, 'the flow label sits beside the title, like RN');
+    assert.match(plainHeading, /Text\("\$\{entry\.count\}", style = rnText\(11, 600\), color = c\.secondaryText\)/, 'the count is bare and trailing, like RN');
+    assert.match(projectsUi, /entry\.collapsible -> SyntheticSectionHeading\(entry, enabled, toggle = model::toggleProjectCompleted\)\s+else -> SyntheticSectionHeading\(entry, enabled, toggle = null\)/,
+        'No section uses RN\'s plain heading, not the faded "(count)" title (#1631)');
+    console.log('Calendar rows and the No section heading match RN');
+}
+{
+    const rnRowMeta = readFileSync(resolve(app, '../../packages/core/src/task-row-meta.ts'), 'utf8');
+    assert.match(rnRowMeta, /input\.sequenceCue === 'available' \? input\.sequenceLabel : null,/, 'RN speaks Available next action in the row label');
+    const rnRowContent = readFileSync(resolve(app, '../mobile/components/swipeable-task-item/SwipeableTaskItemContent.tsx'), 'utf8');
+    assert.doesNotMatch(rnRowContent, /sequenceLabel/, 'RN draws no cue text under a row; the highlight is the only visible cue');
+    assert.doesNotMatch(code(projectsUi), /projects\.availableNextAction|projects\.laterInSequence|note = /, 'native draws no cue text under project rows (RN parity)');
+    assert.doesNotMatch(code(rowUi), /note: String\?/, 'task rows take no visible note line');
+    assert.match(rowUi, /contentDescription = meta\.accessibilityLabel/, 'the row label still carries core\'s Available next action');
+
+    const rnDetail = readFileSync(resolve(app, '../mobile/components/projects-screen/ProjectDetailModal.tsx'), 'utf8');
+    assert.match(rnDetail, /Platform\.OS === 'ios' \? 'pageSheet' : 'fullScreen'/, 'RN opens project detail as a full-screen modal on Android');
+    assert.match(rnDetail, /\['top', 'left', 'right', 'bottom'\] as const/, 'RN pads the full-screen project above the navigation bar');
+    assert.match(activity, /val projectOpen = screen == Screen\.Projects && openProjectId != null && !quick/);
+    assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)/, 'an open project hides the tab rail, as RN\'s full-screen modal covers it');
+    assert.match(activity, /if \(!railed && !projectOpen\) Box\([\s\S]{0,400}?\{ TabBar\(model\) \}/, 'an open project hides the bottom tab bar, as RN\'s full-screen modal covers it');
+    assert.match(activity, /internal fun tabContentNeedsNavigationBarPadding\(railed: Boolean, projectOpen: Boolean\): Boolean = railed && !projectOpen/);
+    assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.then\(if \(tabContentNeedsNavigationBarPadding\(railed, projectOpen\)\) Modifier\.navigationBarsPadding\(\) else Modifier\)\.clipToBounds\(\)\)/,
+        'railed tab lists stop above the navigation bar when no bottom tab bar is shown');
+    assert.match(projectsUi, /onDispose \{ menu\.projectShown = false; projectDetails\.closeOverlays\(\) \}\s+\}\s+Column\(modifier\.navigationBarsPadding\(\)\) \{/, 'the full-screen project stops above the navigation bar');
+
+    const rnEditorActions = readFileSync(resolve(app, '../mobile/components/task-edit/use-task-edit-actions.ts'), 'utf8');
+    assert.match(rnEditorActions, /t\('taskEdit\.discardChanges'\),\s+t\('taskEdit\.discardChangesDesc'\),\s+\[\s+\{\s+text: t\('common\.cancel'\),\s+style: 'cancel',\s+\},\s+\{\s+text: t\('common\.discard'\),\s+style: 'destructive',[\s\S]{0,120}?\{\s+text: t\('common\.save'\),/,
+        'RN asks Cancel, Discard, Save through its themed alert');
+    const rnAlert = readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8');
+    assert.match(rnAlert, /const horizontalActions = request\.buttons\.length <= 2;/, 'RN stacks three alert buttons');
+    const leave = code(editorUi.slice(editorUi.indexOf('if (confirmLeave) {'), editorUi.indexOf('internal fun systemDialogContext(')));
+    assert.match(leave, /ThemedAlert\(t\("taskEdit\.discardChanges"\), t\("taskEdit\.discardChangesDesc"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", stay\),\s+AlertButton\(t\("common\.discard"\), "destructive"\) \{[\s\S]*?\},\s+AlertButton\(t\("common\.save"\), "default"\) \{ stay\(\); saveEditor\(\) \},\s+\), onDismiss = stay\)/,
+        'the editor\'s discard question is RN\'s themed alert: Cancel, Discard (red), Save (tint), stacked');
+    assert.doesNotMatch(leave, /AlertDialog\(/, 'the discard question is not a one-row Material dialog');
+    console.log('Project detail is full screen, sequence cues are spoken only, and the discard question stacks like RN');
+}
+{
+    const rnStyles = readFileSync(resolve(app, '../mobile/components/projects-screen/projects-screen.styles.ts'), 'utf8');
+    assert.match(rnStyles, /modalHeader: \{[^}]*padding: 16,/, 'RN pads the project header 16 on each side');
+    assert.match(rnStyles, /backButton: \{\s+padding: 8,\s+\}/, 'RN draws the back chevron 8 inside its button');
+    assert.match(rnStyles, /projectHeaderActionButton: \{\s+width: 38,\s+height: 38,\s+borderRadius: 10,\s+borderWidth: 1,[^}]*marginLeft: 8,/, 'RN draws a 38 actions button 8 after the title');
+    const rnDetail = readFileSync(resolve(app, '../mobile/components/projects-screen/ProjectDetailModal.tsx'), 'utf8');
+    assert.match(rnDetail, /<Ionicons name="chevron-back" size=\{24\} color=\{tc\.tint\} \/>\s+<\/TouchableOpacity>\s+<TextInput\s+style=\{\[styles\.modalTitle, \{ color: tc\.text, marginLeft: 8, flex: 1 \}\]\}/, 'RN starts the title 8 after the back button');
+    const header = code(source('ProjectsScreen.kt'));
+    assert.match(header, /\.bottomBorder\(c\.border\)\.padding\(start = 12\.dp, end = 11\.dp\),\s+verticalAlignment = Alignment\.CenterVertically\) \{\s+val back = t\("common\.back"\)\s+IconButton\(onClick = model::backFromProject,[^\n]*\n\s+Icon\(Lucide\.ChevronLeft, null, tint = c\.tint, modifier = Modifier\.size\(24\.dp\)\)\s+\}\s+ProjectTitleField\([^\n]*Modifier\.weight\(1f\)\.padding\(start = 8\.dp\)\)/,
+        'a 48 dp back target 12 from the edge draws the chevron at RN\'s 24; the title text starts at 68, where RN\'s TextInput padding puts it');
+    assert.match(header, /Box\(Modifier\.padding\(start = 3\.dp\)\.size\(48\.dp\)\s+\.clickable\(actionsPress, null,[^\n]*\{ projectDetails\.openActions\(\) \}[\s\S]{0,200}?testTag\("project-actions-menu-button"\), contentAlignment = Alignment\.Center\) \{\s+Box\(Modifier\.size\(38\.dp\)\.clip\(actionsShape\)\.background\(c\.filterBg\)\.rnBorder\(1\.dp, c\.border, actionsShape\)\.indication\(actionsPress, LocalIndication\.current\),/,
+        'a 48 dp actions target 11 from the edge draws RN\'s 38 button 16 from the edge and 8 after the title');
+
+    const rn = (file) => readFileSync(resolve(app, '../mobile', file), 'utf8');
+    for (const [file, pattern] of [
+        ['components/use-quick-capture-audio.ts', /Alert\.alert\(t\('quickAdd\.audioErrorTitle'\), t\('quickAdd\.audioErrorBody'\)\)/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(projectTypeHelpLabel, projectTypeHelpText\)/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(\s+t\('projects\.title'\),\s+t\('projects\.deleteConfirm'\),\s+\[\s+\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: t\('common\.delete'\),\s+style: 'destructive',/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /'projects\.cancelConfirmTitle'[\s\S]{0,600}?style: 'cancel' \},\s+\{\s+text: tFallback\(t, 'projects\.cancel', 'Cancel project'\),\s+style: 'destructive',/],
+        ['components/projects-screen/ProjectDetailModal.tsx', /Alert\.alert\(\s+sectionTitle,\s+deleteConfirm,\s+\[\s+\{ text: cancelLabel, style: 'cancel' \},\s+\{\s+text: deleteLabel,\s+style: 'destructive',/],
+        ['components/settings/calendar-settings-screen.tsx', /\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: t\('common\.delete'\),\s+style: 'destructive',/],
+        ['components/settings/about-settings-screen.tsx', /showAlert: \(title, message, buttons\) => Alert\.alert\(title, message, buttons\.map/],
+        ['components/settings/feedback-settings-modal.tsx', /Alert\.alert\(text\.noEmailTitle, text\.noEmailDescription, \[\s+\{ text: text\.addEmail, style: 'cancel', onPress: \(\) => \{\s+if \(visit\.current === promptedIn\) emailRef\.current\?\.focus\(\);/],
+        ['components/settings/ai-settings-screen.tsx', /Alert\.alert\(\s+prompt\.title,\s+prompt\.message,\s+\[\s+\{\s+text: prompt\.cancel,\s+style: 'cancel',/],
+        ['app/(drawer)/(tabs)/focus.tsx', /resolveText\('savedFilters\.deleteTitle', 'Delete saved filter\?'\),\s+filter\.name,\s+\[\s+\{ text: resolveText\('common\.cancel', 'Cancel'\), style: 'cancel' \},\s+\{\s+text: resolveText\('common\.delete', 'Delete'\),\s+style: 'destructive',/],
+        ['app/(drawer)/trash.tsx', /\{ text: confirmation\.cancelLabel, style: 'cancel' \},\s+\{\s+text: confirmation\.confirmLabel,\s+style: 'destructive',/],
+        ['components/task-edit/use-task-edit-attachments.ts', /Alert\.alert\(t\('attachments\.title'\), outcome\.message\)/],
+        ['components/inbox-processing/useInboxProcessingController.ts', /Alert\.alert\(alert\.title, alert\.message\)/],
+        ['lib/open-external-link.ts', /Alert\.alert\(t\('common\.error'\), tFallback\(t, 'markdown\.openLinkFailed',[\s\S]{0,200}?\{ text: t\('common\.cancel'\), style: 'cancel' \},\s+\{\s+text: tFallback\(t, 'markdown\.copyLink', 'Copy link'\),/],
+        ['components/settings/sync-settings-screen.tsx', /\{ text: t\('settings\.analyticsHeartbeatKeepEnabled'\), style: 'cancel' \},\s+\{\s+text: t\('settings\.analyticsHeartbeatDisableConfirm'\),\s+onPress: saveSetting,/],
+        ['components/settings/use-sync-settings-transport-actions.ts', /\{ text: tr\('common\.cancel'\), style: 'cancel', onPress: \(\) => resolve\(false\) \},\s+\{ text: tr\('settings\.syncMissingFilesContinue'\), onPress: \(\) => resolve\(true\) \},\s+\],\s+\{ cancelable: true,/],
+        ['components/task-edit/TaskEditFormTab.tsx', /Alert\.alert\(taskEditorLayoutHelpLabel, taskEditorLayoutHelpText\)/],
+    ]) assert.match(rn(file), pattern, `RN shows this question through its themed alert (${file})`);
+
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
+        assert.doesNotMatch(code(source(file)), /\bAlertDialog\b/, `${file}: every alert is RN's themed alert, not a Material dialog`);
+    }
+    const themed = code(source('ThemedAlert.kt'));
+    assert.match(themed, /fun ThemedAlert\(title: String, message: String\?, okTag: String\? = null, onDismiss: \(\) -> Unit\) =\s+ThemedAlert\(title, message, listOf\(AlertButton\(t\("common\.ok"\), "default", okTag, onDismiss\)\), onDismiss\)/,
+        'a bare alert gets one OK button, as RN\'s normalizeButtons gives it');
+    assert.match(themed, /button\.tag\?\.let \{ testTag = it \}/, 'alert buttons keep their device-check tags');
+    assert.match(readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8'), /messageContent: \{\s+paddingRight: 2,\s+\}/, 'RN keeps 2 free at the message\'s right edge');
+    assert.match(themed, /Modifier\.heightIn\(max = 240\.dp\)\.verticalScroll\(rememberScrollState\(\)\)\.padding\(end = 2\.dp\)/, 'the message wraps at RN\'s width');
+    for (const [file, pattern] of [
+        ['CaptureScreen.kt', /ThemedAlert\(title, message, okTag = "voice-alert-ok", onDismiss = ::dismissVoiceAlert\)/],
+        ['ProjectDetails.kt', /ThemedAlert\(title, text\) \{ help = null \}/],
+        ['ProjectDetails.kt', /AlertButton\(t\("common\.cancel"\), "cancel"\) \{ actionConfirm = null \},\s+AlertButton\(confirm, "destructive"\) \{ if \(cancel\) lifecycle\("cancel"\) else delete\(\) \},\s+\)\) \{ actionConfirm = null \}/],
+        ['ProjectDetails.kt', /ThemedAlert\(title, t\("projects\.deleteSectionConfirm"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel"\) \{ sectionDelete = null \},\s+AlertButton\(t\("common\.delete"\), "destructive"\)/],
+        ['CalendarSettings.kt', /AlertButton\(question\.getString\("cancel"\), "cancel", screen::closeConfirm\),\s+AlertButton\(question\.getString\("confirm"\), "destructive", "calendar-delete-confirm", screen::delete\),/],
+        ['AboutSettings.kt', /if \(button\.optString\("style"\) == "cancel"\) AlertButton\(button\.getString\("text"\), "cancel", "about-alert-cancel", about::dismissAlert\)\s+else AlertButton\(button\.getString\("text"\), "default", "about-alert-action"\) \{ about\.pressAlert\(button, context\) \}/],
+        ['AboutSettings.kt', /AlertButton\(text\.getString\("addEmail"\), "cancel"\) \{ confirmNoEmail = false; emailFocus\.requestFocus\(\) \},\s+AlertButton\(text\.getString\("sendWithoutEmail"\), "default"\)/],
+        ['AISettings.kt', /AlertButton\(prompt\.getString\("cancel"\), "cancel", "ai-consent-cancel", ai::decline\),\s+AlertButton\(prompt\.getString\("agree"\), "default", "ai-consent-agree", ai::agree\),\s+\), ai::decline\)/],
+        ['FocusControls.kt', /AlertButton\(confirm\.getString\("cancelLabel"\), "cancel", ::back\),\s+AlertButton\(confirm\.getString\("confirmLabel"\), "destructive"\)/],
+        ['MenuWidgets.kt', /"confirm" -> ThemedAlert\(open\.getString\("title"\), open\.getString\("message"\), listOf\(\s+AlertButton\(open\.getString\("cancelLabel"\), "cancel"\) \{ keepDialog\(null\) \},\s+AlertButton\(open\.getString\("confirmLabel"\), "destructive"\)/],
+        ['Attachments.kt', /ThemedAlert\(t\("attachments\.title"\), message, onDismiss = ::dismissAlert\)/],
+        ['AIActions.kt', /ThemedAlert\(alert\.first, alert\.second, okTag = "ai-alert-ok", onDismiss = model\.ai::dismiss\)/],
+        ['SettingsScreen.kt', /AlertButton\(confirm\.getString\("keepLabel"\), "cancel", "analytics-keep", close\),\s+AlertButton\(confirm\.getString\("disableLabel"\), "default", "analytics-disable"\)/],
+        ['SyncSettings.kt', /AlertButton\(question\.getString\("cancelLabel"\), "cancel", "sync-missing-files-cancel"\) \{ answer\(false\) \},\s+AlertButton\(question\.getString\("continueLabel"\), "default", "sync-missing-files-continue"\) \{ answer\(true\) \},\s+\)\) \{ answer\(false\) \}/],
+        ['TaskEditor.kt', /if \(help\) ThemedAlert\(t\("taskEdit\.editorLayoutHelpLabel"\), t\("taskEdit\.editorLayoutHelpText"\)\) \{ help = false \}/],
+        ['UpNoteLink.kt', /ThemedAlert\(t\("common\.error"\), t\("markdown\.openLinkFailed"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", close\),\s+AlertButton\(t\("markdown\.copyLink"\), "default"\) \{/],
+        ['UpNoteLink.kt', /if \(offer\.copyFailed\) ThemedAlert\(t\("common\.error"\), t\("markdown\.copyLinkFailed"\), onDismiss = close\)/],
+        ['MainActivity.kt', /FailureBannerHost\(banners\)\s+LinkCopyAlert\(\)/],
+    ]) assert.match(code(source(file)), pattern, `${file}: RN's themed alert with RN's button order and styles`);
+    console.log('The project header and every alert match RN');
 }
 {
     const { hostGateGaps } = await import('../../ios-native/scripts/check-host-gates.mjs');

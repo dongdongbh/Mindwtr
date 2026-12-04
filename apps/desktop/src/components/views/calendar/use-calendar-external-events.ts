@@ -5,18 +5,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     isSandboxMode,
     filterCalendarEventsForAreas,
+    mergeExternalCalendarSources,
     resolveExternalCalendarColor,
     safeParseDate,
     themeExternalCalendarDisplayColor,
     useTaskStore,
     type ExternalCalendarEvent,
+    type ExternalCalendarSourceResult,
     type ExternalCalendarSubscription,
     type Area,
     type AreaFilterSelection,
 } from '@mindwtr/core';
 
 import { logError, logInfo } from '../../../lib/app-log';
-import { fetchExternalCalendarEvents, summarizeExternalCalendarWarnings } from '../../../lib/external-calendar-events';
+import { type ExternalCalendarRead, fetchExternalCalendarEvents, summarizeExternalCalendarWarnings } from '../../../lib/external-calendar-events';
+import { getSystemCalendarPlatform } from '../../../lib/system-calendar';
 import { dayKey } from './calendar-primitives';
 import { getWorkspaceCache } from '../../../lib/workspace-cache';
 
@@ -89,6 +92,7 @@ export function useCalendarExternalEvents({ filterQuery, visibleRange, areas = [
     const theme = useTaskStore((state) => state.settings?.theme);
     const [externalCalendars, setExternalCalendars] = useState<ExternalCalendarSubscription[]>([]);
     const [externalEvents, setExternalEvents] = useState<ExternalCalendarEvent[]>([]);
+    const lastLinuxSystemRead = useRef<(ExternalCalendarSourceResult & { rangeStart: number; rangeEnd: number }) | null>(null);
     const hiddenExternalCalendarIdsStorageRef = useRef<string | null>(null);
     const [hiddenExternalCalendarIds, setHiddenExternalCalendarIds] = useState<Set<string>>(() => {
         const { serialized, value } = readHiddenExternalCalendarIds();
@@ -108,6 +112,7 @@ export function useCalendarExternalEvents({ filterQuery, visibleRange, areas = [
 
     useEffect(() => {
         if (sandboxMode) {
+            lastLinuxSystemRead.current = null;
             setExternalCalendars([]);
             setExternalEvents([]);
             setExternalError(null);
@@ -124,13 +129,51 @@ export function useCalendarExternalEvents({ filterQuery, visibleRange, areas = [
                 rangeStart.setHours(0, 0, 0, 0);
                 const rangeEnd = new Date(visibleRange.end);
                 rangeEnd.setHours(23, 59, 59, 999);
-                const { calendars, events, warnings } = await fetchExternalCalendarEvents(rangeStart, rangeEnd);
+                const display = ({ calendars, events, warnings }: ExternalCalendarRead) => {
+                    if (cancelled) return;
+                    setExternalCalendars(calendars);
+                    setExternalEvents(events);
+                    setExternalError(summarizeExternalCalendarWarnings(warnings));
+                };
+                const completed = await fetchExternalCalendarEvents(rangeStart, rangeEnd, result => {
+                    if (cancelled) return;
+                    const previous = lastLinuxSystemRead.current;
+                    if (previous?.calendars.length) {
+                        const sameRange = previous.rangeStart === rangeStart.getTime()
+                            && previous.rangeEnd === rangeEnd.getTime();
+                        const events = sameRange ? previous.events : [];
+                        const merged = mergeExternalCalendarSources([result, { calendars: previous.calendars, events }]);
+                        display({ ...merged, warnings: result.warnings });
+                        void logInfo('Linux system calendars kept visible during refresh', {
+                            scope: 'calendar',
+                            extra: {
+                                releaseCheck: 'v1.3.10/linux-calendar-refresh',
+                                calendarCount: previous.calendars.length,
+                                eventCount: events.length,
+                            },
+                        });
+                    } else {
+                        display(result);
+                    }
+                    void logInfo('Calendar subscriptions loaded while system calendars are pending', {
+                        scope: 'calendar', extra: { releaseCheck: 'v1.3.9/calendar-subscriptions-ready', eventCount: result.events.length },
+                    });
+                });
                 if (cancelled) return;
-                setExternalCalendars(calendars);
-                setExternalEvents(events);
-                setExternalError(summarizeExternalCalendarWarnings(warnings));
+                if (getSystemCalendarPlatform() === 'linux') {
+                    const calendars = completed.calendars.filter(calendar => calendar.url.startsWith('system://'));
+                    const sourceIds = new Set(calendars.map(calendar => calendar.id));
+                    lastLinuxSystemRead.current = {
+                        rangeStart: rangeStart.getTime(),
+                        rangeEnd: rangeEnd.getTime(),
+                        calendars,
+                        events: completed.events.filter(event => sourceIds.has(event.sourceId)),
+                    };
+                }
+                display(completed);
             } catch (error) {
                 if (cancelled) return;
+                lastLinuxSystemRead.current = null;
                 const message = error instanceof Error && error.message.trim()
                     ? error.message.trim()
                     : 'Failed to load external calendars.';

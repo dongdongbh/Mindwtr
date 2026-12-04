@@ -1,10 +1,29 @@
-# Native iOS development client
+# Native iOS app
 
 Post-v1.3.2 RN mobile parity work and remaining migration acceptance are tracked in [the native iOS implementation backlog](../../docs/ios-native-rn-parity-backlog.md), with [public requirement references](../../docs/ios-native-rn-parity-references.md).
 
-This is the SwiftUI/JavaScriptCore foundation from [ADR 0029](../../docs/adr/0029-native-clients-host-the-typescript-core.md). React Native in `apps/mobile/` remains the production client. This project is not a replacement build or a TestFlight release.
+This is the Swift and SwiftUI iOS app built on the JavaScriptCore architecture from [ADR 0029](../../docs/adr/0029-native-clients-host-the-typescript-core.md). Since 1.4.0 (currently in release candidates on TestFlight), it replaces the frozen 1.3.x React Native app in `apps/mobile/`. Release builds use the `tech.dongdongbh.mindwtr` bundle identifier so they install as an update over 1.3.x with existing data and settings kept. A separate dev variant (`tech.dongdongbh.mindwtr.native.dev`) installs alongside the store app for local development.
 
-The app uses the existing bundle identifier only on a simulator, and normally stores its disposable library under its own `Application Support/NativeFoundation` directory. Physical alpha testing requires a Debug build with `NATIVE_DEVICE_TEST` and the separate `tech.dongdongbh.mindwtr.native.dev` identifier; startup rejects any other physical identity before opening storage. It does not open the live RN library, credentials, App Groups or sync destinations. Do not install it over the RN app. Device signing stays disabled by default; device testing uses existing development signing assets explicitly. Debug simulator builds use ad-hoc signing with a simulator-only Keychain group so real credential reads can run without a developer certificate. Debug simulator and isolated device builds also accept one lowercase UUID via `--native-ui-test-library` to use a separate `NativeUITests/<UUID>` library and preference suite. Physical builds reject authentication-mock and RN-rehearsal arguments. The isolated Debug device build permits a one-shot Project download interruption after staging, only within an isolated `NativeUITests/<UUID>` library; other injected failures remain simulator-only.
+## Quick start
+
+- **Prerequisites:** macOS with Xcode, Bun, Python 3, and the repository's existing JavaScript dependencies installed. Prepare the local Whisper vendor files from the repository root:
+  ```sh
+  python3 apps/mobile/modules/whisper-engine/scripts/prepare_vendor.py node_modules/whisper.rn
+  ```
+- **Build the core bundle:** From the repository root, bundle `packages/core` into `apps/ios-native/Resources/core-host.js` and `apps/ios-native/Resources/label-keys.json`:
+  ```sh
+  bun apps/ios-native/scripts/build-bundle.mjs
+  ```
+- **Build and run:** Open `apps/ios-native/MindwtrNative.xcodeproj` (scheme `MindwtrNative`) in Xcode to build and run on an iOS Simulator. To generate the isolated `tech.dongdongbh.mindwtr.native.dev` project (with Share and Capture widget targets) from the repository root:
+  ```sh
+  python3 apps/ios-native/scripts/create-dev-project.py
+  ```
+- **Run the tests:** From the repository root, build the core bundle, run the Swift package JavaScriptCore and SQLite tests, and compile the simulator app:
+  ```sh
+  bash apps/ios-native/scripts/validate.sh
+  ```
+
+In Debug builds, the base target uses the production bundle identifier only on a simulator, and normally stores its disposable library under its own `Application Support/NativeFoundation` directory. Physical Debug device testing requires `NATIVE_DEVICE_TEST` and the separate `tech.dongdongbh.mindwtr.native.dev` identifier; Debug startup rejects any other physical identity before opening storage so it does not open the live store library, credentials, App Groups or sync destinations. Device signing stays disabled by default; device testing uses existing development signing assets explicitly. Debug simulator builds use ad-hoc signing with a simulator-only Keychain group so real credential reads can run without a developer certificate. Debug simulator and isolated device builds also accept one lowercase UUID via `--native-ui-test-library` to use a separate `NativeUITests/<UUID>` library and preference suite. Physical builds reject authentication-mock and RN-rehearsal arguments. The isolated Debug device build permits a one-shot Project download interruption after staging, only within an isolated `NativeUITests/<UUID>` library; other injected failures remain simulator-only.
 
 Process Inbox decision Undo is implemented for filing, completion and Trash, with a 5.2-second offer and exact-request recovery. Shared-core and extracted Swift owner checks pass; fresh Swift host, signed build and physical UI/persistence validation remain pending. See the [parity ledger](../../docs/development/native-mobile-parity.md#process-inbox-decision-undo--implementation-and-pending-device-validation-2026-10-20) for scope and evidence.
 
@@ -62,6 +81,16 @@ python3 apps/ios-native/scripts/check-project-download-fixture.py \
 ```
 
 `targets.json` maps each expected path relative to `attachment-files/` to its SHA-256, for example `documents/attachments/<id>.txt`. For a cached-file case, use `--state cached` and the expected setup GET count. The check requires exact file presence/absence, cached bytes, no pending write and the expected attachment GET count. Retain the capture, scoped request evidence and successful output before launching directly into Projects; repeat if any setup action changes the library. After recovery, independently compare the database, files and request counts with that baseline.
+
+## Reminder response inbox staging
+
+Three Open-response UI tests read a library that already holds durable reminder-inbox records: `testNativeReminderResponseColdOpenUsesPreviewAndDoesNotReplayFinishedOpen`, `testNativeReminderResponseReviewKindTakesPrecedenceOverTask` and `testNativeReminderResponseUnsupportedTargetsDoNotBlockLaterOpen`. Without a staged library they skip. Stage one fresh library per kind, after the app under test is installed:
+
+```sh
+python3 -I apps/ios-native/scripts/stage-reminder-response-library.py <simulator-udid> tech.dongdongbh.mindwtr.native.dev <new-lowercase-uuid> <TASK|REVIEW|LONGTASK|LONGPROJECT|LONGCONTEXT>
+```
+
+The script stops the app and refuses a library that already exists. It seeds the Inbox task `task452-preview` through one launch with `MINDWTR_UI_TEST_SEED`, then stops the app again. With the app stopped, it writes `NativeUITests/<uuid>/NotificationResponses/inbox.json` under the app's `Library/Application Support`. The file holds version-1 `captured` Open records. `TASK` and `REVIEW` hold one record. Each `LONG*` kind holds a 501-unit unsupported target first and then a valid task Open. Pass each UUID to the test runner as `TEST_RUNNER_MINDWTR_RESPONSE_UI_<KIND>_LIBRARY`. After the run, the inbox file should show `active` empty and one tombstone per record. Delete each staged library by its exact UUID. Self-check: `python3 -I apps/ios-native/scripts/stage-reminder-response-library.test.py`.
 
 ## Architecture and scope
 

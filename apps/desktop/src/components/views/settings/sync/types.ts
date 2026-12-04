@@ -5,11 +5,14 @@ import type {
     SyncEncryptionState,
     SyncEncryptionTransitionProgress,
     SyncEncryptionTransitionKind,
+    SyncEncryptionUpgradeOptions,
+    SyncEncryptionUpgradeReconciliationDetails,
 } from '@mindwtr/core';
 
 export type SettingsSyncLabels = {
     cancel: string;
     sandboxWorkspace: string;
+    sandboxLabel: string;
     sandboxDescription: string;
     sandboxSwitching: string;
     sandboxSwitchFailed: string;
@@ -50,6 +53,8 @@ export type SettingsSyncLabels = {
     importDgtDesc: string;
     importOmniFocus: string;
     importOmniFocusDesc: string;
+    importMicrosoftTodo: string;
+    importMicrosoftTodoDesc: string;
     importMindwtrCsv: string;
     importMindwtrCsvDesc: string;
     diagnostics: string;
@@ -210,6 +215,16 @@ export type SettingsSyncLabels = {
     syncEncryptionEnable: string;
     syncEncryptionUpgrade: string;
     syncEncryptionUpgradeWarning: string;
+    syncEncryptionUpgradeUseLocal: string;
+    syncEncryptionUpgradeUseLocalWarning: string;
+    syncEncryptionReconciliationSummary: string;
+    syncEncryptionReconciliationTasks: string;
+    syncEncryptionReconciliationProjects: string;
+    syncEncryptionReconciliationSections: string;
+    syncEncryptionReconciliationAreas: string;
+    syncEncryptionReconciliationPeople: string;
+    syncEncryptionReconciliationSettings: string;
+    syncEncryptionReconciliationAttachments: string;
     syncEncryptionErrorLegacy: string;
     syncEncryptionErrorReconciliation: string;
     syncEncryptionErrorTrustedLocal: string;
@@ -283,12 +298,13 @@ export type SyncEncryptionController = {
     progress: SyncEncryptionTransitionProgress | null;
     error: SyncEncryptionErrorKind | null;
     warning: SyncEncryptionWarningKind | null;
+    upgradeReconciliation: SyncEncryptionUpgradeReconciliationDetails | null;
     clearError: () => void;
     clearWarning: () => void;
     retryState: () => Promise<void>;
     generatePassphrase: () => string;
     enable: (passphrase: string) => Promise<boolean>;
-    upgrade: (passphrase: string) => Promise<boolean>;
+    upgrade: (passphrase: string, options?: SyncEncryptionUpgradeOptions) => Promise<boolean>;
     disable: () => Promise<boolean>;
     changePassphrase: (current: string, next: string) => Promise<boolean>;
     unlock: (passphrase: string) => Promise<boolean>;
@@ -400,6 +416,7 @@ export type TransferAction =
     | 'import:ticktick'
     | 'import:dgt'
     | 'import:omnifocus'
+    | 'import:microsoft-todo'
     | 'import:mindwtr-csv';
 
 export type SettingsDataTransferProps = {
@@ -413,6 +430,7 @@ export type SettingsDataTransferProps = {
     onImportTickTick: () => Promise<void> | void;
     onImportDgt: () => Promise<void> | void;
     onImportOmniFocus: () => Promise<void> | void;
+    onImportMicrosoftTodo: () => Promise<void> | void;
     onImportMindwtrCsv: () => Promise<void> | void;
 };
 

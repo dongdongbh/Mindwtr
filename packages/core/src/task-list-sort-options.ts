@@ -17,9 +17,7 @@ export const TASK_LIST_SORT_OPTIONS: readonly TaskSortBy[] = [
 ];
 
 
-export const PROJECT_TASK_SORT_OPTIONS: readonly TaskSortBy[] = TASK_LIST_SORT_OPTIONS.filter(
-    (option) => option !== 'priority',
-);
+export const PROJECT_TASK_SORT_OPTIONS: readonly TaskSortBy[] = TASK_LIST_SORT_OPTIONS;
 
 
 export const FOCUS_SORT_OPTIONS: readonly SortField[] = [
@@ -33,7 +31,7 @@ export const FOCUS_SORT_OPTIONS: readonly SortField[] = [
 
 
 export const DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy[] = [
-    ...TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'priority'),
+    ...TASK_LIST_SORT_OPTIONS,
     'completed',
 ];
 

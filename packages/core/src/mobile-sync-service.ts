@@ -328,7 +328,7 @@ export type MobileSyncAttachmentsPort = {
     material?: SyncKeyMaterial;
     transferAdmission?: AttachmentTransferAdmission;
   }): AttachmentPassResult;
-  cleanupTempFiles(): Promise<void>;
+  cleanupTempFiles(data?: AppData): Promise<void>;
 
   hasCompletedPresenceReconciliation(): Promise<boolean>;
   hasPendingWork(data: AppData, options: { contentCheckEnabled?: boolean }): Promise<boolean>;
@@ -343,6 +343,7 @@ export type MobileSyncCloudKitPort = {
   ensureReady(options: { signal: AbortSignal }): Promise<void>;
   read(options: { signal: AbortSignal }): Promise<AppData | null>;
   write(data: AppData, options: { signal: AbortSignal }): Promise<void>;
+  commitReadPosition?(): Promise<void>;
   syncAttachments(data: AppData, signal: AbortSignal, options: {
     activationProbe: boolean;
     phase?: 'prepare' | 'post-merge';
@@ -918,8 +919,15 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
 
     private lastStep = 'init';
 
+    private async commitCloudKitReadPosition(): Promise<void> {
+      if (!this.cloudKitReadPositionPending || this.activationProbe) return;
+      this.cloudKitReadPositionPending = false;
+      await cloudKit.commitReadPosition?.();
+    }
+
     private lastPreparedPublish: { data: AppData; storeData: readonly unknown[] } | null = null;
     uploadedChangeAt: number | null = null;
+    private cloudKitReadPositionPending = false;
     private readonly syncDiagnosticStartedAt = Date.now();
     private syncDiagnosticPhaseStartedAt = this.syncDiagnosticStartedAt;
     private attachmentPrepareStartedAt = this.syncDiagnosticStartedAt;
@@ -1841,7 +1849,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
           this.mergeCycleStartedAt = Date.now();
         },
         isCycleAborted: () => this.requestAbortController.signal.aborted,
-        cleanupAttachmentTempFiles: () => host.attachments.cleanupTempFiles(),
+        cleanupAttachmentTempFiles: (data) => host.attachments.cleanupTempFiles(data),
         runAttachmentCleanup: async (data, context) => {
           context.setStep('attachments_cleanup');
           context.ensureLocalSnapshotFresh();
@@ -1962,10 +1970,12 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             lastSyncHistory: history,
           });
         },
-        onUnchangedSkip: (localSnapshotChangeAt) => {
+        onUnchangedSkip: async (localSnapshotChangeAt) => {
           this.uploadedChangeAt = localSnapshotChangeAt;
+          await this.commitCloudKitReadPosition();
         },
         finalizeSuccess: async (mergedData, info) => {
+          await this.commitCloudKitReadPosition();
 
 
           const refreshStartedAt = Date.now();
@@ -2285,8 +2295,12 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             throw error;
           }
         },
-        cloudKitRead: async () => cloudKit.read({ signal: this.requestAbortController.signal }),
+        cloudKitRead: async () => {
+          this.cloudKitReadPositionPending = true;
+          return cloudKit.read({ signal: this.requestAbortController.signal });
+        },
         cloudKitWrite: async (sanitized) => {
+          this.cloudKitReadPositionPending = true;
           await cloudKit.write(sanitized, { signal: this.requestAbortController.signal });
         },
         resolveDropboxToken: (forceRefresh) => this.runDropboxTransientRetry(

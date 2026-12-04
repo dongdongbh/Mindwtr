@@ -22,6 +22,7 @@ import { SettingsMainPage } from './SettingsMainPage';
 import { SettingsManagePage } from './SettingsManagePage';
 import { SettingsNotificationsPage } from './SettingsNotificationsPage';
 import { SettingsSyncPage } from './SettingsSyncPage';
+import { buildDesktopSettingsSearchResults, expandSettingsSection, findSettingsRow } from './settings-search';
 
 vi.mock('../../../lib/gmail-capture', async (original) => ({
     ...(await original<typeof import('../../../lib/gmail-capture')>()),
@@ -198,6 +199,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
         progress: null,
         error: null,
         warning: null,
+        upgradeReconciliation: null,
         clearError: noop,
         clearWarning: noop,
         retryState: asyncNoop,
@@ -262,6 +264,7 @@ const dataProps: Parameters<typeof SettingsDataPage>[0] = {
     onImportDgt: noop,
     onImportOmniFocus: noop,
     onImportMindwtrCsv: noop,
+    onImportMicrosoftTodo: noop,
     onAddGettingStartedContent: noop,
     attachmentsLastCleanupDisplay: 'Never',
     pendingRemoteDeleteCount: 0,
@@ -290,6 +293,7 @@ const integrationsProps: Parameters<typeof SettingsIntegrationsPage>[0] = {
     showSystemCalendarSection: true,
     systemCalendarPermission: 'granted',
     calendarPushEnabled: true,
+    calendarPushIncludeStartDates: true,
     calendarPushTargetCalendarId: null,
     calendarPushTargets: [],
     calendarPushLoading: false,
@@ -302,6 +306,7 @@ const integrationsProps: Parameters<typeof SettingsIntegrationsPage>[0] = {
     onRemoveCalendar: noop,
     onRequestSystemCalendarPermission: noop,
     onToggleCalendarPush: noop,
+    onToggleCalendarPushIncludeStartDates: noop,
     onCalendarPushTargetChange: noop,
     onRefreshCalendarPushTargets: noop,
     maskCalendarUrl: (url: string) => url,
@@ -463,6 +468,32 @@ describe('desktop settings search coverage', () => {
         }
         return keys;
     };
+
+    it('reveals Debug logging from its search result in the collapsed Data page', () => {
+        const { getByRole } = render(<LanguageProvider><SettingsDataPage {...dataProps} /></LanguageProvider>);
+        const results = buildDesktopSettingsSearchResults((key) => en[key] ?? '');
+        const result = results.find(({ key }) => key === 'debugLogging');
+        const diagnostics = getByRole('button', { name: /^Diagnostics/ });
+
+        expect(diagnostics).toHaveAttribute('aria-expanded', 'false');
+        expect(findSettingsRow('debugLogging')).toBeNull();
+        act(() => expect(expandSettingsSection(result?.sectionKey)).toBe(true));
+        expect(diagnostics).toHaveAttribute('aria-expanded', 'true');
+        expect(findSettingsRow('debugLogging')).toContainElement(getByRole('switch', { name: t.debugLogging }));
+    });
+
+    it('keeps native-only actions gated and sandbox available on the browser Data page', () => {
+        const { getByRole, queryByRole } = render(
+            <LanguageProvider><SettingsDataPage {...dataProps} isTauri={false} /></LanguageProvider>,
+        );
+        expect(queryByRole('button', { name: /^Workspaces/ })).not.toBeInTheDocument();
+        expect(queryByRole('button', { name: /^Diagnostics/ })).not.toBeInTheDocument();
+        expect(getByRole('button', { name: t.sandboxWorkspace })).toBeEnabled();
+
+        fireEvent.click(getByRole('button', { name: /^Attachment cleanup/ }));
+        expect(getByRole('button', { name: t.attachmentsCleanupRun })).toBeDisabled();
+        expect(getByRole('button', { name: t.attachmentsCleanupPendingDeletesClear })).toBeDisabled();
+    });
 
     it.each(SETTINGS_SEARCH_PAGE_IDS)('indexes every rendered row on the %s page', async (pageId) => {
         const rosterKeys = new Set(getSettingsSearchEntryKeys(pageId));

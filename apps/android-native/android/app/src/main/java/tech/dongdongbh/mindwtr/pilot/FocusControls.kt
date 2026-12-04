@@ -1,6 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.max
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,10 +35,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -324,29 +320,27 @@ fun FocusDialogs(model: InboxViewModel) = with(model.menu.focusControls) {
             val confirm = if (open.optString("kind") == "deleteFilter") controls.optJSONObject("savedFilters")?.optJSONObject("deleteConfirm")
             else controls.getJSONObject("filterSheet").getJSONObject("removeConfirm")
             if (confirm == null) return@with
-            AlertDialog(
-                onDismissRequest = { back() },
-                title = { Text(confirm.getString("title")) },
-                text = { Text(open.getString("name")) },
-                confirmButton = { TextButton(onClick = { confirmed() }, enabled = model.menu.idle) { Text(confirm.getString("confirmLabel")) } },
-                dismissButton = { TextButton(onClick = { back() }) { Text(confirm.getString("cancelLabel")) } },
-            )
+            ThemedAlert(confirm.getString("title"), open.getString("name"), listOf(
+                AlertButton(confirm.getString("cancelLabel"), "cancel", ::back),
+                AlertButton(confirm.getString("confirmLabel"), "destructive") { if (model.menu.idle) confirmed() },
+            ), ::back)
         }
     }
 }
 
 
 @Composable
-private fun FocusSheet(model: InboxViewModel, tall: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun FocusSheet(model: InboxViewModel, filters: Boolean = false, tall: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val theme = LocalTheme.current
     val c = theme.colors
     val close = t("common.close")
-    Box(Modifier.fillMaxSize().background(theme.scrim).clickable(role = Role.Button) { model.menu.focusControls.keepDialog(null) }.semantics { contentDescription = close }) {
+    val bottom = if (filters) max(12.dp, windowNavigationBottom()) else 20.dp
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { model.menu.focusControls.keepDialog(null) }.semantics { contentDescription = close }) {
         val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-        val height = (LocalConfiguration.current.screenHeightDp * (if (tall) 0.82f else 0.78f)).dp
-        Column(Modifier.align(Alignment.BottomCenter).imePadding().fillMaxWidth().then(if (tall) Modifier.height(height) else Modifier.heightIn(max = height))
+        val height = (LocalConfiguration.current.screenHeightDp * (if (filters) 0.82f else 0.78f)).dp
+        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().then(if (tall) Modifier.height(height) else Modifier.heightIn(max = height))
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp), content = content)
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom), content = content)
     }
 }
 
@@ -360,7 +354,6 @@ private fun SheetText(label: String, enabled: Boolean = true, action: () -> Unit
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ViewOptionsSheet(model: InboxViewModel, controls: JSONObject) = with(model.menu.focusControls) {
     val c = LocalTheme.current.colors
@@ -371,27 +364,30 @@ private fun ViewOptionsSheet(model: InboxViewModel, controls: JSONObject) = with
             Text(view.getString("title"), style = rnText(16, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
             SheetText(view.getString("doneLabel")) { keepDialog(null) }
         }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             val sort = view.getJSONObject("sort")
             SheetLabel(sort.getString("label"))
-            ChipFlow(sort.menuObjects("options"), idle) { edit(it) }
+            val sorts = sort.menuObjects("options")
+            GrowingChipRows(sorts.size) { index ->
+                val option = sorts[index]
+                SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = idle) { edit(option.getJSONObject("edit")) }
+            }
             val grouping = view.getJSONObject("group")
             SheetLabel(grouping.getString("label"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (option in grouping.menuObjects("options")) SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = idle) {
-                    group(option.getString("value"))
-                }
+            val groups = grouping.menuObjects("options")
+            GrowingChipRows(groups.size) { index ->
+                val option = groups[index]
+                SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = idle) { group(option.getString("value")) }
             }
             val details = view.getJSONObject("details")
             SheetLabel(details.getString("sectionLabel"))
             val on = model.focusView.showDetails
-            SheetChip(details.getString(if (on) "hideLabel" else "showLabel"), on, false, enabled = true) { model.setFocusDetails(!on) }
+            GrowingChipRows(1) { SheetChip(details.getString(if (on) "hideLabel" else "showLabel"), on, false, enabled = true) { model.setFocusDetails(!on) } }
         }
     }
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusFilterSheet(model: InboxViewModel, controls: JSONObject, open: JSONObject) = with(model.menu.focusControls) {
     val c = LocalTheme.current.colors
@@ -403,7 +399,7 @@ private fun FocusFilterSheet(model: InboxViewModel, controls: JSONObject, open: 
     val picker = open.menuText("page")
     val revision = model.focus?.let { model.focusRevision } ?: return
     val idle = model.menu.idle
-    FocusSheet(model, tall = picker != null) {
+    FocusSheet(model, filters = true, tall = picker != null) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (picker != null) SheetText(text.getString("back")) { page(null) }
             val title = if (picker == null) sheet.getString("title") else text.getString(if (picker == "tokens") "contexts" else "projects")
@@ -467,13 +463,14 @@ private fun FocusFilterSheet(model: InboxViewModel, controls: JSONObject, open: 
                 val advanced = sheet.menuObjects("advancedChips")
                 if (chips.isNotEmpty() || advanced.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetLabel(text.getString("active"))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val remove = text.getString("removeFilter")
-                        for (chip in chips) {
+                    val remove = text.getString("removeFilter")
+                    GrowingChipRows(chips.size + advanced.size) { index ->
+                        if (index < chips.size) {
+                            val chip = chips[index]
                             val label = chip.getString("label")
                             SheetChip(label, true, chip.getBoolean("excluded"), remove = "$remove: $label", enabled = idle) { edit(chip.getJSONObject("edit")) }
-                        }
-                        for (chip in advanced) {
+                        } else {
+                            val chip = advanced[index - chips.size]
                             val label = chip.getString("label")
                             SheetChip(label, true, false, remove = "$remove: $label", enabled = idle) { confirmRemove(chip.getString("criterionId"), label) }
                         }
@@ -494,7 +491,7 @@ private fun FocusFilterSheet(model: InboxViewModel, controls: JSONObject, open: 
                         Disclosure(text.getString("energyLevel"), sheet.menuObjects("energyLevels"), all, open.optBoolean("energy"), idle, { toggle("energy") },
                             summaries.getString("energyLevels")) { edit(it) }
                     }
-                    if (visibility.optBoolean("priority") || visibility.optBoolean("location")) {
+                    if (visibility.optBoolean("priority") || visibility.optBoolean("location")) Column {
                         OverviewRow(text.getString("more"), summaries.getString("more"), all, open.optBoolean("more")) { toggle("more") }
                         if (open.optBoolean("more")) Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (visibility.optBoolean("priority")) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -527,7 +524,7 @@ private fun SaveFilterDialog(model: InboxViewModel, controls: JSONObject, open: 
     val name = open.optString("text")
     val owed = model.failedAction != null && model.failedAction == saveAction()
     val canSave = name.isNotBlank() && model.writable && !model.busy && (model.failedAction == null || owed)
-    Box(Modifier.fillMaxSize().background(theme.scrim).clickable(role = Role.Button) { if (!model.busy && !owed) back() }.imePadding().padding(horizontal = 24.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { if (!model.busy && !owed) back() }.windowImePadding().padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(14.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp)) {

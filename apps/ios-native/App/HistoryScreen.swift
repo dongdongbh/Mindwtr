@@ -99,6 +99,9 @@ struct HistoryScreen: View {
         } message: {
             Text(model.history.object("confirmations").object("trashTask").text("message"))
         }
+        .onChange(of: archiveDeletePresented) { presented in
+            if presented { model.startHistoryRefreshHoldFixture() }
+        }
         .alert(archiveProjectDeleteConfirmation.text("title"), isPresented: $archiveProjectDeletePresented) {
             Button(archiveProjectDeleteConfirmation.text("cancelLabel"), role: .cancel) {}
             Button(archiveProjectDeleteConfirmation.text("confirmLabel"), role: .destructive) {
@@ -300,9 +303,6 @@ struct HistoryScreen: View {
                         }
                         if !model.history.object("empty").isEmpty { archiveEmpty }
                     }
-                    if model.busy || (!model.historyCurrent && model.historyError == nil) {
-                        ProgressView().frame(maxWidth: .infinity).padding(12)
-                    }
                 }
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 .listRowSeparator(.hidden)
@@ -313,6 +313,11 @@ struct HistoryScreen: View {
             .accessibilityIdentifier("archive-scroll")
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await model.pullToRefresh() }
+            .overlay(alignment: .bottom) {
+                if model.busy || (!model.historyCurrent && model.historyError == nil) {
+                    ProgressView().frame(maxWidth: .infinity).padding(12).allowsHitTesting(false)
+                }
+            }
         }
     }
 

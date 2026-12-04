@@ -3,6 +3,11 @@
 
 import type { AppData, Attachment } from './types';
 import { ATTACHMENTS_DIR_NAME, extractExtension } from './attachment-paths';
+import {
+  collectReferencedAttachmentFileNames,
+  isStaleStrandedAttachmentScratchFile,
+  isStaleStrandedAttachmentScratchName,
+} from './attachment-scratch-files';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceStampFresh, type AttachmentPresenceStamp } from './attachment-presence-repair';
 import { collectAttachmentsById, type LocalAttachmentPresence } from './attachment-transfer';
@@ -502,21 +507,54 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
     }
   };
 
-  const cleanupAttachmentTempFiles = async (): Promise<void> => {
+  const removeStrandedScratchFile = async (uri: string, name: string, nowMs: number): Promise<number | null> => {
+    const info = await fs.getInfo(uri);
+    const modifiedAtMs = typeof info.modificationTime === 'number' ? info.modificationTime * 1000 : null;
+    if (info.isDirectory || !isStaleStrandedAttachmentScratchFile(name, modifiedAtMs, nowMs)) return null;
+    await fs.delete(uri);
+    return info.size ?? 0;
+  };
+
+  const cleanupAttachmentTempFiles = async (data?: AppData): Promise<void> => {
     const dir = await getAttachmentsDir();
     if (!dir) return;
+    const nowMs = Date.now();
+    const referencedNames = data ? collectReferencedAttachmentFileNames(data) : null;
+    let removedStranded = 0;
+    let removedStrandedBytes = 0;
     try {
       const entries = await fs.readDirectory(dir);
       for (const entry of entries) {
-        if (!isTempAttachmentFile(entry)) continue;
         try {
-          await fs.delete(`${dir}${entry}`);
+          if (isTempAttachmentFile(entry)) {
+            await fs.delete(`${dir}${entry}`);
+          } else if (
+            referencedNames !== null
+            && !referencedNames.has(entry.toLowerCase())
+            && isStaleStrandedAttachmentScratchName(entry, nowMs)
+          ) {
+            const removedBytes = await removeStrandedScratchFile(`${dir}${entry}`, entry, nowMs);
+            if (removedBytes === null) continue;
+            removedStranded += 1;
+            removedStrandedBytes += removedBytes;
+          }
         } catch (error) {
           logAttachmentWarn('Failed to remove temp attachment file', error);
         }
       }
     } catch (error) {
       logAttachmentWarn('Failed to scan temp attachment files', error);
+    }
+    if (removedStranded > 0) {
+      void host.log.info('Removed stranded attachment scratch files', {
+        scope: 'attachment',
+        force: true,
+        extra: {
+          releaseCheck: 'v1.4.0/attachment-temp-sweep',
+          removed: String(removedStranded),
+          bytes: String(removedStrandedBytes),
+        },
+      });
     }
   };
 

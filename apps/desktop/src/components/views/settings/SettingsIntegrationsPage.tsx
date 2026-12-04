@@ -32,12 +32,15 @@ type Labels = {
     calendarSystemDeniedHint: string;
     calendarPushTitle: string;
     calendarPushDesc: string;
+    calendarPushDeviceCopiesHint: string;
     calendarPushEnable: string;
     calendarPushTarget: string;
     calendarPushManagedTarget: string;
     calendarPushRefresh: string;
     calendarPushLoading: string;
     calendarPushTargetHint: string;
+    calendarPushIncludeStartDates: string;
+    calendarPushIncludeStartDatesDesc: string;
     obsidianVault: string;
     obsidianVaultDesc: string;
     obsidianEnable: string;
@@ -104,6 +107,7 @@ type SettingsIntegrationsPageProps = {
     showSystemCalendarSection: boolean;
     systemCalendarPermission: SystemCalendarPermissionStatus;
     calendarPushEnabled: boolean;
+    calendarPushIncludeStartDates?: boolean;
     calendarPushTargetCalendarId: string | null;
     calendarPushTargets: SystemCalendarPushTarget[];
     calendarPushLoading: boolean;
@@ -118,6 +122,7 @@ type SettingsIntegrationsPageProps = {
     onRemoveCalendar: (id: string) => void;
     onRequestSystemCalendarPermission: () => void;
     onToggleCalendarPush: (enabled: boolean) => Promise<void> | void;
+    onToggleCalendarPushIncludeStartDates?: (includeStartDates: boolean) => Promise<void> | void;
     onCalendarPushTargetChange: (id: string | null) => Promise<void> | void;
     onRefreshCalendarPushTargets: () => Promise<void> | void;
     maskCalendarUrl: (url: string) => string;
@@ -161,6 +166,7 @@ export function SettingsIntegrationsPage({
     showSystemCalendarSection,
     systemCalendarPermission,
     calendarPushEnabled,
+    calendarPushIncludeStartDates = true,
     calendarPushTargetCalendarId,
     calendarPushTargets,
     calendarPushLoading,
@@ -174,6 +180,7 @@ export function SettingsIntegrationsPage({
     onRemoveCalendar,
     onRequestSystemCalendarPermission,
     onToggleCalendarPush,
+    onToggleCalendarPushIncludeStartDates,
     onCalendarPushTargetChange,
     onRefreshCalendarPushTargets,
     maskCalendarUrl,
@@ -216,6 +223,7 @@ export function SettingsIntegrationsPage({
                 showSystemCalendarSection={showSystemCalendarSection}
                 systemCalendarPermission={systemCalendarPermission}
                 calendarPushEnabled={calendarPushEnabled}
+                calendarPushIncludeStartDates={calendarPushIncludeStartDates}
                 calendarPushTargetCalendarId={calendarPushTargetCalendarId}
                 calendarPushTargets={calendarPushTargets}
                 calendarPushLoading={calendarPushLoading}
@@ -229,6 +237,7 @@ export function SettingsIntegrationsPage({
                 onRemoveCalendar={onRemoveCalendar}
                 onRequestSystemCalendarPermission={onRequestSystemCalendarPermission}
                 onToggleCalendarPush={onToggleCalendarPush}
+                onToggleCalendarPushIncludeStartDates={onToggleCalendarPushIncludeStartDates}
                 onCalendarPushTargetChange={onCalendarPushTargetChange}
                 onRefreshCalendarPushTargets={onRefreshCalendarPushTargets}
                 maskCalendarUrl={maskCalendarUrl}

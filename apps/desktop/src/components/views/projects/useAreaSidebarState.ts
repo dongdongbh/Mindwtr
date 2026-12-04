@@ -89,6 +89,7 @@ export function useAreaSidebarState({
                 ? 'Delete this area? Projects and tasks in this area will be kept and moved to unassigned.'
                 : areaDeleteConfirm,
             confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+            destructive: true,
             cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
         });
         if (confirmed) {

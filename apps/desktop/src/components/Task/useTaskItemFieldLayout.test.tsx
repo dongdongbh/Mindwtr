@@ -62,12 +62,42 @@ describe('useTaskItemFieldLayout', () => {
         })));
 
         expect(result.current.basicFields).toEqual(expect.arrayContaining(['status', 'contexts', 'dueDate']));
-        expect(result.current.organizationFields).not.toContain('priority');
+        expect(result.current.organizationFields).toContain('priority');
         expect(result.current.organizationFields).not.toContain('energyLevel');
         expect(result.current.organizationFields).not.toContain('assignedTo');
         expect(result.current.organizationFields).not.toContain('timeEstimate');
         expect(result.current.detailsFields).not.toContain('location');
         expect(result.current.sectionOpenDefaults.details).toBe(false);
+    });
+
+    it('shows priority for legacy v5 migrated defaults and keeps a cleared hidden field visible mid-edit (#1630)', () => {
+        const legacyDefaultResult = renderHook(() => useTaskItemFieldLayout(buildParams({
+            settings: {
+                gtd: {
+                    taskEditor: {
+                        defaultsVersion: 5,
+                        hidden: ['section', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'],
+                    },
+                },
+            },
+            task: baseTask,
+            draft: { priority: '' },
+        })));
+        expect(legacyDefaultResult.result.current.organizationFields).toContain('priority');
+
+        const clearedHiddenResult = renderHook(() => useTaskItemFieldLayout(buildParams({
+            settings: {
+                gtd: {
+                    taskEditor: {
+                        order: ['status', 'project', 'area', 'contexts', 'dueDate', 'priority'],
+                        hidden: ['priority'],
+                    },
+                },
+            },
+            task: { ...baseTask, priority: 'high' },
+            draft: { priority: '' },
+        })));
+        expect(clearedHiddenResult.result.current.organizationFields).toContain('priority');
     });
 
     it('hides status when the task editor layout disables it even for non-inbox tasks', () => {
@@ -385,5 +415,31 @@ describe('useTaskItemFieldLayout', () => {
             organization: false,
             details: false,
         });
+    });
+
+    it('allows status, project, area, and project section to be reassigned to any section (#1635)', () => {
+        const { result } = renderHook(() => useTaskItemFieldLayout(buildParams({
+            task: { ...baseTask, projectId: 'proj-1', sectionId: 'sec-1' },
+            draft: { projectId: 'proj-1', sectionId: 'sec-1' },
+            hasProjectSections: true,
+            settings: {
+                gtd: {
+                    taskEditor: {
+                        sections: {
+                            status: 'details',
+                            project: 'organization',
+                            section: 'organization',
+                        },
+                    },
+                },
+            },
+        })));
+
+        expect(result.current.basicFields).not.toContain('status');
+        expect(result.current.organizerFields).toEqual([]);
+        expect(result.current.detailsFields).toContain('status');
+        expect(result.current.organizationFields).toContain('project');
+        expect(result.current.organizationFields).toContain('section');
+        expect(result.current.sectionCounts.organization).toBeGreaterThanOrEqual(2);
     });
 });

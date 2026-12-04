@@ -46,7 +46,9 @@ struct TaskViewSheet: View {
     @State private var checklistDragStartPointer: CGFloat = 0
     @State private var checklistDragOriginY: CGFloat = 0
     @State private var checklistFrames: [String: CGRect] = [:]
-    @State private var checklistViewport = CGRect.zero
+    @State private var checklistScrollLoop = ChecklistScrollLoop()
+    @State private var keyboardHeight: CGFloat = 0
+    @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -55,7 +57,8 @@ struct TaskViewSheet: View {
     private var busy: Bool { model.busy }
     private var error: String? { model.taskError }
     private var readOnly: Bool { model.taskEditor.flag("readOnly") }
-    private var operationFrozen: Bool { busy || model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
+    private var operationFrozen: Bool { busy || operationFrozenBeyondBusy }
+    private var operationFrozenBeyondBusy: Bool { model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
     private var attachmentRecoveryFrozen: Bool {
         model.taskAttachmentState == .interrupted || model.taskAttachmentState == .savedCleanup
             || model.taskAttachmentState == .blocked
@@ -87,6 +90,7 @@ struct TaskViewSheet: View {
             && (model.taskAttachmentState == .none || model.taskAttachmentState == .discardedCleanup)
     }
     private var frozen: Bool { operationFrozen || attachmentRecoveryFrozen || model.taskOwnedMenuAction != nil }
+    private var frozenBeyondBusy: Bool { operationFrozenBeyondBusy || attachmentRecoveryFrozen || model.taskOwnedMenuAction != nil }
 
     private var rows: [CoreObject] { value.objects("rows") }
     private var modalPresented: Bool {
@@ -364,7 +368,7 @@ struct TaskViewSheet: View {
 
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 16) {
                         TaskAttachmentRecoveryStatus(model: model, palette: palette)
                             .id("task-attachment-recovery-status")
                         if model.taskOwnedMenuAction != nil {
@@ -425,20 +429,25 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
+                    .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
+                    .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
                 .id(editing)
                 .scrollDisabled(checklistDragRow != nil)
                 .scrollDismissesKeyboard(.interactively)
-                .background(GeometryReader { geometry in
-                    Color.clear.preference(key: ChecklistViewportPreference.self, value: geometry.frame(in: .global))
-                })
-                .onPreferenceChange(ChecklistViewportPreference.self) { checklistViewport = $0 }
-                .onPreferenceChange(ChecklistRowFramesPreference.self) { checklistFrames = $0 }
-                .onReceive(Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()) { _ in
-                    scrollChecklistDrag(reader)
+                .onPreferenceChange(ChecklistRowFramesPreference.self) { frames in
+                    let rowAppeared = !Set(frames.keys).isSubset(of: Set(checklistFrames.keys))
+                    checklistFrames = frames
+                    if rowAppeared { scrollChecklistFocus() }
+                }
+                .task(id: checklistDragRow != nil) {
+                    while checklistDragRow != nil, !Task.isCancelled {
+                        if !frozen { checklistDragTarget = checklistDropTarget() }
+                        try? await Task.sleep(nanoseconds: 50_000_000)
+                    }
                 }
                 .onDisappear { checklistDragRow = nil; checklistDragTarget = nil }
-                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus(reader) }
+                .onChange(of: focusedChecklistIndex) { _ in scrollChecklistFocus() }
                 .onChange(of: error) { message in
                     guard message != nil else { return }
                     DispatchQueue.main.async { reader.scrollTo("task-view-error", anchor: .top) }
@@ -452,7 +461,15 @@ struct TaskViewSheet: View {
                     DispatchQueue.main.async { reader.scrollTo("task-recovery-checkpoint-error", anchor: .top) }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                    scrollChecklistFocus(reader)
+                    scrollChecklistFocus()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                    keyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    scrollChecklistFocus()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    keyboardHeight = 0
                 }
                 .accessibilityIdentifier("task-editor-scroll")
             }
@@ -531,18 +548,56 @@ struct TaskViewSheet: View {
         fileImporterID = nil
     }
 
-    private func scrollChecklistFocus(_ reader: ScrollViewProxy) {
+    private func scrollChecklistFocus() {
         guard let index = focusedChecklistIndex else { return }
-
-
-        DispatchQueue.main.async {
+        checklistScrollLoop.generation &+= 1
+        let generation = checklistScrollLoop.generation
+        func step(_ attempt: Int) {
+            guard checklistScrollLoop.generation == generation else { return }
             guard focusedChecklistIndex == index, model.taskChecklistFocusIndex == index,
                   editing, !readOnly, !checklistReordering,
                   model.taskChecklistField.objects("items").contains(where: { $0.number("index") == index }) else { return }
-            let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-            guard rows.indices.contains(index) else { return }
-            reader.scrollTo("task-checklist-row-\(rows[index].identity)", anchor: .center)
+            var outcome = ChecklistScrollOutcome.missing
+            if let scrollView = resolveEditorScrollView() { outcome = scrollFocusedChecklistInput(scrollView) }
+            guard outcome != .verified, attempt < ChecklistScrollLoop.attempts else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + ChecklistScrollLoop.interval) { step(attempt + 1) }
         }
+        DispatchQueue.main.async { step(0) }
+    }
+
+    private func resolveEditorScrollView() -> UIScrollView? {
+        if let view = editorScrollBox.view, view.window != nil { return view }
+        guard let anchor = editorScrollBox.anchor, anchor.window != nil else { return nil }
+        var ancestor = anchor.superview
+        while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+        editorScrollBox.view = ancestor as? UIScrollView
+        return editorScrollBox.view
+    }
+
+    private func scrollFocusedChecklistInput(_ scrollView: UIScrollView) -> ChecklistScrollOutcome {
+        guard let input = Self.firstResponder(in: scrollView) else { return .missing }
+        let row = input.convert(input.bounds, to: nil)
+        let viewport = scrollView.convert(scrollView.bounds, to: nil)
+        let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
+        let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
+        guard visibleBottom - visibleTop > row.height else { return .covered }
+        let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
+        let inset = scrollView.adjustedContentInset
+        let maxOffset = max(-inset.top, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
+        let offset = min(max(scrollView.contentOffset.y + row.minY - targetTop, -inset.top), maxOffset)
+        if abs(offset - scrollView.contentOffset.y) > 0.5 {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: offset), animated: false)
+            return .scrolled
+        }
+        return row.minY >= visibleTop && row.maxY <= visibleBottom ? .verified : .covered
+    }
+
+    private static let keyboardSuggestionBarAllowance: CGFloat = 44
+
+    private static func firstResponder(in view: UIView) -> UIView? {
+        if view.isFirstResponder { return view }
+        for child in view.subviews { if let found = firstResponder(in: child) { return found } }
+        return nil
     }
 
     private func modeButton(edit: Bool, title: String, symbol: String) -> some View {
@@ -569,6 +624,7 @@ struct TaskViewSheet: View {
 
     private var editorFields: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Group {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
                     label(strings.text("taskEdit.titleLabel"))
@@ -630,10 +686,12 @@ struct TaskViewSheet: View {
                 .disabled(!model.taskStatusEditable("next"))
                 .accessibilityIdentifier("task-reference-convert-to-action")
             }
+            }
+            .disabled(busy)
             let sections = model.taskEditor.object("layout").objects("sections")
             ForEach(sections.indices, id: \.self) { index in editorSection(sections[index]) }
         }
-        .disabled(frozen)
+        .disabled(frozenBeyondBusy)
         .task(id: [model.taskEditor.text("id"), String(model.taskEditorSession),
                    model.taskTitleDraft, model.taskNoteDraft, model.currentLanguage]) {
             await model.refreshTaskEditorDraftDirection()
@@ -698,9 +756,9 @@ struct TaskViewSheet: View {
     @ViewBuilder private func editorSection(_ section: CoreObject) -> some View {
         let fields = (section["fields"] as? [String] ?? []).filter { field in
             ["description", "location", "assignedTo", "priority", "energyLevel", "timeEstimate", "contexts", "tags", "startTime", "dueDate", "reviewAt", "recurrence", "checklist", "attachments"].contains(field)
-                || (section.text("id") == "basic" && field == "status" && model.taskEditor.object("layout").flag("showStatusField"))
-                || (section.text("id") == "basic" && field == model.taskDestination.object("destination").text("fieldId"))
-                || (section.text("id") == "basic" && field == "section" && model.taskDestination.object("section").flag("visible"))
+                || (field == "status" && model.taskEditor.object("layout").flag("showStatusField"))
+                || (field == model.taskDestination.object("destination").text("fieldId"))
+                || (field == "section" && model.taskDestination.object("section").flag("visible"))
         }
         if !fields.isEmpty {
             let id = section.text("id")
@@ -708,7 +766,7 @@ struct TaskViewSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !section.text("titleKey").isEmpty {
                     HStack(spacing: 4) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             sectionExpanded[id] = !open
                         } label: {
@@ -720,25 +778,25 @@ struct TaskViewSheet: View {
                             }
                             .frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen).layoutPriority(1)
+                        .disabled(frozen).layoutPriority(1)
                         .accessibilityLabel(strings.text(section.text("titleKey")))
                         .accessibilityValue(strings.text(open ? "markdown.collapse" : "markdown.expand"))
                         .accessibilityIdentifier("task-editor-section-" + id)
                         let help = model.taskEditorSectionHelp.object(id)
                         if !help.isEmpty {
-                            Button {
+                            PickerRowButton {
                                 if sectionHelpExpanded.contains(id) { sectionHelpExpanded.remove(id) }
                                 else { sectionHelpExpanded.insert(id) }
                             } label: {
                                 Image(systemName: "questionmark.circle").font(.system(size: 16))
                                     .foregroundStyle(palette.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).disabled(frozen)
+                            .disabled(frozen)
                             .accessibilityLabel(model.taskEditorSectionHelp.text("help") + ": " + help.text("title"))
                             .accessibilityValue(strings.text(sectionHelpExpanded.contains(id) ? "markdown.collapse" : "markdown.expand"))
                             .accessibilityIdentifier("task-editor-section-help-" + id)
                         }
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             sectionExpanded[id] = !open
                         } label: {
@@ -751,7 +809,7 @@ struct TaskViewSheet: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen).accessibilityHidden(true)
+                        .disabled(frozen).accessibilityHidden(true)
                     }
                     .padding(.top, 8).overlay(alignment: .top) { palette.border.frame(height: 1) }
                 }
@@ -759,7 +817,7 @@ struct TaskViewSheet: View {
                     editorSectionHelp(id)
                 }
                 if section.text("titleKey").isEmpty || open {
-                    ForEach(fields, id: \.self) { field in editorField(field) }
+                    ForEach(fields, id: \.self) { field in editorField(field).disabled(busy && field != "checklist") }
                 }
             }
         }
@@ -771,7 +829,7 @@ struct TaskViewSheet: View {
             Text(help.object(id).text("body")).rnFont(13).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task-editor-section-help-body-" + id)
-            Button {
+            PickerRowButton {
                 sectionGuideErrors.remove(id)
                 let attempt = UUID()
                 sectionGuideAttempts[id] = attempt
@@ -784,7 +842,7 @@ struct TaskViewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+            .foregroundStyle(palette.tint).disabled(frozen)
             .accessibilityAddTraits(.isLink).accessibilityIdentifier("task-editor-section-guide-" + id)
             if sectionGuideErrors.contains(id) {
                 Text(help.text("guideError")).rnFont(13).foregroundStyle(palette.danger)
@@ -801,7 +859,7 @@ struct TaskViewSheet: View {
                 AppChipFlow {
                     ForEach(model.taskEditor.object("options")["statuses"] as? [String] ?? [], id: \.self) { status in
                         let selected = model.taskEditor.object("draft").text("status") == status
-                        Button {
+                        PickerRowButton {
                             guard model.taskStatusEditable(status) else { return }
                             if status == "waiting" && !selected {
                                 let current = model.taskTokenInputs["assignedTo"] ?? model.taskEditor.object("draft").text("assignedTo")
@@ -820,20 +878,20 @@ struct TaskViewSheet: View {
                                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).disabled(frozen)
+                        .disabled(frozen)
                         .accessibilityLabel(strings.text("taskEdit.statusLabel") + ": " + strings.text("status." + status))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("task-editor-status-" + status)
                     }
                 }
                 if (model.taskEditor.object("options")["statuses"] as? [String] ?? []).contains("done") {
-                    Button {
+                    PickerRowButton {
                         openTaskBackdatedCompletion()
                     } label: {
                         Text(strings.text("task.completedAtPromptTitle")).rnFont(14, .semibold)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint)
+                    .foregroundStyle(palette.tint)
                     .disabled(!model.taskStatusEditable("done"))
                     .accessibilityIdentifier("task-editor-backdate")
                 }
@@ -845,7 +903,7 @@ struct TaskViewSheet: View {
                     enabled: !model.taskScheduleUpdating, pairs: true, fontSize: 16, minHeight: 220,
                     rightToLeft: model.taskEditorDraftDirection == "rtl", palette: palette,
                     label: strings.text("taskEdit.descriptionLabel"), identifier: "task-editor-note",
-                    read: { await model.markdownEditorRead($0, $1) })
+                    referenceTaskID: model.markdownReferenceTaskID, read: { await model.markdownEditorRead($0, $1) })
                     .padding(8).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
             }
@@ -953,7 +1011,7 @@ struct TaskViewSheet: View {
                 label(field.text("label"))
                 Spacer(minLength: 4)
                 if field.flag("canReorder") {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         checklistReordering.toggle()
                     } label: {
@@ -961,7 +1019,7 @@ struct TaskViewSheet: View {
                             .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                    .foregroundStyle(palette.tint).disabled(frozen)
                     .accessibilityIdentifier("task-checklist-reorder")
                 }
             }
@@ -977,7 +1035,7 @@ struct TaskViewSheet: View {
                 HStack(spacing: 0) {
                     checklistHandle(row.identity, index: item.number("index"), labels: labels)
                     if checklistReordering {
-                        checklistOrderRow(item)
+                        checklistOrderRow(item).disabled(frozen)
                     } else {
                         checklistEditRow(item, placeholder: labels.text("placeholder"), bullets: field.flag("bullets"))
                     }
@@ -992,7 +1050,7 @@ struct TaskViewSheet: View {
                 .zIndex(checklistDragRow == row.identity ? 1 : 0)
             }
             if !checklistReordering, field.flag("canAdd") {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.editTaskChecklist(["kind": "add"]) }
                 } label: {
@@ -1000,11 +1058,11 @@ struct TaskViewSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                .foregroundStyle(palette.tint).disabled(frozen)
                 .accessibilityIdentifier("task-checklist-add")
             }
             if field.flag("canReset") {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.resetTaskChecklist() }
                 } label: {
@@ -1012,7 +1070,7 @@ struct TaskViewSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                .foregroundStyle(palette.tint).disabled(frozen)
                 .accessibilityIdentifier("task-checklist-reset")
             }
         }
@@ -1090,19 +1148,6 @@ struct TaskViewSheet: View {
         }.min(by: { $0.1 < $1.1 })?.0
     }
 
-    private func scrollChecklistDrag(_ reader: ScrollViewProxy) {
-        guard checklistDragRow != nil, !frozen, checklistViewport.height > 0 else { return }
-        checklistDragTarget = checklistDropTarget()
-        let rows = checklistRowSession.sync(model.taskChecklistField.objects("items"))
-        guard let index = rows.firstIndex(where: { $0.identity == checklistDragTarget }) else { return }
-        let edge = min(CGFloat(72), checklistViewport.height / 4)
-        if checklistDragPointer > checklistViewport.maxY - edge, index + 1 < rows.count {
-            reader.scrollTo("task-checklist-row-\(rows[index + 1].identity)", anchor: .bottom)
-        } else if checklistDragPointer < checklistViewport.minY + edge, index > 0 {
-            reader.scrollTo("task-checklist-row-\(rows[index - 1].identity)", anchor: .top)
-        }
-    }
-
     private func moveChecklistItem(from: Int, to: Int, dragged: Bool = false) {
         guard !frozen, from != to, to >= 0, to < model.taskChecklistField.objects("items").count else { return }
         endEditingBeforeAction(); focusedChecklistIndex = nil; checklistActionRow = nil
@@ -1124,14 +1169,14 @@ struct TaskViewSheet: View {
                 Text("•").rnFont(18).foregroundStyle(palette.secondary)
                     .frame(width: 44, height: 44).accessibilityHidden(true)
             } else {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.editTaskChecklist(["kind": "toggle", "index": index]) }
                 } label: {
                     NativeMarkdownChecklistMarker(bullet: false, completed: item.flag("completed"), palette: palette)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(frozen)
+                .disabled(frozen)
                 .accessibilityLabel(item.text("checkboxLabel"))
                 .accessibilityValue(strings.text(item.flag("completed") ? "common.done" : "status.active"))
                 .accessibilityIdentifier("task-checklist-toggle-\(index)")
@@ -1144,11 +1189,15 @@ struct TaskViewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                 .focused($focusedChecklistIndex, equals: index)
                 .submitLabel(.next)
-                .onSubmit { Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) } }
+                .onSubmit {
+                    focusedChecklistIndex = index
+                    DispatchQueue.main.async { if focusedChecklistIndex == nil { focusedChecklistIndex = index } }
+                    Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) }
+                }
                 .accessibilityLabel(item.text("inputLabel"))
                 .accessibilityIdentifier("task-checklist-input-\(index)")
-                .disabled(frozen)
-            Button {
+                .disabled(focusedChecklistIndex == index ? frozenBeyondBusy : frozen)
+            PickerRowButton {
                 endEditingBeforeAction()
                 checklistRowSession.expectRemove(index)
                 Task {
@@ -1158,7 +1207,7 @@ struct TaskViewSheet: View {
             } label: {
                 AppIcon(name: "x", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary).disabled(frozen)
+            .foregroundStyle(palette.secondary).disabled(frozen)
             .accessibilityLabel(strings.text("common.remove"))
             .accessibilityIdentifier("task-checklist-remove-\(index)")
         }
@@ -1170,20 +1219,20 @@ struct TaskViewSheet: View {
         return HStack(spacing: 8) {
             Text(item.text("orderTitle")).rnFont(14)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            Button {
+            PickerRowButton {
                 moveChecklistItem(from: index, to: index - 1)
             } label: {
                 Image(systemName: "arrow.up").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(frozen || !item.flag("canMoveUp"))
+            .disabled(frozen || !item.flag("canMoveUp"))
             .accessibilityLabel(item.text("moveUpLabel"))
             .accessibilityIdentifier("task-checklist-up-\(index)")
-            Button {
+            PickerRowButton {
                 moveChecklistItem(from: index, to: index + 1)
             } label: {
                 Image(systemName: "arrow.down").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(frozen || !item.flag("canMoveDown"))
+            .disabled(frozen || !item.flag("canMoveDown"))
             .accessibilityLabel(item.text("moveDownLabel"))
             .accessibilityIdentifier("task-checklist-down-\(index)")
         }
@@ -1194,7 +1243,7 @@ struct TaskViewSheet: View {
         let destination = model.taskDestination.object("destination")
         return VStack(alignment: .leading, spacing: 8) {
             destinationLabel(destination.text("label")).accessibilityAddTraits(.isHeader)
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task { await model.openTaskDestination("destination") }
             } label: {
@@ -1203,7 +1252,7 @@ struct TaskViewSheet: View {
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.text).disabled(frozen || model.taskDestination.flag("readOnly"))
+            .foregroundStyle(palette.text).disabled(frozen || model.taskDestination.flag("readOnly"))
             .accessibilityLabel(destination.text("label")).accessibilityValue(destination.text("value"))
             .accessibilityIdentifier("task-editor-destination")
         }
@@ -1226,7 +1275,7 @@ struct TaskViewSheet: View {
             }
             .foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                Button {
+                PickerRowButton {
                     endEditingBeforeAction()
                     Task { await model.openTaskDestination("section") }
                 } label: {
@@ -1234,11 +1283,11 @@ struct TaskViewSheet: View {
                         .padding(12).frame(minHeight: 44).background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(frozen || model.taskDestination.flag("readOnly"))
+                .disabled(frozen || model.taskDestination.flag("readOnly"))
                 .accessibilityLabel(section.text("label")).accessibilityValue(section.text("value"))
                 .accessibilityIdentifier("task-editor-project-section")
                 if !model.taskEditor.object("draft").text("sectionId").isEmpty {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         Task { await model.clearTaskSection() }
                     } label: {
@@ -1246,7 +1295,7 @@ struct TaskViewSheet: View {
                             .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).disabled(frozen || model.taskDestination.flag("readOnly"))
+                    .disabled(frozen || model.taskDestination.flag("readOnly"))
                     .accessibilityLabel(strings.text("common.clear")).accessibilityIdentifier("task-editor-project-section-clear")
                 }
             }
@@ -1282,7 +1331,7 @@ struct TaskViewSheet: View {
     private func metadataChip(_ field: String, value: String, title: String, custom: Bool = false) -> some View {
         let selected = custom ? estimate.flag("customSelected") : model.taskEditor.object("draft").text(field) == value
         let foreground = selected ? palette.onTint : palette.secondary
-        return Button {
+        return PickerRowButton {
             endEditingBeforeAction()
             Task { await model.editTaskMetadata(field, value: value) }
         } label: {
@@ -1304,7 +1353,7 @@ struct TaskViewSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain).disabled(frozen)
+        .disabled(frozen)
         .accessibilityLabel(title).accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("task-editor-" + field + "-" + (custom ? "custom" : value.isEmpty ? "none" : value))
     }
@@ -1394,33 +1443,55 @@ struct TaskViewSheet: View {
         NSLog("Native iOS editor requested input dismissal releaseCheck=v1.3.3/native-ios-editor-input-end")
     }
 
+    @ViewBuilder private func previewStatus(_ item: CoreObject) -> some View {
+        let status = VStack(alignment: .leading, spacing: 6) {
+            label(item.text("label"))
+            Text(item.text("value")).rnFont(14, .semibold)
+                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("task-preview-status-value")
+        }
+        let completeLabel = item.text("completeLabel")
+        if completeLabel.isEmpty {
+            status
+        } else {
+            let complete = PickerRowButton {
+                endEditingBeforeAction()
+                Task { await model.completeTaskFromPreview() }
+            } label: {
+                Text(completeLabel).rnFont(14, .semibold)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.tint, lineWidth: 1))
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(palette.tint)
+            .disabled(frozen || modalPresented || discardConfirm || !model.taskPreviewCompletionEnabled)
+            .accessibilityIdentifier("task-preview-mark-done")
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { status; complete }
+                VStack(alignment: .leading, spacing: 8) { status; complete }
+            }
+        }
+    }
+
     @ViewBuilder private func row(_ item: CoreObject) -> some View {
         let sourceID = value.text("id"), revision = value.text("revision")
         switch item.text("type") {
         case "title", "status", "field":
             let content = VStack(alignment: .leading, spacing: 6) {
-                label(item.text("label"))
-                if item.text("type") == "title" {
-                    Text(item.text("value")).rnFont(17, .bold)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("task-view-task-title")
+                if item.text("type") == "status" {
+                    previewStatus(item)
                 } else {
-                    Text(item.text("value")).rnFont(14, .semibold)
-                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                }
-                if item.text("type") == "status", !item.text("completeLabel").isEmpty {
-                    Button {
-                        endEditingBeforeAction()
-                        Task { await model.completeTaskFromPreview() }
-                    } label: {
-                        Text(item.text("completeLabel")).rnFont(14, .semibold)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: 44).padding(.horizontal, 14)
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.tint, lineWidth: 1))
+                    label(item.text("label"))
+                    if item.text("type") == "title" {
+                        Text(item.text("value")).rnFont(17, .bold)
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("task-view-task-title")
+                    } else {
+                        Text(item.text("value")).rnFont(14, .semibold)
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint)
-                    .disabled(frozen || modalPresented || discardConfirm || !model.taskPreviewCompletionEnabled)
-                    .accessibilityIdentifier("task-preview-mark-done")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(12)
@@ -1430,10 +1501,10 @@ struct TaskViewSheet: View {
             if item.text("field") == "project" && !item.object("project").text("id").isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     if model.taskReferenceSection == "project" { referenceError }
-                    Button {
+                    PickerRowButton {
                         Task { await model.openTaskViewReference(sourceID: sourceID, revision: revision, position: ["field": "project"]) }
                     } label: { content.frame(minHeight: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
+                    .disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
                     .accessibilityLabel(item.text("label") + ": " + item.text("value"))
                     .accessibilityIdentifier("task-view-project-open")
                 }
@@ -1472,14 +1543,14 @@ struct TaskViewSheet: View {
                     checklistEntry(entries[index], bullets: item.flag("bullets"), tappable: item.flag("tappable"))
                 }
                 if entries.count < item.number("total") {
-                    Button {
+                    PickerRowButton {
                         endEditingBeforeAction()
                         Task { await model.readTaskView(more: true) }
                     } label: {
                         Text(strings.text("common.more")).rnFont(14, .semibold)
                             .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(frozen)
+                    .foregroundStyle(palette.tint).disabled(frozen)
                     .accessibilityIdentifier("task-view-more")
                 }
                 if !item.object("add").isEmpty {
@@ -1503,11 +1574,11 @@ struct TaskViewSheet: View {
                 ForEach(entries.indices, id: \.self) { index in
                     let entry = entries[index]
                     if ["link", "file"].contains(entry.text("kind")) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.openTaskAttachment(entry.text("id")) }
                         } label: { attachmentPreviewContent(entry) }
-                            .buttonStyle(.plain).foregroundStyle(palette.tint)
+                            .foregroundStyle(palette.tint)
                             .disabled(frozen || entry.flag("disabled"))
                             .accessibilityLabel(entry.text("title"))
                             .accessibilityIdentifier("task-view-attachment-open-" + entry.text("id"))
@@ -1530,7 +1601,7 @@ struct TaskViewSheet: View {
         let queuedHint = strings.text("agenda.focusWhenAvailable")
         let available = star.flag("queued") ? (focused ? action + ". " + queuedHint : queuedHint) : action
         let blocked = star["blockedText"] as? String ?? ""
-        return Button {
+        return PickerRowButton {
             endEditingBeforeAction()
             Task { _ = await model.editTaskFocusStar() }
         } label: {
@@ -1540,7 +1611,7 @@ struct TaskViewSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(palette.border, lineWidth: 1))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(frozen || !enabled)
+        .disabled(frozen || !enabled)
         .accessibilityLabel(blocked.isEmpty ? available : blocked)
         .accessibilityAddTraits(focused ? .isSelected : [])
         .accessibilityIdentifier("task-editor-focus-star")
@@ -1579,7 +1650,7 @@ struct TaskViewSheet: View {
                     Image(systemName: entry.text("kind") == "link" ? "link" : "paperclip")
                         .foregroundStyle(palette.secondary).accessibilityHidden(true)
                     if ["link", "file"].contains(entry.text("kind")) {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.openTaskAttachment(entry.text("id")) }
                         } label: {
@@ -1587,7 +1658,7 @@ struct TaskViewSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.tint)
+                        .foregroundStyle(palette.tint)
                         .disabled(frozen || entry.flag("disabled"))
                         .accessibilityLabel(entry.text("title"))
                         .accessibilityIdentifier("task-attachment-open-" + entry.text("id"))
@@ -1605,48 +1676,47 @@ struct TaskViewSheet: View {
                             .accessibilityLabel(strings.text("common.loading"))
                             .accessibilityIdentifier("task-attachment-downloading-" + entry.text("id"))
                         } else {
-                            Button {
+                            PickerRowButton {
                                 endEditingBeforeAction()
                                 model.downloadTaskAttachment(entry.text("id"))
                             } label: {
                                 Text(strings.text("attachments.download")).rnFont(13, .semibold)
                                     .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).foregroundStyle(palette.tint)
+                            .foregroundStyle(palette.tint)
                             .disabled(frozen || !model.canDownloadTaskAttachment(entry.text("id")))
                             .accessibilityLabel(strings.text("attachments.download") + " " + entry.text("title"))
                             .accessibilityIdentifier("task-attachment-download-" + entry.text("id"))
                         }
                     }
                     if entry.text("kind") == "link" {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             model.openTaskLinkSheet(entry.text("id"))
                         } label: {
                             Image(systemName: "pencil").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
                         .disabled(frozen || !model.taskAttachmentListChangesAllowed || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("common.edit") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-edit-" + entry.text("id"))
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.removeTaskLink(entry.text("id")) }
                         } label: {
                             Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.danger)
+                        .foregroundStyle(palette.danger)
                         .disabled(frozen || !model.taskAttachmentListChangesAllowed || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("attachments.remove") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-remove-" + entry.text("id"))
                     } else if entry.text("kind") == "file" {
-                        Button {
+                        PickerRowButton {
                             endEditingBeforeAction()
                             Task { await model.removeTaskFile(entry.text("id")) }
                         } label: {
                             Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.danger)
+                        .foregroundStyle(palette.danger)
                         .disabled(frozen || !model.canRemoveTaskFile || entry.flag("disabled"))
                         .accessibilityLabel(strings.text("attachments.remove") + " " + entry.text("title"))
                         .accessibilityIdentifier("task-attachment-remove-" + entry.text("id"))
@@ -1663,7 +1733,7 @@ struct TaskViewSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("task-attachment-settlement-hint")
             }
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 model.openTaskLinkSheet()
             } label: {
@@ -1671,10 +1741,10 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.taskAttachmentListChangesAllowed)
             .accessibilityIdentifier("task-attachment-add-link")
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task {
                     guard let id = await model.prepareTaskFileImport(), id == model.taskFileImporterID else { return }
@@ -1685,10 +1755,10 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.canAddTaskFile)
             .accessibilityIdentifier("task-attachment-add-file")
-            Button {
+            PickerRowButton {
                 endEditingBeforeAction()
                 Task {
                     guard let id = await model.prepareTaskPhotoImport(), id == model.taskFileImporterID else { return }
@@ -1699,7 +1769,7 @@ struct TaskViewSheet: View {
                     .rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.tint)
+            .foregroundStyle(palette.tint)
             .disabled(frozen || !model.canAddTaskFile)
             .accessibilityIdentifier("task-attachment-add-photo")
         }
@@ -1770,7 +1840,7 @@ struct TaskViewSheet: View {
     @ViewBuilder private func pills(_ items: [CoreObject], field: String, fieldLabel: String) -> some View {
         let sourceID = value.text("id"), revision = value.text("revision")
         ForEach(items.indices, id: \.self) { index in
-            Button {
+            PickerRowButton {
                 Task { await model.openTaskViewReference(sourceID: sourceID, revision: revision,
                                                         position: ["field": field, "tokenIndex": index]) }
             } label: {
@@ -1780,7 +1850,7 @@ struct TaskViewSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
+            .disabled(!model.taskReferenceEnabled || modalPresented || discardConfirm)
             .accessibilityLabel(fieldLabel + ": " + items[index].text("value"))
             .accessibilityIdentifier("task-view-\(field)-\(index)")
         }
@@ -1813,13 +1883,7 @@ struct TaskViewSheet: View {
         let marker = NativeMarkdownChecklistMarker(bullet: bullets, completed: entry.flag("completed"), palette: palette)
         let content = HStack(alignment: .top, spacing: 8) {
             if hasLinks && tappable && !bullets {
-                Button { toggle() } label: {
-                    marker.frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).disabled(frozen)
-                .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
-                .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
+                checklistToggle(marker.frame(width: 44, height: 44).contentShape(Rectangle()), entry: entry, index: index, toggle: toggle)
             } else { marker.padding(.top, 2) }
             NativeMarkdownInline(runs: runs, labels: value.object("markdownLabels"), palette: palette, size: 14,
                                  onReference: model.taskReferenceEnabled && !modalPresented && !discardConfirm ? { inline in
@@ -1830,17 +1894,25 @@ struct TaskViewSheet: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         if tappable && !bullets && !hasLinks {
-            Button { toggle() } label: { content }
-                .buttonStyle(.plain).disabled(frozen)
-                .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
-                .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
+            checklistToggle(content, entry: entry, index: index, toggle: toggle)
         } else if hasLinks || entry.text("accessibilityLabel").isEmpty {
             content.accessibilityElement(children: .contain)
         } else {
             content.accessibilityElement(children: .combine)
                 .accessibilityLabel(entry.text("accessibilityLabel"))
         }
+    }
+
+    private func checklistToggle(_ label: some View, entry: CoreObject, index: Int, toggle: @escaping () -> Void) -> some View {
+        label
+            .onTapGesture { if !frozen { toggle() } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(entry.text("title"))
+            .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if !frozen { toggle() } }
+            .disabled(frozen)
+            .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
     }
 
 }
@@ -2150,34 +2222,66 @@ struct NativeMarkdownInline: View {
     @Environment(\.nativeExternalLinkLabels) private var linkLabels
     @Environment(\.nativeExternalLinkDiagnostic) private var linkDiagnostic
     @Environment(\.nativeExternalLinkAdmission) private var linkAdmission
+    @Environment(\.openURL) private var outerOpenURL
+
+    private enum LinkRoute { case handled, discarded, system }
 
     var body: some View {
         Text(Self.attributedText(runs, labels: labels, palette: palette, referenceLinks: onReference != nil)).rnFont(size, weight).textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.openURL, OpenURLAction { url in
-                guard linkAdmission() else { return .discarded }
-                if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
-                   let index = Int(url.lastPathComponent),
-                   url.absoluteString == "mindwtr-native-row://reference/\(index)",
-                   runs.indices.contains(index), runs[index].text("type") == "link",
-                   ["task", "project"].contains(runs[index].object("target").text("kind")) {
-                    onReference(index)
-                    return .handled
+                switch route(url) {
+                case .handled: return .handled
+                case .discarded: return .discarded
+                case .system: return .systemAction
                 }
-                if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
-                   let original = NativeMarkdownLinkURL.originalHref(url, runs: runs) {
-                    Task {
-                        await NativeNoteAppLink.open(original, surface: "markdown", admission: linkAdmission) { opened in
-                            await linkDiagnostic?(opened ? "opened" : "failed", "markdown", scheme)
-                            if !opened { NativeNoteAppLink.showFailure(original, labels: linkLabels, admission: linkAdmission) }
-                        }
-                    }
-                    return .handled
-                }
-                return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "")
-                    ? .systemAction : .discarded
             })
+            .accessibilityActions {
+                ForEach(Self.linkIndices(runs, referenceLinks: onReference != nil), id: \.self) { index in
+                    Button(runs[index].text("text")) { activateLink(index) }
+                }
+            }
+    }
+
+    private func activateLink(_ index: Int) {
+        guard runs.indices.contains(index),
+              let url = Self.linkURL(runs[index], index: index, referenceLinks: onReference != nil) else { return }
+        if route(url) == .system { outerOpenURL(url) }
+    }
+
+    private func route(_ url: URL) -> LinkRoute {
+        guard linkAdmission() else { return .discarded }
+        if let onReference, url.scheme == "mindwtr-native-row", url.host == "reference",
+           let index = Int(url.lastPathComponent),
+           url.absoluteString == "mindwtr-native-row://reference/\(index)",
+           runs.indices.contains(index), runs[index].text("type") == "link",
+           ["task", "project"].contains(runs[index].object("target").text("kind")) {
+            onReference(index)
+            return .handled
+        }
+        if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
+           let original = NativeMarkdownLinkURL.originalHref(url, runs: runs) {
+            Task {
+                await NativeNoteAppLink.open(original, surface: "markdown", admission: linkAdmission) { opened in
+                    await linkDiagnostic?(opened ? "opened" : "failed", "markdown", scheme)
+                    if !opened { NativeNoteAppLink.showFailure(original, labels: linkLabels, admission: linkAdmission) }
+                }
+            }
+            return .handled
+        }
+        return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") ? .system : .discarded
+    }
+
+    static func linkURL(_ run: CoreObject, index: Int, referenceLinks: Bool) -> URL? {
+        guard run.text("type") == "link" else { return nil }
+        if let external = externalURL(run) { return external }
+        guard referenceLinks, ["task", "project"].contains(run.object("target").text("kind")) else { return nil }
+        return URL(string: "mindwtr-native-row://reference/\(index)")
+    }
+
+    static func linkIndices(_ runs: [CoreObject], referenceLinks: Bool) -> [Int] {
+        runs.indices.filter { linkURL(runs[$0], index: $0, referenceLinks: referenceLinks) != nil }
     }
 
     static func attributedText(_ runs: [CoreObject], labels: CoreObject, palette: AppPalette, referenceLinks: Bool = false) -> AttributedString {
@@ -2310,7 +2414,7 @@ private struct TaskScheduleField: View {
     private func advanceReminder(enabled: Bool, label: String, value: String, hint: String, options: [CoreObject],
                                  id: String, choose: @escaping (Int) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Button {
+            PickerRowButton {
                 beforeAction()
                 advanceExpanded.toggle()
             } label: {
@@ -2319,7 +2423,7 @@ private struct TaskScheduleField: View {
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.text).opacity(enabled ? 1 : 0.5).disabled(!enabled)
+            .foregroundStyle(palette.text).opacity(enabled ? 1 : 0.5).disabled(!enabled)
             .accessibilityLabel(label).accessibilityValue(value)
             .accessibilityAddTraits(advanceExpanded && enabled ? .isSelected : [])
             .accessibilityIdentifier(id)
@@ -2351,13 +2455,13 @@ private struct TaskScheduleField: View {
     }
 
     private var dateButton: some View {
-        Button { openPicker("date") } label: {
+        PickerRowButton { openPicker("date") } label: {
             Text(part.text("label")).rnFont(14).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12).frame(minHeight: 44)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(palette.text)
+        .foregroundStyle(palette.text)
         .accessibilityLabel(label).accessibilityValue(part.text("label"))
         .accessibilityIdentifier("task-editor-" + field)
     }
@@ -2371,12 +2475,12 @@ private struct TaskScheduleField: View {
 
     @ViewBuilder private var dateActions: some View {
         if !part.text("value").isEmpty {
-            Button { openPicker("time") } label: {
+            PickerRowButton { openPicker("time") } label: {
                 Image(systemName: "clock").font(.system(size: 14)).frame(width: 44, height: 44)
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary)
+            .foregroundStyle(palette.secondary)
             .accessibilityLabel(part.flag("hasTime") && !part.text("time").isEmpty
                 ? model.label(field == "startTime" ? "task.aria.startTime" : field == "dueDate" ? "task.aria.dueTime" : "task.aria.reviewTime") + ": " + part.text("time")
                 : model.label("calendar.changeTime"))
@@ -2387,7 +2491,7 @@ private struct TaskScheduleField: View {
                     model.editTaskDate(field, action: "dateOnly")
                 }
             }
-            Button {
+            PickerRowButton {
                 beforeAction()
                 pickerID = ""
                 model.editTaskDate(field, action: "clear")
@@ -2396,7 +2500,7 @@ private struct TaskScheduleField: View {
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(palette.secondary)
+            .foregroundStyle(palette.secondary)
             .accessibilityLabel(model.label("common.clear") + " " + label).accessibilityIdentifier(prefix + "-clear")
         }
     }
@@ -2452,7 +2556,7 @@ private struct TaskScheduleField: View {
     }
 
     private func chip(_ text: String, selected: Bool, id: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
-        Button { beforeAction(); action() } label: {
+        PickerRowButton { beforeAction(); action() } label: {
             Text(text).rnFont(compact ? 12 : 14).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(selected ? palette.onTint : palette.secondary)
                 .padding(.horizontal, compact ? 10 : 12).padding(.vertical, 10).frame(minWidth: 44, minHeight: 44)
@@ -2460,7 +2564,7 @@ private struct TaskScheduleField: View {
                 .overlay(RoundedRectangle(cornerRadius: compact ? 10 : 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
     }
 
     private func openPicker(_ mode: String) {
@@ -2850,7 +2954,7 @@ private struct TaskRecurrenceField: View {
     }
 
     private func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button { beforeAction(); action() } label: {
+        PickerRowButton { beforeAction(); action() } label: {
             Text(title).rnFont(14).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(selected ? palette.onTint : palette.secondary)
                 .padding(.horizontal, 12).padding(.vertical, 10).frame(minWidth: 44, minHeight: 44)
@@ -2858,7 +2962,7 @@ private struct TaskRecurrenceField: View {
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("task-recurrence-" + id)
     }
 
@@ -3392,6 +3496,87 @@ private struct TaskMonthlyCustomDialog: View {
     }
 }
 
+struct TokenBrowsePicker: View {
+    let palette: AppPalette
+    let id: String
+    let fieldLabel: String
+    let browseLabel: String
+    let searchLabel: String
+    let noMatchesLabel: String
+    let options: [CoreObject]
+    let enabled: Bool
+    let onToggle: (String) -> Void
+    @State private var expanded = false
+    @State private var query = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                expanded.toggle()
+                query = ""
+            } label: {
+                Label(browseLabel, systemImage: expanded ? "chevron.up" : "chevron.down")
+                    .rnFont(14, .medium)
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(palette.tint)
+            .accessibilityLabel(fieldLabel + " · " + browseLabel)
+            .accessibilityIdentifier(id + "-browse")
+
+            if expanded {
+                let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                let visible = options.filter { search.isEmpty || $0.text("token").localizedCaseInsensitiveContains(search) }
+                VStack(alignment: .leading, spacing: 4) {
+                    TextField(searchLabel, text: $query)
+                        .rnFont(15).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(.horizontal, 10).frame(minHeight: 44)
+                        .background(palette.input, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+                        .accessibilityLabel(fieldLabel + " · " + searchLabel)
+                        .accessibilityIdentifier(id + "-browse-search")
+
+                    if visible.isEmpty {
+                        Text(noMatchesLabel).rnFont(14).foregroundStyle(palette.secondary)
+                            .padding(.horizontal, 10).padding(.vertical, 8).frame(minHeight: 44, alignment: .leading)
+                            .accessibilityIdentifier(id + "-browse-no-matches")
+                            .onAppear { UIAccessibility.post(notification: .announcement, argument: noMatchesLabel) }
+                    } else {
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                ForEach(visible.indices, id: \.self) { index in
+                                    let option = visible[index]
+                                    let token = option.text("token")
+                                    let selected = option.flag("selected")
+                                    PickerRowButton { onToggle(token) } label: {
+                                        HStack(spacing: 8) {
+                                            Text(token).rnFont(14).foregroundStyle(palette.text).frame(maxWidth: .infinity, alignment: .leading)
+                                            if selected { AppIcon(name: "check", size: 18).foregroundStyle(palette.tint) }
+                                        }
+                                        .padding(.horizontal, 10).padding(.vertical, 8)
+                                        .frame(minHeight: 44)
+                                        .background(selected ? palette.filter : palette.card, in: RoundedRectangle(cornerRadius: 6))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .disabled(!enabled)
+                                    .accessibilityLabel(token)
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                    .accessibilityIdentifier(id + "-browse-option-" + token)
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 220)
+                    }
+                }
+                .padding(8).background(palette.card, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+            }
+        }
+    }
+}
+
 private struct TaskTokenField: View {
     let model: CoreModel
     let palette: AppPalette
@@ -3425,6 +3610,13 @@ private struct TaskTokenField: View {
                 }
                 .accessibilityLabel(label).accessibilityHint(placeholder)
                 .accessibilityIdentifier("task-editor-" + field)
+            if field != "assignedTo" {
+                TokenBrowsePicker(palette: palette, id: "task-editor-" + field, fieldLabel: label,
+                                  browseLabel: model.label("settings.browse"), searchLabel: model.label("common.search"),
+                                  noMatchesLabel: model.label("common.noMatches"), options: suggestions.objects("browse"), enabled: current) {
+                    model.toggleTaskBrowseToken(field, token: $0)
+                }
+            }
             if current && (!suggestions.objects("matches").isEmpty || field == "assignedTo" && model.taskPersonCreateCanSubmit) {
                 let matches = suggestions.objects("matches")
                 VStack(spacing: 0) {
@@ -3443,14 +3635,14 @@ private struct TaskTokenField: View {
                         if !matches.isEmpty { Divider().overlay(palette.border) }
                     }
                     ForEach(matches.indices, id: \.self) { index in
-                        Button {
+                        PickerRowButton {
                             model.chooseTaskToken(field, kind: "matches", value: matches[index].text("value"))
                         } label: {
                             Text(matches[index].text("value")).rnFont(14, .medium)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12).padding(.vertical, 10).frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).foregroundStyle(palette.text)
+                        .foregroundStyle(palette.text)
                         .accessibilityIdentifier("task-" + field + "-suggestion-" + matches[index].text("value"))
                         if index < matches.count - 1 { Divider().overlay(palette.border) }
                     }
@@ -3464,7 +3656,7 @@ private struct TaskTokenField: View {
                     ForEach(quick.indices, id: \.self) { index in
                         let token = quick[index]
                         let selected = token.flag("selected")
-                        Button {
+                        PickerRowButton {
                             model.chooseTaskToken(field, kind: "quick", value: token.text("value"))
                         } label: {
                             Text(token.text("value")).rnFont(13, .medium)
@@ -3474,7 +3666,7 @@ private struct TaskTokenField: View {
                                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? palette.tint : palette.border, lineWidth: 1))
                                 .contentShape(RoundedRectangle(cornerRadius: 14))
                         }
-                        .buttonStyle(.plain).disabled(!current)
+                        .disabled(!current)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("task-" + field + "-quick-" + token.text("value"))
                     }
@@ -3745,6 +3937,40 @@ private struct ChecklistSessionRow {
     let item: CoreObject
 }
 
+final class EnclosingScrollViewBox {
+    weak var view: UIScrollView?
+    weak var anchor: UIView?
+}
+
+private enum ChecklistScrollOutcome {
+    case verified, scrolled, covered, missing
+}
+
+private final class ChecklistScrollLoop {
+    static let attempts = 10
+    static let interval = 0.1
+    var generation = 0
+}
+
+private struct EnclosingScrollViewFinder: UIViewRepresentable {
+    let box: EnclosingScrollViewBox
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(frame: .zero)
+        view.isUserInteractionEnabled = false
+        box.anchor = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async {
+            var ancestor = view.superview
+            while let candidate = ancestor, !(candidate is UIScrollView) { ancestor = candidate.superview }
+            box.view = ancestor as? UIScrollView
+        }
+    }
+}
+
 private final class ChecklistRowSession {
     private let sessionId = UUID().uuidString
     private var serial = 0
@@ -3805,11 +4031,6 @@ private struct ChecklistRowFramesPreference: PreferenceKey {
     }
 }
 
-private struct ChecklistViewportPreference: PreferenceKey {
-    static var defaultValue = CGRect.zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
-}
-
 struct NativeMarkdownTextEditor: UIViewRepresentable {
     @Binding var text: String
     let enabled: Bool
@@ -3821,10 +4042,18 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
     let label: String
     let identifier: String
     var focused: Binding<Bool>?
+    var referenceTaskID: String?
     let read: @MainActor (String, CoreObject) async -> CoreObject?
 
+    final class EditorTextView: UITextView {
+        override var accessibilityTraits: UIAccessibilityTraits {
+            get { isEditable ? super.accessibilityTraits : super.accessibilityTraits.union(.notEnabled) }
+            set { super.accessibilityTraits = newValue }
+        }
+    }
+
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = EditorTextView()
         view.backgroundColor = .clear
         view.isScrollEnabled = false
         view.adjustsFontForContentSizeCategory = true
@@ -3848,7 +4077,6 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         if view.isEditable != enabled {
             view.isEditable = enabled
             view.isUserInteractionEnabled = enabled
-            view.accessibilityTraits = enabled ? view.accessibilityTraits.subtracting(.notEnabled) : view.accessibilityTraits.union(.notEnabled)
         }
         let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: fontSize))
         if view.font != font { view.font = font }
@@ -3880,6 +4108,9 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         var reportedFocus = false
         private var before: NativeMarkdownEdit?
         private var actionsRequested = false
+        private var references: [CoreObject] = []
+        private var referenceRange: (Int, Int, NativeMarkdownEdit)?
+        private var referenceGeneration: UInt64 = 0
 
         init(_ parent: NativeMarkdownTextEditor) { self.parent = parent }
 
@@ -3892,6 +4123,39 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         func textViewDidEndEditing(_ view: UITextView) {
             reportedFocus = false
             if let focused = parent.focused, focused.wrappedValue { focused.wrappedValue = false }
+            showReferences([], range: nil)
+        }
+
+        func textViewDidChangeSelection(_ view: UITextView) {
+            guard view.isFirstResponder, view.markedTextRange == nil else { showReferences([], range: nil); return }
+            let text = view.text ?? "", selected = view.selectedRange
+            var input: CoreObject = ["value": text, "start": selected.location, "end": NSMaxRange(selected)]
+            if let id = parent.referenceTaskID, !id.isEmpty { input["taskId"] = id }
+            referenceGeneration &+= 1
+            let generation = referenceGeneration
+            Task { [weak self] in
+                guard let self, let reply = await self.parent.read("markdownReferences", input),
+                      self.referenceGeneration == generation, let view = self.view,
+                      (view.text ?? "").utf16.elementsEqual(text.utf16), view.selectedRange == selected,
+                      let start = reply["start"] as? Int, let end = reply["end"] as? Int else { return }
+                self.showReferences(reply.objects("suggestions").filter { !$0.text("token").isEmpty },
+                                    range: (start, end, NativeMarkdownEdit(text: text, start: selected.location, end: NSMaxRange(selected))))
+            }
+        }
+
+        private func showReferences(_ rows: [CoreObject], range: (Int, Int, NativeMarkdownEdit)?) {
+            references = rows
+            referenceRange = rows.isEmpty ? nil : range
+            toolbar?.setReferences(rows.map { ($0.text("title"), $0.text("meta")) }) { [weak self] in self?.chooseReference($0) }
+        }
+
+        private func chooseReference(_ index: Int) {
+            guard parent.enabled, let view, view.markedTextRange == nil, let range = referenceRange,
+                  references.indices.contains(index), (view.text ?? "").utf16.elementsEqual(range.2.text.utf16),
+                  let edit = history.applyReference(history.ticket(expecting: range.2.text), before: range.2,
+                                                    start: range.0, end: range.1, token: references[index].text("token")) else { return }
+            showReferences([], range: nil)
+            show(edit, in: view)
         }
 
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -4000,13 +4264,76 @@ final class NativeMarkdownToolbar: UIView {
     private var paletteValues: [String] = []
     private var styledSize: CGFloat = 0
     private var textColor: UIColor = .label
+    private var secondaryColor: UIColor = .secondaryLabel
+    private let barHeight: CGFloat
+    private let referenceShadow = UIView()
+    private let referenceCard = UIView()
+    private let referenceHandle = UIView()
+    private let referenceScroll = UIScrollView()
+    private var referenceRows: [ReferenceRow] = []
+    private var chooseReference: ((Int) -> Void)?
+    private var dividerColor: UIColor = .separator
+    private var pressedColor: UIColor = .clear
+
+    private final class ReferenceRow: UIControl {
+        let title = UILabel()
+        let meta = UILabel()
+        let divider = UIView()
+        var pressedColor: UIColor = .clear
+        override var isHighlighted: Bool { didSet { backgroundColor = isHighlighted ? pressedColor : .clear } }
+
+        init(title text: String, meta detail: String) {
+            super.init(frame: .zero)
+            title.text = text
+            meta.text = detail
+            title.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 14, weight: .semibold))
+            meta.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12))
+            for label in [title, meta] {
+                label.numberOfLines = 1
+                label.lineBreakMode = .byTruncatingTail
+                label.adjustsFontForContentSizeCategory = true
+                label.isUserInteractionEnabled = false
+                addSubview(label)
+            }
+            addSubview(divider)
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            accessibilityLabel = text + ", " + detail
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        var height: CGFloat { (10 + title.font.lineHeight + 2 + meta.font.lineHeight + 10).rounded(.up) }
+
+        func layout(width: CGFloat, last: Bool, line: CGFloat) {
+            let titleHeight = title.font.lineHeight.rounded(.up), metaHeight = meta.font.lineHeight.rounded(.up)
+            title.frame = CGRect(x: 14, y: 10, width: max(0, width - 28), height: titleHeight)
+            meta.frame = CGRect(x: 14, y: 10 + titleHeight + 2, width: max(0, width - 28), height: metaHeight)
+            divider.isHidden = last
+            divider.frame = CGRect(x: 0, y: height - line, width: width, height: line)
+        }
+    }
 
     init(actions: [Action], undoLabel: String, palette: AppPalette, apply: @escaping (String) -> Void, undo: @escaping () -> Void) {
         self.actions = actions
         let width = UIScreen.main.bounds.width
-        super.init(frame: CGRect(x: 0, y: 0, width: width, height: NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8))
-        autoresizingMask = [.flexibleWidth]
+        barHeight = NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8
+        super.init(frame: CGRect(x: 0, y: 0, width: width, height: barHeight))
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        referenceShadow.isHidden = true
+        referenceShadow.layer.shadowColor = UIColor.black.cgColor
+        referenceShadow.layer.shadowOpacity = 0.14
+        referenceShadow.layer.shadowRadius = 18
+        referenceShadow.layer.shadowOffset = CGSize(width: 0, height: 10)
+        referenceCard.layer.cornerRadius = 18
+        referenceCard.clipsToBounds = true
+        referenceHandle.layer.cornerRadius = 2
+        referenceCard.addSubview(referenceHandle); referenceCard.addSubview(referenceScroll)
+        referenceShadow.addSubview(referenceCard)
+        referenceShadow.accessibilityIdentifier = "markdown-reference-suggestions"
+        addSubview(referenceShadow)
         accessibilityIdentifier = "markdown-toolbar"
+        scroll.accessibilityIdentifier = "markdown-toolbar-scroll"
         scroll.showsHorizontalScrollIndicator = false
         scroll.delaysContentTouches = true
         addSubview(scroll); addSubview(hairline); addSubview(divider); addSubview(undoButton)
@@ -4033,6 +4360,41 @@ final class NativeMarkdownToolbar: UIView {
 
     func setUndoEnabled(_ enabled: Bool) { if undoButton.isEnabled != enabled { undoButton.isEnabled = enabled } }
 
+    private var referenceRowsHeight: CGFloat { referenceRows.reduce(0) { $0 + $1.height } }
+
+    private var referenceHeight: CGFloat {
+        referenceRows.isEmpty ? 0 : min(320, 20 + referenceRowsHeight) + 8
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            invalidateIntrinsicContentSize(); setNeedsLayout()
+        }
+    }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: barHeight + referenceHeight) }
+
+    func setReferences(_ rows: [(title: String, meta: String)], choose: @escaping (Int) -> Void) {
+        guard !(rows.isEmpty && referenceRows.isEmpty) else { return }
+        chooseReference = choose
+        referenceRows.forEach { $0.removeFromSuperview() }
+        referenceRows = rows.prefix(6).enumerated().map { index, row in
+            let item = ReferenceRow(title: row.title, meta: row.meta)
+            item.title.textColor = textColor
+            item.meta.textColor = secondaryColor
+            item.divider.backgroundColor = dividerColor
+            item.pressedColor = pressedColor
+            item.accessibilityIdentifier = "markdown-reference-\(index)"
+            item.addAction(UIAction { [weak self] _ in self?.chooseReference?(index) }, for: .touchUpInside)
+            referenceScroll.addSubview(item)
+            return item
+        }
+        referenceShadow.isHidden = referenceRows.isEmpty
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
+    }
+
     func apply(_ palette: AppPalette) {
         guard palette.values != paletteValues else { return }
         paletteValues = palette.values
@@ -4041,6 +4403,16 @@ final class NativeMarkdownToolbar: UIView {
         divider.backgroundColor = UIColor(palette.border)
         divider.alpha = 0.8
         textColor = UIColor(palette.text)
+        secondaryColor = UIColor(palette.secondary)
+        referenceCard.backgroundColor = UIColor(palette.card)
+        referenceCard.layer.borderColor = UIColor(palette.border).cgColor
+        referenceHandle.backgroundColor = UIColor(palette.border)
+        dividerColor = UIColor(palette.border)
+        pressedColor = UIColor(palette.filter)
+        for row in referenceRows {
+            row.title.textColor = textColor; row.meta.textColor = secondaryColor
+            row.divider.backgroundColor = dividerColor; row.pressedColor = pressedColor
+        }
         for button in buttons + [undoButton] { button.pressedColor = UIColor(palette.filter) }
         styledSize = 0
         setNeedsLayout()
@@ -4051,17 +4423,32 @@ final class NativeMarkdownToolbar: UIView {
         let size = Self.buttonSize(width: bounds.width, count: actions.count)
         if size != styledSize { style(size) }
         let line = 1 / max(1, window?.screen.scale ?? UIScreen.main.scale)
-        let y = ((bounds.height - size) / 2).rounded()
-        hairline.frame = CGRect(x: 0, y: 0, width: bounds.width, height: line)
+        let top = max(0, bounds.height - barHeight)
+        let card = referenceHeight
+        referenceCard.layer.borderWidth = line
+        referenceShadow.frame = CGRect(x: 12, y: max(0, top - card), width: max(0, bounds.width - 24), height: max(0, card - 8))
+        referenceShadow.layer.shadowPath = UIBezierPath(roundedRect: referenceShadow.bounds, cornerRadius: 18).cgPath
+        referenceCard.frame = referenceShadow.bounds
+        referenceHandle.frame = CGRect(x: (referenceCard.bounds.width - 36) / 2, y: 10, width: 36, height: 4)
+        referenceScroll.frame = CGRect(x: 0, y: 20, width: referenceCard.bounds.width, height: max(0, referenceCard.bounds.height - 20))
+        var rowY: CGFloat = 0
+        for (index, row) in referenceRows.enumerated() {
+            row.frame = CGRect(x: 0, y: rowY, width: referenceScroll.bounds.width, height: row.height)
+            row.layout(width: referenceScroll.bounds.width, last: index == referenceRows.count - 1, line: line)
+            rowY += row.height
+        }
+        referenceScroll.contentSize = CGSize(width: referenceScroll.bounds.width, height: rowY)
+        let y = (top + (barHeight - size) / 2).rounded()
+        hairline.frame = CGRect(x: 0, y: top, width: bounds.width, height: line)
         undoButton.frame = CGRect(x: bounds.width - 8 - size, y: y, width: size, height: size)
-        divider.frame = CGRect(x: undoButton.frame.minX - 3 - line, y: ((bounds.height - 20) / 2).rounded(), width: line, height: 20)
-        scroll.frame = CGRect(x: 8, y: 0, width: max(0, divider.frame.minX - 3 - 2 - 8), height: bounds.height)
+        divider.frame = CGRect(x: undoButton.frame.minX - 3 - line, y: (top + (barHeight - 20) / 2).rounded(), width: line, height: 20)
+        scroll.frame = CGRect(x: 8, y: top, width: max(0, divider.frame.minX - 3 - 2 - 8), height: barHeight)
         var x: CGFloat = 0
         for button in buttons {
-            button.frame = CGRect(x: x, y: y, width: size, height: size)
+            button.frame = CGRect(x: x, y: ((barHeight - size) / 2).rounded(), width: size, height: size)
             x += size + 2
         }
-        scroll.contentSize = CGSize(width: max(0, x - 2) + 4, height: bounds.height)
+        scroll.contentSize = CGSize(width: max(0, x - 2) + 4, height: barHeight)
     }
 
     private func style(_ size: CGFloat) {
@@ -4196,6 +4583,10 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: ChecklistHandleDrag
         private var start: CGFloat = 0
+        private var lastPointer: CGFloat = 0
+        private weak var activePan: UIPanGestureRecognizer?
+        private weak var scrollView: UIScrollView?
+        private var edgeLink: CADisplayLink?
 
         init(_ parent: ChecklistHandleDrag) { self.parent = parent }
 
@@ -4203,15 +4594,52 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
 
         @objc func pan(_ pan: UIPanGestureRecognizer) {
             let pointer = pan.location(in: nil).y
+            lastPointer = pointer
             switch pan.state {
             case .began:
                 start = pointer - pan.translation(in: nil).y
                 parent.moved(start, pointer)
+                beginEdgeScroll(pan)
             case .changed: parent.moved(start, pointer)
-            case .ended: parent.ended(true)
-            case .cancelled, .failed: parent.ended(false)
+            case .ended: stopEdgeScroll(); parent.ended(true)
+            case .cancelled, .failed: stopEdgeScroll(); parent.ended(false)
             default: break
             }
+        }
+
+        private func beginEdgeScroll(_ pan: UIPanGestureRecognizer) {
+            stopEdgeScroll()
+            var ancestor = pan.view?.superview
+            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+            activePan = pan
+            scrollView = ancestor as? UIScrollView
+            let link = CADisplayLink(target: self, selector: #selector(edgeScroll))
+            link.add(to: .main, forMode: .common)
+            edgeLink = link
+        }
+
+        private func stopEdgeScroll() {
+            edgeLink?.invalidate(); edgeLink = nil
+        }
+
+        @objc private func edgeScroll() {
+            guard let pan = activePan, pan.state == .began || pan.state == .changed else { stopEdgeScroll(); return }
+            guard parent.enabled, let scrollView, scrollView.window != nil else { return }
+            let viewport = scrollView.convert(scrollView.bounds, to: nil)
+            let delta = Self.edgeScrollDelta(pointer: lastPointer, top: viewport.minY, bottom: viewport.maxY)
+            guard delta != 0 else { return }
+            let inset = scrollView.adjustedContentInset
+            let lowest = -inset.top
+            let highest = max(lowest, scrollView.contentSize.height + inset.bottom - scrollView.bounds.height)
+            let next = min(highest, max(lowest, scrollView.contentOffset.y + delta))
+            if next != scrollView.contentOffset.y { scrollView.contentOffset.y = next }
+        }
+
+        static func edgeScrollDelta(pointer: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+            let edge = min(72, (bottom - top) / 4)
+            if pointer < top + edge { return -min(16, max(0, top + edge - pointer) / 4) }
+            if pointer > bottom - edge { return min(16, max(0, pointer - bottom + edge) / 4) }
+            return 0
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

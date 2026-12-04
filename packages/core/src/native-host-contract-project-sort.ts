@@ -7,7 +7,7 @@ import { resolveFeatureFlags } from './resolve-feature-flags';
 import { ensureDeviceId } from './store-helpers';
 import { useTaskStore } from './store';
 import { projectTaskSortEffect, sameProjectSqliteRow } from './store-projects/project-actions';
-import { getVisibleTaskSortOptions, PROJECT_TASK_SORT_OPTIONS, resolveNonDoneTaskSortBy } from './task-list-sort-options';
+import { getTaskSortByLabel, getVisibleTaskSortOptions, PROJECT_TASK_SORT_OPTIONS, resolveNonDoneTaskSortBy } from './task-list-sort-options';
 import type { PreparedProjectTaskSort } from './store-types';
 import type { Project, TaskSortBy } from './types';
 
@@ -110,7 +110,7 @@ export function createProjectTaskSortMethods(deps: {
             const value = { revision: deps.revision(), project: { id: project.id, ...token(project) },
                 canEdit: project.status !== 'archived', effectiveSortBy,
                 choices: getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, state.settings)
-                    .map((id) => ({ id, label: deps.t(`sort.${id}`), selected: id === effectiveSortBy })),
+                    .map((id) => ({ id, label: getTaskSortByLabel(id, deps.t), selected: id === effectiveSortBy })),
                 label: deps.t('sort.label') };
             return isNativeJsonWithinBytes(value) ? { ok: true, value }
                 : fail('INVALID_INPUT', 'Project task sort options exceed the bounded native response');
@@ -133,7 +133,8 @@ export function createProjectTaskSortMethods(deps: {
             if (!project || project.deletedAt || project.purgedAt || !same(token(project), request.expected))
                 return fail('STALE_REVISION', 'Project changed; refresh before changing task sort');
             if (project.status === 'archived'
-                || request.sortBy === 'timeEstimate' && !resolveFeatureFlags(state.settings).timeEstimates)
+                || request.sortBy === 'timeEstimate' && !resolveFeatureFlags(state.settings).timeEstimates
+                || request.sortBy === 'priority' && !resolveFeatureFlags(state.settings).priorities)
                 return { ok: true, value: { kind: 'blocked', result: { blocked: '' } } };
             if (normalizeProjectTaskSortBy(project.taskSortBy) === normalizeProjectTaskSortBy(request.sortBy))
                 return { ok: true, value: { kind: 'noop', result: result(project) } };

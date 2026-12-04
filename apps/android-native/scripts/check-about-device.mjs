@@ -7,7 +7,8 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { check, connect, evidenced, fail, inboxCount, Stopped, tab, tabSelected, tagged, withDescription } from './device.mjs';
+import { check, connect, evidenced, fail, inboxCount, Stopped, switchOn, tab, tabSelected, tagged, withDescription } from './device.mjs';
+import { DISPOSABLE_PACKAGES } from './run-device-batch.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -18,10 +19,9 @@ const app = resolve(import.meta.dirname, '..');
 const apk = apkArg ?? resolve(app, 'android/app/build/outputs/apk/play/debug/app-play-debug.apk');
 const adbBin = process.env.ADB ?? '/home/dd/Android/Sdk/platform-tools/adb';
 const aapt2 = process.env.AAPT2 ?? '/home/dd/Android/Sdk/build-tools/36.1.0/aapt2';
-const PKG = 'tech.dongdongbh.mindwtr.nativeclient.dev';
-const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
-if (apkPackage !== PKG) {
-    console.error(`REFUSED: ${apk} is package "${apkPackage}", not ${PKG}`);
+const PKG = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
+if (!DISPOSABLE_PACKAGES.includes(PKG)) {
+    console.error(`REFUSED: ${apk} is package "${PKG}", not one of ${DISPOSABLE_PACKAGES.join(', ')}`);
     process.exit(2);
 }
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
@@ -35,6 +35,8 @@ const NEWER = '9.9.9';
 
 
 let latest = VERSION;
+let feedbackStatus = 200;
+let optedOut = false;
 
 
 const requests = [];
@@ -48,7 +50,7 @@ const stub = createServer((request, response) => {
             response.end(JSON.stringify({ tag_name: `v${latest}`, html_url: `https://github.com/dongdongbh/Mindwtr/releases/tag/v${latest}`, body: 'Stub notes' }));
             return;
         }
-        response.writeHead(request.url === '/feedback' || request.url === '/heartbeat' ? 200 : 404, { 'content-type': 'application/json' });
+        response.writeHead(request.url === '/feedback' ? feedbackStatus : request.url === '/heartbeat' ? 200 : 404, { 'content-type': 'application/json' });
         response.end('{}');
     });
 });
@@ -89,6 +91,18 @@ const openSettings = async () => {
     return nodes;
 };
 
+const optOut = en['settings.analyticsHeartbeat'];
+const openData = async () => {
+    await openSettings();
+    const dataRow = `${en['settings.data']}. ${en['settings.menuDesc.data']}`;
+    await tapExpecting(await device.revealNode((current) => withDescription(current, dataRow), 'the Data row'), (current) => Boolean(tagged(current, 'settings-data')), 'Settings › Data');
+    return device.revealNode((current) => withDescription(current, optOut), 'the diagnostics opt-out switch', false);
+};
+const optIn = async () => {
+    await tapExpecting(await openData(), (current) => switchOn(current, optOut) === false, 'the opt-out switch off');
+    optedOut = false;
+};
+
 const typeInto = async (tag, text) => {
     await tap(tagged(await screen(), tag) ?? fail(`no ${tag} field`));
     await sleep(400);
@@ -100,6 +114,13 @@ const originalAccelerometer = sh('settings get system accelerometer_rotation');
 const originalRotation = sh('settings get system user_rotation');
 const originalLanguage = sh('getprop debug.mindwtr.native.language');
 const restore = async () => {
+    try {
+        if (front().includes(`${PKG}/`) && tagged(await screen(), 'sandbox-workspace-banner')) {
+            await tap(tagged(await screen(), 'sandbox-exit-button'));
+            await sleep(8000);
+        }
+        if (optedOut) await optIn();
+    } catch (error) { console.error(`RESTORE FAILED: the sandbox exit or the diagnostics opt-in: ${error.message}; put it back by hand`); }
     for (const name of ['about_stub', 'about_reset']) { try { setProp(name, ''); } catch {                   } }
     try { setProp('language', originalLanguage); } catch {                   }
     try { adbRaw('reverse', '--remove', `tcp:${PORT}`); } catch {                    }
@@ -113,6 +134,7 @@ const restore = async () => {
         try { sh(value === 'null' ? `settings delete system ${name}` : `settings put system ${name} ${value}`); } catch {                   }
     }
     try { sh(`rm -f ${UI_FILE}`); } catch {                   }
+    try { writeFileSync(resolve(work, 'heartbeats.json'), `${JSON.stringify(seen('/heartbeat').map((entry) => JSON.parse(entry.body)), null, 1)}\n`); } catch {                   }
     stub.close();
 };
 
@@ -205,51 +227,150 @@ try {
 
 
     nodes = await tapExpecting(row, (current) => Boolean(tagged(current, 'settings-about')), 'Settings › About');
-    nodes = await tapExpecting(tagged(nodes, 'about-feedback') ?? fail('no Send feedback row'), (current) => Boolean(tagged(current, 'feedback-modal')), 'the feedback modal');
-    shot('feedback-modal');
-    await tap(tagged(nodes, 'feedback-place-sync') ?? fail('no Sync place'));
-
+    const openFeedback = async () => {
+        await tapExpecting(tagged(await screen(), 'about-feedback') ?? fail('no Send feedback row'), (current) => Boolean(tagged(current, 'feedback-modal')), 'the feedback modal');
+    };
     const hideKeyboard = async () => {
         sh('input keyevent KEYCODE_BACK');
         await sleep(800);
         if (!tagged(await screen(), 'feedback-modal')) fail('Back closed the modal instead of the keyboard');
     };
-    await typeInto('feedback-message', 'Stub-only-report');
-    await hideKeyboard();
+    const fillFeedback = async (diagnostics) => {
+        await tap(tagged(await screen(), 'feedback-place-sync') ?? fail('no Sync place'));
+        await typeInto('feedback-message', 'Stub-only-report');
+        await hideKeyboard();
+        let current = await screen();
+        for (let step = 0; step < 4 && !tagged(current, 'feedback-email'); step += 1) current = await device.swipe(current, 'down');
+        await typeInto('feedback-email', 'tester@example.com');
+        await hideKeyboard();
+        current = await screen();
+        for (let step = 0; step < 4 && !withDescription(current, en['settings.feedbackIncludeDiagnostics']); step += 1) current = await device.swipe(current, 'down');
+        if (diagnostics) {
+            await tap(withDescription(current, en['settings.feedbackIncludeDiagnostics']) ?? fail('no diagnostics switch'));
+            await sleep(800);
+        }
+    };
+    const sendFeedback = async () => tap(tagged(await screen(), 'feedback-send') ?? fail('no Send'));
+    const closeFeedback = async () => {
+        const current = await screen();
+        await tap(current.filter((node) => node['content-desc'] === words.close || node.text === words.close).at(-1) ?? fail('no Close'));
+        await waitFor('the modal to close', (next) => !tagged(next, 'feedback-modal'), 10_000);
+    };
+    const checkMetadata = (meta, step) => check(Object.keys(meta).join() === 'appVersion,platform,os,installChannel,locale,build' && meta.appVersion === VERSION
+        && meta.platform === 'android' && meta.os === `android ${sh('getprop ro.build.version.sdk')}` && ['play-store', 'sideload', 'unknown'].includes(meta.installChannel)
+        && meta.build === String(rnApp.android.versionCode) && meta.locale === beat.locale, `(${step}) RN's metadata: ${JSON.stringify(meta)}`);
+    const placeMessage = `${en['settings.feedbackWhereMessagePrefix']}: ${words.sync}\n\nStub-only-report`;
+
+    await openFeedback();
+    shot('feedback-modal');
+    await fillFeedback(false);
+    feedbackStatus = 500;
+    await sendFeedback();
+    const failedBy = Date.now() + 30_000;
+    for (nodes = await screen(); !texts(nodes).includes(en['settings.feedbackFailed']); nodes = await device.swipe(await screen(), 'down')) {
+        if (Date.now() > failedBy) fail('timed out waiting for RN\'s failure message below the diagnostics switch');
+        await sleep(1000);
+    }
+    shot('feedback-failed');
+    check(seen('/feedback').length === 1, '(d) the first send reached the stub, which answered 500');
+    check(tagged(nodes, 'feedback-message')?.text === 'Stub-only-report' || tagged(await device.revealNode((current) => tagged(current, 'feedback-message'), 'the message field'), 'feedback-message')?.text === 'Stub-only-report',
+        `(d) after the failure the modal shows "${en['settings.feedbackFailed']}" and keeps the draft`);
+    feedbackStatus = 200;
     nodes = await screen();
-    for (let step = 0; step < 4 && !tagged(nodes, 'feedback-email'); step += 1) nodes = await device.swipe(nodes, 'down');
-    await typeInto('feedback-email', 'tester@example.com');
-    await hideKeyboard();
-    nodes = await screen();
-    for (let step = 0; step < 4 && !withDescription(nodes, en['settings.feedbackIncludeDiagnostics']); step += 1) nodes = await device.swipe(nodes, 'down');
-    await tap(withDescription(nodes, en['settings.feedbackIncludeDiagnostics']) ?? fail('no diagnostics switch'));
-    await sleep(800);
+    for (let step = 0; step < 4 && !tagged(nodes, 'feedback-send'); step += 1) nodes = await device.swipe(nodes, 'down');
+    await sendFeedback();
+    await waitFor('the thanks', (current) => texts(current).includes(words.sent), 30_000);
+    const plain = JSON.parse(seen('/feedback')[1]?.body ?? fail('the retry did not reach the stub'));
+    writeFileSync(resolve(work, 'feedback-plain.json'), `${JSON.stringify(plain, null, 1)}\n`);
+    check(Object.keys(plain).join() === 'category,message,email,metadata,submittedAt' && plain.message === placeMessage && plain.email === 'tester@example.com',
+        `(d) the retry sends the kept draft with no diagnostics: ${Object.keys(plain).join(', ')}`);
+    checkMetadata(plain.metadata, 'd');
+    await closeFeedback();
+
+    await openFeedback();
+    await fillFeedback(true);
     shot('feedback-filled');
-    nodes = await screen();
-    await tap(tagged(nodes, 'feedback-send') ?? fail('no Send'));
+    await sendFeedback();
     nodes = await waitFor('the thanks', (current) => texts(current).includes(words.sent), 30_000);
     shot('feedback-sent');
     const sent = seen('/feedback');
-    check(sent.length === 1, `(d) one feedback request reached the stub (${sent.length})`);
-    const body = JSON.parse(sent[0].body);
+    check(sent.length === 3, `(d) three feedback requests reached the stub (${sent.length})`);
+    const body = JSON.parse(sent[2].body);
     writeFileSync(resolve(work, 'feedback.json'), `${JSON.stringify(body, null, 1)}\n`);
     check(Object.keys(body).join() === 'category,message,email,metadata,diagnostics,submittedAt', `(d) RN's keys in RN's order: ${Object.keys(body).join(', ')}`);
-    check(body.category === 'bug' && body.message === `${en['settings.feedbackWhereMessagePrefix']}: ${words.sync}\n\nStub-only-report` && body.email === 'tester@example.com',
+    check(body.category === 'bug' && body.message === placeMessage && body.email === 'tester@example.com',
         `(d) the place leads the message: ${JSON.stringify(body.message)}`);
-    const meta = body.metadata;
-    check(Object.keys(meta).join() === 'appVersion,platform,os,installChannel,locale,build' && meta.appVersion === VERSION && meta.platform === 'android'
-        && meta.os === `android ${sh('getprop ro.build.version.sdk')}` && ['play-store', 'sideload', 'unknown'].includes(meta.installChannel)
-        && meta.build === String(rnApp.android.versionCode), `(d) RN's metadata: ${JSON.stringify(meta)}`);
+    checkMetadata(body.metadata, 'd');
     const logs = body.diagnostics?.logs ?? '';
     const last = JSON.parse(logs.split('\n').at(-1));
     check(last.message === 'Feedback diagnostics snapshot' && last.context.releaseCheck === 'v1.3.0/feedback-diagnostics' && logs.length <= 20_000,
         `(d) the diagnostics end with RN's snapshot (${logs.split('\n').length} lines, ${logs.length} characters)`);
     check(!logs.includes('Stub-only-report') && !logs.includes('tester@example.com'), '(d) the diagnostics hold neither the message nor the email');
-    nodes = await screen();
-
-    await tap(nodes.filter((node) => node['content-desc'] === words.close || node.text === words.close).at(-1) ?? fail('no Close'));
-    await waitFor('the modal to close', (current) => !tagged(current, 'feedback-modal'), 10_000);
+    await closeFeedback();
     check(seen('/heartbeat').length === 1, 'no second heartbeat the same day');
+    latest = VERSION;
+
+
+    const attempt = async () => {
+        const deadline = Date.now() + 40_000;
+        while (Date.now() < deadline) {
+            const found = /Native Android heartbeat sent=(true|false)/.exec(device.logs(device.pid(), 'MindwtrNativeDev'));
+            if (found) return found[1] === 'true';
+            await sleep(500);
+        }
+        return fail('no heartbeat attempt in logcat');
+    };
+    const relaunch = async (reset) => {
+        await device.stopApp();
+        setProp('about_reset', reset ? '1' : '');
+        device.launch(ACTIVITY);
+        requireAppFront();
+        await waitFor('the Inbox', onInbox, 60_000);
+        const sent = await attempt();
+        setProp('about_reset', '');
+        return sent;
+    };
+    check(await relaunch(false) === false && seen('/heartbeat').length === 1, '(e) a restart the same day sends no second heartbeat');
+    check(await relaunch(true) === true && seen('/heartbeat').length === 2, '(e) a restart after the day marker is cleared sends one heartbeat');
+    const again = JSON.parse(seen('/heartbeat')[1].body);
+    check(again.distinct_id === beat.distinct_id && again.profile_id === beat.profile_id, '(e) with the same distinct id and profile id after a restart');
+
+
+    nodes = await openSettings();
+    nodes = await tapExpecting(await device.revealNode((current) => current.find((node) => (node['content-desc'] ?? '').startsWith(`${en['settings.sync']}. `)), 'the Sync row'),
+        (current) => Boolean(tagged(current, 'settings-sync')), 'Settings › Sync', 30_000);
+    nodes = await tapExpecting(await device.revealNode((current) => tagged(current, 'sandbox-open'), 'Open sandbox'),
+        (current) => current.some((node) => node.text === en['sandbox.confirmTitle']), 'the Enter sandbox question');
+    const realPid = device.pid();
+    await tap(withDescription(nodes, en['sandbox.enter']) ?? nodes.find((node) => node.text === en['sandbox.enter']) ?? fail('no Enter sandbox button'));
+    await waitFor('a new process', () => { const now = device.pid(); return now && now !== realPid; }, 60_000, 500);
+    nodes = await waitFor('the sandbox banner', (current) => Boolean(tagged(current, 'sandbox-workspace-banner')) && Boolean(tab(current, words.menu)), 90_000);
+    await sleep(20_000);
+    shot('sandbox');
+    check(seen('/heartbeat').length === 2, `(f) the sandbox sends no heartbeat, as RN skips it in sandbox mode (${seen('/heartbeat').length - 2} sent)`);
+    const sandboxPid = device.pid();
+    await tap(tagged(await screen(), 'sandbox-exit-button') ?? fail('no Exit in the sandbox banner'));
+    await waitFor('a new process after Exit', () => { const now = device.pid(); return now && now !== sandboxPid; }, 60_000, 500);
+    await waitFor('the real workspace', (current) => !tagged(current, 'sandbox-workspace-banner') && onInbox(current), 90_000);
+
+
+    nodes = await openData();
+    check(switchOn(await screen(), optOut) === false, '(g) the opt-out switch starts off');
+    nodes = await tapExpecting(nodes, (current) => Boolean(tagged(current, 'analytics-disable')), 'RN\'s opt-out question');
+    shot('opt-out-question');
+    optedOut = true;
+    await tapExpecting(tagged(nodes, 'analytics-disable'), (current) => switchOn(current, optOut) === true, 'the opt-out switch on');
+    const optOutDeadline = Date.now() + 20_000;
+    while (Date.now() < optOutDeadline && seen('/heartbeat').length < 3) await sleep(500);
+    const farewell = JSON.parse(seen('/heartbeat')[2]?.body ?? fail('no opt-out request reached the stub'));
+    writeFileSync(resolve(work, 'opt-out.json'), `${JSON.stringify(farewell, null, 1)}\n`);
+    check(Object.keys(farewell).join() === 'distinct_id,platform,channel,app_version,version,event,analytics_enabled,device_class,os_major,locale'
+        && farewell.event === 'opt_out' && farewell.analytics_enabled === 'false' && farewell.distinct_id === beat.distinct_id,
+        `(g) opting out sends RN's one opt_out event: ${Object.keys(farewell).join(', ')}`);
+    check(await relaunch(true) === false && seen('/heartbeat').length === 3, '(g) after opting out a new day sends nothing');
+    await optIn();
+    await sleep(3000);
+    check(seen('/heartbeat').length === 3, '(g) opting back in sends nothing at once');
     console.log('About device check passed');
 } catch (error) {
     evidenced(error);

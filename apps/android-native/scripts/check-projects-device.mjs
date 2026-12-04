@@ -81,7 +81,7 @@ const inbox = () => waitFor('the Inbox', (nodes) => tabSelected(nodes, 'Inbox') 
 const textNode = (nodes, text) => nodes.find((node) => node.text === text && node.class !== 'android.widget.EditText');
 
 
-const inProject = (nodes, title) => tabSelected(nodes, 'Projects') && !inEditor(nodes) && projectTitled(nodes, title) && Boolean(button(nodes, 'Back'));
+const inProject = (nodes, title) => !inEditor(nodes) && projectTitled(nodes, title) && Boolean(button(nodes, 'Back'));
 const openProject = (title, description = `the project ${title}`) => waitFor(description, (nodes) => inProject(nodes, title), 60_000);
 const showTab = async (name) => {
     const nodes = await waitFor('the tabs', (current) => tab(current, name), 60_000);
@@ -375,6 +375,7 @@ const core = (db, mode, extra = {}) => JSON.parse(execFileSync('bun', ['-e', `
     env: { ...process.env, CHECK_DB: db, CHECK_MODE: mode, CHECK_NAMES: JSON.stringify({ ...names, run }), CHECK_PRUNE: prune ? '1' : '', ...extra },
 }).trim().split('\n').pop());
 const CUES = { available: 'Available next action', later: 'Later in sequence' };
+const spokenParts = (node) => (node['content-desc'] ?? '').split('. ');
 let ids = {};
 const coreDetail = (label, project) => core(pullDatabase(label), 'detail', { CHECK_PROJECT: project });
 const coreRow = (label, project) => core(pullDatabase(label), 'projects', { CHECK_PROJECT: project });
@@ -385,11 +386,11 @@ const expectCoreOrder = (nodes, detail, label) => {
     const expected = detail.items.map((item) => item.text);
     const shown = shownOrder(nodes, expected);
     check(isDeepStrictEqual(shown, expected), `${label} shows core's ${expected.length} items in core's order${isDeepStrictEqual(shown, expected) ? '' : `: ${JSON.stringify(shown)} vs core ${JSON.stringify(expected)}`}`);
-    for (const [cue, text] of Object.entries(CUES)) {
-        const want = detail.items.filter((item) => item.cue === cue).length;
-        const got = nodes.filter((node) => node.text === text).length;
-        check(got === want, `${label} shows core's "${cue}" cue ${want} time(s) (screen ${got})`);
-    }
+    const drawn = nodes.filter((node) => Object.values(CUES).includes(node.text)).length;
+    check(drawn === 0, `${label} draws no cue text under rows, as RN keeps it in the row label (screen ${drawn})`);
+    const want = detail.items.filter((item) => item.cue === 'available').length;
+    const got = nodes.filter((node) => spokenParts(node).includes(CUES.available)).length;
+    check(got === want, `${label} speaks core's "available" cue ${want} time(s) in the row label (screen ${got})`);
 };
 
 const originalAccelerometer = sh('settings get system accelerometer_rotation');
@@ -400,7 +401,7 @@ const restore = async () => {
     try {
         if (front().includes(`${PKG}/`)) {
             let nodes = await screen();
-            if (button(nodes, 'Back') && tabSelected(nodes, 'Projects')) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
+            if (button(nodes, 'Back') && tagged(nodes, 'project-title-input')) { sh('input keyevent KEYCODE_BACK'); await sleep(1000); nodes = await screen(); }
             if (tab(nodes, 'Inbox') && !tabSelected(nodes, 'Inbox')) await tap(tab(nodes, 'Inbox'));
         }
     } catch {                       }
@@ -525,7 +526,7 @@ try {
 
         check(button(current, 'Back')?.enabled === 'false' && owedRetry(current)?.enabled === 'true' && !readRetry(current),
             `(g${label}) Back blocked; Try again is the owed Done's retry, and no read refresh is offered`);
-        check(tab(current, 'Inbox')?.enabled === 'true', `(g${label}) tabs still work`);
+        check(!tab(current, 'Inbox') && !tab(current, 'Projects'), `(g${label}) the project stays full screen with no tab bar`);
     };
     await failedProject('the failure', '');
     check(storedTask(editTask)[0].rev === beforeFailure.rev, '(g) failed commit stored nothing');

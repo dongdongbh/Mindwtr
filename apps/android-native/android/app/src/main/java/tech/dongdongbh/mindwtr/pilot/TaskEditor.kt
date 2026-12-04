@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -142,6 +141,7 @@ class EditorModel(val source: String) {
     val canCancel = reply.optBoolean("canCancel")
     val canSkipOccurrence = reply.optBoolean("canSkipOccurrence")
     val cancelLabel: String = reply.optString("cancelLabel")
+    val captured: JSONObject? = reply.optJSONObject("captured")
 
     val scheduleBase: JSONObject? = reply.optJSONObject("scheduleBase")
     val recurrenceBase: JSONObject? = reply.optJSONObject("recurrenceBase")
@@ -245,11 +245,17 @@ internal fun committedTokens(typed: String, shown: EditorSuggestions?): String? 
     shown?.takeIf { it.text == typed }?.draftValue?.takeIf { it != typed }
 
 
-data class EditorSuggestions(val text: String, val draftValue: String, val matches: List<Pair<String, String>>, val quick: List<Triple<String, Boolean, String>>) {
+data class EditorSuggestions(val text: String, val draftValue: String, val matches: List<Pair<String, String>>, val quick: List<Triple<String, Boolean, String>>,
+    val browse: List<TokenBrowseOption> = emptyList(), val draftTokens: List<String> = emptyList()) {
+    fun toggledToken(option: TokenBrowseOption): String =
+        (if (option.selected) draftTokens.filterNot { it == option.text } else draftTokens + option.text).joinToString(", ")
+
     companion object {
         fun parse(text: String, json: JSONObject) = EditorSuggestions(text, json.getString("draftValue"),
             json.getJSONArray("matches").objects().map { it.getString("value") to it.getString("text") },
-            json.getJSONArray("quick").objects().map { Triple(it.getString("value"), it.getBoolean("selected"), it.getString("text")) })
+            json.getJSONArray("quick").objects().map { Triple(it.getString("value"), it.getBoolean("selected"), it.getString("text")) },
+            tokenBrowseOptions(json.optJSONArray("browse")),
+            json.optJSONArray("draftTokens")?.let { tokens -> List(tokens.length()) { tokens.getString(it) } }.orEmpty())
     }
 }
 
@@ -330,10 +336,10 @@ data class TaskEditor(
     } ?: this
 
 
-    fun previewCompletionQueued(): TaskEditor {
+    fun previewCompletionQueued(backdated: JSONObject? = null): TaskEditor {
         if (previewCompletionSeq != null || readOnly || text("status") !in setOf("inbox", "next", "waiting", "someday")) return this
         val prepared = checklistAddQueued()
-        val done = JSONObject().put("type", "fields").put("patch", JSONObject().put("status", "done"))
+        val done = backdated ?: JSONObject().put("type", "fields").put("patch", JSONObject().put("status", "done"))
         return prepared.queued(done.toString(), "status").copy(previewCompletionSeq = prepared.nextSeq)
     }
 
@@ -507,7 +513,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     }
     val follow = { target: JSONObject ->
         if (target.getString("kind") == "external") {
-            openExternalLink(context, target.getString("href"), ::t) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
         }
         else if (editor.readOnly || (!editor.dirty && !editsPending)) go(target)
         else { linkAfterLeave = target.toString(); confirmLeave = true }
@@ -519,7 +525,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     LaunchedEffect(editor.id, busy, failed) { if (!busy && !failed) TYPED_FIELDS.forEach { suggest(it, editor.input(it)) } }
 
     val aiDraft = editor.fullDraft().toString()
-    LaunchedEffect(editor.session, aiDraft, busy) { if (!busy) { delay(150); ai.readEditor() } }
+    LaunchedEffect(editor.session, aiDraft, ai.destinationRevision, busy) { if (!busy) { delay(150); ai.readEditor() } }
 
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("task-editor")) {
 
@@ -601,6 +607,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 val destination = editor.view.sections.flatMap { it.fields }.firstOrNull { it == "project" || it == "area" }
                 val field = @Composable { id: String -> EditorField(model, editor, id, locked, id == destination, { picker = it }, { pickDate = it }, { pickTime = it },
                     { descriptionExpanded = true }, follow) }
+                val hasBasicSection = editor.view.sections.any { it.titleKey == null }
                 for (section in editor.view.sections) {
                     if (section.titleKey == null) {
                         section.fields.forEach { field(it) }
@@ -609,6 +616,8 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         CollapsibleSection(editor.id, section) { section.fields.forEach { field(it) } }
                     }
                 }
+                if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
+                CapturedLine(editor.view.captured)
                 Spacer(Modifier.heightIn(min = 100.dp))
             }
         } }
@@ -685,31 +694,20 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     if (editor.waitingFor != null) WaitingPrompt(model, editor.waitingFor, locked)
     AIOverlays(model)
 
-    if (help) AlertDialog(
-        onDismissRequest = { help = false },
-        title = { Text(t("taskEdit.editorLayoutHelpLabel")) },
-        text = { Text(t("taskEdit.editorLayoutHelpText")) },
-        confirmButton = { TextButton(onClick = { help = false }) { Text(t("common.ok")) } },
-    )
+    if (help) ThemedAlert(t("taskEdit.editorLayoutHelpLabel"), t("taskEdit.editorLayoutHelpText")) { help = false }
 
     if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(t("taskEdit.discardChanges")) },
-            text = { Text(t("taskEdit.discardChangesDesc")) },
-            confirmButton = { TextButton(onClick = { confirmLeave = false; linkAfterLeave = null; saveEditor() }) { Text(t("common.save")) } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { confirmLeave = false; linkAfterLeave = null }) { Text(t("common.cancel")) }
-                    TextButton(onClick = {
-                        confirmLeave = false
-                        val link = linkAfterLeave?.let(::JSONObject)
-                        linkAfterLeave = null
-                        if (link != null) go(link) else closeEditor()
-                    }) { Text(t("common.discard")) }
-                }
+        val stay = { confirmLeave = false; linkAfterLeave = null }
+        ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
+            AlertButton(t("common.cancel"), "cancel", stay),
+            AlertButton(t("common.discard"), "destructive") {
+                confirmLeave = false
+                val link = linkAfterLeave?.let(::JSONObject)
+                linkAfterLeave = null
+                if (link != null) go(link) else closeEditor()
             },
-        )
+            AlertButton(t("common.save"), "default") { stay(); saveEditor() },
+        ), onDismiss = stay)
     }
 }
 
@@ -737,13 +735,13 @@ fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit)
 
 
 @Composable
-fun ClockPickerDialog(hour: Int, minute: Int, dismiss: () -> Unit, pick: (String) -> Unit) {
+fun ClockPickerDialog(hour: Int, minute: Int, dismiss: () -> Unit, is24Hour: Boolean? = null, pick: (String) -> Unit) {
     val context = LocalContext.current
     val dark = LocalTheme.current.isDark
     val picked by rememberUpdatedState(pick)
     val dismissed by rememberUpdatedState(dismiss)
-    DisposableEffect(hour, minute, dark) {
-        val dialog = TimePickerDialog(systemDialogContext(context, dark), { _, hour, minute -> picked(pickedTime(hour, minute)) }, hour, minute, DateFormat.is24HourFormat(context))
+    DisposableEffect(hour, minute, dark, is24Hour) {
+        val dialog = TimePickerDialog(systemDialogContext(context, dark), { _, hour, minute -> picked(pickedTime(hour, minute)) }, hour, minute, is24Hour ?: DateFormat.is24HourFormat(context))
         dialog.setOnDismissListener { dismissed() }
         dialog.show()
         onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
@@ -857,6 +855,10 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
                 !locked, singleLine = true, description = label, tag = "editor-$id",
                 commit = { committedTokens(editor.input(id), suggestions[id])?.let { editInput(id, it) } })
             val shown = suggestions[id]?.takeIf { it.text == editor.input(id) }
+            TokenBrowsePicker("editor-${editor.id}-$id", label, t("settings.browse"), t("common.search"), t("common.noMatches"),
+                suggestions[id]?.browse.orEmpty(), !locked && shown != null) { option ->
+                shown?.let { editInput(id, it.toggledToken(option)) }
+            }
             if (shown != null && shown.matches.isNotEmpty()) SuggestionMenu(shown.matches, !locked) { editInput(id, it) }
             if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {

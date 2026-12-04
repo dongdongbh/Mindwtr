@@ -142,6 +142,14 @@ const storeStateRef = vi.hoisted(() => ({
   },
 }));
 
+const cloudKitMocks = vi.hoisted(() => ({
+  isCloudKitAvailable: vi.fn(() => true),
+  ensureCloudKitReady: vi.fn(),
+  readRemoteCloudKit: vi.fn(),
+  writeRemoteCloudKit: vi.fn(),
+  commitCloudKitChangeToken: vi.fn(),
+}));
+
 const coreMocks = vi.hoisted(() => ({
   acquireSyncRemoteMutationFence: vi.fn(),
   createDropboxSyncRemoteMutationFencePort: vi.fn(),
@@ -219,6 +227,15 @@ vi.mock('./attachment-sync', async (importOriginal) => ({
   syncWebdavAttachments: attachmentSyncMocks.syncWebdavAttachments,
   cleanupAttachmentTempFiles: attachmentSyncMocks.cleanupAttachmentTempFiles,
   hasPendingAttachmentSyncWork: attachmentSyncMocks.hasPendingAttachmentSyncWork,
+}));
+
+vi.mock('./cloudkit-sync', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./cloudkit-sync')>()),
+  isCloudKitAvailable: cloudKitMocks.isCloudKitAvailable,
+  ensureCloudKitReady: cloudKitMocks.ensureCloudKitReady,
+  readRemoteCloudKit: cloudKitMocks.readRemoteCloudKit,
+  writeRemoteCloudKit: cloudKitMocks.writeRemoteCloudKit,
+  commitCloudKitChangeToken: cloudKitMocks.commitCloudKitChangeToken,
 }));
 
 vi.mock('./external-calendar', () => ({
@@ -437,8 +454,93 @@ describe('mobile sync-service runtime', () => {
       return { status: 'success', stats: emptyStats, data };
     });
 
+    cloudKitMocks.isCloudKitAvailable.mockReturnValue(true);
+    cloudKitMocks.ensureCloudKitReady.mockResolvedValue(undefined);
+    cloudKitMocks.readRemoteCloudKit.mockResolvedValue(remoteChangedData);
+    cloudKitMocks.writeRemoteCloudKit.mockResolvedValue(undefined);
+    cloudKitMocks.commitCloudKitChangeToken.mockResolvedValue(undefined);
+
     syncServiceModule.__mobileSyncTestUtils.reset();
     __resetSyncEncryptionStateForTests();
+  });
+
+  const useCloudKitBackend = (backend: string) => {
+    asyncStorageMocks.getItem.mockImplementation(async (key: string) => (
+      key === '@mindwtr_sync_backend' ? backend : null
+    ));
+  };
+
+  const mergeIntoNewDocument = () => {
+    coreMocks.performSyncCycle.mockImplementation(async (io: any) => {
+      await io.readLocal();
+      const remote = await io.readRemote();
+      const data = { ...remote, settings: { ...remote.settings, theme: 'light' } };
+      await io.writeLocal(data);
+      await io.writeRemote(data);
+      return { status: 'success', stats: emptyStats, data };
+    });
+  };
+
+  it('commits the CloudKit change token only after a sync cycle stored what it read and wrote', async () => {
+    useCloudKitBackend('cloudkit');
+    mergeIntoNewDocument();
+
+    const result = await syncServiceModule.performMobileSync();
+
+    expect(result.success).toBe(true);
+    expect(cloudKitMocks.readRemoteCloudKit).toHaveBeenCalled();
+    expect(cloudKitMocks.commitCloudKitChangeToken).toHaveBeenCalledTimes(1);
+    const committedAt = cloudKitMocks.commitCloudKitChangeToken.mock.invocationCallOrder[0];
+    expect(committedAt).toBeGreaterThan(cloudKitMocks.writeRemoteCloudKit.mock.invocationCallOrder[0]);
+    expect(committedAt).toBeGreaterThan(storageMocks.saveData.mock.invocationCallOrder[0]);
+  });
+
+  it('commits the CloudKit change token when the read check finds the remote unchanged', async () => {
+    useCloudKitBackend('cloudkit');
+    cloudKitMocks.readRemoteCloudKit.mockResolvedValue(emptyData);
+
+    const result = await syncServiceModule.performMobileSync();
+
+    expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+    expect(cloudKitMocks.commitCloudKitChangeToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('commits the CloudKit change token once when an idle sync reads no remote changes', async () => {
+    useCloudKitBackend('cloudkit');
+    cloudKitMocks.readRemoteCloudKit.mockResolvedValue(null);
+
+    const result = await syncServiceModule.performMobileSync();
+
+    expect(result.success).toBe(true);
+    expect(cloudKitMocks.readRemoteCloudKit).toHaveBeenCalledTimes(2);
+    expect(cloudKitMocks.commitCloudKitChangeToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('never commits the CloudKit change token for an activation probe, so the first real sync reads the existing records again', async () => {
+    useCloudKitBackend('off');
+
+    const result = await syncServiceModule.performMobileSync(undefined, {
+      activationProbe: true,
+      manual: true,
+      configOverride: { backend: 'cloudkit' },
+    });
+
+    expect(result.success).toBe(true);
+    expect(cloudKitMocks.readRemoteCloudKit).toHaveBeenCalled();
+    expect(storageMocks.saveData).not.toHaveBeenCalled();
+    expect(cloudKitMocks.commitCloudKitChangeToken).not.toHaveBeenCalled();
+  });
+
+  it('does not commit the CloudKit change token when the cycle fails after the read', async () => {
+    useCloudKitBackend('cloudkit');
+    mergeIntoNewDocument();
+    cloudKitMocks.writeRemoteCloudKit.mockRejectedValue(new Error('CloudKit upload failed'));
+
+    const result = await syncServiceModule.performMobileSync();
+
+    expect(result.success).toBe(false);
+    expect(cloudKitMocks.readRemoteCloudKit).toHaveBeenCalled();
+    expect(cloudKitMocks.commitCloudKitChangeToken).not.toHaveBeenCalled();
   });
 
   it('does not read personal sync configuration in sandbox', async () => {

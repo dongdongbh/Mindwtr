@@ -3,7 +3,10 @@ import {
     type Attachment,
     type AttachmentCleanupRemoteDelete,
     cloudDeleteFile,
+    collectReferencedAttachmentFileNames,
     getErrorStatus,
+    isStaleStrandedAttachmentScratchFile,
+    isStaleStrandedAttachmentScratchName,
     isSyncRemoteMutationFenceError,
     isWebdavRemoteWriteConflictError,
     sanitizeAttachmentUriForSyncMerge,
@@ -33,6 +36,8 @@ import {
     type SyncBackend,
 } from './sync-service-utils';
 import { getManagedPath } from './managed-paths';
+import { invokeNative } from './tauri-invoke';
+import { logInfo } from './app-log';
 
 const ATTACHMENT_CLEANUP_BATCH_LIMIT = 25;
 
@@ -41,7 +46,7 @@ export type AttachmentCleanupDeps = {
     getCloudProvider: () => Promise<CloudProvider>;
     getDropboxAccessToken: (clientId: string, options?: { forceRefresh?: boolean }) => Promise<string>;
     getDropboxAppKey: () => Promise<string>;
-    getTauriFetch: () => Promise<typeof fetch | undefined>;
+    getTauriFetch: (webdavFolder?: string) => Promise<typeof fetch | undefined>;
     getWebDavConfig: () => Promise<WebDavConfig>;
     isTauriRuntimeEnv: () => boolean;
     logSyncInfo: (message: string, extra?: Record<string, string>) => void;
@@ -79,19 +84,6 @@ const describeAttachmentCleanupErrorForLog = (error: unknown): Error => {
 };
 
 
-const readCleanupErrorText = (error: unknown): string | null => {
-    if (typeof error === 'string') return error;
-    if (error instanceof Error) return error.message;
-    return null;
-};
-
-const isMissingLocalFileError = (error: unknown): boolean => {
-    if (error instanceof Error && (error as Error & { code?: string }).code === 'ENOENT') return true;
-    const text = readCleanupErrorText(error);
-    return text !== null && /no such file or directory|os error 2\b/i.test(text);
-};
-
-
 const redactKnownPathFromError = (error: unknown, path: string | undefined): unknown => {
     if (!path) return error;
 
@@ -113,18 +105,37 @@ const logAttachmentCleanupWarning = (
     deps.logSyncWarning(message, describeAttachmentCleanupErrorForLog(error));
 };
 
-export const cleanupAttachmentTempFiles = async (deps: Pick<AttachmentCleanupDeps, 'isTauriRuntimeEnv' | 'logSyncWarning'>): Promise<void> => {
+export const cleanupAttachmentTempFiles = async (
+    deps: Pick<AttachmentCleanupDeps, 'isTauriRuntimeEnv' | 'logSyncWarning'>,
+    data?: AppData,
+): Promise<void> => {
     if (!deps.isTauriRuntimeEnv()) return;
+    const nowMs = Date.now();
+    const referencedNames = data ? collectReferencedAttachmentFileNames(data) : null;
+    let removedStranded = 0;
+    let removedStrandedBytes = 0;
     try {
-        const { readDir, remove } = await import('@tauri-apps/plugin-fs');
+        const { readDir, remove, stat } = await import('@tauri-apps/plugin-fs');
         const attachmentsDir = await getManagedPath(ATTACHMENTS_DIR_NAME);
         const entries = await readDir(attachmentsDir);
         for (const entry of entries) {
             if (!entry.isFile) continue;
             const name = entry.name;
-            if (!isTempAttachmentFile(name)) continue;
+            const path = `${attachmentsDir}/${name}`;
             try {
-                await remove(`${attachmentsDir}/${name}`);
+                if (isTempAttachmentFile(name)) {
+                    await remove(path);
+                } else if (
+                    referencedNames !== null
+                    && !referencedNames.has(name.toLowerCase())
+                    && isStaleStrandedAttachmentScratchName(name, nowMs)
+                ) {
+                    const info = await stat(path);
+                    if (!isStaleStrandedAttachmentScratchFile(name, info.mtime?.getTime(), nowMs)) continue;
+                    await remove(path);
+                    removedStranded += 1;
+                    removedStrandedBytes += info.size;
+                }
             } catch (error) {
                 logAttachmentCleanupWarning(deps, 'Failed to remove temp attachment file', error);
             }
@@ -132,20 +143,31 @@ export const cleanupAttachmentTempFiles = async (deps: Pick<AttachmentCleanupDep
     } catch (error) {
         logAttachmentCleanupWarning(deps, 'Failed to scan temp attachment files', error);
     }
+    if (removedStranded > 0) {
+        void logInfo('Removed stranded attachment scratch files', {
+            scope: 'attachment',
+            force: true,
+            extra: {
+                releaseCheck: 'v1.4.0/attachment-temp-sweep',
+                removed: String(removedStranded),
+                bytes: String(removedStrandedBytes),
+            },
+        });
+    }
 };
 
 export const deleteAttachmentFile = async (
     attachment: Attachment,
     deps: Pick<AttachmentCleanupDeps, 'logSyncWarning'>,
     guards: AttachmentCleanupGuards,
-): Promise<void> => {
+): Promise<boolean> => {
+    if (attachment.uri == null || (typeof attachment.uri === 'string' && !attachment.uri.trim())) return true;
     const safeUri = sanitizeAttachmentUriForSyncMerge(attachment.uri);
-    if (!safeUri) return;
+    if (!safeUri) return false;
     const rawUri = stripFileScheme(safeUri);
-    if (/^https?:\/\//i.test(rawUri) || rawUri.startsWith('content://')) return;
+    if (/^https?:\/\//i.test(rawUri) || rawUri.startsWith('content://')) return true;
     let normalizedRawUri: string | undefined;
     try {
-        const { remove } = await import('@tauri-apps/plugin-fs');
         const normalizePath = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/, '');
 
 
@@ -156,17 +178,19 @@ export const deleteAttachmentFile = async (
         if (
             normalizedRawUri === normalizedAttachmentsDir
             || !normalizedRawUri.startsWith(`${normalizedAttachmentsDir}/`)
-        ) return;
+        ) return attachment.kind !== 'file';
         guards.ensureLocalSnapshotFresh();
-        await remove(normalizedRawUri);
+        return (await invokeNative<boolean>('remove_unreferenced_managed_attachment', {
+            path: normalizedRawUri, attachmentId: attachment.id,
+        })) === true;
     } catch (error) {
         if (error instanceof Error && error.name === 'LocalSyncAbort') throw error;
-        if (isMissingLocalFileError(error)) return;
         logAttachmentCleanupWarning(
             deps,
             `Failed to delete attachment file ${attachment.id}`,
             redactKnownPathFromError(error, normalizedRawUri),
         );
+        return false;
     }
 };
 
@@ -199,7 +223,7 @@ export const cleanupOrphanedAttachments = async (
             return undefined;
         }
 
-        const fetcher = await deps.getTauriFetch();
+        const fetcher = await deps.getTauriFetch(webdavConfig?.url);
         const dropboxFetcher = fetcher ?? fetch;
         const webdavPassword = webdavConfig ? await deps.resolveWebdavPassword(webdavConfig) : '';
         let dropboxAccessToken: string | null = null;
@@ -315,6 +339,6 @@ export const cleanupOrphanedAttachments = async (
         },
     });
 
-    await cleanupAttachmentTempFiles(deps);
+    await cleanupAttachmentTempFiles(deps, result.appData);
     return result.appData;
 };

@@ -13,6 +13,7 @@ import { DEFAULT_PROJECT_COLOR, filterProjectsBySelectedArea, formatTimeEstimate
 import { cn } from '../lib/utils';
 import { isImeComposing } from '../lib/ime';
 import { useNativeDateInputLocale } from '../hooks/use-native-date-input-locale';
+import { useLanguage } from '../contexts/language-context';
 import { InboxNextActionDrafts } from './InboxNextActionDrafts';
 import {
     InboxProcessingScheduleFields,
@@ -27,6 +28,7 @@ import {
     type InboxProcessingVisibility,
 } from './views/inbox/inbox-processing-utils';
 import { TokenAutocompleteInput } from './Task/TokenAutocompleteInput';
+import { TokenPicker } from './Task/TokenPicker';
 import { AutocompleteTextInput } from './ui/AutocompleteTextInput';
 import { AreaSelector } from './ui/AreaSelector';
 import { ProjectSelector } from './ui/ProjectSelector';
@@ -37,6 +39,7 @@ import { InboxProcessingSectionField } from './InboxProcessingSectionField';
 import { PriorityFlag } from './Task/PriorityFlag';
 import { InboxSimilarTasks } from './InboxSimilarTasks';
 import { InboxProcessingLinks, type InboxProcessingLinksProps } from './InboxProcessingLinks';
+import { TaskCapturedLine } from './Task/TaskCapturedLine';
 
 type QuickActionabilityChoice = 'actionable' | 'later' | 'trash' | 'someday' | 'reference' | 'incubate';
 type QuickTwoMinuteChoice = 'yes' | 'no';
@@ -80,6 +83,8 @@ export type InboxProcessingQuickPanelProps = {
     onCreateSection: (title: string) => Promise<string | null>;
     toggleContext: (ctx: string) => void;
     toggleTag: (tag: string) => void;
+    projectName: string;
+    setProjectName: (value: string) => void;
     convertToProject: boolean;
     setConvertToProject: (value: boolean) => void;
     nextActionDraft: string;
@@ -155,6 +160,8 @@ export function InboxProcessingQuickPanel({
     onCreateSection,
     toggleContext,
     toggleTag,
+    projectName,
+    setProjectName,
     convertToProject,
     setConvertToProject,
     nextActionDraft,
@@ -165,6 +172,7 @@ export function InboxProcessingQuickPanel({
     onSubmit,
 }: InboxProcessingQuickPanelProps) {
     const { nativeDateInputLocale, dateFormatSetting } = useNativeDateInputLocale();
+    const { language } = useLanguage();
     const {
         allContexts,
         allTags,
@@ -327,9 +335,11 @@ export function InboxProcessingQuickPanel({
                         onChange={onContextsInputChange}
                         suggestions={[...suggestedContexts, ...allContexts]}
                         prefix="@"
+                        quotedTokens
                         placeholder={t('taskEdit.contextsPlaceholder')}
                         className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                     />
+                    <TokenPicker t={t} label={t('taskEdit.contextsLabel')} tokens={allContexts} selected={selectedContexts} onToggle={toggleContext} />
                     {suggestedContexts.length > 0 ? (
                         <div className="flex flex-wrap gap-2">
                             {suggestedContexts.map((ctx) => (
@@ -361,9 +371,11 @@ export function InboxProcessingQuickPanel({
                         onChange={onTagsInputChange}
                         suggestions={[...suggestedTags, ...allTags]}
                         prefix="#"
+                        quotedTokens
                         placeholder={t('taskEdit.tagsPlaceholder')}
                         className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                     />
+                    <TokenPicker t={t} label={t('taskEdit.tagsLabel')} tokens={allTags} selected={selectedTags} onToggle={toggleTag} />
                     {suggestedTags.length > 0 ? (
                         <div className="flex flex-wrap gap-2">
                             {suggestedTags.map((tag) => (
@@ -425,7 +437,7 @@ export function InboxProcessingQuickPanel({
     return (
         <div
             ref={panelRef}
-            className="bg-card border border-border rounded-xl animate-in fade-in overflow-visible"
+            className="bg-card border border-border rounded-xl overflow-visible"
             onKeyDown={handlePanelKeyDown}
         >
             <div className="flex items-center justify-between gap-3 px-5 py-3.5">
@@ -500,6 +512,7 @@ export function InboxProcessingQuickPanel({
                     <p className="text-center font-medium text-base leading-snug">
                         {processingTitle || processingTask.title}
                     </p>
+                    <TaskCapturedLine createdAt={processingTask.createdAt} language={language} t={t} className="text-center" />
                     <p className="text-center text-sm text-muted-foreground">
                         {t('process.quickDesc')}
                     </p>
@@ -513,8 +526,8 @@ export function InboxProcessingQuickPanel({
                         <input
                             ref={titleInputRef}
                             aria-label={t(convertToProject ? 'projects.projectName' : 'taskEdit.titleLabel')}
-                            value={processingTitle}
-                            onChange={(event) => setProcessingTitle(event.target.value)}
+                            value={convertToProject ? projectName : processingTitle}
+                            onChange={(event) => (convertToProject ? setProjectName : setProcessingTitle)(event.target.value)}
                             className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                         />
                     </div>
@@ -802,10 +815,6 @@ export function InboxProcessingQuickPanel({
                             <button
                                 type="button"
                                 onClick={() => {
-                                    if (!convertToProject) {
-                                        setNextActionDraft('');
-                                        setExtraActionDrafts([]);
-                                    }
                                     setConvertToProject(!convertToProject);
                                 }}
                                 className={cn(

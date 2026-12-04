@@ -49,6 +49,7 @@ import { reportError } from '../../../lib/report-error';
 import { useUiStore } from '../../../store/ui-store';
 import { getTaskAccentColor as resolveTaskAccentColor } from '../../../lib/task-accent-color';
 import { resolveCalendarLocale } from '../calendar-locale';
+import { getSystemDefaultLocale } from '../../../lib/system-locale';
 import {
     DESKTOP_DAY_END_HOUR,
     DESKTOP_DAY_START_HOUR,
@@ -62,6 +63,7 @@ import { useCalendarComposer } from './use-calendar-composer';
 import { useCalendarExternalEvents } from './use-calendar-external-events';
 import { useCalendarMonthNavigation } from './use-calendar-month-navigation';
 import { useCalendarScheduleFeedback, useCalendarSelectedDay } from './use-calendar-selected-day';
+import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 
 
 const CALENDAR_SHOW_COMPLETED_KEY = 'mindwtr.calendar.showCompleted';
@@ -144,7 +146,7 @@ export function useDesktopCalendarController() {
         [settings?.filters, areas],
     );
     const weekStartsOn = getWeekStartsOnIndex(settings?.weekStart);
-    const systemLocale = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().locale : undefined;
+    const systemLocale = getSystemDefaultLocale();
     const calendarSystem = resolveCalendarSystemSetting(settings?.calendarSystem, {
         language,
         systemLocale,
@@ -341,6 +343,9 @@ export function useDesktopCalendarController() {
         const task = calendarTaskData.visibleTasks.find((candidate) => candidate.id === taskId);
         if (isProjectedRecurringTask(task)) return;
         updateTask(taskId, { status: 'done', isFocusedToday: false })
+            .then((result) => {
+                if (result.success) openProjectNextActionPrompt(taskId);
+            })
             .catch((error) => reportError('Failed to mark task done', error));
     }, [calendarTaskData.visibleTasks, updateTask]);
 

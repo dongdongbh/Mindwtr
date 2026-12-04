@@ -6,6 +6,7 @@ import {
     sendHeartbeatOptOut,
 } from '@mindwtr/core';
 
+import { logInfo } from './app-log';
 import { getInstallSourceOrFallback, isTauriRuntime } from './runtime';
 import { invokeNative } from './tauri-invoke';
 import { normalizeAnalyticsInstallChannel } from './install-source';
@@ -51,7 +52,7 @@ export const getDesktopLocale = (): string => {
     return String(candidates?.[0] || '').trim();
 };
 
-export const getDesktopOsMajor = (platform: string): string => {
+const getDesktopOsMajorFromUserAgent = (platform: string): string => {
     const userAgent = navigator.userAgent;
     if (platform === 'windows') {
         const match = userAgent.match(/windows nt\s+(\d+)/i);
@@ -67,6 +68,25 @@ export const getDesktopOsMajor = (platform: string): string => {
         return 'linux';
     }
     return 'unknown';
+};
+
+const readNativeOsMajor = async (): Promise<string | null> => {
+    if (!isTauriRuntime()) return null;
+    try {
+        return (await invokeNative<string | null>('get_os_major'))?.trim() || null;
+    } catch {
+        return null;
+    }
+};
+
+export const getDesktopOsMajor = async (platform: string): Promise<string> => {
+    const nativeOsMajor = await readNativeOsMajor();
+    const osMajor = nativeOsMajor ?? getDesktopOsMajorFromUserAgent(platform);
+    void logInfo(
+        nativeOsMajor ? 'Desktop OS version read natively' : 'Desktop OS version fell back to the user agent',
+        { scope: 'analytics', force: true, extra: { releaseCheck: 'v1.4.0/desktop-os-major', osMajor } },
+    );
+    return osMajor;
 };
 
 const getOrCreateAnalyticsDistinctId = (): string => {
@@ -126,11 +146,12 @@ const getStartupAnalyticsSettings = async (): Promise<StartupAnalyticsSettings> 
 };
 
 const buildDesktopHeartbeatOptions = async (profileId: string | null = null) => {
-    const [channel, appVersion] = await Promise.all([
+    const platform = detectDesktopPlatform();
+    const [channel, appVersion, osMajor] = await Promise.all([
         getDesktopChannel(),
         getDesktopVersion(),
+        getDesktopOsMajor(platform),
     ]);
-    const platform = detectDesktopPlatform();
     return {
         enabled: true,
         endpointUrl: ANALYTICS_HEARTBEAT_URL,
@@ -140,7 +161,7 @@ const buildDesktopHeartbeatOptions = async (profileId: string | null = null) => 
         channel,
         appVersion,
         deviceClass: 'desktop',
-        osMajor: getDesktopOsMajor(platform),
+        osMajor,
         locale: getDesktopLocale(),
         storage: localStorage,
         fetcher: fetch,

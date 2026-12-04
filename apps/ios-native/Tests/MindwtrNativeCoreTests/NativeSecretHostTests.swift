@@ -235,13 +235,14 @@ final class NativeSecretHostTests: XCTestCase {
         XCTAssertEqual(try stored("invalid"),Data([255])); XCTAssertEqual(try stored("oversize"),Data(repeating:65,count:65537))
     }
 
-    func testTwoRetainedSlotsAndTrailingIdleDelivery() async throws {
+    func testThirdCallWaitsForOneOfTwoSlotsAndTrailingIdleDelivery() async throws {
         let host = try host("""
-        const s=__mindwtrSecrets,one=s.setSecret('fixture','one'),two=s.setSecret('other','two');let capacity=false;
-        try{await s.getSecret('after')}catch(e){capacity=e.name==='TypeError'&&e.message==='Secure storage bridge is unavailable or at capacity'}
-        await Promise.all([one,two]);void s.setSecret('after','trailing');return {capacity};
+        const s=__mindwtrSecrets,one=s.setSecret('fixture','one'),two=s.setSecret('other','two');let capacity=false,after='unread';
+        try{after=await s.getSecret('after')}catch(e){capacity=e.message==='Secure storage bridge is unavailable or at capacity'}
+        await Promise.all([one,two]);void s.setSecret('after','trailing');return {capacity,afterMissing:after===null};
         """,faults:faults())
-        try await start(host); let result = try await probe(host); XCTAssertEqual(result["capacity"] as? Bool,true)
+        try await start(host); let result = try await probe(host)
+        XCTAssertEqual(result["capacity"] as? Bool,false); XCTAssertEqual(result["afterMissing"] as? Bool,true)
         try await drained()
         XCTAssertEqual(try stored("after"),Data("trailing".utf8))
     }

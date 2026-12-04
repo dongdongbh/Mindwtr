@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { resolveFeatureFlags, useTaskStore } from '@mindwtr/core';
+import { QUICK_ADD_STATUS_COMMANDS, resolveFeatureFlags, useTaskStore } from '@mindwtr/core';
 import { KeybindingStyle } from '../contexts/keybinding-context';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from './ui/Dialog';
 import { useAppLockStore } from '../lib/app-lock';
@@ -35,12 +35,15 @@ export function KeybindingHelpModal({
     const appLockEnabled = useAppLockStore((state) => state.enabled);
     const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
     const primary = isMac ? 'Cmd' : 'Ctrl';
+    const alt = isMac ? 'Option' : 'Alt';
     const quickAddShortcutDisplay = formatGlobalQuickAddShortcutForDisplay(quickAddShortcut, isMac, t);
     const sharedGlobal: HelpItem[] = [
         { keys: quickAddShortcutDisplay, labelKey: 'keybindings.globalQuickAdd', fallbackLabel: 'Global quick add' },
         { keys: 'a', labelKey: 'keybindings.inAppQuickAdd', fallbackLabel: 'In-app quick add' },
         { keys: isMac ? 'Cmd+Option+S' : 'Ctrl+Alt+S', labelKey: 'settings.syncNow', fallbackLabel: 'Sync now' },
         { keys: `${primary}+,`, labelKey: 'keybindings.openSettings' },
+        { keys: `${alt}+←`, labelKey: 'common.back' },
+        { keys: `${alt}+→`, labelKey: 'keybindings.goForward', fallbackLabel: 'Forward' },
         { keys: `${primary}+B / ${primary}+\\`, labelKey: 'keybindings.toggleSidebar' },
         { keys: `${primary}+Shift+\\`, labelKey: 'keybindings.toggleFocusMode' },
         { keys: `${primary}+Shift+D`, labelKey: 'keybindings.list.toggleDetails' },
@@ -157,7 +160,7 @@ export function KeybindingHelpModal({
         ...(prioritiesEnabled
             ? [{ keys: '/priority:<level>', labelKey: 'taskEdit.priorityLabel' }]
             : []),
-        { keys: '/inbox /next /waiting /someday /reference /done /archived', labelKey: 'taskEdit.statusLabel' },
+        { keys: QUICK_ADD_STATUS_COMMANDS.map((command) => `/${command}`).join(' '), labelKey: 'taskEdit.statusLabel' },
         { keys: '/*', labelKey: 'agenda.addToFocus', fallbackLabel: "Add to today's focus" },
         { keys: '/area:<name> or !Area', labelKey: 'taskEdit.areaLabel' },
         { keys: '@context', labelKey: 'taskEdit.contextsLabel' },

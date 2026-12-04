@@ -240,7 +240,7 @@ const typeInto = async (tag, text, clear = true, settleMs = 700) => {
 
 const kinds = (kind) => stub.state.seen.filter((entry) => entry.kind === kind).length;
 
-const dialogTexts = (nodes) => nodes.filter((node) => node.class === 'android.widget.TextView').map((node) => node.text).filter(Boolean);
+const dialogTexts = (nodes) => nodes.filter((node) => node.class !== 'android.widget.EditText').map((node) => node.text).filter(Boolean);
 
 const commands = (operation, outcome = 'saved') => logs().replace(/\\/g, '').split('\n')
     .filter((line) => line.includes(`"operation":"${operation}"`) && line.includes(`"outcome":"${outcome}"`)).length;

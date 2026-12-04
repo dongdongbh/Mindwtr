@@ -88,7 +88,7 @@ describe('AI settings screen rules', () => {
 
     it('gives a provider its defaults', () => {
         expect(getAIProviderDefaultsPatch('anthropic', false)).toEqual({
-            provider: 'anthropic', model: 'claude-sonnet-5', copilotModel: 'claude-haiku-4-5', reasoningEffort: 'low', thinkingBudget: 0,
+            provider: 'anthropic', model: 'claude-sonnet-5-5', copilotModel: 'claude-haiku-5-5', reasoningEffort: 'low', thinkingBudget: 0,
         });
     });
 
@@ -97,5 +97,15 @@ describe('AI settings screen rules', () => {
         expect(getSpeechModelListKind({ provider: 'gemini', apiKey: '', baseUrl: 'http://x' })).toBeNull();
         expect(getSpeechModelListKind({ provider: 'openai', apiKey: '', baseUrl: 'http://x' })).toBe('transcription');
         expect(getSpeechModelListKind({ provider: 'gemini', apiKey: 'k', baseUrl: '' })).toBe('chat');
+    });
+});
+
+describe('speech-to-text model lineup', () => {
+    it('defaults Gemini speech to Gemini 3.8 Flash and offers only current speech models', async () => {
+        const model = await import('./ai-settings-model');
+        expect(model.DEFAULT_GEMINI_STT_MODEL).toBe('gemini-3.8-flash');
+        expect(model.GEMINI_STT_MODEL_OPTIONS).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
+        expect(model.DEFAULT_OPENAI_STT_MODEL).toBe('gpt-transcribe');
+        expect(model.OPENAI_STT_MODEL_OPTIONS).toEqual(['gpt-transcribe']);
     });
 });

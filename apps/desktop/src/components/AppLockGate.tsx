@@ -4,7 +4,9 @@ import { useLanguage } from '../contexts/language-context';
 import {
     applyNativeEngage,
     createAppLockIdleTracker,
+    isOutsideLockScreen,
     lockApp,
+    logLockGuard,
     turnOffAppLockWhenUnavailable,
     unlockApp,
     useAppLockStore,
@@ -63,12 +65,23 @@ export function AppLockGate() {
     const autoPromptRef = useRef<'armed' | 'waiting' | 'done'>('waiting');
 
     useLayoutEffect(() => {
-        if (!locked || !overlayRef.current) return;
-        const restore = hideEverythingBut(overlayRef.current);
+        const overlay = overlayRef.current;
+        if (!locked || !overlay) return;
+        const restore = hideEverythingBut(overlay);
+        let focusGuardLogged = false;
+        const keepFocusOnLockScreen = (event: FocusEvent) => {
+            if (!isOutsideLockScreen(event.target)) return;
+            overlay.focus();
+            if (focusGuardLogged) return;
+            focusGuardLogged = true;
+            logLockGuard('App lock kept focus on the lock screen', 'focus');
+        };
 
         document.documentElement.setAttribute('data-app-locked', 'true');
-        overlayRef.current.focus();
+        document.addEventListener('focusin', keepFocusOnLockScreen, true);
+        overlay.focus();
         return () => {
+            document.removeEventListener('focusin', keepFocusOnLockScreen, true);
             document.documentElement.removeAttribute('data-app-locked');
             restore();
         };

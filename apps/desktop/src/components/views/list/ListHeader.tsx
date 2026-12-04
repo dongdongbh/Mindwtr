@@ -5,6 +5,7 @@ import { FOCUS_AXES, type TaskListGroupBy } from './next-grouping';
 import { ToolbarButton } from './list-toolbar';
 import { ViewControls } from './ViewControls';
 import { ViewHeaderActions } from './ViewHeaderActions';
+import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
 type ListHeaderProps = {
     title: string;
@@ -73,22 +74,18 @@ export function ListHeader({
         ? tFallback(t, 'list.hideDetails', 'Hide details')
         : tFallback(t, 'list.showDetails', 'Show details');
 
+    useMenuKeyboard(overflowOpen, overflowRef, () => {
+        setOverflowOpen(false);
+        overflowTriggerRef.current?.focus();
+    });
+
     useEffect(() => {
         if (!overflowOpen) return;
         const handleMouseDown = (event: MouseEvent) => {
             if (!overflowRef.current?.contains(event.target as Node)) setOverflowOpen(false);
         };
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape') return;
-            setOverflowOpen(false);
-            overflowTriggerRef.current?.focus();
-        };
         window.addEventListener('mousedown', handleMouseDown);
-        window.addEventListener('keydown', handleKeyDown);
-        return () => {
-            window.removeEventListener('mousedown', handleMouseDown);
-            window.removeEventListener('keydown', handleKeyDown);
-        };
+        return () => window.removeEventListener('mousedown', handleMouseDown);
     }, [overflowOpen]);
 
     return (

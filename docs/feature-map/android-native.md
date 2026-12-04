@@ -2,6 +2,8 @@
 
 The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. It replaces the React Native (RN) app in `apps/mobile` and must match it screen for screen. Every label on screen comes from core (`packages/core`), so the English labels below are the values in `packages/core/src/i18n/locales/en.ts`.
 
+Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy of RN's themed alert (`apps/mobile/components/themed-alert.tsx`): the same card, RN's button order, red for destructive buttons, tint for the last plain button, and buttons stacked when there are three. A tap outside the card or Back closes it, as RN's cancelable alert does.
+
 ## Launch for testing
 
 - **Dev identity.** The debug build installs as `tech.dongdongbh.mindwtr.nativeclient.dev`. It has its own database (`mindwtr-native-dev.db`) and its own link scheme, `mindwtr-native-dev`. It never reads or replaces the RN app on the same phone.
@@ -24,6 +26,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Selectors: `task-row`, `swipe-done`, `read-retry`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/InboxScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/InboxViewModel.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`
 - Checks: `apps/android-native/scripts/check-toolbars-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/RowStatusControlTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ListViewStateTest.kt`
+- Notes: In landscape, the tab top bar (Inbox, Focus, the quick-access tab) moves the area switcher, title and Search clear of a side camera cutout, as RN's header does. The list rows keep the full width.
 - Notes: These lists read 50 rows at a time from core and load the next 50 by themselves when the end comes into view (a spinner shows; no More button), so they scroll on like RN's: Inbox, Waiting For, Someday/Maybe, Reference, History (Done and Archived), Contexts, Trash, Review, the Weekly and Daily Review lists, saved searches, and widget lists. These still show a **More** button: Focus sections, a project's task list, Board columns, and the More chips in pickers and filter collections. Selection and Select all cover the whole list, loaded or not. A row has no Done button, as in RN: completion is the swipe tray's Done or the status menu.
 - Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WindowLoadTest.kt`, `apps/android-native/scripts/check-list-window-device.mjs` (Benchmark build, 5k library; a row tapped in selection mode while a window loads keeps that window); its spinner has the test tag list-next-window.
 
@@ -55,6 +58,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Selection mode and Bulk organize
 
+- Bulk organize can set or clear a person or priority independently while keeping each task’s status. Priority requires priorities to be enabled.
+- Bulk organize lists its sections in RN's order: Status, Priority, Time estimate, Project, Area, Person, dates, Contexts, Tags. Every input locks while a change is saving.
+- With Time Estimates enabled, open Contexts › Filters › Time estimate › No estimate. Select tasks › Bulk organize › Time estimate to keep, set or clear their estimates. Setting an estimate removes the task from this filter.
 - Bulk organize status includes Inbox for returning tasks to processing; existing project, notes, tags and dates stay unchanged unless explicitly edited.
 
 - Reach: Long-press a row in Inbox, Waiting For, Someday/Maybe, Reference, or Done. The bulk bar shows the count, statuses, Add tag, Remove tag, Delete, and Bulk organize (Inbox only).
@@ -65,10 +71,13 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Process Inbox
 
+- During Inbox project conversion, Project name and Next action are separately editable. Back restores the task title from before conversion.
+- In task editing and Inbox processing, open Browse beside Contexts or Tags to search or toggle multiple saved and in-use values. An empty search shows the full list. As in RN, each row shows the value with a check at the end, a selected row is tinted, and No matches is announced.
 - Reach: Inbox › Process Inbox (N). The header switches between Guided and Quick and has Skip and Close.
 - Selectors: `process-inbox`, `process-title`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProcessInbox.kt`
 - Checks: `apps/android-native/scripts/check-process-inbox-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxHeaderTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxScrollTest.kt`
+- Captured time: below the item's title, a muted line such as "Captured 2 days ago" (core's `capture.captured` in the step view) shows when the task was created. TalkBack reads the line with the exact date and time. A task without a valid `createdAt` shows no line. Selector: `task-captured`. Check: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CapturedLineTest.kt`, core `native-host-contract-inbox.test.ts`.
 - Notes: The count shows 99+ above 99, but TalkBack reads the exact count. After a process death the app lands on the Inbox and resends the owed answer in the background. The project chips follow the Projects view order (areas in order, then each project's order), with Someday / Waiting projects after a heading (`process-inbox-deferred-projects`).
 
 - Notes: The processing count includes Inbox tasks and due Someday reviews. Area appears before Projects, with the selected project’s inherited Area and indented Section controls. Browse projects offers All areas, No area and named Areas without changing task assignment; search remains global.
@@ -90,6 +99,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Checks: `apps/android-native/scripts/check-capture-device.mjs`, `apps/android-native/scripts/check-keyboard-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TokenCommitTest.kt`
 - Notes: Several lines ask core's question first. Create tasks writes a recovery snapshot, then one task per line in one write. Close discards the draft, as in RN.
 - Destination shows the contextual project/section, default Area, or None. Explicit choices override title syntax without changing status. Unavailable targets remain visible and prevent saving. Local `@`, `+`, `#` suggestions replace the complete token at the caret, with project choices retaining their IDs.
+- Saving one HTTP(S) URL keeps its link and then looks up the page title, as in RN (#1606). The capture screen and shared links use the same lookup. Save & edit skips the lookup, so the open editor never goes stale. Settings › General › Privacy › Look up page titles turns the requests off. The lookup sends the User-Agent `Mindwtr (Android; +https://github.com/dongdongbh/Mindwtr)`, because Wikipedia refuses OkHttp's default with HTTP 403.
+- The title field stays 44 dp tall and scrolls a long title inside, as RN's does.
+- More keeps RN's Area and Project chips next to the Destination chip, in RN's order: Focus, due time, Contexts, Area, Project, Priority. The Project picker's Create row makes a new project, as in RN.
 
 ## Capture screen
 
@@ -124,6 +136,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Selectors: `task-row`, `task-edit-focus-star`, `themed-alert`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/FocusScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/FocusModel.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/FocusControls.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/FocusRowMenu.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/PullSync.kt`
 - Checks: `apps/android-native/scripts/check-focus-device.mjs`, `apps/android-native/scripts/check-focus-small2-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/FocusViewSameShownTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/FocusLongPressTest.kt`, `packages/core/src/native-host-contract-task-swipe.test.ts`
+- Notes: Starred rows have the theme accent at 10% (12% in dark themes, 6% in Catppuccin) over the row color and a 1 dp accent border; e-ink draws no tint and a 2 dp border (`MindwtrTheme.focusRowBg`; FocusRowEmphasisTest). (#1302)
+- Notes: The section toggle ("Focus only") folds every other section and stays on across restarts (`focusOnly` in `mindwtr:view:focus:v1`); while it is on, a section that holds overdue or due-today tasks shows open (core's `keepsOpen`, from `holdsOverdueOrDueTodayWork`), including work that comes due later. A section header tap still folds that section and ends Focus only; a second toggle tap opens every section (`FocusViewState`; FocusOnlyFoldTest). (#1302)
+- Notes: The active-filter chips under the header fit their text, as RN's do in that horizontal strip (no 104 dp minimum).
 - Notes: Sections, titles, and totals are core's, in core's order: Today's Focus, Today (schedule), Review Due, Next Actions, Upcoming, then Projects to review. On the reorder screen only the dragged row moves (RN also slides the others); the stored order is the same.
 - Notes: Core decides which rows get a long press and builds both menus (`focusRowMenus` read, core's `getFocusRowMenus`): the options, the date-only start each writes, the custom picker bounds, and RN's toast words ("Defer until Nov 18, 2026"). The defer and its Undo save through core's `taskDatesSave` in defer mode: only the start date changes, a starred non-Next task is unstarred, and Undo stars it again, as RN's Undo does. The Start Date toast shows only after core reads back the new date. Mark reviewed and Review in 1 week run core's `markTaskReviewed`; the toast has the task title, "Marked reviewed" or "Next review in 1 week", and Undo, as RN. Both menus are the themed alert RN shows.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground.
@@ -147,9 +162,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskEditor.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MarkdownToolbar.kt`
 - Checks: `apps/android-native/scripts/check-editor-device.mjs`, `apps/android-native/scripts/check-monthly-repeat-device.mjs`, `apps/android-native/scripts/check-keyboard-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EditorNavigationTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EditorActionSaveTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PreviewCompletionTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/MarkdownDraftTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/MonthlyCustomTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorFocusRevealTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DestinationMatchesTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/MarkdownAssistTest.kt`, `apps/android-native/bundle/host-markdown-references.test.ts`
 - Typing help: With Settings › Editor typing help on, the description (inline and full screen) pairs `[`, `(` and a backtick typed at a plain caret (Backspace right after the pair appears removes the closer, and a second Backspace removes the opener, as in RN), wraps selected text in the Markdown mark typed over it, continues a list on Enter, turns a URL pasted over selected text into a link, and lists up to six tasks and projects after `[[` (the edited task is left out). Core's `markdownTextChange` and the bundle's `markdownReferences` read do the work. The suggestion card sits above the keyboard, or above the typed line when the space below it is too small; it never covers the typed line. A rewrite lands only if the editor is still open and the text and caret are still the ones it was computed for. The tab highlight follows a swipe as the page passes halfway.
-- Notes: The draft survives rotation and process death. If a save was in flight at a death, the relaunch sends that same save again and closes the editor. Destination lists None, Areas, active Projects, then Someday / Waiting projects under their own heading, preserving existing order within each group and direct project selection. Destination has RN's search field: it filters projects and areas by title, ignoring case and outer spaces.
+- Notes: Closing with unsaved changes asks "Discard unsaved changes?" in RN's themed alert, with three stacked buttons: Cancel, Discard (red), Save. The draft survives rotation and process death. If a save was in flight at a death, the relaunch sends that same save again and closes the editor. Destination lists None, Areas, active Projects, then Someday / Waiting projects under their own heading, preserving existing order within each group and direct project selection. Destination has RN's search field: it filters projects and areas by title, ignoring case and outer spaces.
 
-- View completion: Mark Done in the visible Status card queues pending checklist text before draft Done, then sends one normal owned Save. The draft queue and retained save request survive recovery; a refused draft edit cancels queued completion. Repeat taps, draft changes and Close are blocked during completion. A failed save retains the draft and existing Retry; acknowledgement precedes closing. Reference, terminal, Trash, projected and read-only/archived-project previews have no action.
+- View completion: Mark Done sits beside the status in the Status card when both controls fit. It wraps below the status when space is limited. The action queues pending checklist text before draft Done, then sends one normal owned Save. Long-press Mark Done to choose a completion time and save through the same path. The draft queue and retained save request survive recovery; a refused draft edit cancels queued completion. Repeat taps, draft changes and Close are blocked during completion. A failed save retains the draft and existing Retry; acknowledgement precedes closing. Reference, terminal, Trash, projected and read-only/archived-project previews have no action.
 
 ## Task View tab and checklist
 
@@ -159,6 +174,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskView.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ChecklistDrag.kt`
 - Checks: `apps/android-native/scripts/check-checklist-drag-device.mjs`, `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistAddTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistDragTest.kt`
 - Notes: Settings › GTD › Task editor layout decides whether a task opens on Preview (View) or on the Form.
+- Captured time: the last line of both the Form and the View page is a muted "Captured 2 days ago" (core's `captured` in the editor model, selector `task-captured`). TalkBack reads it with the exact date and time. It is read with the editor model and does not tick while the editor stays open.
 
 ## Task editor menu
 
@@ -178,11 +194,11 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Completion time
 
-- Reach: Tap the completion date on a done row (History › Done or Archived). A date dialog opens, then a time dialog.
-- Selectors: `row-completed-at`, `completed-at-card`, `completed-at-minutes`, `completed-at-save`, `completed-at-cancel`
+- Reach: Tap the completion date on a done row (History › Done or Archived), or long-press Done in the row actions or Mark Done in the task preview. A date dialog opens, then a time dialog.
+- Selectors: `row-completed-at`, `completed-at-card`, `completed-at-timestamp`, `completed-at-minutes`, `completed-at-save`, `completed-at-cancel`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CompletedAtFlow.kt`
 - Checks: `apps/android-native/scripts/check-backdate-device.mjs`, `apps/android-native/scripts/check-toolbars-device.mjs`
-- Notes: Core stores the picked local day and time as a whole minute. Moving the date keeps the task done.
+- Notes: Core stores the picked local day and time as a whole minute. Moving the date keeps a finished task done. When opened by long-press, the clock uses the selected 12/24-hour preference. When Time Spent is shown, its summary uses the selected date and time formats. Tap the timestamp to change it while keeping the entered duration. Dismissing either picker during a correction returns to the last reviewed timestamp.
 
 ## Global search
 
@@ -257,7 +273,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Selectors: `contexts-list`, `list-search`, `token-picker-list`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ContextsScreen.kt`
 - Checks: `apps/android-native/scripts/check-review-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`
-- Notes: The bulk bar here adds Add context and Remove context. While a saved filter is selected, the list uses that filter's sort. A sort change then lasts only until another saved filter is chosen or saved, and does not change the global sort. Back from the Contexts screen clears the selected saved filter and its sort, as in RN; switching quick-access tabs keeps them. A filter saved here stores no sort, so it follows the global sort (#1485).
+- Notes: The bulk bar here adds Add context and Remove context. While a saved filter is selected, the list uses that filter's sort. A sort change then lasts only until another saved filter is chosen or saved, and does not change the global sort. Back from the Contexts screen clears the selected saved filter and its sort, as in RN; switching quick-access tabs keeps them. A filter saved here stores no sort, so it follows the global sort (#1485). The saved-filter chips fit their text, as RN's do. To save the current contexts as a filter, open Filters › Save, as in RN. The name starts as the selected contexts joined by " + ". Cancel and Save return to the Filters sheet.
 
 ## Trash
 
@@ -270,8 +286,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Review, Weekly Review, and Daily Review
 
-- Reach: Tab bar › Review (the default quick-access tab) › Start Review › Weekly or Daily. Rows due for review have Mark reviewed and Review in 1 week.
-- Selectors: `review-list`, `weekly-review`, `daily-review`, `review-step-indicator`, `review-step-title`, `review-step-scroll`, `review-complete-project-prompt`, `review-share-card-button`, `share-card`, `share-card-preview`, `share-card-style-` (+ reflection, minimal or ripple), `share-card-reflection`, `share-card-export`, `share-card-close`
+- Reach: Tab bar › Review (the default quick-access tab) › Start Review › Weekly or Daily. Rows due for review have Mark reviewed and Review in 1 week. The toolbar row has Expand, the scope chip, and Start Review, as RN; the chip opens a menu with Due for review, All open tasks (each with its one-line meaning), and Done.
+- Weekly Review: Expand a Someday section to see its tasks and parked projects, including empty projects. Future review dates appear under Not due yet. The Waiting For step lists Waiting projects above waiting tasks, with Reactivate; a project with a future review date appears under Not due yet. At Review Complete, open the weekly recap details to see task titles and counts by project or Area for the displayed dates.
+- Selectors: `weekly-review-recap`, `weekly-review-recap-range`, `weekly-someday-section-` (+ section id), `weekly-someday-scheduled-` (+ section id), `review-list`, `review-scope`, `review-scope-` (+ due or all), `review-scope-done`, `weekly-review`, `daily-review`, `review-step-indicator`, `review-step-title`, `review-step-scroll`, `review-complete-project-prompt`, `review-share-card-button`, `share-card`, `share-card-preview`, `share-card-style-` (+ reflection, minimal or ripple), `share-card-reflection`, `share-card-export`, `share-card-close`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ReviewScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ReviewOrganize.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/WeeklyReviewScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/DailyReviewScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ShareCard.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ShareCardSvg.kt`, `apps/android-native/bundle/host-share-card.ts`
 - Checks: `apps/android-native/scripts/check-review-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`, `apps/android-native/scripts/check-weekly-complete-device.mjs`, `apps/android-native/bundle/host-share-card.test.ts`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ShareCardSvgTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ShareCardStateTest.kt`, `packages/core/src/native-host-contract-review-organize.test.ts`
 - Notes: Close keeps the review step on the device, and Finish deletes it. Organize on Review sends the task revisions it showed, so a stale write is refused. In Weekly Review's Projects step, an open project card has Complete under Open project; it asks first while the project has unfinished tasks, and the step stays after the last project is completed.
@@ -288,8 +305,8 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## External calendars
 
-- Reach: Settings › Advanced › External Calendar. It has calendar URL subscriptions (Add, Test), Device calendar, and the push to a Mindwtr calendar (Delete Mindwtr calendar). Push also runs after background work with the app closed: a capture or widget check-off, a reminder's Done, a background sync. It pushes only the tasks that work changed.
-- Selectors: `calendar-url`, `calendar-device`, `calendar-device-body`, `calendar-grant`, `calendar-push`, `calendar-delete-confirm`
+- Reach: Settings › Advanced › External Calendar. It has calendar URL subscriptions (Add, Test), Device calendar, and the push to a Mindwtr calendar (Delete Mindwtr calendar). Include start dates sits under the calendar color, with RN's row spacing (#1325). A hint under the push switch says to turn push on for one device only when calendars sync between devices. Push also runs after background work with the app closed: a capture or widget check-off, a reminder's Done, a background sync. It pushes only the tasks that work changed.
+- Selectors: `calendar-url`, `calendar-device`, `calendar-device-body`, `calendar-grant`, `calendar-push`, `calendar-push-device-copies-hint`, `calendar-push-include-start-dates`, `calendar-delete-confirm`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CalendarSettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostCalendars.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/CalendarPushWrites.kt`, `apps/android-native/bundle/host-calendar.ts`
 - Checks: `apps/android-native/scripts/check-calendar-feeds-device.mjs`, `apps/android-native/scripts/check-calendar-push-device.mjs`, `apps/android-native/scripts/check-upgrade-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostCalendarsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/CalendarPushWritesTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CoreJobTest.kt`, `apps/android-native/bundle/host-calendar-push.test.ts`
 - Notes: A subscription URL is never written to the journal, the log files, or logcat. Feed requests carry no Origin header.
@@ -300,8 +317,8 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Shortcuts: Swipe a card right past half to duplicate it; left past half to delete it (no question, no Undo, as in RN). Hold a card 180 ms to drag it to another column.
 - Selectors: `board`, `board-search`, `board-filters`, `board-column`, `board-card`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardModel.kt`
-- Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`
-- Notes: A drop sends one move, so only the moved card is written.
+- Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`, `packages/core/src/native-host-contract-board.test.ts`
+- Notes: A drop sends one move, so only the moved card is written. Filters has RN's rows in RN's order: Due date, Task dates (Any time or one of six date presets), Contexts & tags, and Projects. Task dates goes through core's board filter as `setAnyDateRange`.
 
 ## Projects
 
@@ -309,16 +326,20 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Selectors: `projects-list-controls`, `projects-tag-filter-section`, `projects-tag-filter-toggle`, `projects-tag-filter-option`, `projects-manage-areas`, `project-area-manager`, `project-area-new-name`, `project-area-save`, `project-row-menu-`, `project-row-menu-sheet`, `project-area-move-sheet`, `project-area-picker-`, `project-area-menu-`, `project-area-name-`, `project-area-rename-input`, `project-area-rename-taken`, `area-rename-save`, `project-area-new`, `project-reorder-list`, `project-actions-menu-button`, `project-actions-sheet`, `project-add-task-button`, `project-completed-heading`, `project-task-filter-button`, `project-task-view-options-button`, `project-view-options-sheet`, `project-view-reorder-option`, `project-task-reorder-toggle`, `project-task-reorder-row`, `project-task-drag-handle`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectsScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AreaOrderSheet.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BulkBar.kt`
 - Checks: `apps/android-native/scripts/check-projects-device.mjs`, `apps/android-native/scripts/check-project-tagfilter-device.mjs`, `apps/android-native/bundle/host-project-tag-filter.test.ts`, `packages/core/src/native-host-contract-project-filter.test.ts`, `apps/android-native/scripts/check-projects-menus-device.mjs`, `apps/android-native/scripts/check-project-select-device.mjs`, `packages/core/src/native-host-contract-project-bulk-android.test.ts`, `apps/android-native/bundle/host-area-rename.test.ts`, `packages/core/src/native-host-contract-area-rename.test.ts`, `apps/android-native/scripts/check-onboarding-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectMovesTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReorderAnchorTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/StaleMoveTest.kt`
-- Notes: Archived projects show as closed. A project opened from the editor returns to the project on Close. Back from a project returns to the screen it was opened from (Someday, Review, Focus, a menu list); a project opened from the Projects list returns to the list.
+- Notes: A project opens full screen, without the tab bar or rail, as RN's project screen does; Back, the system back gesture, and the header's back arrow leave it. The header draws the back arrow, title and Actions button where RN draws them (arrow 24 dp from the edge, title text at 68 dp, a 38 dp Actions button 16 dp from the right edge); both buttons keep a 48 dp touch target. In a sequential project the next available task has RN's blue highlight; the words "Available next action" are only in the row's spoken label, as in RN. Archived projects show as closed. A project opened from the editor returns to the project on Close. Back from a project returns to the screen it was opened from (Someday, Review, Focus, a menu list); a project opened from the Projects list returns to the list.
+
+- Notes: Task rows in a project, Contexts, Review (daily and weekly), Focus's Review Due, saved searches and widget lists show the colored status icon (a circle with a dot in the status color, 20 dp in a 44 dp target) instead of a text status label, as iOS does. TalkBack still reads the status ("Change status. Current status: Next"); RowStatusIconTest. (#1302)
 
 ## Project details
 
-- Reach: Projects › a project › Details. It holds status, area, dates (Review date), scope (Sequential, Parallel), notes with Preview, tags, sections, and attachments. The ⋯ sheet has Duplicate, Archive, Convert to section, and Delete.
+- Add Task keeps the current project open while the capture form is visible. Each project section heading collapses or expands its tasks. The folds stay per project after the project closes or the app restarts, in RN's store (`mindwtr:view:group-collapse:all:v1`, axis `project:<id>`). The section's Add button ("Add task to <section>", as in RN) opens capture with that section selected, including when the section is folded or empty. Archived projects allow folding and hide Add Task. With Show completed on in a parallel project with sections, done tasks sit at the bottom of their own section, as in RN (#1631). The No section heading uses RN's plain section heading: muted title and a bare count at the end.
+
+- Reach: Projects › a project › Details. It holds status, area, dates (Review date), a repeat interval (Repeat every N days, weeks, months or years after completion, with Save), scope (Sequential, Parallel), notes with Preview, tags, sections, and attachments. The ⋯ sheet has Duplicate, Archive, Convert to section, and Delete.
 - Shortcuts: Link `mindwtr-native-dev:///open?project=<id>`.
-- Selectors: `project-title-input`, `project-details-toggle`, `project-details-status`, `project-area-sheet`, `project-notes-input`, `project-notes-preview`, `project-tag-input`, `project-section-manager`, `project-section-title-input`, `project-details-attachments`, `project-convert-sheet`, `project-delete-button`
-- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectDetails.kt`
-- Checks: `apps/android-native/scripts/check-project-details-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectDetailsTest.kt`
-- Notes: Typing help follows RN: inline notes only continue lists; full-screen notes also pair `[`, `(` and a backtick (Backspace right after the pair appears removes the closer first), wrap a selection and link a pasted URL; both list `[[` task and project suggestions in a card that never covers the typed line. Preview shows the typed notes and stores nothing. Review date stores the picked hour and minute with seconds at 0.
+- Selectors: `project-title-input`, `project-details-toggle`, `project-details-status`, `project-area-sheet`, `project-notes-input`, `project-notes-preview`, `project-tag-input`, `project-section-manager`, `project-section-title-input`, `project-section-heading-`, `project-section-add-`, `project-details-attachments`, `project-convert-sheet`, `project-delete-button`, `project-repeat-after-count`, `project-repeat-after-unit`, `project-repeat-after-save`, `project-repeat-error`
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectDetails.kt`, `packages/core/src/native-host-contract-project-edit.ts`, `packages/core/src/store-projects/project-actions.ts`
+- Checks: `apps/android-native/scripts/check-project-details-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectDetailsTest.kt`, `apps/android-native/bundle/host-project-repeat.test.ts`, `packages/core/src/native-host-contract-project-lifecycle.test.ts`
+- Notes: Typing help follows RN: inline notes only continue lists; full-screen notes also pair `[`, `(` and a backtick (Backspace right after the pair appears removes the closer first), wrap a selection and link a pasted URL; both list `[[` task and project suggestions in a card that never covers the typed line. Preview shows the typed notes and stores nothing. Review date stores the picked hour and minute with seconds at 0. Completing a repeating project (⋯ › Complete, or Weekly Review) archives it and saves one next run that starts the interval later, as in RN; a replay saves no second run. Each unit option has the selector `project-repeat-after-unit-` plus the unit (day, week, month, year). Saving a repeat interval is refused while an active task in the project repeats.
 
 ## Sandbox
 
@@ -330,11 +351,12 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Attachments
 
-- Reach: Editor › Attachments › Add file, Add photo, or Add link. Project › Details › attachments. A row opens the file in another app or removes it.
+- Reach: Editor › Attachments › Add file, Add photo (Take photo or Choose from library), or Add link. Project › Details › attachments. A row opens the file in another app or removes it. Take photo captures directly into app attachment storage via the system camera without requiring a gallery copy (#1633).
 - Selectors: `attachment-add-file`, `attachment-link-sheet`, `attachment-link-input`, `attachment-link-save`, `attachment-row`, `attachment-image-preview`, `attachment-audio`, `project-attachment-add-link`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt`, `apps/android-native/bundle/host-attachments.ts`
 - Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
 - Notes: Files are copied into the app and named by their IDs. Remove soft-deletes the attachment (it sets deletedAt).
+- A bare URL added in the task editor gets its page title as the link label after Save, unless Look up page titles is off (#1606).
 
 ## Missing attachment files
 
@@ -362,9 +384,11 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Home-screen widgets and Quick Settings tile
 
+- Android Tasks widget: select a context directly, then tap the header to open Contexts with that context selected.
+
 - Notes: Queued text/audio captures use the configured default area at ingestion; explicit area/project choices take precedence.
 - Reach: Home screen › Widgets › Mindwtr (Tasks, Compact, Quick capture). Quick Settings › the Mindwtr capture tile (RN's tile class).
-- Shortcuts: Tap a widget row's ring to complete it. The widget header opens the app or a widget list.
+- Shortcuts: Tap a widget row's ring to complete it. The widget header opens the app or a widget list. Tap the Tasks widget's arrow to switch lists or change **Group by** for the current list. Today keeps its built-in sections.
 - Code: `apps/android-native/android/widget/src/main/java/tech/dongdongbh/mindwtr/androidwidget/CaptureSyncHeadlessService.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostWidgets.kt`, `apps/android-native/bundle/host-widgets.ts`, `apps/android-native/scripts/build-widgets.mjs`, `apps/mobile/modules/android-widget`
 - Checks: `apps/android-native/scripts/check-widgets-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetRefreshGateTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetAudioDrainTest.kt`, `apps/android-native/android/widget/src/test/java/tech/dongdongbh/mindwtr/androidwidget/CaptureSyncHeadlessServiceTest.kt`
 - Notes: The widget chooser requests fresh published options on open and updates them without clearing search or pending choices. The built-in compact list is named Today; saved Focus filters use the shared Focus task sections.
@@ -376,8 +400,9 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Shortcuts: Link `mindwtr-native-dev:///widget-list`.
 - Selectors: `swipe-done`, `swipe-focus`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/WidgetListScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MenuModel.kt`
-- Checks: `apps/android-native/scripts/check-widget-list-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WidgetContextsFilterTest.kt`
+- Checks: `apps/android-native/scripts/check-widget-list-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WidgetContextsFilterTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WidgetSavedListTest.kt`, `apps/android-native/bundle/host-android-linktitle-widget.test.ts`
 - Notes: A saved filter that is gone shows "No results" with no rows. A saved Contexts filter link opens the Contexts screen with that filter selected and editable, as in RN (#1485).
+- A saved Focus filter link opens Focus with that filter, but the Today widget keeps the main Focus filter. Leaving Focus, tapping the Focus tab, or opening the Today widget's Focus link brings back the main Focus filter (#1485).
 
 ## Automation capture
 
@@ -390,7 +415,8 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Settings and General
 
-- Reach: Menu › Settings. The menu has a search field and General, GTD, Manage, Data, Notifications, Sync, Advanced, and About. General has Theme, Language, Week starts on, the quick-access view, and App lock.
+- Reach: Menu › Settings. The menu has a search field and General, GTD, Manage, Data, Notifications, Sync, Advanced, and About. General has Theme, Language, Week starts on, the quick-access view, App lock, and Look up page titles.
+- Tasks and Compact widget settings: choose a transparent text mode and adjust Background opacity from 0% to 100% per widget.
 - Notes: E-Ink uses monochrome identity accents and readable review-state labels on a light fill. Menu and Settings sync indicators use refresh/check/warning glyphs with translated accessible status labels. Stored colors and picker swatches stay unchanged. Android widgets share RN's per-widget foreground handling for transparent text modes.
 - Selectors: `settings-search`, `settings-picker`, `settings-field-sheet`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsModel.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Labels.kt`
@@ -443,7 +469,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SyncSettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostCrypto.kt`
 - Checks: `apps/android-native/scripts/check-encryption-device.mjs`, `apps/android-native/scripts/check-encryption-dry-run.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PassphraseFieldsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostCryptoTest.kt`
 - Notes: Argon2id key derivation never blocks the engine: a tap during it still answers. After a restart the phone syncs the encrypted folder with no passphrase typed.
-- Upgrade: Settings › Sync › Encryption › Upgrade sync encryption opens an explicit current-passphrase confirmation. Update every device first; older clients cannot read the result. The service uses a verified durable local copy and refuses mismatches or unavailable storage. Keep the upgrade passphrase for retained encrypted recovery archives, even after changing the active passphrase. An interrupted format upgrade can retry; other unfinished encryption transitions do not expose this action. No upgrade runs automatically during unlock.
+- Upgrade: Settings › Sync › Encryption › Upgrade sync encryption opens an explicit current-passphrase confirmation. Update every device first; older clients cannot read the result. The service uses a verified durable local copy, checks `data.json.enc` before downloading attachments, and stops on mismatches or unavailable storage. When `data.json.enc` differs from the local copy, it reports a count-only difference summary and offers **Upgrade using this local library** to archive the legacy remote files and publish the local library in format 2 so other devices can merge on normal sync; missing/invalid remote files or attachment hash mismatches still refuse. Keep the upgrade passphrase for retained encrypted recovery archives, even after changing the active passphrase. An interrupted format upgrade can retry; other unfinished encryption transitions do not expose this action. No upgrade runs automatically during unlock.
 
 ## Data: backup, import, and recovery
 
@@ -455,11 +481,12 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Archive retention
 
-- Reach: Settings › Data › Archive retention. Pick days or Never, then Save, review, and Apply or Cancel.
-- Selectors: `archive-retention-days`, `archive-retention-never`, `archive-retention-save`, `archive-retention-review`, `archive-retention-apply`, `archive-retention-cancel`, `archive-retention-save-failed`
+- Reach: Settings › Data › Archive retention. The card is folded, as RN; its subtitle shows the current setting. Open it, pick days or Never, then Save, review, and Apply or Cancel. Learn more opens docs.mindwtr.app data lifecycle in the app language.
+- Selectors: `archive-retention-disclosure`, `archive-retention-current`, `archive-retention-guide-link`, `archive-retention-days`, `archive-retention-never`, `archive-retention-save`, `archive-retention-review`, `archive-retention-apply`, `archive-retention-cancel`, `archive-retention-save-failed`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`
 - Checks: `apps/android-native/scripts/check-archive-retention-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ArchiveRetentionRunTest.kt`
 - Notes: Apply stores the days and removes nothing by itself. The purge runs later, only after a sync in that session.
+- Notes: Android and native iOS ask the `dataSettings` read for `archiveRetentionGuide`; without the flag the read keeps its exact keys.
 
 ## Diagnostics log
 
@@ -471,6 +498,8 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## Notifications and reminders
 
+- On Android 8 or later, Settings › Notifications › Reminder sound and vibration opens the Mindwtr reminders channel in Android Settings.
+
 - Reach: Settings › Notifications. It has Task reminders, Daily digest, Weekly review (day and time), and Quick capture in notification bar.
 - Shortcuts: A reminder notification has Snooze. A tap opens the task.
 - Selectors: `exact-alarm-notice`, `exact-alarm-allow`
@@ -480,6 +509,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 
 ## AI assistant
 
+- In Clarify or the inline task-editor suggestions, tap the suggested Area to apply it to an unassigned draft.
 - Reach: Settings › Advanced › AI assistant › Enable AI assistant. It has the provider, model suggestions, and the API key. AI also shows in Process Inbox (clarify) and Weekly Review.
 - Selectors: `ai-enabled`, `ai-picker`, `ai-consent-agree`, `ai-consent-cancel`, `ai-answer`, `ai-applied`, `ai-apply-all`, `ai-alert-ok`, `process-ai-clarify`, `review-ai-run`, `review-ai-suggestion`, `review-ai-apply`, `review-ai-error`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AISettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIActions.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIRules.kt`, `apps/android-native/bundle/host-ai.ts`
@@ -567,7 +597,7 @@ The native client is a Kotlin and Jetpack Compose app in `apps/android-native`. 
 - Selectors: `project-calendar-reference`, `project-calendar-link`, `project-calendar-unlink`, `project-calendar-search`, `project-calendar-cancel`, `project-calendar-title`, `project-calendar-date`, `project-calendar-status`, `project-calendar-picker-status`, `project-calendar-save-failed`; each picker row is `project-calendar-event-` plus its index
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProjectDetails.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/CoreHost.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/WriteJournal.kt`, `packages/core/src/native-host-contract-project-calendar-reference.ts`
 - Checks: `packages/core/src/native-host-contract-project-calendar-reference.test.ts`, `apps/android-native/bundle/host-project-calendar-reference.test.ts`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WriteJournalTest.kt`, `apps/android-native/scripts/check-project-calendar-device.mjs` (phone: link from a local ICS stub, the stored event at once after a restart, "start – end", unlink)
-- Notes: One read-only ICS event reference belongs to the Project. Linking creates no task and changes no calendar event. Ambiguous identities and incomplete feed reads offer no candidates; unavailable feeds show last-known details. Opening a Project reads the stored link first with `summary: true`, which never downloads feeds. Feeds download only when a link exists (to refresh it) or the picker is open, on core's own `projectCalendar` feed slot, so the Project never cancels a Calendar-screen load. Dates show "start – end"; an all-day end moves back one day. Archived Projects are read-only. Explicit unlink persists a null marker. Native writes freeze the selected candidate and Project snapshot before journaling, retain exact retries, and acknowledge only after durable storage.
+- Notes: One read-only ICS event reference belongs to the Project. Linking creates no task and changes no calendar event. If only the device calendar read fails, the picker reports that source and still offers identifiable events from successfully loaded subscriptions. Ambiguous identities and unqualified incomplete reads yield no candidates. Unavailable feeds show last-known details. Opening a Project reads the stored link first with `summary: true`, which never downloads feeds. Feeds download only when a link exists (to refresh it) or the picker is open, on core's own `projectCalendar` feed slot, so the Project never cancels a Calendar-screen load. Dates show "start – end"; an all-day end moves back one day. Archived Projects are read-only. Explicit unlink persists a null marker. Native writes freeze the selected candidate and Project snapshot before journaling, retain exact retries, and acknowledge only after durable storage.
 
 ## Date-only task reminders (#1570)
 

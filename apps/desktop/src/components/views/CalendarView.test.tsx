@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Area, Project, Section, Task } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
+import * as systemLocaleModule from '../../lib/system-locale';
 import { useUiStore } from '../../store/ui-store';
 import { CalendarView } from './CalendarView';
 import { combineDateAndTime, DESKTOP_HOUR_HEIGHT } from './calendar/calendar-primitives';
@@ -220,6 +221,16 @@ describe('CalendarView', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('uses getSystemDefaultLocale for calendar locale when dateFormat is system', () => {
+        const spy = vi.spyOn(systemLocaleModule, 'getSystemDefaultLocale').mockReturnValue('fr-FR');
+        try {
+            renderCalendar();
+            expect(screen.getByRole('button', { name: 'avril 2026' })).toBeInTheDocument();
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('renders the today marker with explicit primary contrast tokens', async () => {
@@ -511,13 +522,22 @@ describe('CalendarView', () => {
         expect(more).toHaveAttribute('aria-expanded', 'true');
     });
 
-    it('opens an empty month day from the keyboard', async () => {
+    it('keeps the month day action and its task buttons as siblings, never nested', async () => {
+        renderCalendar();
+        await flushCalendarEffects();
+
+        const controls = Array.from(document.querySelectorAll<HTMLElement>('button, [role="button"]'));
+        expect(controls.filter((control) => control.querySelector('button, [role="button"]'))).toEqual([]);
+        expect(screen.getByRole('button', { name: /apr 5, 2026, open day view/i }).tagName).toBe('BUTTON');
+    });
+
+    it('opens an empty month day from its day button', async () => {
         renderCalendar();
         await flushCalendarEffects();
 
         const dayCell = screen.getByRole('button', { name: /apr 5, 2026, open day view/i });
         await act(async () => {
-            fireEvent.keyDown(dayCell, { key: 'Enter' });
+            fireEvent.click(dayCell);
             await Promise.resolve();
         });
 

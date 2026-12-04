@@ -85,9 +85,28 @@ jobs:
           if ! bun audit \
             --ignore=GHSA-5p2g-fcmc-qvqq \
             --ignore=GHSA-w3rx-r6r6-pgpr \
-            --ignore=GHSA-gcqx-w48m-w2h4 \
             --ignore=GHSA-3g3m-2fjr-6pw4 \
-            --ignore=GHSA-g3hv-75wg-m249; then
+            --ignore=GHSA-g3hv-75wg-m249 \
+            --ignore=GHSA-c859-jr93-m5j4 \
+            --ignore=GHSA-25mm-r35j-6hgm \
+            --ignore=GHSA-3wwj-8j6r-q339 \
+            --ignore=GHSA-4pf9-5fpx-xmr6 \
+            --ignore=GHSA-6wwr-g865-f46r \
+            --ignore=GHSA-72fp-85cc-g945 \
+            --ignore=GHSA-7c32-79xj-j3jp \
+            --ignore=GHSA-98v3-7xjr-fg83 \
+            --ignore=GHSA-9hmx-4f52-v64x \
+            --ignore=GHSA-ffhw-4r4q-5cwv \
+            --ignore=GHSA-gvrf-jx37-rjv5 \
+            --ignore=GHSA-hqgx-p3r3-2cfg \
+            --ignore=GHSA-jmj2-9c5q-vw73 \
+            --ignore=GHSA-mhqm-9wj8-w7r4 \
+            --ignore=GHSA-mpg7-vg3p-wc3m \
+            --ignore=GHSA-p96f-8xj2-g85p \
+            --ignore=GHSA-qv2w-fc3h-pm27 \
+            --ignore=GHSA-rgjp-p5j7-w36x \
+            --ignore=GHSA-wpwg-r92p-fjjh \
+            --ignore=GHSA-xm6h-2993-3ch9; then
             echo "bun audit reported vulnerabilities or failed." >&2
             exit 1
           fi
@@ -115,11 +134,6 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          deepmerge_latest="$(npm view deepmerge version)"
-          if [ "$deepmerge_latest" != "4.3.1" ]; then
-            echo "deepmerge $deepmerge_latest is released: check GHSA-gcqx-w48m-w2h4 and drop its audit exception." >&2
-            exit 1
-          fi
           bun scripts/ci/check-audit-exception-upstreams.js
 
   cargo-audit:
@@ -151,6 +165,16 @@ jobs:
           if [ -s "$tree_output" ]; then
             echo "rkyv entered the active desktop feature graph; remove the audit ignore and update the dependency chain." >&2
             cat "$tree_output" >&2
+            exit 1
+          fi
+
+      - name: Assert chrono remains limited to the reviewed IMAP dependency
+        run: |
+          set -euo pipefail
+          chrono_tree="$(cargo tree --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --prefix none --depth 1 --invert chrono)"
+          if [ "$chrono_tree" != $'chrono v0.4.42\nimap v2.4.1' ]; then
+            echo "chrono dependency changed; review RUSTSEC-2026-0543 and remove or revise its exception." >&2
+            printf '%s\n' "$chrono_tree" >&2
             exit 1
           fi
 
@@ -186,6 +210,7 @@ jobs:
             --ignore RUSTSEC-2026-0370 \
             --ignore RUSTSEC-2026-0371 \
             --ignore RUSTSEC-2026-0372 \
+            --ignore RUSTSEC-2026-0543 \
             --file apps/desktop/src-tauri/Cargo.lock; then
             echo "cargo audit reported vulnerabilities or warnings, or failed." >&2
             exit 1

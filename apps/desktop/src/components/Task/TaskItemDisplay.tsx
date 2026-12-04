@@ -519,6 +519,14 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             label={`${t('taskEdit.assignedTo')}: ${assignedTo}`}
         />
     );
+    const renderChecklistMetadataBadge = () => checklistProgress && (
+        <MetadataBadge
+            variant="info"
+            icon={ListChecks}
+            label={`${checklistProgress.completed}/${checklistProgress.total}`}
+            ariaLabel={`${t('checklist.progress')}: ${checklistProgress.completed}/${checklistProgress.total}`}
+        />
+    );
     const renderMetadataRow = (className?: string, expanded = false) => (
         <div className={cn("flex flex-wrap items-center text-xs", className)}>
             {showProjectBadgeInMetadata && renderProjectBadge()}
@@ -629,20 +637,13 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                     </div>
                 </div>
             )}
-            {!expanded && checklistProgress && (
-                <MetadataBadge
-                    variant="info"
-                    icon={ListChecks}
-                    label={`${checklistProgress.completed}/${checklistProgress.total}`}
-                    ariaLabel={`${t('checklist.progress')}: ${checklistProgress.completed}/${checklistProgress.total}`}
-                />
-            )}
+            {!expanded && renderChecklistMetadataBadge()}
             {expanded && !isReference && showAgeBadge && (
                 <MetadataBadge
-                    variant="age"
+                    variant={task.status === 'someday' ? 'info' : 'age'}
                     icon={Clock}
                     label={ageLabel!}
-                    className={cn(
+                    className={task.status === 'someday' ? 'text-muted-foreground' : cn(
                         getTaskStaleness(task.createdAt) === 'fresh' && 'metadata-badge--age-fresh',
                         getTaskStaleness(task.createdAt) === 'aging' && 'metadata-badge--age-aging',
                         getTaskStaleness(task.createdAt) === 'stale' && 'metadata-badge--age-stale',
@@ -885,7 +886,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                         dense ? "mt-0.5" : "mt-1",
                         (overlayDragHandle || overlayQuickDone) && "pl-12"
                     ))}
-                    {!isReference && !showCompactMeta && !isViewOpen && (completionLabel || projectDeadlineLabel || appearsAtLabel || hasTimedStart || waitingAssignee) && (
+                    {!isReference && !showCompactMeta && !isViewOpen && (completionLabel || projectDeadlineLabel || appearsAtLabel || hasTimedStart || waitingAssignee || checklistProgress) && (
                         <div className={cn(
                             "flex flex-wrap items-center gap-2 text-xs text-muted-foreground",
                             dense ? "mt-0.5" : "mt-1",
@@ -906,6 +907,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                     title={exactStart}
                                 />
                             )}
+                            {renderChecklistMetadataBadge()}
                         </div>
                     )}
 
@@ -1203,7 +1205,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         }
                                         onStatusChange(status as TaskStatus);
                                     }}
-                                    triggerClassName={STATUS_PILL_CLASSES[task.status]}
+                                    triggerClassName={cn('status-pill', STATUS_PILL_CLASSES[task.status])}
                                     options={(['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as TaskStatus[])
                                         .map((status) => ({ value: status, label: t(`status.${status}`) }))}
                                 />

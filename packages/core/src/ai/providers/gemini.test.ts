@@ -142,6 +142,30 @@ describe('gemini provider request behavior', () => {
         expect(readThinkingConfig(fetchMock)).toEqual({ thinkingLevel: 'low' });
     });
 
+    it('uses low thinking on Gemini 3.8 Flash, which rejects minimal', async () => {
+        for (const model of ['gemini-3.8-flash', 'gemini-3.7-flash']) {
+            const fetchMock = vi.fn(async () => mockGeminiSuccess({ steps: ['Pick a date'] }));
+            globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+            const provider = createGeminiProvider({ provider: 'gemini', apiKey: 'k', model, thinkingBudget: 0 });
+            await provider.breakDownTask({ title: 'Plan trip' });
+
+            expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/gemini-3.8-flash:generateContent');
+            expect(readThinkingConfig(fetchMock)).toEqual({ thinkingLevel: 'low' });
+        }
+    });
+
+    it('sends a retired Gemini 2.5 Pro id as Gemini 3.8 Flash with a thinking level', async () => {
+        const fetchMock = vi.fn(async () => mockGeminiSuccess({ steps: ['Pick a date'] }));
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const provider = createGeminiProvider({ provider: 'gemini', apiKey: 'k', model: 'gemini-2.5-pro', thinkingBudget: 0 });
+        await provider.breakDownTask({ title: 'Plan trip' });
+
+        expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/gemini-3.8-flash:generateContent');
+        expect(readThinkingConfig(fetchMock)).toEqual({ thinkingLevel: 'low' });
+    });
+
     it('keeps sampling parameters and numeric thinking budgets for Gemini 2.5', async () => {
         const fetchMock = vi.fn(async () => mockGeminiSuccess({ steps: ['Pick a date'] }));
         globalThis.fetch = fetchMock as unknown as typeof fetch;

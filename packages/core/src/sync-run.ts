@@ -65,7 +65,7 @@ import type { SqliteReadToken } from './sqlite-adapter';
 import { buildMergeSummaryLog, buildPendingAttachmentUploadLogExtra } from './sync-log-utils';
 import { CLOCK_SKEW_THRESHOLD_MS } from './sync-types';
 import { appendSyncHistory, mergeAppData, performSyncCycle } from './sync';
-import { restoreDeviceLocalAiSettings } from './sync-merge-settings';
+import { restoreDeviceLocalSettings } from './sync-merge-settings';
 import { hasUncompactedPurgedTombstones } from './tombstone-compaction';
 import {
     isSyncRemoteMutationFenceError,
@@ -990,7 +990,7 @@ class SharedSyncRunMachine {
                 && computeAttachmentIdentityDigest(preSynced) === computeAttachmentIdentityDigest(inMemorySnapshot);
 
 
-            baseData = restoreDeviceLocalAiSettings(
+            baseData = restoreDeviceLocalSettings(
                 aligned ? preSynced : mergeAppData(preSynced, inMemorySnapshot),
                 inMemorySnapshot,
             );
@@ -1013,7 +1013,7 @@ class SharedSyncRunMachine {
                     === await runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(inMemorySnapshot), slicer)
                 : traceSection('sync:reconcileCheck', () => computeSyncChangeFingerprint(persisted) === computeSyncChangeFingerprint(inMemorySnapshot));
             const reconciled = aligned ? persisted : traceSection('sync:reconcileMerge', () => mergeAppData(persisted, inMemorySnapshot));
-            baseData = restoreDeviceLocalAiSettings(reconciled, inMemorySnapshot);
+            baseData = restoreDeviceLocalSettings(reconciled, inMemorySnapshot);
 
 
             matchesDisk = aligned && baseData === reconciled;
@@ -1142,7 +1142,7 @@ class SharedSyncRunMachine {
         await this.persistLocalDataWithTracking(() => {
             this.state.localSnapshotChangeAt = this.store.getLastDataChangeAt();
             const inMemorySnapshot = this.store.getInMemorySnapshot();
-            return restoreDeviceLocalAiSettings(mergeAppData(preSynced, inMemorySnapshot), inMemorySnapshot);
+            return restoreDeviceLocalSettings(mergeAppData(preSynced, inMemorySnapshot), inMemorySnapshot);
         });
     }
 
@@ -1321,7 +1321,7 @@ class SharedSyncRunMachine {
     }
 
     private async persistUnchangedSyncStatus(): Promise<void> {
-        this.hooks.onUnchangedSkip?.(this.state.localSnapshotChangeAt);
+        await this.hooks.onUnchangedSkip?.(this.state.localSnapshotChangeAt);
         this.store.setUiError(null);
         try {
             await this.storage.persistSyncStatus({
@@ -2124,7 +2124,7 @@ class SharedSyncRunMachine {
         mergedData = await this.runPostMergeAttachmentPhase(mergedData, markFastSyncStateUnsafe);
         this.notifier.tracePayload?.('post-attachment', mergedData, { backend: this.backend });
 
-        await this.hooks.cleanupAttachmentTempFiles?.();
+        await this.hooks.cleanupAttachmentTempFiles?.(mergedData);
 
         if (this.policy.attachmentPhasesEnabled
             && this.hooks.runAttachmentCleanup

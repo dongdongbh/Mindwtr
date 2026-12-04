@@ -6,7 +6,7 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { check, connect, evidenced, fail, inEditor, Stopped, tab, tagged } from './device.mjs';
+import { check, connect, evidenced, fail, inEditor, pendingAlarms, Stopped, tab, tagged } from './device.mjs';
 
 const replacementOnly = process.argv.includes('--replacement-only');
 const [serial, apkArg] = process.argv.slice(2).filter((arg) => arg !== '--replacement-only');
@@ -178,7 +178,7 @@ const editStoppedDb = async (...edit) => {
 let reminderSetting;
 
 
-const alarms = () => sh('dumpsys alarm').split(/\n(?=\s*(?:RTC_WAKEUP|RTC|ELAPSED_WAKEUP|ELAPSED) #\d+: Alarm\{)/)
+const alarms = () => pendingAlarms(sh('dumpsys alarm'))
     .filter((block) => block.includes(`*walarm*:${FIRE}`) && block.includes(PKG))
     .map((block) => ({ at: Number(/origWhen[= ](\d+)/.exec(block)?.[1] ?? NaN), exact: /\bwindow[= ]0\b/.test(block), block }));
 const alarmsAt = (ms) => alarms().filter((alarm) => alarm.at === ms);

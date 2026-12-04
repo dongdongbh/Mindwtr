@@ -12,7 +12,7 @@ import {
     getDefaultCopilotModel,
     getModelOptions,
 } from './ai/catalog';
-import { resolveAIRequestTimeoutSeconds } from './ai-config';
+import { DEFAULT_OPENAI_TRANSCRIBE_MODEL, resolveAIRequestTimeoutSeconds } from './ai-config';
 import { resolveI18nText, type I18nTemplateValues } from './i18n';
 import { WHISPER_MODELS, type WhisperModelDescriptor } from './whisper-models';
 
@@ -33,10 +33,10 @@ export const MOBILE_WHISPER_MODELS: WhisperModelDescriptor[] = WHISPER_MODELS
     .filter((model) => MOBILE_WHISPER_MODEL_IDS.has(model.id));
 export const MOBILE_DEFAULT_WHISPER_MODEL = MOBILE_WHISPER_MODELS[0]?.id ?? 'whisper-tiny';
 
-export const DEFAULT_OPENAI_STT_MODEL = 'gpt-transcribe';
-export const DEFAULT_GEMINI_STT_MODEL = 'gemini-3.6-flash';
-export const OPENAI_STT_MODEL_OPTIONS = ['gpt-transcribe', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'whisper-1'];
-export const GEMINI_STT_MODEL_OPTIONS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+export const DEFAULT_OPENAI_STT_MODEL = DEFAULT_OPENAI_TRANSCRIBE_MODEL;
+export const DEFAULT_GEMINI_STT_MODEL = 'gemini-3.8-flash';
+export const OPENAI_STT_MODEL_OPTIONS = [DEFAULT_OPENAI_STT_MODEL];
+export const GEMINI_STT_MODEL_OPTIONS = [DEFAULT_GEMINI_STT_MODEL, 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 
 
 export const AI_MODEL_FETCH_DEBOUNCE_MS = 400;

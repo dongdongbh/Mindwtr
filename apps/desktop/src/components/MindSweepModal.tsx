@@ -168,6 +168,7 @@ export function MindSweepModal({ isOpen, onClose, t, addTask }: MindSweepModalPr
                                     }
                                 }}
                                 placeholder={t('mindSweep.inputPlaceholder')}
+                                aria-label={t('mindSweep.inputPlaceholder')}
                                 className="flex-1 border border-border rounded-lg px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/40"
                             />
                             <button

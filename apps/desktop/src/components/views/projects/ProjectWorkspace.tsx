@@ -48,6 +48,7 @@ import { ListBulkActions } from '../list/ListBulkActions';
 import { TaskBulkOrganizeModal } from '../list/TaskBulkOrganizeModal';
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
+import { isImeComposing } from '../../../lib/ime';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { useMiddleMousePan } from './use-column-pan';
 import { appendProjectAttachments, useProjectAttachmentActions } from './useProjectAttachmentActions';
@@ -58,6 +59,7 @@ import { ProjectDetailsFields } from './ProjectDetailsFields';
 import { ProjectNotesSection } from './ProjectNotesSection';
 import { ProjectSectionActionsMenu } from './ProjectSectionActionsMenu';
 import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
+import { SectionNotesBlock } from './SectionNotesBlock';
 import { DraggableProjectTaskRow, SortableProjectTaskRow } from './SortableRows';
 import { SectionDropZone, SortableSectionHeader, getSectionHeaderId, getSectionContainerId, getSectionIdFromContainer, NO_SECTION_CONTAINER } from './section-dnd';
 import {
@@ -71,6 +73,30 @@ import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog
 
 
 const SECTION_NOTES_PREVIEW_MAX_CHARS = 300;
+const SECTION_NOTES_SKIP_LINE_RE = /^(?:[-*_]{3,}\s*|```.*)$/;
+
+function getSectionNotesPreview(description: string): { preview: string; tooltip: string } {
+    const firstLine = getInlineMarkdownPreview(description);
+    if (!firstLine) return { preview: '', tooltip: '' };
+    const nonEmptyLines = description
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .filter((line) => line.trim().length > 0 && !SECTION_NOTES_SKIP_LINE_RE.test(line.trim()));
+    const stripped = stripMarkdown(firstLine);
+    const hasMore = nonEmptyLines.length > 1
+        || stripped.length > SECTION_NOTES_PREVIEW_MAX_CHARS
+        || firstLine.length > SECTION_NOTES_PREVIEW_MAX_CHARS;
+    const truncatedPreview = firstLine.length > SECTION_NOTES_PREVIEW_MAX_CHARS
+        ? firstLine.slice(0, SECTION_NOTES_PREVIEW_MAX_CHARS).trimEnd()
+        : firstLine;
+    const truncatedTooltip = stripped.length > SECTION_NOTES_PREVIEW_MAX_CHARS
+        ? stripped.slice(0, SECTION_NOTES_PREVIEW_MAX_CHARS).trimEnd()
+        : stripped;
+    return {
+        preview: hasMore ? `${truncatedPreview}…` : truncatedPreview,
+        tooltip: hasMore ? `${truncatedTooltip}…` : truncatedTooltip,
+    };
+}
 
 const PROJECT_TASK_VIRTUALIZATION_THRESHOLD = 80;
 const PROJECT_TASK_ROW_ESTIMATE = 88;
@@ -646,8 +672,17 @@ export function ProjectWorkspace({
         return sortProjectTasks(projectTasks);
     }, [projectTasks, selectedProject, sortProjectTasks]);
 
+    const projectSections = useMemo(
+        () => getProjectSectionsForView(selectedProject, sections, allSections),
+        [allSections, sections, selectedProject],
+    );
+
+    const hasProjectSections = projectSections.length > 0;
+    const shouldExtractCompletedTasks = shouldGroupCompletedTasks && !hasProjectSections;
+    const shouldSortCompletedLastInSection = shouldGroupCompletedTasks && hasProjectSections;
+
     const { activeTasks: orderedProjectTasks, completedTasks: completedProjectTasks } = useMemo(() => {
-        if (!shouldGroupCompletedTasks) {
+        if (!shouldExtractCompletedTasks) {
             return { activeTasks: sortedProjectTasks, completedTasks: [] as Task[] };
         }
         const { activeTasks, completedTasks } = splitCompletedTasks(sortedProjectTasks);
@@ -655,15 +690,8 @@ export function ProjectWorkspace({
             activeTasks,
             completedTasks: projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks,
         };
-    }, [projectTaskSortBy, shouldGroupCompletedTasks, sortedProjectTasks]);
+    }, [projectTaskSortBy, shouldExtractCompletedTasks, sortedProjectTasks]);
 
-    const projectSections = useMemo(
-        () => getProjectSectionsForView(selectedProject, sections, allSections),
-        [allSections, sections, selectedProject],
-    );
-
-
-    const hasProjectSections = projectSections.length > 0;
     const columnsLayout = hasProjectSections && storedProjectLayout === 'columns';
     const columnsScrollRef = useRef<HTMLDivElement | null>(null);
     const handleColumnsPointerDown = useMiddleMousePan(columnsScrollRef);
@@ -695,6 +723,16 @@ export function ProjectWorkspace({
         if (currentIndex >= 0 && destination) handleReorderSection(sectionId, destination.id);
     };
 
+    const orderSectionTasks = useCallback((items: Task[]) => {
+        const sorted = sortProjectTasks(items);
+        if (!shouldSortCompletedLastInSection) return sorted;
+        const { activeTasks, completedTasks } = splitCompletedTasks(sorted);
+        return [
+            ...activeTasks,
+            ...(projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks),
+        ];
+    }, [projectTaskSortBy, shouldSortCompletedLastInSection, sortProjectTasks]);
+
     const sectionTaskGroups = useMemo(() => {
         if (!selectedProjectId || projectSections.length === 0) {
             return { sections: [] as Array<{ section: Section; tasks: Task[] }>, unsectioned: orderedProjectTasks };
@@ -718,11 +756,11 @@ export function ProjectWorkspace({
         return {
             sections: projectSections.map((section) => ({
                 section,
-                tasks: sortProjectTasks(tasksBySection.get(section.id) ?? []),
+                tasks: orderSectionTasks(tasksBySection.get(section.id) ?? []),
             })),
-            unsectioned: sortProjectTasks(unsectioned),
+            unsectioned: orderSectionTasks(unsectioned),
         };
-    }, [orderedProjectTasks, projectSections, selectedProjectId, sortProjectTasks]);
+    }, [orderSectionTasks, orderedProjectTasks, projectSections, selectedProjectId]);
 
 
     const [taskDragActive, setTaskDragActive] = useState(false);
@@ -860,6 +898,7 @@ export function ProjectWorkspace({
                     title: tFallback(t, 'common.delete', 'Delete'),
                     description: tFallback(t, 'list.confirmBatchDelete', 'Delete selected tasks?'),
                     confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                    destructive: true,
                     cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
                 });
                 return confirmed && Boolean(getMutableSelectedProject());
@@ -966,7 +1005,7 @@ export function ProjectWorkspace({
             if (cancelled) return;
             const el = document.querySelector(`[data-task-id="${highlightTaskId}"]`) as HTMLElement | null;
             if (el) {
-                el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                el.scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
                 return;
             }
             if (attempts >= 8) return;
@@ -1236,19 +1275,9 @@ export function ProjectWorkspace({
             : resolveText('projects.moveSectionDown', 'Move section down');
 
 
-        const notesPreview = hasNotes && !notesOpen
-            ? getInlineMarkdownPreview(group.section.description ?? '').slice(0, SECTION_NOTES_PREVIEW_MAX_CHARS)
-            : '';
-
-
-        const notesTooltip = notesPreview
-            ? (() => {
-                const stripped = stripMarkdown(getInlineMarkdownPreview(group.section.description ?? ''));
-                return stripped.length > SECTION_NOTES_PREVIEW_MAX_CHARS
-                    ? `${stripped.slice(0, SECTION_NOTES_PREVIEW_MAX_CHARS).trimEnd()}…`
-                    : stripped;
-            })()
-            : '';
+        const { preview: notesPreview, tooltip: notesTooltip } = hasNotes && !notesOpen && isCollapsed
+            ? getSectionNotesPreview(group.section.description ?? '')
+            : { preview: '', tooltip: '' };
         const moreOptionsLabel = resolveText('taskEdit.moreOptions', 'More options');
 
         const sectionFlowLabel = isPerSectionProject
@@ -1354,27 +1383,79 @@ export function ProjectWorkspace({
         </div>
     );
 
-    const renderSectionNotes = (section: Section) => {
-        if (!(sectionNotesOpen[section.id] ?? false)) return null;
-        if (isArchivedProject) {
+    const renderSectionNotes = (
+        section: Section,
+        isCollapsed: boolean,
+        orientation: 'vertical' | 'horizontal',
+    ) => {
+        const hasNotes = Boolean(section.description?.trim());
+        const isEditing = sectionNotesOpen[section.id] ?? false;
+        const compactPadding = orientation === 'horizontal';
+
+        if (!isEditing) {
+            if (isCollapsed || !hasNotes) return null;
             return (
-                <div className="border-b border-border/50 px-3 py-2 text-xs text-muted-foreground">
-                    <InlineMarkdown markdown={section.description || ''} interactiveLinks={false} />
-                </div>
+                <SectionNotesBlock
+                    markdown={section.description || ''}
+                    readOnly={isArchivedProject}
+                    compactPadding={compactPadding}
+                    onEdit={() => setSectionNotesOpen((prev) => ({ ...prev, [section.id]: true }))}
+                    t={t}
+                />
             );
         }
+
+        if (isArchivedProject) {
+            if (!hasNotes) return null;
+            return (
+                <SectionNotesBlock
+                    markdown={section.description || ''}
+                    readOnly
+                    compactPadding={compactPadding}
+                    onEdit={() => undefined}
+                    t={t}
+                />
+            );
+        }
+
+        const commitSectionNotes = (rawValue: string, closeAfter: boolean) => {
+            if (getMutableSelectedProject()) {
+                const nextValue = rawValue.trimEnd();
+                if ((section.description || '') !== nextValue) {
+                    updateSection(section.id, { description: nextValue || undefined });
+                }
+            }
+            if (closeAfter) {
+                setSectionNotesOpen((prev) => ({ ...prev, [section.id]: false }));
+            }
+        };
+
         return (
-            <div className="border-b border-border/50 px-3 py-2">
+            <div className={cn('border-b border-border/50 py-2 space-y-2', compactPadding ? 'px-3' : 'px-1')}>
                 <textarea
+                    autoFocus
                     className="min-h-[90px] w-full resize-y rounded border border-border bg-background p-2 text-xs focus:bg-accent/5 focus:outline-none"
                     placeholder={t('projects.sectionNotesPlaceholder')}
                     defaultValue={section.description || ''}
-                    onBlur={(event) => {
-                        if (!getMutableSelectedProject()) return;
-                        const nextValue = event.target.value.trimEnd();
-                        updateSection(section.id, { description: nextValue || undefined });
+                    onKeyDown={(event) => {
+                        if (isImeComposing(event)) return;
+                        if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            commitSectionNotes(event.currentTarget.value, true);
+                        }
                     }}
+                    onBlur={(event) => commitSectionNotes(event.target.value, false)}
                 />
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={() => setSectionNotesOpen((prev) => ({ ...prev, [section.id]: false }))}
+                        className="rounded border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                        {tFallback(t, 'common.done', 'Done')}
+                    </button>
+                </div>
             </div>
         );
     };
@@ -1388,23 +1469,26 @@ export function ProjectWorkspace({
                 onPointerDown={handleColumnsPointerDown}
                 className="flex items-start gap-3 overflow-x-auto pb-2"
             >
-                {sectionTaskGroups.sections.map((group, index) => (
-                    <ProjectSectionColumn
-                        key={group.section.id}
-                        id={getSectionContainerId(group.section.id)}
-                        header={renderSectionHeader(group, index, 'horizontal')}
-                        notes={renderSectionNotes(group.section)}
-                        collapsed={isArchivedProject
-                            ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
-                            : Boolean(group.section.isCollapsed)}
-                    >
-                        {(scrollRef) => (group.tasks.length > 0 ? (
-                            renderTasks(group.tasks, scrollRef)
-                        ) : (
-                            sectionEmptyState
-                        ))}
-                    </ProjectSectionColumn>
-                ))}
+                {sectionTaskGroups.sections.map((group, index) => {
+                    const isCollapsed = isArchivedProject
+                        ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
+                        : Boolean(group.section.isCollapsed);
+                    return (
+                        <ProjectSectionColumn
+                            key={group.section.id}
+                            id={getSectionContainerId(group.section.id)}
+                            header={renderSectionHeader(group, index, 'horizontal')}
+                            notes={renderSectionNotes(group.section, isCollapsed, 'horizontal')}
+                            collapsed={isCollapsed}
+                        >
+                            {(scrollRef) => (group.tasks.length > 0 ? (
+                                renderTasks(group.tasks, scrollRef)
+                            ) : (
+                                sectionEmptyState
+                            ))}
+                        </ProjectSectionColumn>
+                    );
+                })}
                 {showUnsectionedGroup && (
                     <ProjectSectionColumn
                         id={NO_SECTION_CONTAINER}
@@ -1453,29 +1537,32 @@ export function ProjectWorkspace({
 
         return (
             <div className="space-y-3">
-                {sectionTaskGroups.sections.map((group, index) => (
-                    <SectionDropZone
-                        key={group.section.id}
-                        id={getSectionContainerId(group.section.id)}
-                        className="border-b border-border/40 pb-3"
-                    >
-                        <div className="border-b border-border/50 px-1 py-3">
-                            {renderSectionHeader(group, index, 'vertical')}
-                        </div>
-                        {renderSectionNotes(group.section)}
-                        {!(isArchivedProject
-                            ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
-                            : Boolean(group.section.isCollapsed)) && (
-                            <div className="px-1 py-1">
-                                {group.tasks.length > 0 ? (
-                                    renderTasks(group.tasks)
-                                ) : (
-                                    sectionEmptyState
-                                )}
+                {sectionTaskGroups.sections.map((group, index) => {
+                    const isCollapsed = isArchivedProject
+                        ? (archivedSectionCollapsed[group.section.id] ?? group.section.isCollapsed ?? false)
+                        : Boolean(group.section.isCollapsed);
+                    return (
+                        <SectionDropZone
+                            key={group.section.id}
+                            id={getSectionContainerId(group.section.id)}
+                            className="border-b border-border/40 pb-3"
+                        >
+                            <div className="border-b border-border/50 px-1 py-3">
+                                {renderSectionHeader(group, index, 'vertical')}
                             </div>
-                        )}
-                    </SectionDropZone>
-                ))}
+                            {renderSectionNotes(group.section, isCollapsed, 'vertical')}
+                            {!isCollapsed && (
+                                <div className="px-1 py-1">
+                                    {group.tasks.length > 0 ? (
+                                        renderTasks(group.tasks)
+                                    ) : (
+                                        sectionEmptyState
+                                    )}
+                                </div>
+                            )}
+                        </SectionDropZone>
+                    );
+                })}
                 {showUnsectionedGroup && (
                     <SectionDropZone
                         id={NO_SECTION_CONTAINER}
@@ -1567,10 +1654,10 @@ export function ProjectWorkspace({
         const current = getMutableSelectedProject();
         if (!current) return;
         try {
-            await Promise.resolve(updateProject(current.id, { status: 'archived' }));
+            const result = await updateProject(current.id, { status: 'archived' }, 'complete');
+            if (!result.success) throw new Error(result.error);
         } catch (error) {
-            reportError('Failed to archive project', error);
-            showToast(tFallback(t, 'projects.archiveFailed', 'Failed to archive project'), 'error');
+            reportError('Failed to archive project', error, { userMessage: t('projects.archiveFailed') });
         }
     };
 
@@ -1610,6 +1697,7 @@ export function ProjectWorkspace({
                 title: tFallback(t, 'common.delete', 'Delete'),
                 description: t('projects.deleteConfirm'),
                 confirmLabel: tFallback(t, 'common.delete', 'Delete'),
+                destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
             });
             if (confirmed && getMutableSelectedProject()?.id === projectId) {
@@ -1738,21 +1826,23 @@ export function ProjectWorkspace({
         />
     ) : null;
 
+    const expandProjectsButton = showProjectsSidebarToggle ? (
+        <button
+            type="button"
+            onClick={onToggleProjectsSidebar}
+            className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            title={expandProjectsSidebarLabel}
+            aria-label={expandProjectsSidebarLabel}
+            aria-expanded={false}
+        >
+            <PanelLeftOpen className="h-4 w-4" />
+        </button>
+    ) : null;
+
     const projectSearch = (
         <div className="min-w-0 flex-1">
             <div data-project-search-row className="flex flex-col gap-2 sm:flex-row">
-                {showProjectsSidebarToggle && (
-                    <button
-                        type="button"
-                        onClick={onToggleProjectsSidebar}
-                        className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        title={expandProjectsSidebarLabel}
-                        aria-label={expandProjectsSidebarLabel}
-                        aria-expanded={false}
-                    >
-                        <PanelLeftOpen className="h-4 w-4" />
-                    </button>
-                )}
+                {!selectedProject && expandProjectsButton}
                 <div className="relative min-w-0 flex-1">
                     <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <input
@@ -1802,6 +1892,7 @@ export function ProjectWorkspace({
                                 </div>
                             )}
                             <ProjectDetailsHeader
+                                expandProjectsButton={expandProjectsButton}
                                 primaryAction={projectAddTaskButton}
                                 project={selectedProject}
                                 projectColor={getProjectColor(selectedProject, areaById, DEFAULT_AREA_COLOR, settings?.theme)}
@@ -1886,6 +1977,23 @@ export function ProjectWorkspace({
                                         onStartDateChange={(value) => updateMutableSelectedProject({ startDate: value || undefined })}
                                         dueDateValue={toDateInputValue(selectedProject.dueDate)}
                                         onDueDateChange={(value) => updateMutableSelectedProject({ dueDate: value || undefined })}
+                                        onRepeatAfterChange={async (updates) => {
+                                            const current = getMutableSelectedProject();
+                                            if (!current) return { success: false };
+                                            const state = useTaskStore.getState();
+                                            if (state.persistenceFailure) {
+                                                await state.retryPersistence();
+                                                if (getMutableSelectedProject()?.id !== current.id) return { success: false };
+                                                const latest = useTaskStore.getState();
+                                                const saved = latest._projectsById.get(current.id);
+                                                if (!latest.persistenceFailure && saved
+                                                    && saved.repeatAfterCount === updates.repeatAfterCount
+                                                    && saved.repeatAfterUnit === updates.repeatAfterUnit) {
+                                                    return { success: true };
+                                                }
+                                            }
+                                            return updateProject(current.id, updates);
+                                        }}
                                         reviewAtValue={toDateTimeLocalValue(selectedProject.reviewAt)}
                                         onReviewAtChange={(value) => updateMutableSelectedProject({ reviewAt: value || undefined })}
                                         readOnly={isArchivedProject}

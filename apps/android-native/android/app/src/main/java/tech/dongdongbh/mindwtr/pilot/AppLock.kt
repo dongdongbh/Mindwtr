@@ -94,6 +94,8 @@ internal class Relock(private val clock: () -> Long = SystemClock::elapsedRealti
 }
 
 
+internal fun skipsLockWithoutDeviceCredential(deviceSecure: Boolean?) = deviceSecure == false
+
 private val BIOMETRIC_UNUSABLE = setOf(BiometricPrompt.ERROR_HW_NOT_PRESENT, BiometricPrompt.ERROR_HW_UNAVAILABLE, BiometricPrompt.ERROR_NO_BIOMETRICS,
     BiometricPrompt.ERROR_UNABLE_TO_PROCESS, BiometricPrompt.ERROR_NO_SPACE)
 
@@ -106,6 +108,8 @@ class AppLock(private val shell: InboxViewModel) {
     var authenticating by mutableStateOf(false); private set
 
     var failure by mutableStateOf<String?>(null); private set
+
+    var deviceUnavailable by mutableStateOf(false); private set
 
     var locks by mutableIntStateOf(0); private set
     private var prompted = -1
@@ -130,13 +134,14 @@ class AppLock(private val shell: InboxViewModel) {
 
 
     internal fun stored(on: Boolean) {
+        if (on != enabled) deviceUnavailable = false
         enabled = on
         if (!on) { locked = false; failure = null }
     }
 
 
     fun paused(rotating: Boolean) {
-        if (!enabled || authenticating || rotating) return
+        if (!enabled || deviceUnavailable || authenticating || rotating) return
         relock.left(unlocked = !locked)
         locked = true
         failure = null
@@ -162,6 +167,13 @@ class AppLock(private val shell: InboxViewModel) {
     fun unlock() {
         if (!enabled || authenticating) return
         failure = null
+        if (debugProperty("app_lock_answer") != "yes" && skipsLockWithoutDeviceCredential(host?.get()?.getSystemService(KeyguardManager::class.java)?.isDeviceSecure)) {
+            deviceUnavailable = true
+            locked = false
+            shell.anyTime({ it.logLine("Native Android App lock skipped without a device lock releaseCheck=v1.4.0/app-lock-device-local",
+                JSONObject().put("releaseCheck", "v1.4.0/app-lock-device-local").put("outcome", "device-unavailable")) }, {})
+            return
+        }
         ask(t("appLock.prompt")) { reason -> if (reason == null) locked = false else failure = reason }
     }
 

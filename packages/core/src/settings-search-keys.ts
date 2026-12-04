@@ -52,6 +52,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         { key: 'defaultArea', section: 'captureDefault' },
         { key: 'captureSaveAudio', section: 'captureDefault' },
         { key: 'quickAddAutoClean', section: 'captureDefault' },
+        { key: 'fetchLinkTitles', section: 'captureDefault' },
         { key: 'naturalLanguageDates', section: 'captureDefault' },
         { key: 'markdownEditorAssist', section: 'captureDefault' },
         'weeklyReviewConfig',
@@ -118,6 +119,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         { key: 'importTickTick', section: 'importData' },
         { key: 'importDgt', section: 'importData' },
         { key: 'importOmniFocus', section: 'importData' },
+        { key: 'importMicrosoftTodo', section: 'importData' },
         { key: 'importMindwtrCsv', section: 'importData' },
         'attachmentsCleanup',
         'archiveRetention',
@@ -136,6 +138,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         'calendarSystemTitle',
         { key: 'calendarPushTitle', section: 'calendarSystemTitle' },
         { key: 'calendarPushTarget', section: 'calendarSystemTitle' },
+        { key: 'calendarPushIncludeStartDates', section: 'calendarSystemTitle' },
         'obsidianVault',
         { key: 'obsidianVaultPath', section: 'obsidianVault' },
         { key: 'obsidianScanFolders', section: 'obsidianVault' },
@@ -267,6 +270,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchIndexEntry[] =
 
 
 export const SETTINGS_SEARCH_MOBILE_EXCLUSIONS: Record<string, string> = {
+    importMicrosoftTodo: 'Microsoft To Do CSV import is available in desktop settings only.',
     mcpTitle: 'Bundled local MCP server is available in the desktop app only.',
     sandboxWorkspace: 'Sandbox workspace entry exists in desktop settings; mobile exposes it in its own settings screen.',
     featureTimeline: 'Timeline view exists on desktop only; the mobile GTD > Features screen has no row for it (#1145).',
@@ -296,6 +300,7 @@ export const SETTINGS_SEARCH_MOBILE_EXCLUSIONS: Record<string, string> = {
     calendarSystemTitle: 'Desktop system-calendar (EventKit/EDS) integration; mobile uses expo-calendar with its own screen.',
     calendarPushTitle: 'Part of the desktop system-calendar integration above.',
     calendarPushTarget: 'Part of the desktop system-calendar integration above.',
+    calendarPushIncludeStartDates: 'Part of the desktop system-calendar integration above.',
     obsidianVault: 'No Obsidian vault integration on mobile (desktop-only, needs local filesystem access).',
     obsidianVaultPath: 'Part of the desktop-only Obsidian integration above.',
     obsidianScanFolders: 'Part of the desktop-only Obsidian integration above.',

@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -47,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +101,30 @@ data class AttachmentRowView(
                 progress?.takeUnless { it.isNull("percentage") }?.getInt("percentage"))
         }
     }
+}
+
+
+internal const val CAMERA_CAPTURES_DIR = "camera-captures"
+
+internal fun cleanupStaleCameraCaptures(
+    cacheDir: File,
+    nowMs: Long = System.currentTimeMillis(),
+    maxAgeMs: Long = 24L * 60L * 60L * 1000L,
+): Int {
+    val dir = File(cacheDir, CAMERA_CAPTURES_DIR)
+    val files = dir.listFiles() ?: return 0
+    var removed = 0
+    for (file in files) {
+        if (file.isFile && nowMs - file.lastModified() >= maxAgeMs && file.delete()) removed += 1
+    }
+    return removed
+}
+
+internal fun createCameraCaptureFile(cacheDir: File, nowMs: Long = System.currentTimeMillis()): File {
+    cleanupStaleCameraCaptures(cacheDir, nowMs)
+    val dir = File(cacheDir, CAMERA_CAPTURES_DIR).apply { mkdirs() }
+    val suffix = UUID.randomUUID().toString().take(8)
+    return File(dir, "photo-$nowMs-$suffix.jpg")
 }
 
 
@@ -180,6 +204,17 @@ class AttachmentsModel(private val shell: InboxViewModel) {
         }
     }
 
+    fun addCapturedPhoto(owner: AttachmentOwner, file: File) {
+        val requestId = UUID.randomUUID().toString()
+        command(owner, "attachmentAddFile", requestId, onDone = { saved ->
+            runCatching { file.delete() }
+            if (saved) Log.i(CoreHost.TAG, "Native Android task photo captured releaseCheck=v1.4.0/android-take-photo outcome=attached")
+        }) { context ->
+            val uri = FileProvider.getUriForFile(context, attachmentAuthority(context), file)
+            JSONObject().put("requestId", requestId).put("source", "image").put("picked", picked(context, uri))
+        }
+    }
+
     fun openLink(owner: AttachmentOwner, editing: String? = null) {
         val record = editing?.let { id -> shell.editor?.attachmentsNow?.let(::JSONArray)?.let { list ->
             (0 until list.length()).map(list::getJSONObject).firstOrNull { it.getString("id") == id } } }
@@ -215,16 +250,23 @@ class AttachmentsModel(private val shell: InboxViewModel) {
     }
 
 
-    private fun command(owner: AttachmentOwner, kind: String, requestId: String, build: (Context) -> JSONObject) {
+    private fun command(
+        owner: AttachmentOwner,
+        kind: String,
+        requestId: String,
+        onDone: ((Boolean) -> Unit)? = null,
+        build: (Context) -> JSONObject,
+    ) {
         val context = shell.getApplication<android.app.Application>()
         if (owner.kind == "task") {
-            sendDraft(owner, kind, shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: return) { build(context) }
+            sendDraft(owner, kind, shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(false); return }, onDone) { build(context) }
             return
         }
 
         Thread({
             val input = runCatching { build(context).put("owner", ownerJson(owner)) }.getOrElse { failure ->
                 Log.w(CoreHost.TAG, "${attachmentLaunchLog("command", null, failure)} kind=$kind")
+                onDone?.invoke(false)
                 shell.ui { alert = failure.message }
                 return@Thread
             }
@@ -233,14 +275,24 @@ class AttachmentsModel(private val shell: InboxViewModel) {
     }
 
 
-    private fun sendDraft(owner: AttachmentOwner, kind: String, list: String, build: () -> JSONObject) {
+    private fun sendDraft(
+        owner: AttachmentOwner,
+        kind: String,
+        list: String,
+        onDone: ((Boolean) -> Unit)? = null,
+        build: () -> JSONObject,
+    ) {
         val draftOwner = JSONObject().put("kind", "task").put("taskId", owner.id).put("attachments", JSONArray(list))
         shell.perform { runtime ->
             val reply = runtime.attachmentRequest(DRAFT_REQUESTS.getValue(kind), build().put("owner", draftOwner).toString())
             shell.ui {
-                val now = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: return@ui
+                val now = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(false); return@ui }
 
-                if (draftMoved(list, now, reply)) shell.ui { sendDraft(owner, kind, now, build) } else answered(owner, kind, reply)
+                if (draftMoved(list, now, reply)) shell.ui { sendDraft(owner, kind, now, onDone, build) }
+                else {
+                    onDone?.invoke(reply.optString("kind") == "saved")
+                    answered(owner, kind, reply)
+                }
             }
         }
     }
@@ -405,11 +457,11 @@ internal fun attachmentLaunchLog(kind: String, uri: String?, failure: Throwable)
 }
 
 
-fun startAttachmentPlan(context: Context, plan: JSONObject, t: (String) -> String, diagnostic: (String) -> Unit) {
+fun startAttachmentPlan(context: Context, plan: JSONObject, diagnostic: (String) -> Unit) {
     if (plan.getString("kind") == "link") {
 
         val uri = plan.getString("uri")
-        openExternalLink(context, uri, t, { failure -> Log.w(CoreHost.TAG, attachmentLaunchLog("link", uri, failure)) }, diagnostic)
+        openExternalLink(context, uri, { failure -> Log.w(CoreHost.TAG, attachmentLaunchLog("link", uri, failure)) }, diagnostic)
         return
     }
     val raw = plan.getString("uri")
@@ -458,18 +510,62 @@ private fun AttachmentButton(icon: ImageVector, label: String, enabled: Boolean,
 @Composable
 fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean) = with(model.attachments) {
     val c = LocalTheme.current.colors
+    val context = LocalContext.current
     val owner = AttachmentOwner("task", editor.id)
+    var photoChoiceOpen by remember { mutableStateOf(false) }
+    var pendingCapturePath by rememberSaveable(editor.id) { mutableStateOf<String?>(null) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { addPicked(owner, "file", it) } }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { addPicked(owner, "image", it) } }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        val path = pendingCapturePath
+        pendingCapturePath = null
+        val file = path?.let(::File) ?: return@rememberLauncherForActivityResult
+        if (captured && file.isFile && file.length() > 0L) {
+            addCapturedPhoto(owner, file)
+        } else {
+            runCatching { file.delete() }
+            Log.i(CoreHost.TAG, "Native Android task photo capture cancelled releaseCheck=v1.4.0/android-take-photo outcome=cancelled")
+        }
+    }
     LaunchedEffect(editor.id, editor.attachmentsNow, downloading, model.busy) { if (!model.busy) readEditor() }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AttachmentButton(Ionicons.DocumentAttachOutline, t("attachments.addFile"), !locked, Modifier.weight(1f), "attachment-add-file") { pickFile.launch(arrayOf("*/*")) }
         AttachmentButton(Ionicons.ImageOutline, t("attachments.addPhoto"), !locked, Modifier.weight(1f), "attachment-add-photo") {
-            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            photoChoiceOpen = true
         }
         AttachmentButton(Ionicons.LinkOutline, t("attachments.addLink"), !locked, Modifier.weight(1f), "attachment-add-link") { openLink(owner) }
+    }
+    if (photoChoiceOpen) {
+        ThemedAlert(
+            title = t("attachments.addPhoto"),
+            message = null,
+            buttons = listOf(
+                AlertButton(t("attachments.takePhoto"), "default", "attachment-take-photo") {
+                    photoChoiceOpen = false
+                    var file: File? = null
+                    try {
+                        val output = createCameraCaptureFile(context.cacheDir)
+                        file = output
+                        val uri = FileProvider.getUriForFile(context, attachmentAuthority(context), output)
+                        pendingCapturePath = output.absolutePath
+                        takePhoto.launch(uri)
+                    } catch (failure: Exception) {
+                        pendingCapturePath = null
+                        runCatching { file?.delete() }
+                        Log.w(CoreHost.TAG, "Native Android task photo capture unavailable releaseCheck=v1.4.0/android-take-photo outcome=unavailable error=${failure.javaClass.simpleName}")
+                        showAlert(t("attachments.cameraUnavailable"))
+                    }
+                },
+                AlertButton(t("attachments.chooseFromLibrary"), "default", "attachment-choose-photo") {
+                    photoChoiceOpen = false
+                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                AlertButton(t("common.cancel"), "cancel", "attachment-photo-cancel") { photoChoiceOpen = false },
+            ),
+            onDismiss = { photoChoiceOpen = false },
+        )
     }
     if (editorRows.isEmpty()) Text(t("common.none"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp))
 
@@ -548,10 +644,9 @@ fun ProjectAttachments(model: InboxViewModel, projectId: String) = with(model.at
 @Composable
 fun AttachmentOverlays(model: InboxViewModel) = with(model.attachments) {
     val context = LocalContext.current
-    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan, ::t) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
+    LaunchedEffect(launch) { launch?.let { plan -> launched(); startAttachmentPlan(context, plan) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "attachment") }, {}) } } }
     alert?.let { message ->
-        AlertDialog(onDismissRequest = ::dismissAlert, title = { Text(t("attachments.title")) }, text = { Text(message) },
-            confirmButton = { TextButton(onClick = ::dismissAlert) { Text(t("common.ok")) } })
+        ThemedAlert(t("attachments.title"), message, onDismiss = ::dismissAlert)
     }
     link?.let { LinkSheetDialog(model, it) }
     view?.let { shown -> if (shown.kind == "image") ImagePreview(model, shown) else AudioPlayer(model, shown) }

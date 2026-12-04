@@ -3,9 +3,10 @@
 
 import {
     getSettingsSearchEntries,
-    getSettingsSearchEntryKeys,
     resolveSettingsSearchI18nKey,
+    SETTINGS_SEARCH_INDEX,
     SETTINGS_SEARCH_MOBILE_EXCLUSIONS,
+    type SettingsSearchIndexEntry,
     type SettingsSearchPageId,
 } from './settings-search-keys';
 import { einkSafeColor } from './color-constants';
@@ -53,12 +54,27 @@ function mobileI18nKey(key: string): string {
     return MOBILE_SEARCH_KEY_OVERRIDES[key] ?? resolveSettingsSearchI18nKey(key);
 }
 
+const MOBILE_ROW_FOR_KEY: Partial<Record<string, { row: SettingsMenuRowId; section: string }>> = {
+    fetchLinkTitles: { row: 'general', section: 'privacy' },
+};
+
+function mobileRowEntries(row: SettingsMenuRowId): SettingsSearchIndexEntry[] {
+    const pages = DESKTOP_PAGES_FOR_ROW[row];
+    const own = pages.flatMap((pageId) => getSettingsSearchEntries(pageId))
+        .filter((entry) => (MOBILE_ROW_FOR_KEY[entry.key]?.row ?? row) === row);
+    const moved = SETTINGS_SEARCH_INDEX.filter((entry) => !pages.includes(entry.pageId))
+        .flatMap((entry) => {
+            const target = MOBILE_ROW_FOR_KEY[entry.key];
+            return target?.row === row ? [{ ...entry, section: target.section }] : [];
+        });
+    return [...own, ...moved];
+}
+
 function derivedRowKeys(row: SettingsMenuRowId): string[] {
-    return DESKTOP_PAGES_FOR_ROW[row].flatMap((pageId) =>
-        getSettingsSearchEntryKeys(pageId)
-            .filter((key) => key !== 'backgroundSync' && !(key in SETTINGS_SEARCH_MOBILE_EXCLUSIONS))
-            .map(mobileI18nKey),
-    );
+    return mobileRowEntries(row)
+        .map((entry) => entry.key)
+        .filter((key) => key !== 'backgroundSync' && !(key in SETTINGS_SEARCH_MOBILE_EXCLUSIONS))
+        .map(mobileI18nKey);
 }
 
 
@@ -135,21 +151,19 @@ export function findSettingsMenuMatch(
         return value && value !== key ? value : null;
     };
     let fallback: SettingsMenuMatch | null = null;
-    for (const pageId of DESKTOP_PAGES_FOR_ROW[id]) {
-        for (const entry of getSettingsSearchEntries(pageId)) {
-            if (entry.key in SETTINGS_SEARCH_MOBILE_EXCLUSIONS) continue;
-            const title = label(mobileI18nKey(entry.key));
-            if (!title || title === rowTitle) continue;
-            const lower = title.toLowerCase();
-            if (!lower.includes(q)) continue;
-            const sectionTitle = entry.section ? label(mobileI18nKey(entry.section)) : null;
-            const match: SettingsMenuMatch = {
-                title,
-                path: sectionTitle && sectionTitle !== title ? `${rowTitle} → ${sectionTitle}` : rowTitle,
-            };
-            if (lower.startsWith(q)) return match;
-            fallback = fallback ?? match;
-        }
+    for (const entry of mobileRowEntries(id)) {
+        if (entry.key in SETTINGS_SEARCH_MOBILE_EXCLUSIONS) continue;
+        const title = label(mobileI18nKey(entry.key));
+        if (!title || title === rowTitle) continue;
+        const lower = title.toLowerCase();
+        if (!lower.includes(q)) continue;
+        const sectionTitle = entry.section ? label(mobileI18nKey(entry.section)) : null;
+        const match: SettingsMenuMatch = {
+            title,
+            path: sectionTitle && sectionTitle !== title ? `${rowTitle} → ${sectionTitle}` : rowTitle,
+        };
+        if (lower.startsWith(q)) return match;
+        fallback = fallback ?? match;
     }
     return fallback;
 }

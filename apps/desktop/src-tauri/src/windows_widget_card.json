@@ -1,0 +1,57 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "${headerTitle}",
+      "weight": "Bolder",
+      "size": "Medium",
+      "wrap": false
+    },
+    {
+      "type": "TextBlock",
+      "text": "${subtitle}",
+      "isSubtle": true,
+      "size": "Small",
+      "spacing": "None",
+      "wrap": false
+    },
+    {
+      "type": "TextBlock",
+      "$when": "${showEmptyMessage}",
+      "text": "${emptyMessage}",
+      "isSubtle": true,
+      "wrap": true
+    },
+    {
+      "type": "Container",
+      "$data": "${items}",
+      "spacing": "Small",
+      "selectAction": {
+        "type": "Action.Execute",
+        "verb": "openTask",
+        "data": {
+          "taskId": "${taskId}"
+        },
+        "tooltip": "${title}"
+      },
+      "items": [
+        {
+          "type": "TextBlock",
+          "text": "• ${title}",
+          "wrap": false,
+          "maxLines": 1
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Execute",
+      "verb": "quickCapture",
+      "title": "${captureLabel}"
+    }
+  ]
+}

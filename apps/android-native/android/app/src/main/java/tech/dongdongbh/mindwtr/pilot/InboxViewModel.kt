@@ -2,6 +2,7 @@ package tech.dongdongbh.mindwtr.pilot
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -96,6 +97,14 @@ private val REFUSABLE = setOf("complete", "completeUndo", "inboxDecisionUndo", "
 internal fun refusedUnwritten(kind: String?, message: String) =
     message.startsWith("STALE_REVISION") || (kind in REFUSABLE && UPDATE_REFUSALS.any { message.startsWith(it) })
         || (kind in setOf("completeUndo", "inboxDecisionUndo") && message.startsWith("ACTION_FAILED"))
+
+internal fun projectSectionFolds(prefs: SharedPreferences, projectId: String): JSONArray =
+    GroupCollapse.axis(prefs, "all", "project:$projectId", 200).let { ids ->
+        JSONArray().apply { for (index in 0 until ids.length()) ids.getString(index).takeIf { it.isNotBlank() && it.length <= 500 }?.let(::put) }
+    }
+
+internal fun toggleProjectSectionFold(prefs: SharedPreferences, projectId: String, sectionId: String) =
+    GroupCollapse.toggle(prefs, "all", "project:$projectId", sectionId)
 
 private fun JSONObject.metaPart(): MetaPart = MetaPart(
     getString("kind"), getString("text"), getBoolean("detail"), text("dotColor"), text("tone"),
@@ -962,9 +971,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun editFields(values: Map<String, Any?>) =
+    fun editFields(values: Map<String, Any?>) {
+        if ("projectId" in values || "areaId" in values) ai.destinationEdited()
         editDraft(JSONObject().put("type", "fields").put("patch", JSONObject().apply { values.forEach { (field, value) -> put(field, value ?: JSONObject.NULL) } }))
-
+    }
 
     internal fun applyAIEdit(edit: JSONObject) {
         val current = editor ?: return
@@ -1019,6 +1029,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun closeEditor(settle: Boolean = true) {
         if (settle && editor?.previewCompletionSeq != null) return
         val closed = editor
+        completedAt.closeEditorPicker()
 
         editor?.takeIf { discardSettles(settle, pendingSave != null, it.attachments != null, it.readOnly) }?.let { closing ->
             val from = closing.attachmentsFrom ?: closing.model.attachmentsBase
@@ -1064,13 +1075,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             attachments = current.attachmentsSave), failedAction)
 
 
-    fun completeEditor() {
+    fun completeEditor(backdated: JSONObject? = null) {
         val current = editor ?: return
         if (!writable || busy || failedAction != null || pendingSave != null || current.readOnly || current.previewCompletionSeq != null
             || current.checklistStructurePending || ai.working == "editor") return
         val view = taskView?.takeIf { it.optString("id") == current.id } ?: return
         if (view.menuObjects("rows").none { it.optString("type") == "status" && it.menuText("completeLabel") != null }) return
-        val queued = current.previewCompletionQueued()
+        val queued = current.previewCompletionQueued(backdated)
         if (queued === current) return
         keepEditor(queued)
         saveQueued = true
@@ -1106,7 +1117,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
             acknowledged(action)
             if (action.attachments.isNotEmpty()) attachments.settleSaved(runtime, action.id, JSONObject(action.attachments))
-            if (previewCompletion) Log.i(CoreHost.TAG, "Native Android Preview task completion saved releaseCheck=v1.3.9/preview-mark-done platform=android outcome=saved")
+            if (previewCompletion) {
+                if (action.patch["completedAt"] != null) {
+                    Log.i(CoreHost.TAG, "Preview task saved with selected completion time releaseCheck=v1.3.10/preview-backdated-completion platform=android outcome=saved")
+                } else {
+                    Log.i(CoreHost.TAG, "Native Android Preview task completion saved releaseCheck=v1.3.9/preview-mark-done platform=android outcome=saved")
+                }
+            }
             ui {
                 if (!previewCompletion || editor?.session == owner?.session) {
                     editorMenu.saved(action.id)
@@ -1297,8 +1314,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun toggleFocusSection(key: String) {
-        focusView = focusView.with(mapOf(key to !focusView.isOpen(key)))
+    fun toggleFocusSection(key: String, shown: Map<String, Boolean>) {
+        focusView = focusView.toggledSection(key, shown)
         focusView.save(prefs)
     }
 
@@ -1321,8 +1338,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun setOtherFocusSections(open: Boolean) {
-        focusView = focusView.with(FOCUS_SECTION_KEYS.associateWith { it == "focus" || open })
+    fun toggleFocusOnly() {
+        focusView = focusView.toggledFocusOnly()
         focusView.save(prefs)
     }
 
@@ -1684,13 +1701,14 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun openProjectCapture(projectId: String) {
+    fun openProjectCapture(projectId: String, sectionId: String? = null) {
         if (capture != null || captureModal.open != null) return
-        val params = JSONObject().put("initialProps", JSONObject().put("projectId", projectId).put("status", "next").toString())
+        val initialProps = JSONObject().put("projectId", projectId).put("status", "next").put("sectionId", sectionId)
+        val params = JSONObject().put("initialProps", initialProps.toString())
             .put("returnTo", "/projects-screen?projectId=${android.net.Uri.encode(projectId)}")
         perform { runtime ->
             val reply = runtime.menuRead("captureModalOpen", JSONObject().put("params", params).toString())
-            ui { val back = projectReturn; closeProject(); keepProjectReturn(back); captureModal.opened(params, reply) }
+            ui { captureModal.opened(params, reply) }
         }
     }
 
@@ -2276,14 +2294,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     internal fun followMarkdownLink(context: Context, target: JSONObject) {
         when (target.getString("kind")) {
-            "external" -> openExternalLink(context, target.getString("href"), { t(it) }) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
+            "external" -> openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
             "task" -> openEditor(target.getString("id"), "view")
             "project" -> openProject(target.getString("id"))
         }
     }
 
     fun openProject(id: String) {
-        if (id != openProjectId) { projectCompletedCollapsed = true; projectDetails.resetFilters() }
+        if (id != openProjectId) {
+            projectCompletedCollapsed = true
+            projectDetails.resetFilters()
+        }
         val mine = ++issued
         perform { runtime ->
             val detail = readProject(runtime, id, null, PAGE)
@@ -2308,7 +2329,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         keepProjectReturn(null)
         menu.endBulk("project")
         project = null
-
         projectDetails.follow(null)
     }
 
@@ -2392,6 +2412,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         runtime.menuRead("projectDetailFilterView", JSONObject().put("projectId", id).put("offset", offset).put("limit", PAGE)
             .apply { if (revision.isNotEmpty()) put("revision", revision) }
             .put("showCompleted", projectShowCompleted).put("completedCollapsed", projectCompletedCollapsed)
+            .put("collapsedSectionIds", projectSectionFolds(prefs, id))
             .put("filters", projectDetails.listFilterState).put("filterSheetOpen", projectDetails.listFilterSheet != null)
             .apply { filterEdit?.let { put("filterEdit", it) } }.toString())
 
@@ -2417,6 +2438,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun toggleProjectCompleted() {
         projectCompletedCollapsed = !projectCompletedCollapsed
+        refreshProjects()
+    }
+
+    fun toggleProjectSection(sectionId: String) {
+        toggleProjectSectionFold(prefs, openProjectId ?: return, sectionId)
         refreshProjects()
     }
 

@@ -602,15 +602,15 @@ describe('ProjectWorkspace reference sections', () => {
     });
 });
 
-describe('ProjectWorkspace section notes preview', () => {
+describe('ProjectWorkspace section notes display', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         useUiStore.setState({ editingTaskId: null, projectLayouts: {} });
         window.localStorage.clear();
     });
 
-    const withNotes = (description?: string): Section[] => [
-        { ...planning, description },
+    const withNotes = (description?: string, isCollapsed = false): Section[] => [
+        { ...planning, description, isCollapsed },
         shipping,
     ];
 
@@ -618,17 +618,32 @@ describe('ProjectWorkspace section notes preview', () => {
         Array.from(container.querySelectorAll('[data-section-notes-preview]'))
             .map((node) => node.textContent);
 
-    it('shows the first notes line under the section header, markdown markers stripped', () => {
+    const bodyTexts = (container: HTMLElement) =>
+        Array.from(container.querySelectorAll('[data-section-notes-body]'))
+            .map((node) => node.textContent);
+
+    it('renders full formatted markdown under expanded sections by default', () => {
         const { container } = renderWorkspace({
-            store: { sections: withNotes('# Kickoff **scope**\n\nSecond line') },
+            store: { sections: withNotes('* Topic 1\n* Topic 2\n* Topic 3\n* Topic 4') },
         });
 
-        expect(previewTexts(container)).toEqual(['Kickoff scope']);
+        expect(previewTexts(container)).toEqual([]);
+        const items = Array.from(container.querySelectorAll('[data-section-notes-body] li')).map((node) => node.textContent);
+        expect(items).toEqual(['Topic 1', 'Topic 2', 'Topic 3', 'Topic 4']);
     });
 
-    it('strips markdown from the tooltip and ellipsises what it cut', () => {
+    it('shows the first notes line with ellipsis when a multi-line section is collapsed', () => {
+        const { container } = renderWorkspace({
+            store: { sections: withNotes('# Kickoff **scope**\n\nSecond line', true) },
+        });
+
+        expect(bodyTexts(container)).toEqual([]);
+        expect(previewTexts(container)).toEqual(['Kickoff scope…']);
+    });
+
+    it('strips markdown from the collapsed tooltip and ellipsises what it cut', () => {
         const longNotes = `**Bold** [label](https://example.com) ${'x'.repeat(400)}`;
-        const { container } = renderWorkspace({ store: { sections: withNotes(longNotes) } });
+        const { container } = renderWorkspace({ store: { sections: withNotes(longNotes, true) } });
 
         const title = container.querySelector('[data-section-notes-preview]')?.getAttribute('title') ?? '';
 
@@ -638,42 +653,148 @@ describe('ProjectWorkspace section notes preview', () => {
         expect(title.endsWith('…')).toBe(true);
     });
 
-    it('shows the preview in the columns layout too', () => {
+    it('shows rendered notes in the columns layout too', () => {
         const { container } = renderWorkspace({
             layout: 'columns',
-            store: { sections: withNotes('Natural planning: purpose first') },
+            store: { sections: withNotes('* Natural planning\n* Purpose first') },
         });
 
         const columns = container.querySelectorAll('[data-project-section-columns] > div');
-        expect(columns[0].querySelector('[data-section-notes-preview]')?.textContent)
-            .toBe('Natural planning: purpose first');
-        expect(columns[1].querySelector('[data-section-notes-preview]')).toBeNull();
+        const items = Array.from(columns[0].querySelectorAll('[data-section-notes-body] li')).map((node) => node.textContent);
+        expect(items).toEqual(['Natural planning', 'Purpose first']);
+        expect(columns[1].querySelector('[data-section-notes-body]')).toBeNull();
     });
 
     it('renders nothing for empty or whitespace-only notes', () => {
         const { container } = renderWorkspace({ store: { sections: withNotes('   \n  ') } });
         expect(previewTexts(container)).toEqual([]);
+        expect(bodyTexts(container)).toEqual([]);
 
         const { container: undefinedNotes } = renderWorkspace({ store: { sections: withNotes() } });
         expect(previewTexts(undefinedNotes)).toEqual([]);
+        expect(bodyTexts(undefinedNotes)).toEqual([]);
     });
 
-
-    it('hides that section\'s preview while its notes editor is open', () => {
-        const { container, getAllByRole } = renderWorkspace({
+    it('switches a section note between rendered view and editor via menu, double-click, and Escape', () => {
+        const updateSection = vi.fn();
+        const { container, getAllByRole, getByPlaceholderText, queryByPlaceholderText } = renderWorkspace({
             store: {
                 sections: [
                     { ...planning, description: 'Planning notes' },
                     { ...shipping, description: 'Shipping notes' },
                 ],
+                updateSection,
             },
         });
 
-        expect(previewTexts(container)).toEqual(['Planning notes', 'Shipping notes']);
+        expect(bodyTexts(container)).toEqual(['Planning notes', 'Shipping notes']);
 
         fireEvent.click(getAllByRole('button', { name: 'More options: Planning' })[0]);
         fireEvent.click(getAllByRole('menuitem', { name: 'Section notes' })[0]);
 
-        expect(previewTexts(container)).toEqual(['Shipping notes']);
+        expect(bodyTexts(container)).toEqual(['Shipping notes']);
+        const textarea = getByPlaceholderText('projects.sectionNotesPlaceholder') as HTMLTextAreaElement;
+        fireEvent.change(textarea, { target: { value: 'Updated planning notes' } });
+        fireEvent.keyDown(textarea, { key: 'Escape' });
+
+        expect(updateSection).toHaveBeenCalledWith(planning.id, { description: 'Updated planning notes' });
+        expect(queryByPlaceholderText('projects.sectionNotesPlaceholder')).not.toBeInTheDocument();
+
+        fireEvent.doubleClick(container.querySelectorAll('[data-section-notes-body]')[1]);
+        expect(getByPlaceholderText('projects.sectionNotesPlaceholder')).toBeInTheDocument();
+    });
+});
+
+describe('ProjectWorkspace completed tasks in sections (#1631)', () => {
+    it('shows completed tasks at the bottom of their own sections in list layout without a separate Done group', () => {
+        const { container } = renderWorkspace({
+            layout: 'list',
+            props: { showCompletedTasks: true },
+            store: {
+                sections: [planning, shipping],
+                allTasks: [
+                    task('plan-done-old', 'Old plan', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T09:00:00.000Z',
+                    }),
+                    task('plan-done-new', 'New plan', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        order: 1,
+                        completedAt: '2026-05-12T11:00:00.000Z',
+                    }),
+                    task('ship-done', 'Done ship', {
+                        sectionId: shipping.id,
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T10:00:00.000Z',
+                    }),
+                    task('ship-active', 'Active ship', {
+                        sectionId: shipping.id,
+                        status: 'next',
+                        order: 1,
+                    }),
+                    task('loose-done', 'Loose done', {
+                        status: 'done',
+                        order: 0,
+                        completedAt: '2026-05-12T12:00:00.000Z',
+                    }),
+                ],
+            },
+        });
+
+        expect(container.querySelector('[data-project-completed-toggle]')).not.toBeInTheDocument();
+        expect(Array.from(container.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'plan-done-new',
+            'plan-done-old',
+            'ship-active',
+            'ship-done',
+            'loose-done',
+        ]);
+    });
+
+    it('shows completed tasks inside their matching columns and keeps selected sort order', () => {
+        const { container } = renderWorkspace({
+            layout: 'columns',
+            props: { showCompletedTasks: true },
+            store: {
+                projects: [{ ...project, taskSortBy: 'title' }],
+                sections: [planning, shipping],
+                allTasks: [
+                    task('plan-done-z', 'Zulu done', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T12:00:00.000Z',
+                    }),
+                    task('plan-done-a', 'Alpha done', {
+                        sectionId: planning.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T08:00:00.000Z',
+                    }),
+                    task('ship-done', 'Beta done', {
+                        sectionId: shipping.id,
+                        status: 'done',
+                        completedAt: '2026-05-12T10:00:00.000Z',
+                    }),
+                    task('ship-active', 'Gamma active', {
+                        sectionId: shipping.id,
+                        status: 'next',
+                    }),
+                ],
+            },
+        });
+
+        expect(container.querySelector('[data-project-completed-toggle]')).not.toBeInTheDocument();
+        const columns = container.querySelectorAll('[data-project-section-columns] > div');
+        expect(Array.from(columns[0].querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'plan-done-a',
+            'plan-done-z',
+        ]);
+        expect(Array.from(columns[1].querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'))).toEqual([
+            'ship-active',
+            'ship-done',
+        ]);
     });
 });

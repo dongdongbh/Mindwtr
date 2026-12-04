@@ -15,6 +15,7 @@ val LABEL_KEYS = listOf(
     "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.done", "common.edit", "common.back",
     "agenda.laterToday",
 
+    "settings.reminderSoundVibration", "settings.pomodoroAlertPermissionAction", "settings.feedback.actionFailed",
     "settings.lastSyncError", "settings.feedbackFailed",
     "common.cancel", "common.close", "common.save", "common.ok", "common.clear", "common.discard", "settings.dateOnlyReminderChooseTime",
 
@@ -33,7 +34,7 @@ val LABEL_KEYS = listOf(
 
     "taskEdit.scheduling", "taskEdit.organization", "taskEdit.details", "taskEdit.editorLayoutHelpLabel", "taskEdit.editorLayoutHelpText",
     "task.destination", "taskEdit.areaLabel", "taskEdit.noAreaOption", "taskEdit.sectionLabel", "taskEdit.noSectionOption",
-    "taskEdit.contextsLabel", "taskEdit.contextsPlaceholder", "taskEdit.tagsLabel", "taskEdit.tagsPlaceholder",
+    "taskEdit.contextsLabel", "taskEdit.contextsPlaceholder", "taskEdit.tagsLabel", "taskEdit.tagsPlaceholder", "settings.browse",
     "taskEdit.energyLevel", "energyLevel.low", "energyLevel.medium", "energyLevel.high",
     "taskEdit.assignedTo", "taskEdit.assignedToPlaceholder", "taskEdit.timeEstimateLabel", "taskEdit.locationLabel",
     "taskEdit.locationPlaceholder", "taskEdit.descriptionPlaceholder", "taskEdit.reviewDateLabel", "calendar.changeTime",
@@ -53,7 +54,7 @@ val LABEL_KEYS = listOf(
     "status.inbox", "status.next", "status.waiting", "status.someday", "status.reference", "status.done",
     "priority.low", "priority.medium", "priority.high", "priority.urgent",
     "projects.activeSection", "projects.deferredSection", "projects.closed", "projects.noArea", "projects.noNextAction",
-    "common.tasks", "filters.starred", "projects.availableNextAction", "projects.laterInSequence",
+    "common.tasks", "filters.starred",
     "markdown.expand", "markdown.collapse",
     "common.error", "markdown.openLinkFailed", "markdown.copyLink", "markdown.copyLinkFailed",
     "inbox.empty", "inbox.emptyAddHint", "agenda.allClear", "agenda.noTasks", "projects.empty",
@@ -71,7 +72,9 @@ val LABEL_KEYS = listOf(
     "tab.menu", "settings.syncBadgeSyncing", "settings.syncBadgeHealthy", "settings.syncBadgeWarning",
     "waiting.title", "someday.title", "nav.reference", "nav.history", "taskEdit.moreOptions", "common.search",
     "filters.excluded", "filters.remove", "filters.clear", "filters.active", "filters.contexts", "filters.projects", "filters.timeEstimate",
-    "filters.more", "filters.priority", "bulk.selected", "viewSections.add", "viewSections.nameHint", "viewSections.namePlaceholder", "common.all",
+    "filters.taskDates", "filters.anyTime", "filters.datePreset.today", "filters.datePreset.next_7_days", "filters.datePreset.overdue_next_7_days",
+    "filters.datePreset.next_14_days", "filters.datePreset.next_30_days", "filters.datePreset.upcoming",
+    "filters.more", "filters.priority", "bulk.selected", "viewSections.add", "viewSections.addTask", "viewSections.nameHint", "viewSections.namePlaceholder", "common.all",
 
     "contexts.title", "trash.title", "nav.review", "projects.title", "tab.review", "nav.contexts", "nav.done", "common.delete", "task.aria.delete",
     "common.noMatches", "review.markReviewed", "review.markReviewedDone", "review.advanceWeek", "task.select", "task.deselect",
@@ -85,12 +88,13 @@ val LABEL_KEYS = listOf(
     "appLock.title", "appLock.description", "appLock.prompt", "appLock.unlock", "appLock.authenticating",
     "appLock.unavailable", "appLock.cancelled", "appLock.failed",
 
-    "attachments.addFile", "attachments.addPhoto", "attachments.addLink", "attachments.download", "attachments.missing", "attachments.remove",
+    "attachments.addFile", "attachments.addPhoto", "attachments.takePhoto", "attachments.chooseFromLibrary", "attachments.cameraUnavailable", "attachments.addLink", "attachments.download", "attachments.missing", "attachments.remove",
     "attachments.linkPlaceholder", "attachments.linkInputHint", "attachments.linkBatchHint", "common.validationRequired", "common.share",
     "share.unavailable", "common.play", "common.pause", "audio.loading", "quickAdd.audioNoteTitle", "quickAdd.audioErrorBody",
 
     "projects.calendarTitle", "projects.calendarLink", "projects.calendarReplace", "projects.calendarUnlink", "projects.calendarScheduled",
     "projects.calendarElapsed", "projects.calendarUnavailable", "projects.calendarLastKnown", "projects.calendarHelp", "projects.calendarWindow",
+    "settings.deviceCalendars", "settings.calendarMobile.failedToLoadEvents",
     "projects.calendarEmpty", "projects.calendarLoadFailed", "projects.calendarSaveFailed", "projects.calendarLimit",
     "projects.statusLabel", "projects.projectTypeLabel", "projects.projectTypeHelpLabel", "projects.projectTypeHelpText", "projects.sequentialScope",
     "projects.sequentialAcrossSections", "projects.sequentialWithinSections", "projects.sequentialScopeHelpLabel", "projects.sequentialScopeHelpText",
@@ -124,6 +128,8 @@ val LABEL_KEYS = listOf(
     "sandbox.open", "sandbox.description", "sandbox.notice", "sandbox.title", "sandbox.label", "sandbox.reset", "sandbox.resetShort", "sandbox.exit", "sandbox.exitShort",
     "sandbox.switching", "sandbox.switchFailed", "sandbox.confirmTitle", "sandbox.confirmDescription", "sandbox.enter", "settings.taskEditorLayout", "settings.appearance", "settings.regionalFormats",
     "quickAdd.audioCaptureLabel",
+    "review.dueHelp", "review.overviewHelp",
+    "settings.off", "projects.repeatInvalidInterval", "projects.repeatTaskConflict", "projects.repeatSaveFailed",
 )
 
 

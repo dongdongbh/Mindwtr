@@ -87,6 +87,17 @@ describe('prepared native quick capture', () => {
         expect(saveData).not.toHaveBeenCalled();
     });
 
+    it('saves a project capture opened as Next as a Next action through the prepared journal', async () => {
+        const { host } = await open();
+        const opened = value(host.openQuickCapture({ initialProps: { projectId: 'p-home', status: 'next' } })).options;
+        const command = prepare(host, { text: 'Order paint', options: opened, captureId: generateUUID() });
+        expect(command.prepared.task).toMatchObject({ projectId: 'p-home', status: 'next' });
+        expect(value(await host.commitPreparedQuickCapture(command))).toEqual(command.prepared.result);
+        expect(useTaskStore.getState()._tasksById.get(command.prepared.task.id)).toMatchObject({ projectId: 'p-home', status: 'next' });
+        const restarted = await activate(true);
+        expect(value(await restarted.commitPreparedQuickCapture(command))).toEqual(command.prepared.result);
+    });
+
     it('round-trips reminder leads through the copilot prepared journal', async () => {
         const { host, options } = await open();
         const request = { capture: { text: 'Call /due:2030-11-12 17:00 /remind-due:1d /start:2030-11-12 09:00 /remind-start:30m',

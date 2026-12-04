@@ -68,7 +68,7 @@ struct FocusControlsPanel: View {
             HStack(spacing: 8) {
                 if picker {
                     Button { endInput(); model.closeFocusPicker() } label: {
-                        Text(text.text("back")).rnFont(13, .semibold).padding(.horizontal, 8).frame(minHeight: 44)
+                        Text(text.text("back")).rnFont(13, .semibold).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(palette.tint).accessibilityIdentifier("focus-filter-picker-back")
                 }
@@ -107,21 +107,31 @@ struct FocusControlsPanel: View {
     private var viewOptions: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel(view.object("sort").text("label"))
-            options(view.object("sort").objects("options"), prefix: "focus-sort")
+            AppChipColumns {
+                let choices = view.object("sort").objects("options")
+                ForEach(choices.indices, id: \.self) { index in
+                    let item = choices[index]
+                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-sort-" + item.text("value"), fill: true) {
+                        apply(item.object("edit"))
+                    }
+                }
+            }
             sectionLabel(view.object("group").text("label"))
-            AppChipFlow {
+            AppChipColumns {
                 let choices = view.object("group").objects("options")
                 ForEach(choices.indices, id: \.self) { index in
                     let item = choices[index]
-                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-group-" + item.text("value")) {
+                    chip(item.text("label"), selected: item.flag("selected"), id: "focus-group-" + item.text("value"), fill: true) {
                         endInput()
                         Task { await model.setFocusGroup(item.text("value")) }
                     }
                 }
             }
             sectionLabel(view.object("details").text("sectionLabel"))
-            chip(view.object("details").text(model.focusShowDetails ? "hideLabel" : "showLabel"),
-                 selected: model.focusShowDetails, id: "focus-details") { model.toggleFocusShowDetails() }
+            AppChipColumns {
+                chip(view.object("details").text(model.focusShowDetails ? "hideLabel" : "showLabel"),
+                     selected: model.focusShowDetails, id: "focus-details", fill: true) { model.toggleFocusShowDetails() }
+            }
         }
     }
 
@@ -208,7 +218,7 @@ struct FocusControlsPanel: View {
                         }
                         if items.count < model.focusPicker.number("total") {
                             Button { endInput(); model.loadMoreFocusControls() } label: {
-                                Text(model.label("common.more")).rnFont(14, .semibold).frame(minHeight: 44)
+                                Text(model.label("common.more")).rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(!model.focusPickerActionsEnabled)
                             .accessibilityIdentifier("focus-filter-picker-more")
@@ -240,7 +250,7 @@ struct FocusControlsPanel: View {
         let excluded = token ? item.text("state") == "excluded" : item.flag("excluded")
         let label = item.text(token ? "value" : "title")
 
-        return Button { model.editFocusControl(item.object("edit")) } label: {
+        return PickerRowButton { model.editFocusControl(item.object("edit")) } label: {
             HStack(spacing: 12) {
                 Text(label).rnFont(14).strikethrough(excluded).frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -250,7 +260,7 @@ struct FocusControlsPanel: View {
             .padding(.horizontal, 4).padding(.vertical, 8).frame(minHeight: 52).contentShape(Rectangle())
             .overlay(alignment: .bottom) { palette.border.frame(height: 0.5) }
         }
-        .buttonStyle(.plain).disabled(!model.focusPickerActionsEnabled)
+        .disabled(!model.focusPickerActionsEnabled)
         .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(excluded ? text.text("excluded") : "")
         .accessibilityIdentifier("focus-filter-" + (token ? "token-" + label : "project-" + item.text("id")))
     }
@@ -275,7 +285,7 @@ struct FocusControlsPanel: View {
             Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
                 .accessibilityIdentifier("focus-filter-error")
             Button { endInput(); model.retryFocus() } label: {
-                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .disabled(model.busy || model.retryNeeded).accessibilityIdentifier("focus-filter-retry")
         } else if model.focusLoading { ProgressView().frame(maxWidth: .infinity).padding(12) }
@@ -287,6 +297,7 @@ struct FocusControlsPanel: View {
             .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
             .background(palette.bg, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 8)).onTapGesture { if !model.retryNeeded { focusedField = id } }
             .disabled(model.retryNeeded).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
@@ -330,15 +341,17 @@ struct FocusControlsPanel: View {
     }
 
     private func chip(_ title: String, selected: Bool, excluded: Bool = false, removable: Bool = false,
-                      id: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+                      id: String, enabled: Bool = true, fill: Bool = false, action: @escaping () -> Void) -> some View {
         let tone = excluded ? palette.danger : palette.tint
         return Button(action: action) {
             HStack(spacing: 4) {
-                Text(title).rnFont(12, .semibold).strikethrough(excluded).fixedSize(horizontal: false, vertical: true)
+                Text(title).rnFont(12, .semibold).strikethrough(excluded).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if removable { AppIcon(name: "x", size: 12) }
             }
-            .foregroundStyle(selected ? palette.onTint : palette.text).padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(minHeight: 44).background(selected ? tone : palette.filter, in: Capsule())
+            .foregroundStyle(selected ? palette.onTint : palette.text).padding(.horizontal, fill ? 10 : 12).padding(.vertical, fill ? 10 : 6)
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: 44, maxHeight: fill ? .infinity : nil)
+            .background(selected ? tone : palette.filter, in: Capsule())
             .overlay(Capsule().stroke(selected ? tone : palette.border, lineWidth: 1)).contentShape(Capsule())
         }
         .buttonStyle(.plain).disabled(!enabled || !model.focusControlsEnabled).opacity(enabled ? 1 : 0.5)
@@ -414,7 +427,8 @@ struct FocusSavedFilterDialog: View {
             Text(error).rnFont(14).foregroundStyle(palette.danger)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("focus-saved-error")
             Button { endInput(); Task { await model.retryFocusSavedFilter() } } label: {
-                Text(model.label("common.retry")).rnFont(14, .semibold).frame(minHeight: 44)
+                Text(model.label("common.retry")).rnFont(14, .semibold)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(model.busy)
             .accessibilityIdentifier("focus-saved-retry")
@@ -520,8 +534,10 @@ struct PomodoroTimerPanel: View {
                 }
                 if let error = model.pomodoroError {
                     Text(error).rnFont(13).foregroundStyle(palette.danger).accessibilityIdentifier("pomodoro-error")
-                    Button(model.label("common.retry")) { Task { await model.retryPomodoro() } }
-                        .disabled(model.busy).accessibilityIdentifier("pomodoro-retry")
+                    Button { Task { await model.retryPomodoro() } } label: {
+                        Text(model.label("common.retry")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .disabled(model.busy).accessibilityIdentifier("pomodoro-retry")
                 }
             }
             .padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 14))

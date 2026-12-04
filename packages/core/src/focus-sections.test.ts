@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFocusPools, buildFocusTaskSections, deriveFocusTaskLists, type FocusPools } from './focus-sections';
+import { buildFocusPools, buildFocusTaskSections, deriveFocusTaskLists, holdsOverdueOrDueTodayWork, type FocusPools } from './focus-sections';
 import { shouldShowTaskForStart } from './task-utils';
 import { computeTodayFocusTasks } from './focus-widget-selection';
 import type { Project, Section, Task } from './types';
@@ -251,5 +251,16 @@ describe('buildFocusTaskSections', () => {
         const sparse = buildFocusTaskSections({ focusedTasks: [], schedule: [], reviewDue: [], nextActions: [], upcoming: [] }, () => undefined);
         expect(sparse.map((section) => section.key)).toEqual(['schedule', 'reviewDue', 'next']);
         expect(sparse.map((section) => section.title)).toEqual(['Today', 'Review Due', 'Next actions']);
+    });
+});
+
+describe('holdsOverdueOrDueTodayWork', () => {
+    it('is true only when a task is due today or earlier', () => {
+        expect(holdsOverdueOrDueTodayWork([makeTask({ id: 'overdue', dueDate: '2026-03-01' })], NOW)).toBe(true);
+        expect(holdsOverdueOrDueTodayWork([makeTask({ id: 'today', dueDate: '2026-03-10' })], NOW)).toBe(true);
+        expect(holdsOverdueOrDueTodayWork([makeTask({ id: 'tonight', dueDate: iso('2026-03-10T23:30:00') })], NOW)).toBe(true);
+        expect(holdsOverdueOrDueTodayWork([makeTask({ id: 'tomorrow', dueDate: '2026-03-11' })], NOW)).toBe(false);
+        expect(holdsOverdueOrDueTodayWork([makeTask({ id: 'starts', startTime: iso('2026-03-10T08:00:00') })], NOW)).toBe(false);
+        expect(holdsOverdueOrDueTodayWork([], NOW)).toBe(false);
     });
 });

@@ -238,6 +238,7 @@ const logSyncErrorMock = vi.hoisted(() => vi.fn());
 const ensureCloudKitReadyMock = vi.hoisted(() => vi.fn());
 const readRemoteCloudKitMock = vi.hoisted(() => vi.fn());
 const writeRemoteCloudKitMock = vi.hoisted(() => vi.fn());
+const commitCloudKitChangeTokenMock = vi.hoisted(() => vi.fn());
 const externalCalendarGetMock = vi.hoisted(() => vi.fn());
 const externalCalendarSetMock = vi.hoisted(() => vi.fn());
 const fsMocks = vi.hoisted(() => ({
@@ -461,6 +462,7 @@ describe('desktop sync-service runtime', () => {
             ensureCloudKitReady: ensureCloudKitReadyMock as typeof ensureCloudKitReadyMock,
             readRemoteCloudKit: readRemoteCloudKitMock as typeof readRemoteCloudKitMock,
             writeRemoteCloudKit: writeRemoteCloudKitMock as typeof writeRemoteCloudKitMock,
+            commitCloudKitChangeToken: commitCloudKitChangeTokenMock as typeof commitCloudKitChangeTokenMock,
         });
     }, 30_000);
 
@@ -1377,6 +1379,67 @@ describe('desktop sync-service runtime', () => {
             addEventListenerSpy.mockRestore();
             removeEventListenerSpy.mockRestore();
         }
+    });
+
+    const runCloudKitCycle = async (options: Record<string, unknown>, writeFails = false, remote?: AppData | null) => {
+        const syncServiceModule = await syncServiceModulePromise;
+        invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+            if (command === 'get_sync_backend') return 'off';
+            if (command === 'create_data_snapshot') return undefined;
+            if (command === 'get_data') return structuredClone(localData);
+            if (command === 'save_data') return undefined;
+            throw new Error(`Unexpected command: ${command} ${JSON.stringify(args)}`);
+        });
+        readRemoteCloudKitMock.mockResolvedValue(remote === undefined ? { ...structuredClone(localData), settings: { theme: 'dark' } } : remote);
+        if (writeFails) writeRemoteCloudKitMock.mockRejectedValue(new Error('CloudKit upload failed'));
+        performSyncCycleMock.mockImplementation(async (io: {
+            readLocal: () => Promise<AppData>;
+            readRemote: () => Promise<AppData | null>;
+            writeLocal: (data: AppData) => Promise<AppData | void>;
+            writeRemote: (data: AppData) => Promise<void>;
+        }) => {
+            const local = await io.readLocal();
+            const remote = await io.readRemote();
+            const merged: AppData = { ...local, settings: { ...remote?.settings, theme: 'light' } };
+            const written = await io.writeLocal(merged) ?? merged;
+            await io.writeRemote(written);
+            return { status: 'success', stats: emptyStats, data: written };
+        });
+        return syncServiceModule.SyncService.performSync(options);
+    };
+
+    it('commits the CloudKit change token only after a sync cycle stored what it read and wrote', async () => {
+        const result = await runCloudKitCycle({ backendOverride: 'cloudkit' });
+
+        expect(result.success).toBe(true);
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(commitCloudKitChangeTokenMock).toHaveBeenCalledTimes(1);
+        expect(commitCloudKitChangeTokenMock.mock.invocationCallOrder[0])
+            .toBeGreaterThan(writeRemoteCloudKitMock.mock.invocationCallOrder[0]);
+    });
+
+    it('commits the CloudKit change token once when an idle sync reads no remote changes', async () => {
+        const result = await runCloudKitCycle({ backendOverride: 'cloudkit' }, false, null);
+
+        expect(result.success).toBe(true);
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(commitCloudKitChangeTokenMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('never commits the CloudKit change token for an activation probe', async () => {
+        const result = await runCloudKitCycle({ activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' } });
+
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(result.success).toBe(true);
+        expect(commitCloudKitChangeTokenMock).not.toHaveBeenCalled();
+    });
+
+    it('does not commit the CloudKit change token when the cycle fails after the read', async () => {
+        const result = await runCloudKitCycle({ backendOverride: 'cloudkit' }, true);
+
+        expect(result.success).toBe(false);
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(commitCloudKitChangeTokenMock).not.toHaveBeenCalled();
     });
 
     it('supports a one-off CloudKit sync before the backend is persisted', async () => {

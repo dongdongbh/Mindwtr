@@ -223,7 +223,7 @@ struct SomedayScreen: View {
 
     private func projectRow(_ project: CoreObject, activateLabel: String, sectionItem: CoreObject? = nil) -> some View {
         SwipeActionCard(
-            palette: palette, enabled: model.somedayActionsEnabled,
+            palette: palette, enabled: model.somedayActionsEnabled, busy: model.busy,
             id: "someday-project-" + project.text("id"),
             leftLabel: activateLabel, rightLabel: "",
             leftSystemImage: "arrow.uturn.backward",
@@ -260,7 +260,7 @@ struct SomedayScreen: View {
                     VStack(spacing: 0) {
                         ForEach(choices.indices, id: \.self) { index in
                             let choice = choices[index]
-                            Button { Task { await model.chooseSomedayProjectSection(index) } } label: {
+                            PickerRowButton { Task { await model.chooseSomedayProjectSection(index) } } label: {
                                 HStack(spacing: 10) {
                                     Text(choice.text("title")).rnFont(15, choice.flag("selected") ? .semibold : .regular)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,7 +270,7 @@ struct SomedayScreen: View {
                                 }
                                 .padding(.horizontal, 10).frame(minHeight: 48).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).disabled(!model.somedayProjectMoveActionsEnabled)
+                            .disabled(!model.somedayProjectMoveActionsEnabled)
                             .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                             .accessibilityIdentifier("someday-project-move-choice-" + String(index))
                         }
@@ -615,7 +615,7 @@ struct SomedayPanel: View {
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(items.indices, id: \.self) { index in
                 let choice = items[index]
-                Button { Task { await model.chooseSomedayMoveSection(index) } } label: {
+                PickerRowButton { Task { await model.chooseSomedayMoveSection(index) } } label: {
                     HStack(spacing: 8) {
                         Text(choice.text("title")).rnFont(15, .medium)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -627,7 +627,7 @@ struct SomedayPanel: View {
                     }
                     .padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.somedayMoveActionsEnabled)
+                .disabled(!model.somedayMoveActionsEnabled)
                 .accessibilityLabel(choice.text("title"))
                 .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                 .accessibilityIdentifier("someday-section-move-choice-\(index)")

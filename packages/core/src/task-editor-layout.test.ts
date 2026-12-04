@@ -6,6 +6,8 @@ import {
     DEFAULT_TASK_EDITOR_VISIBLE,
     getTaskEditorSectionAssignments,
     getTaskEditorSectionOpenDefaults,
+    isPersistedDefaultTaskEditorHidden,
+    isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionableField,
     isTaskEditorSectionFieldVisible,
     normalizeTaskEditorOrder,
@@ -51,18 +53,19 @@ describe('isTaskEditorSectionFieldVisible (#1190)', () => {
 });
 
 describe('isTaskEditorSectionableField', () => {
-    it('excludes the fixed fields and textDirection', () => {
-        expect(isTaskEditorSectionableField('status')).toBe(false);
-        expect(isTaskEditorSectionableField('project')).toBe(false);
-        expect(isTaskEditorSectionableField('section')).toBe(false);
-        expect(isTaskEditorSectionableField('area')).toBe(false);
+    it('allows every roster field and excludes textDirection', () => {
+        expect(isTaskEditorSectionableField('status')).toBe(true);
+        expect(isTaskEditorSectionableField('project')).toBe(true);
+        expect(isTaskEditorSectionableField('section')).toBe(true);
+        expect(isTaskEditorSectionableField('area')).toBe(true);
         expect(isTaskEditorSectionableField('textDirection')).toBe(false);
     });
 
     it('includes every other roster field', () => {
         expect(isTaskEditorSectionableField('dueDate')).toBe(true);
         expect(isTaskEditorSectionableField('attachments')).toBe(true);
-        expect(TASK_EDITOR_FIXED_FIELDS.every((fieldId) => !isTaskEditorSectionableField(fieldId))).toBe(true);
+        expect(TASK_EDITOR_FIXED_FIELDS).toEqual([]);
+        expect(DEFAULT_TASK_EDITOR_ORDER.every((fieldId) => isTaskEditorSectionableField(fieldId))).toBe(true);
     });
 });
 
@@ -81,10 +84,22 @@ describe('getTaskEditorSectionAssignments', () => {
         });
     });
 
-    it('ignores overrides for a fixed (non-sectionable) field', () => {
+    it('applies overrides for status, project, area, and section while ignoring textDirection', () => {
         expect(getTaskEditorSectionAssignments({
-            sections: { status: 'details' } as unknown as Record<TaskEditorFieldId, 'details'>,
-        }).status).toBe('basic');
+            sections: {
+                status: 'details',
+                project: 'organization',
+                area: 'organization',
+                section: 'details',
+                textDirection: 'basic',
+            },
+        })).toMatchObject({
+            status: 'details',
+            project: 'organization',
+            area: 'organization',
+            section: 'details',
+            textDirection: 'details',
+        });
     });
 
     it('falls back to the defaults when nothing is saved', () => {
@@ -118,7 +133,7 @@ describe('getTaskEditorSectionOpenDefaults', () => {
 });
 
 describe('roster defaults', () => {
-    it('keeps the standard preset shallow while leaving collapsed sections discoverable', () => {
+    it('keeps the standard preset shallow while including priority and leaving collapsed sections discoverable', () => {
         expect(DEFAULT_TASK_EDITOR_VISIBLE).toEqual(expect.arrayContaining([
             'status',
             'project',
@@ -129,18 +144,36 @@ describe('roster defaults', () => {
             'startTime',
             'reviewAt',
             'tags',
+            'priority',
             'description',
             'attachments',
             'checklist',
         ]));
-        expect(DEFAULT_TASK_EDITOR_VISIBLE).not.toEqual(expect.arrayContaining([
-            'section',
-            'priority',
-            'energyLevel',
-            'timeEstimate',
-            'assignedTo',
-            'location',
-        ]));
+        for (const hiddenField of ['section', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as const) {
+            expect(DEFAULT_TASK_EDITOR_VISIBLE).not.toContain(hiddenField);
+        }
+    });
+});
+
+describe('isTaskEditorPriorityFieldVisible', () => {
+    it('shows priority by default on fresh installs and legacy v5 migrated defaults when enabled', () => {
+        expect(isTaskEditorPriorityFieldVisible(undefined, { prioritiesEnabled: true, hasValue: false })).toBe(true);
+        const legacyV5Defaults = {
+            defaultsVersion: 5,
+            hidden: ['section', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as TaskEditorFieldId[],
+        };
+        expect(isPersistedDefaultTaskEditorHidden(legacyV5Defaults)).toBe(true);
+        expect(isTaskEditorPriorityFieldVisible(legacyV5Defaults, { prioritiesEnabled: true, hasValue: false })).toBe(true);
+    });
+
+    it('respects disabled priorities and explicit custom hides unless the task has a value', () => {
+        expect(isTaskEditorPriorityFieldVisible(undefined, { prioritiesEnabled: false, hasValue: true })).toBe(false);
+        const explicitHide = {
+            order: [...DEFAULT_TASK_EDITOR_ORDER],
+            hidden: [...DEFAULT_TASK_EDITOR_HIDDEN, 'priority'] as TaskEditorFieldId[],
+        };
+        expect(isTaskEditorPriorityFieldVisible(explicitHide, { prioritiesEnabled: true, hasValue: false })).toBe(false);
+        expect(isTaskEditorPriorityFieldVisible(explicitHide, { prioritiesEnabled: true, hasValue: true })).toBe(true);
     });
 });
 

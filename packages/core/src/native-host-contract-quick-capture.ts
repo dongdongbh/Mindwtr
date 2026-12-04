@@ -3,7 +3,7 @@ import { isCaptureDestinationAvailable, readCaptureDestination, readCaptureDesti
 import { freezeQuickCaptureAudioDestination } from './quick-capture-model';
 import { applyPreparedCaptureData, applyPreparedCaptureLinesData } from './prepared-capture-data';
 import { serializeBackupData } from './backup-transfer';
-import { applyCapturedProject, resolveCaptureAreaQuery, resolveCaptureProjectQuery, type CaptureTaskPlan } from './capture';
+import { applyCapturedProject, resolveCaptureAreaQuery, resolveCaptureProjectQuery, withCapturedWebLink, type CaptureTaskPlan } from './capture';
 import { safeParseDate, type DateFormatter } from './date';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './due-reminder-lead';
 import type { TranslateFn } from './i18n';
@@ -176,7 +176,7 @@ const readOptionDate = (value: unknown): string | null | undefined => {
 };
 const isId = (value: unknown) => value === null || (isText(value) && value.length > 0);
 
-const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | 'sectionId' | 'audioDestination'>, (value: unknown) => boolean> = {
+const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | 'sectionId' | 'audioDestination' | 'status'>, (value: unknown) => boolean> = {
     note: (value) => isText(value, NOTE_LIMIT),
     dueDate: (value) => readOptionDate(value) !== undefined,
     dueDateHasTime: (value) => typeof value === 'boolean',
@@ -193,7 +193,8 @@ const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | '
 const readOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
-    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination']) || !keys.every((key) => key in value && OPTION_CHECKS[key](value[key]))
+    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status']) || !keys.every((key) => key in value && OPTION_CHECKS[key](value[key]))
+        || (value.status !== undefined && value.status !== 'next')
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination))) return null;
     if (value.sectionId !== undefined && (!isText(value.sectionId) || !value.sectionId || !value.projectId)) return null;
@@ -225,7 +226,8 @@ const isNonemptyText = (value: unknown): value is string => isText(value, TEXT_L
 const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
-    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination'])
+    if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status'])
+        || (value.status !== undefined && value.status !== 'next')
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination)) || !keys.every((key) => key === 'dueDate' || key === 'startTime'
         ? value[key] === null || isCaptureDate(value[key]) : OPTION_CHECKS[key](value[key]))) return null;
@@ -234,7 +236,8 @@ const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
     return { ...Object.fromEntries(keys.map((key) => [key, key === 'contexts' ? [...value.contexts as string[]] : value[key]])),
         ...(value.destination !== undefined ? { destination: readCaptureDestination(value.destination)! } : {}),
         ...(value.audioDestination !== undefined ? { audioDestination: readCaptureDestinationSnapshot(value.audioDestination)! } : {}),
-        ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}) } as QuickCaptureOptions;
+        ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}),
+        ...(value.status === 'next' ? { status: 'next' } : {}) } as QuickCaptureOptions;
 };
 
 const readCaptureRequest = (value: unknown): NativeQuickCaptureInput | null => {
@@ -744,7 +747,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         const device = ensureDeviceId(state.settings);
         const now = ctx.now.toISOString();
         let project: Project | null = null;
-        let props = planned.props;
+        let props = withCapturedWebLink(planned.props, plan.text, planned.title, ctx.now);
         if (planned.projectToCreate) {
             const create = planned.projectToCreate;
             const duplicate = findSelectableProjectByTitleAndArea(state._allProjects, create.title, create.initialProps?.areaId);
@@ -969,13 +972,14 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         },
 
 
-        openQuickCapture(input?: { initialProps?: Pick<Partial<Task>, 'projectId' | 'sectionId' | 'areaId'> }): NativeHostResult<NativeQuickCaptureView> {
+        openQuickCapture(input?: { initialProps?: Pick<Partial<Task>, 'projectId' | 'sectionId' | 'areaId' | 'status'> }): NativeHostResult<NativeQuickCaptureView> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             rebuildParseOptions();
             if (!input?.initialProps) return view('', freshOptions(false), null);
             if (!isObjectRecord(input) || !hasKeys(input, [], ['initialProps']) || !isObjectRecord(input.initialProps)
-                || !hasKeys(input.initialProps, [], ['projectId', 'sectionId', 'areaId'])
+                || !hasKeys(input.initialProps, [], ['projectId', 'sectionId', 'areaId', 'status'])
+                || (input.initialProps.status !== undefined && (input.initialProps.status !== 'next' || !input.initialProps.projectId))
                 || !Object.values(input.initialProps).every(value => isText(value) && value.length > 0))
                 return fail('INVALID_INPUT', 'Capture context is invalid');
             const state = useTaskStore.getState();
@@ -993,7 +997,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
                 : options.areaId ? { kind: 'area' as const, id: options.areaId } : { kind: 'none' as const };
             if (!isCaptureDestinationAvailable(destination, { projects: state.projects, areas: state.areas, sections: state.sections }))
                 return fail('INVALID_INPUT', 'Capture context is not available');
-            return view('', options, null);
+            return view('', initial.status ? { ...options, status: 'next' } : options, null);
         },
 
 

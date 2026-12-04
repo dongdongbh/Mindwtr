@@ -16,19 +16,21 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Sidebar navigation
 
-- Reach: Sidebar sections Focus (Focus, Inbox), Lists (Projects, Someday/Maybe, Waiting For), Organize (Calendar, Review, Contexts), More (Reference, Obsidian, Board View, Timeline, History, Trash). Settings sits at the bottom.
+- In the active desktop window, `Alt+Left` and `Alt+Right` revisit destinations, including the selected project. Mouse Back and Forward use the same history.
+- Reach: Sidebar sections Focus (Focus, Inbox), Lists (Projects, Someday/Maybe, Waiting For), Organize (Calendar, Review, Contexts), More (Reference, Obsidian, Board View, Timeline, History, Trash). Settings sits at the bottom. In the native macOS app, choose Mindwtr › Settings… or press `⌘,` to open Settings.
 - Shortcuts: Vim and Standard: `g` then `f` Focus, `i` Inbox, `n` Next Actions, `p` Projects, `c` Contexts, `r` Review, `w` Waiting For, `s` Someday/Maybe, `e` Reference, `l` Calendar, `b` Board View, `t` Timeline, `d` Done, `a` Archived, `T` Trash. Emacs: `Alt+I`, `Alt+N`, `Alt+A` (Focus), `Alt+P`, `Alt+C`, `Alt+R`, `Alt+W`, `Alt+S`, `Alt+E`, `Alt+L`, `Alt+B`, `Alt+T`, `Alt+D`, `Alt+Shift+A`, `Alt+Shift+T`. All styles: `Ctrl+B` or `Ctrl+\` toggles the sidebar (`Cmd` on macOS). `Ctrl+Shift+\` toggles focus mode. `F11` toggles full screen (native app only).
 - Code: `apps/desktop/src/components/Layout.tsx`, `apps/desktop/src/App.tsx`, `apps/desktop/src/contexts/keybinding-context.tsx`
 - Checks: `e2e/app.spec.ts`, `e2e/navigation-submenus.spec.ts`, `e2e/keyboard-ui-compat.spec.ts`, `apps/desktop/src/components/Layout.test.tsx`, `apps/desktop/src/App.navigation-layout.test.tsx`
-- Notes: Next Actions has no sidebar item; reach it with `gn`, `Alt+N`, or `/?view=next`. Obsidian appears only after a vault is set up, and Timeline only after the Timeline feature is on. Settings › General › Look & Feel › Sidebar views can hide items.
+- Notes: Next Actions has no sidebar item; reach it with `gn`, `Alt+N`, or `/?view=next`. Obsidian appears only after a vault is set up, and Timeline only after the Timeline feature is on. Settings › General › Look & Feel › Sidebar views can hide items. Sidebar group headings use 0.875rem semibold text in the theme’s foreground color and the same styling for saved searches.
 
 ## Focus
 
-- Reach: Sidebar › Focus. This is the default view at launch. Sections: Today's Focus, Today (schedule), Review Due, Next Actions, Upcoming, then Projects to review. Select › choose tasks › Bulk organize opens the shared organizer.
+- Reach: Sidebar › Focus. On ordinary launch the app restores a recent visible view or defaults to Focus. If the startup choice is hidden, it opens Inbox. Sections: Today's Focus, Today (schedule), Review Due, Next Actions, Upcoming, then Projects to review. Select › choose tasks › Bulk organize opens the shared organizer.
 - Shortcuts: `gf` (Vim, Standard), `Alt+A` (Emacs). Standard style: `S` adds the selected task to Today's Focus.
 - Selectors: `todays-focus-section`, `focus-hidden-by-area`
 - Code: `apps/desktop/src/components/views/AgendaView.tsx`, `apps/desktop/src/components/views/agenda/AgendaHeader.tsx`, `apps/desktop/src/components/views/agenda/AgendaSections.tsx`, `apps/desktop/src/components/views/agenda/AgendaFiltersPanel.tsx`, `apps/desktop/src/components/views/agenda/SortableFocusRow.tsx`, `apps/desktop/src/components/FocusStarIcon.tsx`
 - Checks: `e2e/app.spec.ts`, `e2e/compact-filters.spec.ts`, `e2e/focus-area-selection.spec.ts`, `e2e/focus-section-order.spec.ts`, `e2e/focus-bulk-selection.spec.ts`, `e2e/saved-focus-filter-toggle.spec.ts`, `e2e/desktop-direct-controls.spec.ts`, `apps/desktop/src/components/views/AgendaView.test.tsx`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`, `apps/desktop/src/components/views/agenda/AgendaHeader.test.tsx`, `apps/desktop/src/components/FocusStarIcon.test.tsx`
+- Notes: Each starred row in any Focus section (`data-focus-row`) has the theme accent at 10% (12% in dark themes, 6% in Catppuccin) and a 1 px accent border; e-ink and `prefers-contrast: more` draw no tint and a 2 px border, and the row's status pill sits on the plain card color instead of its usual status tint, so its text keeps its contrast (`index.css`). "Focus only" folds the other sections and stays on across restarts (`focusOnly` in the Focus view state); while it is on, Today, Review Due, Next Actions or Upcoming shows open when it holds overdue or due-today tasks (core's `holdsOverdueOrDueTodayWork`), including work that comes due later. A section header tap still folds that section and ends Focus only; Expand sections opens them all. (#1302)
 - Notes: The star is the Focus star. Starring an Inbox task clarifies it to next; adding a star obeys the focus cap. An area filter hides Focus rows but they still use focus slots. Select All includes actual tasks in expanded filtered sections and groups, including offscreen rows, once per task ID. Folded sections, folded groups and project review cards are excluded. Selection mode disables task dragging and row quick actions; completing a selected sequential action leaves its newly exposed successor unchanged.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground.
 
@@ -43,11 +45,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Inbox
 
+- In task editing and Inbox processing, open Browse beside Contexts or Tags to search or toggle multiple saved and in-use values. An empty search shows the full list.
 - Reach: Sidebar › Inbox. The badge shows the Inbox count. The list has an "Add Task..." input at the top. Completing an Inbox item reveals a collapsed "Completed in this session" group below the active list.
 - Shortcuts: `gi` (Vim, Standard), `Alt+I` (Emacs). `a` or `Insert` focuses the add-task input.
 - Selectors: `virtualized-task-list`, `inbox-session-recap`
 - Code: `apps/desktop/src/components/views/ListView.tsx`, `apps/desktop/src/components/views/list/ListQuickAdd.tsx`, `apps/desktop/src/components/views/list/ListHeader.tsx`, `apps/desktop/src/components/views/list/GroupedTaskSections.tsx`, `apps/desktop/src/components/views/inbox/InboxSessionRecap.tsx`, `apps/desktop/src/contexts/inbox-session-context.ts`
 - Checks: `e2e/app.spec.ts`, `e2e/unified-inbox.spec.ts`, `apps/desktop/src/components/views/ListView.test.tsx`, `apps/desktop/src/components/views/inbox/InboxSessionRecap.test.tsx`
+- Search below the Inbox header filters visible tasks by title alongside date and context filters. Process Inbox always starts with the full eligible queue.
 - Notes: The list, counts, and processing queue ignore the global area filter. `virtualized-task-list` exists only when a long list switches to windowed rendering. The session recap contains read-only titles of items successfully completed through Inbox rows, editors, shortcuts, bulk actions, or Process Inbox. They remain Done and do not affect the Inbox count, queue, or empty state. Reopening, undoing, deleting, or archiving removes an item from the recap. Navigation keeps the recap; switching workspaces or reloading clears it. Recurring successors and completions from other views are excluded.
 
 ## Quick Add
@@ -55,9 +59,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Sidebar › Add Task. Also any view's add button, the tray menu › Quick Add, and the global shortcut.
 - Shortcuts: `a` or `Insert` opens Quick Add when the view has no add-task input. In the dialog: `Enter` saves, `Shift+Enter` saves and keeps the dialog open, `Ctrl+Enter` (`Cmd+Enter` on macOS) is Save & edit, `Esc` closes, `Ctrl+V` (`⌘V`) pastes images.
 - Selectors: `quick-add-preview`
-- Code: `apps/desktop/src/components/QuickAddModal.tsx`, `apps/desktop/src/components/QuickAddPreview.tsx`, `apps/desktop/src/components/ui/QuickAddSyntaxHint.tsx`, `apps/desktop/src/components/QuickDateChips.tsx`
-- Checks: `e2e/unified-inbox.spec.ts`, `e2e/clarify.spec.ts`, `apps/desktop/src/components/QuickAddModal.test.tsx`, `apps/desktop/src/components/QuickAddModal.preview.test.tsx`, `apps/desktop/src/components/QuickAddModal.paste-hint.test.tsx`, `apps/desktop/src/components/QuickAddPreview.test.tsx`
-- Notes: Quick Add is a Capture. A `+Project` that names only an archived project creates a new project. Syntax: `/due:`, `/start:`, `/review:`, `/note:`, `/link:`, `@context`, `#tag`, `+Project`, `!Area`, `%Person`, `/*` (Focus star). The "Quick voice capture" button records audio.
+- Code: `apps/desktop/src/components/QuickAddModal.tsx`, `apps/desktop/src/components/QuickAddPreview.tsx`, `apps/desktop/src/components/ui/QuickAddSyntaxHint.tsx`, `apps/desktop/src/components/QuickDateChips.tsx`, `apps/desktop/src/lib/link-title.ts`, `apps/desktop/src-tauri/src/link_title.rs`
+- Checks: `e2e/unified-inbox.spec.ts`, `e2e/clarify.spec.ts`, `apps/desktop/src/components/QuickAddModal.test.tsx`, `apps/desktop/src/components/Task/TaskInput.test.tsx`, `apps/desktop/src/components/QuickAddModal.preview.test.tsx`, `apps/desktop/src/components/QuickAddModal.paste-hint.test.tsx`, `apps/desktop/src/components/QuickAddPreview.test.tsx`
+- Notes: Quick Add is a Capture. A `+Project` that names only an archived project creates a new project. Syntax: `/due:`, `/start:`, `/review:`, `/note:`, `/link:`, `@context`, `#tag`, `+Project`, `!Area`, `%Person`, `/*` (Focus star), and the status commands `/inbox`, `/next`, `/waiting`, `/someday`, `/reference`, `/done`, `/archived` (the list is `QUICK_ADD_STATUS_COMMANDS` in `packages/core/src/quick-add.ts`). Typing `/` opens a command popup; commands whose name starts with the typed text come first, so `/in` + `Enter` picks `/inbox`. The "Quick voice capture" button records audio.
+- Saving a single web URL from the dialog or list add field keeps the original URL as a link attachment. With Look up page titles enabled, an available page title replaces the initial URL in the task title after save if the title is still untouched. Pages the browser cannot read keep the original title.
 - Destination is always visible and editable. It shows the contextual project/section, default Area, or None; a picker choice overrides title syntax without changing status. Defaults stay fixed for the draft. An unavailable destination keeps the draft/audio for correction, and audio retry retains a project already created by that capture. Autocomplete replaces the complete token at the caret, including quoted names in the middle of a title.
 
 ## Global quick add and tray
@@ -71,10 +76,11 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Inbox processing
 
-- Reach: Sidebar › Inbox › Process Inbox (n). Modes: Guided and Quick. Settings › GTD › Inbox processing sets the default mode and steps.
+- Reach: Sidebar › Inbox › Process Inbox (n). Modes: Guided and Quick. In Guided, Turn into project shows editable Project name and Next action together. Creating the project moves the original task into it and advances the Inbox session. Settings › GTD › Inbox processing sets the default mode and steps.
 - Code: `apps/desktop/src/components/views/InboxProcessor.tsx`, `apps/desktop/src/components/InboxProcessingWizard.tsx`, `apps/desktop/src/components/InboxProcessingQuickPanel.tsx`, `apps/desktop/src/components/InboxProcessingScheduleFields.tsx`, `apps/desktop/src/components/InboxProcessingSectionField.tsx`, `apps/desktop/src/components/InboxProcessingLinks.tsx`, `apps/desktop/src/components/InboxSimilarTasks.tsx`, `apps/desktop/src/components/InboxNextActionDrafts.tsx`, `apps/desktop/src/components/views/inbox/useInboxProcessingController.ts`
 - Checks: `e2e/clarify.spec.ts`, `e2e/inbox-similarity.spec.ts`, `e2e/onboarding.spec.ts`, `apps/desktop/src/components/views/InboxProcessor.test.tsx`, `apps/desktop/src/components/InboxProcessingPanels.test.tsx`, `apps/desktop/src/components/InboxProcessingScheduleFields.test.tsx`, `apps/desktop/src/components/views/inbox/useInboxProcessingController.test.tsx`
 - Notes: The queue ignores the area filter, like the Inbox list. Similar-task matches are offline title matches and never change existing tasks.
+- Captured time: below the item's title, a muted line such as "Captured 2 days ago" shows when the task was created (`createdAt`), in the app language. Hover it for the exact date and time. A task without a valid `createdAt` shows no line. Code: `apps/desktop/src/components/Task/TaskCapturedLine.tsx`, core `packages/core/src/task-captured-display.ts`. Check: `apps/desktop/src/components/InboxProcessingPanels.test.tsx`.
 
 ## Mind Sweep
 
@@ -93,9 +99,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Projects
 
-- Completion buttons retain concentric hover/focus rings at every density. Check: `e2e/task-completion-alignment.spec.ts`.
+- Repeat after completion: In project details, enter the count in `project-repeat-after-count`, choose days, weeks, months, or years in `project-repeat-after-unit`, then use `project-repeat-after-save`. Clear the count and save to turn repeating off. Turn off repeats on active tasks in the project before enabling it. Complete the project to schedule its next run.
+- The project task completion circle fills on hover or keyboard focus at every density. Check: `e2e/task-completion-alignment.spec.ts`.
 
-- Reach: Sidebar › Projects. The projects panel has New project, Active Projects, Someday / Waiting, and Closed groups, plus a Tag filter. Select a project to open its workspace (Project Notes, Add Section, Add Task, Columns layout, Complete, Duplicate, Cancel project, Convert to section…).
+- Reach: Sidebar › Projects. The projects panel has New project, Active Projects, Someday / Waiting, and Closed groups, plus a Tag filter. When the panel is collapsed, use Expand projects panel beside the selected project title to reopen it. Select a project to open its workspace (Project Notes, Add Section, Add Task, Columns layout, Complete, Duplicate, Cancel project, Convert to section…).
 - Shortcuts: `gp` (Vim, Standard), `Alt+P` (Emacs). `j`/`k` move through the project list when it has focus.
 - Code: `apps/desktop/src/components/views/ProjectsView.tsx`, `apps/desktop/src/components/views/projects/ProjectsSidebar.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.tsx`, `apps/desktop/src/components/views/projects/ProjectDetailsHeader.tsx`, `apps/desktop/src/components/views/projects/ProjectDetailsFields.tsx`, `apps/desktop/src/components/views/projects/ProjectCalendarReference.tsx`, `apps/desktop/src/components/views/projects/ProjectNotesSection.tsx`, `apps/desktop/src/components/views/projects/ProjectToSectionDialog.tsx`, `apps/desktop/src/components/GettingStartedActions.tsx`
 - Selectors: `project-calendar-reference`
@@ -103,12 +110,18 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Notes: Details › Link calendar event selects an existing read-only calendar event from the next 90 days as the scheduled next step. Search by event title or calendar name across the full upcoming list; at most 200 matches are displayed. Replace and Unlink change only the reference. Elapsed events invite an outcome review; unavailable calendars preserve last known details. Archived projects cannot change links.
 - Notes: Wide windows show a separate projects pane beside global navigation. Its collapse/expand buttons preserve selection; drag its vertical divider to resize (width is remembered). Narrow workspaces use an overlay navigator. Projects without active tasks show a compact, left-aligned placeholder that remains a task drop target. A Deferred project still accepts tasks; an Archived project accepts none. Completing one task in an archived project reopens the project and its section.
 
+## Next action prompt
+
+- Reach: Complete the last next action of an active project from any view (checkbox, `x`, status menu, task menu, editor Mark Done or Status set to Done then Save, Board drag to Completed, sidebar drop on Done, Calendar, Pomodoro). The dialog "What's the next action?" offers existing tasks, Add next action, Save & edit, and Complete project. Undo closes it. Bulk completion and Inbox processing do not open it.
+- Code: `apps/desktop/src/components/Task/ProjectNextActionPromptHost.tsx` (mounted once in `apps/desktop/src/components/Layout.tsx`), `apps/desktop/src/components/Task/ProjectNextActionPrompt.tsx`
+- Checks: `apps/desktop/src/components/views/project-next-action-prompt-flow.test.tsx`, `apps/desktop/src/components/Task/ProjectNextActionPrompt.test.tsx`, `apps/desktop/src/components/Layout.test.tsx`
+
 ## Project sections
 
-- Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move and reorder actions.
-- Code: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.tsx`, `apps/desktop/src/components/views/projects/section-dnd.tsx`, `apps/desktop/src/components/views/projects/SortableRows.tsx`, `apps/desktop/src/components/ui/SectionSelector.tsx`
-- Checks: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.test.tsx`, `apps/desktop/src/components/views/projects/useProjectSectionActions.test.tsx`, `apps/desktop/src/components/views/projects/SortableRows.test.tsx`, `apps/desktop/src/components/ui/SectionSelector.test.tsx`
-- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group.
+- Reach: Sidebar › Projects › (project) › Add Section. Each section heading has a menu with move, notes, and reorder actions.
+- Code: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.tsx`, `apps/desktop/src/components/views/projects/SectionNotesBlock.tsx`, `apps/desktop/src/components/views/projects/section-dnd.tsx`, `apps/desktop/src/components/views/projects/SortableRows.tsx`, `apps/desktop/src/components/ui/SectionSelector.tsx`
+- Checks: `apps/desktop/src/components/views/projects/ProjectSectionActionsMenu.test.tsx`, `apps/desktop/src/components/views/projects/SectionNotesBlock.test.tsx`, `apps/desktop/src/components/views/projects/useProjectSectionActions.test.tsx`, `apps/desktop/src/components/views/projects/SortableRows.test.tsx`, `apps/desktop/src/components/ui/SectionSelector.test.tsx`
+- Notes: A task moved into a project from elsewhere lands at the end of the Unsectioned group. When Show completed is on in a parallel project with sections, completed tasks appear at the bottom of their own section; unsectioned parallel projects keep them in the collapsed Completed group at the bottom. Open sections display formatted Markdown section notes under the header (`data-section-notes-body`) capped with a More/Less toggle when long; collapsed sections show a single-line preview (`data-section-notes-preview`). Double-click the note or use the section menu to edit, and press Escape, Ctrl/Cmd+Enter, or Done to return to the formatted view.
 
 ## Areas and the area filter
 
@@ -200,19 +213,19 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Global search and saved searches
 
-- Reach: Sidebar › Search. Results cover tasks, projects, and people. Save Search adds an entry under Sidebar › Saved Searches.
+- Reach: Sidebar › Search. Results cover tasks, projects, and people. Save Search adds an entry under Sidebar › Saved Searches. Date operators support `date:none`, `due:none`, `start:none`, and `review:none` (plus `-date:none`, etc.) for undated task views such as `status:inbox date:none` (#1642).
 - Shortcuts: `Ctrl+K` (`⌘K` on macOS) toggles search in every style. Also `/` (Vim, Standard) and `Ctrl+S` (Emacs). `Up`/`Down`/`Enter` pick a result.
 - Selectors: `virtualized-task-list`
 - Code: `apps/desktop/src/components/GlobalSearch.tsx`, `apps/desktop/src/components/views/SearchView.tsx`
 - Checks: `e2e/global-search-highlights.spec.ts`, `apps/desktop/src/components/GlobalSearch.test.tsx`, `apps/desktop/src/components/views/SearchView.test.tsx`, `apps/desktop/src/App.search-highlight.test.tsx`
-- Notes: Opening a result outside the current area filter switches the filter to All areas. The query accepts operators such as `status:`, `context:`, `tag:`, `project:`, and `due:<=7d`.
+- Notes: Opening a result outside the current area filter switches the filter to All areas. The query accepts operators such as `status:`, `context:`, `tag:`, `project:`, and `due:<=7d`. When a search has hidden Done or Archived matches, a button above the results includes them in one click.
 
 ## Filters and saved filters
 
 - Reach: Any task list › Filters (Contexts & tags, Projects, Priority, Time estimate, Task dates). Sort and Group sit beside it. Focus and Contexts offer Save filter.
 - Code: `apps/desktop/src/components/views/list/ListFiltersPanel.tsx`, `apps/desktop/src/components/views/list/FilterDisclosure.tsx`, `apps/desktop/src/components/views/list/active-filter-chips.ts`, `apps/desktop/src/components/views/list/ViewControls.tsx`, `apps/desktop/src/components/views/list/GroupBySelect.tsx`, `apps/desktop/src/components/views/list/list-toolbar.tsx`, `apps/desktop/src/components/views/list/ToolbarSelect.tsx`
 - Checks: `e2e/compact-filters.spec.ts`, `e2e/saved-focus-filter-toggle.spec.ts`, `e2e/ui-simplification.spec.ts`, `e2e/keyboard-ui-compat.spec.ts`, `apps/desktop/src/components/views/list/ListFiltersPanel.test.tsx`, `apps/desktop/src/components/views/list/FilterDisclosure.test.tsx`, `apps/desktop/src/components/views/list/ToolbarSelect.test.tsx`
-- Notes: Sort and Group keep visible sentence-case labels and aligned icons in compact controls; long values truncate with the full value on hover. A chip for a value the view does not apply is muted and does not count as filtering. `Esc` in a view's search input returns focus to the list.
+- Notes: Sort and Group keep visible sentence-case labels and aligned icons in compact controls; long values truncate with the full value on hover. Saved Focus filter chips offer Move left and Move right inside the chip menu (hidden at the ends). A chip for a value the view does not apply is muted and does not count as filtering. `Esc` in a view's search input returns focus to the list.
 
 ## List presentation
 
@@ -242,15 +255,19 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Save-and-move regression: setting a future start can move the task to Upcoming; removing the owning row releases its editor reference so later edit shortcuts work. Checks: `e2e/task-editor-deferred-save.spec.ts` and the deferred-write case in `TaskItem.test.tsx`.
 
 - Reference contexts: More › Reference › double-click an item › Contexts. Edit or clear its contexts and Save without changing Reference status. Existing contexts also appear on the row; an empty Contexts field follows the task editor layout. Checks: `apps/desktop/src/components/Task/useTaskItemFieldLayout.test.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.test.tsx`.
-- Reach: Double-click a task row. Sections: Details, Scheduling, Organization. Fields include Description, checklist, attachments, and recurrence. Settings › GTD › Task editor layout › Editor opening picks In-row or Pop-up.
+- Reach: Double-click a task row. Sections: Details, Scheduling, Organization. Fields include Status, Destination (Project/Area), Project section, Description, checklist, attachments, and recurrence; all fields can be assigned to any section in Settings › GTD › Task editor layout. Consecutive date fields (`startTime`, `dueDate`, `reviewAt`) inside the same section automatically arrange side by side (`data-testid="task-editor-date-row"`) when column width allows and wrap or stack vertically when narrow. Settings › GTD › Task editor layout › Editor opening picks In-row or Pop-up. In Pop-up mode, Details (left column) starts open by default while empty Scheduling and Organization sections stay collapsed unless no Basic fields are present on the right; Settings labels each section with its Left/Right column. On wide windows, drag or use arrow keys on the vertical column divider (`data-testid="task-editor-column-divider"`) to resize the two columns (double-click or press Enter/0 to reset; width persists locally per device).
 - Shortcuts: `e` (Vim), `Shift+Enter` (Standard), `Ctrl+E` (Emacs). `Ctrl+Enter` (`Cmd+Enter`) saves. `Esc` cancels.
-- Code: `apps/desktop/src/components/TaskItem.tsx`, `apps/desktop/src/components/Task/TaskItemEditor.tsx`, `apps/desktop/src/components/Task/TaskItemEditorSurface.tsx`, `apps/desktop/src/components/Task/TaskEditorSection.tsx`, `apps/desktop/src/components/Task/TaskItemFieldRenderer.tsx`, `apps/desktop/src/components/Task/fields/TaskMetadataFields.tsx`, `apps/desktop/src/components/Task/fields/DescriptionField.tsx`, `apps/desktop/src/components/Task/fields/RecurrenceField.tsx`, `apps/desktop/src/components/Task/TaskForm/ChecklistField.tsx`, `apps/desktop/src/components/Task/TaskForm/AttachmentsField.tsx`, `apps/desktop/src/components/Task/TaskItemRecurrenceModal.tsx`
-- Checks: `e2e/task-editor-sections.spec.ts`, `e2e/advance-reminder.spec.ts`, `e2e/time-input-format.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/Task/TaskItemEditor.test.tsx`, `apps/desktop/src/components/Task/TaskItemFieldRenderer.test.tsx`, `apps/desktop/src/components/Task/TaskEditorSection.test.tsx`, `apps/desktop/src/components/Task/useTaskItemSubmit.test.tsx`, `apps/desktop/src/components/Task/TaskForm/ChecklistField.test.tsx`, `apps/desktop/src/components/Task/TaskForm/AttachmentsField.test.tsx`, `apps/desktop/src/components/Task/TaskItemRecurrenceModal.test.tsx`
+- Captured time: below the editor's fields, above the Save row, a muted line such as "Captured 2 days ago" shows when the task was created. Hover it for the exact date and time. The text is set when the editor renders and does not tick while it stays open. Check: `apps/desktop/src/components/Task/TaskItemEditor.test.tsx`.
+- Code: `apps/desktop/src/components/TaskItem.tsx`, `apps/desktop/src/components/Task/TaskItemEditor.tsx`, `apps/desktop/src/components/Task/task-editor-column-width.ts`, `apps/desktop/src/components/Task/TaskItemEditorSurface.tsx`, `apps/desktop/src/components/Task/TaskEditorSection.tsx`, `apps/desktop/src/components/Task/TaskItemFieldRenderer.tsx`, `apps/desktop/src/components/Task/fields/TaskMetadataFields.tsx`, `apps/desktop/src/components/Task/fields/DescriptionField.tsx`, `apps/desktop/src/components/Task/fields/RecurrenceField.tsx`, `apps/desktop/src/components/Task/TaskForm/ChecklistField.tsx`, `apps/desktop/src/components/Task/TaskForm/AttachmentsField.tsx`, `apps/desktop/src/components/Task/TaskItemRecurrenceModal.tsx`
+- Checks: `e2e/task-editor-sections.spec.ts`, `e2e/advance-reminder.spec.ts`, `e2e/time-input-format.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/Task/TaskItemEditor.test.tsx`, `apps/desktop/src/components/Task/task-editor-column-width.test.ts`, `apps/desktop/src/components/Task/TaskItemFieldRenderer.test.tsx`, `apps/desktop/src/components/Task/TaskEditorSection.test.tsx`, `apps/desktop/src/components/Task/useTaskItemAttachments.test.tsx`, `apps/desktop/src/components/Task/useTaskItemSubmit.test.tsx`, `apps/desktop/src/components/Task/TaskForm/ChecklistField.test.tsx`, `apps/desktop/src/components/Task/TaskForm/AttachmentsField.test.tsx`, `apps/desktop/src/components/Task/TaskItemRecurrenceModal.test.tsx`
 - Notes: Edits live in the Task draft until Save. The default presentation is In-row. Sending a draft back to Inbox drops its Focus star. Attachment links reject network and device paths and unsupported protocols, including browser script, data, and blob URLs. Common local documents and folders open normally; executable files, scripts, shortcuts, app bundles, and unknown file types open their containing folder instead. This also applies to project attachments and Open externally from attachment previews. In the browser, cloud attachments with an inert PDF, raster-image, audio, video, or plain-text MIME can open a preview. HTML, SVG, XHTML, XML, and unknown types download instead; in-app image, audio, and text previews remain available.
+- Attachments › Add link accepts a copied Mindwtr task link. Opening it shows the task in the current workspace even when another Area is selected. A missing or deleted target shows the task-link message.
+- Adding a bare web URL through Attachments › Add link keeps the URL and may replace its generated label after Save. Labels typed with `Title | URL` or Markdown are preserved.
+- The task editor can discard abandoned draft file copies. Previously saved files stay on disk when removed or replaced in the editor. Attachment cleanup can reclaim unreferenced files whose removal is still recorded. A superseded file without a removal record may continue to use disk space.
 
 ## Task menu
 
-- Copy task details copies the title, project name, start/due values, description and checklist as plain text. Copy Title and copy shortcuts retain their existing behavior.
+- Copy description appears for nonblank descriptions and copies the original Markdown and line breaks. Copy task details copies the title, project name, start/due values, description and checklist as plain text. Copy Title and copy shortcuts retain their existing behavior.
 
 - Reach: Right-click a task row, or its more-options button. Items include Move to…, Dates…, Contexts…, Copy Title, Copy task details, Copy Mindwtr link, Copy task ID, Rename task, Add to checklist…, Create project from task, Convert to Section, Cancel task.
 - Shortcuts: `.` (Vim, Standard), `Ctrl+.` (Emacs). `F2` renames (Standard).
@@ -260,6 +277,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Bulk selection
 
+- With Time Estimates enabled, open Contexts › Filters › Time estimate › No estimate. Select tasks › Bulk organize › Time estimate to keep, set or clear their estimates. Setting an estimate removes the task from this filter.
+- In Bulk organize, set or clear the person or priority independently. Keep existing preserves each selected task’s value. The priority field requires priorities to be enabled.
 - Bulk organize status includes Inbox for returning tasks to processing; existing project, notes, tags and dates stay unchanged unless explicitly edited.
 
 - Reach: Any task list, including Focus, › Select. Available toolbar actions include Select All, Add context, Remove context, Add tag, Remove tag, Bulk organize, Export selected tasks as CSV, and Delete. Focus uses the Review bulk actions; the organizer includes contexts. Done leaves the mode.
@@ -292,6 +311,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ## Weekly Review
 
 - Reach: Sidebar › Review › Start weekly review. Steps: Process Inbox, Stale items, Review Calendar, Waiting For, Contexts (optional), Review Projects, Someday/Maybe, All Done!. All Done! has Share my reflection.
+- Weekly Review: Expand a Someday section to see its tasks and parked projects, including empty projects. Future review dates appear under Not due yet. The Waiting For step lists Waiting projects above waiting tasks, with Reactivate; a project with a future review date appears under Not due yet. At Review Complete, open the weekly recap details to see task titles and counts by project or Area for the displayed dates.
 - Shortcuts: `gr` opens Review (Vim, Standard), `Alt+R` (Emacs).
 - Code: `apps/desktop/src/components/views/ReviewView.tsx`, `apps/desktop/src/components/views/review/WeeklyReviewModal.tsx`, `apps/desktop/src/components/views/review/ReviewHeader.tsx`, `apps/desktop/src/components/views/review/ReviewTaskList.tsx`, `apps/desktop/src/components/views/review/ReviewFiltersBar.tsx`, `apps/desktop/src/components/ShareCardDialog.tsx`
 - Checks: `e2e/review.spec.ts`, `e2e/share-card.spec.ts`, `e2e/person-review.spec.ts`, `apps/desktop/src/components/views/ReviewView.test.tsx`, `apps/desktop/src/components/views/review/WeeklyReviewModal.test.tsx`, `apps/desktop/src/components/ShareCardDialog.test.tsx`
@@ -345,6 +365,14 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Code: `apps/desktop/src/hooks/use-task-deep-link.ts`, `apps/desktop/src/lib/task-clipboard.ts`
 - Checks: `apps/desktop/src/hooks/use-task-deep-link.test.tsx`
 
+## Windows Widgets Board widget
+
+- Reach: Windows 11 › Win+W › Add widgets › Mindwtr › Today's Focus. Only the Microsoft Store (MSIX) install has it. The installer, portable and winget builds have no package identity, so they show no widget.
+- Shows: the Focus list from the same payload as the macOS widget (`buildDesktopWidgetPayload`): 2 tasks in small, 3 in medium, 9 in large, plus Quick capture. Clicking a task or Quick capture sends an `Action.Execute` action to the provider, which opens `mindwtr://open?task=<id>` or `mindwtr://capture` through the shell. `mindwtr://capture` opens Quick Add on every desktop platform. Colors follow the Widgets Board theme.
+- Code: `apps/desktop/src/lib/desktop-widget-sync.ts`, `apps/desktop/src/lib/desktop-widget-data.ts`, `apps/desktop/src-tauri/src/windows_widget.rs`, `apps/desktop/src-tauri/src/windows_widget_provider.rs`, `apps/desktop/src-tauri/src/windows_widget_card.rs`, `apps/desktop/src-tauri/src/windows_widget_card.json`, `apps/desktop/src-tauri/src/windows_widget_bindings.rs`, `scripts/ci/build-msstore-package.ps1`, `apps/desktop/src-tauri/icons/widgets-board`
+- Checks: `apps/desktop/src/lib/desktop-widget-sync.test.ts`, `apps/desktop/src/lib/desktop-widget-data.test.ts`, `apps/desktop/src-tauri/src/windows_widget_card.rs`, `apps/desktop/src-tauri/src/windows_widget.rs`, `.github/workflows/ci.yml`
+- Notes: The Widgets Board starts `mindwtr.exe --widgets-board-provider`, a COM server that implements IWidgetProvider and exits when the board releases it. The app writes `windows-widget-payload.json` in the device data folder on every save and pushes the new card to pinned widgets. The MSIX script declares the widget only when the icon folder has `widgets-board/`, so a Store flight built from an older release binary stays without it. CI job Desktop Native (Windows) packs the manifest with MakeAppx to validate it. `windows_widget_bindings.rs` is generated by `windows-bindgen` 0.61.1 from `Microsoft.Windows.Widgets.winmd` (NuGet `Microsoft.WindowsAppSDK.Widgets` 2.7.0) with `--filter` on the widget provider types, `--reference windows,skip-root,Windows --implement --flat --no-comment`, then `rustfmt`. The package depends on the `Microsoft.WindowsAppRuntime.2` framework, which the Store installs.
+
 ## Save failure banner
 
 - Reach: Appears at the top when a save fails: "Your latest changes could not be saved." with Try again.
@@ -369,7 +397,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Settings › GTD
 
-- Reach: Settings › GTD. Auto-archive done tasks, Default schedule time, Today's focus limit, Include tasks starting today in Today, Default project flow, Features (Timeline view, Pomodoro timer), Default capture method, Weekly review flow, Inbox processing, Task editor layout.
+- Reach: Settings › GTD. Auto-archive done tasks, Default schedule time, Today's focus limit, Include tasks starting today in Today, Default project flow, Features (Timeline view, Pomodoro timer), Default capture method (including Look up page titles), Weekly review flow, Inbox processing, Task editor layout.
 - Code: `apps/desktop/src/components/views/settings/SettingsGtdPage.tsx`
 - Checks: `apps/desktop/src/components/views/settings/SettingsGtdPage.test.tsx`
 
@@ -392,12 +420,12 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `Ctrl+Alt+S` (Linux/Windows), `Cmd+Option+S` (macOS) syncs now.
 - Code: `apps/desktop/src/components/views/settings/SettingsSyncPage.tsx`, `apps/desktop/src/components/views/settings/sync/SyncConfigurationSection.tsx`, `apps/desktop/src/components/views/settings/sync/SyncEncryptionSection.tsx`, `apps/desktop/src/components/views/settings/sync/SyncStatusSection.tsx`, `apps/desktop/src/lib/sync-service.ts`
 - Checks: `apps/desktop/src/components/views/settings/sync/SyncConfigurationSection.test.tsx`, `apps/desktop/src/components/views/settings/sync/SyncEncryptionSection.test.tsx`, `apps/desktop/src/components/views/settings/sync/SyncStatusSection.test.tsx`
-- Notes: iCloud shows only on macOS in the default workspace. A new destination stays off until its probe passes (one Sync run). Encryption covers File, WebDAV, and Dropbox only. Real-backend checks follow the sync-device-testing skill.
-- Upgrade: Settings › Sync › Encryption › Upgrade sync encryption opens an explicit current-passphrase confirmation. Update every device first; older clients cannot read the result. The service uses a verified durable local copy and refuses mismatches or unavailable storage. Keep the upgrade passphrase for retained encrypted recovery archives, even after changing the active passphrase. An interrupted format upgrade can retry; other unfinished encryption transitions do not expose this action. No upgrade runs automatically during unlock.
+- Notes: iCloud shows only on macOS in the default workspace. The desktop connection test and sync support Basic authentication to a local SiYuan workspace under `/webdav/data/` on a loopback IP. Test WebDAV connection shows an origin rejection when the server identifies that cause. A new destination stays off until its probe passes (one Sync run). Encryption covers File, WebDAV, and Dropbox only. Real-backend checks follow the sync-device-testing skill.
+- Upgrade: Settings › Sync › Encryption › Upgrade sync encryption opens an explicit current-passphrase confirmation. Update every device first; older clients cannot read the result. The service uses a verified durable local copy, checks `data.json.enc` before downloading attachments, and stops on mismatches or unavailable storage. When `data.json.enc` differs from the local copy, it reports a count-only difference summary and offers **Upgrade using this local library** to archive the legacy remote files and publish the local library in format 2 so other devices can merge on normal sync; missing/invalid remote files or attachment hash mismatches still refuse. Keep the upgrade passphrase for retained encrypted recovery archives, even after changing the active passphrase. An interrupted format upgrade can retry; other unfinished encryption transitions do not expose this action. No upgrade runs automatically during unlock.
 
 ## Settings › Data
 
-- Reach: Settings › Data. Open sandbox, Backup (Export Backup, Export CSV, Export as TaskNotes, Restore Backup, Merge Backup), Import Data (Import from Todoist, TickTick, DGT GTD, OmniFocus, Mindwtr CSV), Attachment cleanup, Archive retention, Diagnostics, Workspaces.
+- Reach: Settings › Data. Expand Workspaces to add, rename, or switch workspaces. Backup contains Export Backup, Export CSV, Export as TaskNotes, Restore Backup, and Merge Backup. Expand Import Data for Todoist, TickTick, DGT GTD, OmniFocus, Microsoft To Do, and Mindwtr CSV. Choose Microsoft To Do to preview a classic Outlook Tasks CSV before importing. Expand Archive retention, Attachment cleanup, or Diagnostics for their controls. Open sandbox is available directly.
 - Code: `apps/desktop/src/components/views/settings/SettingsDataPage.tsx`, `apps/desktop/src/components/views/settings/sync/DataTransferSections.tsx`, `apps/desktop/src/components/views/settings/sync/AttachmentsCleanupSection.tsx`, `apps/desktop/src/components/views/settings/ArchiveRetentionSection.tsx`, `apps/desktop/src/lib/data-transfer.ts`
 - Checks: `apps/desktop/src/components/views/settings/sync/DataTransferSections.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsDataPage.test.tsx`, `apps/desktop/src/components/views/settings/ArchiveRetentionSection.test.tsx`
 
@@ -410,10 +438,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Settings › Integrations
 
-- Reach: Settings › Integrations. External Calendar (ICS URL, Choose local .ics file), System calendar (Push tasks to system calendar), Obsidian vault import, Email capture (IMAP), Gmail, Local MCP server (advanced).
+- Reach: Settings › Integrations › External calendars to add an ICS URL, choose a local .ics file, or manage existing feeds. Expand System calendar for access and task push settings. Other entries include Obsidian vault import, Email capture (IMAP), Gmail, and Local MCP server (advanced).
 - Code: `apps/desktop/src/components/views/settings/SettingsIntegrationsPage.tsx`, `apps/desktop/src/components/views/settings/SettingsCalendarPage.tsx`, `apps/desktop/src/components/views/settings/SettingsObsidianSection.tsx`, `apps/desktop/src/components/views/settings/SettingsEmailCaptureSection.tsx`, `apps/desktop/src/components/views/settings/SettingsGmailCaptureSection.tsx`
 - Checks: `e2e/docs-links.spec.ts`, `apps/desktop/src/components/views/settings/SettingsCalendarPage.test.tsx`, `apps/desktop/src/components/views/settings/useCalendarSettings.test.tsx`, `apps/desktop/src/components/views/settings/SettingsObsidianSection.test.tsx`, `apps/desktop/src/components/views/settings/SettingsGmailCaptureSection.test.tsx`
-- Notes: System calendar push is offered on macOS and Linux only. Gmail can be missing from a build.
+- Notes: System calendar push is offered on macOS and Linux only. A hint under the push switch says to turn push on for one device only when calendars sync between devices. Gmail can be missing from a build.
 
 ## Local MCP server
 
@@ -424,6 +452,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Settings › AI assistant
 
+- Configured-provider Clarify in the task editor and Inbox, and inline editor suggestions, offer an optional Area for an unassigned task. Select the Area chip to add it to the draft.
 - Reach: Settings › AI assistant. Enable AI assistant (Provider, Model, API key, Custom OpenAI-compatible base URL, Extra request parameters, Request timeout, Copilot model, Reasoning effort), Speech to text. In the task editor: AI assistant, AI clarify, AI breakdown.
 - Code: `apps/desktop/src/components/views/settings/SettingsAiPage.tsx`, `apps/desktop/src/components/Task/TaskEditorAiPanels.tsx`, `apps/desktop/src/lib/ai-config.ts`, `apps/desktop/src/lib/speech-to-text.ts`
 - Checks: `e2e/ai-request-timeout.spec.ts`, `apps/desktop/src/components/views/settings/SettingsAiPage.test.tsx`, `apps/desktop/src/components/views/settings/useAiSettings.test.tsx`, `apps/desktop/src/components/Task/useTaskItemAi.copilot.test.tsx`
@@ -447,7 +476,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ### Task reliability
 
 - Reach: native app › Settings › Advanced › Local API, or MCP server. Enable edits for writes and use that service's bearer credential.
-- Polling and references: task-list GETs support query-scoped strong ETags and `If-None-Match`; unchanged replies are bodyless 304 responses. Poll `?all=1&deleted=1` when the complete retained tombstone snapshot is needed. Reads still load/hash the snapshot. `/sections` (`projectId` optional) and `/people` expose live raw records, or `deleted=1`; native and standalone MCP list tools support these reads with writes disabled. Single section/person lookups and mutations remain unavailable in Local API mode.
+- Polling and references: task-list GETs support query-scoped strong ETags and `If-None-Match`; unchanged replies are bodyless 304 responses. Poll `?all=1&deleted=1` when the complete retained tombstone snapshot is needed. Reads still load/hash the snapshot. `/sections` (`projectId` optional) and `/people` expose live raw records, or `deleted=1`; native and standalone MCP list tools support these reads with writes disabled. Single section/person lookups and person mutations remain unavailable in Local API mode.
+- Project sections: desktop REST clients with edits enabled can create using `POST /sections` (`projectId`, `title`) or rename using `PATCH /sections/:id` (`title`). Discover `sectionCreate` and `sectionRename` via `/health`. A matching live title in the same project reuses its ID on create; a rename collision returns 409.
 - Read: `GET /tasks/:id` returns sibling `version` and a quoted strong `ETag`; REST and MCP task lists return sibling `versions` by task ID without changing task objects. Authenticated `/health` reports `apiVersion: 2` and explicit capabilities. PATCH, complete and archive accept optional `If-Match` (wildcard or comma-separated quoted entity tags; weak tags never match). Built-in MCP update, complete and archive tools accept optional `expectedVersion`. Stale requests return `task_version_conflict` (HTTP 412) without writing.
 - Create: `POST /tasks` accepts optional `Idempotency-Key`; built-in MCP `mindwtr_add_task` accepts `idempotencyKey`. Tokens are 1–128 visible ASCII characters. Identical retries return the original result for seven days, including after edits or deletion; changed payloads return `idempotency_conflict`. Receipts are local to the workspace SQLite database and authenticated credential. At 10,000 unexpired receipts, new keyed creates return `idempotency_capacity`; existing receipts still replay. After expiry, reuse can create another task.
 - Compatibility: `/v1/tasks` and `/v1/tasks/:id` protect creation/PATCH against older servers. `/v2/tasks/:id/complete` and `/v2/tasks/:id/archive` require `If-Match`; older servers refuse these routes. Standalone MCP uses `/v2` for conditional completion and never falls back to an unconditional write. Omitting protection preserves ordinary writes. A normalized unchanged PATCH preserves revision metadata and skips task writes and snapshot publication.

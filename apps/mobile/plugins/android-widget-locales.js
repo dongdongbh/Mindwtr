@@ -11,6 +11,7 @@ const compactWidgetLocales = {
   fr: ['Compact', 'Une liste de tâches prioritaires avec saisie rapide'],
   hi: ['संक्षिप्त', 'त्वरित कैप्चर के साथ एक सरल फ़ोकस सूची'],
   hu: ['Kompakt', 'Egyszerű fókuszlista gyors rögzítéssel'],
+  id: ['Ringkas', 'Daftar fokus sederhana dengan tangkap cepat'],
   it: ['Compatto', 'Un semplice elenco di attività in evidenza con acquisizione rapida'],
   ja: ['コンパクト', 'クイックキャプチャ付きのシンプルなフォーカスリスト'],
   ko: ['간결', '빠른 추가가 있는 간단한 집중 목록'],
@@ -26,8 +27,10 @@ const compactWidgetLocales = {
   'zh-Hant': ['簡潔', '簡單的專注清單，支援快速收集'],
 };
 
+const legacyAndroidLanguageCodes = { id: 'in' };
+
 const compactWidgetValuesDirectory = (locale) => locale.startsWith('zh-')
   ? `values-b+${locale.replace('-', '+')}`
-  : `values-${locale}`;
+  : `values-${legacyAndroidLanguageCodes[locale] ?? locale}`;
 
 module.exports = { compactWidgetLocales, compactWidgetValuesDirectory };

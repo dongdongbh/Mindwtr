@@ -147,7 +147,7 @@ describe('TrashView', () => {
             </LanguageProvider>
         );
 
-        fireEvent.change(screen.getByPlaceholderText('Search trashed tasks...'), { target: { value: 'Recently' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Search trashed tasks...' }), { target: { value: 'Recently' } });
         fireEvent.click(screen.getByRole('button', { name: 'Clear Trash' }));
         const dialog = screen.getByRole('dialog');
         expect(dialog).not.toHaveTextContent(/all trashed/i);

@@ -163,6 +163,7 @@ export function useSettingsDataPage({
             title: t.attachmentsCleanupPendingDeletesConfirmTitle,
             description: t.attachmentsCleanupPendingDeletesConfirm,
             confirmLabel: t.attachmentsCleanupPendingDeletesConfirmAction,
+            destructive: true,
             cancelLabel,
         });
         if (!confirmed) return;

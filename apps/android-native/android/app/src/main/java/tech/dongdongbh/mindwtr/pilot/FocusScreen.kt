@@ -50,7 +50,7 @@ import org.json.JSONObject
 
 data class FocusSection(val key: String, val title: String, val total: Int, val rows: List<TaskRow>,
                         val rowTotal: Int = total, val groups: List<JSONObject> = emptyList(),
-                        val countLabel: String = total.toString(), val hiddenByAreaLabel: String? = null)
+                        val countLabel: String = total.toString(), val hiddenByAreaLabel: String? = null, val keepsOpen: Boolean = false)
 
 data class ReviewProject(val id: String, val title: String, val status: String, val color: String?, val reviewDate: String?)
 
@@ -60,6 +60,9 @@ data class FocusView(val revision: String, val dateLabel: String, val sections: 
     val state: JSONObject get() = controls?.optJSONObject("state") ?: JSONObject()
 
     fun section(key: String) = sections.firstOrNull { it.key == key }
+
+    fun shown(state: FocusViewState): Map<String, Boolean> =
+        sections.associate { it.key to state.shows(it.key, it.keepsOpen) } + ("reviewProjects" to state.isOpen("reviewProjects"))
 
 
     fun sameShown(other: FocusView): Boolean = dateLabel == other.dateLabel && reviewProjects == other.reviewProjects
@@ -88,7 +91,7 @@ data class FocusView(val revision: String, val dateLabel: String, val sections: 
                     FocusSection(it.getString("key"), it.getString("title"), it.getInt("total"), it.taskRows(),
                         it.optInt("rowTotal", it.getInt("total")), it.menuObjects("groups"),
                         it.optString("countLabel", it.getInt("total").toString()),
-                        if (it.isNull("hiddenByAreaLabel")) null else it.getString("hiddenByAreaLabel"))
+                        if (it.isNull("hiddenByAreaLabel")) null else it.getString("hiddenByAreaLabel"), it.optBoolean("keepsOpen", false))
                 }
             }, List(review.length()) { index ->
                 review.getJSONObject(index).let {
@@ -137,8 +140,8 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                 val shown = sections.count { it.total > 0 }
 
                 val others = sections.count { it.total > 0 && it.key != "focus" } + (if (reviewCount > 0) 1 else 0)
-                val othersOpen = sections.any { it.total > 0 && it.key != "focus" && focusView.isOpen(it.key) } ||
-                    (reviewCount > 0 && focusView.isOpen("reviewProjects"))
+                val othersOpen = !focusView.focusOnly
+                val openSections = view?.shown(focusView).orEmpty()
 
                 val pomodoro = pomodoro.panel.pomodoroShown() != null
                 if (view != null && pomodoro) item(key = "pomodoro") { Box(Modifier.padding(top = 6.dp)) { PomodoroCard(model) } }
@@ -152,7 +155,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                         view.controls?.let { FocusHeaderButtons(model, it) }
                         val label = t(if (othersOpen) "agenda.collapseOtherSections" else "agenda.expandOtherSections")
                         Box(Modifier.size(44.dp).clip(CircleShape).fade(if (others > 0) 1f else 0.4f)
-                            .clickable(enabled = others > 0, role = Role.Button) { setOtherFocusSections(!othersOpen) }
+                            .clickable(enabled = others > 0, role = Role.Button) { toggleFocusOnly() }
                             .semantics { contentDescription = label; selected = !othersOpen }, contentAlignment = Alignment.Center) {
                             Icon(if (othersOpen) Lucide.ChevronsUp else Lucide.ChevronsDown, null,
                                 tint = if (othersOpen) c.secondaryText else c.tint, modifier = Modifier.size(20.dp))
@@ -173,7 +176,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                 var first = true
                 for (section in focus?.sections.orEmpty()) {
                     if (section.total == 0) continue
-                    val open = focusView.isOpen(section.key)
+                    val open = focusView.shows(section.key, section.keepsOpen)
 
                     val reorderable = controls?.optJSONObject("reorder")?.takeIf { section.key == "focus" }
                     val top = if (first) 8.dp else 18.dp
@@ -181,7 +184,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
 
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FocusSectionTitle(section.title, section.total, open, section.countLabel, Modifier.padding(top = top, bottom = 10.dp)) {
-                                toggleFocusSection(section.key)
+                                toggleFocusSection(section.key, openSections)
                             }
                             reorderable?.let { ReorderToggle(model, it.getString("label"), it.getString("screenHint")) }
                         }
@@ -211,8 +214,8 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
 
                         item(key = "${section.key}:${group}:${task.id}") {
                             Box(Modifier.padding(bottom = 8.dp)) { GroupedRow(grouped) {
-                                TaskRowItem(model, task, status = if (section.key == "reviewDue") RowStatus.Badge else RowStatus.Hidden,
-                                    star = RowStar.Shown, starBlocked = task.focusBlockedLabel, focusHighlight = section.key != "focus",
+                                TaskRowItem(model, task, status = if (section.key == "reviewDue") RowStatus.Icon else RowStatus.Hidden,
+                                    star = RowStar.Shown, starBlocked = task.focusBlockedLabel, focusHighlight = true,
                                     details = focusView.showDetails, actions = focusRowActions(rowMenus, task, section.key == "reviewDue") { rowMenu = it })
                             } }
                         }
@@ -231,7 +234,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                     val top = if (first) 8.dp else 18.dp
                     item(key = "title:reviewProjects") {
                         Row(Modifier.fillMaxWidth().padding(top = top, bottom = 10.dp)) {
-                            FocusSectionTitle(t("agenda.reviewDueProjects"), reviewCount, open) { toggleFocusSection("reviewProjects") }
+                            FocusSectionTitle(t("agenda.reviewDueProjects"), reviewCount, open) { toggleFocusSection("reviewProjects", openSections) }
                         }
                     }
                     if (open) for (project in view!!.reviewProjects) item(key = "review:${project.id}") { ReviewProjectCard(model, project) }

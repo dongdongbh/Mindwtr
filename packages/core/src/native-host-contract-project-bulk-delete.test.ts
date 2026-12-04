@@ -85,6 +85,10 @@ describe('Project Delete/Undo actual RN and raw authority', () => {
     });
     it.each(['readonly-owner','outside','filtered','collapsed-completed','hidden-completed','unknown-param'] as const)('refuses %s selection with actual revisions', async kind => {
         clock(); const fixture = seed(); if (kind === 'readonly-owner') fixture.projects[1].status = 'archived' as never;
+        if (kind === 'collapsed-completed') {
+            fixture.sections = [];
+            fixture.tasks = fixture.tasks.map((row) => ({ ...row, sectionId: undefined }));
+        }
         const db = await openSqliteHost(fixture);
         try { const id = kind === 'readonly-owner' ? 'foreign' : kind === 'outside' ? 'sibling' : kind.includes('completed') ? 'done' : kind === 'unknown-param' ? 'rich' : 'source';
             const input = request([id]);

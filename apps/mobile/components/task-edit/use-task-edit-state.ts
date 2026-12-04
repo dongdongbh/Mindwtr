@@ -1,8 +1,10 @@
 import React from 'react';
 import {
     areDraftAttachmentsDirty,
+    applyTaskDraftPatch,
     clearInvalidTaskDraftSection,
     flushPendingSave,
+    formatTaskTokenInput,
     collectFocusEligibilityTasks,
     getFocusStarBlockedText,
     generateUUID,
@@ -47,7 +49,28 @@ export type TaskEditActivityInputRecovery = {
     field: TaskEditActivityInputField;
     selection: MarkdownSelection;
 };
+export type TaskAIAreaDestination = Pick<TaskDraft, 'areaId' | 'projectId' | 'sectionId'> & {
+    revision: number;
+    title: string;
+    description: string;
+};
 const NOOP_ATTACHMENT_DRAFT_SETTLEMENT = () => {};
+
+type PendingPreviewCompletion = {
+    taskId: string;
+    attachments?: readonly Attachment[];
+    backdated?: boolean;
+};
+
+const logPreviewCompletionSaved = (backdated?: boolean) => {
+    void logInfo('Mobile Preview task completion saved', {
+        scope: 'task-edit', extra: { releaseCheck: 'v1.3.9/preview-mark-done', platform: 'rn', outcome: 'saved' },
+    });
+    if (backdated) void logInfo('Preview task saved with selected completion time', {
+        scope: 'task-edit', force: true,
+        extra: { releaseCheck: 'v1.3.10/preview-backdated-completion', platform: 'rn', outcome: 'saved' },
+    });
+};
 
 type TaskEditActivitySession = {
     activeInput: TaskEditActivityInputRecovery | null;
@@ -63,7 +86,7 @@ type TaskEditActivitySession = {
     titleDraft: string;
 
     baseTask?: Task;
-    pendingCompletion?: { taskId: string; attachments?: readonly Attachment[] };
+    pendingCompletion?: PendingPreviewCompletion;
 };
 
 const isTaskEditActivityInputRecovery = (value: unknown): value is TaskEditActivityInputRecovery => {
@@ -116,12 +139,14 @@ export type SetTaskEditDraftField = <K extends TaskDraftField>(
 
 export type TaskEditDraftLifecycle = {
     cancel: () => Promise<boolean>;
-    complete: () => Promise<boolean>;
+    complete: (selection?: PreviewCompletionTime) => Promise<boolean>;
     convertToReference: () => Promise<boolean>;
     discard: () => void;
     hasPendingChanges: () => boolean;
     save: () => Promise<boolean>;
 };
+
+type PreviewCompletionTime = Pick<TaskDraft, 'completedAt'> & Partial<Pick<TaskDraft, 'timeSpentMinutes'>>;
 
 export function resolveInitialTaskEditTab(target?: TaskEditTab, currentTask?: Task | null): TaskEditTab {
     if (target) return target;
@@ -172,15 +197,19 @@ export function useTaskEditState({
     const saveAwaitingDurabilityRef = React.useRef(false);
     const pendingSavesRef = React.useRef(0);
     const editorSessionRef = React.useRef(0);
+    const areaDestinationRevision = React.useRef(0);
+    const activeTaskId = React.useRef<string | undefined>(undefined);
+    activeTaskId.current = visible ? task?.id : undefined;
     const submissionRef = React.useRef<'save' | 'cancel' | 'complete' | null>(null);
     const [submissionPending, setSubmissionPending] = React.useState(false);
-    const pendingCompletionRef = React.useRef<{ taskId: string; attachments?: readonly Attachment[] } | null>(null);
+    const pendingCompletionRef = React.useRef<PendingPreviewCompletion | null>(null);
     const [completionRetryPending, setCompletionRetryPending] = React.useState(false);
     const [completionError, setCompletionError] = React.useState<string | null>(null);
     const pendingCancellationPatchRef = React.useRef<Partial<Task> | null>(null);
     const [cancelRetryPending, setCancelRetryPending] = React.useState(false);
     const setDraftField = React.useCallback<SetTaskEditDraftField>((field, value, markDirty = true) => {
         if ((submissionRef.current !== null && submissionRef.current !== 'save') || pendingCompletionRef.current) return;
+        if (field === 'areaId' || field === 'projectId' || field === 'sectionId') areaDestinationRevision.current += 1;
         if (markDirty) isDirtyRef.current = true;
         setTaskEditDraftState((current) => {
             if (!current) return current;
@@ -219,6 +248,22 @@ export function useTaskEditState({
     const [descriptionDraft, setDescriptionDraft] = React.useState('');
     const descriptionDraftRef = React.useRef('');
     const descriptionDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const getAreaDestination = React.useCallback((): TaskAIAreaDestination | null => {
+        const base = baseTaskRef.current;
+        const draft = taskEditDraftRef.current?.draft;
+        if (!base || !draft || base.id !== activeTaskId.current || submissionRef.current || pendingCompletionRef.current || !canComplete()
+            || base.areaId || base.projectId || base.sectionId) return null;
+        const latest = useTaskStore.getState()._tasksById?.get(base.id);
+        if (latest?.deletedAt || latest?.areaId || latest?.projectId || latest?.sectionId) return null;
+        return {
+            revision: areaDestinationRevision.current,
+            areaId: draft.areaId,
+            projectId: draft.projectId,
+            sectionId: draft.sectionId,
+            title: titleDraftRef.current,
+            description: descriptionDraftRef.current,
+        };
+    }, [canComplete]);
 
 
     const checklistDraftRef = React.useRef('');
@@ -326,6 +371,7 @@ export function useTaskEditState({
     }, []);
     const restoreTaskEditActivitySession = React.useCallback((snapshot: TaskEditActivitySession) => {
         if (!visible || !recoverableLiveTask || snapshot.taskId !== recoverableLiveTask.id) return;
+        areaDestinationRevision.current += 1;
         taskEditDraftRef.current = snapshot.taskEditDraft;
         setTaskEditDraftState(snapshot.taskEditDraft);
 
@@ -430,7 +476,7 @@ export function useTaskEditState({
         return false;
     }, [onSave, onSaveError]);
 
-    const saveDraftImpl = React.useCallback(async (mode: 'save' | 'cancel' | 'complete' = 'save'): Promise<boolean> => {
+    const saveDraftImpl = React.useCallback(async (mode: 'save' | 'cancel' | 'complete', selection?: PreviewCompletionTime): Promise<boolean> => {
         const session = editorSessionRef.current;
         const ownsSession = () => editorSessionRef.current === session;
         const pendingCompletion = pendingCompletionRef.current;
@@ -454,7 +500,7 @@ export function useTaskEditState({
             checklistDraftRef.current = '';
             clearTaskEditActivitySession();
             settleCurrentAttachmentDraft(pendingCompletion.attachments);
-            void logInfo('Mobile Preview task completion saved', { scope: 'task-edit', extra: { releaseCheck: 'v1.3.9/preview-mark-done', platform: 'rn', outcome: 'saved' } });
+            logPreviewCompletionSaved(pendingCompletion.backdated);
             onClose();
             return true;
         }
@@ -501,7 +547,7 @@ export function useTaskEditState({
         }
 
         if (mode === 'complete') {
-            saveDraftState = { ...saveDraftState, draft: setTaskDraftField(saveDraftState.draft, 'status', 'done') };
+            saveDraftState = { ...saveDraftState, draft: applyTaskDraftPatch(saveDraftState.draft, { status: 'done', ...selection }) };
         }
 
         let updates: Partial<Task> | null = buildTaskEditUpdatePatch(saveDraftState, currentTask, {
@@ -603,7 +649,7 @@ export function useTaskEditState({
             if (mode === 'complete') {
                 taskEditDraftRef.current = saveDraftState;
                 setTaskEditDraftState(saveDraftState);
-                pendingCompletionRef.current = { taskId: currentTask.id, attachments: savedAttachments };
+                pendingCompletionRef.current = { taskId: currentTask.id, attachments: savedAttachments, backdated: Boolean(selection) };
                 setCompletionRetryPending(true);
             }
             if (mode === 'cancel') {
@@ -637,7 +683,7 @@ export function useTaskEditState({
             });
         }
         if (mode === 'complete') {
-            void logInfo('Mobile Preview task completion saved', { scope: 'task-edit', extra: { releaseCheck: 'v1.3.9/preview-mark-done', platform: 'rn', outcome: 'saved' } });
+            logPreviewCompletionSaved(Boolean(selection));
         }
         if (mode === 'cancel') {
             void logInfo('Mobile task cancellation draft saved', {
@@ -667,14 +713,14 @@ export function useTaskEditState({
         writePatch,
     ]);
 
-    const saveDraft = React.useCallback(async (mode: 'save' | 'cancel' | 'complete' = 'save') => {
+    const saveDraft = React.useCallback(async (mode: 'save' | 'cancel' | 'complete' = 'save', selection?: PreviewCompletionTime) => {
         if (submissionRef.current) return false;
         const session = editorSessionRef.current;
         submissionRef.current = mode;
         pendingSavesRef.current += 1;
         setSubmissionPending(true);
         try {
-            const result = await saveDraftImpl(mode);
+            const result = await saveDraftImpl(mode, selection);
             if (!result && mode === 'complete' && editorSessionRef.current === session) setCompletionError((current) => current || translate('task.updateFailed'));
             return result;
         } finally {
@@ -684,7 +730,7 @@ export function useTaskEditState({
         }
     }, [saveDraftImpl, translate]);
     const cancelDraft = React.useCallback(() => saveDraft('cancel'), [saveDraft]);
-    const completeDraft = React.useCallback(() => saveDraft('complete'), [saveDraft]);
+    const completeDraft = React.useCallback((selection?: PreviewCompletionTime) => saveDraft('complete', selection), [saveDraft]);
 
     const discardDraft = React.useCallback(() => {
         if (submissionRef.current || pendingCompletionRef.current) return;
@@ -707,14 +753,14 @@ export function useTaskEditState({
             pendingDraft = setTaskDraftField(
                 pendingDraft,
                 'contexts',
-                parseTokenList(contextInputDraft, '@').join(', '),
+                formatTaskTokenInput(parseTokenList(contextInputDraft, '@')),
             );
         }
         if (isTagInputFocused) {
             pendingDraft = setTaskDraftField(
                 pendingDraft,
                 'tags',
-                parseTokenList(tagInputDraft, '#').join(', '),
+                formatTaskTokenInput(parseTokenList(tagInputDraft, '#')),
             );
         }
         return isTaskEditDraftDirty({ ...taskEditDraft, draft: pendingDraft }, currentTask);
@@ -785,6 +831,7 @@ export function useTaskEditState({
     React.useEffect(() => {
         if (!visible) {
             editorSessionRef.current += 1;
+            areaDestinationRevision.current += 1;
             activityInputRef.current = null;
             setRecoveredActivityInput(null);
             const currentTask = baseTaskRef.current ?? liveTask;
@@ -821,6 +868,7 @@ export function useTaskEditState({
             const taskChanged = baseTaskRef.current?.id !== liveTask.id;
             const updatedChanged = baseTaskRef.current?.updatedAt !== liveTask.updatedAt;
             if (taskChanged || (!isDirtyRef.current && updatedChanged)) {
+                areaDestinationRevision.current += 1;
                 if (taskChanged) {
                     editorSessionRef.current += 1;
                     activityInputRef.current = null;
@@ -849,8 +897,8 @@ export function useTaskEditState({
                 descriptionDraftRef.current = nextDescription;
                 setDescriptionDraft(nextDescription);
                 checklistDraftRef.current = '';
-                setContextInputDraft((liveTask.contexts ?? []).join(', '));
-                setTagInputDraft((liveTask.tags ?? []).join(', '));
+                setContextInputDraft(formatTaskTokenInput(liveTask.contexts ?? []));
+                setTagInputDraft(formatTaskTokenInput(liveTask.tags ?? []));
                 setIsContextInputFocused(false);
                 setIsTagInputFocused(false);
                 setEditTab(resolveInitialTaskEditTab(defaultTab, liveTask));
@@ -946,6 +994,7 @@ export function useTaskEditState({
         descriptionDraft,
         descriptionDraftRef,
         editTab,
+        getAreaDestination,
         isAIWorking,
         isContextInputFocused,
         isDirtyRef,

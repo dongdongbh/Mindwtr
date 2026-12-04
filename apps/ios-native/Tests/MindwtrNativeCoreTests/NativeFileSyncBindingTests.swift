@@ -410,7 +410,7 @@ final class NativeFileSyncBindingTests: XCTestCase {
         XCTAssertEqual(observation.returned.wait(timeout: .now() + 0.02), .timedOut)
         observation.release.signal(); await call.value
         let error = await retirement.value
-        XCTAssertEqual(error, .unavailable, "Original unresolved screen outcome remains held after actual rollback")
+        XCTAssertEqual(error, .refused, "The unproven pick stays pending after the actual rollback, so retirement waits")
         XCTAssertEqual(observation.count("retirement-ack"), 0)
         XCTAssertGreaterThan(observation.count("secret-after-gate"), 0)
         XCTAssertEqual(observation.count("verification-failed"), 1)
@@ -612,18 +612,154 @@ final class NativeFileSyncBindingTests: XCTestCase {
         try jobs.closeAndDrain()
     }
 
-    func testUnsupportedStoredFileAndPublicSelectionRemainUnavailable() async throws {
+    func testStoredFileWithAnUnusableBookmarkFailsItsAutomaticCycleQuietlyAndPublicSelectionRemainsUnavailable() async throws {
         var config = configuration; config["@mindwtr_sync_backend"] = "file"
         try Data(json(config).utf8).write(to: manifest)
         let before = try Data(contentsOf: manifest), host = host(); _ = try await host.start()
         let stored = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
-        XCTAssertEqual(stored["ok"] as? Bool, false)
+        XCTAssertEqual(try json(stored), try json(["ok": true, "value": ["success": false, "skipped": false]]))
         let choice = try object(await host.foregroundSync(command: "selectSyncBackend", requestJSON: "{\"option\":\"file\"}"))
         XCTAssertEqual(choice["ok"] as? Bool, false)
         XCTAssertEqual(try Data(contentsOf: manifest), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: selected.appendingPathComponent("data.json").path))
         await host.close()
     }
+    func testAutomaticSyncUsesTheSavedDirectoryOnStartupAndWaitsOutTheFileResumeWindow() async throws {
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(selected)
+        let config = ["@mindwtr_sync_backend": "file",
+                      "@mindwtr_sync_path": selected.appendingPathComponent("data.json").absoluteString,
+                      "@mindwtr_sync_path_bookmark": bookmark.base64EncodedString()]
+        try Data(json(config).utf8).write(to: manifest)
+        let observation = FileBindingDrainObservation()
+        let host = host(configure: { faults in
+            faults.configureFileSyncJobs = { jobs in
+                observation.record("constructed")
+                jobs.afterClose = { success in observation.record(success ? "closed" : "failed") }
+            }
+        })
+        _ = try await host.start()
+        let localID = try await capture(host)
+        let startup = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(try json(startup), try json(["ok": true, "value": ["success": true, "skipped": false]]))
+        XCTAssertEqual(observation.count("constructed"), 1)
+        XCTAssertEqual(observation.count("closed"), 1)
+        XCTAssertEqual(observation.count("failed"), 0)
+        let remote = try object(String(contentsOf: selected.appendingPathComponent("data.json"), encoding: .utf8))
+        XCTAssertEqual((remote["tasks"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }, [localID])
+        let pendingAfter = try await host.syncChangeObservation().pending
+        XCTAssertFalse(pendingAfter)
+        let resume = try object(await host.foregroundSync(command: "syncResume", requestJSON: "{}"))
+        XCTAssertEqual(try json(resume), try json(["ok": true, "value": ["success": true, "skipped": true]]))
+        XCTAssertEqual(observation.count("constructed"), 1, "A resume inside RN's 45 s File window opens no folder")
+        _ = try await capture(host)
+        let schedule = try await host.syncChangeSchedule()
+        XCTAssertNotNil(schedule.delayMs, "A saved File folder schedules a change sync like RN")
+        XCTAssertEqual(try readConfiguration(), config)
+        XCTAssertEqual(try Data(contentsOf: selected.appendingPathComponent("unknown.bin")), Data([0, 255, 7]))
+        let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        XCTAssertTrue(log.contains("v1.4.0/ios-file-auto-sync"))
+        await host.close()
+    }
+
+    func testAutomaticSyncPublishesALocalAttachmentIntoTheSavedFolderAndSyncsAgain() async throws {
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(selected)
+        let config = ["@mindwtr_sync_backend": "file",
+                      "@mindwtr_sync_path": selected.appendingPathComponent("data.json").absoluteString,
+                      "@mindwtr_sync_path_bookmark": bookmark.base64EncodedString()]
+        try Data(json(config).utf8).write(to: manifest)
+        let seed = host(); _ = try await seed.start()
+        let taskID = try await capture(seed)
+        await seed.close()
+        let local = root.appendingPathComponent("attachment-files/documents/attachments/file1203.txt")
+        try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data("Synthetic attachment 1203".utf8)
+        try bytes.write(to: local)
+        let at = "2026-12-03T00:00:00.000Z"
+        let attachment: [String: Any] = ["id": "file1203", "kind": "file", "uri": local.absoluteString, "title": "file1203.txt",
+            "mimeType": "text/plain", "size": bytes.count, "createdAt": at, "updatedAt": at, "localStatus": "available"]
+        let db = try SQLiteBridge(url: root.appendingPathComponent("core.sqlite"))
+        _ = try db.execute("UPDATE tasks SET attachments=? WHERE id=?", parametersJSON: json([try json([attachment]), taskID])); db.close()
+        let host = host(); _ = try await host.start()
+        let first = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(try json(first), try json(["ok": true, "value": ["success": true, "skipped": false]]))
+        let folder = selected.appendingPathComponent("attachments", isDirectory: true)
+        let published = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.hasPrefix("file1203") }
+        XCTAssertEqual(published.count, 1, "The local attachment reaches the folder, as in RN")
+        XCTAssertEqual(try published.first.map { try Data(contentsOf: folder.appendingPathComponent($0)) }, bytes)
+        _ = try await capture(host)
+        try await Task.sleep(nanoseconds: 9_000_000_000)
+        let second = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
+        XCTAssertEqual(second["ok"] as? Bool, true)
+        XCTAssertEqual((second["value"] as? [String: Any])?["success"] as? Bool, true, "A folder that holds an attachments folder keeps syncing")
+        XCTAssertEqual(try readConfiguration(), config)
+        await host.close()
+    }
+
+    func testSavedFolderWhoseContainerPathMovedFollowsItsBookmarkLikeRN() async throws {
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(selected)
+        let old = URL(fileURLWithPath: "/private/var/mobile/Containers/Data/Application/00000000-0000-0000-0000-000000000000/Documents", isDirectory: true)
+            .appendingPathComponent(selected.lastPathComponent, isDirectory: true).appendingPathComponent("data.json").absoluteString
+        let config = ["@mindwtr_sync_backend": "file", "@mindwtr_sync_path": old, "@mindwtr_sync_path_bookmark": bookmark.base64EncodedString()]
+        try Data(json(config).utf8).write(to: manifest)
+        let host = host(); _ = try await host.start()
+        _ = try await capture(host)
+        let startup = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(try json(startup), try json(["ok": true, "value": ["success": true, "skipped": false]]))
+        let moved = try readConfiguration()["@mindwtr_sync_path"]
+        XCTAssertNotEqual(moved, old)
+        XCTAssertEqual(moved.flatMap(URL.init(string:))?.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().path,
+                       selected.standardizedFileURL.resolvingSymlinksInPath().path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: selected.appendingPathComponent("data.json").path))
+        let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        XCTAssertTrue(log.contains("v1.4.0/ios-file-folder-moved"))
+        await host.close()
+    }
+
+    func testRNSavedBackupFileBookmarkFailsQuietlyThenSelectFolderRecovers() async throws {
+        let document = selected.appendingPathComponent("data.json")
+        try Data("{\"tasks\":[],\"projects\":[],\"sections\":[],\"areas\":[],\"settings\":{}}".utf8).write(to: document)
+        let fileBookmark = try document.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let config = ["@mindwtr_sync_backend": "file", "@mindwtr_sync_path": document.absoluteString,
+                      "@mindwtr_sync_path_bookmark": fileBookmark.base64EncodedString()]
+        try Data(json(config).utf8).write(to: manifest)
+        let host = host(); _ = try await host.start()
+        _ = try await capture(host)
+        let startup = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(startup["ok"] as? Bool, true, "RN's backup-file pick never raises the restart gate")
+        let opened = try await directorySettings(host, "openSyncSettings")
+        XCTAssertEqual(opened["ok"] as? Bool, true)
+        let revision = try await directoryRevision(host)
+        let picked = try await directorySettings(host, "pickSyncFolder", ["requestId": UUID().uuidString.lowercased(), "revision": revision],
+            bookmark: try CoreHost.captureSyncDirectoryBookmark(selected))
+        XCTAssertEqual(picked["ok"] as? Bool, true)
+        _ = try await directorySettings(host, "closeSyncSettings")
+        XCTAssertEqual(try readConfiguration()["@mindwtr_sync_path"], document.absoluteString)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        let pull = try object(await host.foregroundSync(command: "syncPull", requestJSON: "{}"))
+        XCTAssertEqual(try json(pull), try json(["ok": true, "value": ["success": true, "skipped": false]]), "Select Folder recovers the RN setting")
+        await host.close()
+    }
+
+    func testAutomaticSyncOfAMissingSavedDirectoryAnswersFailureWithoutAHostFailure() async throws {
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(selected)
+        let config = ["@mindwtr_sync_backend": "file",
+                      "@mindwtr_sync_path": selected.appendingPathComponent("data.json").absoluteString,
+                      "@mindwtr_sync_path_bookmark": bookmark.base64EncodedString()]
+        try Data(json(config).utf8).write(to: manifest)
+        try FileManager.default.removeItem(at: selected)
+        let host = host(); _ = try await host.start()
+        _ = try await capture(host)
+        let startup = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(try json(startup), try json(["ok": true, "value": ["success": false, "skipped": false]]))
+        let change = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
+        XCTAssertEqual(change["ok"] as? Bool, true, "A change sync after a failure waits like RN instead of failing the host")
+        XCTAssertEqual(try readConfiguration(), config)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: selected.path))
+        let after = try object(await host.foregroundSync(command: "openSyncSettings", requestJSON: "{}"))
+        XCTAssertEqual(after["ok"] as? Bool, true, "The host stays usable after a failed automatic File cycle")
+        await host.close()
+    }
+
     func testCancelledForegroundCallDoesNotPublishOrRetainLease() async throws {
         let host = host(); _ = try await host.start()
         let gate = DispatchSemaphore(value: 0)

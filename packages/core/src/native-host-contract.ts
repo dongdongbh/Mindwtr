@@ -1,9 +1,10 @@
+import { getTaskCopilotText, resolveSuggestedArea } from './ai-task-actions';
 import { getDocsGuideUrl } from './docs-guidance';
 import { buildContextsFilterModel, CONTEXTS_FILTER_STATUSES, getContextsSaveCriteria } from './contexts-filter';
 import { isGettingStartedProject } from './getting-started-seed';
 import { nativeTaskRowSwipeActions, type NativeTaskRowSwipeActionsInput } from './native-host-contract-row-swipe';
 import { createProjectTasksMoveMethods } from './native-host-contract-project-bulk-status';
-import { nativeProjectTaskSources, nativeProjectTaskModel, nativeProjectFilterVisibility } from './native-host-project-task-list';
+import { isProjectSectionIdList, nativeProjectTaskSources, nativeProjectTaskModel, nativeProjectFilterVisibility } from './native-host-project-task-list';
 import { getFocusHiddenByAreaLabel } from './focus-controls';
 import { getPomodoroTaskChoices } from './pomodoro';
 import { createReferenceProjectNextActionMethods } from './native-host-contract-project-next-action';
@@ -29,8 +30,8 @@ import { isCustomTimeEstimate, TIME_ESTIMATE_OPTIONS } from './calendar-scheduli
 import { isRecurrenceRule, parseRRuleString } from './recurrence';
 import { createTaskDraft, isTaskDraftDateInputBaseline, resolveTaskDraftTitle, serializeTaskDraftTokens, TASK_DRAFT_FIELD_KEYS, type TaskDraft, type TaskDraftField } from './task-draft';
 import { getTaskReminderPolicy, normalizeTaskReminderPolicy } from './task-reminder-policy';
-import { getRetainedTaskContexts, getUsedTaskTokens } from './task-token-usage';
-import { getSavedTaxonomyTokens } from './taxonomy-catalog';
+import { getTaskTokenCatalog, getUsedTaskTokens } from './task-token-usage';
+import { formatTaskTokenInput } from './task-token-input';
 import type { AppSettings, FilterCriteria } from './types';
 import {
     applyTaskDraftPatch,
@@ -53,6 +54,7 @@ import { computeGlobalSearchResults, type DuePreset, type GlobalSearchScope } fr
 import { clearGlobalSearchActiveChip, DEFAULT_GLOBAL_SEARCH_FILTERS, fetchGlobalSearchAdapterResults, getGlobalSearchActiveChips, getGlobalSearchFilterOptions, getGlobalSearchResultDate, getGlobalSearchTaskListTarget, resolveSavedSearch, GLOBAL_SEARCH_DUE_OPTIONS, GLOBAL_SEARCH_SCOPE_OPTIONS, GLOBAL_SEARCH_STATUS_OPTIONS, type GlobalSearchFilterState } from './global-search-model';
 import type { SearchProjectResult } from './storage';
 import { createSearchHighlighter } from './search-highlight';
+import { formatTaskCapturedDisplay, type TaskCapturedDisplay } from './task-captured-display';
 import { configureDateFormatting, createDateFormatter, hasTimeComponent, normalizeClockTimeInput, normalizeSystemDateFormat, safeParseDate, setHostSystemLocale, type DateFormatter, type DateFormattingConfig } from './date';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './schedule-utils';
 import { WEEKDAY_ORDER } from './recurrence-constants';
@@ -79,6 +81,7 @@ import { normalizeFocusTaskLimit } from './focus-utils';
 import {
     buildFocusTaskSections,
     getFocusModelValidUntil,
+    holdsOverdueOrDueTodayWork,
     type FocusTaskSection,
     type FocusTaskSectionKey,
 } from './focus-sections';
@@ -233,7 +236,7 @@ import {
     toggleContextsToken,
     type ContextsTokenPicker,
 } from './contexts-view-model';
-import { formatTimeEstimateLabel } from './calendar-scheduling';
+import { formatTimeEstimateLabel, TIME_ESTIMATE_FILTER_OPTIONS } from './calendar-scheduling';
 import { applyListFilterEdit, resolveListFilterState, type ListFilterEdit, type ListFilterState, type ResolvedListFilter } from './list-filter-state';
 import { getTaskListHeaderText, isStatusListTaskReadOnly, type ListFilterOptions } from './menu-views-model';
 import { getProjectAccentColor } from './task-accent-color';
@@ -294,6 +297,7 @@ import { createMindSweepMethods } from './native-host-contract-mind-sweep';
 import { createProjectNextActionPromptMethods } from './native-host-contract-project-next-action-prompt';
 import { createTaskBackdateMethods } from './native-host-contract-task-backdate';
 import { createTaskSwipeMethods } from './native-host-contract-task-swipe';
+import { createLinkTitleMethods } from './native-host-contract-link-title';
 import { createReviewProjectTaskMethods } from './native-host-contract-review-project-task';
 import { createChecklistMoveMethods } from './native-host-contract-checklist-move';
 import { createTaskRowChecklistMethods } from './native-host-contract-task-row-checklist';
@@ -461,6 +465,7 @@ export type NativeTaskEditorModel = TaskEditorModel & {
     canSkipOccurrence: boolean;
     canPreserveChecklistOnRepeat: boolean;
     cancelLabel: string;
+    captured: TaskCapturedDisplay | null;
 
     draft: TaskDraft;
     backdatedCompletionStart: ReturnType<typeof getTaskEditorBackdatedCompletionStart>;
@@ -560,6 +565,7 @@ export type NativeFocusSection = {
 
     countLabel?: string;
     hiddenByAreaLabel?: string | null;
+    keepsOpen?: boolean;
     rows: NativeTaskRow[];
 
 
@@ -573,7 +579,7 @@ export type NativeFocusSection = {
 export type NativeFocusGroup = {
     id: string; title: string; count: number; muted: boolean; dotColor: string | null; start: number; axis: string; collapsed: boolean;
 };
-type CachedFocusSection = FocusTaskSection & { total: number; groups: NativeFocusGroup[] | null };
+type CachedFocusSection = FocusTaskSection & { total: number; groups: NativeFocusGroup[] | null; keepsOpen: boolean };
 export type NativeFocusView = {
     version: typeof NATIVE_HOST_CONTRACT_VERSION;
     revision: string;
@@ -644,6 +650,7 @@ export type NativeProjectDetail = {
 
     projectRevision: string;
     readOnly: boolean;
+    completionBlocked?: true;
     metadata: ProjectDetailsMetadata;
 
     gettingStarted?: NativeGettingStartedActions;
@@ -661,11 +668,13 @@ export type NativeProjectDetailView = Omit<NativeProjectDetail, 'items'> & {
         type: 'section'; id: string; title: string; count: number; muted: boolean;
         collapsible: boolean; collapsed: boolean;
 
+        sectionId?: string;
         flowLabel?: string;
     })[];
     controls: {
         showCompleted: boolean;
         completedCollapsed: boolean;
+        collapsedSectionIds?: string[];
         canToggleCompleted: boolean;
         groupCompletedTasksLast: boolean;
         hasReorderTargets: boolean;
@@ -874,7 +883,7 @@ const isSameDraftValue = (left: unknown, right: unknown): boolean => (
 
 export type NativeTaskDraftEdit =
 
-    | { type: 'fields'; patch: Partial<TaskDraft> }
+    | { type: 'fields'; patch: Partial<TaskDraft>; suggestedAreaId?: string; areaRequestText?: string }
     | { type: 'date'; field: TaskEditorDateField; value: string }
 
     | { type: 'pickDate'; field: TaskEditorDateField; date: string }
@@ -974,6 +983,10 @@ const readRecurrenceEdit = (value: unknown, draft: TaskDraft): TaskDraftRecurren
 };
 
 
+const logAcceptedAIArea = () => {
+    void logInfo('AI area suggestion applied to draft', { scope: 'ai', force: true, context: { releaseCheck: 'v1.3.10/ai-area-suggestion' } });
+};
+
 const applyNativeTaskDraftEdit = (
     draft: TaskDraft,
     edit: unknown,
@@ -988,7 +1001,16 @@ const applyNativeTaskDraftEdit = (
             const fields = Object.keys(edit.patch) as TaskDraftField[];
             if (fields.some((key) => !DRAFT_FIELD_SET.has(key))) return null;
             const patch = toDraftValues(edit.patch);
-            return fields.every((key) => DRAFT_VALUE_CHECKS[key](patch[key])) ? applyTaskDraftPatch(draft, patch) : null;
+            if (!fields.every((key) => DRAFT_VALUE_CHECKS[key](patch[key]))) return null;
+            if (edit.suggestedAreaId !== undefined) {
+                const area = resolveSuggestedArea(edit.suggestedAreaId, useTaskStore.getState().areas, draft);
+                const textMatches = edit.areaRequestText === undefined || edit.areaRequestText === getTaskCopilotText(draft.title, draft.description);
+                if (area && textMatches && !context.task.projectId && !context.task.areaId && !fields.includes('areaId') && !fields.includes('projectId')) {
+                    logAcceptedAIArea();
+                    return applyTaskDraftPatch(draft, { ...patch, areaId: area.id });
+                }
+            }
+            return applyTaskDraftPatch(draft, patch);
         }
         case 'date':
             if (!EDITOR_DATE_FIELDS.includes(field) || !isDraftDate(edit.value)) return null;
@@ -1054,7 +1076,7 @@ export const NATIVE_CONTRACT_SYNC_SCREEN_METHODS: ReadonlySet<string> = new Set(
 
 export const NATIVE_CONTRACT_NETWORK_READS: ReadonlySet<string> = new Set([
     'loadAIModels', 'requestTaskEditorCopilot', 'requestAICopilot', 'requestTaskEditorClarify', 'requestTaskEditorBreakdown',
-    'requestInboxClarify', 'requestWeeklyReviewAnalysis', 'runAboutUpdateCheck', 'submitAboutFeedback', 'sendAboutHeartbeat',
+    'requestInboxClarify', 'requestWeeklyReviewAnalysis', 'runAboutUpdateCheck', 'submitAboutFeedback', 'sendAboutHeartbeat', 'syncAboutAnalyticsOptOut',
     'testCalendarFeeds', 'loadExternalCalendarFeed', 'getProjectCalendarReferenceOptions',
 ]);
 
@@ -1077,6 +1099,7 @@ export function createNativeHostContract(options: {
     ai?: NativeAIHost;
 
     about?: NativeAboutHost;
+    analyticsAbout?: NativeAboutHost;
 
     startupPromptHost?: NativeStartupPromptHost;
 
@@ -1090,6 +1113,8 @@ export function createNativeHostContract(options: {
     focusModelCache?: boolean;
 
     projectPickerGroups?: boolean;
+
+    repeatingProjectCompletion?: boolean;
 } = {}) {
 
     startNativeRequestSession();
@@ -1133,13 +1158,12 @@ export function createNativeHostContract(options: {
     let cachedFilteredProjects: NativeFilteredProjectsView | null = null;
     let cachedProjectDetailKey = '';
     let cachedProjectDetail: ProjectDetailCache | null = null;
-    let cachedContextHistory: { tasks: Task[]; taxonomy: AppSettings['taxonomy']; tokens: string[] } | null = null;
+    let cachedTokenCatalog: { tasks: Task[]; taxonomy: AppSettings['taxonomy']; tokens: ReturnType<typeof getTaskTokenCatalog> } | null = null;
     let cachedMarkdownLookup: { tasks: Task[]; projects: Project[]; lookup: ReturnType<typeof createMarkdownLinkLookup> } | null = null;
-    const retainedContexts = (tasks: Task[]): string[] => {
-        const { taxonomy } = useTaskStore.getState().settings;
-        if (cachedContextHistory?.tasks === tasks && cachedContextHistory.taxonomy === taxonomy) return cachedContextHistory.tokens;
-        const tokens = [...new Set([...getRetainedTaskContexts(tasks), ...getSavedTaxonomyTokens({ taxonomy }, 'context')])];
-        cachedContextHistory = { tasks, taxonomy, tokens };
+    const retainedTokenCatalog = (tasks: Task[], taxonomy: AppSettings['taxonomy']) => {
+        if (cachedTokenCatalog?.tasks === tasks && cachedTokenCatalog.taxonomy === taxonomy) return cachedTokenCatalog.tokens;
+        const tokens = getTaskTokenCatalog(tasks, taxonomy);
+        cachedTokenCatalog = { tasks, taxonomy, tokens };
         return tokens;
     };
     let cachedProjectNotesKey = '';
@@ -1343,7 +1367,8 @@ export function createNativeHostContract(options: {
             cachedFocusSections = buildFocusTaskSections(lists, (key) => {
                 const value = translate(key);
                 return value === key ? undefined : value;
-            }, model.selection.globalCount).map((section): CachedFocusSection => {
+            }, model.selection.globalCount).map((unmarked): CachedFocusSection => {
+                const section = { ...unmarked, keepsOpen: holdsOverdueOrDueTodayWork(unmarked.items, now) };
                 if (section.key === 'focus') return { ...section, total: model.selection.globalCount, groups: null };
                 const grouped = (axis: string, built: FocusListItem[]): CachedFocusSection => {
                     const items: Task[] = [];
@@ -1458,6 +1483,9 @@ export function createNativeHostContract(options: {
     };
 
 
+    const canCompleteProject = (project: Pick<Project, 'repeatAfterCount'>) =>
+        !project.repeatAfterCount || options.repeatingProjectCompletion === true;
+
     const projectTaskSources = (projectId: string, showCompleted: boolean) => {
         const state = useTaskStore.getState();
         const data = { tasks: state._allTasks, projects: state._allProjects, sections: state._allSections,
@@ -1467,14 +1495,14 @@ export function createNativeHostContract(options: {
     };
 
     const projectDetail = (projectId: string, currentRevision: string, showCompleted = false, completedCollapsed = false,
-        filter?: { resolved: ResolvedListFilter; sheetOpen: boolean }): ProjectDetailCache | null => {
+        filter?: { resolved: ResolvedListFilter; sheetOpen: boolean; collapsedSectionIds?: string[] }): ProjectDetailCache | null => {
         const key = JSON.stringify([currentRevision, projectId, showCompleted, completedCollapsed, filter?.resolved.state, filter?.sheetOpen]);
         if (cachedProjectDetailKey === key && cachedProjectDetail) return cachedProjectDetail;
         const sources = projectTaskSources(projectId, showCompleted);
         if (!sources) return null;
         const { state, project, options, projectTasks } = sources;
         const projectSortBy = resolveTaskSortByForFeatures(project.taskSortBy ?? 'default', state.settings);
-        const model = nativeProjectTaskModel(sources.data, sources, completedCollapsed, filter?.resolved, translate);
+        const model = nativeProjectTaskModel(sources.data, sources, completedCollapsed, filter?.resolved, translate, filter?.collapsedSectionIds);
         const area = state.areas.find((candidate) => candidate.id === project.areaId);
         cachedProjectDetail = {
             readOnly: options.readOnly,
@@ -1485,9 +1513,9 @@ export function createNativeHostContract(options: {
                 guide: { label: translate('onboarding.readGuide'), url: getDocsGuideUrl('start/getting-started', language, 'basic-workflow') },
             } : null,
             groupCompletedTasksLast: options.groupCompletedTasksLast,
-            hasReorderTargets: model.sections.length > 1 || model.items.some((item) => item.type === 'task'
-                    && item.task.status !== 'reference'
-                    && !(options.groupCompletedTasksLast && item.task.status === 'done')),
+            hasReorderTargets: model.sections.length > 1 || model.items.some((item) => item.type === 'section'
+                ? item.collapsed && !item.synthetic && item.count > 0
+                : item.task.status !== 'reference' && !(options.groupCompletedTasksLast && item.task.status === 'done')),
             metadata: getProjectDetailsPresentation(project, {
                 isArchivedProject: project.status === 'archived',
                 areaName: area?.name || tFallback(translate, 'projects.noArea', 'No Area'),
@@ -1507,7 +1535,7 @@ export function createNativeHostContract(options: {
 
     const readProjectDetail = (
         projectId: string, offset: number, limit: number, currentRevision: string, now: Date,
-        showCompleted = false, completedCollapsed = false, filter?: { resolved: ResolvedListFilter; sheetOpen: boolean },
+        showCompleted = false, completedCollapsed = false, filter?: { resolved: ResolvedListFilter; sheetOpen: boolean; collapsedSectionIds?: string[] },
     ): NativeHostResult<{ value: NativeProjectDetail; cache: ProjectDetailCache }> => {
         const detail = projectDetail(projectId, currentRevision, showCompleted, completedCollapsed, filter);
         if (!detail) return fail('TASK_NOT_FOUND', 'Project not found');
@@ -1522,6 +1550,7 @@ export function createNativeHostContract(options: {
                 projectId,
                 projectRevision: revisionOf(savedProject),
                 readOnly: detail.readOnly,
+                ...(!detail.readOnly && !canCompleteProject(savedProject) ? { completionBlocked: true } : {}),
                 metadata: detail.metadata,
 
                 ...(detail.gettingStarted ? { gettingStarted: detail.gettingStarted } : {}),
@@ -1547,7 +1576,7 @@ export function createNativeHostContract(options: {
 
     const projectDetailView = (
         value: NativeProjectDetail, cache: ProjectDetailCache, offset: number,
-        showCompleted: boolean, completedCollapsed: boolean,
+        showCompleted: boolean, completedCollapsed: boolean, collapsedSectionIds?: string[],
     ): NativeProjectDetailView => ({
         ...value,
         items: value.items.map((item, index) => {
@@ -1555,11 +1584,13 @@ export function createNativeHostContract(options: {
             const source = cache.items[offset + index];
             return { ...item, collapsible: source.type === 'section' && source.collapsible === true,
                 collapsed: source.type === 'section' && source.collapsed === true,
+                ...(collapsedSectionIds !== undefined && source.type === 'section' && !source.synthetic ? { sectionId: source.id } : {}),
                 ...(source.type === 'section' && source.flowLabel ? { flowLabel: source.flowLabel } : {}) };
         }),
         controls: {
             showCompleted,
             completedCollapsed,
+            ...(collapsedSectionIds === undefined ? {} : { collapsedSectionIds }),
             canToggleCompleted: !cache.readOnly,
             groupCompletedTasksLast: cache.groupCompletedTasksLast,
             hasReorderTargets: cache.hasReorderTargets,
@@ -1571,7 +1602,7 @@ export function createNativeHostContract(options: {
 
     const projectFilterData = (
         projectId: string, showCompleted: boolean, completedCollapsed: boolean,
-        filters: ListFilterState, filterEdit: ListFilterEdit | undefined, sheetOpen: boolean, now: Date,
+        filters: ListFilterState, filterEdit: ListFilterEdit | undefined, sheetOpen: boolean, now: Date, collapsedSectionIds?: string[],
     ) => {
         const sources = projectTaskSources(projectId, showCompleted);
         if (!sources) return null;
@@ -1590,6 +1621,7 @@ export function createNativeHostContract(options: {
         const tokens = tokenOptions(options, resolved.state);
         const viewRevision = JSON.stringify([
             projectId, showCompleted, completedCollapsed, resolved.state, sheetOpen, revision(), displayRevision(now),
+            ...(collapsedSectionIds === undefined ? [] : [collapsedSectionIds]),
         ]);
         return { resolved, options, tokens, viewRevision };
     };
@@ -1713,6 +1745,8 @@ export function createNativeHostContract(options: {
             cancelLabel: task.recurrence
                 ? tFallback(translate, 'task.cancelRecurringSeries', 'Cancel recurring series')
                 : tFallback(translate, 'task.cancel', 'Cancel task'),
+            captured: formatTaskCapturedDisplay({ createdAt: task.createdAt, now, language,
+                formatDate: createDateFormatter(dateFormatting()), t: translate }),
             draft,
             backdatedCompletionStart: getTaskEditorBackdatedCompletionStart(task, draft),
             focusStar: { ...focusStar, blockedText: getFocusStarBlockedText(translate, focusStar, focusTaskLimit) },
@@ -1781,7 +1815,9 @@ export function createNativeHostContract(options: {
 
     const inboxProcessingMethods = createInboxProcessingMethods({
         readiness, save, receipts, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()),
+        language: () => language,
         revision: (now) => `${revision()}:${displayRevision(now)}`, groupDeferredProjects: options.projectPickerGroups === true,
+        retainedTokenCatalog,
     });
 
     const taskChecklistMethods = createTaskChecklistSaveMethods({ readiness, save, receipts, language: () => language,
@@ -1807,7 +1843,7 @@ export function createNativeHostContract(options: {
         ...taskChecklistMethods,
         ...createNativeWidgetCompletionMethods({ readiness, save, receipts, language: () => language,
             validateField: (field, value) => DRAFT_VALUE_CHECKS[field](value), isReadOnly: isInArchivedProject }),
-        ...createReferenceProjectNextActionMethods({ readiness, save, t: () => translate, originMethods: taskChecklistMethods }),
+        ...createReferenceProjectNextActionMethods({ readiness, save, t: () => translate, originMethods: taskChecklistMethods, canCompleteProject }),
         ...createTaskPromotionMethods({ readiness, save, isReadOnly: isInArchivedProject, t: () => translate }),
 
         ...createTaskToSectionMethods({ readiness, receipts, isReadOnly: isInArchivedProject }),
@@ -1839,6 +1875,7 @@ export function createNativeHostContract(options: {
         ...createReviewViewMethods({
             readiness,
             save,
+            canCompleteProject,
             t: () => translate,
             formatDate: () => createDateFormatter(dateFormatting()),
             revision: (now) => `${revision()}:${displayRevision(now)}`,
@@ -1951,13 +1988,13 @@ export function createNativeHostContract(options: {
             formatDate: (value) => createDateFormatter(dateFormatting())(value, 'P', value),
         }),
         ...createSavedSearchWriteMethods({ readiness, save, t: (key) => translate(key) }),
-        ...createAboutMethods({ readiness, t: () => translate, language: () => language, host: () => options.about ?? null }),
+        ...createAboutMethods({ readiness, t: () => translate, language: () => language, host: () => options.about ?? options.analyticsAbout ?? null }),
 
         ...createStartupPromptMethods({ readiness, save, t: () => translate, language: () => language, host: () => options.about ?? options.startupPromptHost ?? null }),
         ...createSettingsMethods({
             readiness,
             save,
-            about: () => options.about ?? null,
+            about: () => options.about ?? options.analyticsAbout ?? null,
             t: () => translate,
             language: () => language,
             systemLocale: () => systemLocale,
@@ -1982,7 +2019,7 @@ export function createNativeHostContract(options: {
         ...calendarSettingsMethods,
 
 
-        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: (now) => `${revision()}:${displayRevision(now)}`, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
+        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
 
 
         ...createMindSweepMethods({ readiness, save, t: () => translate, revision: (now) => `${revision()}:${displayRevision(now)}` }),
@@ -1993,6 +2030,7 @@ export function createNativeHostContract(options: {
         ...createTaskBackdateMethods({ readiness, save, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()), requestIdPattern: CAPTURE_ID_PATTERN }),
 
         ...createTaskSwipeMethods({ readiness, save, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()), requestIdPattern: CAPTURE_ID_PATTERN }),
+        ...createLinkTitleMethods({ readiness, save, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createChecklistMoveMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createTaskRowChecklistMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),
         ...createCaptureIngestMethods({ readiness, save, t: () => translate, requestIdPattern: CAPTURE_ID_PATTERN }),
@@ -2071,7 +2109,7 @@ export function createNativeHostContract(options: {
         ...createProjectDeleteMethods({ readiness, save, t: () => translate }),
         ...createProjectDuplicateMethods({ readiness, save, t: () => translate }),
         ...createProjectToSectionMethods({ readiness, save, t: () => translate }),
-        ...createProjectLifecycleMethods({ readiness, save }),
+        ...createProjectLifecycleMethods({ readiness, save, canCompleteProject }),
         ...createArchivedTaskRestoreMethods({ readiness, save }),
         ...createArchivedTasksRestoreMethods({ readiness, save }),
         ...createReferenceTasksMoveMethods({ readiness, save }),
@@ -2122,7 +2160,7 @@ export function createNativeHostContract(options: {
             model: (settings, deviceTheme) => buildNativeGeneralSettingsModel(settings, {
                 t: () => translate, language: () => language,
                 systemLocale: () => systemLocale, dateFormatting,
-            }, deviceTheme) }),
+            }, deviceTheme, undefined, true) }),
         ...createGtdWorkflowMethods({ readiness, save, t: () => translate }),
         ...createNotificationSettingsMethods({ readiness, save,
             model: (settings) => buildNotificationSettingsModel({ settings, language, systemLocale, t: translate }) }),
@@ -2527,7 +2565,7 @@ export function createNativeHostContract(options: {
                 ...(section.key === 'focus' ? {
                     countLabel: `${model.selection.globalCount}/${normalizeFocusTaskLimit(useTaskStore.getState().settings.gtd?.focusTaskLimit)}`,
                     hiddenByAreaLabel: getFocusHiddenByAreaLabel(model.selection, translate),
-                } : {}),
+                } : { keepsOpen: section.keepsOpen }),
                 rows: focusRows(section, 0, input.limit, now),
                 ...(controls || (section.key === 'focus' && section.total !== section.items.length) ? { rowTotal: section.items.length, groups: windowGroups(section, 0, input.limit) } : {}),
             }));
@@ -2692,19 +2730,20 @@ export function createNativeHostContract(options: {
         getProjectDetailFilterView(input: {
             projectId: string; offset: number; limit: number; revision?: string;
             showCompleted: boolean; completedCollapsed: boolean; filters: Partial<ListFilterState>;
-            filterEdit?: ListFilterEdit; filterSheetOpen?: boolean;
+            filterEdit?: ListFilterEdit; filterSheetOpen?: boolean; collapsedSectionIds?: string[];
         }): NativeHostResult<NativeProjectDetailFilterView> {
             const ready = readiness();
             if (!ready.ok) return ready;
             if (!isObjectRecord(input) || !isNativeJsonWithinBytes(input)
                 || !['projectId', 'offset', 'limit', 'showCompleted', 'completedCollapsed', 'filters'].every((key) => Object.prototype.hasOwnProperty.call(input, key))
-                || Object.keys(input).some((key) => !['projectId', 'offset', 'limit', 'revision', 'showCompleted', 'completedCollapsed', 'filters', 'filterEdit', 'filterSheetOpen'].includes(key))
+                || Object.keys(input).some((key) => !['projectId', 'offset', 'limit', 'revision', 'showCompleted', 'completedCollapsed', 'filters', 'filterEdit', 'filterSheetOpen', 'collapsedSectionIds'].includes(key))
                 || typeof input.projectId !== 'string' || !input.projectId.trim() || input.projectId.length > 500
                 || !Number.isSafeInteger(input.offset) || input.offset < 0
                 || !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > NATIVE_HOST_MAX_WINDOW
                 || (input.offset > 0 && typeof input.revision !== 'string')
                 || (input.revision !== undefined && typeof input.revision !== 'string')
                 || typeof input.showCompleted !== 'boolean' || typeof input.completedCollapsed !== 'boolean'
+                || (input.collapsedSectionIds !== undefined && !isProjectSectionIdList(input.collapsedSectionIds))
                 || (input.filterSheetOpen !== undefined && typeof input.filterSheetOpen !== 'boolean')
                 || !isObjectRecord(input.filters)) {
                 return fail('INVALID_INPUT', 'A bounded Project filter view and revision for later pages are required');
@@ -2717,17 +2756,18 @@ export function createNativeHostContract(options: {
             }
             const now = new Date();
             const sheetOpen = input.filterSheetOpen === true;
+            const collapsedSectionIds = input.collapsedSectionIds === undefined ? undefined : [...new Set(input.collapsedSectionIds)].sort();
             const data = projectFilterData(input.projectId, input.showCompleted, input.completedCollapsed,
-                filters, input.filterEdit, sheetOpen, now);
+                filters, input.filterEdit, sheetOpen, now, collapsedSectionIds);
             if (!data) return fail('TASK_NOT_FOUND', 'Project not found');
             if (input.revision !== undefined && input.revision !== data.viewRevision) {
                 return fail('STALE_REVISION', 'Project filters changed; restart paging from offset zero');
             }
             const result = readProjectDetail(input.projectId, input.offset, input.limit, data.viewRevision, now,
-                input.showCompleted, input.completedCollapsed, { resolved: data.resolved, sheetOpen });
+                input.showCompleted, input.completedCollapsed, { resolved: data.resolved, sheetOpen, collapsedSectionIds });
             if (!result.ok) return result;
             const view = projectDetailView(result.value.value, result.value.cache, input.offset,
-                input.showCompleted, input.completedCollapsed);
+                input.showCompleted, input.completedCollapsed, collapsedSectionIds);
             const chips: NativeListChip[] = data.resolved.chips.map((chip) => ({
                 id: chip.id, label: chip.label, excluded: chip.excluded, action: { filterEdit: chip.edit },
             }));
@@ -2751,16 +2791,17 @@ export function createNativeHostContract(options: {
         getProjectDetailFilterOptions(input: {
             projectId: string; showCompleted: boolean; completedCollapsed: boolean;
             filters: Partial<ListFilterState>; picker: 'tokens'; query: string;
-            offset: number; limit: number; revision?: string;
+            offset: number; limit: number; revision?: string; collapsedSectionIds?: string[];
         }): NativeHostResult<NativeProjectDetailFilterOptions> {
             const ready = readiness();
             if (!ready.ok) return ready;
             if (!isObjectRecord(input) || !isNativeJsonWithinBytes(input)
                 || !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit'].every((key) => Object.prototype.hasOwnProperty.call(input, key))
-                || Object.keys(input).some((key) => !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit', 'revision'].includes(key))
+                || Object.keys(input).some((key) => !['projectId', 'showCompleted', 'completedCollapsed', 'filters', 'picker', 'query', 'offset', 'limit', 'revision', 'collapsedSectionIds'].includes(key))
                 || typeof input.projectId !== 'string' || !input.projectId.trim() || input.projectId.length > 500
                 || typeof input.showCompleted !== 'boolean' || typeof input.completedCollapsed !== 'boolean'
                 || !isObjectRecord(input.filters) || input.picker !== 'tokens'
+                || (input.collapsedSectionIds !== undefined && !isProjectSectionIdList(input.collapsedSectionIds))
                 || typeof input.query !== 'string' || input.query.length > 500
                 || !Number.isSafeInteger(input.offset) || input.offset < 0
                 || !Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > NATIVE_HOST_MAX_WINDOW
@@ -2772,8 +2813,9 @@ export function createNativeHostContract(options: {
             if (!filters || filters.projects.length || filters.timeEstimates.length) {
                 return fail('INVALID_INPUT', 'Project and Time Estimate filters are not offered by this list');
             }
+            const collapsedSectionIds = input.collapsedSectionIds === undefined ? undefined : [...new Set(input.collapsedSectionIds)].sort();
             const data = projectFilterData(input.projectId, input.showCompleted, input.completedCollapsed,
-                filters, undefined, true, new Date());
+                filters, undefined, true, new Date(), collapsedSectionIds);
             if (!data) return fail('TASK_NOT_FOUND', 'Project not found');
             const pickerRevision = JSON.stringify([data.viewRevision, input.query]);
             if (input.revision !== undefined && input.revision !== pickerRevision) {
@@ -3217,13 +3259,14 @@ export function createNativeHostContract(options: {
             const task = state._tasksById.get(input.id);
             if (!task || task.deletedAt) return fail('TASK_NOT_FOUND', 'Task not found');
             const derived = state.getDerivedState();
+            const tokenCatalog = retainedTokenCatalog(state._allTasks, state.settings.taxonomy);
             return {
                 ok: true,
                 value: getTaskEditorSuggestions({
                     field: input.field,
                     text: input.query,
                     limit: input.limit,
-                    knownTokens: input.field === 'tags' ? derived.allTags : retainedContexts(state._allTasks),
+                    knownTokens: input.field === 'tags' ? tokenCatalog.tags : tokenCatalog.contexts,
                     usage: input.field === 'tags' ? derived.tagTokenUsage : derived.contextTokenUsage,
                     people: state.people,
                     tasks: state.tasks,
@@ -3336,7 +3379,7 @@ export function createNativeHostContract(options: {
 
                     const isTokenField = field === 'contexts' || field === 'tags';
                     const nextValue = field === 'title' ? nextTitle
-                        : isTokenField ? serializeTaskDraftTokens(patch[field] as string, field).join(', ')
+                        : isTokenField ? formatTaskTokenInput(serializeTaskDraftTokens(patch[field] as string, field))
                             : patch[field];
                     const matches = isSameDraftValue(current[field], nextValue);
                     if (isTokenField && matches && !isSameDraftValue(patch[field], nextValue)) {
@@ -3444,7 +3487,7 @@ export function createNativeHostContract(options: {
                 defaultScheduleTime: normalizeClockTimeInput(state.settings.gtd?.defaultScheduleTime) || '',
             });
             if (!edited) return fail('INVALID_INPUT', 'edit is not a valid editor edit');
-            return { ok: true, value: taskEditorModel(checklist === undefined ? task : { ...task, checklist }, edited, now, checklist) };
+            return { ok: true, value: taskEditorModel(task, edited, now, checklist) };
         },
 
 
@@ -3658,6 +3701,7 @@ export type NativeInboxProcessingView = ProcessInboxStepView & {
     progress: { processed: number; total: number; label: string };
     draft: ProcessInboxDraft;
 
+    suggestionRevision: number;
     aiClarify: { label: string; working: string } | null;
 };
 
@@ -3687,12 +3731,15 @@ type InboxProcessingDeps = {
     revision: (now: Date) => string;
     t: () => (key: string) => string;
     formatDate: () => DateFormatter;
+    language: () => string;
     groupDeferredProjects: boolean;
+    retainedTokenCatalog: typeof getTaskTokenCatalog;
 };
 
 type InboxProcessingEntry = {
     id: string;
     mode: ProcessInboxMode;
+    suggestionRevision: number;
     session: ProcessInboxSession;
     answers: ProcessInboxAnswers;
     draft: ProcessInboxDraft;
@@ -3853,6 +3900,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             version: NATIVE_HOST_CONTRACT_VERSION,
             revision: deps.revision(now),
             sessionId: entry.id,
+            suggestionRevision: entry.suggestionRevision,
             taskId: task.id,
             progress: { ...progress, label: formatProcessInboxProgressLabel(t, progress.processed, progress.total) },
             draft: entry.draft,
@@ -3865,6 +3913,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 plan,
                 settings: state.settings,
                 tasks: state.tasks,
+                tokenCatalog: deps.retainedTokenCatalog(state._allTasks, state.settings.taxonomy),
                 projects: state.projects,
                 sections: state.sections,
                 areas: state.areas,
@@ -3872,6 +3921,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 similarityIndex: similarity.index,
                 t,
                 formatDate: deps.formatDate(),
+                language: deps.language(),
                 now,
                 groupDeferredProjects: deps.groupDeferredProjects,
             }),
@@ -4113,6 +4163,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 session: startProcessInboxSession(queue),
                 answers: { ...INITIAL_PROCESS_INBOX_ANSWERS },
                 draft: createProcessInboxDraft(queue[0], processInboxDefaultAreaId()),
+                suggestionRevision: 0,
                 taskRevision: inboxTaskRevision(queue[0]),
                 base: queue[0],
                 mergeSyncedChanges: input.mergeSyncedChanges === true,
@@ -4144,10 +4195,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 entry.session = advanceProcessInboxSession(entry.session, queue);
                 if (!openCurrent(entry, queue)) entry.ended = true;
             } else if (inboxTaskRevision(latest) !== entry.taskRevision) {
-                const previous = entry.draft;
-                entry.draft = { ...createProcessInboxDraft(latest, processInboxDefaultAreaId()), delegateWho: previous.delegateWho,
-                    followUp: previous.followUp, convertToProject: previous.convertToProject,
-                    nextAction: previous.nextAction, extraActions: previous.extraActions };
+                entry.draft = reloadProcessInboxDraft(entry.draft, latest, processInboxDefaultAreaId());
                 entry.taskRevision = inboxTaskRevision(latest);
             }
             return { ok: true, value: result(entry, null, null) };
@@ -4188,6 +4236,14 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 && useTaskStore.getState().sections.find((section) => section.id === sectionEdit)?.projectId !== entry.draft.projectId) {
                 return fail('INVALID_INPUT', 'The section is not in the chosen project');
             }
+            if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined
+                && (input.edit.expectedSuggestionRevision !== entry.suggestionRevision || entry.draft.convertToProject
+                    || task.projectId || task.areaId || !resolveSuggestedArea(input.edit.value, useTaskStore.getState().areas, entry.draft))) {
+                return fail('INVALID_INPUT', 'The suggested Area is no longer available for this task');
+            }
+            if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined) logAcceptedAIArea();
+            if (input.edit?.type === 'setArea' || input.edit?.type === 'selectProject'
+                || (input.edit?.type === 'set' && input.edit.field === 'title')) entry.suggestionRevision++;
             if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
             if (input.mode) entry.mode = input.mode;
             return { ok: true, value: buildView(entry)! };
@@ -4524,7 +4580,7 @@ export type NativeContextsView = {
 
     sort: { title: string; accessibilityLabel: string; options: { value: TaskSortBy; label: string; selected: boolean }[] };
     total: number;
-    rows: NativeTaskRow[];
+    rows: (NativeTaskRow & { readOnly?: boolean })[];
     empty: ReturnType<typeof getContextsEmptyState> | null;
 
     selectedIds: string[];
@@ -4534,6 +4590,8 @@ export type NativeContextsView = {
         countLabel: string;
         exitLabel: string;
         statuses: { status: TaskStatus; label: string }[];
+        organizeLabel: string;
+        organizeEnabled: boolean;
         tokenActions: NativeContextsTokenAction[];
         deleteLabel: string;
         deleteConfirmation: ListConfirmation;
@@ -4884,7 +4942,7 @@ function createListViewMethods(deps: ListViewDeps) {
         const options: ListFilterOptions = {
             tokens: getArchiveTokenFilterOptions(allArchived, params.filterSheetOpen, resolved.state),
             projects: null,
-            timeEstimates: TIME_ESTIMATE_OPTIONS,
+            timeEstimates: visibility.timeEstimate ? TIME_ESTIMATE_FILTER_OPTIONS : TIME_ESTIMATE_OPTIONS,
             visibility,
         };
         return {
@@ -4996,6 +5054,8 @@ function createListViewMethods(deps: ListViewDeps) {
                 const onScreen = new Set(model.tasks.map((task) => task.id));
                 const selected = selectedIds.filter((id) => onScreen.has(id));
                 const tasksById = Object.fromEntries(state.tasks.map((task) => [task.id, task]));
+                const readOnlyProjectIds = new Set(state._allProjects.filter((project) => project.deletedAt || project.status === 'archived').map((project) => project.id));
+                const readOnly = (task: Task) => Boolean(task.deletedAt || task.purgedAt || (task.projectId && readOnlyProjectIds.has(task.projectId)));
                 const chipLabels = model.filterSections.flatMap((section) => getContextsChipLabels(section.tokens));
                 return {
                     model,
@@ -5003,6 +5063,7 @@ function createListViewMethods(deps: ListViewDeps) {
                     sortOverride,
                     filter,
                     selected,
+                    readOnly,
                     taskRevisions: taskRevisionsOf(selected),
                     chips: [
                         { id: 'all', kind: 'all' as const, label: t('common.all'), accessibilityLabel: t('contexts.all'), count: model.allCount, selected: tokens.length === 0, next: next([], 'all') },
@@ -5031,6 +5092,8 @@ function createListViewMethods(deps: ListViewDeps) {
                         countLabel: `${selected.length} ${t('bulk.selected')}`,
                         exitLabel: t('bulk.exitSelect'),
                         statuses: CONTEXTS_BULK_STATUSES.map((status) => ({ status, label: t(`status.${status}`) })),
+                        organizeLabel: t('bulk.organize'),
+                        organizeEnabled: selected.some((id) => !readOnly(tasksById[id])),
                         tokenActions: (['tags', 'contexts'] as const).flatMap((field) => (['add', 'remove'] as const).map((mode) => {
                             const picker = getContextsTokenPicker({ field, action: mode, activeTasks: model.activeTasks, settings: state.settings, selectedIds: selected, tasksById, t });
                             return { ...picker, field, mode, enabled: mode === 'add' || picker.tokens.length > 0 };
@@ -5086,7 +5149,10 @@ function createListViewMethods(deps: ListViewDeps) {
                 matchMode: view.matchMode,
                 sort: view.sort,
                 total: view.tasks.length,
-                rows: view.tasks.slice(input.offset, input.offset + input.limit).map((task) => toNativeTaskRow(task, view.titles, deps.rowMeta(task, now))),
+                rows: view.tasks.slice(input.offset, input.offset + input.limit).map((task) => ({
+                    ...toNativeTaskRow(task, view.titles, deps.rowMeta(task, now)),
+                    ...(view.readOnly(task) ? { readOnly: true } : {}),
+                })),
                 empty: view.empty,
                 selectedIds: view.selected,
                 taskRevisions: view.taskRevisions,

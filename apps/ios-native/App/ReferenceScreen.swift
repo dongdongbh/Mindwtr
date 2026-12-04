@@ -307,7 +307,7 @@ private struct ReferenceBulkRemoveTagDialog: View {
                     options
                 }
             }
-            .scrollDismissesKeyboard(.interactively).frame(minHeight: 44, maxHeight: 480)
+            .scrollDismissesKeyboard(.never).frame(minHeight: 44, maxHeight: 480)
             .accessibilityIdentifier("reference-bulk-remove-tag-scroll")
             actions
         }
@@ -413,9 +413,10 @@ struct StatusListContent: View {
                 .scrollContentBackground(.hidden)
                 .accessibilityIdentifier(prefix + "-scroll")
                 .refreshable { await model.pullToRefresh() }
+                .overlay(alignment: .bottom) { loadingIndicator.allowsHitTesting(false) }
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) { contentRows }
+                    LazyVStack(alignment: .leading, spacing: 8) { contentRows; loadingIndicator }
                         .padding(16)
                 }
                 .accessibilityIdentifier(prefix + "-scroll")
@@ -472,7 +473,7 @@ struct StatusListContent: View {
             .confirmationDialog(referenceStatusOptions.text("title"), isPresented: $referenceStatusMenuPresented, titleVisibility: .visible) {
                 ForEach(Array(referenceStatusOptions.objects("options").enumerated()), id: \.offset) { _, option in
                     Button((option.flag("selected") ? "✓ " : "") + option.text("label")) {
-                        guard referenceStatusIsCurrent, enabled, !model.busy, !model.retryNeeded else {
+                        guard referenceStatusIsCurrent, enabled || model.busy, !model.retryNeeded else {
                             closeReferenceStatusMenu()
                             return
                         }
@@ -480,7 +481,7 @@ struct StatusListContent: View {
                         closeReferenceStatusMenu()
                         onStatusChange?(displayed, option.text("status"))
                     }
-                    .disabled(!referenceStatusIsCurrent || !enabled || model.busy || model.retryNeeded)
+                    .disabled(!referenceStatusIsCurrent || !(enabled || model.busy) || model.retryNeeded)
                     .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                     .accessibilityIdentifier("reference-status-" + option.text("status"))
                 }
@@ -667,6 +668,9 @@ struct StatusListContent: View {
             }
             if items.isEmpty { emptyState }
         }
+    }
+
+    @ViewBuilder private var loadingIndicator: some View {
         if model.busy || (!current && error == nil) {
             ProgressView().frame(maxWidth: .infinity).padding(12)
         }
@@ -837,6 +841,9 @@ struct TaskRowBackdateDialog: View {
                                         .padding(12).frame(minHeight: 44)
                                         .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+                                        .background(GeometryReader { field in
+                                            Color.clear.onChange(of: field.size.height) { _ in scrollMinutesIntoView(reader) }
+                                        })
                                         .accessibilityLabel(options.text("timeSpentLabel"))
                                         .accessibilityIdentifier(identifierPrefix + "-time-spent").disabled(frozen)
                                         .id(identifierPrefix + "-minutes-field")
@@ -857,6 +864,7 @@ struct TaskRowBackdateDialog: View {
                         .frame(maxHeight: max(120, min(dynamicTypeSize.isAccessibilitySize ? .infinity : 420, geometry.size.height - 132)))
                         .accessibilityElement(children: .contain).accessibilityIdentifier(identifierPrefix + "-scroll")
                         .onChange(of: minutesFocused) { _ in scrollMinutesIntoView(reader) }
+                        .onChange(of: geometry.size.height) { _ in scrollMinutesIntoView(reader) }
                         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                             scrollMinutesIntoView(reader)
                         }
@@ -903,8 +911,6 @@ struct TaskRowBackdateDialog: View {
 
     private func scrollMinutesIntoView(_ reader: ScrollViewProxy) {
         guard minutesFocused, !frozen else { return }
-
-
         DispatchQueue.main.async {
             guard minutesFocused, !frozen else { return }
             reader.scrollTo(identifierPrefix + "-minutes-field", anchor: .bottom)
@@ -965,7 +971,7 @@ struct TaskRowDestinationDialog: View {
                                     Text(labels.text(kind == "project" ? "projects" : "areas")).rnFont(13, .semibold)
                                         .foregroundStyle(palette.secondary).padding(.top, 8).accessibilityAddTraits(.isHeader)
                                 }
-                                Button {
+                                PickerRowButton {
                                     guard !frozen, !loading, readError == nil else { return }
                                     confirming = true
                                     searchFocused = false
@@ -979,7 +985,7 @@ struct TaskRowDestinationDialog: View {
                                     }
                                     .padding(10).frame(minHeight: 44).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain).disabled(frozen || loading || readError != nil)
+                                .disabled(frozen || loading || readError != nil)
                                 .accessibilityLabel(choice.text("label"))
                                 .accessibilityAddTraits(choice.flag("selected") ? .isSelected : [])
                                 .accessibilityIdentifier(identifierPrefix + "-choice-" + String(index))
@@ -1195,7 +1201,7 @@ struct TaskListSortChoices: View {
             if let error = model.referenceSortError {
                 Text(error).rnFont(13).foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(prefix + "-sort-error")
-                Button(model.label("common.retry")) {
+                Button {
                     Task {
                         switch caller {
                         case .inbox: await model.retryInboxSort()
@@ -1203,14 +1209,17 @@ struct TaskListSortChoices: View {
                         case .contexts: await model.retryContextsSort()
                         }
                     }
+                } label: {
+                    Text(model.label("common.retry")).rnFont(15, .semibold)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                .rnFont(15, .semibold).foregroundStyle(palette.tint).frame(minHeight: 44)
+                .foregroundStyle(palette.tint)
                 .disabled(model.busy).accessibilityIdentifier(prefix + "-sort-retry")
             }
             let choices = model.referenceSortOptions.objects("choices")
             ForEach(choices.indices, id: \.self) { index in
                 let option = choices[index]
-                Button {
+                PickerRowButton {
                     Task {
                         switch caller {
                         case .inbox: await model.setInboxSort(option.text("value"))
@@ -1225,7 +1234,7 @@ struct TaskListSortChoices: View {
                     }
                     .padding(10).frame(minHeight: 52).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!model.taskListSortActionsEnabled)
+                .disabled(!model.taskListSortActionsEnabled)
                 .accessibilityLabel(option.text("label"))
                 .accessibilityAddTraits(option.flag("selected") ? .isSelected : [])
                 .accessibilityIdentifier(prefix + "-sort-" + option.text("value"))

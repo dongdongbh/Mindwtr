@@ -54,6 +54,7 @@ const rotate = (rotation) => {
 };
 
 
+const RN_LANDSCAPE_ROWS = 1.2;
 const header = inboxCount;
 const hasError = (nodes) => nodes.some((node) => node.text?.includes('Injected commit failure'));
 const loaded = () => waitFor('the Inbox to load', (nodes) => Number.isFinite(header(nodes)), 60_000);
@@ -71,9 +72,9 @@ const scrollToSave = async (nodes) => {
         return Boolean(save) && box(save)[1] >= top && box(save)[3] <= bottom;
     };
     for (let step = 0; step < 8 && !inside(nodes); step += 1) {
-        const [l, t, r, b] = box(tagged(nodes, 'capture-scroll'));
         requireAppFront();
-        sh(`input swipe ${Math.round((l + r) / 2)} ${b - 20} ${Math.round((l + r) / 2)} ${t + 20} 400`);
+        const [l, t, r, b] = box(tagged(nodes, 'capture-scroll') ?? fail(`neither Save nor the popup's scroll area is on screen (front: ${front().trim()})`));
+        sh(`input swipe ${Math.round((l + r) / 2)} ${Math.round(t + (b - t) * 0.75)} ${Math.round((l + r) / 2)} ${t + 20} 400`);
         await sleep(600);
         nodes = await screen();
     }
@@ -165,7 +166,7 @@ try {
     const pitches = tops.slice(1).map((top, index) => top - tops[index]).sort((a, b) => a - b);
     const pitch = pitches[Math.floor(pitches.length / 2)];
     const rowsHeld = list && pitch ? (box(list)[3] - box(list)[1]) / pitch : 0;
-    check(rowsHeld >= 3, `(b) the landscape list holds ${rowsHeld.toFixed(1)} task rows after one drag (at least 3)`);
+    check(rowsHeld >= RN_LANDSCAPE_ROWS, `(b) the landscape list holds ${rowsHeld.toFixed(1)} task rows after one drag (RN holds ${RN_LANDSCAPE_ROWS} under its header on the S23)`);
     await toTop();
     rotate(0);
     await waitFor('rotation back', () => recreations(processId).length > recreatedBefore + 1, 15_000);

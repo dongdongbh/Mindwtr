@@ -84,6 +84,7 @@ import {
   shallow,
   type FocusListItem as FocusSectionListItem,
   type Project,
+  TIME_ESTIMATE_FILTER_OPTIONS,
   TIME_ESTIMATE_OPTIONS,
   type Task,
   type FocusGroupBy,
@@ -765,6 +766,12 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
 
 
   useEffect(() => {
+    if (initialSavedFilterId) {
+      void logAppInfo('Saved list kept Today widget filter', {
+        scope: 'navigation', extra: { releaseCheck: 'v1.3.10/widget-shortcut-filter', outcome: 'preserved' },
+      });
+      return;
+    }
     if (!setFocusWidgetFilter({
       criteria: selections.criteria,
       sortBy: effectiveFocusSortBy,
@@ -773,7 +780,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
 
 
     void import('@/lib/widget-service').then((widgets) => widgets.updateMobileWidgetFromStore()).catch(() => {});
-  }, [activeSavedFilter?.sortOrder, effectiveFocusSortBy, selections.criteria]);
+  }, [initialSavedFilterId, activeSavedFilter?.sortOrder, effectiveFocusSortBy, selections.criteria]);
 
   const focusHiddenByAreaLabel = getFocusHiddenByAreaLabel(focusPools.selection, t);
   useEffect(() => {
@@ -1844,7 +1851,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
         options={{
           tokens: tokenOptions,
           projects: projectFilterOptions,
-          timeEstimates: TIME_ESTIMATE_OPTIONS,
+          timeEstimates: metadataFilterVisibility.timeEstimate ? TIME_ESTIMATE_FILTER_OPTIONS : TIME_ESTIMATE_OPTIONS,
           visibility: metadataFilterVisibility,
         }}
         themeColors={tc}

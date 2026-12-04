@@ -12,6 +12,15 @@
      "editor: Clarify offers three options and the suggestion, step 7: the failure alert shows [redacted] where the provider echoed the API key.",
      "review: a missing key, step 1: the error is the translated ai.missingKeyBody instead of hard-coded English."
     ]
+   },
+   {
+    "base": "4d34ea44c",
+    "command": "cd apps/mobile && MINDWTR_DUMP_AI_ACTIONS=<file> TZ=UTC bunx vitest run components/ai-actions.parity.test.tsx, with the refreshed AI model catalog in place; only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "editor: copilot suggestions, one part and then all: the default model ids follow the new catalog (gpt-6-luna copilot, claude-sonnet-5-5).",
+     "editor: copilot with time estimates off: the default model ids follow the new catalog (gpt-6-luna copilot, claude-sonnet-5-5).",
+     "editor: Clarify in a project sends the project context: the default model ids follow the new catalog (gpt-6-luna copilot, claude-sonnet-5-5)."
+    ]
    }
   ]
  },
@@ -965,7 +974,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 60000,
@@ -1108,7 +1117,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 60000,
@@ -1191,7 +1200,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 60000,
@@ -1274,7 +1283,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 60000,
@@ -1376,7 +1385,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 30000,
@@ -1456,7 +1465,7 @@
       {
        "provider": "openai",
        "apiKey": "sk-open-111",
-       "model": "gpt-5.6-luna",
+       "model": "gpt-6-luna",
        "reasoningEffort": "low",
        "thinkingBudget": "<undefined>",
        "timeoutMs": 30000,
@@ -2352,7 +2361,7 @@
       {
        "provider": "anthropic",
        "apiKey": "sk-ant-222",
-       "model": "claude-sonnet-5",
+       "model": "claude-sonnet-5-5",
        "reasoningEffort": "low",
        "thinkingBudget": 2048,
        "timeoutMs": 30000,

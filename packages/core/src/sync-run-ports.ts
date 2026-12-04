@@ -348,7 +348,7 @@ export interface SyncRunPlatformHooks {
 
     isCycleAborted?(): boolean;
 
-    cleanupAttachmentTempFiles?(): Promise<void>;
+    cleanupAttachmentTempFiles?(data: AppData): Promise<void>;
 
 
     runAttachmentCleanup?(
@@ -371,7 +371,7 @@ export interface SyncRunPlatformHooks {
     finalizeSuccess(mergedData: AppData, info: SyncRunSuccessInfo): Promise<void> | void;
 
 
-    onUnchangedSkip?(localSnapshotChangeAt: number): void;
+    onUnchangedSkip?(localSnapshotChangeAt: number): void | Promise<void>;
 }
 
 

@@ -13,12 +13,15 @@ export function ContextualHelp({ topic, t, autoReveal = false }: Props) {
 
 function TopicHelp({ topic, t, autoReveal }: Props) {
     const language = useDocumentationLanguage();
-    const [expanded, setExpanded] = useState(() => autoReveal && !isDesktopOnboardingHintDismissed(topic));
+    const [dismissed, setDismissed] = useState(() => isDesktopOnboardingHintDismissed(topic));
+    const [expanded, setExpanded] = useState(() => Boolean(autoReveal) && !dismissed);
     const id = useId();
+    if (dismissed) return null;
     const copy = ONBOARDING_TOPIC_COPY[topic];
     const label = `${t('onboarding.help')}: ${t(copy.title)}`;
     const close = () => {
         dismissDesktopOnboardingHint(topic);
+        setDismissed(true);
         setExpanded(false);
     };
     const controlClass = 'inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';

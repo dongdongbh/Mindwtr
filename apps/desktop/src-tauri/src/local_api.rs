@@ -701,7 +701,7 @@ fn write_response(stream: &mut TcpStream, response: ApiResponse) -> Result<(), S
     })?;
     if raw.len() >= 256 * 1024 {
         log::info!(
-            "Local HTTP large response completed extra.releaseCheck=v1.3.8/local-api-large-response outcome=complete bytes={}",
+            "Local HTTP large response completed outcome=complete bytes={}",
             raw.len()
         );
     }
@@ -851,6 +851,7 @@ pub(crate) fn is_request_authorized(request: &ApiRequest, token: &str) -> bool {
 
 pub(crate) fn api_error_response(error: String) -> ApiResponse {
     if let Some((status, message)) = match error.as_str() {
+        "section_name_conflict" => Some((409, "Another section in this project has that title")),
         "task_version_conflict" => Some((412, "Task version does not match")),
         "idempotency_conflict" => Some((
             409,
@@ -879,7 +880,7 @@ pub(crate) fn api_error_response(error: String) -> ApiResponse {
     }
     if matches!(
         error.as_str(),
-        "Task not found" | "Project not found" | "Area not found"
+        "Task not found" | "Project not found" | "Area not found" | "Section not found"
     ) {
         return ApiResponse::error(404, error);
     }
@@ -969,6 +970,8 @@ fn health_response() -> Value {
         "conditionalTaskListGet": true,
         "referenceLists": true,
         "ordinaryTaskReopen": true,
+        "sectionCreate": true,
+        "sectionRename": true,
         "areaCreate": true
     }})
 }
@@ -1056,7 +1059,17 @@ fn ensure_task_version(
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SectionTarget {
+    Project(String),
+    Section(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum LocalOperation {
+    WriteSection {
+        target: SectionTarget,
+        title: String,
+    },
     Health,
     ListTasks(HashMap<String, String>),
     QueryTasks(Map<String, Value>),
@@ -1131,6 +1144,7 @@ impl LocalOperation {
             self,
             Self::CreateProject(_)
                 | Self::CreateArea { .. }
+                | Self::WriteSection { .. }
                 | Self::ReopenTask { .. }
                 | Self::PatchProject { .. }
                 | Self::PatchArea { .. }
@@ -1208,6 +1222,18 @@ pub(crate) fn operation_from_api_request(
                 },
                 None => LocalOperation::CreateTask(body),
             }
+        }
+        ("POST", "/sections") => {
+            let body = body()?;
+            let project_id = body
+                .get("projectId")
+                .and_then(Value::as_str)
+                .filter(|id| !id.trim().is_empty())
+                .ok_or("Invalid projectId")?;
+            section_write_operation(SectionTarget::Project(project_id.into()), &body)?
+        }
+        ("PATCH", _) if segments.len() == 2 && segments[0] == "sections" => {
+            section_write_operation(SectionTarget::Section(id()), &body()?)?
         }
         ("POST", "/projects") => LocalOperation::CreateProject(body()?),
         ("POST", "/areas") => area_create_operation(&body()?)?,
@@ -1476,6 +1502,16 @@ pub(crate) fn execute_operation(
                 .collect::<Vec<_>>();
             return Ok(json!({ "areas": areas }));
         }
+        LocalOperation::WriteSection { target, title } => {
+            let _guard = access.lock_write(write_lock)?;
+            let ((section, outcome), _) = mutate_project_rows_with_retries(
+                app,
+                ProjectMutationReadScope::section_write(&target),
+                |data| write_section(data, &target, &title),
+            )?;
+            log::info!("Desktop Local API section write completed extra.releaseCheck=v1.3.10/local-api-section-write outcome={outcome}");
+            return Ok(json!({"section":section}));
+        }
         LocalOperation::CreateArea { name, props } => {
             let _guard = access.lock_write(write_lock)?;
             let scope = ProjectMutationReadScope::area_create(&name);
@@ -1573,22 +1609,7 @@ pub(crate) fn execute_operation(
                 _ => unreachable!(),
             };
             let _guard = access.lock_write(write_lock)?;
-            let props = body.get("props").and_then(Value::as_object);
-            let scope = TaskMutationReadScope::create(
-                props
-                    .and_then(|props| props.get("projectId"))
-                    .and_then(Value::as_str),
-                props
-                    .and_then(|props| props.get("sectionId"))
-                    .and_then(Value::as_str),
-                props
-                    .and_then(|props| props.get("areaId"))
-                    .and_then(Value::as_str),
-                props
-                    .and_then(|props| props.get("isFocusedToday"))
-                    .and_then(Value::as_bool)
-                    == Some(true),
-            );
+            let scope = task_create_read_scope(&body);
             let operation = LocalOperation::CreateTask(body);
             let (response, persisted) =
                 mutate_task_rows_with_receipt_retries(app, scope, receipt.as_ref(), |data| {
@@ -1682,7 +1703,7 @@ pub(crate) fn execute_operation(
                 return Err("Unsupported task action".into());
             }
             let _guard = access.lock_write(write_lock)?;
-            let scope = TaskMutationReadScope::existing(&id, action == "restore");
+            let scope = task_action_read_scope(&id, action);
             let operation = LocalOperation::TaskAction {
                 id: id.clone(),
                 action: action.into(),
@@ -1784,7 +1805,7 @@ fn mutate_task_operation(
                 return Err(RECURRENCE_REQUIRES_APP.to_string());
             }
             let device_id = device_id_from_data(data);
-            let live_containers = if action == "restore" {
+            let live_containers = if matches!(action, "complete" | "restore") {
                 LiveContainers::from_data(data)
             } else {
                 LiveContainers::default()
@@ -2159,6 +2180,112 @@ pub(crate) fn area_create_operation(body: &Map<String, Value>) -> Result<LocalOp
         name: name.into(),
         props,
     })
+}
+
+fn section_write_operation(
+    target: SectionTarget,
+    body: &Map<String, Value>,
+) -> Result<LocalOperation, String> {
+    if body.keys().any(|key| {
+        key != "title" && !(key == "projectId" && matches!(target, SectionTarget::Project(_)))
+    }) {
+        return Err("Unsupported section field".into());
+    }
+    let title = body
+        .get("title")
+        .and_then(Value::as_str)
+        .map(trim_area_name)
+        .filter(|title| !title.is_empty() && js_string_length(title) <= MAX_TASK_TITLE_LENGTH)
+        .ok_or("Invalid section title")?;
+    Ok(LocalOperation::WriteSection {
+        target,
+        title: title.into(),
+    })
+}
+
+fn write_section(
+    data: &mut Value,
+    target: &SectionTarget,
+    title: &str,
+) -> Result<((Value, &'static str), ProjectMutationRows), String> {
+    let device_id = device_id_from_data(data);
+    let sections = data["sections"].as_array().ok_or("Invalid sections")?;
+    let live = |s: &Value| !has_string_field(s, "deletedAt") && !has_string_field(s, "purgedAt");
+    let (project_id, current) = match target {
+        SectionTarget::Project(id) => (id.as_str(), None),
+        SectionTarget::Section(id) => {
+            let section = sections
+                .iter()
+                .find(|row| row["id"] == id.as_str() && live(row))
+                .ok_or("Section not found")?;
+            (
+                section["projectId"].as_str().ok_or("Project not found")?,
+                Some(section),
+            )
+        }
+    };
+    let project = data["projects"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|p| p["id"] == project_id && live(p)))
+        .ok_or("Project not found")?;
+    if project["status"] == "archived" {
+        return Err("Project update conflict: project is archived".into());
+    }
+    let siblings = sections
+        .iter()
+        .filter(|s| s["projectId"] == project_id && live(s));
+    let normalized = title.to_lowercase();
+    if let Some(row) = siblings.clone().find(|s| {
+        current.is_none_or(|row| row["id"] != s["id"])
+            && s["title"]
+                .as_str()
+                .is_some_and(|v| trim_area_name(v).to_lowercase() == normalized)
+    }) {
+        if current.is_some() {
+            return Err("section_name_conflict".into());
+        }
+        let mut existing = row.clone();
+        existing["existing"] = Value::Bool(true);
+        return Ok(((existing, "existing"), ProjectMutationRows::default()));
+    }
+    if let Some(row) = current.filter(|row| row["title"] == title) {
+        return Ok(((row.clone(), "unchanged"), ProjectMutationRows::default()));
+    }
+
+    let now = now_iso();
+    let (section, outcome) = if let Some(row) = current {
+        let mut section = row.clone();
+        section["title"] = json!(title);
+        stamp_entity(
+            section.as_object_mut().ok_or("Invalid section")?,
+            &now,
+            &device_id,
+        );
+        (section, "renamed")
+    } else {
+        let order = siblings
+            .filter_map(|s| s["order"].as_f64())
+            .fold(-1.0, f64::max)
+            + 1.0;
+        (
+            json!({"id":generate_uuid_v4(),"projectId":project_id,"title":title,"order":order,"isCollapsed":false,
+            "rev":1,"revBy":device_id,"createdAt":now,"updatedAt":now}),
+            "created",
+        )
+    };
+    let sections = data["sections"].as_array_mut().ok_or("Invalid sections")?;
+    if let Some(row) = sections.iter_mut().find(|s| s["id"] == section["id"]) {
+        *row = section.clone();
+    } else {
+        sections.push(section.clone());
+    }
+    Ok((
+        (section.clone(), outcome),
+        ProjectMutationRows {
+            sections: vec![section],
+            ..Default::default()
+        },
+    ))
 }
 
 fn changed_entity_rows(before: &Value, after: &Value, collection: &str) -> Vec<Value> {
@@ -3459,6 +3586,7 @@ where
 struct LiveContainers {
     project_ids: std::collections::HashSet<String>,
     archived_project_ids: std::collections::HashSet<String>,
+    repeating_project_ids: std::collections::HashSet<String>,
     section_project_ids: std::collections::HashMap<String, String>,
     archived_section_project_ids: std::collections::HashMap<String, String>,
     section_owner_project_ids: std::collections::HashMap<String, String>,
@@ -3489,6 +3617,17 @@ impl LiveContainers {
                     .and_then(Value::as_str)
                     .map(str::to_string)
             })
+            .collect();
+        let repeating_project_ids = data["projects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|project| {
+                project["repeatAfterCount"]
+                    .as_u64()
+                    .is_some_and(|count| count > 0)
+            })
+            .filter_map(|project| project["id"].as_str().map(str::to_string))
             .collect();
         let section_owner_project_ids = array_items(data, "sections")
             .into_iter()
@@ -3585,12 +3724,42 @@ impl LiveContainers {
         Self {
             project_ids,
             archived_project_ids,
+            repeating_project_ids,
             section_project_ids,
             archived_section_project_ids,
             section_owner_project_ids,
             area_ids,
             next_project_orders,
         }
+    }
+
+    fn task_project_id<'a>(
+        &'a self,
+        project: Option<&'a Value>,
+        section: Option<&Value>,
+    ) -> Option<&'a str> {
+        project.and_then(Value::as_str).or_else(|| {
+            section
+                .and_then(Value::as_str)
+                .and_then(|id| self.section_project_ids.get(id))
+                .map(String::as_str)
+        })
+    }
+
+    fn validate_task_recurrence(
+        &self,
+        project_id: Option<&str>,
+        recurrence: Option<&Value>,
+    ) -> Result<(), String> {
+        if self.project_repeats(project_id) && recurrence.is_some_and(has_individual_recurrence) {
+            log::info!("Desktop Local API rejected individual recurrence in a repeating project extra.releaseCheck=v1.3.10/local-api-repeating-project-step outcome=rejected");
+            return Err("Invalid task recurrence: this project repeats as a whole. Turn off individual task recurrence first.".into());
+        }
+        Ok(())
+    }
+
+    fn project_repeats(&self, project_id: Option<&str>) -> bool {
+        project_id.is_some_and(|id| self.repeating_project_ids.contains(id))
     }
 }
 
@@ -3851,6 +4020,21 @@ fn reject_actionable_task_in_archived_project(
     Ok(())
 }
 
+fn task_create_read_scope(body: &Map<String, Value>) -> TaskMutationReadScope {
+    let props = body.get("props").and_then(Value::as_object);
+    let field = |name| props.and_then(|props| props.get(name));
+    TaskMutationReadScope::create(
+        field("projectId").and_then(Value::as_str),
+        field("sectionId").and_then(Value::as_str),
+        field("areaId").and_then(Value::as_str),
+        field("isFocusedToday").and_then(Value::as_bool) == Some(true),
+    )
+}
+
+fn task_action_read_scope(task_id: &str, action: &str) -> TaskMutationReadScope {
+    TaskMutationReadScope::existing(task_id, matches!(action, "complete" | "restore"))
+}
+
 fn task_patch_read_scope(task_id: &str, patch: &Map<String, Value>) -> TaskMutationReadScope {
     TaskMutationReadScope::patch(
         task_id,
@@ -4082,12 +4266,23 @@ fn apply_task_action(
             task.remove("focusOrder");
             task.remove("boardOrder");
             if should_create_recurring_follow_up(action, previous_status) {
-                recurring_follow_up =
-                    create_next_recurring_task_for_local_api(&previous_task, now, previous_status)
-                        .map(|mut next_task| {
-                            bump_task_revision(&mut next_task, device_id);
-                            next_task
-                        });
+                let project_id = live_containers.task_project_id(
+                    previous_task.get("projectId"),
+                    previous_task.get("sectionId"),
+                );
+                if !live_containers.project_repeats(project_id) {
+                    recurring_follow_up = create_next_recurring_task_for_local_api(
+                        &previous_task,
+                        now,
+                        previous_status,
+                    )
+                    .map(|mut next_task| {
+                        bump_task_revision(&mut next_task, device_id);
+                        next_task
+                    });
+                } else if recurrence_rule(&previous_task).is_some() {
+                    log::info!("Desktop Local API skipped individual recurrence for a repeating project extra.releaseCheck=v1.3.10/local-api-repeating-project-completion outcome=suppressed");
+                }
             }
         }
         "archive" => {
@@ -4245,13 +4440,55 @@ fn recurrence_start_needs_catchup(task: &Map<String, Value>, completed_at: &str)
     }
 }
 
+fn recurrence_fluid_needs_core_engine(task: &Map<String, Value>, completed_at: &str) -> bool {
+    if recurrence_strategy(task) != "fluid" {
+        return false;
+    }
+    let schedule_fields = ["dueDate", "startTime", "reviewAt"];
+    let present: Vec<&str> = schedule_fields
+        .iter()
+        .copied()
+        .filter(|field| has_non_empty_string(task, field))
+        .collect();
+    if present.len() > 1 {
+        return true;
+    }
+    let Some(anchor_field) = present.first().copied() else {
+        return false;
+    };
+    let Some(anchor_iso) = task.get(anchor_field).and_then(Value::as_str) else {
+        return false;
+    };
+    let Ok(completed) = OffsetDateTime::parse(completed_at, &Rfc3339) else {
+        return true;
+    };
+    if let Ok(anchor) = OffsetDateTime::parse(anchor_iso, &Rfc3339) {
+        return anchor > completed;
+    }
+    let Some(completed_local) = crate::local_query::local_wall(completed) else {
+        return true;
+    };
+    let floating = if anchor_iso.len() == 16 {
+        format!("{anchor_iso}:00")
+    } else {
+        anchor_iso.to_string()
+    };
+    let Some(anchor_local) = crate::local_query::parse_local_date(&floating) else {
+        return true;
+    };
+    anchor_local > completed_local
+}
+
 fn create_next_recurring_task_for_local_api(
     task: &Map<String, Value>,
     completed_at: &str,
     previous_status: &str,
 ) -> Option<Map<String, Value>> {
     let rule = recurrence_rule(task)?;
-    if recurrence_needs_core_engine(task) || recurrence_start_needs_catchup(task, completed_at) {
+    if recurrence_needs_core_engine(task)
+        || recurrence_start_needs_catchup(task, completed_at)
+        || recurrence_fluid_needs_core_engine(task, completed_at)
+    {
         return None;
     }
     let interval = recurrence_interval(task);
@@ -4447,8 +4684,8 @@ fn recurrence_value(task: &Map<String, Value>) -> Option<&Value> {
     task.get("recurrence")
 }
 
-fn recurrence_rule(task: &Map<String, Value>) -> Option<&str> {
-    match recurrence_value(task)? {
+fn recurrence_rule_from_value(value: &Value) -> Option<&str> {
+    match value {
         Value::String(value) if is_recurrence_rule(value) => Some(value.as_str()),
         Value::Object(value) => value
             .get("rule")
@@ -4458,8 +4695,32 @@ fn recurrence_rule(task: &Map<String, Value>) -> Option<&str> {
     }
 }
 
+fn recurrence_rule(task: &Map<String, Value>) -> Option<&str> {
+    recurrence_value(task).and_then(recurrence_rule_from_value)
+}
+
 fn is_recurrence_rule(value: &str) -> bool {
     matches!(value, "daily" | "weekly" | "monthly" | "yearly")
+}
+
+fn has_individual_recurrence(value: &Value) -> bool {
+    if recurrence_rule_from_value(value).is_some()
+        || value
+            .as_str()
+            .is_some_and(|rule| is_recurrence_rule(rule.trim()))
+    {
+        return true;
+    }
+    value
+        .as_str()
+        .or_else(|| value.get("rrule").and_then(Value::as_str))
+        .and_then(|rrule| {
+            rrule.trim().rsplit(';').find_map(|field| {
+                let (name, value) = field.split_once('=')?;
+                (name.eq_ignore_ascii_case("FREQ") && !value.is_empty()).then_some(value)
+            })
+        })
+        .is_some_and(|rule| is_recurrence_rule(&rule.to_ascii_lowercase()))
 }
 
 fn recurrence_strategy(task: &Map<String, Value>) -> &str {
@@ -5236,7 +5497,12 @@ fn create_task_from_body(
             .and_then(Value::as_str)
             == Some("skip"),
     );
-    normalize_created_task_containers(&mut task, &LiveContainers::from_data(data))?;
+    let live = LiveContainers::from_data(data);
+    normalize_created_task_containers(&mut task, &live)?;
+    live.validate_task_recurrence(
+        task.get("projectId").and_then(Value::as_str),
+        task.get("recurrence"),
+    )?;
     let had_explicit_status = task.contains_key("status");
     let now = now_iso();
     task.insert("id".to_string(), Value::String(generate_uuid_v4()));
@@ -5357,6 +5623,14 @@ fn apply_task_patch_internal(
     }
     if let Some(live_containers) = live_containers {
         normalize_task_container_patch(task, &mut sanitized, live_containers)?;
+        let current_project_id =
+            live_containers.task_project_id(task.get("projectId"), task.get("sectionId"));
+        let updated_field = |name| sanitized.get(name).or_else(|| task.get(name));
+        let project_id =
+            live_containers.task_project_id(updated_field("projectId"), updated_field("sectionId"));
+        if sanitized.contains_key("recurrence") || project_id != current_project_id {
+            live_containers.validate_task_recurrence(project_id, updated_field("recurrence"))?;
+        }
         if requested_status
             .as_deref()
             .is_some_and(|status| status != "reference")
@@ -7342,7 +7616,7 @@ mod tests {
                 assert_eq!(response.body["apiVersion"], 2);
                 assert_eq!(
                     response.body["capabilities"],
-                    json!({"taskListVersions":true,"conditionalTaskPatch":true,"idempotentTaskCreate":true,"conditionalTaskActions":true,"conditionalTaskListGet":true,"referenceLists":true,"ordinaryTaskReopen":true,"areaCreate":true})
+                    json!({"taskListVersions":true,"conditionalTaskPatch":true,"idempotentTaskCreate":true,"conditionalTaskActions":true,"conditionalTaskListGet":true,"referenceLists":true,"ordinaryTaskReopen":true,"areaCreate":true,"sectionCreate":true,"sectionRename":true})
                 );
             }
         }
@@ -8595,6 +8869,199 @@ mod tests {
         })
     }
 
+    fn repeating_project_task_store() -> rusqlite::Connection {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        let mut data = empty_local_api_data();
+        data["projects"] = json!([
+            {"id":"repeating","title":"Repeating","status":"active","repeatAfterCount":2,"repeatAfterUnit":"week"},
+            {"id":"ordinary","title":"Ordinary","status":"active"}
+        ]);
+        data["sections"] = json!([{"id":"step","projectId":"repeating","title":"Steps"}]);
+        data["tasks"] = json!([
+            {"id":"standalone","title":"Standalone","status":"next","recurrence":{"rule":"daily"}},
+            {"id":"step-task","title":"Project step","status":"next","projectId":"repeating"},
+            {"id":"legacy","title":"Legacy step","status":"next","projectId":"repeating","recurrence":"daily"},
+            {"id":"legacy-section","title":"Legacy section step","status":"next","sectionId":"step"},
+            {"id":"legacy-raw","title":"Legacy raw recurrence","status":"next","recurrence":" FREQ=WEEKLY;BYDAY=MO "},
+            {"id":"legacy-rule","title":"Legacy rule","status":"next","recurrence":" weekly "},
+            {"id":"legacy-section-recurring","title":"Legacy recurring section step","status":"next","sectionId":"step","recurrence":"daily"},
+            {"id":"complex-repeating","title":"Legacy complex recurring step","status":"next","projectId":"repeating","recurrence":{"rule":"weekly","byDay":["MO","WE"]}},
+            {"id":"legacy-rrule","title":"Legacy recurring task","status":"next","recurrence":{"rrule":"FREQ=MONTHLY;BYDAY=MO;BYSETPOS=-1"}}
+        ]);
+        crate::storage::local_operation_test_seed(&mut conn, &data).unwrap();
+        conn
+    }
+
+    fn write_task_over_local_api(
+        conn: &rusqlite::Connection,
+        method: &str,
+        path: &str,
+        payload: Value,
+    ) -> ApiResponse {
+        commit_local_api_task_request(
+            conn,
+            ApiRequest {
+                method: method.into(),
+                path: path.into(),
+                query: HashMap::new(),
+                headers: HashMap::new(),
+                body: serde_json::to_vec(&payload).unwrap(),
+            },
+        )
+    }
+
+    fn commit_local_api_task_request(
+        conn: &rusqlite::Connection,
+        request: ApiRequest,
+    ) -> ApiResponse {
+        route_api_operation(request, |operation| {
+            let scope = match &operation {
+                LocalOperation::CreateTask(body) => task_create_read_scope(body),
+                LocalOperation::PatchTask { id, body } => task_patch_read_scope(id, body),
+                LocalOperation::TaskAction { id, action, .. } => task_action_read_scope(id, action),
+                _ => unreachable!(),
+            };
+            let mut task_id = String::new();
+            let persisted = crate::storage::local_operation_test_commit(conn, scope, |data| {
+                let (id, rows) = mutate_task_operation(data, &operation)?;
+                task_id.clone_from(&id);
+                Ok((id, rows))
+            })?;
+            Ok(task_response(persisted_task(&persisted, &task_id)?))
+        })
+        .unwrap_or_else(api_error_response)
+    }
+
+    #[test]
+    fn local_api_create_rejects_individual_recurrence_in_a_repeating_project() {
+        let conn = repeating_project_task_store();
+        let before = crate::storage::read_sqlite_data(&conn).unwrap();
+        for props in [
+            json!({"projectId":"repeating","recurrence":"daily"}),
+            json!({"sectionId":"step","recurrence":{"rule":"weekly","rrule":"FREQ=WEEKLY;BYDAY=MO"}}),
+        ] {
+            let response = write_task_over_local_api(
+                &conn,
+                "POST",
+                "/tasks",
+                json!({"title":"Repeating step","props":props}),
+            );
+            assert_eq!(response.status, 400, "{}", response.body);
+            assert!(response.body["error"]
+                .as_str()
+                .unwrap()
+                .contains("project repeats as a whole"));
+            assert_eq!(crate::storage::read_sqlite_data(&conn).unwrap(), before);
+        }
+        for props in [
+            json!({"sectionId":"step"}),
+            json!({"projectId":"ordinary","recurrence":"daily"}),
+            json!({"projectId":"ordinary","recurrence":{"rule":"weekly","rrule":"FREQ=WEEKLY;BYDAY=MO"}}),
+        ] {
+            let response = write_task_over_local_api(
+                &conn,
+                "POST",
+                "/tasks",
+                json!({"title":"Allowed step","props":props}),
+            );
+            assert_eq!(response.status, 201, "{}", response.body);
+        }
+    }
+
+    #[test]
+    fn local_api_patch_rejects_individual_recurrence_added_or_moved_into_a_repeating_project() {
+        let conn = repeating_project_task_store();
+        let before = crate::storage::read_sqlite_data(&conn).unwrap();
+        for (path, patch) in [
+            ("/tasks/step-task", json!({"recurrence":{"rule":"daily"}})),
+            ("/tasks/standalone", json!({"projectId":"repeating"})),
+            ("/tasks/standalone", json!({"sectionId":"step"})),
+            ("/tasks/legacy-section", json!({"recurrence":"daily"})),
+            ("/tasks/legacy-rrule", json!({"sectionId":"step"})),
+            ("/tasks/legacy-raw", json!({"sectionId":"step"})),
+            ("/tasks/legacy-rule", json!({"projectId":"repeating"})),
+        ] {
+            let response = write_task_over_local_api(&conn, "PATCH", path, patch);
+            assert_eq!(response.status, 400, "{}", response.body);
+            assert!(response.body["error"]
+                .as_str()
+                .unwrap()
+                .contains("project repeats as a whole"));
+            assert_eq!(crate::storage::read_sqlite_data(&conn).unwrap(), before);
+        }
+        let legacy_edit = write_task_over_local_api(
+            &conn,
+            "PATCH",
+            "/tasks/legacy",
+            json!({"title":"Renamed legacy step"}),
+        );
+        assert_eq!(legacy_edit.status, 200, "{}", legacy_edit.body);
+        assert!(!legacy_edit.body["task"]["recurrence"].is_null());
+        let cleared_move = write_task_over_local_api(
+            &conn,
+            "PATCH",
+            "/tasks/standalone",
+            json!({"sectionId":"step","recurrence":null}),
+        );
+        assert_eq!(cleared_move.status, 200, "{}", cleared_move.body);
+        assert_eq!(cleared_move.body["task"]["projectId"], "repeating");
+        assert_eq!(cleared_move.body["task"]["sectionId"], "step");
+        assert!(cleared_move.body["task"].get("recurrence").is_none());
+    }
+
+    #[test]
+    fn local_api_complete_keeps_legacy_recurrence_with_its_repeating_project() {
+        use crate::storage::read_sqlite_data;
+        let conn = repeating_project_task_store();
+        let request = |id: &str, version: &str| ApiRequest {
+            method: "POST".into(),
+            path: format!("/v2/tasks/{id}/complete"),
+            query: HashMap::new(),
+            headers: HashMap::from([("if-match".into(), format!("\"{version}\""))]),
+            body: Vec::new(),
+        };
+        let mut new_task_counts = Vec::new();
+        for id in ["legacy", "legacy-section-recurring", "standalone"] {
+            let before = read_sqlite_data(&conn).unwrap();
+            let task = find_task(&before, id).unwrap();
+            let version = task_version(&task);
+            let stale = commit_local_api_task_request(&conn, request(id, "stale-version"));
+            assert_eq!(stale.status, 412);
+            assert_eq!(read_sqlite_data(&conn).unwrap(), before);
+
+            let result = commit_local_api_task_request(&conn, request(id, &version));
+            assert_eq!(result.status, 200, "{}", result.body);
+            let persisted = read_sqlite_data(&conn).unwrap();
+            let completed = find_task(&persisted, id).unwrap();
+            assert_eq!(completed["status"], "done");
+            assert_eq!(completed["recurrence"], task["recurrence"]);
+            assert_eq!(completed["projectId"], task["projectId"]);
+            assert_eq!(completed["sectionId"], task["sectionId"]);
+            assert!(completed["completedAt"].is_string());
+            assert_ne!(task_version(&completed), version);
+            assert_eq!(result.body, task_response(completed.clone()));
+            let retry =
+                commit_local_api_task_request(&conn, request(id, &task_version(&completed)));
+            assert_eq!(retry.status, 200);
+            assert_eq!(retry.body, result.body);
+            let retried = read_sqlite_data(&conn).unwrap();
+            let count = |data: &Value| data["tasks"].as_array().unwrap().len();
+            assert_eq!(count(&retried), count(&persisted));
+            new_task_counts.push(count(&persisted) - count(&before));
+        }
+        assert_eq!(new_task_counts, [0, 0, 1]);
+
+        let before = read_sqlite_data(&conn).unwrap();
+        let complex = find_task(&before, "complex-repeating").unwrap();
+        let result = commit_local_api_task_request(
+            &conn,
+            request("complex-repeating", &task_version(&complex)),
+        );
+        assert_eq!(result.status, 409);
+        assert_eq!(result.body["code"], RECURRENCE_REQUIRES_APP);
+        assert_eq!(read_sqlite_data(&conn).unwrap(), before);
+    }
+
     fn project_lifecycle_fixture() -> Value {
         json!({
             "projects": [{"id":"p", "title":"Keep metadata", "status":"active", "rev":7,
@@ -8717,6 +9184,105 @@ mod tests {
             assert_eq!(api_error_response(error).status, 409);
             assert_eq!(data, before);
         }
+    }
+
+    #[test]
+    fn section_writes_route_through_project_scoped_sqlite() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        let mut seed = reopen_fixture()["cases"][0]["before"].clone();
+        for id in ["p1", "p2", "archived"] {
+            seed["projects"].as_array_mut().unwrap().push(json!({"id":id,"title":id,"status":if id == "archived" {"archived"} else {"active"},"createdAt":"2026-01-01","updatedAt":"2026-01-01","color":"#112233"}));
+        }
+        seed["sections"] = json!([{"id":"old","projectId":"p1","title":"Inbox","order":55,"createdAt":"2026-01-01","updatedAt":"2026-01-01","deletedAt":"2026-01-02"}]);
+        crate::storage::local_operation_test_seed(&mut conn, &seed).unwrap();
+        let snapshot = || crate::storage::read_sqlite_data(&conn).unwrap();
+        let request = |method: &str, path: &str, body: Value, allow_write| {
+            let access = LocalApiAccess {
+                allow_write,
+                shutdown: Arc::new(AtomicBool::new(false)),
+            };
+            handle_api_operation(
+                "token",
+                &access,
+                ApiRequest {
+                    method: method.into(),
+                    path: path.into(),
+                    query: HashMap::new(),
+                    headers: HashMap::from([("authorization".into(), "Bearer token".into())]),
+                    body: body.to_string().into_bytes(),
+                },
+                |operation| {
+                    assert!(operation.writes());
+                    let LocalOperation::WriteSection { target, title } = operation else {
+                        panic!("expected section write")
+                    };
+                    let mut response = Value::Null;
+                    crate::storage::local_project_operation_test_commit(
+                        &conn,
+                        ProjectMutationReadScope::section_write(&target),
+                        |data| {
+                            let ((row, outcome), rows) = write_section(data, &target, &title)?;
+                            response = json!({"section":row,"outcome":outcome});
+                            Ok(((), rows))
+                        },
+                    )?;
+                    Ok(response)
+                },
+            )
+        };
+        let create = |project: &str, title: &str| {
+            request(
+                "POST",
+                "/sections",
+                json!({"projectId":project,"title":title}),
+                true,
+            )
+        };
+        assert_eq!(request("POST", "/sections", json!({}), false).status, 403);
+        assert_eq!(create("missing", "Inbox").status, 404);
+        assert_eq!(create("archived", "Inbox").status, 409);
+        let first = create("p1", " Inbox ");
+        assert_eq!(first.status, 200);
+        let row = &first.body["section"];
+        assert_eq!(row["order"], 0.0);
+        assert_eq!(row["rev"], 1);
+        assert_ne!(row["id"], "old");
+        let before = snapshot();
+        assert_eq!(create("p1", "inBOX").body["section"]["id"], row["id"]);
+        assert_eq!(create("p1", "Inbox").body["section"]["existing"], true);
+        assert_eq!(before, snapshot());
+        assert_ne!(create("p2", "Inbox").body["section"]["id"], row["id"]);
+        let second = create("p1", "Later");
+        assert_eq!(second.body["section"]["order"], 1.0);
+        let path = format!("/sections/{}", row["id"].as_str().unwrap());
+        let before = snapshot();
+        assert_eq!(
+            request("PATCH", &path, json!({"title":" later "}), true).status,
+            409
+        );
+        assert_eq!(
+            request("PATCH", &path, json!({"title":" "}), true).status,
+            400
+        );
+        assert_eq!(
+            request("PATCH", &path, json!({"title":"Y","projectId":"p2"}), true).status,
+            400
+        );
+        assert_eq!(
+            request("PATCH", "/sections/old", json!({"title":"Y"}), true).status,
+            404
+        );
+        assert_eq!(before, snapshot());
+        let rename = request("PATCH", &path, json!({"title":"INBOX"}), true);
+        assert_eq!(rename.body["section"]["rev"], 2);
+        assert_eq!(rename.body["section"]["id"], row["id"]);
+        let after = snapshot();
+        assert_eq!(before["tasks"], after["tasks"]);
+        assert_eq!(
+            request("PATCH", &path, json!({"title":"INBOX"}), true).body["outcome"],
+            "unchanged"
+        );
+        assert_eq!(after, snapshot());
     }
 
     #[test]

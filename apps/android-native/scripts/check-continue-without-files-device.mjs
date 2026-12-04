@@ -85,8 +85,8 @@ const withPrefix = (nodes, prefix) => nodes.find((node) => (node['content-desc']
 const question = (nodes) => nodes.some((node) => node.text === en['settings.syncMissingFilesTitle']);
 
 
-const continueButton = (nodes) => nodes.find((node) => node.text === en['settings.syncMissingFilesContinue'].toUpperCase());
-const cancelButton = (nodes) => nodes.find((node) => node.text === en['common.cancel'].toUpperCase());
+const continueButton = (nodes) => tagged(nodes, 'sync-missing-files-continue');
+const cancelButton = (nodes) => tagged(nodes, 'sync-missing-files-cancel');
 const hideKeyboard = async () => {
     if (!/mInputShown=true/.test(sh('dumpsys input_method'))) return;
     requireAppFront();
@@ -222,7 +222,7 @@ try {
     check(nodes.some((node) => (node.text ?? '').includes(names.file) && (node.text ?? '').includes(names.project)),
         `(2) the question lists "${names.file} (${names.project})"`);
     check(Boolean(continueButton(nodes)) && Boolean(cancelButton(nodes)),
-        '(2) the question offers CONTINUE WITHOUT THESE FILES and CANCEL (RN\'s Android Alert capitals)');
+        '(2) the question offers Continue without these files and Cancel');
     const shot = resolve(work, `native-question-${run}.png`);
     writeFileSync(shot, device.adbRaw('exec-out', 'screencap', '-p'));
     console.log(`info - native question screenshot: ${shot}`);

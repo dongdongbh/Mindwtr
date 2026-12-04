@@ -14,15 +14,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,11 +37,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +87,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -164,6 +163,7 @@ fun MenuScreenHost(model: InboxViewModel, screen: MenuScreen) = with(model) {
             }
         }
         MenuDialogs(model)
+        if (menu.list == "calendar") CalendarSheets(model)
         StatusMenu(model)
         capture?.let { CapturePopup(model, it) }
         if (areaSheet) AreaSheet(model)
@@ -226,12 +226,13 @@ fun OverflowSheet(model: InboxViewModel, title: String, actions: List<OverflowAc
     val theme = LocalTheme.current
     val c = theme.colors
     val close = t("common.close")
-    Box(Modifier.fillMaxSize().background(theme.overflowScrim).clickable(role = Role.Button) { keepDialog(null) }
+    val bottom = max(12.dp, windowNavigationBottom() + 8.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.overflowScrim).clickable(role = Role.Button) { keepDialog(null) }
         .semantics { contentDescription = close }.padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
         val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
+        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.82f)
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottom)) {
             Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (dialog?.has("page") == true) {
                     val back = t("common.back")
@@ -472,7 +473,8 @@ fun MenuDialogs(model: InboxViewModel) = with(model.menu) {
     val controls = if (list == "inbox") view?.optJSONObject("toolbar") else view
     when (open.optString("kind")) {
         "overflow" -> view?.let { OverflowFor(model, it, open) }
-        "filters" -> view?.let { FilterSheet(model.menu, if (list == "contexts") JSONObject(it.toString()).put("chips", it.optJSONArray("filterChips") ?: JSONArray()) else it, open) }
+        "filters" -> view?.let { FilterSheet(model.menu, if (list == "contexts") JSONObject(it.toString()).put("chips", it.optJSONArray("filterChips") ?: JSONArray()) else it, open,
+            onSave = if (list == "contexts" && it.optBoolean("canSave")) ({ openContextsSave() }) else null) }
         "sort" -> controls?.getJSONObject("sort")?.let { modal ->
             ChoiceModal(model, modal.getString("title"), modal.menuObjects("options").map { option ->
                 Choice(option.getString("label"), option.getBoolean("selected")) { sort(option.optJSONObject("edit")?.getString("sortBy") ?: option.getString("value")) }
@@ -495,16 +497,13 @@ fun MenuDialogs(model: InboxViewModel) = with(model.menu) {
         "move" -> MoveDialog(model, open)
         "newSection", "addTask", "contextsSave" -> CreateDialog(model, open)
         "tokens" -> TokenPicker(model, open)
-        "startReview", "reviewMove", "reviewTag" -> ReviewDialog(model, open)
+        "startReview", "reviewScope", "reviewMove", "reviewTag" -> ReviewDialog(model, open)
         "projectTask" -> ProjectTaskPrompt(model, open)
         WEEKLY_COMPLETE_DIALOG -> WeeklyProjectCompletePrompt(model, open)
-        "confirm" -> AlertDialog(
-            onDismissRequest = { keepDialog(null) },
-            title = { Text(open.getString("title")) },
-            text = { Text(open.getString("message")) },
-            confirmButton = { TextButton(onClick = { keepDialog(null); act(open.optString("command", "archiveAction"), open.getJSONObject("action")) }, enabled = idle) { Text(open.getString("confirmLabel")) } },
-            dismissButton = { TextButton(onClick = { keepDialog(null) }) { Text(open.getString("cancelLabel")) } },
-        )
+        "confirm" -> ThemedAlert(open.getString("title"), open.getString("message"), listOf(
+            AlertButton(open.getString("cancelLabel"), "cancel") { keepDialog(null) },
+            AlertButton(open.getString("confirmLabel"), "destructive") { if (idle) { keepDialog(null); act(open.optString("command", "archiveAction"), open.getJSONObject("action")) } },
+        )) { keepDialog(null) }
     }
 }
 
@@ -590,9 +589,8 @@ interface FilterSheetHost {
     fun archivedProjects(on: Boolean) {}
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObject) = with(host) {
+internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObject, onSave: (() -> Unit)? = null) = with(host) {
     val theme = LocalTheme.current
     val c = theme.colors
     val filters = view.getJSONObject("filters")
@@ -603,18 +601,21 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
     val all = t("common.all")
     val excluded = t("filters.excluded")
     val close = t("common.close")
-    Box(Modifier.fillMaxSize().background(theme.scrim).clickable(role = Role.Button) { closeFilters() }.semantics { contentDescription = close }) {
+    val bottom = max(12.dp, windowNavigationBottom())
+    Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { closeFilters() }.semantics { contentDescription = close }) {
         val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
         val tall = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
-        Column(Modifier.align(Alignment.BottomCenter).imePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
+        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
-            .semantics { contentDescription = t("filters.label") }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
+            .semantics { contentDescription = t("filters.label") }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (picker != null) Text(t("common.back"), style = rnText(13, 600), color = c.tint, modifier = Modifier.heightIn(min = 44.dp)
                     .clickable(role = Role.Button) { dialogPage(null) }.padding(end = 8.dp, top = 12.dp, bottom = 12.dp))
                 val title = t(when (picker) { "tokens" -> "filters.contexts"; "projects" -> "filters.projects"; else -> "filters.label" })
                 Text(title, style = rnText(16, 700),
                     color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
+                if (picker == null && onSave != null) Text(t("common.save"), style = rnText(14, 400), color = c.tint, modifier = Modifier.padding(end = 8.dp).heightIn(min = 44.dp)
+                    .clickable(enabled = idle, role = Role.Button) { onSave() }.padding(horizontal = 8.dp, vertical = 12.dp))
                 if (filters.getBoolean("hasActive") || view.optBoolean("includeArchivedProjects")) {
                     Text(t("filters.clear"), style = rnText(13, 600), color = c.tint, modifier = Modifier.heightIn(min = 44.dp)
                         .clickable(enabled = idle, role = Role.Button) { filterEdit(filters.getJSONObject("clearEdit")) }.padding(horizontal = 10.dp, vertical = 12.dp))
@@ -660,12 +661,11 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
                     chips?.let {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SheetLabel(t("filters.active"))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (chip in it) {
-                                    val label = chip.getString("label")
-                                    SheetChip(label, true, chip.optBoolean("excluded"), remove = "${t("filters.remove")}: $label", enabled = idle) {
-                                        removeChip(chip.getJSONObject("action"))
-                                    }
+                            GrowingChipRows(it.size) { index ->
+                                val chip = it[index]
+                                val label = chip.getString("label")
+                                SheetChip(label, true, chip.optBoolean("excluded"), remove = "${t("filters.remove")}: $label", enabled = idle) {
+                                    removeChip(chip.getJSONObject("action"))
                                 }
                             }
                         }
@@ -712,7 +712,7 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
                         if (visibility.optBoolean("energyLevel")) {
                             Disclosure(t("taskEdit.energyLevel"), filters.menuObjects("energyLevels"), all, open.optBoolean("energy"), idle, { toggleDisclosure("energy") }) { filterEdit(it) }
                         }
-                        if (visibility.optBoolean("priority") || visibility.optBoolean("location")) {
+                        if (visibility.optBoolean("priority") || visibility.optBoolean("location")) Column {
                             val priorities = filters.menuObjects("priorities")
                             val location = state.optString("location").trim()
                             val summary = (priorities.chosenLabels() + listOfNotNull(location.takeIf { it.isNotEmpty() }?.let { "${t("taskEdit.locationLabel")}: $it" }))
@@ -775,18 +775,28 @@ internal fun OverviewRow(label: String, summary: String, all: String, expanded: 
 
 @Composable
 internal fun Disclosure(label: String, options: List<JSONObject>, all: String, open: Boolean, enabled: Boolean, onToggle: () -> Unit,
-                        summary: String? = null, onEdit: (JSONObject) -> Unit) {
+                        summary: String? = null, onEdit: (JSONObject) -> Unit) = Column {
     OverviewRow(label, summary ?: options.chosenLabels().joinToString(", ").ifEmpty { all }, all, open, onToggle)
     if (open) Box(Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp)) { ChipFlow(options, enabled, onEdit) }
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ChipFlow(options: List<JSONObject>, enabled: Boolean, onEdit: (JSONObject) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (option in options) SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = enabled) {
-            onEdit(option.getJSONObject("edit"))
+internal fun ChipFlow(options: List<JSONObject>, enabled: Boolean, onEdit: (JSONObject) -> Unit) = GrowingChipRows(options.size) { index ->
+    val option = options[index]
+    SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = enabled) { onEdit(option.getJSONObject("edit")) }
+}
+
+
+private val RN_FILTER_CHIP_BASIS = 104.dp
+
+@Composable
+internal fun GrowingChipRows(count: Int, chip: @Composable (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val gap = 8.dp
+    val columns = ((maxWidth + gap) / (RN_FILTER_CHIP_BASIS + gap)).toInt().coerceAtLeast(1)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in (0 until count).chunked(columns)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (index in row) Box(Modifier.weight(1f).fillMaxHeight(), propagateMinConstraints = true) { chip(index) }
         }
     }
 }
@@ -822,7 +832,7 @@ internal fun SheetChip(label: String, selected: Boolean, excluded: Boolean, remo
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(22.dp)
     val color = if (excluded) c.danger else if (selected) c.onTint else c.text
-    Row(Modifier.widthIn(min = 104.dp).heightIn(min = 44.dp).clip(shape).background(if (selected && !excluded) c.tint else c.filterBg)
+    Row(Modifier.heightIn(min = 44.dp).clip(shape).background(if (selected && !excluded) c.tint else c.filterBg)
         .rnBorder(1.dp, if (excluded) c.danger else if (selected) c.tint else c.border, shape)
         .then(if (remove == null) Modifier.selectable(selected = selected, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (excluded) "$label (${t("filters.excluded")})" else label } else Modifier)
@@ -941,9 +951,9 @@ private fun CreateDialog(model: InboxViewModel, open: JSONObject) = with(model.m
 internal fun DialogCard(model: InboxViewModel, dismissible: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val theme = LocalTheme.current
     val c = theme.colors
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim)
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim)
         .then(if (dismissible) Modifier.clickable(role = Role.Button) { if (!model.busy) model.menu.backInDialog() } else Modifier.pointerInput(Unit) { detectTapGestures { } })
-        .imePadding(), contentAlignment = Alignment.Center) {
+        .windowImePadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth(0.88f).heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).clip(RoundedCornerShape(14.dp))
             .background(c.cardBg).rnBorder(1.dp, c.border, RoundedCornerShape(14.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content)

@@ -14,6 +14,22 @@ describe('SettingsGtdPage', () => {
         useTaskStore.setState(initialTaskState, true);
     });
 
+    it('allows turning off page title lookup for this device', async () => {
+        const t = getEnglishSettingsLabels();
+        const updateSettings = vi.fn().mockResolvedValue(undefined);
+        const { getByRole } = render(
+            <SettingsGtdPage t={t} language="en" settings={{}} updateSettings={updateSettings}
+                showSaved={vi.fn()} autoArchiveDays={7} areas={[]} />
+        );
+
+        fireEvent.click(getByRole('button', { name: new RegExp(t.captureDefault) }));
+        const lookup = getByRole('switch', { name: t.fetchLinkTitles });
+        expect(lookup).toBeChecked();
+        fireEvent.click(lookup);
+
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ fetchLinkTitles: false }));
+    });
+
     it('keeps a GTD key another device synced while the page showed older settings', async () => {
         const updateSettings = useTaskStore.getState().updateSettings;
         useTaskStore.setState({ settings: { gtd: { defaultProjectFlowMode: 'parallel' } } });
@@ -262,5 +278,42 @@ describe('SettingsGtdPage', () => {
                 },
             });
         });
+    });
+
+    it('shows Left/Right column badges and hides the Details open-by-default switch only in Pop-up mode', () => {
+        const t = getEnglishSettingsLabels();
+        const modalView = render(
+            <SettingsGtdPage
+                t={t}
+                language="en"
+                settings={{ gtd: { taskEditor: { presentation: 'modal' } } }}
+                updateSettings={vi.fn().mockResolvedValue(undefined)}
+                showSaved={vi.fn()}
+                autoArchiveDays={7}
+                areas={[]}
+            />
+        );
+        fireEvent.click(modalView.getByRole('button', { name: new RegExp(t.taskEditorLayout) }));
+        expect(modalView.getAllByText(t.taskEditorLeftColumn)).toHaveLength(1);
+        expect(modalView.getAllByText(t.taskEditorRightColumn)).toHaveLength(3);
+        expect(modalView.queryByRole('switch', { name: `${t.taskEditorSectionDetails}: ${t.taskEditorOpenByDefault}` })).not.toBeInTheDocument();
+        expect(modalView.getByRole('switch', { name: `${t.taskEditorSectionScheduling}: ${t.taskEditorOpenByDefault}` })).toBeInTheDocument();
+        modalView.unmount();
+
+        const inlineView = render(
+            <SettingsGtdPage
+                t={t}
+                language="en"
+                settings={{ gtd: { taskEditor: { presentation: 'inline' } } }}
+                updateSettings={vi.fn().mockResolvedValue(undefined)}
+                showSaved={vi.fn()}
+                autoArchiveDays={7}
+                areas={[]}
+            />
+        );
+        fireEvent.click(inlineView.getByRole('button', { name: new RegExp(t.taskEditorLayout) }));
+        expect(inlineView.queryByText(t.taskEditorLeftColumn)).not.toBeInTheDocument();
+        expect(inlineView.queryByText(t.taskEditorRightColumn)).not.toBeInTheDocument();
+        expect(inlineView.getByRole('switch', { name: `${t.taskEditorSectionDetails}: ${t.taskEditorOpenByDefault}` })).toBeInTheDocument();
     });
 });

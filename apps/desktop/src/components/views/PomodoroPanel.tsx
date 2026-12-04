@@ -16,6 +16,7 @@ import { useLanguage } from '../../contexts/language-context';
 import { reconcilePomodoroSnapshot, usePomodoroStore } from '../../store/pomodoro-store';
 import { useUiStore } from '../../store/ui-store';
 import { PomodoroTaskPicker } from './PomodoroTaskPicker';
+import { openProjectNextActionPrompt } from '../Task/ProjectNextActionPromptHost';
 
 export { DESKTOP_POMODORO_SESSION_STORAGE_KEY } from '../../store/pomodoro-store';
 
@@ -163,6 +164,7 @@ export function PomodoroPanel({ tasks }: PomodoroPanelProps) {
             useUiStore.getState().showToast(result.error || t('task.updateFailed'), 'error');
             return;
         }
+        openProjectNextActionPrompt(selectedTask.id);
         commitSnapshot((prev) => ({ ...prev, lastEvent: null }));
     };
 

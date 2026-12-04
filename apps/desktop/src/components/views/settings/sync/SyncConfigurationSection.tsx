@@ -218,44 +218,53 @@ const renderCalendarFeedPanel = ({
         description={t.calendarFeedDesc}
         className="border-t border-border pt-3"
     >
-        {calendarFeedUrl ? (
-            <input
-                type="text"
-                readOnly
-                value={calendarFeedUrl}
-                onFocus={(e) => e.currentTarget.select()}
-                className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-        ) : (
-            <p className="text-xs text-muted-foreground">{t.calendarFeedNone}</p>
-        )}
-        <p className="text-xs text-muted-foreground">{t.calendarFeedWarning}</p>
-        <div className="flex flex-wrap justify-end gap-2">
-            {calendarFeedUrl && (
-                <>
+        {(controlId) => (
+            <>
+                {calendarFeedUrl ? (
+                    <input
+                        id={controlId}
+                        type="url"
+                        autoComplete="off"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        readOnly
+                        value={calendarFeedUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                ) : (
+                    <p className="text-xs text-muted-foreground">{t.calendarFeedNone}</p>
+                )}
+                <p className="text-xs text-muted-foreground">{t.calendarFeedWarning}</p>
+                <div className="flex flex-wrap justify-end gap-2">
+                    {calendarFeedUrl && (
+                        <>
+                            <button
+                                onClick={onCopyCalendarFeedUrl}
+                                className="px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted whitespace-nowrap"
+                            >
+                                {t.calendarFeedCopy}
+                            </button>
+                            <button
+                                onClick={onRevokeCalendarFeed}
+                                disabled={calendarFeedBusy}
+                                className="px-3 py-2 border border-border rounded-md text-sm font-medium text-destructive hover:bg-muted whitespace-nowrap disabled:text-muted-foreground disabled:cursor-not-allowed"
+                            >
+                                {t.calendarFeedRevoke}
+                            </button>
+                        </>
+                    )}
                     <button
-                        onClick={onCopyCalendarFeedUrl}
-                        className="px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted whitespace-nowrap"
-                    >
-                        {t.calendarFeedCopy}
-                    </button>
-                    <button
-                        onClick={onRevokeCalendarFeed}
+                        onClick={onGenerateCalendarFeed}
                         disabled={calendarFeedBusy}
-                        className="px-3 py-2 border border-border rounded-md text-sm font-medium text-destructive hover:bg-muted whitespace-nowrap disabled:text-muted-foreground disabled:cursor-not-allowed"
+                        className="px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted whitespace-nowrap disabled:text-muted-foreground disabled:cursor-not-allowed"
                     >
-                        {t.calendarFeedRevoke}
+                        {calendarFeedUrl ? t.calendarFeedRegenerate : t.calendarFeedGenerate}
                     </button>
-                </>
-            )}
-            <button
-                onClick={onGenerateCalendarFeed}
-                disabled={calendarFeedBusy}
-                className="px-3 py-2 border border-border rounded-md text-sm font-medium hover:bg-muted whitespace-nowrap disabled:text-muted-foreground disabled:cursor-not-allowed"
-            >
-                {calendarFeedUrl ? t.calendarFeedRegenerate : t.calendarFeedGenerate}
-            </button>
-        </div>
+                </div>
+            </>
+        )}
     </SettingField>
 );
 
@@ -304,22 +313,31 @@ const renderSelfHostedCloudPanel = ({
 > & { cloudUrlError: boolean }) => (
     <div className="space-y-3">
         <SettingField settingsKey="cloudUrl" title={t.cloudUrl}>
-            <input
-                type="text"
-                value={cloudUrl}
-                onChange={(e) => onCloudUrlChange(e.target.value)}
-                placeholder="https://example.com"
-                className={cn(
-                    'bg-muted p-2 rounded text-sm font-mono border focus:outline-none focus:ring-2 focus:ring-primary',
-                    cloudUrlError ? 'border-destructive' : 'border-border',
-                )}
-            />
-            <p className="text-xs text-muted-foreground">{t.cloudHint}</p>
-            {getCleartextSyncDestination('cloud', cloudUrl) && (
-                <p className="text-xs text-warning">{t.cleartextSyncWarningCloud}</p>
-            )}
-            {cloudUrlError && (
-                <p className="text-xs text-destructive">{t.invalidUrlHttp}</p>
+            {(controlId) => (
+                <>
+                    <input
+                        id={controlId}
+                        type="url"
+                        autoComplete="url"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        value={cloudUrl}
+                        onChange={(e) => onCloudUrlChange(e.target.value)}
+                        placeholder="https://example.com"
+                        className={cn(
+                            'bg-muted p-2 rounded text-sm font-mono border focus:outline-none focus:ring-2 focus:ring-primary',
+                            cloudUrlError ? 'border-destructive' : 'border-border',
+                        )}
+                    />
+                    <p className="text-xs text-muted-foreground">{t.cloudHint}</p>
+                    {getCleartextSyncDestination('cloud', cloudUrl) && (
+                        <p className="text-xs text-warning">{t.cleartextSyncWarningCloud}</p>
+                    )}
+                    {cloudUrlError && (
+                        <p className="text-xs text-destructive">{t.invalidUrlHttp}</p>
+                    )}
+                </>
             )}
         </SettingField>
 
@@ -337,13 +355,22 @@ const renderSelfHostedCloudPanel = ({
         </SettingRow>
 
         <SettingField settingsKey="cloudToken" title={t.cloudToken}>
-            <input
-                type="password"
-                value={cloudToken}
-                onChange={(e) => onCloudTokenChange(e.target.value)}
-                className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            <p className="text-xs text-muted-foreground">{t.cloudTokenHint}</p>
+            {(controlId) => (
+                <>
+                    <input
+                        id={controlId}
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        value={cloudToken}
+                        onChange={(e) => onCloudTokenChange(e.target.value)}
+                        className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                    <p className="text-xs text-muted-foreground">{t.cloudTokenHint}</p>
+                </>
+            )}
         </SettingField>
 
         {!isTauri && (
@@ -434,22 +461,31 @@ const renderWebDavPanel = ({
 > & { webdavUrlError: boolean }) => (
     <div className="space-y-3">
         <SettingField settingsKey="webdavUrl" title={t.webdavUrl}>
-            <input
-                type="text"
-                value={webdavUrl}
-                onChange={(e) => onWebdavUrlChange(e.target.value)}
-                placeholder="https://example.com/remote.php/dav/files/user/data.json"
-                className={cn(
-                    'bg-muted p-2 rounded text-sm font-mono border focus:outline-none focus:ring-2 focus:ring-primary',
-                    webdavUrlError ? 'border-destructive' : 'border-border',
-                )}
-            />
-            <p className="text-xs text-muted-foreground">{t.webdavHint}</p>
-            {getCleartextSyncDestination('webdav', webdavUrl) && (
-                <p className="text-xs text-warning">{t.cleartextSyncWarningWebdav}</p>
-            )}
-            {webdavUrlError && (
-                <p className="text-xs text-destructive">{t.invalidUrlHttp}</p>
+            {(controlId) => (
+                <>
+                    <input
+                        id={controlId}
+                        type="url"
+                        autoComplete="url"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        value={webdavUrl}
+                        onChange={(e) => onWebdavUrlChange(e.target.value)}
+                        placeholder="https://example.com/remote.php/dav/files/user/data.json"
+                        className={cn(
+                            'bg-muted p-2 rounded text-sm font-mono border focus:outline-none focus:ring-2 focus:ring-primary',
+                            webdavUrlError ? 'border-destructive' : 'border-border',
+                        )}
+                    />
+                    <p className="text-xs text-muted-foreground">{t.webdavHint}</p>
+                    {getCleartextSyncDestination('webdav', webdavUrl) && (
+                        <p className="text-xs text-warning">{t.cleartextSyncWarningWebdav}</p>
+                    )}
+                    {webdavUrlError && (
+                        <p className="text-xs text-destructive">{t.invalidUrlHttp}</p>
+                    )}
+                </>
             )}
         </SettingField>
 
@@ -468,21 +504,35 @@ const renderWebDavPanel = ({
 
         <div className="grid sm:grid-cols-2 gap-2">
             <SettingField settingsKey="webdavUsername" title={t.webdavUsername}>
-                <input
-                    type="text"
-                    value={webdavUsername}
-                    onChange={(e) => onWebdavUsernameChange(e.target.value)}
-                    className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                />
+                {(controlId) => (
+                    <input
+                        id={controlId}
+                        type="text"
+                        autoComplete="username"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        value={webdavUsername}
+                        onChange={(e) => onWebdavUsernameChange(e.target.value)}
+                        className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                )}
             </SettingField>
             <SettingField settingsKey="webdavPassword" title={t.webdavPassword}>
-                <input
-                    type="password"
-                    value={webdavPassword}
-                    onChange={(e) => onWebdavPasswordChange(e.target.value)}
-                    placeholder={webdavHasPassword && !webdavPassword ? '••••••••' : ''}
-                    className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                />
+                {(controlId) => (
+                    <input
+                        id={controlId}
+                        type="password"
+                        autoComplete="current-password"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        value={webdavPassword}
+                        onChange={(e) => onWebdavPasswordChange(e.target.value)}
+                        placeholder={webdavHasPassword && !webdavPassword ? '••••••••' : ''}
+                        className="bg-muted p-2 rounded text-sm border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                )}
             </SettingField>
         </div>
         {!isTauri && (
@@ -705,44 +755,53 @@ export function SyncConfigurationSection({
 
                 {syncBackend === 'file' && (
                     <SettingField settingsKey="syncFolderLocation" title={t.syncFolderLocation}>
-                        <div className="flex flex-wrap gap-2">
-                            <input
-                                type="text"
-                                aria-label={t.syncFolderLocation}
-                                value={syncPath}
-                                onChange={(e) => onSyncPathChange(e.target.value)}
-                                placeholder="/path/to/your/sync/folder"
-                                className="min-w-64 flex-1 bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
-                            />
-                            <button
-                                onClick={onSaveSyncPath}
-                                disabled={!syncPath.trim() || !isTauri}
-                                className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed whitespace-nowrap"
-                            >
-                                {t.savePath}
-                            </button>
-                            <button
-                                onClick={onBrowseSyncPath}
-                                disabled={!isTauri}
-                                className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {t.browse}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={onTestSyncPath}
-                                disabled={!syncPath.trim() || !isTauri || isTestingSyncPath}
-                                aria-busy={isTestingSyncPath}
-                                className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {isTestingSyncPath ? t.testingFolder : t.testFolder}
-                            </button>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{t.pathHint}</p>
-                        {isDocumentPortalPath(syncPath) && (
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                                {t.portalPathNote}
-                            </p>
+                        {(controlId) => (
+                            <>
+                                <div className="flex flex-wrap gap-2">
+                                    <input
+                                        id={controlId}
+                                        type="text"
+                                        autoComplete="off"
+                                        spellCheck={false}
+                                        autoCorrect="off"
+                                        autoCapitalize="off"
+                                        aria-label={t.syncFolderLocation}
+                                        value={syncPath}
+                                        onChange={(e) => onSyncPathChange(e.target.value)}
+                                        placeholder="/path/to/your/sync/folder"
+                                        className="min-w-64 flex-1 bg-muted p-2 rounded text-sm font-mono border border-border focus:outline-none focus:ring-2 focus:ring-primary"
+                                    />
+                                    <button
+                                        onClick={onSaveSyncPath}
+                                        disabled={!syncPath.trim() || !isTauri}
+                                        className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed whitespace-nowrap"
+                                    >
+                                        {t.savePath}
+                                    </button>
+                                    <button
+                                        onClick={onBrowseSyncPath}
+                                        disabled={!isTauri}
+                                        className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {t.browse}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={onTestSyncPath}
+                                        disabled={!syncPath.trim() || !isTauri || isTestingSyncPath}
+                                        aria-busy={isTestingSyncPath}
+                                        className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md text-sm font-medium hover:bg-secondary/90 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isTestingSyncPath ? t.testingFolder : t.testFolder}
+                                    </button>
+                                </div>
+                                <p className="text-xs text-muted-foreground">{t.pathHint}</p>
+                                {isDocumentPortalPath(syncPath) && (
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        {t.portalPathNote}
+                                    </p>
+                                )}
+                            </>
                         )}
                     </SettingField>
                 )}

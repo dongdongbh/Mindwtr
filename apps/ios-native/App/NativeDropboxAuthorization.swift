@@ -84,10 +84,7 @@ final class NativeDropboxAuthorization {
 
     static func configuration(bundle: Bundle = .main) -> NativeDropboxConfiguration? {
         guard let id = bundle.object(forInfoDictionaryKey: "MindwtrDropboxAppKey") as? String,
-              let redirect = bundle.object(forInfoDictionaryKey: "MindwtrDropboxRedirectURI") as? String,
-              !id.isEmpty, id.utf8.count <= 512,
-              id.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }),
-              redirect == "mindwtr-native-dev://redirect" else { return nil }
+              let redirect = bundle.object(forInfoDictionaryKey: "MindwtrDropboxRedirectURI") as? String else { return nil }
         return try? NativeDropboxConfiguration(clientID: id, redirectURI: redirect)
     }
     static func isCallbackRoute(_ url: URL, configuration: NativeDropboxConfiguration?) -> Bool {
@@ -264,6 +261,32 @@ final class NativeDropboxAuthorization {
 private extension UInt8 {
     var isHexDigit: Bool { (48...57).contains(self) || (65...70).contains(self) || (97...102).contains(self) }
 }
+
+#if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+extension NativeDropboxAuthorization {
+    private final class FixtureServerBrowser: NativeDropboxBrowser {
+        let callback: @Sendable (URL?, Error?) -> Void
+        let reply: URL?
+        init(url: URL, callback: @escaping @Sendable (URL?, Error?) -> Void) {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let value = { (name: String) in query.first(where: { $0.name == name })?.value }
+            reply = value("redirect_uri").flatMap { redirect in value("state").flatMap { URL(string: redirect + "?state=" + $0 + "&code=synthetic-code") } }
+            self.callback = callback
+        }
+        func start() -> Bool {
+            guard let reply else { return false }
+            callback(reply, nil)
+            return true
+        }
+        func cancel() {}
+    }
+    static func fixtureServer(admission: @escaping @MainActor (String) -> Bool) -> NativeDropboxAuthorization? {
+        guard let configuration = try? NativeDropboxConfiguration(clientID: "SyntheticPublic123", redirectURI: "mindwtr-native-dev://redirect") else { return nil }
+        return NativeDropboxAuthorization(configuration: configuration, admission: admission,
+            browserFactory: { url, _, callback in FixtureServerBrowser(url: url, callback: callback) })
+    }
+}
+#endif
 
 #if DEBUG && targetEnvironment(simulator)
 extension NativeDropboxAuthorization {

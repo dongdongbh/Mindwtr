@@ -20,6 +20,10 @@ import { resolveAdaptiveWindow } from '../lib/adaptive-window';
 
 import { restoreRecoveredTaskEditInput, TaskEditModal } from './task-edit-modal';
 import { TaskEditCustomRecurrenceModal } from './task-edit/TaskEditCustomRecurrenceModal';
+import { TaskEditDestinationPicker } from './task-edit/TaskEditDestinationPicker';
+import { TaskEditHeader } from './task-edit/TaskEditHeader';
+import { TaskEditOverlayStack } from './task-edit/TaskEditOverlayStack';
+import { AIResponseModal } from './ai-response-modal';
 import { MarkdownFormatToolbar } from './markdown-format-toolbar';
 import { syncTaskEditPagerPosition } from './task-edit/task-edit-modal.utils';
 
@@ -29,6 +33,10 @@ vi.mock('@react-navigation/native', async () => {
 });
 
 const referenceClipboard = vi.hoisted(() => ({ write: vi.fn(), toast: vi.fn() }));
+const taskAI = vi.hoisted(() => ({
+  clarifyTask: vi.fn(),
+  predictMetadata: vi.fn(),
+}));
 const widgetLaunchListeners = vi.hoisted(() => new Set<() => string>());
 vi.mock('@/hooks/use-widget-launch', () => ({ subscribeWidgetLaunch: (listener: () => string) => {
   widgetLaunchListeners.add(listener);
@@ -102,6 +110,7 @@ vi.mock('@mindwtr/core', async () => {
   });
   return {
     ...actual,
+    createAIProvider: () => taskAI,
     useTaskStore,
   };
 });
@@ -236,6 +245,7 @@ describe('TaskEditModal', () => {
       taskEditStore.current._allProjects = taskEditStore.current.projects;
       taskEditStore.current.sections = [];
       taskEditStore.current._allSections = [];
+      taskEditStore.current.areas = [];
       taskEditStore.current.tasks = [];
       taskEditStore.current._allTasks = [];
       taskEditStore.current._tasksById = new Map();
@@ -249,6 +259,118 @@ describe('TaskEditModal', () => {
       });
     }
   });
+
+  it.each(['clarify', 'inline'] as const)('keeps the %s Area suggestion in the draft and rejects a stale choice', async (surface) => {
+    vi.useFakeTimers();
+    let tree: renderer.ReactTestRenderer | undefined;
+    try {
+      const timestamp = '2026-11-23T00:00:00.000Z';
+      const task: Task = { id: 'area-test', title: 'Call dentist', status: 'inbox', contexts: [], tags: [], createdAt: timestamp, updatedAt: timestamp };
+      const area: core.Area = { id: 'area-health', name: 'Health', color: '#16a34a', order: 0, createdAt: timestamp, updatedAt: timestamp };
+      const store = taskEditStore.current!;
+      store.areas = [area, { ...area, id: 'deleted', deletedAt: timestamp }];
+      store.tasks = [task];
+      store._tasksById = new Map([[task.id, task]]);
+      store.settings.ai = { enabled: true };
+      taskAI.clarifyTask.mockReset().mockResolvedValue({ options: [], suggestedAction: { title: 'Book an appointment', areaId: area.id } });
+      taskAI.predictMetadata.mockReset().mockResolvedValue({ areaId: area.id, tags: ['#dentist'] });
+      const onSave = vi.fn();
+      await act(async () => {
+        tree = renderer.create(<TaskEditModal visible task={task} defaultTab="task" onClose={vi.fn()} onSave={onSave} />);
+      });
+      const root = tree!.root;
+      const form = () => root.findByType('TaskEditFormTab' as any);
+      const getSuggestion = async () => {
+        if (surface === 'clarify') {
+          await act(async () => { await form().props.handleAIClarify(); });
+          expect(taskAI.clarifyTask.mock.lastCall?.[0].areas).toEqual([{ id: area.id, name: area.name }]);
+          const action = root.findByType(AIResponseModal).props.actions.find((entry: { label: string }) => entry.label === 'taskEdit.areaLabel: Health');
+          expect(action).toBeDefined();
+          return action.onPress;
+        }
+        await act(async () => { await vi.advanceTimersByTimeAsync(900); });
+        expect(taskAI.predictMetadata.mock.lastCall?.[0].areas).toEqual([{ id: area.id, name: area.name }]);
+        const part = form().props.pendingCopilotParts.find((entry: { kind: string }) => entry.kind === 'area');
+        expect(part).toEqual({ kind: 'area', value: area.id, label: area.name });
+        const apply = form().props.applyCopilotPart;
+        return () => apply(part);
+      };
+      const earlierText = await getSuggestion();
+      act(() => {
+        if (surface === 'inline') {
+          form().props.renderField('description').props.handleDescriptionChange('Ask whether the office is accepting patients');
+        } else {
+          form().props.onTitleDraftChange('Call a different doctor');
+        }
+        earlierText();
+      });
+      expect(form().props.draft.areaId).toBe('');
+      const stale = await getSuggestion();
+      act(() => root.findByType(TaskEditOverlayStack).props.setShowProjectPicker(true));
+      const picker = root.findByType(TaskEditDestinationPicker);
+      act(() => picker.props.onSelect({ kind: 'area', id: area.id }));
+      expect(form().props.draft.areaId).toBe(area.id);
+      act(() => {
+        picker.props.onSelect({ kind: 'none' });
+        stale();
+      });
+      expect(form().props.draft.areaId).toBe('');
+      act(() => form().props.onTitleDraftChange('Call the dentist again'));
+      const beforeRemoteMove = await getSuggestion();
+      act(() => {
+        store._tasksById = new Map([[task.id, { ...task, projectId: 'project-1' }]]);
+        beforeRemoteMove();
+      });
+      expect(form().props.draft.areaId).toBe('');
+      store._tasksById = new Map([[task.id, task]]);
+      act(() => form().props.onTitleDraftChange('Call the dentist later'));
+      const removed = await getSuggestion();
+      act(() => {
+        store.areas = [{ ...area, deletedAt: timestamp }];
+        removed();
+      });
+      expect(form().props.draft.areaId).toBe('');
+      store.areas = [area];
+      act(() => form().props.onTitleDraftChange('Call the dentist tomorrow'));
+      const fresh = await getSuggestion();
+      act(() => fresh());
+      expect(form().props.draft.areaId).toBe(area.id);
+      expect(form().props.titleDraft).toBe('Call the dentist tomorrow');
+      expect(form().props.draft.tags).toBe('');
+      expect(onSave).not.toHaveBeenCalled();
+      await act(async () => { root.findByType(TaskEditHeader).props.onDone(); });
+      expect(onSave).toHaveBeenCalledWith(task.id, expect.objectContaining({ areaId: area.id }));
+    } finally {
+      if (tree) act(() => tree?.unmount());
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([{ areaId: 'current-area' }, { projectId: 'project-1' }])(
+    'withholds Area candidates after clearing a saved destination in the editor draft: %j', async (destination) => {
+      const timestamp = '2026-11-23T00:00:00.000Z';
+      const task: Task = { id: 'area-test', title: 'Reassign task', status: 'inbox', contexts: [], tags: [], createdAt: timestamp, updatedAt: timestamp, ...destination };
+      const store = taskEditStore.current!;
+      store.areas = [{ id: 'area-health', name: 'Health', color: '#16a34a', order: 0, createdAt: timestamp, updatedAt: timestamp }];
+      store.tasks = [task];
+      store._tasksById = new Map([[task.id, task]]);
+      store.settings.ai = { enabled: true };
+      taskAI.clarifyTask.mockReset().mockResolvedValue({ options: [], suggestedAction: { title: 'Book an appointment', areaId: 'area-health' } });
+      let tree!: renderer.ReactTestRenderer;
+      await act(async () => { tree = renderer.create(<TaskEditModal visible task={task} defaultTab="task" onClose={vi.fn()} onSave={vi.fn()} />); });
+      const root = tree.root;
+      act(() => root.findByType(TaskEditOverlayStack).props.setShowProjectPicker(true));
+      act(() => root.findByType(TaskEditDestinationPicker).props.onSelect({ kind: 'none' }));
+      const form = root.findByType('TaskEditFormTab' as any);
+      expect(form.props.draft).toMatchObject({ projectId: '', areaId: '' });
+      await act(async () => { await form.props.handleAIClarify(); });
+      expect(taskAI.clarifyTask.mock.lastCall?.[0]).not.toHaveProperty('areas');
+      expect(root.findByType(AIResponseModal).props.actions.map((entry: { label: string }) => entry.label)).toEqual([
+        'ai.applySuggestion', 'common.cancel',
+      ]);
+      act(() => tree.unmount());
+    },
+  );
 
   it('prevents native sheet swipe dismissal while completion is submitting or awaiting persistence Retry', async () => {
     const task: Task = { id: 'preview-sheet', title: 'Task', status: 'next', tags: [], contexts: [], createdAt: '2026-11-10T00:00:00Z', updatedAt: '2026-11-10T00:00:00Z' };
@@ -745,6 +867,31 @@ describe('TaskEditModal', () => {
     const contextField = form.props.renderField('contexts');
     expect(contextField.props.contextTokenSuggestions).toEqual(['@arch-saved', '@archived-only']);
     expect(contextField.props.frequentContextSuggestions).toEqual(['@active-only']);
+    expect(contextField.props.contextSuggestionPool).toEqual(expect.arrayContaining(['@arch-saved', '@archived-only', '@Seasonal Planning']));
+    expect(contextField.props.contextSuggestionPool).not.toContain('@deleted-only');
+  });
+
+  it('saves and reopens an exact token with commas, quotes and backslashes', async () => {
+    const timestamp = '2026-11-24T00:00:00.000Z';
+    const savedToken = '#Research, "Planning" \\ backlog';
+    const task: Task = { id: 'punctuation', title: 'Punctuation', status: 'next', contexts: [], tags: ['#Client', '#client'],
+      createdAt: timestamp, updatedAt: timestamp };
+    taskEditStore.current!.settings.taxonomy = { tags: [{ token: savedToken, rev: 1, revBy: 'test', updatedAt: timestamp }] };
+    const onSave = vi.fn();
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => { tree = renderer.create(<TaskEditModal visible task={task} onClose={vi.fn()} onSave={onSave} />); });
+    const field = () => tree.root.findByType('TaskEditFormTab' as any).props.renderField('tags').props;
+    expect(field().tagSuggestionPool).toEqual(expect.arrayContaining(['#Client', '#client', savedToken]));
+    await act(async () => { field().toggleQuickTagToken(savedToken); });
+    const header = tree.root.find((node) => typeof node.props.onDone === 'function' && typeof node.props.onDelete === 'function');
+    await act(async () => { await header.props.onDone(); });
+    expect(onSave).toHaveBeenCalledWith(task.id, expect.objectContaining({ tags: ['#Client', '#client', savedToken] }));
+
+    await act(async () => tree.unmount());
+    const reopened = { ...task, ...onSave.mock.calls[0]?.[1] };
+    await act(async () => { tree = renderer.create(<TaskEditModal visible task={reopened} onClose={vi.fn()} onSave={onSave} />); });
+    expect([...field().selectedTagTokens]).toEqual(['#Client', '#client', savedToken]);
+    await act(async () => tree.unmount());
   });
 
   it('does not focus an editor field without recovered Activity input state', () => {
@@ -1218,6 +1365,30 @@ describe('TaskEditModal', () => {
       status: 'done',
       completedAt,
     }));
+  });
+
+  it('completes from the preview button only after confirming a chosen time', async () => {
+    const completedAt = '2026-07-14T18:30:00.000Z';
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    const task: Task = {
+      id: 't1', title: 'Test task', status: 'next', tags: [], contexts: [],
+      createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z',
+    };
+    let tree!: renderer.ReactTestRenderer;
+    act(() => { tree = renderer.create(<TaskEditModal visible task={task} onSave={onSave} onClose={onClose} />); });
+    const choose = () => tree.root.find((node) => typeof node.type === 'string' && typeof node.props.onChooseCompletionTime === 'function')
+      .props.onChooseCompletionTime();
+    const picker = () => tree.root.findByType('CompletedAtPicker' as any);
+    act(choose);
+    act(() => picker().props.onCancel());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    act(choose);
+    await act(async () => picker().props.onConfirm(completedAt));
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('t1', expect.objectContaining({ status: 'done', completedAt }));
+    expect(onClose).toHaveBeenCalledOnce();
+    act(() => tree.unmount());
   });
 
   describe('pending preview checklist item', () => {

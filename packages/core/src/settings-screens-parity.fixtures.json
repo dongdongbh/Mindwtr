@@ -36,6 +36,13 @@
      "general: stored values, task age and quick access, in German, and app lock after the successful enable: while App Lock is on, a 'Require unlock' row ('Entsperren verlangen' in German) showing 'Immediately' ('Sofort') follows the App lock row. Only texts changed.",
      "general: app lock relock delay is a new scenario: the picker offers Immediately, After 1 minute, After 5 minutes and After 15 minutes; picking 5 minutes writes security.mobileAppLockRelockDelayMinutes 5 with App Lock kept on, and picking it again writes nothing."
     ]
+   },
+   {
+    "base": "35a2c171e",
+    "command": "cd apps/mobile && MINDWTR_CAPTURE_SETTINGS_SCREENS=1 TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with Indonesian added to the shared language list; only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "general: language: the language picker lists Bahasa Indonesia. Writes, alerts and device writes are unchanged."
+    ]
    }
   ]
  },
@@ -5243,6 +5250,11 @@
         null
        ],
        [
+        "Bahasa Indonesia",
+        false,
+        null
+       ],
+       [
         "Italiano",
         false,
         null
@@ -5448,6 +5460,11 @@
        ],
        [
         "한국어",
+        false,
+        null
+       ],
+       [
+        "Bahasa Indonesia",
         false,
         null
        ],

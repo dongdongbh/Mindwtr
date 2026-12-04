@@ -207,7 +207,7 @@ describe('InboxProcessor links', () => {
         const dialog = view.getByRole('dialog', { name: 'attachments.addLink' });
         const input = within(dialog).getByRole('textbox');
         fireEvent.change(input, { target: { value: 'not a URL' } });
-        expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+        expect(within(dialog).getByRole('status')).toBeInTheDocument();
         expect(within(dialog).getByRole('button', { name: 'common.save' })).toBeDisabled();
         fireEvent.keyDown(input, { key: 'Enter' });
         fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
@@ -1045,6 +1045,37 @@ describe('InboxProcessor', () => {
         });
     });
 
+    it.each(['guided', 'quick'])('files %s Inbox items with tokens selected from the full saved catalog', async (mode) => {
+        const savedTag = '#Research, "Planning" \\ backlog';
+        const savedTokens = ['@saved context', '@spare context', savedTag].map((token) => ({ token, rev: 1, revBy: 'test', updatedAt: nowIso }));
+        const { getByRole, getByText, updateTask } = renderInboxProcessor({
+            settings: { gtd: { taskEditor: { hidden: [] } }, taxonomy: { contexts: savedTokens.slice(0, 2), tags: savedTokens.slice(2) } },
+            tasks: [{ ...inboxTask, contexts: ['@old context'] }],
+        });
+        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
+        if (mode === 'quick') {
+            fireEvent.click(getByRole('button', { name: 'process.modeQuick' }));
+        } else {
+            for (const label of ['process.refineNext', 'process.yesActionable', 'process.moreThanOneStepNo', 'process.takesLonger', 'process.doIt']) {
+                fireEvent.click(getByText(label));
+            }
+        }
+
+        fireEvent.click(getByRole('button', { name: 'taskEdit.contextsLabel · settings.browse' }));
+        expect(getByRole('checkbox', { name: '@old context' })).toBeChecked();
+        fireEvent.click(getByRole('checkbox', { name: '@old context' }));
+        fireEvent.click(getByRole('checkbox', { name: '@saved context' }));
+        fireEvent.click(getByRole('checkbox', { name: '@spare context' }));
+        fireEvent.click(getByRole('button', { name: 'taskEdit.tagsLabel · settings.browse' }));
+        fireEvent.click(getByRole('checkbox', { name: savedTag }));
+        fireEvent.click(getByRole('button', { name: /process\.next/ }));
+        if (mode === 'guided') fireEvent.click(getByRole('button', { name: /process\.noProject/ }));
+
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('task-1', expect.objectContaining({
+            contexts: ['@saved context', '@spare context'], tags: [savedTag], status: 'next',
+        })));
+    });
+
     it('prefills quick mode scheduling fields with the configured default time', async () => {
         const { getByRole, getByLabelText, updateTask } = renderInboxProcessor({
             gtd: {
@@ -1221,6 +1252,100 @@ describe('InboxProcessor', () => {
         fireEvent.click(getByRole('button', { name: /process\.btn/i }));
 
         expect(getByRole('button', { name: 'taskEdit.aiClarify' })).toBeInTheDocument();
+    });
+
+    it('applies only the suggested area to the guided Inbox draft until the normal next action', async () => {
+        clarifyTask.mockResolvedValueOnce({
+            question: 'What needs to launch?',
+            options: [],
+            suggestedAction: { title: 'Launch the website', areaId: workArea.id },
+        });
+        const { findByRole, getByRole, updateTask } = renderInboxProcessor({
+            settings: {
+                ai: { enabled: true, provider: 'openai', baseUrl: 'http://localhost:11434/v1' },
+                gtd: { inboxProcessing: { projectFirst: true } },
+            },
+            areas: [workArea, { ...homeArea, deletedAt: nowIso }],
+        });
+
+        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
+        fireEvent.click(getByRole('button', { name: 'taskEdit.aiClarify' }));
+        fireEvent.click(await findByRole('button', { name: 'taskEdit.areaLabel: Work' }));
+
+        expect(clarifyTask).toHaveBeenLastCalledWith(expect.objectContaining({ areas: [{ id: workArea.id, name: 'Work' }] }));
+        expect(getByRole('button', { name: 'Work' })).toBeInTheDocument();
+        expect(getByRole('button', { name: 'ai.applySuggestion' })).toBeInTheDocument();
+        expect(updateTask).not.toHaveBeenCalled();
+
+        fireEvent.click(getByRole('button', { name: 'process.refineNext' }));
+        fireEvent.click(getByRole('button', { name: 'process.doneIt' }));
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith(inboxTask.id, expect.objectContaining({
+            areaId: workArea.id,
+            title: inboxTask.title,
+        })));
+    });
+
+    it('keeps a delayed Inbox area suggestion invalid after the user chooses an area and clears it', async () => {
+        let finishClarify: (response: ClarifyResponse) => void = () => {};
+        clarifyTask.mockImplementationOnce(() => new Promise<ClarifyResponse>((resolve) => { finishClarify = resolve; }));
+        const { findByText, getByRole, queryByRole } = renderInboxProcessor({
+            settings: {
+                ai: { enabled: true, provider: 'openai', baseUrl: 'http://localhost:11434/v1' },
+                gtd: { inboxProcessing: { projectFirst: true } },
+            },
+            areas: [workArea, homeArea],
+        });
+
+        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
+        fireEvent.click(getByRole('button', { name: 'taskEdit.aiClarify' }));
+        await waitFor(() => expect(clarifyTask).toHaveBeenLastCalledWith(expect.objectContaining({ areas: [
+            { id: workArea.id, name: 'Work' }, { id: homeArea.id, name: 'Home' },
+        ] })));
+
+        fireEvent.click(getByRole('button', { name: 'projects.noArea' }));
+        fireEvent.click(getByRole('option', { name: 'Home' }));
+        fireEvent.click(getByRole('button', { name: 'Home' }));
+        fireEvent.click(getByRole('option', { name: 'projects.noArea' }));
+        await act(async () => finishClarify({
+            question: 'What is launching?',
+            options: [],
+            suggestedAction: { title: 'Set the date', areaId: workArea.id },
+        }));
+
+        expect(await findByText('What is launching?')).toBeInTheDocument();
+        expect(queryByRole('button', { name: 'taskEdit.areaLabel: Work' })).not.toBeInTheDocument();
+        expect(getByRole('button', { name: 'projects.noArea' })).toBeInTheDocument();
+    });
+
+    it('hides and excludes Area suggestions in Refine while an Inbox project conversion is selected', async () => {
+        const initialSuggestion: ClarifyResponse = {
+            question: 'What needs to launch?',
+            options: [],
+            suggestedAction: { title: 'Launch the website', areaId: workArea.id },
+        };
+        clarifyTask.mockResolvedValueOnce(initialSuggestion)
+            .mockResolvedValueOnce({ ...initialSuggestion, question: 'Which project is this?' });
+        const { findByRole, findByText, getByRole, queryByRole } = renderInboxProcessor({
+            settings: { ai: { enabled: true, provider: 'openai', baseUrl: 'http://localhost:11434/v1' } },
+            areas: [workArea],
+        });
+
+        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
+        fireEvent.click(getByRole('button', { name: 'taskEdit.aiClarify' }));
+        expect(await findByRole('button', { name: 'taskEdit.areaLabel: Work' })).toBeInTheDocument();
+
+        fireEvent.click(getByRole('button', { name: 'process.refineNext' }));
+        fireEvent.click(getByRole('button', { name: 'process.yesActionable' }));
+        fireEvent.click(getByRole('button', { name: 'process.moreThanOneStepYes' }));
+        fireEvent.click(getByRole('button', { name: 'common.back' }));
+        fireEvent.click(getByRole('button', { name: 'common.back' }));
+        fireEvent.click(getByRole('button', { name: 'common.back' }));
+
+        expect(queryByRole('button', { name: 'taskEdit.areaLabel: Work' })).not.toBeInTheDocument();
+        fireEvent.click(getByRole('button', { name: 'taskEdit.aiClarify' }));
+        expect(await findByText('Which project is this?')).toBeInTheDocument();
+        expect(clarifyTask.mock.lastCall?.[0]).not.toHaveProperty('areas');
+        expect(queryByRole('button', { name: 'taskEdit.areaLabel: Work' })).not.toBeInTheDocument();
     });
 
     it('does not show a delayed AI clarify response on the next inbox task', async () => {

@@ -106,7 +106,7 @@
 
 - **完整的 GTD 流程。** 从收件箱整理、项目规划到每周回顾，全程有引导，让你既能安排眼前的行动，也能定期检查长期计划。
 - **数据由你掌握。** 任务保存在设备上，断网也能用，还可以导出备份。同步是可选的，存哪儿由你选择：[iCloud、Dropbox、共享文件夹、WebDAV 或自己的服务器](https://docs.mindwtr.app/data-sync/)。
-- **电脑和手机都能用。** Windows、macOS、Linux、iPhone、iPad 和 Android 都支持完整的 GTD 流程，并提供 23 种语言选项。
+- **电脑和手机都能用。** Windows、macOS、Linux、iPhone、iPad 和 Android 都支持完整的 GTD 流程，并提供 24 种语言选项。
 - **带着现有任务搬过来。** 从 Todoist、TickTick、OmniFocus 等应用[导入任务](https://docs.mindwtr.app/import/)，省去重新录入。
 - **按需要添加工具。** 用日历安排时间，用重复任务处理日常事务，用备注和附件保存相关资料。AI 助手默认关闭，需要时再开启。
 
@@ -183,6 +183,8 @@ APT/RPM 仓库配置、源码构建、便携版 ZIP、移动商店变体与 Dock
 ## 开发者与自动化
 
 需要连接其他工具？Mindwtr 提供[本地 API](https://docs.mindwtr.app/power-users/local-api) 和 [MCP 服务器](https://docs.mindwtr.app/power-users/mcp)，也支持[自行部署网页版与同步服务器](https://docs.mindwtr.app/data-sync/cloud-deployment)。这些都是可选的。
+
+从源码构建？Mindwtr 是一个围绕共享 TypeScript 核心包（[`packages/core`](packages/core)）组织的 Bun 单体仓库。桌面端位于 [`apps/desktop`](apps/desktop)（Tauri + React），同步服务器位于 [`apps/cloud`](apps/cloud)；自 1.4.0 起，移动端改为原生应用：[`apps/ios-native`](apps/ios-native)（Swift + SwiftUI，在 JavaScriptCore 中运行核心包）和 [`apps/android-native`](apps/android-native)（Kotlin + Jetpack Compose，在 QuickJS 中运行核心包）。[`apps/mobile`](apps/mobile) 是旧版 1.3.x React Native 应用，现已冻结，不再接受新开发。构建与测试说明请见 [CONTRIBUTING.md](docs/CONTRIBUTING.md) 和 [ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 [![MCP Toplist](https://mcptoplist.com/badge/io.github.dongdongbh%2Fmindwtr.svg)](https://mcptoplist.com/server/io.github.dongdongbh%2Fmindwtr)
 

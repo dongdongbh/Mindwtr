@@ -1,6 +1,7 @@
 name: "📱 Mobile UI Issue"
 description: Report mobile layout, interaction, keyboard, or touch-target problems
 title: "[MOBILE-UI] "
+type: Bug
 labels: ["bug", "platform:mobile", "area:ui", "status:needs-triage"]
 body:
   - type: markdown

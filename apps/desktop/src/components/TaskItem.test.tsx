@@ -4,7 +4,8 @@ import * as core from '@mindwtr/core';
 import { act, render, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TaskItem } from '../components/TaskItem';
-import { Area, Project, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
+import { ProjectNextActionPromptHost } from '../components/Task/ProjectNextActionPromptHost';
+import { Area, Project, QUICK_ADD_STATUS_COMMANDS, Section, Task, configureDateFormatting, safeFormatDate, useTaskStore } from '@mindwtr/core';
 import { LanguageProvider } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
 import { holdSyncSave } from '../test/hold-sync-save';
@@ -1133,6 +1134,47 @@ describe('TaskItem', () => {
         });
     });
 
+    it.each(QUICK_ADD_STATUS_COMMANDS)('applies an accepted /%s status command from the editor title', async (status) => {
+        const initialStatus = status === 'next' ? 'inbox' : 'next';
+        const editableTask: Task = { ...mockTask, id: `editor-title-status-${status}`, title: 'Email', status: initialStatus };
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                tasks: [editableTask],
+                _allTasks: [editableTask],
+                _tasksById: new Map([[editableTask.id, editableTask]]),
+            }));
+        });
+
+        const { findByRole, getAllByRole, getByDisplayValue, getByRole } = render(
+            <LanguageProvider>
+                <TaskItem task={editableTask} />
+            </LanguageProvider>
+        );
+
+        await act(async () => {
+            fireEvent.click(getAllByRole('button', { name: /edit/i })[0]);
+        });
+        const titleInput = getByDisplayValue('Email') as HTMLInputElement;
+        fireEvent.change(titleInput, { target: { value: `Email /${status}` } });
+        titleInput.setSelectionRange(titleInput.value.length, titleInput.value.length);
+        fireEvent.click(titleInput);
+
+        expect(await findByRole('option', { name: `/${status}` })).toBeInTheDocument();
+        await act(async () => {
+            fireEvent.keyDown(titleInput, { key: 'Enter' });
+        });
+        await waitFor(() => expect(titleInput.value).toBe('Email'));
+
+        await act(async () => {
+            fireEvent.click(getByRole('button', { name: 'Save' }));
+        });
+
+        await waitFor(() => {
+            expect(useTaskStore.getState()._allTasks.find((task) => task.id === editableTask.id)?.status).toBe(status);
+        });
+    });
+
     it.each([
         { command: 'estimate', value: '45m', enabled: true, expected: 'custom:45' },
         { command: 'duration', value: '1h30m', enabled: true, expected: 'custom:90' },
@@ -1529,6 +1571,7 @@ describe('TaskItem', () => {
     });
 
     it('shows due date metadata when compact details are enabled', () => {
+        const formatting = core.getDateFormattingConfig();
         configureDateFormatting({ language: 'en', dateFormat: 'mdy', systemLocale: 'en-US' });
         const taskWithDueDate: Task = {
             ...mockTask,
@@ -1540,7 +1583,36 @@ describe('TaskItem', () => {
                 <TaskItem task={taskWithDueDate} compactMetaEnabled />
             </LanguageProvider>
         );
-        expect(getByText(safeFormatDate('2026-03-20', 'P'))).toBeInTheDocument();
+        try {
+            expect(getByText(safeFormatDate('2026-03-20', 'P'))).toBeInTheDocument();
+        } finally {
+            configureDateFormatting(formatting);
+        }
+    });
+
+    it('formats task dates using the active system short-date pattern', () => {
+        const formatting = core.getDateFormattingConfig();
+        configureDateFormatting({
+            language: 'en',
+            dateFormat: 'system',
+            systemLocale: 'en-US',
+            systemDateFormat: 'dd-MM-yyyy',
+        });
+        const taskWithDueDate: Task = {
+            ...mockTask,
+            id: 'task-with-system-due-date',
+            dueDate: '2026-11-23',
+        };
+        const { getByText } = render(
+            <LanguageProvider>
+                <TaskItem task={taskWithDueDate} compactMetaEnabled />
+            </LanguageProvider>
+        );
+        try {
+            expect(getByText('23-11-2026')).toBeInTheDocument();
+        } finally {
+            configureDateFormatting(formatting);
+        }
     });
 
     it('opens the task quick actions menu on right-click', async () => {
@@ -2441,6 +2513,7 @@ describe('TaskItem', () => {
         const { getByPlaceholderText, getByRole } = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
 
@@ -2521,6 +2594,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2596,6 +2670,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2651,6 +2726,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2712,6 +2788,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={project} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2782,6 +2859,7 @@ describe('TaskItem', () => {
         const view = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} project={activeProject} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
         fireEvent.click(view.getByRole('button', { name: 'Mark Done' }));
@@ -2853,6 +2931,7 @@ describe('TaskItem', () => {
         const { getByRole } = render(
             <LanguageProvider>
                 <TaskItem task={projectTask} />
+                <ProjectNextActionPromptHost />
             </LanguageProvider>
         );
 

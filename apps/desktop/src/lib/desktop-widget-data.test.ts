@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AppData, Project, Task } from '@mindwtr/core';
 
-import { MAC_WIDGET_MAX_ITEMS, buildMacWidgetPayload } from './macos-widget-data';
+import { DESKTOP_WIDGET_MAX_ITEMS, buildDesktopWidgetPayload } from './desktop-widget-data';
 
 const makeTask = (overrides: Partial<Task> = {}): Task => ({
     id: 'task-1',
@@ -34,7 +34,7 @@ const makeData = (tasks: Task[], projects: Project[] = []): AppData => ({
     settings: {},
 });
 
-describe('buildMacWidgetPayload', () => {
+describe('buildDesktopWidgetPayload', () => {
     it('filters direct and inherited area stars while preserving the global occupied count', () => {
         const data = makeData([
             makeTask({ id: 'direct', isFocusedToday: true, areaId: 'work' }),
@@ -44,17 +44,17 @@ describe('buildMacWidgetPayload', () => {
         data.areas = ['work', 'home', 'empty'].map((id, order) => ({ id, name: id, order,
             createdAt: '2026-01-01T08:00:00.000Z', updatedAt: '2026-01-01T08:00:00.000Z' }));
         data.settings.filters = { areaIds: ['work'] };
-        const selected = buildMacWidgetPayload(data, 'en', false);
+        const selected = buildDesktopWidgetPayload(data, 'en', false);
         expect(selected.items.map((item) => item.id)).toEqual(['direct', 'inherited']);
         expect(selected.focusedCount).toBe(3);
         data.settings.filters = { areaIds: ['empty'] };
-        expect(buildMacWidgetPayload(data, 'en', false)).toMatchObject({ items: [], focusedCount: 3 });
+        expect(buildDesktopWidgetPayload(data, 'en', false)).toMatchObject({ items: [], focusedCount: 3 });
         data.settings.filters = {};
-        expect(buildMacWidgetPayload(data, 'en', false).items.map((item) => item.id)).toEqual(['direct', 'inherited', 'home']);
+        expect(buildDesktopWidgetPayload(data, 'en', false).items.map((item) => item.id)).toEqual(['direct', 'inherited', 'home']);
     });
 
     it('reports the empty state with no actionable tasks', () => {
-        const payload = buildMacWidgetPayload(makeData([]), 'en', false);
+        const payload = buildDesktopWidgetPayload(makeData([]), 'en', false);
         expect(payload.items).toEqual([]);
         expect(payload.subtitle).toContain('0');
         expect(payload.emptyMessage).toBeTruthy();
@@ -69,7 +69,7 @@ describe('buildMacWidgetPayload', () => {
             makeTask({ id: 'd', status: 'inbox', deletedAt: '2026-01-02T00:00:00.000Z' }),
             makeTask({ id: 'e', status: 'inbox' }),
         ]);
-        const payload = buildMacWidgetPayload(data, 'en', false);
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
         expect(payload.items.map((item) => item.id)).toEqual(['a']);
         expect(payload.subtitle).toContain('1');
     });
@@ -79,7 +79,7 @@ describe('buildMacWidgetPayload', () => {
             makeTask({ id: 'plain-next', status: 'next', title: 'Plain next' }),
             makeTask({ id: 'starred', status: 'next', title: 'Starred', isFocusedToday: true }),
         ]);
-        const payload = buildMacWidgetPayload(data, 'en', false);
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
         expect(payload.items.map((item) => item.id)).toEqual(['starred', 'plain-next']);
         expect(payload.focusedCount).toBe(1);
     });
@@ -93,7 +93,7 @@ describe('buildMacWidgetPayload', () => {
             ],
             [project],
         );
-        const payload = buildMacWidgetPayload(data, 'en', false);
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
         expect(payload.items.map((item) => item.id)).toEqual(['step-1']);
     });
 
@@ -116,27 +116,27 @@ describe('buildMacWidgetPayload', () => {
             ],
             [project],
         );
-        const payload = buildMacWidgetPayload(data, 'en', false);
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
         expect(payload.items.map((item) => item.id)).toEqual(['step-3']);
     });
 
-    it('caps the item list at MAC_WIDGET_MAX_ITEMS', () => {
-        const tasks = Array.from({ length: MAC_WIDGET_MAX_ITEMS + 5 }, (_, index) =>
+    it('caps the item list at DESKTOP_WIDGET_MAX_ITEMS', () => {
+        const tasks = Array.from({ length: DESKTOP_WIDGET_MAX_ITEMS + 5 }, (_, index) =>
             makeTask({ id: `task-${index}`, status: 'next' }));
-        const payload = buildMacWidgetPayload(makeData(tasks), 'en', false);
-        expect(payload.items).toHaveLength(MAC_WIDGET_MAX_ITEMS);
+        const payload = buildDesktopWidgetPayload(makeData(tasks), 'en', false);
+        expect(payload.items).toHaveLength(DESKTOP_WIDGET_MAX_ITEMS);
         expect(payload.subtitle).toContain('+5');
     });
 
     it('resolves the dark palette from the system scheme when theme is "system"', () => {
-        const light = buildMacWidgetPayload(makeData([]), 'en', false);
-        const dark = buildMacWidgetPayload(makeData([]), 'en', true);
+        const light = buildDesktopWidgetPayload(makeData([]), 'en', false);
+        const dark = buildDesktopWidgetPayload(makeData([]), 'en', true);
         expect(light.palette.background).not.toBe(dark.palette.background);
     });
 
     it('resolves a fixed dark palette for an explicit dark theme regardless of system scheme', () => {
         const data: AppData = { ...makeData([]), settings: { theme: 'dark' } };
-        const payload = buildMacWidgetPayload(data, 'en', false);
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
         expect(payload.themeMode).toBe('dark');
         expect(payload.palette.text).toBe('#F9FAFB');
     });

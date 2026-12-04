@@ -207,6 +207,8 @@ static const MWFieldSpec kProjectFields[] = {
     {"sequentialScope", "sequentialScope", MWFieldKindString},
     {"perSectionFlow", "perSectionFlow", MWFieldKindBool},
     {"calendarReference", "calendarReference", MWFieldKindJsonString},
+    {"repeatAfterCount", "repeatAfterCount", MWFieldKindInt},
+    {"repeatAfterUnit", "repeatAfterUnit", MWFieldKindString},
     {"taskSortBy",   "taskSortBy",   MWFieldKindString},
     {"isFocused",    "isFocused",    MWFieldKindBool},
     {"supportNotes", "supportNotes", MWFieldKindString},

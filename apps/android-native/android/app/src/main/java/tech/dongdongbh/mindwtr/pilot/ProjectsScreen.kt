@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,6 +73,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import org.json.JSONArray
 import org.json.JSONObject
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 data class ProjectRow(
     val id: String,
@@ -136,11 +140,8 @@ data class ProjectsView(val buckets: Map<String, List<ProjectGroup>>, val moves:
 sealed interface DetailItem
 
 data class DetailSection(val id: String, val title: String, val count: Int, val muted: Boolean, val collapsible: Boolean = false,
-                         val collapsed: Boolean = false, val flowLabel: String? = null) : DetailItem
+                         val collapsed: Boolean = false, val flowLabel: String? = null, val sectionId: String? = null) : DetailItem
 data class DetailTask(val row: TaskRow, val sequenceCue: String?) : DetailItem
-
-
-private val CUE_KEYS = mapOf("available" to "projects.availableNextAction", "later" to "projects.laterInSequence")
 
 
 data class ProjectDetail(val revision: String, val projectId: String, val readOnly: Boolean, val total: Int, val items: List<DetailItem>,
@@ -167,7 +168,7 @@ data class ProjectDetail(val revision: String, val projectId: String, val readOn
                     items.getJSONObject(index).let { item ->
                         if (item.getString("type") == "section") {
                             DetailSection(item.getString("id"), item.getString("title"), item.getInt("count"), item.getBoolean("muted"),
-                                item.optBoolean("collapsible"), item.optBoolean("collapsed"), item.menuText("flowLabel"))
+                                item.optBoolean("collapsible"), item.optBoolean("collapsed"), item.menuText("flowLabel"), item.menuText("sectionId"))
                         } else {
                             DetailTask(item.getJSONObject("row").taskRow(), if (item.isNull("sequenceCue")) null else item.getString("sequenceCue"))
                         }
@@ -193,17 +194,60 @@ fun ProjectsTab(model: InboxViewModel, modifier: Modifier) {
 
 
 @Composable
-private fun CompletedHeading(entry: DetailSection, enabled: Boolean, toggle: () -> Unit) {
+private fun SyntheticSectionHeading(entry: DetailSection, enabled: Boolean, toggle: (() -> Unit)?) {
     val c = LocalTheme.current.colors
     val open = !entry.collapsed
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = toggle)
-        .semantics { stateDescription = t(if (open) "markdown.collapse" else "markdown.expand") }
-        .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp).testTag("project-completed-heading"),
+    val behavior = if (toggle == null) {
+        Modifier.clearAndSetSemantics { text = AnnotatedString(listOfNotNull(entry.title, entry.flowLabel, entry.count.toString()).joinToString(" · ")); heading() }
+    } else {
+        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = toggle)
+            .semantics { stateDescription = t(if (open) "markdown.collapse" else "markdown.expand") }.testTag("project-completed-heading")
+    }
+    Row(Modifier.fillMaxWidth().then(behavior).padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (open) Lucide.ChevronDownPlain else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(15.dp))
-        Text(entry.title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (entry.muted) c.secondaryText else c.text,
-            modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (toggle != null) Icon(if (open) Lucide.ChevronDownPlain else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(15.dp))
+            Text(entry.title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (entry.muted) c.secondaryText else c.text,
+                modifier = Modifier.weight(1f, fill = false))
+            entry.flowLabel?.let { Text(it, style = rnText(11, 600), color = c.secondaryText) }
+        }
         Text("${entry.count}", style = rnText(11, 600), color = c.secondaryText)
+    }
+}
+
+@Composable
+private fun ProjectSectionHeading(entry: DetailSection, enabled: Boolean, toggle: () -> Unit, add: (() -> Unit)?) {
+    val colors = LocalTheme.current.colors
+    val toggleLabel = t(if (entry.collapsed) "markdown.expand" else "markdown.collapse")
+    val spoken = listOfNotNull(entry.title, entry.flowLabel, entry.count.toString()).joinToString(" · ")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 48.dp)
+            .clearAndSetSemantics {
+                text = AnnotatedString(spoken)
+                heading()
+                role = Role.Button
+                stateDescription = toggleLabel
+                testTag = "project-section-heading-${entry.id}"
+                if (enabled) onClick(label = toggleLabel) { toggle(); true } else disabled()
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = toggleLabel, onClick = toggle),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (entry.collapsed) Lucide.ChevronRight else Lucide.ChevronDownPlain, null,
+                    tint = colors.secondaryText, modifier = Modifier.size(15.dp))
+                Text(entry.title.uppercase(), style = rnText(13, 700, letterSpacing = 0.6f), color = if (entry.muted) colors.secondaryText else colors.text,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                entry.flowLabel?.let { Text(it, style = rnText(11, 600), color = colors.secondaryText) }
+            }
+            Text("${entry.count}", style = rnText(11, 600), color = colors.secondaryText)
+        }
+        if (add != null) {
+            val addLabel = t("viewSections.addTask").replace("{section}", entry.title)
+            IconButton(onClick = add, enabled = enabled, modifier = Modifier.size(48.dp)
+                .semantics { contentDescription = addLabel }.testTag("project-section-add-${entry.id}")) {
+                Icon(Lucide.PlusPlain, null, tint = if (enabled) colors.tint else colors.secondaryText, modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
@@ -515,10 +559,12 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
     BackHandler(enabled = failedAction == null) { backFromProject() }
     val c = LocalTheme.current.colors
     val detail = project
+    val projectId = detail?.projectId
     val completable = detail?.readOnly == false
     val bulkParams = detail?.takeIf { !it.readOnly && it.projectId == openProjectId }?.let { shown ->
         JSONObject().put("projectId", shown.projectId).put("showCompleted", shown.controls?.optBoolean("showCompleted") == true)
             .put("completedCollapsed", shown.controls?.optBoolean("completedCollapsed") == true)
+            .put("collapsedSectionIds", shown.controls?.optJSONArray("collapsedSectionIds"))
             .put("filters", shown.listFilters?.optJSONObject("filters")?.optJSONObject("state") ?: JSONObject()).put("filterSheetOpen", false)
     }
     val selection = menu.projectBulkView?.takeIf { menu.projectBulk != null }
@@ -530,10 +576,10 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
         menu.projectShown = true
         onDispose { menu.projectShown = false; projectDetails.closeOverlays() }
     }
-    Column(modifier) {
+    Column(modifier.navigationBarsPadding()) {
 
 
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.3.dp).background(c.cardBg).bottomBorder(c.border).padding(horizontal = 8.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.3.dp).background(c.cardBg).bottomBorder(c.border).padding(start = 12.dp, end = 11.dp),
             verticalAlignment = Alignment.CenterVertically) {
             val back = t("common.back")
             IconButton(onClick = model::backFromProject, enabled = failedAction == null, modifier = Modifier.semantics { contentDescription = back }) {
@@ -543,10 +589,14 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
 
             val actionsLabel = t("projects.actionsLabel")
             val actionsShape = RoundedCornerShape(10.dp)
-            Box(Modifier.padding(start = 8.dp).size(38.dp).clip(actionsShape).background(c.filterBg).rnBorder(1.dp, c.border, actionsShape)
-                .clickable(enabled = writable && detail != null && failedAction == null, role = Role.Button) { projectDetails.openActions() }
+            val actionsPress = remember { MutableInteractionSource() }
+            Box(Modifier.padding(start = 3.dp).size(48.dp)
+                .clickable(actionsPress, null, enabled = writable && detail != null && failedAction == null, role = Role.Button) { projectDetails.openActions() }
                 .semantics { contentDescription = actionsLabel }.testTag("project-actions-menu-button"), contentAlignment = Alignment.Center) {
-                Icon(Ionicons.EllipsisHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(38.dp).clip(actionsShape).background(c.filterBg).rnBorder(1.dp, c.border, actionsShape).indication(actionsPress, LocalIndication.current),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Ionicons.EllipsisHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                }
             }
         }
 
@@ -584,7 +634,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                 val addLabel = t("nav.addTask")
                 val addShape = RoundedCornerShape(14.dp)
                 Box(Modifier.size(width = 56.dp, height = 44.dp).clip(addShape).background(theme.filledBg).rnBorder(1.dp, theme.filledBg, addShape)
-                    .clickable(enabled = writable && failedAction == null, role = Role.Button) { openProjectId?.let(::openProjectCapture) }
+                    .clickable(enabled = writable && failedAction == null, role = Role.Button) { openProjectId?.let { openProjectCapture(it) } }
                     .semantics { contentDescription = addLabel }.testTag("project-add-task-button"), contentAlignment = Alignment.Center) {
                     Icon(SettingsIonicons.Add, null, tint = theme.filledText, modifier = Modifier.size(24.dp))
                 }
@@ -635,13 +685,19 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                 openProjectId?.let { id -> projectDetailsItems(model, id, detail) }
                 for (entry in detail?.items.orEmpty()) when (entry) {
                     is DetailSection -> item(key = "section:${entry.id}") {
-                        if (entry.collapsible) CompletedHeading(entry, enabled = !busy && failedAction == null, toggle = model::toggleProjectCompleted)
-                        else SectionTitle(entry.title, entry.count,
-                            Modifier.fillMaxWidth().fade(if (entry.muted) 0.6f else 1f).padding(top = 12.dp, bottom = 8.dp, start = 4.dp), note = entry.flowLabel)
+                        val enabled = !busy && failedAction == null
+                        when {
+                            entry.sectionId != null -> ProjectSectionHeading(entry, enabled, toggle = { toggleProjectSection(entry.sectionId) },
+                                add = if (writable && completable && projectId != null && projectId == openProjectId) {
+                                    { openProjectCapture(projectId, entry.sectionId) }
+                                } else null)
+                            entry.collapsible -> SyntheticSectionHeading(entry, enabled, toggle = model::toggleProjectCompleted)
+                            else -> SyntheticSectionHeading(entry, enabled, toggle = null)
+                        }
                     }
                     is DetailTask -> item(key = "task:${entry.row.id}") {
-                        TaskRowItem(model, entry.row, status = RowStatus.Badge, completable = completable,
-                            note = entry.sequenceCue?.let(CUE_KEYS::get)?.let(::t), available = entry.sequenceCue == "available",
+                        TaskRowItem(model, entry.row, status = RowStatus.Icon, completable = completable,
+                            available = entry.sequenceCue == "available",
                             actions = menu.projectBulkRow(entry.row, bulkParams, readOnly = !completable))
                     }
                 }

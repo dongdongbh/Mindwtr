@@ -61,6 +61,7 @@ describe('useProjectSectionActions', () => {
             title: 'projects.sectionsLabel',
             description: 'projects.deleteSectionConfirm',
             confirmLabel: 'Delete',
+            destructive: true,
             cancelLabel: 'Cancel',
         });
         expect(params.deleteSection).not.toHaveBeenCalled();

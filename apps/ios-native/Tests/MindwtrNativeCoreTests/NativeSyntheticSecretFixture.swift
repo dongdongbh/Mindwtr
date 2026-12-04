@@ -11,7 +11,7 @@ enum NativeSyntheticSecretFixture {
             if (typeof file !== 'function') throw new Error('Synthetic credential fixture unavailable');
             const directories = JSON.parse(globalThis.__mindwtrNative.fileDirectories());
             const uri = directories.cache.replace(/\\/$/, '') + '/foreground-fixture-secrets.json';
-            const accounts = ['mindwtr_webdav_password', 'mindwtr_cloud_token', 'mindwtr_sync_encryption_key_v1'];
+            const accounts = ['mindwtr_webdav_password', 'mindwtr_cloud_token', 'mindwtr_sync_encryption_key_v1', 'mindwtr_dropbox_tokens'];
             const maximumBytes = 16 * 1024;
             const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
             const owns = (record, account) => Object.prototype.hasOwnProperty.call(record, account);

@@ -83,7 +83,7 @@ type TaskViewDeps = {
     save: () => Promise<NativeHostResult<null>>;
     t: () => (key: string) => string;
     dateFormatting: () => DateFormattingConfig;
-    revision: (now: Date) => string;
+    revision: () => string;
 
     isReadOnly: (task: Task) => boolean;
 
@@ -283,7 +283,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
                 formatTimeEstimateLabel: (value) => formatTimeEstimateLabel(value, { t }),
                 now,
             });
-            const revision = `${deps.revision(now)}:${paramsKey(readOnly ? null : [draft, checklist ?? null, attachmentsInput ?? null])}`;
+            const revision = `${deps.revision()}:${paramsKey(readOnly ? null : [draft, checklist ?? null, attachmentsInput ?? null])}`;
             if (window.revision !== undefined && window.revision !== revision) {
                 return fail('STALE_REVISION', 'The task or the draft changed; read the view again from offset zero');
             }
