@@ -1060,6 +1060,8 @@ assert.match(editorUi, /destinationMatches\(destinationQuery, it\.title\)/, 'the
 assert.match(source('DailyReviewScreen.kt'), /Modifier\.size\(48\.dp\)\.fade\(rnLucideStyleAlpha\(0\.9f\)\)/, 'the Daily Review empty icon is as faint as RN\'s lucide icon with style opacity 0.9, which renders at 0.9 cubed');
 assert.match(source('MenuWidgets.kt'), /onLongClick = moveLabel\?\.let \{ \{ if \(enabled\) menu\.openProjectMove\(id, revision\) \} \}/);
 assert.match(source('SomedayScreen.kt'), /ParkedProject\(model, item\.json\.getJSONObject\("project"\), item\.json\.getString\("activateLabel"\), view\.getJSONObject\("text"\)\.getString\("moveToSection"\)\)/);
+assert.match(rowUi, /Box\(Modifier\.padding\(bottom = TaskRowGap\)\) \{\n\s*SwipeTray\(/, 'task rows keep the shared row gap');
+assert.match(weeklyUi, /"waitingProject"\) Box\(Modifier\.padding\(bottom = TaskRowGap\)\) \{ ParkedProject\(/, 'a weekly review project row keeps the task-row gap below it, so it never touches the next row (#1581)');
 assert.doesNotMatch(code(rowUi + activity), /IconButton\(onClick = \{ complete\(/, 'no visible Done button: RN has none');
 
 

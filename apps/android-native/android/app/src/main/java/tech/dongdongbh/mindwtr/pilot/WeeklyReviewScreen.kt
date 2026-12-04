@@ -447,7 +447,7 @@ private fun LazyListScope.somedayEntries(model: InboxViewModel, entries: List<Me
 
 private fun LazyListScope.deferredRows(model: InboxViewModel, entries: List<MenuItem>, reactivate: String) {
     items(entries, key = { it.key }) { entry ->
-        if (entry.type == "somedayProject" || entry.type == "waitingProject") ParkedProject(model, entry.json, reactivate)
+        if (entry.type == "somedayProject" || entry.type == "waitingProject") Box(Modifier.padding(bottom = TaskRowGap)) { ParkedProject(model, entry.json, reactivate) }
         else entry.row?.let { ReviewRow(model, it) }
     }
 }

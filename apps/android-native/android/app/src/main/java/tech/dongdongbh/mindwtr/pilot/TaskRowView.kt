@@ -105,6 +105,9 @@ enum class RowStatus { Hidden, Icon }
 enum class RowStar { Hidden, Shown }
 
 
+internal val TaskRowGap = 6.dp
+
+
 private val MENU_STATUSES = listOf("inbox", "next", "waiting", "someday", "done", "reference")
 
 
@@ -159,7 +162,7 @@ fun TaskRowItem(
     val highlighted = listed == null && isHighlighted(task.id) && !selecting
     val starred = focusHighlight && showStar && task.isFocusedToday && !selecting
     val picked = selecting && actions?.selected == true
-    Box(Modifier.padding(bottom = 6.dp)) {
+    Box(Modifier.padding(bottom = TaskRowGap)) {
         SwipeTray(tray, enabled = trayActions.isNotEmpty(), shape = shape, isEnabled = trayEnabled, run = runTray, onLongDone = onLongDone) {
             Row(
                 Modifier.fillMaxWidth().clip(shape).background(c.bg)

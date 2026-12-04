@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Weekly Review: the Waiting For step now lists Waiting projects too, on desktop and the native iOS and Android apps. Reactivate a project from there, or open it. A project with a future review date waits under Not due yet. (#1581)
 
+- Android: in the Weekly Review Waiting For and Someday steps, a project row now has the same space below it as a task row. Before, it touched the next row. (#1581)
+
 - macOS: Mindwtr now needs macOS 12 Monterey or later, the same as the Mac App Store version. On macOS 10.15 and 11, keep using 1.3.9.
 
 - Desktop: sync now deletes leftover temporary files in the attachments folder that older versions left behind, such as `.tmp-` copies and unfinished downloads. On some computers these used many gigabytes. Files used by a task or project are never deleted, and files newer than one day are kept. The iOS and Android apps also delete the old `.tmp-` copies left by the earlier mobile app. (#1639)
