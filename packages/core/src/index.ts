@@ -108,6 +108,7 @@ export * from './mobile-sync-triggers';
 export * from './mobile-reminder-alarms';
 export * from './mobile-notification-open';
 export * from './mobile-attachment-files';
+export * from './attachment-scratch-files';
 export * from './mobile-file-sync-remote';
 export * from './mobile-file-sync';
 export * from './mobile-file-sync-lease';

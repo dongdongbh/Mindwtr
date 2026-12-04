@@ -248,7 +248,7 @@ export const createNativeAttachments = (bindings: NativeAttachmentBindings, chan
         syncDropbox: (data, clientId, fetcher, options) => backends.syncDropboxAttachments(data, clientId, fetcher, options),
         syncFile: bindings.fileSync ? createNativeFileSyncAttachmentPass(bindings, bindings.fileSync, channels)
             : (data, syncPath, signal, options) => backends.syncFileAttachments(data, syncPath, signal, options),
-        cleanupTempFiles: () => files.cleanupAttachmentTempFiles(),
+        cleanupTempFiles: (data) => files.cleanupAttachmentTempFiles(data),
         clearDownloadBackoff: () => files.clearWebdavDownloadBackoffs(),
         hasCompletedPresenceReconciliation: () => files.hasCompletedAttachmentPresenceReconciliation(),
         hasPendingWork: (data, options) => files.hasPendingAttachmentSyncWork(data, options),

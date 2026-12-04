@@ -244,6 +244,43 @@ describe('mobile attachment files: storage home and safe writes', () => {
   });
 });
 
+describe('mobile attachment files: stranded scratch sweep', () => {
+  it('removes stale legacy safe-write temps by exact name, age and ownership only', async () => {
+    const { files, memory, lines } = setup();
+    const old = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    const fresh = Date.now() - 60 * 1000;
+    const stale = [`${MANAGED}att-9.png.tmp-${old}-a1b2c3`, `${MANAGED}.mindwtr-download-1-2-ab-att-9.staged.tmp-${old}-0f0f0f`];
+    const kept = [
+      `${MANAGED}att-1.txt`,
+      `${MANAGED}att-2.png.tmp-${fresh}-a1b2c3`,
+      `${MANAGED}att-1.txt.tmp-${old}-a1b2c3`,
+      `${MANAGED}report.tmp-notes.pdf`,
+      `${MANAGED}holiday.tmp-${old}-a1b2c3.pdf`,
+    ];
+    for (const uri of [...stale, ...kept]) memory.put(uri, bytes(1, 2));
+
+    await files.cleanupAttachmentTempFiles(documentWith([attachment({ uri: `${MANAGED}att-1.txt.tmp-${old}-a1b2c3` })]));
+
+    expect([...memory.files.keys()].sort()).toEqual([...kept].sort());
+    expect(lines.filter((line) => line.level === 'info')).toEqual([{
+      level: 'info',
+      message: 'Removed stranded attachment scratch files',
+      extra: { releaseCheck: 'v1.4.0/attachment-temp-sweep', removed: '2', bytes: '4' },
+    }]);
+  });
+
+  it('keeps stranded scratch files when the sweep has no library to check ownership against', async () => {
+    const { files, memory, lines } = setup();
+    const uri = `${MANAGED}att-9.png.tmp-${Date.now() - 3 * 24 * 60 * 60 * 1000}-a1b2c3`;
+    memory.put(uri, bytes(1, 2));
+
+    await files.cleanupAttachmentTempFiles();
+
+    expect([...memory.files.keys()]).toEqual([uri]);
+    expect(lines.filter((line) => line.level === 'info')).toEqual([]);
+  });
+});
+
 describe('mobile attachment files: an owned file is never deleted', () => {
   it('asks keep() after the directory setup, immediately before the delete', async () => {
     let restored = false;

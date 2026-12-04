@@ -348,7 +348,7 @@ export interface SyncRunPlatformHooks {
 
     isCycleAborted?(): boolean;
 
-    cleanupAttachmentTempFiles?(): Promise<void>;
+    cleanupAttachmentTempFiles?(data: AppData): Promise<void>;
 
 
     runAttachmentCleanup?(

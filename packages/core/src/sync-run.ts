@@ -2124,7 +2124,7 @@ class SharedSyncRunMachine {
         mergedData = await this.runPostMergeAttachmentPhase(mergedData, markFastSyncStateUnsafe);
         this.notifier.tracePayload?.('post-attachment', mergedData, { backend: this.backend });
 
-        await this.hooks.cleanupAttachmentTempFiles?.();
+        await this.hooks.cleanupAttachmentTempFiles?.(mergedData);
 
         if (this.policy.attachmentPhasesEnabled
             && this.hooks.runAttachmentCleanup

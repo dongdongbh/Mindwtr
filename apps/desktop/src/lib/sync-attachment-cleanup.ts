@@ -3,7 +3,10 @@ import {
     type Attachment,
     type AttachmentCleanupRemoteDelete,
     cloudDeleteFile,
+    collectReferencedAttachmentFileNames,
     getErrorStatus,
+    isStaleStrandedAttachmentScratchFile,
+    isStaleStrandedAttachmentScratchName,
     isSyncRemoteMutationFenceError,
     isWebdavRemoteWriteConflictError,
     sanitizeAttachmentUriForSyncMerge,
@@ -34,6 +37,7 @@ import {
 } from './sync-service-utils';
 import { getManagedPath } from './managed-paths';
 import { invokeNative } from './tauri-invoke';
+import { logInfo } from './app-log';
 
 const ATTACHMENT_CLEANUP_BATCH_LIMIT = 25;
 
@@ -101,24 +105,54 @@ const logAttachmentCleanupWarning = (
     deps.logSyncWarning(message, describeAttachmentCleanupErrorForLog(error));
 };
 
-export const cleanupAttachmentTempFiles = async (deps: Pick<AttachmentCleanupDeps, 'isTauriRuntimeEnv' | 'logSyncWarning'>): Promise<void> => {
+export const cleanupAttachmentTempFiles = async (
+    deps: Pick<AttachmentCleanupDeps, 'isTauriRuntimeEnv' | 'logSyncWarning'>,
+    data?: AppData,
+): Promise<void> => {
     if (!deps.isTauriRuntimeEnv()) return;
+    const nowMs = Date.now();
+    const referencedNames = data ? collectReferencedAttachmentFileNames(data) : null;
+    let removedStranded = 0;
+    let removedStrandedBytes = 0;
     try {
-        const { readDir, remove } = await import('@tauri-apps/plugin-fs');
+        const { readDir, remove, stat } = await import('@tauri-apps/plugin-fs');
         const attachmentsDir = await getManagedPath(ATTACHMENTS_DIR_NAME);
         const entries = await readDir(attachmentsDir);
         for (const entry of entries) {
             if (!entry.isFile) continue;
             const name = entry.name;
-            if (!isTempAttachmentFile(name)) continue;
+            const path = `${attachmentsDir}/${name}`;
             try {
-                await remove(`${attachmentsDir}/${name}`);
+                if (isTempAttachmentFile(name)) {
+                    await remove(path);
+                } else if (
+                    referencedNames !== null
+                    && !referencedNames.has(name.toLowerCase())
+                    && isStaleStrandedAttachmentScratchName(name, nowMs)
+                ) {
+                    const info = await stat(path);
+                    if (!isStaleStrandedAttachmentScratchFile(name, info.mtime?.getTime(), nowMs)) continue;
+                    await remove(path);
+                    removedStranded += 1;
+                    removedStrandedBytes += info.size;
+                }
             } catch (error) {
                 logAttachmentCleanupWarning(deps, 'Failed to remove temp attachment file', error);
             }
         }
     } catch (error) {
         logAttachmentCleanupWarning(deps, 'Failed to scan temp attachment files', error);
+    }
+    if (removedStranded > 0) {
+        void logInfo('Removed stranded attachment scratch files', {
+            scope: 'attachment',
+            force: true,
+            extra: {
+                releaseCheck: 'v1.4.0/attachment-temp-sweep',
+                removed: String(removedStranded),
+                bytes: String(removedStrandedBytes),
+            },
+        });
     }
 };
 
@@ -305,6 +339,6 @@ export const cleanupOrphanedAttachments = async (
         },
     });
 
-    await cleanupAttachmentTempFiles(deps);
+    await cleanupAttachmentTempFiles(deps, result.appData);
     return result.appData;
 };

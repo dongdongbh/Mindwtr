@@ -328,7 +328,7 @@ export type MobileSyncAttachmentsPort = {
     material?: SyncKeyMaterial;
     transferAdmission?: AttachmentTransferAdmission;
   }): AttachmentPassResult;
-  cleanupTempFiles(): Promise<void>;
+  cleanupTempFiles(data?: AppData): Promise<void>;
 
   hasCompletedPresenceReconciliation(): Promise<boolean>;
   hasPendingWork(data: AppData, options: { contentCheckEnabled?: boolean }): Promise<boolean>;
@@ -1849,7 +1849,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
           this.mergeCycleStartedAt = Date.now();
         },
         isCycleAborted: () => this.requestAbortController.signal.aborted,
-        cleanupAttachmentTempFiles: () => host.attachments.cleanupTempFiles(),
+        cleanupAttachmentTempFiles: (data) => host.attachments.cleanupTempFiles(data),
         runAttachmentCleanup: async (data, context) => {
           context.setStep('attachments_cleanup');
           context.ensureLocalSnapshotFresh();

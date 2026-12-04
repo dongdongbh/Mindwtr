@@ -42,6 +42,7 @@ const fixture = (retireLocalAttachment?: NativeAttachmentBindings['retireLocalAt
                 case 'barrier': case 'syncParent': return null;
                 case 'getInfo': return memory.fs.getInfo(uri);
                 case 'makeDirectory': return memory.fs.makeDirectory(uri);
+                case 'readDirectory': return memory.fs.readDirectory(uri);
                 case 'delete': return memory.fs.delete(uri);
                 default: throw new Error('Unexpected fixture file operation');
             }
@@ -154,6 +155,21 @@ describe('native selected attachment cleanup binding', () => {
     });
 });
 
+
+describe('native stranded attachment scratch sweep binding', () => {
+    it('passes the library to the sweep so a stale unowned leftover is removed and an owned one is kept', async () => {
+        const { native, memory } = fixture();
+        const old = Date.now() - 3 * 24 * 60 * 60 * 1000;
+        const stale = `${MANAGED}att-9.png.tmp-${old}-a1b2c3`;
+        const owned = `${MANAGED}att-1.pdf.tmp-${old}-a1b2c3`;
+        memory.put(stale, new Uint8Array([1]));
+        memory.put(owned, new Uint8Array([2]));
+
+        await native.syncPort.cleanupTempFiles(dataWith(owned));
+
+        expect([...memory.files.keys()]).toEqual([owned]);
+    });
+});
 
 describe('selected existing native attachment preparation adapter', () => {
     it('verifies the current bytes without any attempted directory creation, install or remote read', async () => {

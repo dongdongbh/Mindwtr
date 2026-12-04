@@ -12,8 +12,10 @@ const fsMocks = vi.hoisted(() => ({
     exists: vi.fn(),
     readDir: vi.fn(),
     remove: vi.fn(),
+    stat: vi.fn(),
 }));
 const invokeNative = vi.hoisted(() => vi.fn());
+const appLog = vi.hoisted(() => ({ logInfo: vi.fn(), logWarn: vi.fn() }));
 
 const coreMocks = vi.hoisted(() => ({
     webdavDeleteFile: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock('@mindwtr/core', async (importOriginal) => ({
 
 vi.mock('@tauri-apps/plugin-fs', () => fsMocks);
 vi.mock('./tauri-invoke', () => ({ invokeNative }));
+vi.mock('./app-log', () => appLog);
 vi.mock('./managed-paths', () => ({
     getManagedDataDir: async () => '/new-profile',
     getManagedPath: async (...segments: string[]) => ['/new-profile', ...segments].join('/'),
@@ -87,6 +90,79 @@ describe('desktop attachment cleanup freshness', () => {
         expect(fsMocks.remove).toHaveBeenCalledWith(
             '/new-profile/attachments/.mindwtr-attachment-write-m7v0x9k2-012345abcdef.tmp',
         );
+    });
+
+    it('removes stale stranded scratch files by exact name, age and ownership only', async () => {
+        const deps = buildDeps();
+        const old = Date.now() - 3 * 24 * 60 * 60 * 1000;
+        const fresh = Date.now() - 60 * 1000;
+        const staleNames = [
+            `4b28a96e-1220-45ce-8a28-641a5b18d936.png.tmp-${old}-a1b2c3`,
+            `.download-${old}-0123456789ab`,
+            `mindwtr-download-${old}-0123456789ab`,
+        ];
+        const keptNames = [
+            `.download-${fresh}-0123456789ab`,
+            `.download-${old}-fedcba987654`,
+            `referenced.png.tmp-${old}-a1b2c3`,
+            'report.tmp-notes.pdf',
+            '.download-notes.txt',
+            `holiday.tmp-${old}-a1b2c3.pdf`,
+            `.download-${old}-0123456789abc`,
+            `download-${old}-0123456789ab`,
+        ];
+        fsMocks.readDir.mockResolvedValue([...staleNames, ...keptNames].map((name) => ({ isFile: true, name })));
+        fsMocks.stat.mockImplementation(async (path: string) => ({
+            size: 1000,
+            mtime: new Date(path.includes('fedcba987654') ? fresh : old),
+        }));
+        const data: AppData = {
+            ...buildData(),
+            tasks: [{
+                id: 'task-1',
+                title: 'Task',
+                status: 'inbox',
+                tags: [],
+                contexts: [],
+                createdAt: '2026-01-01T00:00:00.000Z',
+                updatedAt: '2026-01-01T00:00:00.000Z',
+                attachments: [{
+                    id: 'att-1',
+                    kind: 'file',
+                    title: 'referenced.png',
+                    uri: `/new-profile/attachments/referenced.png.tmp-${old}-a1b2c3`,
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    updatedAt: '2026-01-01T00:00:00.000Z',
+                }],
+            }],
+        };
+
+        await cleanupAttachmentTempFiles(deps, data);
+
+        expect(fsMocks.remove.mock.calls.map(([path]) => path).sort()).toEqual(
+            staleNames.map((name) => `/new-profile/attachments/${name}`).sort(),
+        );
+        expect(appLog.logInfo).toHaveBeenCalledTimes(1);
+        const [message, context] = appLog.logInfo.mock.calls[0]!;
+        expect(context).toEqual({
+            scope: 'attachment',
+            force: true,
+            extra: { releaseCheck: 'v1.4.0/attachment-temp-sweep', removed: '3', bytes: '3000' },
+        });
+        expect(JSON.stringify([message, context])).not.toMatch(/download-|\.tmp-|4b28a96e/);
+    });
+
+    it('keeps stranded scratch files when the sweep has no library to check ownership against', async () => {
+        const deps = buildDeps();
+        fsMocks.readDir.mockResolvedValue([
+            { isFile: true, name: `.download-${Date.now() - 3 * 24 * 60 * 60 * 1000}-0123456789ab` },
+        ]);
+        fsMocks.stat.mockResolvedValue({ size: 10, mtime: new Date(0) });
+
+        await cleanupAttachmentTempFiles(deps);
+
+        expect(fsMocks.remove).not.toHaveBeenCalled();
+        expect(appLog.logInfo).not.toHaveBeenCalled();
     });
 
     it('clears File Sync cleanup bookkeeping without deleting shared-folder bytes', async () => {
