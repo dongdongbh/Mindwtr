@@ -49,6 +49,7 @@ describe('android-widget', () => {
     expect(compactWidgetValuesDirectory('zh-Hant')).toBe('values-b+zh+Hant');
     expect(compactWidgetValuesDirectory('de')).toBe('values-de');
     expect(compactWidgetValuesDirectory('uk')).toBe('values-uk');
+    expect(compactWidgetValuesDirectory('id')).toBe('values-in');
   });
 
   it('builds each picker preview from its native layout with sample content', () => {

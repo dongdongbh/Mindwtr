@@ -61,3 +61,5 @@ Changes collected since the latest stable release.
 - Sync encryption upgrade: if the remote copy differs from your local library, the upgrade now stops at once and shows how many items differ. It offers Upgrade using this local library, which archives the old remote files and publishes your local library. Your other devices then merge on their next sync. (#1636)
 
 - Desktop and Android: the task editor and Process Inbox now show when a task was captured, as a small line such as "Captured 2 days ago". Hover it on desktop, or use TalkBack on Android, for the exact date and time.
+
+- Mindwtr is now fully available in Indonesian (Bahasa Indonesia).

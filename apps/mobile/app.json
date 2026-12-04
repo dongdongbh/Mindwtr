@@ -36,7 +36,8 @@
           "nl",
           "fa",
           "sv",
-          "da"
+          "da",
+          "id"
         ],
         "NSMicrophoneUsageDescription": "Mindwtr uses the microphone to capture voice notes.",
         "ITSAppUsesNonExemptEncryption": false,

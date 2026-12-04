@@ -1,0 +1,5 @@
+"common.retry" = "Coba lagi";
+"common.close" = "Tutup";
+"share.openLater" = "Item yang dibagikan sudah masuk antrean dan siap ditinjau saat Anda membuka Mindwtr berikutnya.";
+"share.preparing" = "Menyiapkan pembagian…";
+"share.queueFailed" = "Tidak dapat memastikan item yang dibagikan masuk ke antrean. Coba lagi, atau tutup dan periksa Mindwtr.";

@@ -11,6 +11,7 @@ import { faOverrides } from './locales/fa';
 import { frOverrides } from './locales/fr';
 import { hiOverrides } from './locales/hi';
 import { huOverrides } from './locales/hu';
+import { idOverrides } from './locales/id';
 import { itOverrides } from './locales/it';
 import { jaOverrides } from './locales/ja';
 import { koOverrides } from './locales/ko';
@@ -41,7 +42,7 @@ import { LOCALES, isEnglishResidueChecked, isMixedEnglishChecked, type Locale } 
 const translationsByLocale: Record<Locale, Record<string, string>> = {
     zh: zhHans, 'zh-Hant': zhHant,
     ar: arOverrides, cs: csOverrides, da: daOverrides, de: deOverrides, es: esOverrides, fa: faOverrides, fr: frOverrides,
-    hi: hiOverrides, hu: huOverrides, it: itOverrides, ja: jaOverrides, ko: koOverrides, nl: nlOverrides,
+    hi: hiOverrides, hu: huOverrides, id: idOverrides, it: itOverrides, ja: jaOverrides, ko: koOverrides, nl: nlOverrides,
     pl: plOverrides, pt: ptOverrides, ru: ruOverrides, sv: svOverrides, tr: trOverrides, uk: ukOverrides, vi: viOverrides,
 };
 

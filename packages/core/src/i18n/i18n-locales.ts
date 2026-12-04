@@ -216,6 +216,16 @@ export const LOCALES = {
 
         translatedKeyFloor: 2561,
     },
+    id: {
+        loadSync: () => require('./locales/id') as typeof import('./locales/id'),
+        loadAsync: () => import('./locales/id'),
+        file: 'id',
+        export: 'idOverrides',
+        mode: 'overrides',
+        native: 'Bahasa Indonesia',
+        nonLatin: false,
+        translatedKeyFloor: 'all',
+    },
     it: {
         loadSync: () => require('./locales/it') as typeof import('./locales/it'),
         loadAsync: () => import('./locales/it'),

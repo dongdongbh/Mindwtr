@@ -17,7 +17,7 @@ import {
     startOfMonth as startOfGregorianMonth,
     type Locale,
 } from 'date-fns';
-import { ar, cs, da, de, enGB, enUS, es, faIR, fr, hi, hu, it, ja, ko, nl, pl, ptBR, ru, sv, tr, uk, vi, zhCN, zhTW } from 'date-fns/locale';
+import { ar, cs, da, de, enGB, enUS, es, faIR, fr, hi, hu, id, it, ja, ko, nl, pl, ptBR, ru, sv, tr, uk, vi, zhCN, zhTW } from 'date-fns/locale';
 import {
     addMonths as addJalaliMonths,
     endOfMonth as endOfJalaliMonth,
@@ -68,6 +68,7 @@ const DATE_LOCALE_BY_LANGUAGE: Record<Language, Locale> = {
     sv,
     da,
     hu,
+    id,
     uk,
 };
 const LOCALE_TAG_BY_LANGUAGE: Record<Language, string> = {
@@ -95,6 +96,7 @@ const LOCALE_TAG_BY_LANGUAGE: Record<Language, string> = {
     sv: 'sv-SE',
     da: 'da-DK',
     hu: 'hu-HU',
+    id: 'id-ID',
     uk: 'uk-UA',
 };
 
