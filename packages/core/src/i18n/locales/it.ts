@@ -2638,6 +2638,8 @@ export const itOverrides: Record<string, string> = {
         "taskEdit.checklist": "Checklist",
         'savedFilters.saveTitle': "Salva filtro",
         'savedFilters.namePlaceholder': "Nome del filtro",
+        'savedFilters.moveEarlier': "Sposta a sinistra",
+        'savedFilters.moveLater': "Sposta a destra",
     "settings.backgroundSync": "Sincronizzazione in background",
     "settings.backgroundSyncDesc": "Sul desktop la sincronizzazione viene eseguita all’avvio, quando l’app torna in primo piano, ogni 15 minuti mentre Mindwtr è in esecuzione e poco dopo le modifiche ad attività e progetti. La chiusura nella tray la mantiene attiva; l’avvio all’accesso può farla partire dopo il login. Uscire dall’app interrompe la sincronizzazione in background sul desktop.",
     "settings.attachmentsCleanupPendingDeletes": "Eliminazioni remote in sospeso",

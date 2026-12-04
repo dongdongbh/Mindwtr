@@ -57,3 +57,41 @@ test('saved Focus filters toggle off without deletion and delete only through th
         Boolean(JSON.parse(localStorage.getItem('mindwtr-data')!).settings.savedFilters[0].deletedAt)
     ))).toBe(true);
 });
+
+test('saved Focus filters reorder left and right through the chip menu and persist across reload', async ({ page }) => {
+    await dismissOnboarding(page);
+    await page.addInitScript(() => {
+        if (localStorage.getItem('mindwtr-data')) return;
+        const timestamp = '2026-09-01T00:00:00.000Z';
+        localStorage.setItem('mindwtr-data', JSON.stringify({
+            tasks: [
+                { id: 'desk', title: 'Desk action', contexts: ['@desk'] },
+                { id: 'phone', title: 'Phone action', contexts: ['@phone'] },
+            ].map(task => ({ ...task, status: 'next', tags: [], createdAt: timestamp, updatedAt: timestamp })),
+            projects: [], areas: [], sections: [], people: [],
+            settings: {
+                savedFilters: [
+                    { id: 'desk-filter', name: 'Desk', view: 'focus', criteria: { contexts: ['@desk'] }, createdAt: timestamp, updatedAt: timestamp },
+                    { id: 'phone-filter', name: 'Phone', view: 'focus', criteria: { contexts: ['@phone'] }, createdAt: timestamp, updatedAt: timestamp },
+                    { id: 'home-filter', name: 'Home', view: 'focus', criteria: { contexts: ['@home'] }, createdAt: timestamp, updatedAt: timestamp },
+                ],
+            },
+        }));
+    });
+    await page.goto('/?view=agenda');
+    const chipNames = () => page.getByRole('button', { name: 'All', exact: true }).locator('..').locator('button[aria-pressed]').allTextContents();
+    await expect.poll(chipNames).toEqual(['All', 'Desk', 'Phone', 'Home']);
+
+    await page.getByRole('button', { name: /more.*Desk/i }).click();
+    await expect(page.getByRole('menuitem', { name: 'Move left' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Move right' }).click();
+    await expect.poll(chipNames).toEqual(['All', 'Phone', 'Desk', 'Home']);
+
+    await page.getByRole('button', { name: /more.*Home/i }).click();
+    await expect(page.getByRole('menuitem', { name: 'Move right' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Move left' }).click();
+    await expect.poll(chipNames).toEqual(['All', 'Phone', 'Home', 'Desk']);
+
+    await page.reload();
+    await expect.poll(chipNames).toEqual(['All', 'Phone', 'Home', 'Desk']);
+});

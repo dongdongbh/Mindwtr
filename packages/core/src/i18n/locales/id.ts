@@ -2970,6 +2970,8 @@ export const idOverrides: Record<string, string> = {
     'settings.syncPreferenceSavedFilters': 'Filter tersimpan',
     'savedFilters.saveTitle': "Simpan filter",
     'savedFilters.namePlaceholder': "Nama filter",
+    'savedFilters.moveEarlier': 'Geser ke kiri',
+    'savedFilters.moveLater': 'Geser ke kanan',
     'settings.backgroundSync': 'Sinkronisasi latar belakang',
     'settings.backgroundSyncDesc': 'Sinkronisasi desktop berjalan saat aplikasi dimulai, saat kembali difokuskan, setiap 15 menit selama Mindwtr berjalan, dan sesaat setelah perubahan tugas/proyek. Menutup ke baki sistem menjaganya tetap aktif; jalankan saat komputer dinyalakan dapat memulainya setelah masuk. Keluar sepenuhnya dari aplikasi menghentikan sinkronisasi latar belakang desktop.',
     'settings.attachmentsCleanupPendingDeletes': 'Penghapusan jarak jauh yang tertunda',
