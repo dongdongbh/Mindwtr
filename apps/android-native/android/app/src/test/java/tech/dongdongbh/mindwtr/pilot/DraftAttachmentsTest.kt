@@ -1,9 +1,12 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 
 class DraftAttachmentsTest {
@@ -49,5 +52,28 @@ class DraftAttachmentsTest {
 
         assertTrue(LinkSheet(AttachmentOwner("task", "t1")).blurred().touched)
         assertFalse(LinkSheet(AttachmentOwner("project", "p1")).blurred().touched)
+    }
+
+    @Test fun cameraCaptureFilesStayInsideCacheAndCleanUpStaleCaptures() {
+        val cacheDir = Files.createTempDirectory("mindwtr-camera-test").toFile()
+        try {
+            val now = 1_765_000_000_000L
+            val staleDir = File(cacheDir, CAMERA_CAPTURES_DIR).apply { mkdirs() }
+            val staleFile = File(staleDir, "stale.jpg").apply {
+                writeText("old")
+                setLastModified(now - 25L * 60L * 60L * 1000L)
+            }
+            val recentFile = File(staleDir, "recent.jpg").apply {
+                writeText("new")
+                setLastModified(now - 1_000L)
+            }
+            val next = createCameraCaptureFile(cacheDir, now)
+            assertEquals(staleDir, next.parentFile)
+            assertTrue(next.name.startsWith("photo-") && next.name.endsWith(".jpg"))
+            assertFalse(staleFile.exists())
+            assertTrue(recentFile.exists())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
     }
 }

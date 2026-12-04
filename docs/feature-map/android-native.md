@@ -351,7 +351,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Attachments
 
-- Reach: Editor › Attachments › Add file, Add photo, or Add link. Project › Details › attachments. A row opens the file in another app or removes it.
+- Reach: Editor › Attachments › Add file, Add photo (Take photo or Choose from library), or Add link. Project › Details › attachments. A row opens the file in another app or removes it. Take photo captures directly into app attachment storage via the system camera without requiring a gallery copy (#1633).
 - Selectors: `attachment-add-file`, `attachment-link-sheet`, `attachment-link-input`, `attachment-link-save`, `attachment-row`, `attachment-image-preview`, `attachment-audio`, `project-attachment-add-link`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt`, `apps/android-native/bundle/host-attachments.ts`
 - Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
