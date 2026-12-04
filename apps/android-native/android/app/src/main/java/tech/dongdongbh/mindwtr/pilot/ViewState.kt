@@ -104,7 +104,7 @@ const val DAILY_REVIEW_KEY = "mindwtr:dailyReview:currentStep"
 
 val LIST_VIEW_GROUP_OPTIONS = setOf("none", "completedDate", "context", "area", "project", "tag")
 
-val LIST_VIEW_SORT_OPTIONS = setOf("default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc", "completed")
+val LIST_VIEW_SORT_OPTIONS = setOf("default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc", "completed")
 
 
 data class ListViewState(val groupBy: String?, val sortBy: String?) {

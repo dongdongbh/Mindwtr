@@ -28,7 +28,7 @@ describe('task list sort rosters', () => {
             'created',
             'created-desc',
         ]);
-        expect(DONE_TASK_LIST_SORT_OPTIONS).toEqual([...TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'priority'), 'completed']);
+        expect(DONE_TASK_LIST_SORT_OPTIONS).toEqual([...TASK_LIST_SORT_OPTIONS, 'completed']);
     });
 
 
@@ -92,10 +92,16 @@ describe('priority in the shared list sort', () => {
     });
 
 
-    it('never offers or accepts priority as a project sort', () => {
-        expect(PROJECT_TASK_SORT_OPTIONS).toEqual(TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'priority'));
-        expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, flags(true))).not.toContain('priority');
-        expect(normalizeProjectTaskSortBy('priority')).toBeUndefined();
-        expect(TASK_SORT_BY_VALUE_SET.has('priority')).toBe(false);
+    it('offers priority in project and history sorts while Priorities is on or unset, and hides it while off', () => {
+        expect(PROJECT_TASK_SORT_OPTIONS).toEqual(TASK_LIST_SORT_OPTIONS);
+        expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, flags(true))).toContain('priority');
+        expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, undefined)).toContain('priority');
+        expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, flags(false))).not.toContain('priority');
+        expect(getVisibleTaskSortOptions(DONE_TASK_LIST_SORT_OPTIONS, flags(true))).toContain('priority');
+        expect(getVisibleTaskSortOptions(DONE_TASK_LIST_SORT_OPTIONS, flags(false))).not.toContain('priority');
+        expect(normalizeProjectTaskSortBy('priority')).toBe('priority');
+        expect(TASK_SORT_BY_VALUE_SET.has('priority')).toBe(true);
+        expect(resolveDoneTaskSortBy('default', 'priority', flags(true))).toBe('priority');
+        expect(resolveDoneTaskSortBy('default', 'priority', flags(false))).toBe('default');
     });
 });

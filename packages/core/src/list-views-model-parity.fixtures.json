@@ -15175,6 +15175,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -15440,6 +15446,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -15709,6 +15721,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -15972,6 +15990,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -16241,6 +16265,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -16504,6 +16534,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -17304,6 +17340,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -17618,6 +17660,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -17913,6 +17961,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -18229,6 +18283,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -18542,6 +18602,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -18877,6 +18943,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -19215,6 +19287,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -19538,6 +19616,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -19839,6 +19923,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -20162,6 +20252,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -20519,6 +20615,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -20808,6 +20910,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -21074,6 +21182,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -21275,6 +21389,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -21457,6 +21577,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -21723,6 +21849,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -21996,6 +22128,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -22207,6 +22345,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -22469,6 +22613,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -22663,6 +22813,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -22865,6 +23021,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -23141,6 +23303,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -23349,6 +23517,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -23546,6 +23720,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -23733,6 +23913,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -23928,6 +24114,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -24199,6 +24391,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -24462,6 +24660,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -24720,6 +24924,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -24979,6 +25189,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -25229,6 +25445,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -25488,6 +25710,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -25724,6 +25952,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -25949,6 +26183,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -26188,6 +26428,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -26413,6 +26659,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -26654,6 +26906,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -26920,6 +27178,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -27207,6 +27471,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -27494,6 +27764,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -27778,6 +28054,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -28068,6 +28350,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -28352,6 +28640,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -28592,6 +28886,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -28841,6 +29141,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -29087,6 +29393,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -29419,6 +29731,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -29657,6 +29975,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -29909,6 +30233,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -30136,6 +30466,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -30985,6 +31321,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -31253,6 +31595,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -31516,6 +31864,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -31803,6 +32157,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [
@@ -32191,6 +32551,12 @@
           false
          ],
          [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
+          false
+         ],
+         [
           "sort:timeEstimate",
           "Time estimate",
           "Sort: Time estimate",
@@ -32456,6 +32822,12 @@
           "sort:review",
           "Review date",
           "Sort: Review date",
+          false
+         ],
+         [
+          "sort:priority",
+          "Priority",
+          "Sort: Priority",
           false
          ],
          [

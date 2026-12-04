@@ -10407,9 +10407,9 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const kotlinSet = (name) => [...new RegExp(`val ${name} = setOf\\(([^)]*)\\)`).exec(source('ViewState.kt'))[1].matchAll(/"([\w-]+)"/g)].map((m) => m[1]);
     assert.deepEqual(kotlinSet('LIST_VIEW_GROUP_OPTIONS'), coreList('menu-views-model.ts', 'DONE_LIST_GROUP_OPTIONS'));
     assert.deepEqual(kotlinSet('LIST_VIEW_GROUP_OPTIONS'), coreList('archive-view-model.ts', 'ARCHIVE_TASK_GROUP_OPTIONS'));
-    assert.deepEqual(kotlinSet('LIST_VIEW_SORT_OPTIONS'), [...coreList('task-list-sort-options.ts', 'TASK_LIST_SORT_OPTIONS').filter((option) => option !== 'priority'), 'completed']);
+    assert.deepEqual(kotlinSet('LIST_VIEW_SORT_OPTIONS'), [...coreList('task-list-sort-options.ts', 'TASK_LIST_SORT_OPTIONS'), 'completed']);
     assert.match(readFileSync(resolve(app, '../../packages/core/src/task-list-sort-options.ts'), 'utf8'),
-        /DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy\[\] = \[\s+\.\.\.TASK_LIST_SORT_OPTIONS\.filter\(\(option\) => option !== 'priority'\),\s+'completed',\s+\];/);
+        /DONE_TASK_LIST_SORT_OPTIONS: readonly TaskSortBy\[\] = \[\s+\.\.\.TASK_LIST_SORT_OPTIONS,\s+'completed',\s+\];/);
     const calendar = source('CalendarSettings.kt');
     assert.match(calendar, /rememberLauncherForActivityResult\(ActivityResultContracts\.OpenDocument\(\)\) \{ uri -> uri\?\.let \{ screen\.addFile\(it, revision\) \} \}/,
         'the local .ics picker is OpenDocument, feeding addFile');

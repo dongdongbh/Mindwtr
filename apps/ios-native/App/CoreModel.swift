@@ -21588,7 +21588,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let options = try await query("projectTaskSortOptions", [try json(["projectId": projectID])])
         let project = options.object("project")
         let choices = options.objects("choices")
-        let sorts = ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc"]
+        let sorts = ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc"]
         guard options.count == 6, options.text("revision") == revision, !revision.isEmpty,
               let canEdit = options["canEdit"] as? NSNumber, CFGetTypeID(canEdit) == CFBooleanGetTypeID(),
               project.count == 7, project.text("id") == projectID, project["title"] is String,
@@ -32957,7 +32957,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func validHistorySort(_ value: String) -> Bool {
-        ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc", "completed"].contains(value)
+        ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc", "completed"].contains(value)
     }
 
     func setReferenceOption(_ key: String, value: Any) async {

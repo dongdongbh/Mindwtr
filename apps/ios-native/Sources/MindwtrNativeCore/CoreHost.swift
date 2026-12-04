@@ -20617,8 +20617,8 @@ private final class Engine: @unchecked Sendable {
     private static func isProjectTaskSort(_ value: Any?, chosen: Bool = false) -> Bool {
         if !chosen && value is NSNull { return true }
         guard let sort = value as? String else { return false }
-        return (chosen ? ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc"]
-                       : ["due", "start", "review", "timeEstimate", "title", "created", "created-desc", "completed"]).contains(sort)
+        return (chosen ? ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc"]
+                       : ["due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc", "completed"]).contains(sort)
     }
 
     private static func validProjectTaskSortResult(_ result: [String: Any], projectID: String) -> Bool {
@@ -20647,7 +20647,7 @@ private final class Engine: @unchecked Sendable {
               Self.isProjectTaskSort(options["effectiveSortBy"], chosen: true),
               let effective = options["effectiveSortBy"] as? String,
               let label = options["label"] as? String, label.utf16.count <= 100_000,
-              let choices = options["choices"] as? [[String: Any]], !choices.isEmpty, choices.count <= 8,
+              let choices = options["choices"] as? [[String: Any]], !choices.isEmpty, choices.count <= 9,
               choices.allSatisfy({ choice in
                   Set(choice.keys) == Set(["id", "label", "selected"])
                     && Self.isProjectTaskSort(choice["id"], chosen: true)
@@ -27499,7 +27499,7 @@ private final class Engine: @unchecked Sendable {
                 guard Set(input.keys) == Set(["requestId", "sortBy", "expected"]),
                       let id = input["requestId"] as? String, id == UUID(uuidString: id)?.uuidString.lowercased(),
                       let sortBy = input["sortBy"] as? String,
-                      ["default", "due", "start", "review", "timeEstimate", "title", "created", "created-desc"].contains(sortBy),
+                      ["default", "due", "start", "review", "priority", "timeEstimate", "title", "created", "created-desc"].contains(sortBy),
                       let expected = input["expected"] as? [String: Any], Set(expected.keys) == Set(["sortBy"]),
                       expected["sortBy"] is NSNull || (expected["sortBy"] as? String).map({ $0.utf16.count <= 500 }) == true else {
                     throw HostFailure("INVALID_INPUT: Task list sort needs an exact choice, raw token, and lowercase UUID")

@@ -19536,6 +19536,11 @@
        false
       ],
       [
+       "priority",
+       "Priority",
+       false
+      ],
+      [
        "timeEstimate",
        "Time estimate",
        false
@@ -21026,6 +21031,11 @@
        false
       ],
       [
+       "priority",
+       "Priority",
+       false
+      ],
+      [
        "timeEstimate",
        "Time estimate",
        false
@@ -21256,6 +21266,11 @@
       [
        "review",
        "Review date",
+       false
+      ],
+      [
+       "priority",
+       "Priority",
        false
       ],
       [
