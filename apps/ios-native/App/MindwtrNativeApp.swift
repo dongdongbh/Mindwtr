@@ -1171,6 +1171,7 @@ final class AppLockController: ObservableObject {
     @Published private(set) var authenticating = false
     @Published private(set) var errorKey: String?
     @Published private(set) var nonce = 0
+    @Published private(set) var deviceUnavailable = false
     var relockDelayMinutes = 0
     private var relockPolicy = NativeAppLockRelockPolicy()
     private var promptedNonce = -1
@@ -1184,15 +1185,26 @@ final class AppLockController: ObservableObject {
     var testOutcomes: [String] = []
 #endif
     var concealed: Bool { enabled == nil || locked }
+    private var enforced: Bool { enabled == true && !deviceUnavailable }
 
     func saved(_ value: Bool, justEnabled: Bool = false) {
         let firstRead = enabled == nil
         let changed = enabled != value
         if changed { enabled = value }
-        if firstRead || changed || justEnabled { relockPolicy.reset() }
-        if !value { clearLock() }
+        if firstRead || changed || justEnabled {
+            relockPolicy.reset()
+            deviceUnavailable = value && !justEnabled && !deviceCanAuthenticate()
+        }
+        if !value || deviceUnavailable { clearLock() }
         else if justEnabled && phase != .background && successfulAuthenticationGeneration == authenticationGeneration { clearLock() }
         else if firstRead || changed { lock() }
+    }
+
+    private func deviceCanAuthenticate() -> Bool {
+#if DEBUG && targetEnvironment(simulator)
+        if let next = testOutcomes.first { return next != "unavailable" }
+#endif
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
     private func clearLock() {
@@ -1213,7 +1225,7 @@ final class AppLockController: ObservableObject {
     }
 
     func concealSnapshot() {
-        guard enabled != false, privacyCovers.isEmpty else { return }
+        guard enabled != false, !deviceUnavailable, privacyCovers.isEmpty else { return }
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows where window.isKeyWindow {
                 let cover = UIView(frame: window.bounds)
@@ -1231,11 +1243,11 @@ final class AppLockController: ObservableObject {
         let previous = phase
         phase = next
         if previous == .active && next != .active && !authenticating {
-            relockPolicy.leave(unlocked: enabled == true && !locked, now: Date().timeIntervalSince1970)
+            relockPolicy.leave(unlocked: enforced && !locked, now: Date().timeIntervalSince1970)
         }
         if next == .active {
             let warmReturn = relockPolicy.resume(delayMinutes: relockDelayMinutes, now: Date().timeIntervalSince1970)
-            if enabled == true && locked && !authenticating && warmReturn {
+            if enforced && locked && !authenticating && warmReturn {
                 locked = false
                 errorKey = nil
                 NSLog("Native App lock warm return releaseCheck=v1.3.9/ios-app-lock-delay outcome=within-delay")
@@ -1250,27 +1262,28 @@ final class AppLockController: ObservableObject {
         if next == .background {
             authenticationGeneration += 1
             context?.invalidate()
-            if enabled == true { lock() }
+            if enforced { lock() }
         } else if previous == .active && next == .inactive && !authenticating {
             authenticationGeneration += 1
-            if enabled == true { lock() }
+            if enforced { lock() }
         }
     }
 
     func autoUnlock(label: (String) -> String) async {
-        guard enabled == true, locked, phase == .active, !authenticating, promptedNonce != nonce else { return }
+        guard enforced, locked, phase == .active, !authenticating, promptedNonce != nonce else { return }
         let candidate = nonce
         do { try await Task.sleep(nanoseconds: 250_000_000) } catch { return }
-        guard candidate == nonce, enabled == true, locked, phase == .active, !authenticating,
+        guard candidate == nonce, enforced, locked, phase == .active, !authenticating,
               promptedNonce != candidate else { return }
         promptedNonce = candidate
         await unlock(label: label)
     }
 
     func unlock(label: (String) -> String) async {
-        guard enabled == true, locked else { return }
+        guard enforced, locked else { return }
         promptedNonce = nonce
         if await authenticate(reason: label("appLock.prompt"), label: label) { locked = false }
+        else if errorKey == "appLock.unavailable" { deviceUnavailable = true; clearLock() }
     }
 
     func authenticate(reason: String, label: (String) -> String) async -> Bool {
@@ -1688,6 +1701,7 @@ private struct AppLockRoot: View {
         }
         .onChange(of: scheme) { next in model.widgetAppearanceChanged(next == .dark ? .dark : .light) }
         .onChange(of: lock.enabled) { _ in model.searchPolicyChanged() }
+        .onChange(of: lock.deviceUnavailable) { unavailable in if unavailable { model.logAppLockDeviceUnavailable() } }
         .onChange(of: lock.authenticating) { _ in model.foregroundGateChanged(); model.searchPolicyChanged() }
         .onChange(of: model.appLockActive) { _ in model.searchPolicyChanged() }
         .onChange(of: foreground) { next in

@@ -277,13 +277,27 @@ final class NativeAttachmentFilesTests: XCTestCase {
                          prefix + "../documents/file", prefix + "%2e%2e/documents/file", prefix + "%2E%2E%2Fdocuments/file",
                          prefix + "file?credential=private", prefix + "file#fragment", prefix + "file%00suffix", prefix + "file\0suffix"]
         for uri in forbidden {
-            for op in ["getInfo", "readBytes", "sha256File", "makeDirectory", "delete"] {
+            for op in ["readBytes", "sha256File", "makeDirectory", "delete"] {
                 assertError(.invalidRequest) { _ = try self.call(["op": op, "uri": uri]) }
             }
+            XCTAssertEqual(try call(["op": "getInfo", "uri": uri]).value as? [String: Bool], ["exists": false], uri)
             assertError(.invalidRequest) { try self.files.deleteNow(uri) }
         }
         XCTAssertEqual(try Data(contentsOf: outside), Data("private".utf8))
         XCTAssertEqual(try names(cache), [])
+    }
+
+    func testAnotherDevicesAttachmentPathIsNotOnThisDeviceButAnotherAppContainerStaysRefused() throws {
+        for uri in ["file:///Users/synthetic/Desktop/report.pdf", "file:///C:/Users/synthetic/report.pdf", "content://com.android.providers/document/7",
+                    "C:\\Users\\synthetic\\report.pdf", "/home/synthetic/report.pdf"] {
+            XCTAssertEqual(try call(["op": "getInfo", "uri": uri]).value as? [String: Bool], ["exists": false], uri)
+            assertError(.invalidRequest) { _ = try self.call(["op": "readBytes", "uri": uri]) }
+        }
+        for uri in ["file:///var/mobile/Containers/Data/Application/00000000-0000-4000-8000-000000000001/Documents/attachments/a.pdf",
+                    "file:///private/var/mobile/Containers/Shared/AppGroup/00000000-0000-4000-8000-000000000002/attachments/a.pdf"] {
+            assertError(.invalidRequest) { _ = try self.call(["op": "getInfo", "uri": uri]) }
+        }
+        assertError(.invalidRequest) { _ = try self.call(["op": "getInfo", "uri": ""]) }
     }
 
     func testConfiguredRootsCanBeReadButNeverRemovedMovedOrOverwritten() throws {

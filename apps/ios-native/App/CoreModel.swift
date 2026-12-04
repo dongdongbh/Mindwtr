@@ -849,6 +849,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             self?.settingsDropboxAuthorizationCurrent(requestID) == true
         })
     }
+    #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+    private func makeFixtureServerDropboxAuthorization() -> NativeDropboxAuthorization? {
+        NativeDropboxAuthorization.fixtureServer(admission: { [weak self] requestID in
+            self?.settingsDropboxAuthorizationCurrent(requestID) == true
+        })
+    }
+    #endif
     private func nativeDropboxHostCurrent() -> Bool {
         guard let expected = nativeDropboxAuthorizationHost else { return false }
         return host === expected && expected.workspaceMode == .personal && ready && workspaceAdmissionsOpen
@@ -8090,11 +8097,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskAttachmentDownloadTestThrowOnce = arguments.contains("--native-task-download-command-throw-once")
                     taskAttachmentDownloadTestDelayOnce = arguments.contains("--native-task-download-delay-reply-once")
                     taskAttachmentDownloadTestMalformedOnce = arguments.contains("--native-task-download-malformed-reply-once")
+                    var dropboxFixture: NativeDropboxAuthorization?
+                    #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+                    if arguments.contains("--native-dropbox-fixture-server") { dropboxFixture = makeFixtureServerDropboxAuthorization() }
+                    #endif
                     host = CoreHost(databaseURL: database, bundleURL: bundle,
                         deviceStorage: (directory, namespace),
                         isolatedTestID: identifier,
                         cloudKitAccountFixture: arguments.contains("--native-cloudkit-no-account") ? "noAccount"
-                            : arguments.contains("--native-cloudkit-fixture") ? "available" : nil)
+                            : arguments.contains("--native-cloudkit-fixture") ? "available" : nil,
+                        dropboxServerFixture: dropboxFixture != nil, dropboxAuthorization: dropboxFixture?.binding)
+                    if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
                     if arguments.contains("--native-board-move-commit-failure-once"), !boardMoveFixtureConfigured {
                         try await host!.configureIsolatedBoardMoveCommitFailureOnce()
@@ -50034,5 +50047,17 @@ extension CoreModel {
         shortcutsSnapshotLastObservation = nil
         guard let selection = shortcutIntakeSelection, let file = NativeShortcutsSnapshotFile.live(selection: selection) else { return }
         try? file.withdrawForAppLock()
+    }
+}
+
+extension CoreModel {
+    func logAppLockDeviceUnavailable() {
+        guard let currentHost = host else { return }
+        Task {
+            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS App lock skipped without a device passcode",
+                try self.json(["releaseCheck": "v1.4.0/app-lock-device-local", "outcome": "device-unavailable"]),
+            ]))
+        }
     }
 }

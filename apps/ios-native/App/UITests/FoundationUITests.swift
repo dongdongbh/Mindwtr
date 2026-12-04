@@ -40256,6 +40256,43 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["sync-dropbox-connection-status"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
+
+    func testDropboxConnectStaysSelectedAfterLeavingSettingsAndAfterRelaunch() throws {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let option = app.buttons["sync-option-dropbox"]
+        boardEnabled(option, timeout: 30)
+        boardTap(app, "sync-option-dropbox")
+        let status = app.staticTexts["sync-dropbox-connection-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 30))
+        XCTAssertEqual(status.label, "Status: Not connected")
+        let connect = app.buttons["sync-dropbox-connect"]
+        revealPagedElement(app, connect, in: app.scrollViews["sync-screen"])
+        boardEnabled(connect, timeout: 30)
+        boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        XCTAssertTrue(app.buttons["sync-option-dropbox"].isSelected)
+        boardTap(app, "sync-back")
+        XCTAssertTrue(app.scrollViews["sync-screen"].waitForNonExistence(timeout: 30))
+        boardEnabled(app.buttons["settings-back"], timeout: 30)
+        boardTap(app, "settings-back")
+        XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 30))
+        task371OpenSync(app, openFlow: false, backend: "dropbox")
+        XCTAssertTrue(status.waitForExistence(timeout: 30))
+        XCTAssertEqual(status.label, "Status: Connected")
+        boardTap(app, "sync-back")
+        XCTAssertTrue(app.scrollViews["sync-screen"].waitForNonExistence(timeout: 30))
+        app.terminate(); app.launch(); task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "dropbox")
+        XCTAssertTrue(status.waitForExistence(timeout: 30))
+        XCTAssertEqual(status.label, "Status: Connected")
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
 }
 
 
@@ -43801,5 +43838,141 @@ extension FoundationUITests {
         boardTap(app, "capture-save")
         boardEnabled(app.buttons["FileSync error still editable"], timeout: 30)
         task337NoRestartGate(app, timeout: 3)
+    }
+}
+
+extension FoundationUITests {
+    func testAppLockWithoutDevicePasscodeNeverBlocks() {
+        let app = uiApp(), library = seedLibrary(app, seedDocument())
+        let base = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = base + ["--native-app-lock-auth", "success,unavailable"]
+        app.launch(); task97Open(app)
+        task102LockToggle(app).tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "1"), evaluatedWith: app.switches["general-app-lock"])
+        waitForExpectations(timeout: 20)
+        XCUIDevice.shared.press(.home); app.activate()
+        boardEnabled(app.buttons["general-back"], timeout: 30)
+        XCTAssertFalse(app.buttons["app-lock-unlock"].exists, "A passcode-less device opens the app instead of the lock screen")
+        boardTap(app, "general-back"); task97Open(app)
+        XCTAssertTrue(app.staticTexts["general-app-lock-unavailable"].waitForExistence(timeout: 10))
+        XCTAssertEqual(task102LockToggle(app).value as? String, "1")
+        XCUIDevice.shared.press(.home); app.activate()
+        boardEnabled(app.buttons["general-back"], timeout: 30)
+        XCTAssertFalse(app.buttons["app-lock-unlock"].exists, "Returning to the app does not lock again")
+        app.terminate()
+
+        app.launchArguments = base + ["--native-app-lock-auth", "unavailable"]
+        app.launch()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        XCTAssertFalse(app.buttons["app-lock-unlock"].exists, "A cold launch skips the lock screen")
+        task97Open(app)
+        XCTAssertTrue(app.staticTexts["general-app-lock-unavailable"].waitForExistence(timeout: 10))
+        XCTAssertEqual(task102LockToggle(app).value as? String, "1")
+        app.terminate()
+    }
+}
+
+extension FoundationUITests {
+    private func persistForeignFileSeed() -> String {
+        seedDocument(tasks: [seedTask("persist-foreign-task", "Persist foreign file task", ["attachments": [[
+            "id": "persist-foreign-attachment", "kind": "file", "title": "Synthetic report.pdf",
+            "uri": "file:///Users/synthetic/Desktop/Synthetic%20report.pdf",
+            "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]]])])
+    }
+
+    private func persistBackendAfterLeavingAndRelaunch(_ app: XCUIApplication, backend: String,
+                                                       reopened: () -> Void = {}, configure: () throws -> Void) throws {
+        continueAfterFailure = false
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app)
+        try configure()
+        let proceed = app.buttons["sync-missing-files-continue"]
+        if proceed.waitForExistence(timeout: 10) { proceed.tap() }
+        boardEnabled(app.buttons["sync-back"], timeout: 90)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "sync-progress").firstMatch.waitForNonExistence(timeout: 90))
+        XCTAssertTrue(app.buttons["sync-option-" + backend].isSelected, backend + " is selected after it is set up")
+        boardTap(app, "sync-back")
+        XCTAssertTrue(app.scrollViews["sync-screen"].waitForNonExistence(timeout: 30))
+        boardEnabled(app.buttons["settings-back"], timeout: 30); boardTap(app, "settings-back")
+        XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 30))
+        task371OpenSync(app, openFlow: false, backend: backend)
+        reopened()
+        boardTap(app, "sync-back")
+        XCTAssertTrue(app.scrollViews["sync-screen"].waitForNonExistence(timeout: 30))
+        app.terminate(); app.launch(); task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: backend)
+        reopened()
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testSyncChoiceStaysAfterLeavingSettingsFile() throws {
+        let folder = try fileSyncFolder(), app = fileSyncApp(persistForeignFileSeed(), folder: folder)
+        try persistBackendAfterLeavingAndRelaunch(app, backend: "file") {
+            let screen = app.scrollViews["sync-screen"], option = app.buttons["sync-option-file"]
+            revealPagedElement(app, option, in: screen); boardTap(app, "sync-option-file")
+            let select = app.buttons["sync-select-folder"]
+            boardEnabled(select, timeout: 30); revealPagedElement(app, select, in: screen); boardTap(app, "sync-select-folder")
+        }
+    }
+
+    func testSyncChoiceStaysAfterLeavingSettingsWebDAV() throws {
+        let server = try localWebDAV(), collection = try localWebDAVCollection()
+        let app = uiApp(), library = seedLibrary(app, persistForeignFileSeed())
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        try persistBackendAfterLeavingAndRelaunch(app, backend: "webdav") {
+            task322WebDav(app)
+            task322Type(app, "sync-url", collection)
+            task322Type(app, "sync-username", server.user)
+            task322Type(app, "sync-password", server.password, secure: true)
+            revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-save")
+        }
+    }
+
+    func testSyncChoiceStaysAfterLeavingSettingsSelfHosted() throws {
+        guard let cloud = try localCloud("native-selfhosted-402-") else { throw XCTSkip("Needs the run's local self-hosted fixture in MINDWTR_LOCAL_CLOUD") }
+        let app = uiApp(), library = seedLibrary(app, persistForeignFileSeed())
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        try persistBackendAfterLeavingAndRelaunch(app, backend: "selfhosted") {
+            let option = app.buttons["sync-option-selfhosted"]
+            boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-option-selfhosted")
+            let address = app.textFields["sync-url"]
+            boardEnabled(address, timeout: 30); revealPagedElement(app, address, in: app.scrollViews["sync-screen"])
+            address.tap(); address.typeText(cloud.url)
+            task322Type(app, "sync-token", cloud.token, secure: true)
+            revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-save")
+        }
+    }
+
+    func testSyncChoiceStaysAfterLeavingSettingsDropbox() throws {
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, persistForeignFileSeed())
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server"]
+        let status = app.staticTexts["sync-dropbox-connection-status"]
+        try persistBackendAfterLeavingAndRelaunch(app, backend: "dropbox", reopened: {
+            XCTAssertTrue(status.waitForExistence(timeout: 30)); XCTAssertEqual(status.label, "Status: Connected")
+        }) {
+            boardEnabled(app.buttons["sync-option-dropbox"], timeout: 30)
+            revealPagedElement(app, app.buttons["sync-option-dropbox"], in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-option-dropbox")
+            let connect = app.buttons["sync-dropbox-connect"]
+            boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-dropbox-connect")
+        }
+    }
+
+    func testSyncChoiceStaysAfterLeavingSettingsICloud() throws {
+        #if targetEnvironment(simulator)
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, persistForeignFileSeed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-cloudkit-fixture", "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        try persistBackendAfterLeavingAndRelaunch(app, backend: "cloudkit") {
+            let option = app.buttons["sync-option-cloudkit"]
+            revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+            boardTap(app, "sync-option-cloudkit")
+        }
+        #else
+        throw XCTSkip("The controlled CloudKit fixture is simulator-only")
+        #endif
     }
 }

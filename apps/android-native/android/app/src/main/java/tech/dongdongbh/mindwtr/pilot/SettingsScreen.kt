@@ -403,7 +403,8 @@ private fun GeneralSettings(model: InboxViewModel, view: JSONObject) = with(mode
     Card {
 
         val lock = privacy.getJSONObject("appLock")
-        SettingRow(lock.getString("label"), lock.getString("description"), failure = model.lock.switchFailure(lock)) {
+        val lockNote = if (model.lock.deviceUnavailable && lock.getBoolean("value")) "\n" + t("appLock.unavailable") else ""
+        SettingRow(lock.getString("label"), lock.getString("description") + lockNote, failure = model.lock.switchFailure(lock)) {
             RnSwitch(lock.getBoolean("value"), model.failedAction == null && !model.lock.authenticating, lock.getString("label"), theme.generalSwitch) { model.lock.toggle(lock) }
         }
 

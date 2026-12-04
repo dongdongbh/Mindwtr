@@ -255,6 +255,23 @@ export const restoreDeviceLocalAiSettings = (merged: AppData, deviceLocal: AppDa
     return { ...merged, settings: { ...merged.settings, ai } };
 };
 
+const restoreDeviceLocalSecurity = (merged: AppData, deviceLocal: AppData): AppData => {
+    const security = deviceLocal.settings.security;
+    if (security === undefined || isDeepJsonEqual(security, merged.settings.security)) return merged;
+    logInfo('Synced App Lock value ignored', {
+        scope: 'sync',
+        context: {
+            releaseCheck: 'v1.4.0/app-lock-device-local',
+            outcome: 'synced-ignored',
+            enabled: security.mobileAppLockEnabled === true,
+        },
+    });
+    return { ...merged, settings: { ...merged.settings, security: cloneSettingValue(security) } };
+};
+
+export const restoreDeviceLocalSettings = (merged: AppData, deviceLocal: AppData): AppData =>
+    restoreDeviceLocalSecurity(restoreDeviceLocalAiSettings(merged, deviceLocal), deviceLocal);
+
 const SETTINGS_SYNC_GROUP_KEYS: SettingsSyncGroup[] = ['appearance', 'language', 'gtd', 'externalCalendars', 'ai', 'savedFilters'];
 const SETTINGS_SYNC_UPDATED_AT_KEYS: Array<SettingsSyncGroup | 'preferences'> = ['preferences', ...SETTINGS_SYNC_GROUP_KEYS];
 

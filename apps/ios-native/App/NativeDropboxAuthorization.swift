@@ -262,6 +262,32 @@ private extension UInt8 {
     var isHexDigit: Bool { (48...57).contains(self) || (65...70).contains(self) || (97...102).contains(self) }
 }
 
+#if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+extension NativeDropboxAuthorization {
+    private final class FixtureServerBrowser: NativeDropboxBrowser {
+        let callback: @Sendable (URL?, Error?) -> Void
+        let reply: URL?
+        init(url: URL, callback: @escaping @Sendable (URL?, Error?) -> Void) {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let value = { (name: String) in query.first(where: { $0.name == name })?.value }
+            reply = value("redirect_uri").flatMap { redirect in value("state").flatMap { URL(string: redirect + "?state=" + $0 + "&code=synthetic-code") } }
+            self.callback = callback
+        }
+        func start() -> Bool {
+            guard let reply else { return false }
+            callback(reply, nil)
+            return true
+        }
+        func cancel() {}
+    }
+    static func fixtureServer(admission: @escaping @MainActor (String) -> Bool) -> NativeDropboxAuthorization? {
+        guard let configuration = try? NativeDropboxConfiguration(clientID: "SyntheticPublic123", redirectURI: "mindwtr-native-dev://redirect") else { return nil }
+        return NativeDropboxAuthorization(configuration: configuration, admission: admission,
+            browserFactory: { url, _, callback in FixtureServerBrowser(url: url, callback: callback) })
+    }
+}
+#endif
+
 #if DEBUG && targetEnvironment(simulator)
 extension NativeDropboxAuthorization {
     static func runControlledFixture() async -> Bool {

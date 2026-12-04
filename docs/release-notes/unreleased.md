@@ -16,7 +16,11 @@ Changes collected since the latest stable release.
 
 - Desktop accessibility: Settings fields such as the WebDAV password and the self-hosted token now carry their visible names for screen readers, and notifications are announced reliably and show above open dialogs. The workspace switcher and the More options menus now move focus into the menu, support the arrow, Home and End keys, and return focus to their button on Escape. URL, user name, password and key fields no longer spell-check or auto-capitalize, and the project view no longer smooth-scrolls when the system asks for reduced motion. Escape now closes only the top layer: a date picker inside a dialog, or the Save Search prompt over search. A confirmation that deletes or discards data now starts on Cancel. Calendar month days open the day view from a real button, and the sidebar's last sync time follows your 12-hour or 24-hour setting.
 
+- iOS and Android: App Lock no longer locks you out on a phone with no passcode, Face ID, Touch ID or screen lock. The app opens, and Settings › General says a device passcode is needed. Sync also can no longer turn App Lock back on after you turned it off.
+
 - iOS: Settings › Sync always offers Dropbox when the app supports it. Before, it could be missing until the app restarted.
+
+- iOS and Android: turning on Dropbox, WebDAV, self-hosted, File or iCloud sync no longer falls back to Off when a task has a file that only another device has. The chosen sync method now stays selected after you leave Settings or restart the app. Before, Dropbox could also show Not connected when you opened Settings › Sync again.
 
 - iOS: choosing a File sync folder works on the iPhone again, a folder under On My iPhone keeps syncing after an app update, and a folder with attachments keeps syncing. File sync works with sync encryption again, and File and Dropbox sync run on their own again when the app opens, comes back, or after an edit, as in 1.3.9. A failed automatic sync no longer asks you to close and reopen the app.
 

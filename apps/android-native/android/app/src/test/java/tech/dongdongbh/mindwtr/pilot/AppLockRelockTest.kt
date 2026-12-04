@@ -70,4 +70,10 @@ class AppLockRelockTest {
         clock.now += 1_000
         assertFalse(lock.returned())
     }
+
+    @Test fun onlyAKnownMissingDeviceLockSkipsTheLock() {
+        assertTrue(skipsLockWithoutDeviceCredential(false))
+        assertFalse(skipsLockWithoutDeviceCredential(true))
+        assertFalse(skipsLockWithoutDeviceCredential(null))
+    }
 }

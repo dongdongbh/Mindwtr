@@ -4,96 +4,6 @@ import Security
 import XCTest
 @testable import MindwtrNativeCore
 
-private final class DropboxAutomaticStore: @unchecked Sendable {
-    private let lock = NSLock()
-    private var files: [String: (bytes: Data, rev: String)] = [:]
-    private var revision = 0
-    private var unexpected: [String] = []
-    private var uploads = 0
-    var current = true
-    var observed: (uploads: Int, unexpected: [String]) { lock.lock(); defer { lock.unlock() }; return (uploads, unexpected) }
-    func text(_ path: String) -> String? { lock.lock(); defer { lock.unlock() }; return files[path].map { String(decoding: $0.bytes, as: UTF8.self) } }
-    var isCurrent: Bool { lock.lock(); defer { lock.unlock() }; return current }
-    func setCurrent(_ value: Bool) { lock.lock(); current = value; lock.unlock() }
-
-    private func metadata(_ path: String, _ entry: (bytes: Data, rev: String)) -> [String: Any] {
-        [".tag": "file", "rev": entry.rev, "path_lower": path, "path_display": path,
-         "name": String(path.split(separator: "/").last ?? ""), "size": entry.bytes.count, "id": "id:" + path]
-    }
-    private func encoded(_ value: Any) -> Data { (try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])) ?? Data() }
-    private let missing = Data("{\"error_summary\":\"path/not_found/..\",\"error\":{\".tag\":\"path\",\"path\":{\".tag\":\"not_found\"}}}".utf8)
-
-    func respond(_ request: URLRequest, body: Data) -> (Int, Data, [String: String]) {
-        lock.lock(); defer { lock.unlock() }
-        let url = request.url?.absoluteString ?? ""
-        guard request.httpMethod == "POST" else { unexpected.append(url); return (400, Data(), [:]) }
-        if url == "https://api.dropboxapi.com/oauth2/token" {
-            return (200, Data("{\"access_token\":\"controlled-refreshed\",\"expires_in\":14400}".utf8), [:])
-        }
-        guard request.value(forHTTPHeaderField: "Authorization") == "Bearer controlled-refreshed" else { unexpected.append(url); return (401, Data(), [:]) }
-        let header = request.value(forHTTPHeaderField: "Dropbox-API-Arg").map { Data($0.utf8) } ?? body
-        let arg = (try? JSONSerialization.jsonObject(with: header)) as? [String: Any] ?? [:]
-        let path = (arg["path"] as? String ?? "").lowercased()
-        switch url {
-        case "https://api.dropboxapi.com/2/files/get_metadata":
-            guard let entry = files[path] else { return (409, missing, [:]) }
-            return (200, encoded(metadata(path, entry)), [:])
-        case "https://api.dropboxapi.com/2/files/list_folder":
-            return (200, encoded(["entries": files.map { metadata($0.key, $0.value) }, "has_more": false, "cursor": "end"]), [:])
-        case "https://content.dropboxapi.com/2/files/download":
-            guard let entry = files[path] else { return (409, missing, [:]) }
-            return (200, entry.bytes, ["Dropbox-API-Result": String(decoding: encoded(metadata(path, entry)), as: UTF8.self)])
-        case "https://content.dropboxapi.com/2/files/upload":
-            let mode = arg["mode"] as? [String: Any], tag = mode?[".tag"] as? String
-            if tag == "add" && files[path] != nil || tag == "update" && files[path]?.rev != mode?["update"] as? String {
-                return (409, Data("{\"error_summary\":\"path/conflict/..\",\"error\":{\".tag\":\"path\",\"path\":{\".tag\":\"conflict\"}}}".utf8), [:])
-            }
-            revision += 1; uploads += 1
-            let entry = (bytes: body, rev: "rev" + String(revision)); files[path] = entry
-            return (200, encoded(metadata(path, entry)), [:])
-        case "https://api.dropboxapi.com/2/files/delete_v2":
-            guard let entry = files.removeValue(forKey: path) else { return (409, missing, [:]) }
-            return (200, encoded(["metadata": metadata(path, entry)]), [:])
-        default:
-            unexpected.append(url); return (400, Data(), [:])
-        }
-    }
-}
-
-private final class DropboxAutomaticProtocol: URLProtocol {
-    private static let lock = NSLock()
-    private static var store: DropboxAutomaticStore?
-    static func install(_ value: DropboxAutomaticStore) { lock.lock(); store = value; lock.unlock() }
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func startLoading() {
-        Self.lock.lock(); let state = Self.store; Self.lock.unlock()
-        guard let state, let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return }
-        var body = request.httpBody ?? Data()
-        if body.isEmpty, let stream = request.httpBodyStream {
-            stream.open(); defer { stream.close() }
-            var buffer = [UInt8](repeating: 0, count: 4096)
-            while stream.hasBytesAvailable { let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }; body.append(buffer, count: count) }
-        }
-        let (status, bytes, extra) = state.respond(request, body: body)
-        var headers = ["Content-Type": "application/json", "Content-Length": String(bytes.count), "Date": HTTPURLResponse.dateFormatter.string(from: Date())]
-        for (name, value) in extra { headers[name] = value }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: bytes); client?.urlProtocolDidFinishLoading(self)
-    }
-    override func stopLoading() {}
-}
-
-private extension HTTPURLResponse {
-    static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.timeZone = TimeZone(identifier: "GMT")
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-        return formatter
-    }()
-}
-
 final class NativeDropboxAutomaticSyncTests: XCTestCase {
     private var root: URL!
     private var bundle: URL!
@@ -143,10 +53,10 @@ final class NativeDropboxAutomaticSyncTests: XCTestCase {
         try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(json(["@mindwtr_sync_backend": "cloud", "@mindwtr_cloud_provider": "dropbox",
             "@mindwtr_dropbox_tokens": try json(["accessToken": "expired-synthetic", "refreshToken": "controlled-refresh", "expiresAt": 0])]).utf8).write(to: manifest)
-        let store = DropboxAutomaticStore()
-        DropboxAutomaticProtocol.install(store)
+        let store = NativeDropboxFixtureServer()
+        NativeDropboxFixtureProtocol.install(store)
         let faults = HostIOFaults(), session = URLSessionConfiguration.ephemeral
-        session.protocolClasses = [DropboxAutomaticProtocol.self]
+        session.protocolClasses = [NativeDropboxFixtureProtocol.self]
         faults.httpConfiguration = session
         faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
         faults.secretStatus = { operation, _ in operation == "get" ? errSecItemNotFound : errSecSuccess }
@@ -182,5 +92,69 @@ final class NativeDropboxAutomaticSyncTests: XCTestCase {
         let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
         XCTAssertTrue(log.contains("v1.4.0/ios-dropbox-auto-sync"))
         await host.close()
+    }
+    private func syncSettings(_ host: CoreHost, _ command: String, _ input: [String: Any] = [:]) async throws -> [String: Any] {
+        try object(await host.foregroundSync(command: command, requestJSON: try json(input)))
+    }
+
+    private func selectedBackend(_ reply: [String: Any]) -> [String] {
+        let options = ((reply["value"] as? [String: Any])?["backend"] as? [String: Any])?["options"] as? [[String: Any]] ?? []
+        return options.filter { $0["selected"] as? Bool == true }.compactMap { $0["option"] as? String }
+    }
+
+    func testConnectedDropboxStaysTheSavedBackendAfterLeavingSyncAndAfterARestart() async throws {
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["@mindwtr_sync_backend": "off"]).utf8).write(to: manifest)
+        let store = NativeDropboxFixtureServer()
+        NativeDropboxFixtureProtocol.install(store)
+        let faults = HostIOFaults(), session = URLSessionConfiguration.ephemeral
+        session.protocolClasses = [NativeDropboxFixtureProtocol.self]
+        faults.httpConfiguration = session
+        faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
+        faults.secretStatus = { operation, _ in operation == "get" ? errSecItemNotFound : errSecSuccess }
+        let configuration = try NativeDropboxConfiguration(clientID: "SyntheticPublic123", redirectURI: "mindwtr-native-dev://redirect")
+        let binding = NativeDropboxAuthorizationBinding(configuration: configuration, isCurrent: { store.isCurrent }, authorize: { requestID in
+            NativeDropboxAuthorizationGrant(requestID: requestID, clientID: configuration.clientID, redirectURI: configuration.redirectURI,
+                code: "synthetic-code", codeVerifier: String(repeating: "v", count: 43))
+        }, cancel: { _ in })
+        let makeHost = { CoreHost(databaseURL: self.root.appendingPathComponent("core.sqlite"), bundleURL: self.bundle, faults: faults,
+            deviceStorage: (containerURL: self.container, bundleIdentifier: self.namespace), dropboxAuthorization: binding) }
+        let host = makeHost()
+        addTeardownBlock { await host.close() }
+        _ = try await host.start()
+        try await capture(host, "Synthetic Dropbox connect row")
+
+        let opened = try await syncSettings(host, "openSyncSettings")
+        XCTAssertEqual(opened["ok"] as? Bool, true, "\(opened)")
+        let selected = try await syncSettings(host, "selectSyncBackend", ["requestId": UUID().uuidString.lowercased(), "option": "dropbox"])
+        XCTAssertEqual(selected["ok"] as? Bool, true, "\(selected)")
+        let connected = try await syncSettings(host, "connectDropbox", ["requestId": UUID().uuidString.lowercased()])
+        XCTAssertEqual(connected["ok"] as? Bool, true, "\(connected)")
+        let shown = try await syncSettings(host, "syncSettings", ["draft": [String: Any]()])
+        XCTAssertEqual(selectedBackend(shown), ["dropbox"], "\(shown)")
+        XCTAssertEqual(((shown["value"] as? [String: Any])?["panel"] as? [String: Any])?["connected"] as? Bool, true, "\(shown)")
+        XCTAssertTrue(store.text("/data.json")?.contains("Synthetic Dropbox connect row") == true, "Connect runs the first sync like RN")
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])
+        XCTAssertEqual(saved["@mindwtr_sync_backend"] as? String, "cloud")
+        XCTAssertEqual(saved["@mindwtr_cloud_provider"] as? String, "dropbox")
+
+        let closed = try await syncSettings(host, "closeSyncSettings")
+        XCTAssertEqual(closed["ok"] as? Bool, true, "\(closed)")
+        store.setCurrent(false)
+        _ = try? await host.foregroundSync(command: "syncLeave", requestJSON: "{}")
+        store.setCurrent(true)
+        let reopened = try await syncSettings(host, "openSyncSettings")
+        XCTAssertEqual(selectedBackend(reopened), ["dropbox"], "Reopening Settings › Sync keeps Dropbox: \(reopened)")
+        _ = try await syncSettings(host, "closeSyncSettings")
+        await host.close()
+
+        let restarted = makeHost()
+        addTeardownBlock { await restarted.close() }
+        _ = try await restarted.start()
+        let cold = try await syncSettings(restarted, "openSyncSettings")
+        XCTAssertEqual(selectedBackend(cold), ["dropbox"], "A restart keeps Dropbox: \(cold)")
+        XCTAssertEqual(((cold["value"] as? [String: Any])?["panel"] as? [String: Any])?["connected"] as? Bool, true, "\(cold)")
+        XCTAssertEqual(store.observed.unexpected, [])
+        await restarted.close()
     }
 }

@@ -2164,6 +2164,10 @@ struct SettingsScreen: View {
             .tint(palette.tint).padding(14).disabled(!model.appLockCanChange)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("general-app-lock")
+            if model.appLock.enabled == true && model.appLock.deviceUnavailable {
+                Text(model.label("appLock.unavailable")).rnFont(13).foregroundStyle(palette.secondary)
+                    .accessibilityIdentifier("general-app-lock-unavailable")
+            }
             if model.appLock.enabled == true && !model.appLockDelayRow.isEmpty {
                 Button { model.openGeneralPreferencePicker("appLockRelockDelay") } label: {
                     HStack {

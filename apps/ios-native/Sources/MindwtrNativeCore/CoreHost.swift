@@ -1098,6 +1098,7 @@ public final class CoreHost: @unchecked Sendable {
     public convenience init(databaseURL: URL, bundleURL: URL,
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
+                            dropboxServerFixture: Bool = false,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1107,6 +1108,7 @@ public final class CoreHost: @unchecked Sendable {
             faults.cloudKitRequest = { try await fixture.call($0) }
         }
         #endif
+        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration() }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }
@@ -26919,6 +26921,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-reminder-lifecycle", "outcome": "confirmed"])
         case "Native iOS foreground activation refreshed":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-foreground-activation", "outcome": "refreshed"])
+        case "Native iOS App lock skipped without a device passcode":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.0/app-lock-device-local", "outcome": "device-unavailable"])
         case "Native iOS Inbox paging recovered":
             valid = Set(context.keys) == Set(["releaseCheck", "outcome", "count"])
                 && context["releaseCheck"] as? String == "v1.3.5/ios-inbox-paging"

@@ -459,6 +459,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
 
 
             ...(host.answersMissingFilesQuestion ? { confirmActivationWithoutFiles: (files: ActivationMissingAttachment[]) => new Promise<boolean>((resolve) => {
+                logMissingFilesAsked(host, files.length);
                 const current = screen;
                 if (!current || current.host !== host) {
                     resolve(false);
@@ -483,6 +484,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
             }) } : {}),
             ...(host.defersMissingFilesQuestion ? {
                 confirmActivationWithoutFiles: async (files: ActivationMissingAttachment[]) => {
+                    logMissingFilesAsked(host, files.length);
                     const current = screen;
                     if (!current || current.host !== host) return false;
                     const id = generateUUID();
@@ -500,6 +502,12 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
                 },
             } : {}),
         };
+    };
+
+    const logMissingFilesAsked = (host: NativeSyncSettingsHost, count: number) => {
+        Promise.resolve().then(() => host.log.info('Sync activation asked to continue without attachment files', {
+            scope: 'native-sync', force: true, extra: { releaseCheck: 'v1.4.0/sync-missing-files-asked', count: String(count) },
+        })).catch(() => undefined);
     };
 
     const missingFilesPrompt = (question: NonNullable<Screen['question']>): NativeSyncMissingFilesPrompt => {

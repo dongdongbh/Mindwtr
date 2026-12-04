@@ -261,6 +261,18 @@ class HostFilesTest {
         assertTrue(failure.get() is IOException)
     }
 
+    @Test fun anotherDevicesAttachmentPathIsNotOnThisDevice() {
+        val outside = File(folder.root, "outside.txt").apply { writeText("secret") }
+        val files = open()
+        for (foreign in listOf("file:///Users/synthetic/Desktop/report.pdf", "file:///var/mobile/Containers/Data/Application/x/Documents/a.pdf",
+                "/home/synthetic/report.pdf", "C:\\Users\\synthetic\\report.pdf", uri(outside))) {
+            val info = files.call(JSONObject().put("op", "getInfo").put("uri", foreign).toString()).value as JSONObject
+            assertEquals(foreign, false, info.getBoolean("exists"))
+            assertThrows(foreign, IllegalArgumentException::class.java) { files.call(JSONObject().put("op", "readBytes").put("uri", foreign).toString()) }
+        }
+        assertEquals("secret", outside.readText())
+    }
+
     @Test fun noAttachmentUriLeavesTheAppFolders() {
         val outside = File(folder.root, "outside.txt").apply { writeText("secret") }
         attachments().mkdirs()

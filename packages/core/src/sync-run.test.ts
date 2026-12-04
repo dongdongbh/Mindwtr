@@ -4882,6 +4882,55 @@ describe('device-local AI settings survive a disk-vs-memory reconcile', () => {
 });
 
 
+describe('App Lock stays device-local through a sync cycle', () => {
+    const lockOn: AppData['settings'] = { security: { mobileAppLockEnabled: true } };
+    const lockOff: AppData['settings'] = { security: { mobileAppLockEnabled: false } };
+
+    it('keeps App Lock off when it was turned off while the cycle ran', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')], lockOff),
+            remote: createData([createTask('t-remote', 'Remote task')]),
+            policy: { preSyncAttachmentsBeforeFastCheck: true },
+            io: {
+                syncAttachments: vi.fn(async () => cloneAppData(createData([createTask('t-1', 'Task')], lockOn))),
+                readRemote: vi.fn(async () => {
+                    harness.lastDataChangeAt += 1;
+                    return cloneAppData(harness.remote!);
+                }),
+            },
+        });
+
+        await run();
+
+        expect(harness.persisted.settings.security?.mobileAppLockEnabled).toBe(false);
+    });
+
+    it('keeps App Lock off when the disk copy still had it on', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')], lockOff),
+            remote: createData([createTask('t-remote', 'Remote task')]),
+        });
+        harness.persisted = cloneAppData(createData([createTask('t-1', 'Task')], lockOn));
+
+        await run();
+
+        expect(harness.persisted.settings.security?.mobileAppLockEnabled).toBe(false);
+    });
+
+    it('never turns App Lock on from a remote document', async () => {
+        const { harness, run } = createHarness({
+            local: createData([createTask('t-1', 'Task')]),
+            remote: createData([createTask('t-remote', 'Remote task')], lockOn),
+        });
+
+        await run();
+
+        expect(harness.persisted.settings.security).toBeUndefined();
+        expect(harness.remote?.settings.security).toBeUndefined();
+    });
+});
+
+
 describe('sliced cycle write safety (D9b W1, W3)', () => {
     const closers: (() => void)[] = [];
     afterEach(() => { closers.splice(0).forEach((close) => close()); });

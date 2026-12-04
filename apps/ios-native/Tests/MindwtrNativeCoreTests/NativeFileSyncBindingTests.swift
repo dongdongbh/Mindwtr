@@ -410,7 +410,7 @@ final class NativeFileSyncBindingTests: XCTestCase {
         XCTAssertEqual(observation.returned.wait(timeout: .now() + 0.02), .timedOut)
         observation.release.signal(); await call.value
         let error = await retirement.value
-        XCTAssertEqual(error, .unavailable, "Original unresolved screen outcome remains held after actual rollback")
+        XCTAssertEqual(error, .refused, "The unproven pick stays pending after the actual rollback, so retirement waits")
         XCTAssertEqual(observation.count("retirement-ack"), 0)
         XCTAssertGreaterThan(observation.count("secret-after-gate"), 0)
         XCTAssertEqual(observation.count("verification-failed"), 1)

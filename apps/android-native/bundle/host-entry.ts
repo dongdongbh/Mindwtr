@@ -710,7 +710,7 @@ const ensureIosManualSync = (): NativeSync => {
     }
     return iosManualSync ??= createIosManualSync();
 };
-const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBindings, dropbox: iosDropboxCapability,
+const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBindings, listRecoverySnapshots: undefined, dropbox: iosDropboxCapability,
                     ...(iosCloudKitAvailable() ? { cloudKit: {
                         ...iosCloudKitRecords, isAvailable: iosCloudKitAvailable,
                         getAccountStatus: () => iosCloudKitRecords.accountStatus(),
@@ -9407,6 +9407,13 @@ globalThis.MindwtrHost = {
                             || option === 'cloudkit' && iosCloudKitAvailable() || option === 'dropbox' && !!dropboxConfig);
                     }
                 }
+                if (name === 'connectDropbox' || name === 'openSyncSettings' && dropboxSelected) try {
+                    const saved = (await keyValue.get(SYNC_BACKEND_KEY))?.trim() === 'cloud' && (await keyValue.get(CLOUD_PROVIDER_KEY))?.trim() === 'dropbox';
+                    const shown = contract.getSyncSettings({});
+                    const connected = shown.ok && shown.value.panel?.kind === 'dropbox' && (shown.value.panel as { connected?: boolean }).connected === true;
+                    await diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios', message: 'Native iOS Dropbox saved backend checked',
+                        context: { releaseCheck: 'v1.4.0/ios-dropbox-saved', operation: name, outcome: saved ? 'saved' : 'not-saved', connected: String(connected) } }, { force: true });
+                } catch { }
                 if (currentTargetURI === undefined && !((name === 'syncChange' || name === 'syncPush') && storedResult?.skipped)
                     && (name !== 'projectAttachmentDownload' || result.ok && result.value && typeof result.value === 'object'
                     && 'status' in result.value && result.value.status === 'available')) try {
