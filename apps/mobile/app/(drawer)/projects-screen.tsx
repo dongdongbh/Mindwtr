@@ -1110,17 +1110,6 @@ export default function ProjectsScreen() {
                 {projectTagFilterActionLabel}
               </CompactText>
             </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t('projects.manageAreas')}
-              onPress={() => {
-                setManagerAreaId(null);
-                setShowAreaManager(true);
-              }}
-              style={[styles.areaSortButton, { borderColor: tc.border, minHeight: 44, justifyContent: 'center' }]}
-            >
-              <CompactText style={[styles.areaSortText, { color: tc.text }]}>{t('projects.manageAreas')}</CompactText>
-            </TouchableOpacity>
           </View>
           {showTagFilter ? renderProjectTagFilters() : null}
         </View>

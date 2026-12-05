@@ -192,11 +192,6 @@ struct ProjectsScreen: View {
                 }
                 .buttonStyle(.plain).disabled(!model.projectTagFilterInputEnabled)
                     .accessibilityIdentifier("projects-tag-filter-toggle")
-                Button(model.label("areas.manage")) { Task { await model.openAreaManager() } }
-                    .rnFont(12, .semibold).padding(.horizontal, 8).frame(minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
-                    .buttonStyle(.plain).disabled(!model.projectCreateInputEnabled)
-                    .accessibilityIdentifier("projects-manage-areas")
             }
             if model.projectTagFilterShown {
                 let tags = model.projectTagValues

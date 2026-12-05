@@ -288,8 +288,6 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
     Column(modifier) {
         Column(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("projects-list-controls")) {
             AddProjectField(model)
-            val manage = t("projects.manageAreas")
-            val shape = RoundedCornerShape(8.dp)
             val active = projectTagFilter != ALL_PROJECT_TAGS
             val heading = if (active) "${t("projects.tagFilter")}: ${projectTagLabel(projectTagFilter)}" else t("projects.tagFilter")
             val action = t(if (projectTagFilterOpen) "filters.hide" else "filters.show")
@@ -307,11 +305,6 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                             modifier = Modifier.weight(1f))
                         Text(action, style = rnText(12, 600), color = c.secondaryText, maxLines = 1, textAlign = TextAlign.End,
                             modifier = Modifier.widthIn(min = 48.dp))
-                    }
-                    Box(Modifier.heightIn(min = 44.dp).clip(shape).rnBorder(1.dp, c.border, shape)
-                        .clickable(enabled = writable && !busy, role = Role.Button) { openAreaManager() }
-                        .semantics { contentDescription = manage }.testTag("projects-manage-areas").padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        Text(manage, style = rnText(12, 600), color = c.text)
                     }
                 }
                 if (projectTagFilterOpen) ProjectTagChips(model)

@@ -191,9 +191,8 @@ try {
     let nodes = await tapExpecting(tab(await screen(), en['projects.title']) ?? fail('no Projects tab'), (current) => tabSelected(current, en['projects.title']), 'the Projects tab');
     nodes = await toTop();
     const closedLabel = `${en['projects.tagFilter']}, ${en['filters.show']}`;
-    check(toggle(nodes)['content-desc'] === closedLabel && toggle(nodes).checked === 'false' && Boolean(tagged(nodes, 'projects-manage-areas'))
-        && box(toggle(nodes))[1] < box(tagged(nodes, 'projects-manage-areas'))[3] && box(toggle(nodes))[3] > box(tagged(nodes, 'projects-manage-areas'))[1],
-        `RN's row: "${closedLabel}" on the same line as ${en['projects.manageAreas']}`);
+    check(toggle(nodes)['content-desc'] === closedLabel && toggle(nodes).checked === 'false' && !tagged(nodes, 'projects-manage-areas'),
+        `RN's row: "${closedLabel}" without the top ${en['projects.manageAreas']} button`);
     check(!nodes.some((node) => node['resource-id']?.endsWith('projects-tag-filter-option')), 'the chips stay hidden until Show');
     shot('closed-light');
 

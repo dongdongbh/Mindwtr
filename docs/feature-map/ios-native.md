@@ -209,8 +209,8 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Areas
 
-- Reach: Menu › Projects › Manage areas, or Project Details › Area. Settings › Manage › Areas also creates, edits and deletes Areas.
-- Selectors: `projects-manage-areas`, `area-manager-close`, `area-create-name`, `area-create-save`, `area-rename-save`, `area-order-sort-name`, `manage-area-add`, `manage-area-delete-confirm`
+- Reach: Settings › Manage › Areas creates, edits and deletes Areas; Project Details › Area and area heading menus also open area management.
+- Selectors: `project-area-manage`, `area-manager-close`, `area-create-name`, `area-create-save`, `area-rename-save`, `area-order-sort-name`, `manage-area-add`, `manage-area-delete-confirm`
 - Code: `apps/ios-native/App/ProjectsScreen.swift`, `apps/ios-native/App/SettingsScreen.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testArea…, testManageArea…, testProjectArea…)
 - Notes: Renaming to an existing name merges the Areas. Delete moves live projects and direct area tasks to Unassigned.

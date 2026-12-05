@@ -183,7 +183,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Selectors: `projects-list-controls`, `projects-tag-filter-toggle`, `projects-tag-filter-section`, `project-row-` (+ project id), `project-row-open-` (+ project id), `project-row-duplicate-` (+ project id), `project-row-delete-` (+ project id), `project-area-header-` (+ kind and area id), `project-area-menu-` (+ kind and area id)
 - Code: `apps/mobile/app/(drawer)/projects-screen.tsx`, `apps/mobile/app/(drawer)/(tabs)/projects.tsx`, `apps/mobile/components/projects-screen/ProjectRow.tsx`, `apps/mobile/components/projects-screen/ProjectAreaModals.tsx`
 - Checks: `apps/mobile/lib/projects-screen.test.tsx`, `apps/mobile/lib/projects-screen-sort.test.tsx`, `apps/mobile/components/projects-screen/ProjectRow.test.tsx`, `apps/mobile/components/projects-screen/ProjectAreaModals.test.tsx`
-- Notes: Projects are grouped by area. "Add new project..." creates a project. "Manage areas" renames and reorders areas.
+- Notes: Projects are grouped by area. "Add new project..." creates a project. Manage areas lives in Settings › Manage › Areas (and area heading menus or project Area pickers).
 
 ## Project detail
 

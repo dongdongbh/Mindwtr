@@ -253,7 +253,7 @@ try {
     nodes = await tapExpecting(tagged(nodes, 'project-task-reorder-toggle'), (current) => !tagged(current, 'project-reorder-list') && inProject(current), 'Reorder left with Done');
     check(true, 'Done leaves Reorder and keeps the project open');
     await back();
-    nodes = await waitFor('the Projects list', (current) => !inProject(current) && Boolean(tagged(current, 'projects-manage-areas')), 10_000);
+    nodes = await waitFor('the Projects list', (current) => !inProject(current) && Boolean(tagged(current, 'projects-tag-filter-toggle')), 10_000);
     check(true, 'a further Back leaves the project');
 
     sh('cmd uimode night yes');

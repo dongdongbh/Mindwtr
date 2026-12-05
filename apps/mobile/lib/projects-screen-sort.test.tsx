@@ -280,13 +280,12 @@ const renderScreen = async () => {
 };
 
 describe('ProjectsScreen per-project sort persistence', () => {
-  it('opens area management directly from the Projects list', async () => {
+  it('does not render a top Manage areas button on the Projects list', async () => {
     routeParams.current = {};
     const tree = await renderScreen();
     expect(modalCapture.overlayVisible).toBe(false);
     expect(modalCapture.areaManagerVisible).toBe(false);
-    act(() => tree.root.findByProps({ accessibilityLabel: 'projects.manageAreas' }).props.onPress());
-    expect(modalCapture.areaManagerVisible).toBe(true);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'projects.manageAreas' })).toHaveLength(0);
   });
 
   it('initializes the sort to default when the project has no persisted sort', async () => {
