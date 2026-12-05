@@ -761,11 +761,28 @@ private fun ManageAreas(model: InboxViewModel, page: SettingsPage) = with(model.
         }
     }
     areas.menuText("empty")?.let { Text(it, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(16.dp)) }
+    LaunchedEffect(page.view, idle) { if (idle) settings.readAreaOrder() }
+    val order = settings.areaOrder.orEmpty()
+    if (order.size > 1) Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        for ((kind, key) in AREA_SORTS) {
+            Box(Modifier.testTag("manage-area-$kind")) {
+                PillButton(t(key), onClick = { settings.orderAreas(JSONObject().put("kind", kind)) }, enabled = idle)
+            }
+        }
+    }
     for (row in page.list("areas")) {
         val name = row.getString("name")
+        val (up, down) = areaMoveIntents(order, row.getString("id"))
         Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 6.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Swatch(row.getString("color"))
             Text(name, style = rnText(16, 500, 21), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            RowButton(SettingsIonicons.ChevronUp, "${t("projects.moveUp")}: $name", c.secondaryText.copy(alpha = if (up != null) 1f else 0.35f), idle && up != null, "manage-area-up-${row.getString("id")}") {
+                up?.let(settings::orderAreas)
+            }
+            RowButton(SettingsIonicons.ChevronDown, "${t("projects.moveDown")}: $name", c.secondaryText.copy(alpha = if (down != null) 1f else 0.35f), idle && down != null, "manage-area-down-${row.getString("id")}") {
+                down?.let(settings::orderAreas)
+            }
             RowButton(SettingsIonicons.PencilOutline, "${t("common.edit")}: $name", c.secondaryText, idle) { settings.openEditor(row.getJSONObject("edit")) }
             RowButton(SettingsIonicons.TrashOutline, "${t("common.delete")}: $name", theme.deleteAction, idle) {
                 confirm(row.getJSONObject("deleteConfirm"), JSONObject().put("target", row.getJSONObject("delete")), "manageDelete")

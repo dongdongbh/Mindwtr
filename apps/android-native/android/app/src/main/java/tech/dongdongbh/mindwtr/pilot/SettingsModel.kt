@@ -385,7 +385,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun saveEditor(action: FailedAction) = menu.create(action)
 
 
-    fun createArea(target: JSONObject, name: String, color: String) = saveEditor(FailedAction("manageEditor", UUID.randomUUID().toString(),
+    fun createArea(target: JSONObject, name: String, color: String, requestId: String) = saveEditor(FailedAction("manageEditor", requestId,
         JSONObject().put("target", target).put("name", name).put("color", color).toString()))
 
 
@@ -466,6 +466,18 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun reorderSections(ids: JSONArray) = menu.command("somedayReorder", JSONObject().put("ids", ids))
 
 
+    var areaOrder by mutableStateOf<List<String>?>(null); private set
+
+    fun readAreaOrder() = shell.background(emptyList(), { runtime -> runtime.menuRead("projectAreaManager", "{}") }) { reply, _ ->
+        areaOrder = reply.menuObjects("areas").map { it.getString("id") }
+    }
+
+    fun orderAreas(intent: JSONObject) {
+        val order = areaOrder ?: return
+        menu.command("areaOrder", JSONObject().put("intent", intent).put("order", JSONArray(order)))
+    }
+
+
     internal fun applied(runtime: CoreHost, reply: JSONObject) {
 
 
@@ -494,7 +506,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun done(action: FailedAction, reply: JSONObject) {
         val input = JSONObject(action.title)
         when (action.kind) {
-            "manageEditor" -> menu.closeDialog("manageEditor")
+            "manageEditor" -> { menu.closeDialog("manageEditor"); shell.areaCreated(action.id) }
             "setAISetting" -> ai.done(action, reply)
             "calendarSetting" -> calendar.done(reply)
             "somedayRename" -> editLocal { remove("renaming") }

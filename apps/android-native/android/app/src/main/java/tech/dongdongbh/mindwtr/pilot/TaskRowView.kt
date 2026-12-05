@@ -238,6 +238,13 @@ fun TaskRowItem(
                         LaunchedEffect(task.taskRevision) { readRowChecklist(task.id) }
                         RowChecklistItems(model, task.id, selecting)
                     }
+                    meta.shownAge(details)?.let { age ->
+                        Row(Modifier.padding(top = 4.dp).clearAndSetSemantics { contentDescription = age; testTag = "task-age" },
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Lucide.Hourglass, null, tint = c.secondaryText, modifier = Modifier.size(11.dp))
+                            Text(age, style = rnText(11, 400), color = c.secondaryText, modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
                 }
                 if (showStatus) StatusControl(model, task, completable && !selecting)
             }

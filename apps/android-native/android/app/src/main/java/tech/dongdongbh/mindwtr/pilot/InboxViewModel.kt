@@ -48,9 +48,12 @@ data class RowMeta(
 
     val validUntil: Long? = null,
     val relativeScheduleDates: Boolean = false,
+    val ageLabel: String? = null,
 ) {
 
     val statusControl: String? get() = statusLabel?.takeUnless { statusHidden }
+
+    fun shownAge(details: Boolean): String? = ageLabel?.takeIf { details && it.isNotEmpty() }
 }
 
 
@@ -129,7 +132,8 @@ fun JSONObject.taskRow() = getJSONObject("meta").let { meta ->
             meta.getJSONObject("swipe").let { RowSwipe(it.getString("target"), it.getString("label"), it.getString("icon")) },
             meta.getString("textDirection") == "rtl", meta.getString("accessibilityLabel"),
             !meta.text("descriptionPreview").isNullOrEmpty(), meta.optJSONObject("description")?.toString(), meta.optBoolean("statusHidden"),
-            meta.takeIf { it.has("validUntil") && !it.isNull("validUntil") }?.getLong("validUntil"), meta.optBoolean("relativeScheduleDates")),
+            meta.takeIf { it.has("validUntil") && !it.isNull("validUntil") }?.getLong("validUntil"), meta.optBoolean("relativeScheduleDates"),
+            meta.text("ageLabel")),
         text("revealLabel"), getBoolean("laterToday"), optString("taskRevision"), text("focusBlockedLabel"))
 }
 
@@ -1211,41 +1215,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    var areaManager by mutableStateOf<JSONObject?>(null); private set
+    var newArea by mutableStateOf<JSONObject?>(null); private set
 
-    var areaManagerDraft by mutableStateOf(AreaManagerDraft()); private set
-    fun openAreaManager(focus: String? = null, name: String = "") {
-        areaManager = JSONObject()
-        areaManagerDraft = AreaManagerDraft(focus = focus)
-        readAreaManager()
-        if (focus != null) startAreaRename(focus, name)
-    }
+    var newAreaDraft by mutableStateOf(NewAreaDraft()); private set
 
-    fun startAreaRename(areaId: String, name: String) {
-        areaManagerDraft = areaManagerDraft.copy(renaming = areaId, renameName = name, renameCheck = null)
-        editAreaRename(name)
-    }
+    private var newAreaAssignment: NewAreaAssignment? = null
 
-    fun cancelAreaRename() { areaManagerDraft = areaManagerDraft.copy(renaming = null, renameName = "", renameCheck = null) }
-
-    fun editAreaRename(name: String) {
-        val areaId = areaManagerDraft.renaming ?: return
-        areaManagerDraft = areaManagerDraft.copy(renameName = name, renameCheck = null)
-        background(emptyList(), { runtime -> runtime.menuRead("areaRenameCheck", JSONObject().put("areaId", areaId).put("name", name).toString()) }) { check, _ ->
-            if (areaManagerDraft.renaming == areaId && areaManagerDraft.renameName == name) areaManagerDraft = areaManagerDraft.copy(renameCheck = check)
-        }
-    }
-
-    fun saveAreaRename() {
-        val draft = areaManagerDraft
-        val areaId = draft.renaming ?: return
-        if (!draft.canRename) return
-        menu.command("areaRename", JSONObject().put("areaId", areaId).put("name", draft.renameName))
-    }
-
-    internal fun areaRenamed(reply: JSONObject) {
-        if (reply.optString("outcome") == "taken") return showToast(t("common.notice"), t("areas.nameExists"), "warning")
-        if (areaManagerDraft.renaming == reply.optString("id")) cancelAreaRename()
+    fun openNewArea(projectId: String) {
+        areaMove = null
+        newArea = JSONObject()
+        newAreaDraft = NewAreaDraft(projectId = projectId)
+        readNewArea()
     }
 
 
@@ -1265,45 +1245,42 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         areaMove = null
         projectDetails.moveToArea(projectId, area)
     }
-    fun manageAreasFromMove() { areaMove = null; openAreaManager() }
-    fun closeAreaManager() { areaManager = null; areaManagerDraft = AreaManagerDraft() }
-    fun expandAreaColor(areaId: String?) { areaManagerDraft = areaManagerDraft.copy(expanded = areaId) }
-    fun pickNewAreaColor(color: String) { areaManagerDraft = areaManagerDraft.copy(color = color) }
+    fun closeNewArea() { newArea = null; newAreaDraft = NewAreaDraft() }
+    fun pickNewAreaColor(color: String) { newAreaDraft = newAreaDraft.copy(color = color) }
 
     fun editNewAreaName(name: String) {
-        areaManagerDraft = areaManagerDraft.copy(name = name, check = null)
-        val target = areaManager?.optJSONObject("newArea") ?: return
+        newAreaDraft = newAreaDraft.copy(name = name, check = null)
+        val target = newArea?.optJSONObject("newArea") ?: return
         background(emptyList(), { runtime -> runtime.menuRead("manageCheck", JSONObject().put("target", target).put("name", name).toString()) }) { check, _ ->
-            if (areaManagerDraft.name == name) areaManagerDraft = areaManagerDraft.copy(check = check)
+            if (newAreaDraft.name == name) newAreaDraft = newAreaDraft.copy(check = check)
         }
     }
 
-    fun setAreaColor(areaId: String, color: String?) {
-        areaManagerDraft = areaManagerDraft.copy(expanded = null)
-        menu.command("areaColor", JSONObject().put("areaId", areaId).put("color", color ?: JSONObject.NULL))
-    }
-
-
-    fun deleteArea(area: JSONObject) = menu.command("manageDelete", JSONObject().put("target", area.getJSONObject("delete")).put("ifUnused", true))
-
     fun addArea() {
-        val draft = areaManagerDraft
+        val draft = newAreaDraft
         val name = draft.name.trim()
         if (!draft.canSave) return
-        val sheet = areaManager ?: return
+        val sheet = newArea ?: return
         val color = draft.color ?: sheet.optJSONArray("colors")?.optString(0) ?: return
-        menu.settings.createArea(sheet.getJSONObject("newArea"), name, color)
-        closeAreaManager()
+        val requestId = UUID.randomUUID().toString()
+        newAreaAssignment = draft.projectId?.let { NewAreaAssignment(it, requestId, name) }
+        menu.settings.createArea(sheet.getJSONObject("newArea"), name, color, requestId)
+        closeNewArea()
     }
 
-    fun readAreaManager() {
-        if (areaManager == null) return
-        background(emptyList(), { runtime -> runtime.menuRead("projectAreaManager", "{}") }) { reply, _ -> if (areaManager != null) areaManager = reply }
+    internal fun areaCreated(requestId: String) {
+        val assignment = newAreaAssignment?.takeIf { it.requestId == requestId } ?: return
+        newAreaAssignment = null
+        menu.whenIdle {
+            background(emptyList(), { runtime -> runtime.menuRead("projectAreaOptions", JSONObject().put("projectId", assignment.projectId).toString()) }) { options, _ ->
+                assignment.area(options)?.let { projectDetails.moveToArea(assignment.projectId, it) }
+            }
+        }
     }
 
-    fun orderAreas(intent: JSONObject) {
-        val shown = areaManager?.takeIf { it.has("areas") }?.menuObjects("areas")?.map { it.getString("id") } ?: return
-        menu.command("areaOrder", JSONObject().put("intent", intent).put("order", JSONArray(shown)))
+    fun readNewArea() {
+        if (newArea == null) return
+        background(emptyList(), { runtime -> runtime.menuRead("projectAreaManager", "{}") }) { reply, _ -> if (newArea != null) newArea = reply }
     }
 
 
@@ -2634,10 +2611,16 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 }
 
 
-data class AreaManagerDraft(val expanded: String? = null, val name: String = "", val color: String? = null, val check: JSONObject? = null,
-                           val focus: String? = null, val renaming: String? = null, val renameName: String = "", val renameCheck: JSONObject? = null) {
+data class NewAreaDraft(val name: String = "", val color: String? = null, val check: JSONObject? = null, val projectId: String? = null) {
 
     val canSave get() = name.isNotBlank() && check?.optBoolean("saveDisabled") == false
+}
 
-    val canRename get() = renameName.isNotBlank() && renameCheck?.optBoolean("saveDisabled") == false
+
+data class NewAreaAssignment(val projectId: String, val requestId: String, val name: String) {
+
+    fun area(options: JSONObject): JSONObject? = options.menuObjects("areas").let { areas ->
+        areas.firstOrNull { it.getString("id") == requestId.lowercase() }
+            ?: areas.firstOrNull { it.getString("label").trim().equals(name, ignoreCase = true) }
+    }
 }

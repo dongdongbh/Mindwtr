@@ -1502,7 +1502,7 @@ fun ProjectDetailsDialogs(model: InboxViewModel) = with(model.projectDetails) {
                     }
                 }
             }
-            AreaRow(t("projects.manageAreas"), null, muted = true, tag = "project-area-manage") { closeAreas(); model.openAreaManager() }
+            projectId?.let { id -> AreaRow(t("areas.new"), null, muted = true, tag = "project-area-new") { closeAreas(); model.openNewArea(id) } }
             AreaRow(options.getString("noAreaLabel"), null) { setArea(null) }
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 for (area in options.menuObjects("areas")) AreaRow(area.getString("label"), area) { setArea(area) }

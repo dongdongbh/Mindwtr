@@ -347,7 +347,7 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
 
                     val areaKey = group.areaId ?: "no-area"
                     val folded = areaKey in projectsView.collapsedAreas
-                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(model, bucket, group, areaKey, folded) }
+                    item(key = "area:$bucket:${group.areaId}") { AreaHeader(model, group, areaKey, folded) }
                     if (!folded) for (row in group.projects) item(key = "project:${row.id}") {
                         val (up, down) = projects?.moves?.get(row.id) ?: (false to false)
                         ProjectRowItem(model, row, group.projects.map { it.id }, up, down)
@@ -360,13 +360,12 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
 
 
 @Composable
-private fun AreaHeader(model: InboxViewModel, bucket: String, group: ProjectGroup, areaKey: String, folded: Boolean) {
+private fun AreaHeader(model: InboxViewModel, group: ProjectGroup, areaKey: String, folded: Boolean) {
     val c = LocalTheme.current.colors
     val area = group.areaName ?: t("projects.noArea")
     val toggleLabel = t(if (folded) "markdown.expand" else "markdown.collapse")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Row(
-        Modifier.weight(1f).heightIn(min = 44.dp)
+        Modifier.fillMaxWidth().heightIn(min = 44.dp)
             .clearAndSetSemantics {
                 text = AnnotatedString(area)
                 heading()
@@ -382,15 +381,6 @@ private fun AreaHeader(model: InboxViewModel, bucket: String, group: ProjectGrou
         Text(area.uppercase(), style = rnText(12, 700, letterSpacing = 0.4f), color = c.secondaryText, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Icon(if (folded) Lucide.ChevronRight else Lucide.ChevronDown, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-    }
-    val areaId = group.areaId
-    if (areaId != null) {
-        val label = "${t("projects.manageAreas")}: $area"
-        Box(Modifier.size(44.dp).clickable(enabled = model.writable && !model.busy, role = Role.Button) { model.openAreaManager(areaId, area) }
-            .semantics { contentDescription = label }.testTag("project-area-menu-$bucket-$areaId"), contentAlignment = Alignment.Center) {
-            Icon(Lucide.MoreHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
-        }
-    }
     }
 }
 
@@ -533,10 +523,10 @@ fun ProjectListOverlays(model: InboxViewModel) = with(model) {
             if (row.status != "archived") AreaRow(t("projects.areaLabel"), null, enabled = enabled, tag = "project-menu-area") { openAreaMove(id) }
         }
     }
-    areaMove?.let { (_, options) ->
+    areaMove?.let { (projectId, options) ->
         val enabled = writable && !busy && failedAction == null
         PickerCard(t("projects.areaLabel"), ::closeAreaMove, "project-area-move-sheet") {
-            AreaRow(t("projects.manageAreas"), null, muted = true, enabled = enabled, tag = "project-area-move-manage", pick = ::manageAreasFromMove)
+            AreaRow(t("areas.new"), null, muted = true, enabled = enabled, tag = "project-area-move-new") { openNewArea(projectId) }
             AreaRow(options.getString("noAreaLabel"), null, enabled = enabled, tag = "project-area-move-none") { moveToArea(null) }
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 for (area in options.menuObjects("areas")) AreaRow(area.getString("label"), area, enabled = enabled, tag = "project-area-picker-${area.getString("id")}") { moveToArea(area) }

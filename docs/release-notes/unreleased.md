@@ -70,6 +70,8 @@ Changes collected since the latest stable release.
 
 - Desktop: Settings › Data › Import Data can now import from Microsoft To Do. Export your tasks as a Tasks CSV from classic Outlook for Windows, then choose Microsoft To Do to preview them before importing.
 
+- Android: Show task age now shows each task's age on its row (Focus, Waiting For, Someday), as on iPhone. Areas are managed in Settings › Manage, which can now also reorder them (Move up, Move down, Sort by name, Sort by color). The Projects screen no longer has Manage areas, and the Area picker's New Area creates an area and moves the project into it. (#1302)
+
 - iPhone: the app icon has dark and tinted versions, so it matches a dark or tinted Home Screen. (#1302)
 
 - Focus: starred tasks now stand out with a light accent background and border on desktop, iPhone and Android. "Focus only" now keeps a section open while it holds overdue or due-today tasks, and Android task rows in projects, contexts, reviews and saved searches show the colored status icon instead of a text label. (#1302)

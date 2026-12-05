@@ -673,7 +673,6 @@ try {
 
     const areaProjects = () => sqlite(pullDatabase('o'), `SELECT title FROM projects WHERE areaId = '${ids.area}' AND deletedAt IS NULL AND status = 'active'
         ORDER BY orderNum, title`).map((row) => row.title);
-    const storedAreas = () => sqlite(pullDatabase('o-areas'), 'SELECT id FROM areas WHERE deletedAt IS NULL ORDER BY orderNum, name').map((row) => row.id);
     const before = areaProjects();
     check(before.length === 2 && before.includes(names.added), `(o) ${names.area} holds two active projects: ${before.join(', ')}`);
     const [upper, lower] = before;
@@ -687,84 +686,15 @@ try {
     await waitFor(`${lower} stored above ${upper}`, () => areaProjects()[0] === lower, 30_000);
     nodes = await reveal(upper, 80);
     check(isDeepStrictEqual(shownOrder(nodes, [upper, lower]), [lower, upper]), `(o) the list shows ${lower} above ${upper}`);
-    const areasBefore = storedAreas();
-
-    const mover = areasBefore.indexOf(ids.area) > 0 ? ids.area : areasBefore[1];
-    const at = areasBefore.indexOf(mover);
-    const expectedAreas = [...areasBefore];
-    [expectedAreas[at - 1], expectedAreas[at]] = [expectedAreas[at], expectedAreas[at - 1]];
     nodes = await toTop();
-    await tap(tagged(nodes, 'projects-manage-areas') ?? fail('no Areas button'));
-    const sheetRow = async (id) => {
-        let current = await waitFor('the Areas sheet', (screenNodes) => Boolean(tagged(screenNodes, 'project-area-manager')), 15_000);
-        for (let step = 0; step < 40 && !tagged(current, `project-area-move-up-${id}`); step += 1) {
-            const [l, t, r, b] = box(tagged(current, 'project-area-manager'));
-            requireAppFront();
-            sh(`input swipe ${Math.round((l + r) / 2)} ${Math.round(t + (b - t) * 0.7)} ${Math.round((l + r) / 2)} ${Math.round(t + (b - t) * 0.45)} 600`);
-            await sleep(500);
-            current = await screen();
-        }
-        return current;
-    };
-    nodes = await sheetRow(mover);
-    await tap(tagged(nodes, `project-area-move-up-${mover}`) ?? fail(`no ↑ for area ${mover}`));
-    await waitFor('the area order stored', () => isDeepStrictEqual(storedAreas(), expectedAreas), 30_000);
-    check(true, `(o) the Areas sheet's ↑ stored area ${mover} one place up`);
-    sh('input keyevent KEYCODE_BACK');
-    await waitFor('the Areas sheet to close', (current) => !tagged(current, 'project-area-manager'), 10_000);
+    check(!tagged(nodes, 'projects-manage-areas') && !nodes.some((node) => (node['resource-id'] ?? '').startsWith('project-area-menu-')),
+        '(o) the Projects list has no Manage areas button and no area heading menu; areas are managed in Settings › Manage');
 
     await stopApp();
     launch();
     await showTab('Projects');
     nodes = await reveal(upper, 80);
     check(isDeepStrictEqual(shownOrder(nodes, [upper, lower]), [lower, upper]) && areaProjects()[0] === lower, `(o) after a restart ${lower} is still above ${upper}`);
-    nodes = await toTop();
-    await tap(tagged(nodes, 'projects-manage-areas') ?? fail('no Areas button'));
-    nodes = await sheetRow(mover);
-    const rowTop = (id) => box(tagged(nodes, `project-area-row-${id}`) ?? fail(`area ${id} is not in the sheet`))[1];
-    check(rowTop(mover) < rowTop(expectedAreas[at]) && isDeepStrictEqual(storedAreas(), expectedAreas),
-        '(o) after a restart the reopened sheet shows the moved area above its old neighbour, as stored');
-
-    const storedArea = (name) => sqlite(pullDatabase('o-area'), `SELECT id, color FROM areas WHERE name = '${name}' AND deletedAt IS NULL`);
-    nodes = await sheetRow(ids.area);
-    check(tagged(nodes, `project-area-delete-${ids.area}`)?.enabled === 'false', `(o) ${names.area} holds projects: its Delete is off, as RN's`);
-    await tap(tagged(nodes, 'project-area-new-name') ?? fail('no new area field'));
-    requireAppFront();
-    sh(`input text ${names.sheetArea}`);
-    await waitFor('the typed area name', (current) => tagged(current, 'project-area-new-name')?.text === names.sheetArea, 10_000);
-    await hideKeyboard();
-    nodes = await screen();
-    const swatches = nodes.filter((node) => (node['resource-id'] ?? '').startsWith('project-area-new-color-'));
-    const picked = swatches.at(-1) ?? fail('no new area swatches');
-    const pickedColor = picked['resource-id'].replace('project-area-new-color-', '');
-    await tap(picked);
-    await tap(tagged(await screen(), 'project-area-save') ?? fail('no Save'));
-    await waitFor(`${names.sheetArea} stored`, () => storedArea(names.sheetArea).length === 1, 30_000);
-    check(storedArea(names.sheetArea)[0].color === pickedColor, `(o) Save stored ${names.sheetArea} once with the swatch ${pickedColor}; the sheet closed`);
-    await waitFor('the sheet closed after Save', (current) => !tagged(current, 'project-area-manager'), 10_000);
-    const sheetAreaId = storedArea(names.sheetArea)[0].id;
-    nodes = await toTop();
-    await tap(tagged(nodes, 'projects-manage-areas') ?? fail('no Areas button'));
-    nodes = await sheetRow(sheetAreaId);
-    await tap(tagged(nodes, `project-area-color-${sheetAreaId}`));
-    nodes = await waitFor('the area\'s swatch row', (current) => Boolean(tagged(current, `project-area-color-none-${sheetAreaId}`)), 10_000);
-    const other = nodes.find((node) => (node['resource-id'] ?? '').startsWith(`project-area-swatch-${sheetAreaId}-`) && !node['resource-id'].endsWith(pickedColor))
-        ?? fail('no other swatch');
-    const otherColor = other['resource-id'].replace(`project-area-swatch-${sheetAreaId}-`, '');
-    await tap(other);
-    await waitFor(`${names.sheetArea} colored ${otherColor}`, () => storedArea(names.sheetArea)[0]?.color === otherColor, 30_000);
-    check(true, `(o) the swatch row stored ${otherColor}`);
-    nodes = await sheetRow(sheetAreaId);
-    await tap(tagged(nodes, `project-area-color-${sheetAreaId}`));
-    await tap(tagged(await waitFor('the None swatch', (current) => Boolean(tagged(current, `project-area-color-none-${sheetAreaId}`)), 10_000), `project-area-color-none-${sheetAreaId}`));
-    await waitFor(`${names.sheetArea} without a color`, () => storedArea(names.sheetArea)[0]?.color === null, 30_000);
-    check(true, '(o) None cleared the area\'s color, as RN\'s None does');
-    nodes = await sheetRow(sheetAreaId);
-    await tap(tagged(nodes, `project-area-delete-${sheetAreaId}`) ?? fail('no Delete for the new area'));
-    await waitFor(`${names.sheetArea} deleted`, () => storedArea(names.sheetArea).length === 0, 30_000);
-    check(true, `(o) Delete removed ${names.sheetArea}`);
-    sh('input keyevent KEYCODE_BACK');
-    await waitFor('the Areas sheet to close', (current) => !tagged(current, 'project-area-manager'), 10_000);
 
 
     await showTab('Focus');

@@ -3,7 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, randomInt } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { box, button, check, connect, evidenced, fail, field, inboxCount, inEditor, isOn, mainList, owedRetry, Stopped, tab, tabSelected, tagged, withDescription } from './device.mjs';
@@ -34,10 +34,15 @@ const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
-const names = { task: `70${run}1`, area: `70${run}2`, items: [`72${run}1`, `72${run}2`], added: `73${run}`, pending: `74${run}` };
+const names = { task: `70${run}1`, area: `70${run}2`, anchorArea: `70${run}0`, items: [`72${run}1`, `72${run}2`], added: `73${run}`, pending: `74${run}` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { adbRaw, sh, home, front, requireAppFront, pid, screen, waitFor, tap, tapExpecting } = device;
+const shots = resolve(process.env.MINDWTR_HARNESS_DIR ?? work, 'settings-editor');
+const shot = (name) => {
+    mkdirSync(shots, { recursive: true });
+    writeFileSync(resolve(shots, `${name}.png`), adbRaw('exec-out', 'screencap', '-p'));
+};
 
 const phoneLocale = (sh('getprop persist.sys.locale') || sh('getprop ro.product.locale')).trim();
 const setProp = (name, value) => sh(`setprop debug.mindwtr.native.${name} '${value}'`);
@@ -81,6 +86,7 @@ const core = (mode, db = pullDatabase()) => JSON.parse(execFileSync('bun', ['-e'
         const result = await store().addTask(names.task, { status: 'done', taskMode: 'list',
             checklist: names.items.map((title) => ({ id: crypto.randomUUID(), title, isCompleted: true })) });
         if (!result.success || !result.id) throw new Error('addTask failed: ' + result.error);
+        if (!live(store()._allAreas).some((area) => area.name === names.anchorArea)) await store().addArea(names.anchorArea, { color: '#3b82f6' });
         await flushPendingSave();
         if (store().persistenceFailure) throw new Error('save failed: ' + store().persistenceFailure.message);
         out = { id: result.id };
@@ -123,6 +129,8 @@ const core = (mode, db = pullDatabase()) => JSON.parse(execFileSync('bun', ['-e'
             settings: { weekStart: settings.weekStart ?? null, languageStamp: settings.syncPreferencesUpdatedAt?.language ?? null,
                 language: settings.language ?? null, focusTaskLimit: settings.gtd?.focusTaskLimit ?? null },
             areas: live(store()._allAreas).filter((area) => area.name === names.area).length,
+            areaId: live(store()._allAreas).find((area) => area.name === names.area)?.id ?? null,
+            areaOrder: live(store()._allAreas).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map((area) => area.id),
             task: task && { id: task.id, status: task.status, rev: task.rev ?? null, checklist: (task.checklist ?? []).map((item) => [item.title, item.isCompleted]),
                 section: layout && { titleKey: layout.titleKey, open: layout.open } },
         };
@@ -400,6 +408,29 @@ try {
     await hideKeyboard();
     nodes = await tapExpecting(withDescription(await screen(), seen.manage.editor.cancel) ?? fail('no Cancel'), (current) => !tagged(current, 'manage-editor'), 'the editor to close');
     check(core('views').areas === 1, '(d) the refused duplicate wrote nothing');
+
+    const placed = core('views');
+    const at = placed.areaOrder.indexOf(placed.areaId);
+    check(at > 0, `(d) the new area ${names.area} is stored after another area (place ${at + 1} of ${placed.areaOrder.length})`);
+    const step = async (direction, expected) => {
+        const { node } = await revealTagged(`manage-area-${direction}-${placed.areaId}`, `the ${direction} arrow of ${names.area}`);
+        await tap(node);
+        await waitFor(`${names.area} stored at place ${expected + 1}`, () => core('views').areaOrder.indexOf(placed.areaId) === expected, 30_000);
+        nodes = await waitFor(`the Areas rows redrawn`, (current) => {
+            const row = (id) => current.find((item) => (item['resource-id'] ?? '').split('/').pop() === `manage-area-up-${id}`);
+            const mine = row(placed.areaId);
+            const other = row(placed.areaOrder[at - 1]);
+            return mine && other && (direction === 'up' ? box(mine)[1] < box(other)[1] : box(mine)[1] > box(other)[1]);
+        }, 15_000);
+        shot(`manage-areas-${direction}`);
+    };
+    shot('manage-areas-before');
+    await step('up', at - 1);
+    check(true, `(d) Settings › Manage › Areas: ↑ stores ${names.area} one place up and the list shows it above its old neighbour`);
+    await step('down', at);
+    check(true, `(d) ↓ stores ${names.area} back in its place`);
+    const sortName = (await revealTagged('manage-area-sortName', 'Sort by name')).node;
+    check(Boolean(sortName) && Boolean(tagged(await screen(), 'manage-area-sortColor')), '(d) Settings › Manage › Areas offers Sort by name and Sort by color');
 
 
     nodes = await openSettings(english, 'gtd', 'gtd');

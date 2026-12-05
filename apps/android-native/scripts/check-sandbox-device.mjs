@@ -248,6 +248,34 @@ try {
     const inside = realRows();
     same(before, inside, 'a sample task and a setting changed in the sandbox leave the real tasks and settings rows byte-identical');
 
+    const ageOn = isOn(toggled);
+    const ageLines = (current) => current.filter((node) => (node['resource-id'] ?? '').split('/').pop() === 'task-age').length;
+    const openTile = async (label) => {
+        let current = await toTabs();
+        current = await tapExpecting(tab(current, en['tab.menu']) ?? fail('no Menu tab'), sheetOpen, 'the More sheet');
+        return tapExpecting(withDescription(await device.settle(current), label) ?? fail(`no ${label} tile`), (next) => taskRows(next).length > 0, label);
+    };
+    const labelled = (current, label) => current.find((node) => node.text === label || node['content-desc'] === label);
+    nodes = await openTile(en['nav.waiting']);
+    shot(`task-age-waiting-${ageOn ? 'on' : 'off'}`);
+    check(ageOn === ageLines(nodes) > 0, `Waiting For rows show ${ageOn ? 'core\'s age line' : 'no age line'} with Show task age ${ageOn ? 'on' : 'off'} (${ageLines(nodes)} shown)`);
+    nodes = await openTile(en['nav.someday']);
+    check(ageLines(nodes) === 0, 'Someday rows show no age line while its details are hidden, as on iOS');
+    nodes = await tapExpecting(withDescription(nodes, en['taskEdit.moreOptions']) ?? fail('no Someday More options'),
+        (current) => Boolean(labelled(current, en['list.showDetails'])), 'the Someday More options sheet');
+    nodes = await tapExpecting(labelled(nodes, en['list.showDetails']), (current) => !labelled(current, en['list.showDetails']) && taskRows(current).length > 0, 'Someday details shown');
+    nodes = await waitFor('Someday rows with details', (current) => ageOn === ageLines(current) > 0, 15_000);
+    shot(`task-age-someday-${ageOn ? 'on' : 'off'}`);
+    check(true, `Someday rows with details show ${ageOn ? 'core\'s age line' : 'no age line'} (${ageLines(nodes)} shown)`);
+    nodes = await tapExpecting(withDescription(nodes, en['taskEdit.moreOptions']) ?? fail('no Someday More options'),
+        (current) => Boolean(labelled(current, en['list.hideDetails'])), 'the Someday More options sheet again');
+    await tapExpecting(labelled(nodes, en['list.hideDetails']), (current) => !labelled(current, en['list.hideDetails']), 'Someday details hidden again');
+    for (const label of [en['nav.reference'], en['nav.history']]) {
+        nodes = await openTile(label);
+        shot(`task-age-${label.toLowerCase()}-${ageOn ? 'on' : 'off'}`);
+        check(ageLines(nodes) === 0, `${label} rows never show an age line`);
+    }
+
     nodes = await toTabs();
     const resetPid = pid();
     await tap(tagged(nodes, 'sandbox-reset-button') ?? fail('no Reset in the banner'));

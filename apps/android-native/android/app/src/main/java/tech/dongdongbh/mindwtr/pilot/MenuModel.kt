@@ -1585,7 +1585,6 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
             "taskChecklistMove" -> JSONObject(action.title).let { input -> shell.checklistMoved(input.getString("sourceId"), input.getString("targetId"), reply.getJSONObject("toast")) }
             "taskRowChecklistEdit" -> shell.rowChecklistSettled(JSONObject(action.title).getString("taskId"), RowChecklistOutcome.Written)
             "projectNextAction" -> shell.nextAction.done(reply)
-            "areaRename" -> shell.areaRenamed(reply)
             "somedayMove" -> {
                 val refused = reply.optJSONObject("refused")
                 if (refused != null) { shell.showToast(refused, tone = "error"); return }

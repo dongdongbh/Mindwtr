@@ -63,8 +63,8 @@ const core = (mode, db = pullDatabase(mode)) => JSON.parse(execFileSync('bun', [
     const area = (name) => store()._allAreas.find((entry) => !entry.deletedAt && entry.name.toLowerCase() === name.toLowerCase());
     const project = (title) => store()._allProjects.find((entry) => !entry.deletedAt && entry.title === title);
     if (process.env.CHECK_MODE === 'inject') {
-        const renamed = area(names.office);
-        if (renamed && !area(names.work)) await store().updateArea(renamed.id, { name: names.work });
+        const created = area(names.office);
+        if (created) await store().deleteArea(created.id);
         if (!area(names.work)) await store().addArea(names.work, { color: '#3b82f6' });
         if (!area(names.home)) await store().addArea(names.home, { color: '#10b981' });
         for (const [index, title] of [names.one, names.two].entries()) {
@@ -221,9 +221,9 @@ try {
     check(Boolean(withDescription(nodes, en['projects.moveUp'])) && !withDescription(nodes, en['projects.moveDown']),
         `now last, ${NAMES.one}'s menu offers ${en['projects.moveUp']} and no ${en['projects.moveDown']}`);
     nodes = await tapExpecting(withDescription(nodes, en['projects.areaLabel']), (current) => Boolean(tagged(current, 'project-area-move-sheet')), 'the Area picker');
-    check(Boolean(withDescription(nodes, en['projects.manageAreas'])) && Boolean(withDescription(nodes, en['projects.noArea']))
+    check(Boolean(tagged(nodes, 'project-area-move-new')) && !withDescription(nodes, en['projects.manageAreas']) && Boolean(withDescription(nodes, en['projects.noArea']))
         && Boolean(tagged(nodes, `project-area-picker-${workId}`)) && Boolean(tagged(nodes, `project-area-picker-${homeId}`)),
-        `${en['projects.areaLabel']} opens the picker with ${en['projects.manageAreas']}, ${en['projects.noArea']} and both areas`);
+        `${en['projects.areaLabel']} opens the picker with ${en['areas.new']}, ${en['projects.noArea']} and both areas, and no ${en['projects.manageAreas']}`);
     shot('area-picker-light');
     nodes = await tapExpecting(tagged(nodes, `project-area-picker-${homeId}`), (current) => !tagged(current, 'project-area-move-sheet'), 'the picker closed');
     await waitFor(`${NAMES.one} stored in ${NAMES.home}`, () => {
@@ -234,58 +234,48 @@ try {
     nodes = await device.settle(await screen());
     check(!tagged(nodes, 'project-title-input'), 'the Projects list stays open after the move');
 
-    const manageLabel = `${en['projects.manageAreas']}: ${NAMES.work}`;
     nodes = await device.reveal(NAMES.two, 60);
     nodes = await device.settle(nodes);
-    check(!withDescription(nodes, `${en['projects.manageAreas']}: ${en['projects.noArea']}`), `the ${en['projects.noArea']} heading has no "…" menu`);
-    const headingMenu = tagged(nodes, `project-area-menu-active-${workId}`) ?? fail(`no project-area-menu-active-${workId} on the ${NAMES.work} heading`);
-    check(headingMenu['content-desc'] === manageLabel, `the Active ${NAMES.work} heading's "…" is project-area-menu-active-${workId}, read as "${manageLabel}"`);
-    nodes = await tapExpecting(headingMenu,
-        (current) => Boolean(tagged(current, 'project-area-manager')) && Boolean(tagged(current, 'project-area-rename-input')), `the ${en['projects.manageAreas']} sheet for ${NAMES.work}`);
-    const input = tagged(nodes, 'project-area-rename-input');
-    check(input.text === NAMES.work && Boolean(textNode(nodes, en['projects.manageAreas'])) && !tagged(nodes, `project-area-row-${homeId}`) && !tagged(nodes, 'project-area-new-name'),
-        `the heading's "…" opens ${en['projects.manageAreas']} on ${NAMES.work} alone, its name ready to rename, without the new-area form`);
-    shot('area-rename-light');
+    check(!tagged(nodes, 'projects-manage-areas') && !nodes.some((node) => (node['resource-id'] ?? '').startsWith('project-area-menu-'))
+        && !nodes.some((node) => node['content-desc']?.startsWith(`${en['projects.manageAreas']}`)),
+        `the Projects list has no ${en['projects.manageAreas']} button and no area heading "…": areas are managed in Settings › Manage`);
+    shot('projects-header-light');
 
-    await replaceText(input, NAMES.home.toLowerCase());
-    nodes = await waitFor('the name-taken line', (current) => tagged(current, 'project-area-rename-input')?.text === NAMES.home.toLowerCase()
-        && Boolean(tagged(current, 'project-area-rename-taken')), 15_000);
-    check(textNode(nodes, en['areas.nameExists']) && tagged(nodes, 'area-rename-save')?.enabled === 'false',
-        `typing another area's name in another case shows "${en['areas.nameExists']}" and turns Save off`);
-    shot('area-rename-taken-light');
-    seen = core('view');
-    check(areaNamed(seen, NAMES.work)?.id === workId && areaNamed(seen, NAMES.home)?.id === homeId, 'core keeps both areas as they were');
+    nodes = await openRowMenu(NAMES.two);
+    nodes = await tapExpecting(withDescription(nodes, en['projects.areaLabel']), (current) => Boolean(tagged(current, 'project-area-move-sheet')), 'the Area picker');
+    nodes = await tapExpecting(tagged(nodes, 'project-area-move-new') ?? fail(`no ${en['areas.new']} row`),
+        (current) => Boolean(tagged(current, 'project-area-new-name')), `the ${en['areas.new']} sheet`);
+    check(Boolean(textNode(nodes, en['areas.new'])) && !nodes.some((node) => (node['resource-id'] ?? '').startsWith('project-area-row-'))
+        && !textNode(nodes, en['projects.manageAreas']),
+        `${en['areas.new']} opens a form for one new area, with no list of areas to manage`);
+    shot('area-new-light');
 
-    await replaceText(tagged(nodes, 'project-area-rename-input'), NAMES.office);
-    nodes = await waitFor('Save on for a free name', (current) => tagged(current, 'project-area-rename-input')?.text === NAMES.office
-        && !tagged(current, 'project-area-rename-taken') && tagged(current, 'area-rename-save')?.enabled === 'true', 15_000);
-    const save = tagged(nodes, 'area-rename-save');
-    const keyboard = sh('dumpsys window windows').split(/\n  Window #/).find((block) => / InputMethod\}:/.test(block) && /mHasSurface=true/.test(block));
-    const keyboardTop = Number(keyboard?.match(/touchable region=SkRegion\(\((\d+),(\d+),/)?.[2] ?? NaN);
-    check(Number.isFinite(keyboardTop) && box(save)[3] <= keyboardTop, `with the keyboard up, Save sits above it (Save bottom ${box(save)[3]}, keyboard top ${keyboardTop})`);
-    nodes = await tapExpecting(save, (current) => Boolean(tagged(current, 'project-area-manager')) && !tagged(current, 'project-area-rename-input'), 'the rename saved');
-    await waitFor(`${NAMES.office} stored`, () => {
+    await replaceText(tagged(nodes, 'project-area-new-name'), NAMES.home.toLowerCase());
+    await waitFor('Save off for a taken name', (current) => tagged(current, 'project-area-new-name')?.text === NAMES.home.toLowerCase()
+        && tagged(current, 'project-area-save')?.enabled === 'false', 15_000);
+    check(true, `typing another area's name in another case keeps Save off`);
+    nodes = await screen();
+    await replaceText(tagged(nodes, 'project-area-new-name'), NAMES.office);
+    nodes = await waitFor('Save on for a free name', (current) => tagged(current, 'project-area-new-name')?.text === NAMES.office
+        && tagged(current, 'project-area-save')?.enabled === 'true', 15_000);
+    nodes = await tapExpecting(tagged(nodes, 'project-area-save'), (current) => !tagged(current, 'project-area-new-name'), 'the sheet closed after Save');
+    await waitFor(`${NAMES.two} stored in ${NAMES.office}`, () => {
         seen = core('view');
-        return areaNamed(seen, NAMES.office)?.id === workId;
+        return Boolean(areaNamed(seen, NAMES.office)) && projectTitled(seen, NAMES.two).areaId === areaNamed(seen, NAMES.office).id;
     }, 20_000);
-    check(!areaNamed(seen, NAMES.work) && seen.areas.filter((entry) => entry.name === NAMES.office).length === 1 && areaNamed(seen, NAMES.home)?.id === homeId,
-        `Save stores ${NAMES.office} once, on the same area, and ${NAMES.home} is untouched`);
-    nodes = await waitFor(`the sheet row named ${NAMES.office}`, (current) => Boolean(textNode(current, NAMES.office)), 15_000);
-    check(true, `the sheet shows the new name ${NAMES.office}`);
-    await back();
-    nodes = await waitFor('the sheet closed', (current) => !tagged(current, 'project-area-manager'), 10_000);
-    nodes = await device.reveal(NAMES.two, 60);
-    check(tagged(await screen(), `project-area-menu-active-${workId}`)?.['content-desc'] === `${en['projects.manageAreas']}: ${NAMES.office}`, `the Projects list heading now reads ${NAMES.office}`);
+    check(seen.areas.filter((entry) => entry.name === NAMES.office).length === 1 && areaNamed(seen, NAMES.work)?.id === workId && areaNamed(seen, NAMES.home)?.id === homeId,
+        `Save stores ${NAMES.office} once and moves ${NAMES.two} into it; ${NAMES.work} and ${NAMES.home} are untouched`);
 
     sh('cmd uimode night yes');
     await sleep(2500);
     nodes = await openRowMenu(NAMES.two);
     shot('row-menu-dark');
     await back();
-    nodes = await device.reveal(NAMES.two, 60);
-    nodes = await tapExpecting(tagged(nodes, `project-area-menu-active-${workId}`) ?? fail('no area heading menu in dark mode'),
-        (current) => Boolean(tagged(current, 'project-area-rename-input')), 'the rename sheet in dark mode');
-    shot('area-rename-dark');
+    nodes = await openRowMenu(NAMES.two);
+    nodes = await tapExpecting(withDescription(nodes, en['projects.areaLabel']), (current) => Boolean(tagged(current, 'project-area-move-sheet')), 'the Area picker in dark mode');
+    shot('area-picker-dark');
+    nodes = await tapExpecting(tagged(nodes, 'project-area-move-new'), (current) => Boolean(tagged(current, 'project-area-new-name')), `the ${en['areas.new']} sheet in dark mode`);
+    shot('area-new-dark');
     await back();
     console.log('Projects list menus device check passed');
 } catch (error) {

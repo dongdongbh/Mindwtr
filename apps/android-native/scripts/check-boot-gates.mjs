@@ -939,7 +939,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
 }
 {
     const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
-    const fullWindowHosts = new Set(['AboutSettings.kt:FeedbackModal', 'AreaOrderSheet.kt:AreaOrderSheet', 'Attachments.kt:LinkSheetDialog', 'Attachments.kt:ImagePreview',
+    const fullWindowHosts = new Set(['AboutSettings.kt:FeedbackModal', 'NewAreaSheet.kt:NewAreaSheet', 'Attachments.kt:LinkSheetDialog', 'Attachments.kt:ImagePreview',
         'Attachments.kt:AudioPlayer', 'CompletedAtFlow.kt:TimeSpentCard', 'MoreSheet.kt:MoreSheet', 'NextActionPrompt.kt:NextActionPrompt', 'ProjectDetails.kt:Overlay',
         'SearchScreen.kt:FilterSheet', 'SearchScreen.kt:SaveSearchDialog', 'StartupPrompts.kt:PromptWindow', 'StartupPrompts.kt:WelcomeSheet',
         'TaskEditor.kt:WaitingPrompt', 'TaskEditor.kt:MonthlyCustomDialog', 'ThemedAlert.kt:ThemedAlert']);
@@ -2215,7 +2215,6 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
     const kotlinLiterals = [];
     const projectRepeatUnitKeys = quoted(/PROJECT_REPEAT_UNITS = \[([^\]]+)\]/.exec(coreSource('project-sync-schema.ts'))[1]).map((unit) => `recurrence.${unit}Unit`);
     const DYNAMIC_LABEL_SITES = {
-        'AreaOrderSheet.kt: t(key)': [1, kotlinLiterals],
         'FocusScreen.kt: t("status.${project.status}")': [1, statusKeys],
         'GmailCapture.kt: t(key)': [2, gmailErrorKeys],
         'InboxViewModel.kt: t(notice.messageKey)': [2, kotlinLiterals],
@@ -2231,6 +2230,7 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'ProjectDetails.kt: t(key)': [5, kotlinLiterals],
         'ProjectsScreen.kt: t(heading)': [1, kotlinLiterals],
         'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
+        'SettingsScreen.kt: t(key)': [1, kotlinLiterals],
         'TaskEditor.kt: ::t': [3, kotlinLiterals],
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
         'TaskEditor.kt: t("priority.$it")': [1, priorityKeys],
