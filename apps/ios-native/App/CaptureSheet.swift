@@ -762,6 +762,7 @@ private struct CaptureDestinationPicker: View {
                         let items = picker.objects("items")
                         ForEach(destinationGroups(items), id: \.group) { section in
                             Text(section.heading).rnFont(16, .bold).foregroundStyle(palette.secondary)
+                                .padding(.horizontal, 14).padding(.vertical, 10)
                                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("capture-destination-heading-" + section.group)
                             ForEach(section.rows.indices, id: \.self) { index in
                                 let item = section.rows[index]

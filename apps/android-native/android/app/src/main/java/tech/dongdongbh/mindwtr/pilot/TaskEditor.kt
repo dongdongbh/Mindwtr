@@ -1660,5 +1660,5 @@ internal fun destinationMatches(query: String, title: String): Boolean {
 
 @Composable
 internal fun PickerHeading(text: String) {
-    Text(text, style = rnText(16, 700), color = LocalTheme.current.colors.secondaryText)
+    Text(text, style = rnText(16, 700), color = LocalTheme.current.colors.secondaryText, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
 }
