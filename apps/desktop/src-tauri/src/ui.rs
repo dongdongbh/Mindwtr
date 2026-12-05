@@ -461,28 +461,47 @@ pub(crate) fn apply_global_quick_add_shortcut(
         .lock()
         .map_err(|_| "Shortcut state lock poisoned".to_string())?;
 
-    if *guard == normalized {
-        return Ok(guard
-            .clone()
-            .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()));
-    }
+    replace_registered_shortcut(
+        &mut guard,
+        normalized,
+        |next_shortcut| {
+            app.global_shortcut()
+                .on_shortcut(next_shortcut, move |app, _shortcut, _event| {
+                    show_quick_add_window(app);
+                })
+                .map_err(|error| format!("Failed to register global quick add shortcut: {error}"))
+        },
+        |existing| {
+            if let Err(error) = app.global_shortcut().unregister(existing) {
+                log::warn!("Failed to unregister existing quick add shortcut: {error}");
+            }
+        },
+    )?;
+    Ok(guard
+        .clone()
+        .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()))
+}
 
-    if let Some(existing) = guard.as_ref() {
-        if let Err(error) = app.global_shortcut().unregister(existing.as_str()) {
-            log::warn!("Failed to unregister existing quick add shortcut: {error}");
+fn replace_registered_shortcut(
+    current: &mut Option<String>,
+    next: Option<String>,
+    mut register: impl FnMut(&str) -> Result<(), String>,
+    mut unregister: impl FnMut(&str),
+) -> Result<(), String> {
+    if *current == next {
+        return Ok(());
+    }
+    if let Some(existing) = current.as_deref() {
+        unregister(existing);
+    }
+    if let Some(next_shortcut) = next.as_deref() {
+        if let Err(error) = register(next_shortcut) {
+            *current = current.take().filter(|previous| register(previous).is_ok());
+            return Err(error);
         }
     }
-
-    if let Some(next_shortcut) = normalized.as_ref() {
-        app.global_shortcut()
-            .on_shortcut(next_shortcut.as_str(), move |app, _shortcut, _event| {
-                show_quick_add_window(app);
-            })
-            .map_err(|error| format!("Failed to register global quick add shortcut: {error}"))?;
-    }
-
-    *guard = normalized.clone();
-    Ok(normalized.unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()))
+    *current = next;
+    Ok(())
 }
 
 #[tauri::command]
@@ -521,18 +540,21 @@ pub(crate) fn set_global_quick_add_shortcut(
             warning: None,
         }),
         Err(error) => {
-            log::warn!(
-                "Failed to apply global quick add shortcut; falling back to disabled: {error}"
-            );
-            let disabled = apply_global_quick_add_shortcut(
+            let kept = state
+                .0
+                .lock()
+                .map_err(|_| "Shortcut state lock poisoned".to_string())?
+                .clone()
+                .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string());
+            log::warn!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept} error={error}");
+            crate::logging::append_native_log_line(
                 &app,
-                &state,
-                Some(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED),
-            )?;
+                &format!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept}"),
+            );
             Ok(GlobalQuickAddShortcutApplyResult {
-                shortcut: disabled,
+                shortcut: kept,
                 warning: Some(
-                    "Global quick add shortcut is unavailable (likely already used by another app), so it was disabled."
+                    "Mindwtr could not use that shortcut. The system or another app may already use it."
                         .to_string(),
                 ),
             })
@@ -1164,6 +1186,70 @@ mod tests {
             assert!(quick_add_show_needs_focus_call(os, false));
             assert!(quick_add_show_needs_focus_call(os, true));
         }
+    }
+
+    #[test]
+    fn failed_shortcut_registration_keeps_the_previous_shortcut_registered() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let mut registered = vec!["Control+Alt+M".to_string()];
+        let result = {
+            let registered = std::cell::RefCell::new(&mut registered);
+            replace_registered_shortcut(
+                &mut current,
+                Some("Super+Space".to_string()),
+                |shortcut| {
+                    if shortcut == "Super+Space" {
+                        return Err("taken".to_string());
+                    }
+                    registered.borrow_mut().push(shortcut.to_string());
+                    Ok(())
+                },
+                |shortcut| registered.borrow_mut().retain(|value| value != shortcut),
+            )
+        };
+        assert!(result.is_err());
+        assert_eq!(current.as_deref(), Some("Control+Alt+M"));
+        assert_eq!(registered, vec!["Control+Alt+M".to_string()]);
+    }
+
+    #[test]
+    fn failed_shortcut_restore_leaves_no_stale_shortcut_state() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let result = replace_registered_shortcut(
+            &mut current,
+            Some("Super+Space".to_string()),
+            |_| Err("taken".to_string()),
+            |_| {},
+        );
+        assert!(result.is_err());
+        assert_eq!(current, None);
+    }
+
+    #[test]
+    fn shortcut_replacement_swaps_the_registered_shortcut() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let mut calls = Vec::new();
+        let result = {
+            let calls = std::cell::RefCell::new(&mut calls);
+            replace_registered_shortcut(
+                &mut current,
+                Some("Super+Space".to_string()),
+                |shortcut| {
+                    calls.borrow_mut().push(format!("register {shortcut}"));
+                    Ok(())
+                },
+                |shortcut| calls.borrow_mut().push(format!("unregister {shortcut}")),
+            )
+        };
+        assert!(result.is_ok());
+        assert_eq!(current.as_deref(), Some("Super+Space"));
+        assert_eq!(
+            calls,
+            vec![
+                "unregister Control+Alt+M".to_string(),
+                "register Super+Space".to_string()
+            ]
+        );
     }
 
     #[test]
