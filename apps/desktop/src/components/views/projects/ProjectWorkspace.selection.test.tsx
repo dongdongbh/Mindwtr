@@ -1076,10 +1076,20 @@ describe('ProjectWorkspace Select mode', () => {
     });
 
 
-    it('never offers the shared-list-only Priority sort for a project', () => {
-        renderWorkspace({ allTasks: sortSampleTasks() });
+    it('offers Priority sort for a project only while Priorities is enabled', () => {
+        const updateProject = vi.fn();
+        const { unmount } = renderWorkspace({ allTasks: sortSampleTasks(), updateProject });
         openToolbarSelect('Sort');
         expect(screen.getByRole('option', { name: 'Due date' })).toBeInTheDocument();
+        const priorityOption = screen.getByRole('option', { name: /priority/i });
+        expect(priorityOption).toBeInTheDocument();
+        fireEvent.click(priorityOption);
+        expect(updateProject).toHaveBeenCalledWith('project-1', { taskSortBy: 'priority' });
+        unmount();
+
+        useTaskStore.setState({ settings: { features: { priorities: false } } });
+        renderWorkspace({ allTasks: sortSampleTasks() });
+        openToolbarSelect('Sort');
         expect(screen.queryByRole('option', { name: /priority/i })).not.toBeInTheDocument();
     });
 
