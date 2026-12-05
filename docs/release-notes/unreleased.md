@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - iOS: opening Settings › Sync no longer writes a "fileList is not a function" error to the diagnostics log. The recovery snapshot list belongs to Android; iOS keeps its backup snapshots in Settings › Data.
 
+- Android: in the task editor, the Status buttons now show their full names in every language. When a name is too long for three buttons in a row, the buttons use two columns, or one, instead of cutting the name off. Before, even English cut "Reference" on a 360 dp wide phone.
+
 - Weekly Review: the Waiting For step now lists Waiting projects too, on desktop and the native iOS and Android apps. Reactivate a project from there, or open it. A project with a future review date waits under Not due yet. (#1581)
 
 - Android: in the Weekly Review Waiting For and Someday steps, a project row now has the same space below it as a task row. Before, it touched the next row. (#1581)

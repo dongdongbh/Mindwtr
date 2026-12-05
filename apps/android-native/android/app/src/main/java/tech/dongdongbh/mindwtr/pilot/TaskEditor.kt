@@ -64,6 +64,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
@@ -89,6 +90,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -765,8 +767,7 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
     when (id) {
         "status" -> FormGroup {
             FieldHeading(Lucide.ListTodo, t("taskEdit.statusLabel"))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                maxItemsInEachRow = 3) {
+            StatusChipGrid {
                 for (status in editor.view.statuses) {
                     val active = editor.text("status") == status
 
@@ -774,7 +775,7 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
 
                     val backdate = if (status == "done") t("task.completeBackdateHintMobile") to { completedAt.openEditor() } else null
                     Chip(active, !locked, "${t("taskEdit.statusLabel")}: ${t("status.$status")}", choose,
-                        Modifier.weight(1f), RoundedCornerShape(14.dp), compact = true, longPress = backdate) { color ->
+                        shape = RoundedCornerShape(14.dp), compact = true, longPress = backdate) { color ->
                         Icon(STATUS_ICONS[status] ?: Lucide.CircleDot, null, tint = color, modifier = Modifier.size(14.dp))
                         Text(t("status.$status"), style = rnText(13, 600), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 6.dp))
@@ -1379,6 +1380,30 @@ private fun Chip(active: Boolean, enabled: Boolean, description: String, onClick
         .padding(horizontal = horizontal.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start) {
         content(if (active) c.onTint else c.secondaryText)
+    }
+}
+
+
+internal fun fittingColumns(widest: Int, width: Int, gap: Int, maxColumns: Int = 3): Int =
+    (maxColumns downTo 2).firstOrNull { it * widest + (it - 1) * gap <= width } ?: 1
+
+
+@Composable
+private fun StatusChipGrid(content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxWidth()) { chips, constraints ->
+    val gap = 8.dp.roundToPx()
+    val width = constraints.maxWidth
+    val columns = fittingColumns(chips.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0, width, gap)
+    val rows = chips.chunked(columns).map { row ->
+        val cell = ((width - gap * (row.size - 1)) / row.size).coerceAtLeast(0)
+        cell to row.map { it.measure(Constraints.fixedWidth(cell)) }
+    }
+    val heights = rows.map { (_, row) -> row.maxOf { it.height } }
+    layout(width, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+        var y = 0
+        rows.forEachIndexed { index, (cell, row) ->
+            row.forEachIndexed { column, chip -> chip.placeRelative(column * (cell + gap), y) }
+            y += heights[index] + gap
+        }
     }
 }
 
