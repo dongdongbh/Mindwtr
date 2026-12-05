@@ -20467,6 +20467,10 @@ private final class Engine: @unchecked Sendable {
         case "removeCriterion":
             return Set(operation.keys) == Set(["type", "criterionId"])
                 && (operation["criterionId"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 500 }) == true
+        case "move":
+            return Set(operation.keys) == Set(["type", "id", "direction"])
+                && (operation["id"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 500 }) == true
+                && (operation["direction"] as? String).map({ ["earlier", "later"].contains($0) }) == true
         default: return false
         }
     }
@@ -20483,7 +20487,7 @@ private final class Engine: @unchecked Sendable {
             throw HostFailure("Malformed Focus saved filter result")
         }
         let target = type == "save" ? request["requestId"] as? String
-            : type == "delete" ? operation["id"] as? String
+            : (type == "delete" || type == "move") ? operation["id"] as? String
             : (request["controls"] as? [String: Any])?["savedFilterId"] as? String
         guard let target, id.utf8.elementsEqual(target.utf8) else {
             throw HostFailure("Malformed Focus saved filter result ID")

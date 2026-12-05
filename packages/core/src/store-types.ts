@@ -87,7 +87,8 @@ export type PreparedFocusOrder = {
 };
 
 export type FocusSavedFilterOperation = { type: 'save'; view?: 'contexts' } | { type: 'delete'; id: string }
-    | { type: 'removeCriterion'; criterionId: string };
+    | { type: 'removeCriterion'; criterionId: string }
+    | { type: 'move'; id: string; direction: import('./focus-controls').FocusFilterMoveDirection };
 export type FocusSavedFilterRequest = { requestId: string; controls: FocusControlState;
     operation: FocusSavedFilterOperation; name: string | null; expected: string };
 export type FocusSavedFilterResult = { controls: FocusControlState; id: string; view?: 'contexts' };
@@ -97,8 +98,9 @@ export type PreparedFocusSavedFilter = {
     scope: { before: SavedFilter | null; creation: {
         canSave: boolean; currentCriteria: FilterCriteria; effectiveSortBy: SortField;
         effectiveGroupBy: FocusGroupBy;
-    } | null };
+    } | null; order?: string[] };
     after: SavedFilter;
+    orderAfter?: string[];
     preparedAt: string;
     result: FocusSavedFilterResult;
 };

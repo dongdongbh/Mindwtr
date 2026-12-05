@@ -122,12 +122,25 @@ fun FocusFilterRows(model: InboxViewModel, controls: JSONObject) = with(model.me
                 val all = saved.getJSONObject("all")
                 SavedChip(all.getString("label"), all.getBoolean("selected"), null, idle, {}) { edit(all.getJSONObject("edit")) }
                 val chips = saved.getJSONObject("chips")
+                val total = chips.getInt("total")
                 val shown = collection("savedFilters", chips, revision)
-                for (chip in shown) {
-                    SavedChip(chip.getString("label"), chip.getBoolean("selected"), chip.getString("deleteLabel"), idle,
-                        { confirmDelete(chip.getString("id"), chip.getString("label")) }) { edit(chip.getJSONObject("edit")) }
+                shown.forEachIndexed { index, chip ->
+                    val id = chip.getString("id")
+                    val name = chip.getString("label")
+                    val canEarlier = index > 0
+                    val canLater = index < total - 1
+                    SavedChip(
+                        label = name,
+                        selected = chip.getBoolean("selected"),
+                        deleteLabel = chip.getString("deleteLabel"),
+                        enabled = idle,
+                        onDelete = { confirmDelete(id, name) },
+                        onMoveEarlier = if (canEarlier) ({ moveFilter(id, "earlier") }) else null,
+                        onMoveLater = if (canLater) ({ moveFilter(id, "later") }) else null,
+                        onLongPress = if (canEarlier || canLater) ({ openFilterActions(id, name, canEarlier, canLater) }) else ({ confirmDelete(id, name) }),
+                    ) { edit(chip.getJSONObject("edit")) }
                 }
-                if (shown.size < chips.getInt("total")) MoreChip(idle) { loadMore("savedFilters", chips, revision) }
+                if (shown.size < total) MoreChip(idle) { loadMore("savedFilters", chips, revision) }
             }
         }
         controls.optJSONObject("activeChips")?.let { active ->
@@ -150,10 +163,22 @@ fun FocusFilterRows(model: InboxViewModel, controls: JSONObject) = with(model.me
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SavedChip(label: String, selected: Boolean, deleteLabel: String?, enabled: Boolean, onDelete: () -> Unit, action: () -> Unit) {
+private fun SavedChip(
+    label: String,
+    selected: Boolean,
+    deleteLabel: String?,
+    enabled: Boolean,
+    onDelete: () -> Unit,
+    onMoveEarlier: (() -> Unit)? = null,
+    onMoveLater: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    action: () -> Unit,
+) {
     val c = LocalTheme.current.colors
     val fill = if (selected) c.tint else c.filterBg
     val edge = if (selected) c.tint else c.border
+    val moveEarlierLabel = t("savedFilters.moveEarlier")
+    val moveLaterLabel = t("savedFilters.moveLater")
     Row(Modifier.height(IntrinsicSize.Min)) {
         val shape = if (deleteLabel != null) RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp) else RoundedCornerShape(22.dp)
         Box(Modifier.widthIn(min = 44.dp, max = 180.dp).heightIn(min = 44.dp).clip(shape).background(fill).rnBorder(1.dp, edge, shape)
@@ -161,10 +186,15 @@ private fun SavedChip(label: String, selected: Boolean, deleteLabel: String?, en
                 contentDescription = label; role = Role.Button; this.selected = selected
                 if (enabled) {
                     onClick { action(); true }
-                    deleteLabel?.let { customActions = listOf(CustomAccessibilityAction(it) { onDelete(); true }) }
+                    val actions = buildList {
+                        onMoveEarlier?.let { move -> add(CustomAccessibilityAction(moveEarlierLabel) { move(); true }) }
+                        onMoveLater?.let { move -> add(CustomAccessibilityAction(moveLaterLabel) { move(); true }) }
+                        deleteLabel?.let { add(CustomAccessibilityAction(it) { onDelete(); true }) }
+                    }
+                    if (actions.isNotEmpty()) customActions = actions
                 } else disabled()
             }
-            .combinedClickable(enabled = enabled, onLongClick = if (deleteLabel != null) onDelete else null, onClick = action)
+            .combinedClickable(enabled = enabled, onLongClick = if (deleteLabel != null) (onLongPress ?: onDelete) else null, onClick = action)
             .padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
             Text(label, style = rnText(12, 700), color = if (selected) c.onTint else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -316,6 +346,18 @@ fun FocusDialogs(model: InboxViewModel) = with(model.menu.focusControls) {
         "view" -> ViewOptionsSheet(model, controls)
         "filters" -> FocusFilterSheet(model, controls, open)
         "save" -> SaveFilterDialog(model, controls, open)
+        "filterActions" -> {
+            val confirm = controls.optJSONObject("savedFilters")?.optJSONObject("deleteConfirm") ?: return@with
+            val id = open.getString("id")
+            val name = open.getString("name")
+            val buttons = buildList {
+                if (open.optBoolean("canMoveEarlier")) add(AlertButton(t("savedFilters.moveEarlier"), "default") { if (model.menu.idle) moveFilter(id, "earlier") })
+                if (open.optBoolean("canMoveLater")) add(AlertButton(t("savedFilters.moveLater"), "default") { if (model.menu.idle) moveFilter(id, "later") })
+                add(AlertButton(confirm.getString("confirmLabel"), "destructive") { if (model.menu.idle) confirmDelete(id, name) })
+                add(AlertButton(confirm.getString("cancelLabel"), "cancel", ::back))
+            }
+            ThemedAlert(name, null, buttons, ::back)
+        }
         "deleteFilter", "removeCriterion" -> {
             val confirm = if (open.optString("kind") == "deleteFilter") controls.optJSONObject("savedFilters")?.optJSONObject("deleteConfirm")
             else controls.getJSONObject("filterSheet").getJSONObject("removeConfirm")

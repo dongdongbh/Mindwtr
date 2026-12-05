@@ -25,7 +25,7 @@ private const val WINDOW = 100
 
 val MENU_KINDS = setOf("activateProject", "somedayMove", "somedayProjectMove", "taskDestinationMove", "taskDatesSave", "taskSwipeFocus", "taskRowChecklistEdit", "taskChecklistMove", "taskChecklistMoveUndo", "somedayUndo", "somedayTask", "somedaySection", "taskListSort", "archiveAction",
     "contextsAction", "trashAction", "reviewAction", "reviewTask", "calendarAction", "calendarCreate", "boardAction", "boardCreate",
-    "bulkAction", "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusReorder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort") + SETTINGS_KINDS
+    "bulkAction", "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder", "bulkCreate", "mindSweepAdd", "taskCompletedAt", "areaOrder", "areaColor", "areaRename", "projectNextAction", "savedSearchDelete", "savedSearchSort") + SETTINGS_KINDS
 
 
 internal fun staleMoveLine(kind: String, message: String?): String? =
@@ -1474,7 +1474,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
         "calendarAction", "calendarCreate", "boardAction", "boardCreate" -> JSONObject(action.title).put("requestId", action.id)
 
-        "bulkAction", "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusReorder" -> JSONObject(action.title).put("requestId", action.id)
+        "bulkAction", "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder" -> JSONObject(action.title).put("requestId", action.id)
 
         "bulkCreate", "mindSweepAdd", "savedSearchDelete", "savedSearchSort" -> JSONObject(action.title).put("requestId", action.id)
 
@@ -1632,7 +1632,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
             "calendarAction", "calendarCreate" -> calendar.done(action, reply)
             "boardAction", "boardCreate" -> board.done(action, reply)
             "bulkAction" -> bulkDone(action, reply)
-            "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusReorder" -> {
+            "focusGroup", "focusSave", "focusCriterion", "focusDelete", "focusMove", "focusReorder" -> {
                 if (action.kind == "focusSave" && JSONObject(action.title).optString("view") == "contexts") {
                     keepOwn("contexts", contextsAfterSave(own("contexts"), reply.getJSONObject("controls").getString("savedFilterId")))
                     if (dialog?.optString("kind") == "contextsSave") { openDialog("filters"); reload() }

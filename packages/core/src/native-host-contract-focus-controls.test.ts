@@ -686,6 +686,22 @@ describe('native host contract: Focus controls', () => {
         expect(await host.saveFocusFilter({ ...input, name: 'x' })).toMatchObject(notReady);
         expect(await host.removeFocusFilterCriterion({ ...input, criterionId: 'area:a' })).toMatchObject(notReady);
         expect(await host.deleteFocusFilter({ ...input, id: 'sf-phone' })).toMatchObject(notReady);
+        expect(await host.moveFocusFilter({ ...input, id: 'sf-phone', direction: 'earlier' })).toMatchObject(notReady);
         expect(await host.reorderFocus({ ...input, ids: ['f1'], taskRevisions: { f1: 'r' } })).toMatchObject(notReady);
+    });
+
+    it('moveFocusFilter reorders saved Focus filters and ignores boundary no-ops', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        const mk = (id: string, name: string) => ({ id, name, view: 'focus' as const, criteria: {}, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, savedFilters: [mk('a', 'A'), mk('b', 'B'), mk('c', 'C')] } }));
+        expect(value(await host.moveFocusFilter({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, id: 'a', direction: 'earlier' })))
+            .toMatchObject({ changed: false });
+        expect(value(await host.moveFocusFilter({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, id: 'b', direction: 'earlier' })))
+            .toMatchObject({ changed: true });
+        expect(useTaskStore.getState().settings.savedFilters?.map((item) => item.id)).toEqual(['b', 'a', 'c']);
+        expect(value(await host.moveFocusFilter({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, id: 'a', direction: 'later' })))
+            .toMatchObject({ changed: true });
+        expect(useTaskStore.getState().settings.savedFilters?.map((item) => item.id)).toEqual(['b', 'c', 'a']);
     });
 });

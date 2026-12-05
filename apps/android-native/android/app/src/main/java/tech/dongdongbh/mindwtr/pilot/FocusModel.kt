@@ -205,6 +205,12 @@ class FocusModel(private val menu: MenuModel, private val saved: SavedStateHandl
 
 
     fun confirmDelete(id: String, name: String) = keepDialog(JSONObject().put("kind", "deleteFilter").put("id", id).put("name", name))
+    fun openFilterActions(id: String, name: String, canMoveEarlier: Boolean, canMoveLater: Boolean) =
+        keepDialog(JSONObject().put("kind", "filterActions").put("id", id).put("name", name).put("canMoveEarlier", canMoveEarlier).put("canMoveLater", canMoveLater))
+    fun moveFilter(id: String, direction: String) {
+        keepDialog(null)
+        command("focusMove", JSONObject().put("id", id).put("direction", direction))
+    }
     fun confirmRemove(criterionId: String, label: String) = keepDialog(JSONObject().put("kind", "removeCriterion").put("id", criterionId).put("name", label))
 
 

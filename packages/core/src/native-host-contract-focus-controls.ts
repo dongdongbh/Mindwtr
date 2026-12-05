@@ -16,11 +16,13 @@ import {
     moveFocusReorderTask,
     planFocusFilterCriterionRemoval,
     planFocusFilterDelete,
+    planFocusFilterMove,
     planFocusFilterSave,
     planFocusGroupChange,
     type FocusControlEdit,
     type FocusControlsModel,
     type FocusControlState,
+    type FocusFilterMoveDirection,
 } from './focus-controls';
 import { DEFAULT_FOCUS_SORT_BY } from './focus-sections';
 import { tFallback } from './i18n';
@@ -697,6 +699,23 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                     const plan = planFocusFilterDelete(useTaskStore.getState().settings.savedFilters, id);
                     const written = await runStoreWrite(() => useTaskStore.getState().updateSettings({ savedFilters: plan.savedFilters }));
                     return settleWrite(written, { controls, changed: true });
+                },
+            );
+        },
+
+
+        moveFocusFilter(input: { requestId: string; controls?: NativeFocusControlsInput; id: string; direction: FocusFilterMoveDirection }) {
+            return command(
+                input,
+                (value) => (isId(value.id) && (value.direction === 'earlier' || value.direction === 'later')
+                    ? ['move', value.id, value.direction] : null),
+                async (value, state) => {
+                    const id = value.id as string;
+                    const direction = value.direction as FocusFilterMoveDirection;
+                    const plan = planFocusFilterMove(useTaskStore.getState().settings.savedFilters, id, direction);
+                    if (!plan) return unchanged(state);
+                    const written = await runStoreWrite(() => useTaskStore.getState().updateSettings({ savedFilters: plan.savedFilters }));
+                    return settleWrite(written, { controls: state, changed: true });
                 },
             );
         },

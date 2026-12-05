@@ -1087,7 +1087,7 @@ export const NATIVE_CONTRACT_UNGATED_METHODS: ReadonlySet<string> = new Set([
 
 
 const NATIVE_CONTRACT_PROMISE_COMMANDS: ReadonlySet<string> = new Set([
-    'setFocusGroupBy', 'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'reorderFocus',
+    'setFocusGroupBy', 'saveFocusFilter', 'removeFocusFilterCriterion', 'deleteFocusFilter', 'moveFocusFilter', 'reorderFocus',
 ]);
 
 const settingsThemePreset = (): string | undefined => themeDescriptor(useTaskStore.getState().settings.theme)?.statusPreset ?? undefined;

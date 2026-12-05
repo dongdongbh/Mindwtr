@@ -123,7 +123,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Today's Focus
 
 - Reach: Tab bar › Focus. The header has view options, Filters, a section toggle and a reorder toggle.
-- Shortcuts: In reorder mode, drag the handles or use the Move up and Move down accessibility actions. Long-press a saved-filter chip to delete it. Tap the star on a task card to add or remove the focus star.
+- Shortcuts: In reorder mode, drag the handles or use the Move up and Move down accessibility actions. Long-press a saved-filter chip to move it left/right (when 2 or more exist) or delete it, or use VoiceOver custom actions (#1571). Tap the star on a task card to add or remove the focus star.
 - View options: Sort, Group and Show details chips fill equal columns (RN's 104 pt chip basis), as in RN (`focus-sort-`, `focus-group-` + value, `focus-details`; testFocusViewOptionsChipsFillEqualColumnsLikeRN).
 - Selectors: `focus-title`, `focus-view-options`, `focus-filters-open`, `focus-toggle-sections`, `focus-reorder-toggle`, `focus-reorder-list`, `focus-saved-strip`, `focus-filter-save`, `task-focus-blocked`
 - Code: `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/FocusControlsPanel.swift`

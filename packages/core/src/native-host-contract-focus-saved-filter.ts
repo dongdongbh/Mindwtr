@@ -1,6 +1,6 @@
 import { getContextsSaveCriteria } from './contexts-filter';
 import { applyFocusSavedFilter, buildFocusControlsModel, planFocusFilterCriterionRemoval,
-    planFocusFilterSave } from './focus-controls';
+    planFocusFilterSave, selectFocusSavedFilters } from './focus-controls';
 import { readNativeFocusControls } from './native-host-contract-focus-controls';
 import { criteriaFromSelections } from './filter-criteria';
 import { type NativeHostResult } from './native-host-contract';
@@ -41,7 +41,20 @@ const readOperation = (value: unknown): FocusSavedFilterOperation | null => {
     if (value.type === 'removeCriterion' && exact(value, ['type', 'criterionId'])
         && typeof value.criterionId === 'string' && value.criterionId.length > 0 && value.criterionId.length <= 200)
         return { type: 'removeCriterion', criterionId: value.criterionId };
+    if (value.type === 'move' && exact(value, ['type', 'id', 'direction'])
+        && typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 200
+        && (value.direction === 'earlier' || value.direction === 'later'))
+        return { type: 'move', id: value.id, direction: value.direction };
     return null;
+};
+
+const plannedOrderAfter = (order: readonly string[], id: string, direction: 'earlier' | 'later'): string[] | null => {
+    const index = order.indexOf(id);
+    const target = index + (direction === 'earlier' ? -1 : 1);
+    if (index < 0 || target < 0 || target >= order.length) return null;
+    const next = [...order];
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
 };
 
 const readRequest = (value: unknown): FocusSavedFilterRequest | null => {
@@ -92,10 +105,15 @@ const scopeFor = (model: FocusControlsModel, controls: FocusControlState,
             [controls.filters.searchQuery]) === null) return null;
         return { before: null, creation };
     }
-    const id = operation.type === 'delete' ? operation.id : controls.savedFilterId;
+    const id = operation.type === 'delete' || operation.type === 'move' ? operation.id : controls.savedFilterId;
     if (!id) return null;
     const matches = raw.filter((filter) => filter.id === id);
     if (matches.length !== 1 || !validRawFilter(matches[0]) || matches[0].view !== 'focus' || matches[0].deletedAt) return null;
+    if (operation.type === 'move') {
+        const order = selectFocusSavedFilters(raw).map((filter) => filter.id);
+        if (!plannedOrderAfter(order, id, operation.direction)) return null;
+        return { before: matches[0], creation: null, order };
+    }
     if (operation.type === 'delete') {
         if (!model.savedFilters.some((filter) => filter.id === id)) return null;
     } else if (model.filter.activeSavedFilter?.id !== id
@@ -113,6 +131,10 @@ const plannedAfter = (request: FocusSavedFilterRequest, scope: PreparedFocusSave
     }
     const before = scope.before;
     if (!before || before.view !== 'focus' || scope.creation !== null || before.deletedAt) return null;
+    if (request.operation.type === 'move') {
+        if (before.id !== request.operation.id || !Array.isArray(scope.order)) return null;
+        return plannedOrderAfter(scope.order, before.id, request.operation.direction) ? before : null;
+    }
     if (request.operation.type === 'delete') {
         if (before.id !== request.operation.id) return null;
         return prepareLocalSavedFilterUpdates([before],
@@ -141,14 +163,23 @@ const readPrepared = (value: unknown): PreparedFocusSavedFilter | null => {
     if (!envelope || !exact(envelope, ['request', 'prepared']) || !record(envelope.prepared)) return null;
     const request = readRequest(envelope.request);
     const raw = envelope.prepared;
-    if (!request || !exact(raw, ['version', 'request', 'scope', 'after', 'preparedAt', 'result'])
+    const isMove = request?.operation.type === 'move';
+    if (!request || !exact(raw, isMove
+        ? ['version', 'request', 'scope', 'after', 'orderAfter', 'preparedAt', 'result']
+        : ['version', 'request', 'scope', 'after', 'preparedAt', 'result'])
         || raw.version !== 1 || !same(raw.request, request) || !record(raw.scope)
-        || !exact(raw.scope, ['before', 'creation']) || !iso(raw.preparedAt)
+        || !exact(raw.scope, isMove ? ['before', 'creation', 'order'] : ['before', 'creation']) || !iso(raw.preparedAt)
         || !validRawFilter(raw.after) || !record(raw.result)
         || !exact(raw.result, request.operation.type === 'save' && request.operation.view === 'contexts'
             ? ['controls', 'id', 'view'] : ['controls', 'id'])) return null;
     const scope = raw.scope;
     if (scope.before !== null && !validRawFilter(scope.before)) return null;
+    if (isMove) {
+        if (!Array.isArray(scope.order) || scope.order.length < 2 || scope.order.length > 500
+            || !scope.order.every((item) => typeof item === 'string' && item.length > 0 && item.length <= 200)
+            || new Set(scope.order).size !== scope.order.length
+            || !Array.isArray(raw.orderAfter)) return null;
+    }
     if (scope.creation !== null) {
         if (!record(scope.creation) || !exact(scope.creation,
             ['canSave', 'currentCriteria', 'effectiveSortBy', 'effectiveGroupBy'])
@@ -180,6 +211,11 @@ const readPrepared = (value: unknown): PreparedFocusSavedFilter | null => {
     try {
         const after = plannedAfter(request, prepared.scope, prepared.preparedAt);
         const result = after && plannedResult(request, after);
+        if (request.operation.type === 'move') {
+            const expectedOrder = prepared.scope.order
+                ? plannedOrderAfter(prepared.scope.order, request.operation.id, request.operation.direction) : null;
+            if (!expectedOrder || !same(expectedOrder, prepared.orderAfter)) return null;
+        }
         return after && result && same(after, prepared.after) && same(result, prepared.result)
             ? prepared : null;
     } catch { return null; }
@@ -237,7 +273,12 @@ export function createFocusSavedFilterMethods(deps: {
             const preparedAt = new Date().toISOString();
             const after = plannedAfter(request, scope, preparedAt);
             if (!after) return fail('INVALID_INPUT', 'Focus saved filter action is unavailable');
+            const orderAfter = request.operation.type === 'move'
+                ? plannedOrderAfter(scope.order ?? [], request.operation.id, request.operation.direction) : undefined;
+            if (request.operation.type === 'move' && !orderAfter)
+                return fail('INVALID_INPUT', 'Focus saved filter action is unavailable');
             const prepared: PreparedFocusSavedFilter = { version: 1, request, scope, after,
+                ...(orderAfter ? { orderAfter } : {}),
                 preparedAt, result: plannedResult(request, after) };
             const frozen = detach<PreparedFocusSavedFilter>(prepared);
             return frozen && readPrepared({ request, prepared: frozen })

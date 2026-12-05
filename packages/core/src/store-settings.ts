@@ -14,7 +14,7 @@ import type { StorageAdapter } from './storage';
 import type { AppData, AppSettings, Area, SavedFilter, Task, TaskEditorFieldId, TaskEditorSectionId } from './types';
 import type { DerivedCache, DerivedState, SavedSearchWriteScope, TaskStore } from './store-types';
 import type { FocusControlState } from './focus-controls';
-import { buildFocusControlsModel } from './focus-controls';
+import { buildFocusControlsModel, planFocusFilterMove, selectFocusSavedFilters } from './focus-controls';
 import {
     computeProjectDerivedState,
     computeTaskDerivedState,
@@ -1689,6 +1689,26 @@ export const createSettingsActions = ({
             const filters = state.settings.savedFilters ?? [];
             const matches = filters.filter((filter) => filter.id === input.after.id);
             if (matches.length > 1) return state;
+
+            if (input.request.operation.type === 'move') {
+                const visibleIds = selectFocusSavedFilters(filters).map((filter) => filter.id);
+                if (matches.length === 1 && focusSavedFilterToken(matches[0]) === focusSavedFilterToken(input.after)
+                    && focusSavedFilterToken(visibleIds) === focusSavedFilterToken(input.orderAfter)) {
+                    result = { success: true, outcome: 'replayed' };
+                    return state;
+                }
+                if (!state.settings.deviceId || matches.length !== 1
+                    || focusSavedFilterToken(matches[0]) !== focusSavedFilterToken(input.scope.before)
+                    || focusSavedFilterToken(visibleIds) !== focusSavedFilterToken(input.scope.order)) return state;
+                const moved = planFocusFilterMove(filters, input.request.operation.id, input.request.operation.direction);
+                if (!moved) return state;
+                const syncPreferencesUpdatedAt = { ...(state.settings.syncPreferencesUpdatedAt ?? {}),
+                    savedFilters: timestampAtLeastAfter(input.preparedAt, state.settings.syncPreferencesUpdatedAt?.savedFilters) };
+                const settings = { ...state.settings, savedFilters: moved.savedFilters, syncPreferencesUpdatedAt };
+                persist(set, debouncedSave, state, { settings });
+                result = { success: true, outcome: 'applied' };
+                return { settings, lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt) };
+            }
 
             if (matches.length === 1 && focusSavedFilterToken(matches[0]) === focusSavedFilterToken(input.after)) {
                 result = { success: true, outcome: 'replayed' };

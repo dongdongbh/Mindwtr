@@ -338,4 +338,28 @@ describe('prepared Focus saved filter', () => {
             operation: { type: 'save' }, name: 'Work', expected: saveOptions.value.expected }))
             .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
     });
+
+    it('moves a saved Focus filter left and right durably, replays cleanly, and refuses stale order', async () => {
+        const first = { ...filter('f-a'), name: 'Alpha' };
+        const hidden = { ...filter('f-ctx'), name: 'Ctx', view: 'contexts' as const };
+        const second = { ...filter('f-b'), name: 'Beta' };
+        const third = { ...filter('f-c'), name: 'Gamma' };
+        const host = await open([first, hidden, second, third]);
+        expect(host.methods.getFocusSavedFilterOptions({
+            controls: DEFAULT_FOCUS_CONTROL_STATE, operation: { type: 'move', id: 'f-a', direction: 'earlier' },
+        })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        const request = host.request({ type: 'move', id: 'f-b', direction: 'earlier' });
+        const prepared = host.prepared(request);
+        expect(prepared.orderAfter).toEqual(['f-b', 'f-a', 'f-c']);
+        expect(await host.methods.commitPreparedFocusSavedFilter({ request, prepared }))
+            .toEqual({ ok: true, value: prepared.result });
+        expect(host.stored().settings.savedFilters?.map((item) => item.id)).toEqual(['f-b', 'f-ctx', 'f-a', 'f-c']);
+        const savesBeforeReplay = host.saves();
+        expect(await host.methods.commitPreparedFocusSavedFilter({ request, prepared }))
+            .toEqual({ ok: true, value: prepared.result });
+        expect(host.saves()).toBe(savesBeforeReplay);
+        const stale = await open([third, first, second]);
+        expect(await stale.methods.commitPreparedFocusSavedFilter({ request, prepared }))
+            .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+    });
 });

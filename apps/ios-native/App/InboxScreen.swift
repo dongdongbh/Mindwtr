@@ -3,6 +3,16 @@ import UIKit
 import UIKit.UIGestureRecognizerSubclass
 import MindwtrNativeCore
 
+private struct OptionalMoveAccessibilityAction: ViewModifier {
+    let enabled: Bool
+    let label: String
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        if enabled { content.accessibilityAction(named: label, action) }
+        else { content }
+    }
+}
+
 struct NavigationReplayContentEntry: View {
     let model: CoreModel
     let ticket: CoreModel.NavigationReplayTicket
@@ -1045,6 +1055,7 @@ private struct InboxSurface: View {
 private struct FocusSurface: View {
     let model: CoreModel
     let palette: AppPalette
+    @State private var focusSavedActions: (id: String, label: String, canEarlier: Bool, canLater: Bool)? = nil
 
     var body: some View { focusContent }
 
@@ -1164,17 +1175,42 @@ private struct FocusSurface: View {
                             model.editFocusControl(all.object("edit"))
                         }
                         let entries = saved.object("chips").objects("items")
+                        let total = saved.object("chips").number("total")
                         ForEach(entries.indices, id: \.self) { index in
                             let item = entries[index]
-                            focusSavedFilterChip(item)
+                            focusSavedFilterChip(item, canEarlier: index > 0, canLater: index < total - 1)
                         }
-                        if entries.count < saved.object("chips").number("total") {
+                        if entries.count < total {
                             focusFilterChip(model.label("common.more"), selected: false, id: "focus-saved-more") {
                                 model.loadMoreFocusControls(saved: true)
                             }
                         }
                     }.padding(.vertical, 8)
                 }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("focus-saved-strip")
+                .confirmationDialog(focusSavedActions?.label ?? "", isPresented: Binding(
+                    get: { focusSavedActions != nil },
+                    set: { if !$0 { focusSavedActions = nil } }
+                ), titleVisibility: .visible) {
+                    if let target = focusSavedActions {
+                        if target.canEarlier {
+                            Button(model.label("savedFilters.moveEarlier")) {
+                                focusSavedActions = nil
+                                Task { await model.moveFocusSavedFilter(target.id, direction: "earlier") }
+                            }
+                        }
+                        if target.canLater {
+                            Button(model.label("savedFilters.moveLater")) {
+                                focusSavedActions = nil
+                                Task { await model.moveFocusSavedFilter(target.id, direction: "later") }
+                            }
+                        }
+                        Button(saved.object("deleteConfirm").text("confirmLabel"), role: .destructive) {
+                            focusSavedActions = nil
+                            Task { await model.openFocusSavedFilter(["type": "delete", "id": target.id], message: target.label) }
+                        }
+                        Button(model.label("common.cancel"), role: .cancel) { focusSavedActions = nil }
+                    }
+                }
             }
             let active = controls.object("activeChips")
             if !active.isEmpty {
@@ -1194,23 +1230,33 @@ private struct FocusSurface: View {
         }
     }
 
-    private func focusSavedFilterChip(_ item: CoreObject) -> some View {
+    private func focusSavedFilterChip(_ item: CoreObject, canEarlier: Bool, canLater: Bool) -> some View {
         let selected = item.flag("selected")
-        let remove = { Task { await model.openFocusSavedFilter(["type": "delete", "id": item.text("id")], message: item.text("label")) } }
+        let id = item.text("id")
+        let title = item.text("label")
+        let remove = { Task { await model.openFocusSavedFilter(["type": "delete", "id": id], message: title) } }
+        let moveEarlier = { Task { await model.moveFocusSavedFilter(id, direction: "earlier") } }
+        let moveLater = { Task { await model.moveFocusSavedFilter(id, direction: "later") } }
         return HStack(spacing: 0) {
-            LongPressButton(identity: item.text("id"), action: { model.selectFocusSavedFilter(item.text("id")) },
-                            longPress: { _ = remove() }) {
-                Text(item.text("label")).rnFont(12, .semibold).fixedSize()
+            LongPressButton(identity: id, action: { model.selectFocusSavedFilter(id) },
+                            longPress: {
+                                if canEarlier || canLater {
+                                    focusSavedActions = (id: id, label: title, canEarlier: canEarlier, canLater: canLater)
+                                } else { _ = remove() }
+                            }) {
+                Text(title).rnFont(12, .semibold).fixedSize()
                     .padding(.leading, 12).padding(.trailing, 8).frame(minHeight: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityIdentifier("focus-saved-" + item.text("id"))
+            .buttonStyle(.plain).accessibilityIdentifier("focus-saved-" + id)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityAction(named: item.text("deleteLabel")) { _ = remove() }
+            .modifier(OptionalMoveAccessibilityAction(enabled: canEarlier, label: model.label("savedFilters.moveEarlier"), action: { _ = moveEarlier() }))
+            .modifier(OptionalMoveAccessibilityAction(enabled: canLater, label: model.label("savedFilters.moveLater"), action: { _ = moveLater() }))
             Button { _ = remove() } label: {
                 AppIcon(name: "x", size: 12).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel(item.text("deleteLabel"))
-            .accessibilityIdentifier("focus-saved-delete-" + item.text("id"))
+            .accessibilityIdentifier("focus-saved-delete-" + id)
         }
         .foregroundStyle(selected ? palette.onTint : palette.text)
         .background(selected ? palette.tint : palette.filter, in: Capsule())

@@ -48298,6 +48298,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    func moveFocusSavedFilter(_ id: String, direction: String) async {
+        if heldWhileBusy({ [weak self] in await self?.moveFocusSavedFilter(id, direction: direction) }) { return }
+        guard focusControlsEnabled, focusSavedFilterRequest == nil, ["earlier", "later"].contains(direction) else { return }
+        let inputControls = focus.object("controls").object("state")
+        let operation: CoreObject = ["type": "move", "id": id, "direction": direction]
+        busy = true
+        focusSavedFilterError = nil
+        focusReadTask?.cancel()
+        focusGeneration += 1
+        defer { finishOperation() }
+        do {
+            let options = try await query("focusSavedFilterOptions", [try json(["controls": inputControls, "operation": operation])])
+            guard options.count == 3, !options.text("revision").isEmpty, !options.text("expected").isEmpty,
+                  try json(options.object("controls")).utf8.elementsEqual(json(inputControls).utf8) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            focusSavedFilterOperation = operation
+            focusSavedFilterOptions = options
+            focusSavedFilterRequest = try json(["requestId": UUID().uuidString.lowercased(),
+                "controls": options.object("controls"), "operation": operation,
+                "name": NSNull(), "expected": options.text("expected")])
+            let request = focusSavedFilterRequest!
+            let result = try await query("focusSavedFilterWrite", [request])
+            try await acknowledgeFocusSavedFilter(result)
+            await refreshSavedFilterCaller()
+        } catch {
+            await handleFocusSavedFilterError(error)
+        }
+    }
+
     func confirmFocusSavedFilter() async {
         guard focusSavedFilterCanConfirm else { return }
         let owner = host
@@ -48330,7 +48360,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let operation = input.object("operation")
         let kind = operation.text("type")
         let expectedID = kind == "save" ? input.text("requestId")
-            : kind == "delete" ? operation.text("id") : input.object("controls").text("savedFilterId")
+            : (kind == "delete" || kind == "move") ? operation.text("id") : input.object("controls").text("savedFilterId")
         let controls = result.object("controls")
         let diagnosticHost = host
         let fromContexts = kind == "save" && operation.text("view") == "contexts"
