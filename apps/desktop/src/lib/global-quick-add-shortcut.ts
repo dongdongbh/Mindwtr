@@ -44,7 +44,7 @@ const PRESET_SHORTCUTS = new Set<string>([
     GLOBAL_QUICK_ADD_SHORTCUT_LEGACY,
 ]);
 
-const CODE_TO_SHORTCUT_KEY: Record<string, string> = {
+const NON_PRINTING_CODES: Record<string, string> = {
     Space: 'Space',
     Enter: 'Enter',
     Tab: 'Tab',
@@ -59,6 +59,9 @@ const CODE_TO_SHORTCUT_KEY: Record<string, string> = {
     ArrowDown: 'Down',
     ArrowLeft: 'Left',
     ArrowRight: 'Right',
+};
+
+const PUNCTUATION_CODES: Record<string, string> = {
     Minus: 'Minus',
     Equal: 'Equal',
     BracketLeft: 'BracketLeft',
@@ -71,6 +74,8 @@ const CODE_TO_SHORTCUT_KEY: Record<string, string> = {
     Period: 'Period',
     Slash: 'Slash',
 };
+
+const CODE_TO_SHORTCUT_KEY: Record<string, string> = { ...NON_PRINTING_CODES, ...PUNCTUATION_CODES };
 
 const SHORTCUT_KEY_TO_DISPLAY: Record<string, string> = {
     Space: 'Space',
@@ -116,6 +121,8 @@ const MODIFIER_CODES = new Set([
     'CapsLock',
     'Fn',
 ]);
+
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn']);
 
 function normalizeShortcutKeyToken(token: string): string | null {
     const trimmed = token.trim();
@@ -200,22 +207,6 @@ function formatCanonicalShortcut(parsed: ParsedShortcut): string {
     return parts.join('+');
 }
 
-function eventCodeToShortcutKey(event: KeyboardEvent): string | null {
-    if (MODIFIER_CODES.has(event.code)) {
-        return null;
-    }
-    const letterMatch = /^Key([A-Z])$/.exec(event.code);
-    if (letterMatch) return letterMatch[1];
-    const digitMatch = /^Digit([0-9])$/.exec(event.code);
-    if (digitMatch) return digitMatch[1];
-    const fnMatch = /^F([1-9]|1[0-9]|2[0-4])$/.exec(event.code);
-    if (fnMatch) return `F${fnMatch[1]}`;
-    if (event.code in CODE_TO_SHORTCUT_KEY) {
-        return CODE_TO_SHORTCUT_KEY[event.code];
-    }
-    return normalizeShortcutKeyToken(event.key);
-}
-
 function shortcutKeyToEventCode(key: string): string | null {
     if (/^[A-Z]$/.test(key)) return `Key${key}`;
     if (/^[0-9]$/.test(key)) return `Digit${key}`;
@@ -236,23 +227,78 @@ export function isValidGlobalQuickAddShortcut(value?: string | null): boolean {
     return parseGlobalQuickAddShortcut(trimmed) !== null;
 }
 
-export function shortcutFromKeyboardEvent(event: KeyboardEvent): GlobalQuickAddShortcutSetting | null {
-    const key = eventCodeToShortcutKey(event);
-    if (!key) return null;
+export type ShortcutRecorderPlatform = 'mac' | 'windows' | 'linux';
 
-    const hasPrimaryModifier = event.ctrlKey || event.altKey || event.metaKey;
-    if (!hasPrimaryModifier && !isFunctionShortcutKey(key)) {
-        return null;
+export type ShortcutRecorderProblem = 'needsModifier' | 'needsSecondModifier' | 'typesText' | 'unsupportedKey';
+
+export type RecordedGlobalQuickAddShortcut =
+    | { shortcut: GlobalQuickAddShortcutSetting }
+    | { problem: ShortcutRecorderProblem };
+
+const singleAsciiLetter = (value: string | undefined): string | null => (
+    value && /^[a-zA-Z]$/.test(value) ? value.toUpperCase() : null
+);
+
+function recordedKey(
+    event: KeyboardEvent,
+    platform: ShortcutRecorderPlatform,
+    layout: ReadonlyMap<string, string> | null,
+): string | ShortcutRecorderProblem {
+    const letterMatch = /^Key([A-Z])$/.exec(event.code);
+    if (letterMatch) {
+        if (platform === 'mac') return letterMatch[1];
+        return singleAsciiLetter(layout?.get(event.code)) ?? singleAsciiLetter(event.key) ?? letterMatch[1];
     }
+    const digitMatch = /^Digit([0-9])$/.exec(event.code);
+    if (digitMatch) return digitMatch[1];
+    if (isFunctionShortcutKey(event.code)) return event.code;
+    if (event.code in NON_PRINTING_CODES) return NON_PRINTING_CODES[event.code];
+    if (platform === 'mac' && event.code in PUNCTUATION_CODES) return PUNCTUATION_CODES[event.code];
+    return 'unsupportedKey';
+}
 
-    return formatCanonicalShortcut({
-        ctrl: event.ctrlKey,
-        alt: event.altKey,
-        shift: event.shiftKey,
-        meta: event.metaKey,
-        commandOrControl: false,
-        key,
-    });
+function typesText(
+    event: KeyboardEvent,
+    key: string,
+    platform: ShortcutRecorderPlatform,
+    layout: ReadonlyMap<string, string> | null,
+): boolean {
+    if (platform === 'mac') {
+        return event.altKey && !event.ctrlKey && !event.metaKey && !(event.code in NON_PRINTING_CODES) && !isFunctionShortcutKey(key);
+    }
+    if (platform !== 'windows' || !event.ctrlKey || !event.altKey || event.metaKey || event.shiftKey) {
+        return false;
+    }
+    const base = layout?.get(event.code);
+    return Boolean(base && event.key.length === 1 && event.key.toLowerCase() !== base.toLowerCase());
+}
+
+export function recordGlobalQuickAddShortcut(
+    event: KeyboardEvent,
+    platform: ShortcutRecorderPlatform,
+    layout: ReadonlyMap<string, string> | null = null,
+): RecordedGlobalQuickAddShortcut | null {
+    if (MODIFIER_CODES.has(event.code) || MODIFIER_KEYS.has(event.key)) return null;
+    const key = recordedKey(event, platform, layout);
+    if (key === 'unsupportedKey') return { problem: 'unsupportedKey' };
+    if (!event.ctrlKey && !event.altKey && !event.metaKey && !isFunctionShortcutKey(key)) {
+        return { problem: 'needsModifier' };
+    }
+    if (typesText(event, key, platform, layout)) return { problem: 'typesText' };
+    const modifierCount = [event.ctrlKey, event.altKey, event.metaKey, event.shiftKey].filter(Boolean).length;
+    if (modifierCount < 2 && !(event.code in NON_PRINTING_CODES) && !isFunctionShortcutKey(key)) {
+        return { problem: 'needsSecondModifier' };
+    }
+    return {
+        shortcut: formatCanonicalShortcut({
+            ctrl: event.ctrlKey,
+            alt: event.altKey,
+            shift: event.shiftKey,
+            meta: event.metaKey,
+            commandOrControl: false,
+            key,
+        }),
+    };
 }
 
 export function getDefaultGlobalQuickAddShortcut(

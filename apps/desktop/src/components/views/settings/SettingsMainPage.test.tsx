@@ -361,6 +361,30 @@ describe('SettingsMainPage', () => {
 
         const select = getByRole('combobox', { name: 'Global quick add shortcut' });
         expect(select).toHaveValue('Alt+Space');
-        expect(getByRole('option', { name: 'Alt+Space (Custom)' })).toHaveValue('Alt+Space');
+        expect(getByRole('option', { name: 'Alt+Space (custom)' })).toHaveValue('Alt+Space');
+    });
+
+    it('shows the shortcut recorder text in the chosen language', () => {
+        const translateMarked = (key: string) => `«${en[key] ?? key}»`;
+        const { getByRole } = render(<SettingsMainPage {...baseProps} translate={translateMarked} />);
+
+        fireEvent.click(getByRole('button', { name: '«Record»' }));
+        expect(getByRole('button', { name: '«Press shortcut…»' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'K', code: 'KeyK', shiftKey: true });
+        expect(getByRole('status')).toHaveTextContent('«Include Ctrl, Alt, or Super.»');
+
+        fireEvent.keyDown(window, { key: '-', code: 'Minus', ctrlKey: true, altKey: true });
+        expect(getByRole('status')).toHaveTextContent('«Use a letter, a number, a function key, or Space.»');
+    });
+
+    it('explains the Wayland limit of the global quick add shortcut', () => {
+        (window as unknown as { __MINDWTR_WAYLAND__?: boolean }).__MINDWTR_WAYLAND__ = true;
+        try {
+            const { getByText } = render(<SettingsMainPage {...baseProps} />);
+            expect(getByText(en['settings.globalQuickAddShortcutWaylandDesc'])).toBeInTheDocument();
+        } finally {
+            delete (window as unknown as { __MINDWTR_WAYLAND__?: boolean }).__MINDWTR_WAYLAND__;
+        }
     });
 });

@@ -5,9 +5,11 @@ import {
     formatGlobalQuickAddShortcutForDisplay,
     getGlobalQuickAddShortcutOptions,
     isPresetGlobalQuickAddShortcut,
-    shortcutFromKeyboardEvent,
+    recordGlobalQuickAddShortcut,
+    type ShortcutRecorderPlatform,
+    type ShortcutRecorderProblem,
 } from '../../../lib/global-quick-add-shortcut';
-import { normalizeWeekStartSetting, resolveFeatureFlags, useTaskStore, type TranslateFn } from '@mindwtr/core';
+import { formatI18nTemplate, normalizeWeekStartSetting, resolveFeatureFlags, useTaskStore, type TranslateFn } from '@mindwtr/core';
 import type { DesktopThemeMode } from '../../../lib/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
@@ -19,6 +21,7 @@ import { HIDEABLE_SIDEBAR_VIEW_IDS, type HideableSidebarViewId } from '../../../
 import { canListInstalledFonts, loadInstalledFontFamilies } from '../../../lib/font-family';
 import { AutocompleteTextInput } from '../../ui/AutocompleteTextInput';
 import { systemShortDateExample } from '../../../lib/system-locale';
+import { isWaylandRuntime } from '../../../lib/runtime';
 
 const FLATPAK_QUICK_ADD_COMMAND = 'flatpak run tech.dongdongbh.mindwtr --quick-add';
 
@@ -496,12 +499,16 @@ export function SettingsMainPage({
                 <SettingRow padded
                     settingsKey="globalQuickAddShortcut"
                     title={t.globalQuickAddShortcut}
-                    description={isFlatpak ? t.globalQuickAddFlatpakDesc : t.globalQuickAddShortcutDesc}
+                    description={isFlatpak
+                        ? t.globalQuickAddFlatpakDesc
+                        : isWaylandRuntime()
+                            ? translate('settings.globalQuickAddShortcutWaylandDesc')
+                            : t.globalQuickAddShortcutDesc}
                 >
                     <GlobalQuickAddShortcutControl
                         ariaLabel={t.globalQuickAddShortcut}
                         disabled={isFlatpak}
-                        isMac={isMac}
+                        platform={isMac ? 'mac' : isWindows ? 'windows' : 'linux'}
                         options={globalQuickAddOptions}
                         translate={translate}
                         value={quickAddShortcutValue}
@@ -625,12 +632,21 @@ function FontFamilyControl({
     );
 }
 
-const MODIFIER_ONLY_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn']);
+const RECORDER_PROBLEM_KEYS: Record<ShortcutRecorderProblem, string> = {
+    needsModifier: 'settings.globalQuickAddShortcutNeedsModifier',
+    needsSecondModifier: 'settings.globalQuickAddShortcutNeedsSecondModifier',
+    typesText: 'settings.globalQuickAddShortcutTypesText',
+    unsupportedKey: 'settings.globalQuickAddShortcutUnsupportedKey',
+};
+
+type KeyboardLayoutNavigator = Navigator & {
+    keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> };
+};
 
 function GlobalQuickAddShortcutControl({
     ariaLabel,
     disabled,
-    isMac,
+    platform,
     options,
     translate,
     value,
@@ -638,21 +654,36 @@ function GlobalQuickAddShortcutControl({
 }: {
     ariaLabel: string;
     disabled: boolean;
-    isMac: boolean;
+    platform: ShortcutRecorderPlatform;
     options: Array<{ value: GlobalQuickAddShortcutSetting; label: string }>;
     translate: TranslateFn;
     value: GlobalQuickAddShortcutSetting;
     onChange: (shortcut: GlobalQuickAddShortcutSetting) => void;
 }) {
     const [recording, setRecording] = useState(false);
-    const [hint, setHint] = useState<string | null>(null);
+    const [problem, setProblem] = useState<ShortcutRecorderProblem | null>(null);
+    const layoutRef = useRef<ReadonlyMap<string, string> | null>(null);
+    const isMac = platform === 'mac';
     const hasCustomValue = !disabled && !isPresetGlobalQuickAddShortcut(value);
     const customLabel = hasCustomValue
-        ? `${formatGlobalQuickAddShortcutForDisplay(value, isMac, translate)} (Custom)`
+        ? formatI18nTemplate(translate('settings.globalQuickAddShortcutCustom'), {
+            shortcut: formatGlobalQuickAddShortcutForDisplay(value, isMac, translate),
+        })
         : null;
+    const hint = problem === 'needsModifier' && isMac
+        ? translate('settings.globalQuickAddShortcutNeedsModifierMac')
+        : problem
+            ? translate(RECORDER_PROBLEM_KEYS[problem])
+            : null;
 
     useEffect(() => {
         if (!recording) return;
+        let active = true;
+        (navigator as KeyboardLayoutNavigator).keyboard?.getLayoutMap?.()
+            .then((layout) => {
+                if (active) layoutRef.current = layout;
+            })
+            .catch(() => undefined);
 
         const handleKeyDown = (event: KeyboardEvent) => {
             event.preventDefault();
@@ -660,37 +691,35 @@ function GlobalQuickAddShortcutControl({
 
             if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
                 setRecording(false);
-                setHint(null);
+                setProblem(null);
                 return;
             }
 
-            if (MODIFIER_ONLY_KEYS.has(event.key)) {
-                return;
-            }
-
-            const recorded = shortcutFromKeyboardEvent(event);
-            if (!recorded) {
-                setHint(isMac ? 'Include Cmd, Ctrl, or Option' : 'Include Ctrl, Alt, or Super');
+            const recorded = recordGlobalQuickAddShortcut(event, platform, layoutRef.current);
+            if (!recorded) return;
+            if ('problem' in recorded) {
+                setProblem(recorded.problem);
                 return;
             }
 
             setRecording(false);
-            setHint(null);
-            onChange(recorded);
+            setProblem(null);
+            onChange(recorded.shortcut);
         };
 
         const handleBlur = () => {
             setRecording(false);
-            setHint(null);
+            setProblem(null);
         };
 
         window.addEventListener('keydown', handleKeyDown, true);
         window.addEventListener('blur', handleBlur);
         return () => {
+            active = false;
             window.removeEventListener('keydown', handleKeyDown, true);
             window.removeEventListener('blur', handleBlur);
         };
-    }, [isMac, onChange, recording]);
+    }, [platform, onChange, recording]);
 
     return (
         <div className="flex flex-col items-end gap-1">
@@ -701,7 +730,7 @@ function GlobalQuickAddShortcutControl({
                     value={value}
                     onChange={(e) => {
                         setRecording(false);
-                        setHint(null);
+                        setProblem(null);
                         onChange(e.target.value as GlobalQuickAddShortcutSetting);
                     }}
                     className={`${selectCls} ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
@@ -721,7 +750,7 @@ function GlobalQuickAddShortcutControl({
                     <button
                         type="button"
                         onClick={() => {
-                            setHint(null);
+                            setProblem(null);
                             setRecording((prev) => !prev);
                         }}
                         className={cn(
@@ -732,12 +761,14 @@ function GlobalQuickAddShortcutControl({
                                 : 'border-border bg-muted/50 text-foreground hover:bg-muted',
                         )}
                     >
-                        {recording ? 'Press shortcut…' : 'Record'}
+                        {recording
+                            ? translate('settings.globalQuickAddShortcutRecording')
+                            : translate('settings.globalQuickAddShortcutRecord')}
                     </button>
                 )}
             </div>
             {hint && (
-                <span className="text-xs text-muted-foreground">{hint}</span>
+                <span role="status" className="text-xs text-muted-foreground">{hint}</span>
             )}
         </div>
     );

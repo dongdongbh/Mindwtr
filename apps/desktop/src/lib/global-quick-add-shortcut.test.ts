@@ -14,7 +14,7 @@ import {
     isValidGlobalQuickAddShortcut,
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
-    shortcutFromKeyboardEvent,
+    recordGlobalQuickAddShortcut,
 } from './global-quick-add-shortcut';
 
 const translateEnglish = (key: string) => en[key] ?? key;
@@ -136,27 +136,6 @@ describe('global quick add shortcut', () => {
         expect(formatGlobalQuickAddShortcutForDisplay('Shift+Super+K', false, translateEnglish)).toBe('Shift+Super+K');
 
         expect(
-            shortcutFromKeyboardEvent(
-                new KeyboardEvent('keydown', { code: 'Space', altKey: true })
-            )
-        ).toBe('Alt+Space');
-        expect(
-            shortcutFromKeyboardEvent(
-                new KeyboardEvent('keydown', { code: 'KeyK', metaKey: true, shiftKey: true })
-            )
-        ).toBe('Shift+Super+K');
-        expect(
-            shortcutFromKeyboardEvent(
-                new KeyboardEvent('keydown', { code: 'KeyK', shiftKey: true })
-            )
-        ).toBeNull();
-        expect(
-            shortcutFromKeyboardEvent(
-                new KeyboardEvent('keydown', { code: 'MetaLeft', metaKey: true })
-            )
-        ).toBeNull();
-
-        expect(
             matchesGlobalQuickAddShortcut(
                 new KeyboardEvent('keydown', { code: 'Space', altKey: true }),
                 'Alt+Space'
@@ -174,5 +153,82 @@ describe('global quick add shortcut', () => {
                 'Shift+Super+K'
             )
         ).toBe(false);
+    });
+
+    const keydown = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
+
+    it('records the physical key on macOS, where the native shortcut uses key positions', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', altKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Alt+Space' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyK', key: 'K', metaKey: true, shiftKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Shift+Super+K' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyQ', key: 'a', metaKey: true, shiftKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Shift+Super+Q' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Minus', key: '-', ctrlKey: true, altKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Control+Alt+Minus' });
+    });
+
+    it('records the letter of the active layout on Windows and Linux, where the native shortcut uses that letter', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyY', key: 'z', ctrlKey: true, altKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Alt+Z' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyQ', key: 'A', ctrlKey: true, shiftKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Shift+A' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyA', key: 'ф', ctrlKey: true, altKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Alt+A' });
+        const germanLayout = new Map([['KeyY', 'z'], ['KeyZ', 'y'], ['KeyQ', 'q'], ['KeyE', 'e']]);
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyY', key: 'z', ctrlKey: true, altKey: true }), 'windows', germanLayout))
+            .toEqual({ shortcut: 'Control+Alt+Z' });
+        const russianLayout = new Map([['KeyA', 'ф']]);
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyA', key: 'ф', ctrlKey: true, altKey: true }), 'windows', russianLayout))
+            .toEqual({ shortcut: 'Control+Alt+A' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Digit1', key: '&', ctrlKey: true, altKey: true }), 'windows', new Map([['Digit1', '&']])))
+            .toEqual({ shortcut: 'Control+Alt+1' });
+    });
+
+    it('refuses punctuation keys on Windows and Linux because their position changes with the layout', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Minus', key: '-', ctrlKey: true, altKey: true }), 'linux'))
+            .toEqual({ problem: 'unsupportedKey' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Slash', key: '/', ctrlKey: true }), 'windows'))
+            .toEqual({ problem: 'unsupportedKey' });
+    });
+
+    it('refuses combinations that type a character in other apps', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyK', key: '˚', altKey: true }), 'mac'))
+            .toEqual({ problem: 'typesText' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyK', key: '', altKey: true, shiftKey: true }), 'mac'))
+            .toEqual({ problem: 'typesText' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Digit2', key: '€', altKey: true }), 'mac'))
+            .toEqual({ problem: 'typesText' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyK', key: 'k', ctrlKey: true, altKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Control+Alt+K' });
+        const germanLayout = new Map([['KeyQ', 'q'], ['KeyE', 'e']]);
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyQ', key: '@', ctrlKey: true, altKey: true }), 'windows', germanLayout))
+            .toEqual({ problem: 'typesText' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyE', key: '€', ctrlKey: true, altKey: true }), 'windows', germanLayout))
+            .toEqual({ problem: 'typesText' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyQ', key: 'q', ctrlKey: true, altKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Alt+Q' });
+    });
+
+    it('asks for a modifier and ignores modifier keys on their own', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyK', key: 'K', shiftKey: true }), 'linux'))
+            .toEqual({ problem: 'needsModifier' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'MetaLeft', key: 'Meta', metaKey: true }), 'mac'))
+            .toBeNull();
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'F13', key: 'F13' }), 'windows'))
+            .toEqual({ shortcut: 'F13' });
+    });
+
+    it('asks for a second modifier so a letter or number shortcut does not replace an app shortcut', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyC', key: 'c', ctrlKey: true }), 'linux'))
+            .toEqual({ problem: 'needsSecondModifier' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyQ', key: 'q', metaKey: true }), 'mac'))
+            .toEqual({ problem: 'needsSecondModifier' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Digit1', key: '1', ctrlKey: true }), 'windows'))
+            .toEqual({ problem: 'needsSecondModifier' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'KeyC', key: 'C', ctrlKey: true, shiftKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Shift+C' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', ctrlKey: true }), 'windows'))
+            .toEqual({ shortcut: 'Control+Space' });
     });
 });

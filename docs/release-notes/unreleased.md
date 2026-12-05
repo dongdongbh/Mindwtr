@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: you can now record your own global quick add shortcut. In Settings › General › Input, click Record next to Global quick add shortcut and press the keys. Mindwtr refuses combinations that would type a character or replace an app shortcut such as copy or paste in other apps. On Windows and Linux, if the system or another app already uses the combination, your previous shortcut keeps working and Mindwtr tells you. Before, Mindwtr turned the shortcut off. On Wayland the setting now explains that the shortcut often does not work there. (#1645)
+
 - iOS: while Sync now or an encryption change runs in Settings › Sync, you can now tap Back. The work keeps going, the Encryption card shows its progress (for example "Documents 5 / 7"), and Settings shows "Waiting for sync…" until it finishes. Before, the screen stayed locked for up to a minute with no sign of progress.
 
 - iOS: the full-screen "The operation could not be confirmed" message no longer appears after leaving Settings › Sync or when pulling to sync while Mindwtr is still saving. A pull that has to wait now shows "Mindwtr is finishing other work. Try again in a moment."

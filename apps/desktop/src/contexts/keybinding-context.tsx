@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { isSandboxMode, resolveFeatureFlags, shallow, useTaskStore } from '@mindwtr/core';
+import { formatI18nTemplate, isSandboxMode, resolveFeatureFlags, shallow, useTaskStore } from '@mindwtr/core';
 import { useLanguage } from './language-context';
 import { KeybindingHelpModal } from '../components/KeybindingHelpModal';
 import { isFlatpakRuntime, isLinuxRuntime, isTauriRuntime } from '../lib/runtime';
@@ -12,6 +12,8 @@ import { useUiStore } from '../store/ui-store';
 import { saveStoredFullscreen } from '../lib/window-state';
 import {
     applyGlobalQuickAddShortcut,
+    formatGlobalQuickAddShortcutForDisplay,
+    GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
     type GlobalQuickAddShortcutSetting,
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
@@ -258,6 +260,10 @@ export function KeybindingProvider({
         shallow
     );
     const { t } = useLanguage();
+    const translateRef = useRef(t);
+    useEffect(() => {
+        translateRef.current = t;
+    }, [t]);
     const toggleFocusMode = useUiStore((state) => state.toggleFocusMode);
     const showToast = useUiStore((state) => state.showToast);
     const listOptions = useUiStore((state) => state.listOptions);
@@ -1130,7 +1136,15 @@ export function KeybindingProvider({
                         outcome: appliedShortcut === quickAddShortcut ? 'applied' : 'fallback',
                     },
                 });
-                if (result?.warning) {
+                const shortcutTaken = appliedShortcut !== quickAddShortcut
+                    && quickAddShortcut !== GLOBAL_QUICK_ADD_SHORTCUT_DISABLED
+                    && !isFlatpakRuntime();
+                if (shortcutTaken) {
+                    const translate = translateRef.current;
+                    showToast(formatI18nTemplate(translate('settings.globalQuickAddShortcutTaken'), {
+                        shortcut: formatGlobalQuickAddShortcutForDisplay(quickAddShortcut, isMac, translate),
+                    }), 'info', 6000);
+                } else if (result?.warning) {
                     showToast(result.warning, 'info', 6000);
                 }
                 if (appliedShortcut !== quickAddShortcut) {

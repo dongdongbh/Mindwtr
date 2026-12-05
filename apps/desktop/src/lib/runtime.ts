@@ -6,6 +6,10 @@ export function isFlatpakRuntime(): boolean {
     return typeof window !== 'undefined' && Boolean((window as any).__MINDWTR_FLATPAK__);
 }
 
+export function isWaylandRuntime(): boolean {
+    return typeof window !== 'undefined' && Boolean((window as any).__MINDWTR_WAYLAND__);
+}
+
 
 export function isWindowsRuntime(): boolean {
     return typeof navigator !== 'undefined' && (navigator.userAgent ?? '').includes('Windows');

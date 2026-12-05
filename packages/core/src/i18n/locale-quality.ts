@@ -407,6 +407,10 @@ const technicalTermsByKey: Record<string, readonly string[]> = {
     'settings.obsidianMissingMarker': ['.obsidian'],
     'workspaces.cliHint': ['MCP', 'mindwtr.db', '--db'],
     'workspaces.unreadable': ['workspaces.toml'],
+    'settings.globalQuickAddShortcutNeedsModifierMac': ['Cmd', 'Ctrl', 'Option'],
+    'settings.globalQuickAddShortcutNeedsModifier': ['Ctrl', 'Alt', 'Super'],
+    'settings.globalQuickAddShortcutUnsupportedKey': ['Space'],
+    'settings.globalQuickAddShortcutWaylandDesc': ['Wayland', 'mindwtr --quick-add'],
 };
 
 export function hasMixedEnglishText(locale: string, key: string, value: string, english: string): boolean {

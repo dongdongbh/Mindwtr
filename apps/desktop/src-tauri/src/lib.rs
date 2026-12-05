@@ -1990,6 +1990,8 @@ pub fn run() {
                 }
                 if is_flatpak_install {
                     let _ = window.eval("window.__MINDWTR_FLATPAK__ = true;");
+                } else if cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some() {
+                    let _ = window.eval("window.__MINDWTR_WAYLAND__ = true;");
                 }
             }
 

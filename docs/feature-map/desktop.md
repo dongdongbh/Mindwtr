@@ -70,9 +70,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Appearance: macOS uses a transparent monochrome template menu bar icon that follows the system menu bar appearance. Other desktop platforms retain the colored tray icon.
 - Reach: Tray icon menu › Quick Add, Show Mindwtr, Lock Mindwtr (only when app lock is on), Quit. Settings › General › Input › Global quick add shortcut. Settings › Advanced › Keyboard and window › Show system tray icon.
 - Shortcuts: Default `Ctrl+Alt+M` (Linux), `Ctrl+Option+M` (macOS). Other choices: `Ctrl+Alt+N`, `Ctrl+Alt+Q`, and legacy `Ctrl+Shift+A` (`Cmd+Shift+A` on macOS).
+- Record: the Record button next to the shortcut menu takes any key combination with Ctrl, Alt/Option or Super/Cmd (or an F-key alone). `Esc` cancels. A letter, digit or punctuation key needs two modifiers, so the shortcut cannot replace app shortcuts such as Ctrl+C or Cmd+Q. It refuses combinations that type a character (Option+letter on macOS, an AltGr character on Windows) and punctuation keys on Windows and Linux. A recorded value shows as `<shortcut> (custom)` in the menu. If the system or another app already owns the combination, the previous shortcut stays and a toast says so (Windows and Linux X11 only: macOS accepts a duplicate registration without an error).
 - Code: `apps/desktop/src/lib/global-quick-add-shortcut.ts`, `apps/desktop/src/QuickAddWindowApp.tsx`, `apps/desktop/src/lib/quick-add-window.ts`, `apps/desktop/src/lib/desktop-shell-sync.ts`, `apps/desktop/src-tauri/src/ui.rs`
-- Checks: `apps/desktop/src/components/views/settings/SettingsMainPage.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsMainPage.test.tsx`
-- Notes: The default is off on Windows and in Flatpak. The native shortcut opens a separate window (`?quickAddWindow=1`) that has no Save & edit. In the web build the same key combo works only while the page has focus.
+- Checks: `apps/desktop/src/components/views/settings/SettingsMainPage.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsMainPage.test.tsx`, `apps/desktop/src/lib/global-quick-add-shortcut.test.ts`, `apps/desktop/src-tauri/src/ui.rs`
+- Notes: The default is off on Windows and in Flatpak. On Wayland the row description says the shortcut often does not work and points to a desktop shortcut that runs `mindwtr --quick-add`. The native shortcut opens a separate window (`?quickAddWindow=1`) that has no Save & edit. In the web build the same key combo works only while the page has focus.
 
 ## Inbox processing
 
