@@ -57,6 +57,14 @@ describe('SyncStatusSection', () => {
         vi.useRealTimers();
     });
 
+    it('shows a failed sync without the error class name or the log path', () => {
+        const stored = 'SyncEncryptionNoKeyError: This sync folder is encrypted. Enter the sync passphrase to continue. (log: /private/logs/sync.log)';
+        const view = renderStatus('', { lastSyncStatus: 'error', lastSyncError: stored, syncLastResult: null });
+        expect(view.getByText('This sync folder is encrypted. Enter the sync passphrase to continue.')).toBeTruthy();
+        expect(view.container.textContent).not.toContain('SyncEncryptionNoKeyError');
+        expect(view.container.textContent).not.toContain('(log:');
+    });
+
     it('expires a recent sync result without waiting for another render', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-07-27T12:00:00.000Z'));

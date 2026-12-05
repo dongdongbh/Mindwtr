@@ -1596,6 +1596,8 @@ export const jaOverrides: Record<string, string> = {
         'settings.syncEncryptionRemotePlaintext': '同期を停止しました: この同期先はもう暗号化されていません。このデバイスで同期の暗号化をオフにするか、同期先で暗号化をもう一度オンにしてください。',
         'settings.syncEncryptionRemotePlaintextDesc': 'この同期先のデータは暗号化されていませんが、このデバイスは同期データを暗号化しています。Mindwtr は同期先の内容を何も変更していません。パスフレーズでこの同期先を暗号化するか、このデバイスで暗号化をオフにして平文で同期してください。',
         'settings.syncEncryptionEncryptLocation': 'この同期先を暗号化',
+        'settings.syncEncryptionChooseOnCard': 'この同期先は暗号化されていません。「暗号化」カードでオプションを選んでください。',
+        'settings.syncBusyTryAgain': 'Mindwtr は他の処理を完了しています。しばらくしてからもう一度お試しください。',
         'settings.syncEncryptionFinishSetupFirst': '暗号化を変更するには、まずこの同期方法の設定を完了してください。暗号化の変更は保存済みの同期方法にのみ適用されます。',
         'settings.syncEncryptionPassphraseNeeded': '同期を停止しました。この同期先のパスフレーズが使えませんでした。もう一度入力して続けてください。',
         'settings.syncEncryptionStateUnavailable': 'このデバイスでローカルの暗号化状態を読み取れなかったため、同期を一時停止しています。Mindwtr を再起動して、もう一度お試しください。問題が続く場合は、同期を停止したまま、この同期設定を変更する前にサポートへお問い合わせください。',

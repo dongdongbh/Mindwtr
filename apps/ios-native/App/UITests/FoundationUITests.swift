@@ -44112,3 +44112,101 @@ extension FoundationUITests {
         XCTAssertEqual(version.label, "v" + expected)
     }
 }
+
+extension FoundationUITests {
+    private func relaunchOnPlaintextDropboxCard(_ app: XCUIApplication) {
+        app.terminate(); app.launch()
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "dropbox")
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    private func syncNowCompletes(_ app: XCUIApplication) {
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 30); revealPagedElement(app, syncNow, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-now")
+        let status = app.staticTexts["sync-status"]
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Sync completed"), evaluatedWith: status)
+        waitForExpectations(timeout: 60)
+        XCTAssertFalse(app.staticTexts["sync-error"].exists)
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testPlaintextDropboxEncryptedAfterRelaunchKeepsSyncing() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        relaunchOnPlaintextDropboxCard(app)
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 30); revealPagedElement(app, open, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-open-enable")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "new location phrase", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-enable")
+        XCTAssertTrue(app.buttons["sync-encryption-open-change"].waitForExistence(timeout: 90))
+        task337NoRestartGate(app, timeout: 3)
+        XCTAssertFalse(app.buttons["sync-encryption-open-enable"].exists)
+        syncNowCompletes(app)
+    }
+
+    func testPlaintextDropboxTurnedOffAfterRelaunchKeepsSyncing() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        relaunchOnPlaintextDropboxCard(app)
+        let open = app.buttons["sync-encryption-open-disable"]
+        boardEnabled(open, timeout: 30); revealPagedElement(app, open, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-open-disable")
+        revealPagedElement(app, app.buttons["sync-encryption-disable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-disable")
+        XCTAssertTrue(app.staticTexts["Sync encryption is on"].waitForNonExistence(timeout: 90))
+        task337NoRestartGate(app, timeout: 3)
+        syncNowCompletes(app)
+    }
+}
+
+extension FoundationUITests {
+    func testArchiveRetentionFailureNeverOpensTheRestartGate() {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task350Arguments(library, hook: "--native-archive-retention-throw-once")
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 60)
+        task344BackgroundAndActivate(app)
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        task337NoRestartGate(app, timeout: 15)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+    }
+
+    func testRefusedPullShowsBusyInsteadOfTheRestartGate() {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task350Arguments(library, hook: "--native-sync-pull-refused-once")
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-inbox"], timeout: 60)
+        if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+        inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            .press(forDuration: 0.1, thenDragTo: inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        task337NoRestartGate(app, timeout: 10)
+        let busy = app.staticTexts.matching(NSPredicate(format: "label == %@", "Mindwtr is finishing other work. Try again in a moment.")).firstMatch
+        XCTAssertTrue(busy.waitForExistence(timeout: 10))
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+    }
+}
+
+extension FoundationUITests {
+    func testSyncNowOnAPlaintextLocationWaitingForTheChoiceExplainsTheCard() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        relaunchOnPlaintextDropboxCard(app)
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 30); revealPagedElement(app, syncNow, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-now")
+        let explained = app.staticTexts.matching(NSPredicate(format: "label == %@",
+            "This sync location is not encrypted. Choose an option in the Encryption card.")).firstMatch
+        XCTAssertTrue(explained.waitForExistence(timeout: 60))
+        task337NoRestartGate(app, timeout: 3)
+        let raw = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@",
+            "SyncEncryption", "(log:", "Enter the sync passphrase")).firstMatch
+        XCTAssertFalse(raw.exists)
+        XCTAssertTrue(app.buttons["sync-encryption-open-disable"].exists)
+    }
+}
+

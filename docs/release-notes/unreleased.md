@@ -2,6 +2,10 @@
 
 Changes collected since the latest stable release.
 
+- iOS: the full-screen "The operation could not be confirmed" message no longer appears after leaving Settings › Sync or when pulling to sync while Mindwtr is still saving. A pull that has to wait now shows "Mindwtr is finishing other work. Try again in a moment."
+
+- Sync: when a sync location is not encrypted and still waits for your choice in the Encryption card, Sync now and pull to sync say so, instead of asking for a passphrase. Error messages under Last sync and in the sync history no longer show internal error names or a log file path, on desktop and the iOS and Android apps.
+
 - Sync: when you switch to a sync location that is not encrypted while this device has sync encryption on, Mindwtr no longer stops with "the sync location is no longer encrypted". It saves the new location, writes nothing to it, and the Encryption card asks you to choose: encrypt the location with your passphrase, or turn off encryption on this device and use the location as it is. To go back, pick your previous sync method. This works the same on desktop and the iOS and Android apps.
 
 - iOS: the Encryption card no longer shows a state with no buttons. When the selected sync method is not saved yet, the card says to finish setting it up first. A note that encryption was turned off at a sync location now shows only for that location, so the saved location shows its real state.

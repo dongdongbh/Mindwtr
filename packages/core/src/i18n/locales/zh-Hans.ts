@@ -1548,6 +1548,8 @@ export const zhHans: Record<string, string> = {
         'settings.syncEncryptionRemotePlaintext': '同步已停止：此同步位置不再加密。请在此设备上关闭同步加密，或在该同步位置重新启用加密。',
         'settings.syncEncryptionRemotePlaintextDesc': '此同步位置的数据未加密，但此设备会加密同步数据。Mindwtr 没有更改那里的任何内容。请用你的密码短语加密此同步位置，或在此设备上关闭加密，以明文同步。',
         'settings.syncEncryptionEncryptLocation': '加密此同步位置',
+        'settings.syncEncryptionChooseOnCard': '此同步位置未加密。请在“加密”卡片中选择一个选项。',
+        'settings.syncBusyTryAgain': 'Mindwtr 正在完成其他操作。请稍后再试。',
         'settings.syncEncryptionFinishSetupFirst': '要更改加密，请先完成此同步方式的设置。加密更改只适用于已保存的同步方式。',
         'settings.syncEncryptionPassphraseNeeded': '同步已停止：此位置的同步密码短语无效。请重新输入以继续。',
         'settings.syncEncryptionStateUnavailable': '此设备无法读取本地加密状态，因此同步已暂停。请重启 Mindwtr 后重试。如果问题持续存在，请保持同步暂停，并在更改此同步设置前联系支持人员。',

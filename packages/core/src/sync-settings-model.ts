@@ -170,6 +170,8 @@ export const getSyncBackendCurrentLabel = (syncBackend: SyncSettingsBackend, sel
 );
 
 
+const PLAINTEXT_LOCATION_ERROR = /SyncEncryptionRemotePlaintextError|no longer encrypted|This sync location is not encrypted\./;
+
 export const getSyncFailureMessage = (error: unknown, t: Translate): string => {
     switch (classifySyncFailure(error)) {
         case 'offline':
@@ -187,7 +189,7 @@ export const getSyncFailureMessage = (error: unknown, t: Translate): string => {
         case 'encryptionState':
             return t('settings.syncEncryptionStateUnavailable');
         case 'encryption':
-            return t('settings.syncFailureEncryption');
+            return PLAINTEXT_LOCATION_ERROR.test(String(error)) ? t('settings.syncEncryptionChooseOnCard') : t('settings.syncFailureEncryption');
         case 'fileLockUnavailable':
             return t('settings.syncFileLockUnavailable');
         case 'fileGenerationCorrupt':
@@ -204,12 +206,20 @@ export const getSyncFailureMessage = (error: unknown, t: Translate): string => {
 };
 
 
+export const formatSyncErrorForDisplay = (message: string): string => message
+    .replace(/\s*\(log: [^)]*\)\s*$/, '')
+    .replace(/^(?:[A-Z][A-Za-z0-9]*)?Error: /, '')
+    .trim();
+
+
 export const getSyncLastErrorText = (lastSyncError: string | undefined, t: Translate, redact: Redact = redactUrlText): string | undefined => (
     classifySyncFailure(lastSyncError) === 'fileLockUnavailable'
         ? t('settings.syncFileLockUnavailable')
         : classifySyncFailure(lastSyncError) === 'fileGenerationCorrupt'
             ? t('settings.syncFileGenerationCorrupt')
-            : lastSyncError === undefined ? undefined : redact(lastSyncError)
+            : lastSyncError === undefined ? undefined
+                : PLAINTEXT_LOCATION_ERROR.test(lastSyncError) ? t('settings.syncEncryptionChooseOnCard')
+                    : formatSyncErrorForDisplay(redact(lastSyncError))
 );
 
 export type CloudKitStatusDetails = { label: string; helpText: string; syncEnabled: boolean };
@@ -349,7 +359,7 @@ export const buildSyncHistoryLines = (
     ].filter(Boolean);
     return `${formatDateTime(entry.at)} • ${statusLabel}`
         + (details.length ? ` • ${details.join(' • ')}` : '')
-        + (entry.status === 'error' && entry.error ? ` • ${redact(entry.error)}` : '');
+        + (entry.status === 'error' && entry.error ? ` • ${formatSyncErrorForDisplay(redact(entry.error))}` : '');
 });
 
 export const SYNC_PREFERENCE_KEYS = ['appearance', 'language', 'gtd', 'savedFilters', 'externalCalendars', 'ai'] as const;

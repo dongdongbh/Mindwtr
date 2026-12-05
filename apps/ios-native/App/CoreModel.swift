@@ -2863,6 +2863,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var startupSyncTestThrowOnce = false
     private var resumeSyncTestThrowOnce = false
     private var pullSyncTestDelayOnce = false
+    private var pullSyncTestRefusedOnce = false
+    private var archiveRetentionTestThrowOnce = false
     private var changeSyncTestDelayOnce = false
     private var changeSyncTestHeldUntil: Date?
     #endif
@@ -8101,6 +8103,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     startupSyncTestThrowOnce = arguments.contains("--native-startup-sync-command-throw-once")
                     resumeSyncTestThrowOnce = arguments.contains("--native-resume-sync-command-throw-once")
                     pullSyncTestDelayOnce = arguments.contains("--native-sync-pull-delay-once")
+                    pullSyncTestRefusedOnce = arguments.contains("--native-sync-pull-refused-once")
+                    archiveRetentionTestThrowOnce = arguments.contains("--native-archive-retention-throw-once")
                     changeSyncTestDelayOnce = arguments.contains("--native-sync-change-delay-once")
                     projectAttachmentDownloadTestThrowOnce = arguments.contains("--native-project-download-command-throw-once")
                     projectAttachmentDownloadTestDelayOnce = arguments.contains("--native-project-download-delay-reply-once")
@@ -11773,6 +11777,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try self.validateForegroundSyncReply(result)
             } catch is CancellationError {
                 await self.logSyncCancelledCleanly(owner.reason.command)
+            } catch let refusal as CoreHostRejection {
+                await self.logSyncEndedWithoutRestart(owner.reason.command, refused: refusal)
             } catch {
                 self.requireSettingsSyncRestart(owner.host)
             }
@@ -12090,8 +12096,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { continuation.resume() }
                     }
                 }
+                if owner.reason == .pull, self.pullSyncTestRefusedOnce {
+                    self.pullSyncTestRefusedOnce = false
+                    throw CoreHostRejection(message: "NOT_READY: Sync is busy (test)")
+                }
+                if owner.reason == .retention, self.archiveRetentionTestThrowOnce {
+                    self.archiveRetentionTestThrowOnce = false
+                    throw CocoaError(.fileWriteUnknown)
+                }
                 #endif
                 guard self.foregroundSyncCurrent(owner) else { throw CancellationError() }
+                if owner.reason != .retention { self.refreshNativeDropboxAuthorization() }
                 let request = owner.reason == .retention ? #"{"editorOpen":false}"# : "{}"
                 let result = try self.decode(try await owner.host.foregroundSync(command: owner.reason.command, requestJSON: request))
                 if owner.reason == .retention {
@@ -12118,7 +12133,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await self.logSyncCancelledCleanly(owner.reason.command)
                 return
             } catch {
-                self.requireSettingsSyncRestart(owner.host)
+                let refusal = error as? CoreHostRejection
+                guard refusal != nil || owner.reason == .retention else {
+                    self.requireSettingsSyncRestart(owner.host)
+                    return
+                }
+                await self.logSyncEndedWithoutRestart(owner.reason.command, refused: refusal)
+                if refusal != nil, owner.reason == .pull, self.foregroundSyncCurrent(owner) {
+                    self.error = self.label("settings.syncBusyTryAgain")
+                }
                 return
             }
             guard self.foregroundSyncCurrent(owner) else { return }
@@ -12150,6 +12173,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try json(["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": owner.reason.command]),
             ]))
         }
+    }
+
+    private func logSyncEndedWithoutRestart(_ operation: String, refused: CoreHostRejection?) async {
+        let reason = refused.flatMap { rejection in
+            rejection.message.range(of: #"\(([a-z-]+)\)$"#, options: .regularExpression).map { String(rejection.message[$0].dropFirst().dropLast()) }
+        } ?? (refused == nil ? "unconfirmed" : "refused")
+        _ = try? await host?.call("logLine", argumentsJSON: json([
+            "Native iOS sync ended without the restart screen",
+            try json(["releaseCheck": "v1.4.0/ios-sync-no-restart-gate", "operation": operation, "reason": reason]),
+        ]))
     }
 
     private func logSyncCancelledCleanly(_ operation: String) async {
@@ -13986,6 +14019,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 throw CocoaError(.coderReadCorrupt)
             }
             return result
+        } catch let refusal as CoreHostRejection {
+            settingsSyncError = label("settings.syncBusyTryAgain")
+            await logSyncEndedWithoutRestart(command, refused: refusal)
+            return nil
         } catch {
             requireSettingsSyncRestart(capturedHost)
             return nil

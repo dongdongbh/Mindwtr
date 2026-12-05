@@ -192,6 +192,7 @@ public enum NativeAISummaryCheckpointPhase: String, Sendable, Hashable { case ba
 public struct CoreHostRejection: LocalizedError, Sendable {
     public let message: String
     public var errorDescription: String? { message }
+    public init(message: String) { self.message = message }
 }
 
 
@@ -27051,6 +27052,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS sync ended without the restart screen":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-no-restart-gate", tokens: ["operation", "reason"])
         case "Native iOS backup result shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-backup-result-model", fixed: ["outcome": "shown"], tokens: ["operation"])
         case "Native iOS Someday order retry returned":
@@ -30572,13 +30575,11 @@ private final class Engine: @unchecked Sendable {
                   requestJSON.utf8.count <= 128 * 1024,
                   let requestObject = try? NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
                   Self.validMissingFilesAnswer(command, requestObject, pickedBookmark: nil, directory: false),
-                  started, !closed, lockFD >= 0, !recoveryActivationPending, !invoking,
-                  foregroundCleanupCancellation == nil, !foregroundCleanupActive,
-                  pending == nil, projectFileAddTurn == nil, projectDownloadTurn == nil, retainedOrdinaryTurn == nil, providerCopy == nil, ordinaryMutationDepth == 0,
-                  try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
-                  try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000) == nil,
-                  try mixedSaveFileBinding(NativeAttachmentDraftStore(databaseURL: databaseURL).url, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
-                  let runtime = context else { throw Self.foregroundSyncFailure }
+                  started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
+            if let reason = try foregroundSyncBusyReason() {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
+            }
+            guard let runtime = context else { throw Self.foregroundSyncFailure }
             if command == "archiveRetention" {
                 guard let input = try NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
                       Set(input.keys) == Set(["editorOpen"]), Self.isBoolean(input["editorOpen"]),
@@ -30692,13 +30693,30 @@ private final class Engine: @unchecked Sendable {
             if NativeSyncTurnCancellation.isClean(error, command: command, cleanupOwed: cleanupOwed, settled: cancelSettled) {
                 throw CancellationError()
             }
+            if !cleanupOwed, error is CoreHostRejection { throw error }
             throw cleanupOwed ? Self.cleanupFailure : Self.foregroundSyncFailure
         }
     }
 
+    private func foregroundSyncBusyReason() throws -> String? {
+        if invoking { return "invoking" }
+        if foregroundCleanupCancellation != nil || foregroundCleanupActive { return "cleanup" }
+        if pending != nil { return "pending" }
+        if projectFileAddTurn != nil || projectDownloadTurn != nil { return "project-file" }
+        if retainedOrdinaryTurn != nil { return "retained-turn" }
+        if providerCopy != nil { return "provider-copy" }
+        if ordinaryMutationDepth != 0 { return "mutation" }
+        if try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) != nil { return "save-journal" }
+        if try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000) != nil { return "editor-drafts" }
+        if try mixedSaveFileBinding(NativeAttachmentDraftStore(databaseURL: databaseURL).url, maximumBytes: Self.ownedSaveMaximumBytes) != nil {
+            return "attachment-drafts"
+        }
+        return nil
+    }
+
     private func beginDropboxForeground(command: String, requestJSON: String, runtime: JSContext,
                                         cancellation: NativeAttachmentCancellation) throws -> DropboxTurn? {
-        guard let binding = dropboxAuthorization else { return nil }
+        guard let binding = dropboxAuthorization, command != "archiveRetention" else { return nil }
         if NativeSyncTurnCancellation.commands.contains(command), !binding.isCurrent() { return nil }
         try requirePersonalWorkspace(); try cancellation.check()
         guard binding.isCurrent(), dropboxTurn == nil else { throw Self.foregroundSyncFailure }

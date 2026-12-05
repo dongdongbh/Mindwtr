@@ -61,6 +61,23 @@ describe('sync settings model', () => {
         expect(getSyncLastErrorText('HTTP 503', t)).toBe('HTTP 503');
     });
 
+    it('shows a failed sync without the error class name or the redacted log path', () => {
+        const stored = 'SyncEncryptionNoKeyError: This sync folder is encrypted. Enter the sync passphrase to continue. (log: [redacted-file-uri])';
+        expect(getSyncLastErrorText(stored, t)).toBe('This sync folder is encrypted. Enter the sync passphrase to continue.');
+        expect(getSyncLastErrorText('SyncEncryptionRemotePlaintextError: This sync location is not encrypted. Choose an option in the Encryption card. (log: [redacted-file-uri])', t))
+            .toBe('settings.syncEncryptionChooseOnCard');
+        expect(getSyncLastErrorText('Error: the sync location is no longer encrypted', t)).toBe('settings.syncEncryptionChooseOnCard');
+        expect(getSyncLastErrorText('Error: HTTP 503', t)).toBe('HTTP 503');
+        expect(getSyncFailureMessage(new Error('SyncEncryptionRemotePlaintextError: This sync location is not encrypted. Choose an option in the Encryption card.'), t))
+            .toBe('settings.syncEncryptionChooseOnCard');
+        expect(getSyncLastErrorText('WebDAV unauthorized (401). Check folder URL, username, and app password.', t))
+            .toBe('WebDAV unauthorized (401). Check folder URL, username, and app password.');
+        const history = buildSyncHistoryLines([{ at: '2026-12-05T03:38:43.000Z', status: 'error', backend: 'cloud', type: 'merge', conflicts: 0,
+            conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0, error: stored }], t, (iso) => iso);
+        expect(JSON.stringify(history)).not.toContain('SyncEncryptionNoKeyError');
+        expect(JSON.stringify(history)).not.toContain('(log:');
+    });
+
     it('formats the last sync line and the history with the host\'s dates', () => {
         const date = (iso: string) => `<${iso}>`;
         expect(getSyncLastStatusLine({ lastSyncStatus: 'error' }, t, date)).toBe('settings.lastSyncNeversettings.syncStatusFailedSuffix');

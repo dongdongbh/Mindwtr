@@ -2730,6 +2730,8 @@ export const deOverrides: Record<string, string> = {
         'settings.syncEncryptionRemotePlaintext': 'Synchronisierung gestoppt: Dieser Sync-Speicherort ist nicht mehr verschlüsselt. Schalte die Sync-Verschlüsselung auf diesem Gerät aus oder aktiviere sie am Sync-Speicherort wieder.',
         'settings.syncEncryptionRemotePlaintextDesc': 'Die Daten an diesem Synchronisierungsort sind nicht verschlüsselt, aber dieses Gerät verschlüsselt seine Synchronisierungsdaten. Mindwtr hat dort nichts geändert. Verschlüssele diesen Synchronisierungsort mit deiner Passphrase oder schalte die Verschlüsselung auf diesem Gerät aus, um unverschlüsselt zu synchronisieren.',
         'settings.syncEncryptionEncryptLocation': 'Diesen Synchronisierungsort verschlüsseln',
+        'settings.syncEncryptionChooseOnCard': 'Dieser Synchronisierungsort ist nicht verschlüsselt. Wähle eine Option auf der Karte „Verschlüsselung“.',
+        'settings.syncBusyTryAgain': 'Mindwtr schließt gerade eine andere Aufgabe ab. Versuche es gleich noch einmal.',
         'settings.syncEncryptionFinishSetupFirst': 'Richte diese Synchronisierungsmethode zuerst fertig ein, um die Verschlüsselung zu ändern. Änderungen an der Verschlüsselung gelten nur für eine gespeicherte Synchronisierungsmethode.',
         'settings.syncEncryptionRetry': 'Erneut versuchen',
         'settings.syncEncryptionShowPassphrase': 'Passphrase anzeigen',

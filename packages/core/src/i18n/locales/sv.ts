@@ -1573,6 +1573,8 @@ export const svOverrides: Record<string, string> = {
         'settings.syncEncryptionRemotePlaintext': 'Synkningen stoppades: den här synkplatsen är inte längre krypterad. Stäng av synkkryptering på den här enheten, eller slå på den igen på synkplatsen.',
         'settings.syncEncryptionRemotePlaintextDesc': 'Datan på den här synkplatsen är inte krypterad, men den här enheten krypterar sin synkdata. Mindwtr har inte ändrat något där. Kryptera synkplatsen med din lösenfras, eller stäng av krypteringen på den här enheten för att synka i klartext.',
         'settings.syncEncryptionEncryptLocation': 'Kryptera den här synkplatsen',
+        'settings.syncEncryptionChooseOnCard': 'Den här synkplatsen är inte krypterad. Välj ett alternativ i kortet Kryptering.',
+        'settings.syncBusyTryAgain': 'Mindwtr håller på att slutföra något annat. Försök igen om en stund.',
         'settings.syncEncryptionFinishSetupFirst': 'Slutför först konfigurationen av den här synkmetoden för att ändra krypteringen. Krypteringsändringar gäller bara en sparad synkmetod.',
         'settings.syncEncryptionPassphraseNeeded': 'Synkroniseringen stoppades: synklösenfrasen för den här platsen fungerade inte. Ange den igen för att fortsätta.',
         'settings.syncEncryptionStateUnavailable': 'Synkroniseringen är pausad eftersom enheten inte kunde läsa sin lokala krypteringsstatus. Starta om Mindwtr och försök igen. Om problemet kvarstår ska du låta synkroniseringen vara pausad och kontakta supporten innan du ändrar synkinställningarna.',

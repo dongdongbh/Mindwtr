@@ -898,6 +898,26 @@ describe('mobile sync service behind fake ports', () => {
     expect(performSyncCycle).toHaveBeenCalledTimes(1);
   });
 
+  it('fails a manual sync on a plaintext location waiting for the encryption choice with that reason, not a missing passphrase', async () => {
+    const fake = createFakeHost({ values: WEBDAV_VALUES, secrets: { [WEBDAV_PASSWORD_KEY]: 'secret' } });
+    const scope = await readSyncLocationScope({ getItem: async (key: string) => fake.values.get(key) ?? null });
+    fake.values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+      state: 'remote-plaintext', discoveredSalt: '02'.repeat(16), discoveredParams: { mKib: 19456, t: 2, p: 1 }, discoveredScope: scope,
+    }));
+    const service = createMobileSyncService(fake.host);
+
+    const manual = await service.performMobileSync(undefined, { manual: true });
+
+    expect(manual.success).toBe(false);
+    expect(String(manual.error)).toContain('SyncEncryptionRemotePlaintextError');
+    expect(String(manual.error)).toContain('This sync location is not encrypted. Choose an option in the Encryption card.');
+    expect(String(manual.error)).not.toContain('passphrase');
+    expect(classifySyncFailure(manual.error)).toBe('encryption');
+    expect(vi.mocked(fake.host.core!.webdavPutSyncDocument!)).not.toHaveBeenCalled();
+    expect(fake.logs).toContainEqual(expect.objectContaining({ message: 'Manual sync waits for the plaintext location choice',
+      extra: expect.objectContaining({ releaseCheck: 'v1.4.0/sync-plaintext-choice-pending' }), force: true }));
+  });
+
   it('never syncs a location this device holds as partly encrypted, manual or automatic', async () => {
     const fake = createFakeHost({ values: WEBDAV_VALUES, secrets: { [WEBDAV_PASSWORD_KEY]: 'secret' } });
     const scope = await readSyncLocationScope({ getItem: async (key: string) => fake.values.get(key) ?? null });

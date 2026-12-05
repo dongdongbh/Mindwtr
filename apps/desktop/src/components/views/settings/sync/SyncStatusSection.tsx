@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
     formatI18nTemplate,
+    formatSyncErrorForDisplay,
     isSettingsSyncGroupEnabled,
     listMergeConflictSamples,
     safeFormatDate,
@@ -287,8 +288,8 @@ export function SyncStatusSection({
                         </div>
                     )}
                     {lastSyncStatus === 'error' && lastSyncError && (
-                        <div className="text-destructive text-xs break-all line-clamp-2" title={lastSyncError}>
-                            {lastSyncError}
+                        <div className="text-destructive text-xs break-all line-clamp-2" title={formatSyncErrorForDisplay(lastSyncError)}>
+                            {formatSyncErrorForDisplay(lastSyncError)}
                         </div>
                     )}
                     {historyEntries.length > 0 && (
@@ -319,7 +320,7 @@ export function SyncStatusSection({
                                             <div key={`${entry.at}-${entry.status}`} className="text-xs text-muted-foreground">
                                                 <span className="text-foreground">{timestamp}</span> • {statusLabel}
                                                 {parts.length > 0 && ` • ${parts.join(' • ')}`}
-                                                {entry.status === 'error' && entry.error && ` • ${entry.error}`}
+                                                {entry.status === 'error' && entry.error && ` • ${formatSyncErrorForDisplay(entry.error)}`}
                                             </div>
                                         );
                                     })}

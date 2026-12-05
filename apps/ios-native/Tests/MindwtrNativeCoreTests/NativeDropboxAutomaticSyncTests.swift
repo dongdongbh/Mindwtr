@@ -93,6 +93,33 @@ final class NativeDropboxAutomaticSyncTests: XCTestCase {
         XCTAssertTrue(log.contains("v1.4.0/ios-dropbox-auto-sync"))
         await host.close()
     }
+    func testArchiveRetentionNeverNeedsTheDropboxForegroundOwner() async throws {
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["@mindwtr_sync_backend": "cloud", "@mindwtr_cloud_provider": "dropbox",
+            "@mindwtr_dropbox_tokens": try json(["accessToken": "expired-synthetic", "refreshToken": "controlled-refresh", "expiresAt": 0])]).utf8).write(to: manifest)
+        let store = NativeDropboxFixtureServer()
+        NativeDropboxFixtureProtocol.install(store)
+        let faults = HostIOFaults(), session = URLSessionConfiguration.ephemeral
+        session.protocolClasses = [NativeDropboxFixtureProtocol.self]
+        faults.httpConfiguration = session
+        faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
+        faults.secretStatus = { operation, _ in operation == "get" ? errSecItemNotFound : errSecSuccess }
+        let binding = NativeDropboxAuthorizationBinding(configuration: try NativeDropboxConfiguration(clientID: "SyntheticPublic123", redirectURI: "mindwtr-native-dev://redirect"),
+            isCurrent: { store.isCurrent }, authorize: { _ in
+                XCTFail("Archive retention must never authorize"); throw HostFailure("Unexpected browser")
+            }, cancel: { _ in })
+        let host = CoreHost(databaseURL: root.appendingPathComponent("core.sqlite"), bundleURL: bundle, faults: faults,
+            deviceStorage: (containerURL: container, bundleIdentifier: namespace), dropboxAuthorization: binding)
+        addTeardownBlock { await host.close() }
+        _ = try await host.start()
+        store.setCurrent(false)
+        let retention = try object(await host.foregroundSync(command: "archiveRetention", requestJSON: #"{"editorOpen":false}"#))
+        XCTAssertEqual(retention["ok"] as? Bool, true, "Archive retention is local and never waits for the Dropbox owner")
+        XCTAssertEqual(store.observed.uploads, 0)
+        XCTAssertEqual(store.observed.unexpected, [])
+        await host.close()
+    }
+
     private func syncSettings(_ host: CoreHost, _ command: String, _ input: [String: Any] = [:]) async throws -> [String: Any] {
         try object(await host.foregroundSync(command: command, requestJSON: try json(input)))
     }

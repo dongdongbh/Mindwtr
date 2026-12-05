@@ -277,6 +277,8 @@ export class SyncEncryptionTerminalError extends Error {
 }
 
 
+export const SYNC_ENCRYPTION_PLAINTEXT_CHOICE_PENDING = 'This sync location is not encrypted. Choose an option in the Encryption card.';
+
 export class SyncEncryptionRemotePlaintextError extends Error {
     constructor(message = 'the sync location is no longer encrypted') {
         super(message);

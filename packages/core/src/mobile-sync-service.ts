@@ -4,7 +4,7 @@
 import type { AppData, Attachment } from './types';
 import type { SqliteReadToken, SqliteStaleOption } from './sqlite-adapter';
 import { SYNC_ENCRYPTION_LOG_EVENTS, buildSyncEncryptionActivationExtra, buildSyncEncryptionErrorExtra, buildSyncEncryptionRemoteReadExtra, buildSyncEncryptionStateExtra, type SyncEncryptionStateDecision } from './sync-encryption-diagnostics';
-import { buildSyncLocationScope, isSyncEncryptionPartlyEncryptedError, markRemoteEncryptionDiscovered, SyncEncryptionPartlyEncryptedError, markRemotePlaintextDiscovered, restoreVerifiedRemoteEncryption, syncEncryptedArtifactName, SyncEncryptionRemoteConflictError, SyncEncryptionRemotePlaintextError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, SyncEncryptionTransitionIncompleteError, type SyncEncryptionState } from './sync-encryption';
+import { buildSyncLocationScope, isSyncEncryptionPartlyEncryptedError, markRemoteEncryptionDiscovered, SyncEncryptionPartlyEncryptedError, markRemotePlaintextDiscovered, restoreVerifiedRemoteEncryption, syncEncryptedArtifactName, SyncEncryptionRemoteConflictError, SyncEncryptionRemotePlaintextError, SYNC_ENCRYPTION_PLAINTEXT_CHOICE_PENDING, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, SyncEncryptionTransitionIncompleteError, type SyncEncryptionState } from './sync-encryption';
 import { SyncEncryptionNoKeyError, SyncEncryptionStateUnavailableError, type SyncEncryptionStateStore } from './sync-encryption-local-state';
 import type { SyncCryptoPrimitives, SyncKeyMaterial } from './sync-crypto';
 import type { AttachmentTransferAdmission } from './attachment-transfer';
@@ -1725,6 +1725,13 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
                 null,
               );
               if (!this.manual) return { kind: 'disabled' };
+              if (localState?.state === 'remote-plaintext') {
+                void log.info('Manual sync waits for the plaintext location choice', {
+                  scope: 'sync', force: true,
+                  extra: { releaseCheck: 'v1.4.0/sync-plaintext-choice-pending', backend },
+                });
+                throw new SyncEncryptionRemotePlaintextError(SYNC_ENCRYPTION_PLAINTEXT_CHOICE_PENDING);
+              }
               throw new SyncEncryptionNoKeyError();
             }
 
