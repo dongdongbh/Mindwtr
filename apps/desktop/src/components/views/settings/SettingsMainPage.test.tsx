@@ -335,4 +335,32 @@ describe('SettingsMainPage', () => {
         fireEvent.click(second.getByRole('button', { name: /Sidebar views/ }));
         expect(second.getByRole('button', { name: 'History' })).toHaveAttribute('aria-pressed', 'true');
     });
+
+    it('records and displays a custom global quick add shortcut', () => {
+        const onGlobalQuickAddShortcutChange = vi.fn();
+        const { getByRole, rerender } = render(
+            <SettingsMainPage
+                {...baseProps}
+                onGlobalQuickAddShortcutChange={onGlobalQuickAddShortcutChange}
+            />,
+        );
+
+        fireEvent.click(getByRole('button', { name: 'Record' }));
+        expect(getByRole('button', { name: 'Press shortcut…' })).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: ' ', code: 'Space', altKey: true });
+        expect(onGlobalQuickAddShortcutChange).toHaveBeenCalledWith('Alt+Space');
+
+        rerender(
+            <SettingsMainPage
+                {...baseProps}
+                globalQuickAddShortcut="Alt+Space"
+                onGlobalQuickAddShortcutChange={onGlobalQuickAddShortcutChange}
+            />,
+        );
+
+        const select = getByRole('combobox', { name: 'Global quick add shortcut' });
+        expect(select).toHaveValue('Alt+Space');
+        expect(getByRole('option', { name: 'Alt+Space (Custom)' })).toHaveValue('Alt+Space');
+    });
 });

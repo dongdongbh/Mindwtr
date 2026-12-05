@@ -2,7 +2,10 @@ import type { Language } from '../../../contexts/language-context';
 import {
     type GlobalQuickAddShortcutSetting,
     GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
+    formatGlobalQuickAddShortcutForDisplay,
     getGlobalQuickAddShortcutOptions,
+    isPresetGlobalQuickAddShortcut,
+    shortcutFromKeyboardEvent,
 } from '../../../lib/global-quick-add-shortcut';
 import { normalizeWeekStartSetting, resolveFeatureFlags, useTaskStore, type TranslateFn } from '@mindwtr/core';
 import type { DesktopThemeMode } from '../../../lib/theme';
@@ -495,19 +498,15 @@ export function SettingsMainPage({
                     title={t.globalQuickAddShortcut}
                     description={isFlatpak ? t.globalQuickAddFlatpakDesc : t.globalQuickAddShortcutDesc}
                 >
-                    <select
-                        aria-label={t.globalQuickAddShortcut}
+                    <GlobalQuickAddShortcutControl
+                        ariaLabel={t.globalQuickAddShortcut}
                         disabled={isFlatpak}
+                        isMac={isMac}
+                        options={globalQuickAddOptions}
+                        translate={translate}
                         value={quickAddShortcutValue}
-                        onChange={(e) => onGlobalQuickAddShortcutChange(e.target.value as GlobalQuickAddShortcutSetting)}
-                        className={`${selectCls} ${isFlatpak ? 'cursor-not-allowed opacity-70' : ''}`}
-                    >
-                        {globalQuickAddOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={onGlobalQuickAddShortcutChange}
+                    />
                 </SettingRow>
                 {isFlatpak && (
                     <div className="px-4 py-3">
@@ -622,6 +621,124 @@ function FontFamilyControl({
                 }}
                 className={cn(selectCls, 'w-full')}
             />
+        </div>
+    );
+}
+
+const MODIFIER_ONLY_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn']);
+
+function GlobalQuickAddShortcutControl({
+    ariaLabel,
+    disabled,
+    isMac,
+    options,
+    translate,
+    value,
+    onChange,
+}: {
+    ariaLabel: string;
+    disabled: boolean;
+    isMac: boolean;
+    options: Array<{ value: GlobalQuickAddShortcutSetting; label: string }>;
+    translate: TranslateFn;
+    value: GlobalQuickAddShortcutSetting;
+    onChange: (shortcut: GlobalQuickAddShortcutSetting) => void;
+}) {
+    const [recording, setRecording] = useState(false);
+    const [hint, setHint] = useState<string | null>(null);
+    const hasCustomValue = !disabled && !isPresetGlobalQuickAddShortcut(value);
+    const customLabel = hasCustomValue
+        ? `${formatGlobalQuickAddShortcutForDisplay(value, isMac, translate)} (Custom)`
+        : null;
+
+    useEffect(() => {
+        if (!recording) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+                setRecording(false);
+                setHint(null);
+                return;
+            }
+
+            if (MODIFIER_ONLY_KEYS.has(event.key)) {
+                return;
+            }
+
+            const recorded = shortcutFromKeyboardEvent(event);
+            if (!recorded) {
+                setHint(isMac ? 'Include Cmd, Ctrl, or Option' : 'Include Ctrl, Alt, or Super');
+                return;
+            }
+
+            setRecording(false);
+            setHint(null);
+            onChange(recorded);
+        };
+
+        const handleBlur = () => {
+            setRecording(false);
+            setHint(null);
+        };
+
+        window.addEventListener('keydown', handleKeyDown, true);
+        window.addEventListener('blur', handleBlur);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown, true);
+            window.removeEventListener('blur', handleBlur);
+        };
+    }, [isMac, onChange, recording]);
+
+    return (
+        <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+                <select
+                    aria-label={ariaLabel}
+                    disabled={disabled}
+                    value={value}
+                    onChange={(e) => {
+                        setRecording(false);
+                        setHint(null);
+                        onChange(e.target.value as GlobalQuickAddShortcutSetting);
+                    }}
+                    className={`${selectCls} ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
+                >
+                    {customLabel && (
+                        <option value={value}>
+                            {customLabel}
+                        </option>
+                    )}
+                    {options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+                {!disabled && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setHint(null);
+                            setRecording((prev) => !prev);
+                        }}
+                        className={cn(
+                            'text-[13px] rounded-md border px-2.5 py-1.5 transition-colors whitespace-nowrap',
+                            'focus:outline-none focus:ring-2 focus:ring-primary/40',
+                            recording
+                                ? 'border-primary bg-primary/10 text-primary font-medium'
+                                : 'border-border bg-muted/50 text-foreground hover:bg-muted',
+                        )}
+                    >
+                        {recording ? 'Press shortcut…' : 'Record'}
+                    </button>
+                )}
+            </div>
+            {hint && (
+                <span className="text-xs text-muted-foreground">{hint}</span>
+            )}
         </div>
     );
 }

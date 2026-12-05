@@ -10,8 +10,11 @@ import {
     formatGlobalQuickAddShortcutForDisplay,
     getDefaultGlobalQuickAddShortcut,
     getGlobalQuickAddShortcutOptions,
+    isPresetGlobalQuickAddShortcut,
+    isValidGlobalQuickAddShortcut,
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
+    shortcutFromKeyboardEvent,
 } from './global-quick-add-shortcut';
 
 const translateEnglish = (key: string) => en[key] ?? key;
@@ -112,5 +115,64 @@ describe('global quick add shortcut', () => {
         expect(getDefaultGlobalQuickAddShortcut()).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT);
         expect(getDefaultGlobalQuickAddShortcut({ isWindows: true })).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED);
         expect(getDefaultGlobalQuickAddShortcut({ isFlatpak: true })).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED);
+    });
+
+    it('accepts, formats, records, and matches custom shortcuts', () => {
+        expect(isValidGlobalQuickAddShortcut('Super+Shift+Space')).toBe(true);
+        expect(isValidGlobalQuickAddShortcut('Alt+Space')).toBe(true);
+        expect(isValidGlobalQuickAddShortcut('F13')).toBe(true);
+        expect(isValidGlobalQuickAddShortcut('A')).toBe(false);
+        expect(isValidGlobalQuickAddShortcut('Shift+A')).toBe(false);
+        expect(isPresetGlobalQuickAddShortcut('Super+Shift+Space')).toBe(false);
+        expect(isPresetGlobalQuickAddShortcut(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT)).toBe(true);
+
+        expect(normalizeGlobalQuickAddShortcut('cmd+shift+space')).toBe('Shift+Super+Space');
+        expect(normalizeGlobalQuickAddShortcut('Alt+Space')).toBe('Alt+Space');
+        expect(normalizeGlobalQuickAddShortcut('Shift+A')).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT);
+
+        expect(formatGlobalQuickAddShortcutForDisplay('Alt+Space', true, translateEnglish)).toBe('Option+Space');
+        expect(formatGlobalQuickAddShortcutForDisplay('Alt+Space', false, translateEnglish)).toBe('Alt+Space');
+        expect(formatGlobalQuickAddShortcutForDisplay('Shift+Super+K', true, translateEnglish)).toBe('Shift+Cmd+K');
+        expect(formatGlobalQuickAddShortcutForDisplay('Shift+Super+K', false, translateEnglish)).toBe('Shift+Super+K');
+
+        expect(
+            shortcutFromKeyboardEvent(
+                new KeyboardEvent('keydown', { code: 'Space', altKey: true })
+            )
+        ).toBe('Alt+Space');
+        expect(
+            shortcutFromKeyboardEvent(
+                new KeyboardEvent('keydown', { code: 'KeyK', metaKey: true, shiftKey: true })
+            )
+        ).toBe('Shift+Super+K');
+        expect(
+            shortcutFromKeyboardEvent(
+                new KeyboardEvent('keydown', { code: 'KeyK', shiftKey: true })
+            )
+        ).toBeNull();
+        expect(
+            shortcutFromKeyboardEvent(
+                new KeyboardEvent('keydown', { code: 'MetaLeft', metaKey: true })
+            )
+        ).toBeNull();
+
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'Space', altKey: true }),
+                'Alt+Space'
+            )
+        ).toBe(true);
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyK', metaKey: true, shiftKey: true }),
+                'Shift+Super+K'
+            )
+        ).toBe(true);
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyK', ctrlKey: true, shiftKey: true }),
+                'Shift+Super+K'
+            )
+        ).toBe(false);
     });
 });

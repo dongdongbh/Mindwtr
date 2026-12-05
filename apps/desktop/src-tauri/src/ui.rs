@@ -385,6 +385,37 @@ pub(crate) fn acknowledge_close_request(
     state.0.store(true, Ordering::SeqCst);
 }
 
+fn is_function_key_code(code: tauri_plugin_global_shortcut::Code) -> bool {
+    use tauri_plugin_global_shortcut::Code;
+    matches!(
+        code,
+        Code::F1
+            | Code::F2
+            | Code::F3
+            | Code::F4
+            | Code::F5
+            | Code::F6
+            | Code::F7
+            | Code::F8
+            | Code::F9
+            | Code::F10
+            | Code::F11
+            | Code::F12
+            | Code::F13
+            | Code::F14
+            | Code::F15
+            | Code::F16
+            | Code::F17
+            | Code::F18
+            | Code::F19
+            | Code::F20
+            | Code::F21
+            | Code::F22
+            | Code::F23
+            | Code::F24
+    )
+}
+
 fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<String>, String> {
     let trimmed = shortcut.map(str::trim).unwrap_or("");
     if trimmed.is_empty() {
@@ -403,7 +434,20 @@ fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<
         return Ok(Some(trimmed.to_string()));
     }
 
-    Err("Unsupported quick add shortcut".to_string())
+    let parsed = trimmed
+        .parse::<tauri_plugin_global_shortcut::Shortcut>()
+        .map_err(|_| "Unsupported quick add shortcut".to_string())?;
+    let has_primary_modifier = parsed.mods.intersects(
+        tauri_plugin_global_shortcut::Modifiers::CONTROL
+            | tauri_plugin_global_shortcut::Modifiers::ALT
+            | tauri_plugin_global_shortcut::Modifiers::SUPER
+            | tauri_plugin_global_shortcut::Modifiers::META,
+    );
+    if !has_primary_modifier && !is_function_key_code(parsed.key) {
+        return Err("Unsupported quick add shortcut".to_string());
+    }
+
+    Ok(Some(trimmed.to_string()))
 }
 
 pub(crate) fn apply_global_quick_add_shortcut(
@@ -1120,5 +1164,32 @@ mod tests {
             assert!(quick_add_show_needs_focus_call(os, false));
             assert!(quick_add_show_needs_focus_call(os, true));
         }
+    }
+
+    #[test]
+    fn normalizes_preset_and_custom_global_quick_add_shortcuts() {
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("disabled")).unwrap(),
+            None
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Control+Alt+M")).unwrap(),
+            Some("Control+Alt+M".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Super+Shift+Space")).unwrap(),
+            Some("Super+Shift+Space".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Alt+Space")).unwrap(),
+            Some("Alt+Space".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("F13")).unwrap(),
+            Some("F13".to_string())
+        );
+        assert!(normalize_global_quick_add_shortcut(Some("A")).is_err());
+        assert!(normalize_global_quick_add_shortcut(Some("Shift+A")).is_err());
+        assert!(normalize_global_quick_add_shortcut(Some("bad-value")).is_err());
     }
 }
