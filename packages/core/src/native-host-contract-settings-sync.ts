@@ -13,7 +13,7 @@ import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cle
 import { formatRecoverySnapshotLabel } from './recovery-snapshot-names';
 import { useTaskStore } from './store';
 import { isSyncEncryptionCleanupDeferredError } from './sync-encryption-service';
-import type { SyncEncryptionStatus, SyncEncryptionTransitionKind } from './sync-encryption';
+import type { SyncEncryptionState, SyncEncryptionStatus, SyncEncryptionTransitionKind } from './sync-encryption';
 import {
     createSyncEncryptionCard,
     getSyncEncryptionCardMessages,
@@ -510,6 +510,13 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         })).catch(() => undefined);
     };
 
+    const logPlaintextLocationChoice = (host: NativeSyncSettingsHost, choice: 'encrypt' | 'turn-off', after: SyncEncryptionState | null) => {
+        Promise.resolve().then(() => host.log.info('Plaintext sync location choice ran', {
+            scope: 'native-sync', force: true,
+            extra: { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: choice, stateAfter: after ?? 'unavailable' },
+        })).catch(() => undefined);
+    };
+
     const missingFilesPrompt = (question: NonNullable<Screen['question']>): NativeSyncMissingFilesPrompt => {
         const t = deps.t();
         const tr = createSyncSettingsTranslator(t);
@@ -943,6 +950,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
     };
     const canEnable = (current: Screen) => {
         const card = current.card?.getState();
+        if (card?.state === 'remote-plaintext') return card.incompleteTransitionKind === null && selectedEncryptionTarget(current) !== 'local';
         return card?.state === 'off' && !card.partlyEncrypted
             && (card.incompleteTransitionKind === null || card.incompleteTransitionKind === 'enable');
     };
@@ -980,7 +988,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
             if (card?.incompleteTransition) return false;
             if (target.type === 'open' || target.type === 'submit') {
                 return target.flow === 'enable' ? canEnable(current)
-                    : target.flow === 'disable' && card?.state === 'enabled' && canDisable(current);
+                    : target.flow === 'disable' && (card?.state === 'enabled' || card?.state === 'remote-plaintext') && canDisable(current);
             }
             return target.type === 'typed' && card?.flow === 'enable' && canEnable(current)
                 && (target.field === 'next' || target.field === 'confirm');
@@ -1036,6 +1044,19 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         const generated = () => {
             if (card.generated) text(t('settings.syncEncryptionGeneratedHint'));
         };
+        const enableFlow = (submitLabel: string) => {
+            text(t('settings.syncEncryptionWarningLost'), 'warning');
+            text(t('settings.syncEncryptionWarningDevices'), 'warning');
+            if (card.pendingFirstSync) text(t('settings.syncEncryptionEnableBeforeFirstSyncHint'));
+            field(t('settings.syncEncryptionPassphrase'), 'next');
+            field(t('settings.syncEncryptionPassphraseConfirm'), 'confirm');
+            error();
+            reveal();
+            act(t('settings.syncEncryptionGenerate'), { type: 'generate' });
+            generated();
+            act(submitLabel, { type: 'submit', flow: 'enable' }, !card.nextPassphrase || !card.confirmPassphrase);
+            act(t('common.cancel'), { type: 'cancel' });
+        };
         if (card.state === null) {
             if (!card.stateUnavailable) return null;
             text(t('settings.syncEncryptionStateUnavailable'), 'danger');
@@ -1052,17 +1073,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
             if (card.flow === 'none') {
                 act(t('settings.syncEncryptionEnable'), { type: 'open', flow: 'enable' });
             } else if (card.flow === 'enable') {
-                text(t('settings.syncEncryptionWarningLost'), 'warning');
-                text(t('settings.syncEncryptionWarningDevices'), 'warning');
-                if (card.pendingFirstSync) text(t('settings.syncEncryptionEnableBeforeFirstSyncHint'));
-                field(t('settings.syncEncryptionPassphrase'), 'next');
-                field(t('settings.syncEncryptionPassphraseConfirm'), 'confirm');
-                error();
-                reveal();
-                act(t('settings.syncEncryptionGenerate'), { type: 'generate' });
-                generated();
-                act(t('settings.syncEncryptionEnable'), { type: 'submit', flow: 'enable' }, !card.nextPassphrase || !card.confirmPassphrase);
-                act(t('common.cancel'), { type: 'cancel' });
+                enableFlow(t('settings.syncEncryptionEnable'));
             }
         }
         if (card.state === 'enabled' || card.state === 'remote-plaintext') {
@@ -1072,7 +1083,11 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
 
 
                 if (card.state === 'enabled') act(t('settings.syncEncryptionChange'), { type: 'open', flow: 'change' });
+                if (card.state === 'remote-plaintext') act(t('settings.syncEncryptionEncryptLocation'), { type: 'open', flow: 'enable' });
                 act(t('settings.syncEncryptionDisable'), { type: 'open', flow: 'disable' });
+            }
+            if (card.state === 'remote-plaintext' && card.flow === 'enable') {
+                enableFlow(t('settings.syncEncryptionEncryptLocation'));
             }
             if (card.flow === 'change') {
                 field(t('settings.syncEncryptionCurrentPassphrase'), 'current');
@@ -1143,6 +1158,10 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
 
 
         if (card.flow !== 'abandon' && card.incompleteTransition) act(t('settings.syncEncryptionAbandon'), { type: 'open', flow: 'abandon' });
+        if (mode !== 'full' && mode !== 'unlock-only' && current.transport.getState().syncBackend !== 'off'
+            && selectedEncryptionTarget(current) === null) {
+            text(t('settings.syncEncryptionFinishSetupFirst'));
+        }
         return {
             title: t('settings.syncEncryption'),
             guide: {
@@ -1772,7 +1791,10 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
                                 const refused = await refuseSelectedConfiguration();
                                 if (refused) return refused;
                             }
+                            const plaintextChoice = type === 'submit' && card.getState().state === 'remote-plaintext'
+                                ? target!.flow === 'enable' ? 'encrypt' : target!.flow === 'disable' ? 'turn-off' : null : null;
                             await run();
+                            if (plaintextChoice) logPlaintextLocationChoice(current.host, plaintextChoice, card.getState().state);
                         } finally {
 
                             if (selected && type === 'submit') card.clearPassphrases();

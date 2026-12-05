@@ -1238,6 +1238,7 @@ export const useSyncSettings = ({
                     }
                     return result;
                 };
+                const encryptionStateBeforeProbe = (await SyncService.getSyncEncryptionStatus().catch(() => null))?.state;
                 let probeResult = await runActivationProbeWithRetries();
                 const missingAttachments = probeResult.success ? undefined : probeResult.activationMissingAttachments;
                 if (missingAttachments?.length) {
@@ -1335,6 +1336,32 @@ export const useSyncSettings = ({
                             'settings.syncEncryptionRemoteEncrypted',
                             'This sync location is encrypted. Enter its sync passphrase to continue syncing.',
                         ), 'info', 6000);
+                    }
+                    return;
+                }
+                if (
+                    !probeResult.success
+                    && (encryptionStateBeforeProbe === 'enabled' || encryptionStateBeforeProbe === 'remote-plaintext')
+                    && classifySyncEncryptionFailure(probeResult.error) === 'remote-plaintext'
+                    && (await SyncService.getSyncEncryptionStatus()).state === 'remote-plaintext'
+                ) {
+                    if (syncConfigurationGeneration.current !== activationGeneration) {
+                        await resolveCapturedCredential();
+                        return;
+                    }
+                    const committedPlaintextConfiguration = await commitProvenSyncConfiguration(
+                        configOverride,
+                        activationGeneration,
+                    );
+                    if (committedPlaintextConfiguration) {
+                        void logInfo('Sync location is plaintext while this device encrypts; asking how to continue', {
+                            scope: 'sync', force: true,
+                            extra: { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: 'asked', backend: configOverride.backend },
+                        });
+                        showToast(resolveText(
+                            'settings.syncEncryptionRemotePlaintextDesc',
+                            'The data at this sync location is not encrypted, but this device encrypts its sync data. Mindwtr has not changed anything there. Encrypt this sync location with your passphrase, or turn off encryption on this device to sync in plain form.',
+                        ), 'info', 8000);
                     }
                     return;
                 }

@@ -15,6 +15,14 @@ public enum NativeAppInfo {
         return installed
     }
 
+    public static func displayVersion(info: [String: Any]) -> String {
+        let release = ((info["MindwtrReleaseVersion"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !release.isEmpty, !release.contains("$(") {
+            return release.hasPrefix("v") ? String(release.dropFirst()) : release
+        }
+        return ((info["CFBundleShortVersionString"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     public static func encode(info: [String: Any], bundleIdentifier: String?, systemVersion: String, isPad: Bool, isDev: Bool) -> String {
         func text(_ key: String) -> String { ((info[key] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
         let configured = text("MindwtrAnalyticsHeartbeatURL")

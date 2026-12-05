@@ -570,7 +570,8 @@ export function markRemotePlaintextDiscovered(
     scope?: string | null,
 ): void {
     const current = localState.read();
-    if (!current || current.state !== 'enabled') return;
+    if (!current || (current.state !== 'enabled' && current.state !== 'remote-plaintext')) return;
+    if (current.state === 'remote-plaintext' && (!scope || current.discoveredScope === scope)) return;
     localState.write({
         ...current,
         state: 'remote-plaintext',

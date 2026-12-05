@@ -12,6 +12,11 @@ final class NativeDropboxFixtureServer: @unchecked Sendable {
     func text(_ path: String) -> String? { lock.lock(); defer { lock.unlock() }; return files[path].map { String(decoding: $0.bytes, as: UTF8.self) } }
     var isCurrent: Bool { lock.lock(); defer { lock.unlock() }; return current }
     func setCurrent(_ value: Bool) { lock.lock(); current = value; lock.unlock() }
+    func seed(_ path: String, _ bytes: Data) {
+        lock.lock(); defer { lock.unlock() }
+        revision += 1
+        files[path.lowercased()] = (bytes: bytes, rev: "rev" + String(revision))
+    }
 
     private func metadata(_ path: String, _ entry: (bytes: Data, rev: String)) -> [String: Any] {
         [".tag": "file", "rev": entry.rev, "path_lower": path, "path_display": path,
@@ -97,8 +102,10 @@ private extension HTTPURLResponse {
 }
 
 extension NativeDropboxFixtureServer {
-    static func configuration() -> URLSessionConfiguration {
-        NativeDropboxFixtureProtocol.install(NativeDropboxFixtureServer())
+    static func configuration(seed: [String: Data] = [:]) -> URLSessionConfiguration {
+        let server = NativeDropboxFixtureServer()
+        for (path, bytes) in seed { server.seed(path, bytes) }
+        NativeDropboxFixtureProtocol.install(server)
         let value = URLSessionConfiguration.ephemeral
         value.protocolClasses = [NativeDropboxFixtureProtocol.self]
         return value

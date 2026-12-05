@@ -1098,7 +1098,7 @@ public final class CoreHost: @unchecked Sendable {
     public convenience init(databaseURL: URL, bundleURL: URL,
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
-                            dropboxServerFixture: Bool = false,
+                            dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:],
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1108,7 +1108,7 @@ public final class CoreHost: @unchecked Sendable {
             faults.cloudKitRequest = { try await fixture.call($0) }
         }
         #endif
-        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration() }
+        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed) }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }
@@ -7009,7 +7009,8 @@ private final class Engine: @unchecked Sendable {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         var metadata: [String: String] = ["platform": "ios", "installChannel": "app-store",
             "os": "ios \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)", "locale": Locale.current.identifier]
-        if let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { metadata["appVersion"] = value }
+        let appVersion = NativeAppInfo.displayVersion(info: Bundle.main.infoDictionary ?? [:])
+        if !appVersion.isEmpty { metadata["appVersion"] = appVersion }
         if let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String { metadata["build"] = value }
         let encoded = String(decoding: try JSONSerialization.data(withJSONObject: metadata), as: UTF8.self)
         return try invoke("iosSubmitFeedback", arguments: [requestJSON, encoded, endpoint], localCancellation: cancellation)

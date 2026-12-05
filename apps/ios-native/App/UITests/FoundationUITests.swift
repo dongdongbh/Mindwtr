@@ -43976,3 +43976,139 @@ extension FoundationUITests {
         #endif
     }
 }
+
+extension FoundationUITests {
+    private func openPlaintextDropboxWithEncryptionOn() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch()
+        task736OpenInbox(app)
+        task371OpenSync(app, flow: "enable", backend: "off")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "correct horse battery staple", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-enable")
+        XCTAssertTrue(app.staticTexts["Sync encryption is on"].waitForExistence(timeout: 60))
+        let option = app.buttons["sync-option-dropbox"]
+        boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-dropbox-connect")
+        let notice = app.staticTexts["sync-status"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 60))
+        XCTAssertTrue(notice.label.contains("is not encrypted"), notice.label)
+        XCTAssertFalse(app.descendants(matching: .any)["sync-error-toast"].exists)
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        XCTAssertTrue(app.buttons["sync-option-dropbox"].isSelected)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["sync-encryption-open-disable"].exists)
+        return app
+    }
+
+    func testStagedDropboxEncryptionCardExplainsWhyItHasNoActions() {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, flow: "enable", backend: "off")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "correct horse battery staple", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-enable")
+        XCTAssertTrue(app.staticTexts["Sync encryption is on"].waitForExistence(timeout: 60))
+        let option = app.buttons["sync-option-dropbox"]
+        boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-option-dropbox")
+        XCTAssertTrue(app.buttons["sync-dropbox-connect"].waitForExistence(timeout: 30))
+        let note = app.staticTexts["To change encryption, finish setting up this sync method first. Encryption changes apply only to a saved sync method."]
+        revealPagedElement(app, note, in: app.scrollViews["sync-screen"], requireHittable: false)
+        XCTAssertTrue(note.exists)
+        XCTAssertFalse(app.buttons["sync-encryption-open-disable"].exists)
+    }
+
+    func testPlaintextDropboxWhileEncryptedCanBeEncrypted() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 30); revealPagedElement(app, open, in: app.scrollViews["sync-screen"])
+        XCTAssertEqual(open.label, "Encrypt this sync location")
+        boardTap(app, "sync-encryption-open-enable")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "new location phrase", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-enable")
+        let change = app.buttons["sync-encryption-open-change"]
+        XCTAssertTrue(change.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["sync-encryption-open-enable"].exists)
+        XCTAssertTrue(app.buttons["sync-option-dropbox"].isSelected)
+    }
+
+    func testPlaintextDropboxWhileEncryptedCanTurnEncryptionOff() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        let open = app.buttons["sync-encryption-open-disable"]
+        boardEnabled(open, timeout: 30); revealPagedElement(app, open, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-open-disable")
+        revealPagedElement(app, app.buttons["sync-encryption-disable"], in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-encryption-disable")
+        XCTAssertTrue(app.staticTexts["Sync encryption is on"].waitForNonExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["sync-encryption-open-enable"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["sync-encryption-open-disable"].exists)
+        XCTAssertTrue(app.buttons["sync-option-dropbox"].isSelected)
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 30); revealPagedElement(app, syncNow, in: app.scrollViews["sync-screen"])
+        boardTap(app, "sync-now")
+        let status = app.staticTexts["sync-status"]
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "Sync completed"), evaluatedWith: status)
+        waitForExpectations(timeout: 60)
+        XCTAssertFalse(app.staticTexts["sync-error"].exists)
+    }
+
+    func testFailedSwitchKeepsItsErrorWithItsOwnBackend() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder()
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("stale-error-local", "Stale error local")]), folder: folder)
+        app.launch(); defer { app.terminate() }
+        let screen = app.scrollViews["sync-screen"]
+        fileSyncPickFolder(app)
+        XCTAssertNotNil(fileSyncWait(folder.appendingPathComponent("data.json")))
+        boardEnabled(app.buttons["sync-back"], timeout: 90)
+        for option in ["off", "webdav"] {
+            let button = app.buttons["sync-option-" + option]
+            boardEnabled(button, timeout: 30); revealPagedElement(app, button, in: screen); boardTap(app, "sync-option-" + option)
+            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: button)
+            waitForExpectations(timeout: 30)
+        }
+        XCTAssertTrue(app.textFields["sync-url"].waitForExistence(timeout: 30))
+        try FileManager.default.removeItem(at: folder)
+        let file = app.buttons["sync-option-file"]
+        revealPagedElement(app, file, in: screen); boardTap(app, "sync-option-file")
+        boardEnabled(app.buttons["sync-back"], timeout: 90)
+        XCTAssertTrue(app.staticTexts["sync-error"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["sync-option-file"].isSelected, "The File error shows with the File panel")
+        XCTAssertFalse(app.textFields["sync-url"].exists, "A File error never shows under the WebDAV panel")
+        XCTAssertFalse(app.staticTexts["Reload saved settings to review them before trying again."].exists)
+        let webdav = app.buttons["sync-option-webdav"]
+        revealPagedElement(app, webdav, in: screen); boardTap(app, "sync-option-webdav")
+        XCTAssertTrue(app.textFields["sync-url"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["sync-error"].exists, "Switching backends clears the other backend's error")
+    }
+}
+
+extension FoundationUITests {
+    func testAboutShowsTheReleaseVersion() throws {
+        guard let expected = ProcessInfo.processInfo.environment["MINDWTR_EXPECT_ABOUT_VERSION"], !expected.isEmpty else {
+            throw XCTSkip("Needs MINDWTR_EXPECT_ABOUT_VERSION from a build with MINDWTR_RELEASE_VERSION set")
+        }
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task191LaunchArguments(library)
+        app.launch(); defer { app.terminate() }
+        task423Settings(app)
+        let about = app.buttons["settings-about"]
+        revealPagedElement(app, about, in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-about")
+        let version = app.staticTexts["about-version"]
+        XCTAssertTrue(version.waitForExistence(timeout: 30))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "about-release-version"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(version.label, "v" + expected)
+    }
+}

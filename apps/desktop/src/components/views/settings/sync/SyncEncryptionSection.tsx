@@ -9,6 +9,7 @@ import { SettingField } from '../SettingRow';
 import { getDocsGuideUrl } from '@mindwtr/core';
 import { useDocumentationLanguage } from '../../../../contexts/language-context';
 import type { SettingsSyncPageProps } from './types';
+import { logInfo } from '../../../../lib/app-log';
 
 type SyncEncryptionSectionProps = Pick<SettingsSyncPageProps, 't' | 'encryption'>;
 
@@ -66,8 +67,15 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
             if (await encryption.unlock(currentPassphrase)) closeFlow();
             return;
         }
+        const plaintextChoice = state === 'remote-plaintext'
+            ? flow === 'enable' ? 'encrypt' : flow === 'disable' ? 'turn-off' : null : null;
+        const logPlaintextChoice = () => {
+            if (plaintextChoice) void logInfo('Plaintext sync location choice ran', {
+                scope: 'sync', force: true, extra: { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: plaintextChoice },
+            });
+        };
         if (flow === 'disable') {
-            if (await encryption.disable()) closeFlow();
+            if (await encryption.disable()) { logPlaintextChoice(); closeFlow(); }
             return;
         }
         if (nextPassphrase !== confirmPassphrase) {
@@ -78,7 +86,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
         const done = flow === 'enable'
             ? await encryption.enable(nextPassphrase)
             : await encryption.changePassphrase(currentPassphrase, nextPassphrase);
-        if (done) closeFlow();
+        if (done) { logPlaintextChoice(); closeFlow(); }
     };
 
 
@@ -210,6 +218,27 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
         </div>
     );
 
+    const enableForm = (submitLabel: string) => (
+        <div className="space-y-4 border-t border-border pt-4">
+            <p className="text-sm text-warning">{t.syncEncryptionWarningLost}</p>
+            <p className="text-sm text-warning">{t.syncEncryptionWarningDevices}</p>
+            {encryption.pendingFirstSync && (
+                <p className="text-sm text-muted-foreground">{t.syncEncryptionEnableBeforeFirstSyncHint}</p>
+            )}
+            {passphraseInput(t.syncEncryptionPassphrase, nextPassphrase, setNextPassphrase, true)}
+            {passphraseInput(t.syncEncryptionPassphraseConfirm, confirmPassphrase, setConfirmPassphrase)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={generate} disabled={busy} className={SECONDARY_BUTTON_CLS}>
+                    {t.syncEncryptionGenerate}
+                </button>
+                {generated && (
+                    <p className="text-xs text-muted-foreground">{t.syncEncryptionGeneratedHint}</p>
+                )}
+            </div>
+            {formActions(submitLabel, !nextPassphrase || !confirmPassphrase)}
+        </div>
+    );
+
     return (
         <section className="space-y-3">
             <h2 data-settings-key="syncEncryption" className="text-lg font-semibold flex items-center gap-2">
@@ -236,24 +265,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                                 </button>
                             </div>
                         ) : (
-                            <div className="space-y-4 border-t border-border pt-4">
-                                <p className="text-sm text-warning">{t.syncEncryptionWarningLost}</p>
-                                <p className="text-sm text-warning">{t.syncEncryptionWarningDevices}</p>
-                                {encryption.pendingFirstSync && (
-                                    <p className="text-sm text-muted-foreground">{t.syncEncryptionEnableBeforeFirstSyncHint}</p>
-                                )}
-                                {passphraseInput(t.syncEncryptionPassphrase, nextPassphrase, setNextPassphrase, true)}
-                                {passphraseInput(t.syncEncryptionPassphraseConfirm, confirmPassphrase, setConfirmPassphrase)}
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <button type="button" onClick={generate} disabled={busy} className={SECONDARY_BUTTON_CLS}>
-                                        {t.syncEncryptionGenerate}
-                                    </button>
-                                    {generated && (
-                                        <p className="text-xs text-muted-foreground">{t.syncEncryptionGeneratedHint}</p>
-                                    )}
-                                </div>
-                                {formActions(t.syncEncryptionEnable, !nextPassphrase || !confirmPassphrase)}
-                            </div>
+                            enableForm(t.syncEncryptionEnable)
                         )}
                     </>
                 )}
@@ -273,11 +285,17 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                                         {t.syncEncryptionChange}
                                     </button>
                                 )}
+                                {state === 'remote-plaintext' && (
+                                    <button type="button" onClick={() => openFlow('enable')} className={PRIMARY_BUTTON_CLS}>
+                                        {t.syncEncryptionEncryptLocation}
+                                    </button>
+                                )}
                                 <button type="button" onClick={() => openFlow('disable')} className={SECONDARY_BUTTON_CLS}>
                                     {t.syncEncryptionDisable}
                                 </button>
                             </div>
                         )}
+                        {state === 'remote-plaintext' && flow === 'enable' && enableForm(t.syncEncryptionEncryptLocation)}
                         {flow === 'change' && (
                             <div className="space-y-4 border-t border-border pt-4">
                                 {passphraseInput(t.syncEncryptionCurrentPassphrase, currentPassphrase, setCurrentPassphrase, true)}

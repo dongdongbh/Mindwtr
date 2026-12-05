@@ -713,6 +713,20 @@ async function replay(scenario: Scenario, strings: Record<string, Record<string,
     return observations;
 }
 
+const NATIVE_ONLY_PLAINTEXT_ACTION = en['settings.syncEncryptionEncryptLocation'];
+const withoutNativeOnlyPlaintextChoice = <T,>(value: T): T => {
+    if (Array.isArray(value)) {
+        return value.filter((entry) => entry !== NATIVE_ONLY_PLAINTEXT_ACTION
+            && !(Array.isArray(entry) && entry[0] === NATIVE_ONLY_PLAINTEXT_ACTION)
+            && !(Array.isArray(entry) && entry[0] === 'logInfo' && entry[1] === 'Plaintext sync location choice ran'))
+            .map(withoutNativeOnlyPlaintextChoice) as T;
+    }
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withoutNativeOnlyPlaintextChoice(entry)])) as T;
+    }
+    return value;
+};
+
 describe('native host contract: Settings › Sync', () => {
     const strings: Record<string, Record<string, string>> = {};
     const originalTz = process.env.TZ;
@@ -733,7 +747,7 @@ describe('native host contract: Settings › Sync', () => {
     it.each(fixture.scenarios.map((scenario) => [scenario.name, scenario] as const))(
         'replays the frozen React Native scenario through the contract: %s',
         async (name, scenario) => {
-            const observations = await replay(scenario, strings);
+            const observations = withoutNativeOnlyPlaintextChoice(await replay(scenario, strings));
             expect(observations).toEqual(fixture.observations[name]);
         },
     );
@@ -1195,6 +1209,15 @@ describe('native Settings › Sync internal selected Enable + Unlock admission',
         expect(await act(staged.contract, { type: 'open', flow: 'enable' })).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
     });
 
+    it.each(['enabled', 'remote-plaintext'] as const)('explains why a staged, unsaved sync method shows no %s encryption actions', async (state) => {
+        const stored = await start({ ...selected, encryption: { state } });
+        expect(rows(stored.contract)).not.toContainEqual(expect.objectContaining({ text: en['settings.syncEncryptionFinishSetupFirst'] }));
+        const other = selected.storage[SYNC_BACKEND_KEY] === 'file' ? 'webdav' : 'file';
+        value(await stored.contract.selectSyncBackend({ requestId: generateUUID(), option: other }));
+        expect(actions(stored.contract)).toEqual([]);
+        expect(rows(stored.contract)).toContainEqual({ kind: 'text', text: en['settings.syncEncryptionFinishSetupFirst'], tone: 'description' });
+    });
+
     it.each(['saved-webdav-enable-unlock', 'saved-webdav', 'saved-webdav-or-local'] as const)('requires an owned UUID for %s Recheck and joins busy and finished exact retries', async (mode) => {
         const { dev, contract } = await start({ ...selected, mode, encryption: { state: 'off', partly: true }, queues: { recheck: ['hold', 'plaintext'] } });
         expect(await act(contract, { type: 'recheck' })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
@@ -1327,6 +1350,35 @@ describe.each([
     const type = async (contract: Host, field: string, phrase: string) => value(await act(contract, { type: 'typed', field, value: phrase }));
     const submit = (contract: Host) => rows(contract).find((row) => row.kind === 'action' && row.action.type === 'submit');
 
+    it('lets a plaintext sync location be encrypted with a new passphrase from the card, then logs the choice', async () => {
+        const { contract } = await start({ ...selected, encryption: { state: 'remote-plaintext' } });
+        expect(rows(contract)).toContainEqual({ kind: 'text', text: en['settings.syncEncryptionRemotePlaintextDesc'], tone: 'description' });
+        expect(actions(contract)).toEqual([{ type: 'open', flow: 'enable' }, { type: 'open', flow: 'disable' }]);
+        value(await act(contract, { type: 'open', flow: 'enable' }));
+        expect(rows(contract).filter((row) => row.kind === 'field').map((row) => row.kind === 'field' && row.field)).toEqual(['next', 'confirm']);
+        expect(submit(contract)).toMatchObject({ label: en['settings.syncEncryptionEncryptLocation'], enabled: false });
+        await type(contract, 'next', 'private location phrase');
+        await type(contract, 'confirm', 'private location phrase');
+        const result = value(await act(contract, { type: 'submit', flow: 'enable' }, undefined, generateUUID()));
+        expect(result.passphrase).toBeNull();
+        expect(device.calls.filter((call) => call[0] === 'enableSyncEncryption')).toEqual([['enableSyncEncryption', 'private location phrase']]);
+        await Promise.resolve();
+        expect(device.calls.filter((call) => call[0] === 'logInfo' && call[1] === 'Plaintext sync location choice ran')).toEqual([
+            ['logInfo', 'Plaintext sync location choice ran', { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: 'encrypt', stateAfter: 'enabled' }],
+        ]);
+        expect(JSON.stringify(device.calls.filter((call) => call[0] === 'logInfo'))).not.toContain('private location phrase');
+    });
+
+    it('logs turning encryption off on this device for a plaintext sync location', async () => {
+        const { contract } = await start({ ...selected, encryption: { state: 'remote-plaintext' } });
+        value(await act(contract, { type: 'open', flow: 'disable' }));
+        value(await act(contract, { type: 'submit', flow: 'disable' }, undefined, generateUUID()));
+        await Promise.resolve();
+        expect(device.calls.filter((call) => call[0] === 'logInfo' && call[1] === 'Plaintext sync location choice ran')).toEqual([
+            ['logInfo', 'Plaintext sync location choice ran', { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: 'turn-off', stateAfter: 'off' }],
+        ]);
+    });
+
     it.each(['enabled', 'remote-encrypted-no-key'] as const)('requires explicit upgrade confirmation and owned revision for %s', async (state) => {
         const { contract } = await start({ ...selected, encryption: { state } });
         expect(device.calls.filter((call) => call[0] === 'upgradeSyncEncryption')).toEqual([]);
@@ -1410,7 +1462,7 @@ describe.each([
         { state: 'enabled', incomplete: 'enable', flows: ['abandon'] },
         { state: 'enabled', incomplete: 'disable', flows: ['disable', 'abandon'] },
         { state: 'enabled', incomplete: 'change-passphrase', flows: ['change', 'abandon'] },
-        { state: 'remote-plaintext', incomplete: null, flows: ['disable'] },
+        { state: 'remote-plaintext', incomplete: null, flows: ['enable', 'disable'] },
         { state: 'remote-plaintext', incomplete: 'enable', flows: ['abandon'] },
         { state: 'remote-plaintext', incomplete: 'disable', flows: ['disable', 'abandon'] },
         { state: 'remote-plaintext', incomplete: 'change-passphrase', flows: ['abandon'] },
@@ -1686,7 +1738,6 @@ describe('native Settings › Sync selected local-only Enable and Disable', () =
         { state: 'enabled', pending: true, incomplete: 'change-passphrase' },
         { state: 'enabled', pending: true, incomplete: 'unknown' },
         { state: 'off', pending: true, partly: true },
-        { state: 'remote-plaintext', pending: true },
         { state: 'remote-encrypted-no-key', pending: true },
     ] as const)('refuses local-only transitions for $state / $incomplete / $partly / pending=$pending', async (encryption) => {
         const { contract } = await start({ ...local, encryption });
@@ -1695,6 +1746,14 @@ describe('native Settings › Sync selected local-only Enable and Disable', () =
             expect(await act(contract, { type: 'open', flow })).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
         }
         expect(transitions()).toEqual([]);
+    });
+
+    it('offers Turn off for a plaintext discovery while sync is Off, so the card never shows without actions', async () => {
+        const { contract } = await start({ ...local, storage: { [SYNC_BACKEND_KEY]: 'off' }, encryption: { state: 'remote-plaintext', pending: true } });
+        expect(actions(contract)).toEqual([{ type: 'open', flow: 'disable' }]);
+        value(await act(contract, { type: 'open', flow: 'disable' }));
+        value(await act(contract, { type: 'submit', flow: 'disable' }, undefined, generateUUID()));
+        expect(device.calls.filter((call) => call[0] === 'disableSyncEncryption')).toEqual([['disableSyncEncryption']]);
     });
 
     it('retains local Retry for unavailable state without admitting any transition', async () => {

@@ -38,6 +38,8 @@ import type { SecureSyncConfigStore } from './sync-secret-storage';
 const SYNC_KEY_LEN = 32;
 
 
+const SYNC_OFF_SCOPE = JSON.stringify(['off']);
+
 export const readSyncLocationScope = async (
     storage: Pick<SyncKeyValueStoragePort, 'getItem'>,
 ): Promise<string | null> => {
@@ -450,8 +452,10 @@ export const createSyncEncryptionStateStore = ({
                     ...(partly ? { partlyEncrypted: true } : {}),
                 };
             }
+            const plaintextElsewhere = state.state === 'remote-plaintext' && !!state.discoveredScope
+                && await readActiveScope().then((active) => active !== null && active !== SYNC_OFF_SCOPE && active !== state.discoveredScope, () => false);
             return {
-                state: state.state,
+                state: plaintextElsewhere ? 'enabled' : state.state,
                 kdfParams: state.discoveredParams,
                 incompleteTransition: state.incompleteTransition,
             };

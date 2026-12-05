@@ -465,7 +465,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Sync encryption
 
-- Reach: Settings › Sync › Encryption › Enable encryption. It also has Disable, Show passphrase, and the locked state that asks for the passphrase.
+- Reach: Settings › Sync › Encryption › Enable encryption. It also has Disable, Show passphrase, and the locked state that asks for the passphrase. When a newly selected sync location holds unencrypted data while encryption is on, the location is saved without writing to it, and the card offers Encrypt this sync location and Turn off encryption.
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SyncSettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostCrypto.kt`
 - Checks: `apps/android-native/scripts/check-encryption-device.mjs`, `apps/android-native/scripts/check-encryption-dry-run.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PassphraseFieldsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostCryptoTest.kt`
 - Notes: Argon2id key derivation never blocks the engine: a tap during it still answers. After a restart the phone syncs the encrypted folder with no passphrase typed.

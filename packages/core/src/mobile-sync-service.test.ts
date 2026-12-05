@@ -12,7 +12,7 @@ import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-en
 import { defaultSyncCryptoPrimitives, encryptSyncArtifact } from './sync-crypto';
 import { createSyncEncryptionService } from './sync-encryption-service';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
-import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY } from './sync-storage-keys';
+import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY } from './sync-storage-keys';
 import type { AppData } from './types';
 import * as payloadTrace from './sync-payload-trace';
 
@@ -424,6 +424,53 @@ describe('mobile sync service behind fake ports', () => {
     expect(probe).toHaveBeenCalledWith({ webdav: expect.objectContaining({ url: 'https://candidate.example.com/dav/data.json' }) });
 
     expect(String(result.error ?? '')).not.toContain('PARTLY_ENCRYPTED');
+  });
+
+  it.each([
+    ['enabled', undefined],
+    ['remote-plaintext', 'elsewhere'],
+    ['remote-plaintext', '["cloud","dropbox"]'],
+  ] as const)(
+    'proves a plaintext Dropbox candidate while this device encrypts (%s, found at %s) so Settings can ask instead of failing', async (state, found) => {
+      const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'file' }, dropboxAppKey: 'candidate-client',
+        secrets: { [SYNC_ENCRYPTION_KEY_KEY]: Buffer.from(new Uint8Array(32).fill(1)).toString('base64') } });
+      fake.values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+        state, discoveredSalt: '02'.repeat(16), discoveredParams: { mKib: 19456, t: 2, p: 1 },
+        ...(found ? { discoveredScope: found } : {}),
+      }));
+      const tokens = { accessToken: 'candidate-access', refreshToken: 'candidate-refresh', expiresAt: Date.now() + 3600_000 };
+      fake.host.core!.performSyncCycle = performSyncCycle;
+      fake.host.core!.downloadDropboxAppData = vi.fn(async () => ({ data: null, rev: null, remotePlaintext: true })) as never;
+      fake.host.core!.getDropboxAppDataMetadata = vi.fn(async () => ({ rev: 'data-rev' }));
+      const upload = vi.fn(async () => ({ rev: 'next-rev' }));
+      fake.host.core!.uploadDropboxAppData = upload;
+      const service = createMobileSyncService(fake.host);
+
+      const result = await service.performMobileSync(undefined, {
+        manual: true, activationProbe: true,
+        configOverride: { backend: 'cloud', cloudProvider: 'dropbox', dropbox: { tokens } },
+      });
+
+      expect(result).toMatchObject({ success: false, activationProof: 'remote-plaintext' });
+      expect(upload).not.toHaveBeenCalled();
+      expect(fake.values.get(SYNC_BACKEND_KEY)).toBe('file');
+    },
+  );
+
+  it('never reports a plaintext proof for a candidate when this device does not encrypt', async () => {
+    const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'off' }, dropboxAppKey: 'candidate-client' });
+    const tokens = { accessToken: 'candidate-access', refreshToken: 'candidate-refresh', expiresAt: Date.now() + 3600_000 };
+    fake.host.core!.performSyncCycle = performSyncCycle;
+    fake.host.core!.downloadDropboxAppData = vi.fn(async () => { throw new Error('Dropbox unavailable'); }) as never;
+    const service = createMobileSyncService(fake.host);
+
+    const result = await service.performMobileSync(undefined, {
+      manual: true, activationProbe: true,
+      configOverride: { backend: 'cloud', cloudProvider: 'dropbox', dropbox: { tokens } },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result).not.toHaveProperty('activationProof');
   });
 
   it('refuses a mixed Dropbox candidate while the stored backend is off', async () => {

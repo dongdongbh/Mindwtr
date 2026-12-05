@@ -1610,7 +1610,9 @@ export const daOverrides: Record<string, string> = {
     'settings.syncEncryptionRemotePlaintext':
         'Synkronisering stoppet: Denne synkroniseringsplacering er ikke længere krypteret. Slå synkroniseringskryptering fra på denne enhed, eller slå den til igen på synkroniseringsstedet.',
     'settings.syncEncryptionRemotePlaintextDesc':
-        'En anden enhed deaktiverede kryptering på denne synkroniseringsplacering. Intet her er blevet ændret eller nedgraderet. Slå synkroniseringskryptering fra på denne enhed for at fortsætte med at synkronisere i almindelig form, eller slå kryptering til igen på synkroniseringsstedet.',
+        'Dataene på denne synkroniseringsplacering er ikke krypteret, men denne enhed krypterer sine synkroniseringsdata. Mindwtr har ikke ændret noget der. Krypter synkroniseringsplaceringen med din adgangssætning, eller slå kryptering fra på denne enhed for at synkronisere ukrypteret.',
+    'settings.syncEncryptionEncryptLocation': 'Krypter denne synkroniseringsplacering',
+    'settings.syncEncryptionFinishSetupFirst': 'Gør opsætningen af denne synkroniseringsmetode færdig for at ændre krypteringen. Ændringer af kryptering gælder kun en gemt synkroniseringsmetode.',
     'settings.syncEncryptionPassphraseNeeded':
         'Synkroniseringen stoppede: Adgangssætningen til denne placering virkede ikke. Indtast den igen for at fortsætte.',
     'settings.syncEncryptionStateUnavailable':

@@ -1149,7 +1149,7 @@ struct SettingsScreen: View {
             }.buttonStyle(.plain).padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
                 .disabled(!model.settingsSyncCanEdit || model.settingsSyncChecking || model.settingsSyncDraftDirty)
                 .accessibilityIdentifier("sync-apple-reminders")
-            if let failure = model.settingsSyncError {
+            if let failure = model.settingsSyncVisibleError {
                 Text(failure).rnFont(14).foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sync-error")
             }
@@ -4927,7 +4927,7 @@ private struct AboutSettingsCard: View {
             ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Mindwtr"
     }
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        NativeAppInfo.displayVersion(info: Bundle.main.infoDictionary ?? [:])
     }
     private var appIcon: UIImage? {
         let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]

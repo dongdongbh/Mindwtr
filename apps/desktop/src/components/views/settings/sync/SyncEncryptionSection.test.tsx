@@ -351,6 +351,19 @@ describe('SyncEncryptionSection', () => {
         await waitFor(() => expect(encryption.disable).toHaveBeenCalled());
     });
 
+    it('lets a plaintext sync location be encrypted with a new passphrase', async () => {
+        const encryption = controller({ state: 'remote-plaintext' });
+        render(<SyncEncryptionSection t={t} encryption={encryption} />);
+
+        fireEvent.click(screen.getByRole('button', { name: t.syncEncryptionEncryptLocation }));
+        fireEvent.change(screen.getByLabelText(t.syncEncryptionPassphrase), { target: { value: 'location phrase' } });
+        fireEvent.change(screen.getByLabelText(t.syncEncryptionPassphraseConfirm), { target: { value: 'location phrase' } });
+        fireEvent.click(lastButton(t.syncEncryptionEncryptLocation));
+
+        await waitFor(() => expect(encryption.enable).toHaveBeenCalledWith('location phrase'));
+        expect(encryption.disable).not.toHaveBeenCalled();
+    });
+
     it('toggles passphrase visibility', () => {
         render(<SyncEncryptionSection t={t} encryption={controller()} />);
         fireEvent.click(screen.getByRole('button', { name: t.syncEncryptionEnable }));

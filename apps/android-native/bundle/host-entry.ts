@@ -620,8 +620,9 @@ const nativeSyncBindings: NativeSyncBindings = {
     trace: (line) => { try { native().log(line); } catch {                             } },
     scheduleBackgroundSync: (on) => { const bridge = native(); if (bridge.bgSyncSchedule) checked(bridge.bgSyncSchedule(on)); },
     isFossBuild,
-
-    listRecoverySnapshots: async () => sortRecoverySnapshotNames((JSON.parse(checked(native().fileList('files/snapshots'))) as string[] | null) ?? []),
+    ...(globalThis.__mindwtrHostPlatform === 'ios' ? {} : {
+        listRecoverySnapshots: async () => sortRecoverySnapshotNames((JSON.parse(checked(native().fileList('files/snapshots'))) as string[] | null) ?? []),
+    }),
 };
 
 
@@ -710,7 +711,7 @@ const ensureIosManualSync = (): NativeSync => {
     }
     return iosManualSync ??= createIosManualSync();
 };
-const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBindings, listRecoverySnapshots: undefined, dropbox: iosDropboxCapability,
+const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBindings, dropbox: iosDropboxCapability,
                     ...(iosCloudKitAvailable() ? { cloudKit: {
                         ...iosCloudKitRecords, isAvailable: iosCloudKitAvailable,
                         getAccountStatus: () => iosCloudKitRecords.accountStatus(),

@@ -2,6 +2,16 @@
 
 Changes collected since the latest stable release.
 
+- Sync: when you switch to a sync location that is not encrypted while this device has sync encryption on, Mindwtr no longer stops with "the sync location is no longer encrypted". It saves the new location, writes nothing to it, and the Encryption card asks you to choose: encrypt the location with your passphrase, or turn off encryption on this device and use the location as it is. To go back, pick your previous sync method. This works the same on desktop and the iOS and Android apps.
+
+- iOS: the Encryption card no longer shows a state with no buttons. When the selected sync method is not saved yet, the card says to finish setting it up first. A note that encryption was turned off at a sync location now shows only for that location, so the saved location shows its real state.
+
+- iOS: an error from switching to one sync method no longer stays under another method's panel. The error shows with the method it belongs to and clears when you switch methods.
+
+- iOS: About and sent feedback now show the full release version, such as 1.4.0-rc.1 in a test build, as Android does. Before, they showed only 1.4.0.
+
+- iOS: opening Settings › Sync no longer writes a "fileList is not a function" error to the diagnostics log. The recovery snapshot list belongs to Android; iOS keeps its backup snapshots in Settings › Data.
+
 - Weekly Review: the Waiting For step now lists Waiting projects too, on desktop and the native iOS and Android apps. Reactivate a project from there, or open it. A project with a future review date waits under Not due yet. (#1581)
 
 - Android: in the Weekly Review Waiting For and Someday steps, a project row now has the same space below it as a task row. Before, it touched the next row. (#1581)

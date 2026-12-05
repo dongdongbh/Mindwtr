@@ -496,7 +496,7 @@ export function classifySyncEncryptionFailure(error: unknown): SyncEncryptionFai
     if (message.includes(SYNC_ENCRYPTION_STATE_UNAVAILABLE)) return 'local-state-unavailable';
     if (message.includes(SYNC_ENCRYPTION_TRANSITION_INCOMPLETE)) return 'transition-incomplete';
     if (message.includes(SYNC_ENCRYPTION_REMOTE_ENCRYPTED)) return 'remote-encrypted-no-key';
-    if (message.includes(SYNC_ENCRYPTION_REMOTE_PLAINTEXT)) return 'remote-plaintext';
+    if (message.includes(SYNC_ENCRYPTION_REMOTE_PLAINTEXT) || message.includes('no longer encrypted')) return 'remote-plaintext';
     if (message.includes(SYNC_ENCRYPTION_TERMINAL)) return 'needs-passphrase';
     return null;
 }

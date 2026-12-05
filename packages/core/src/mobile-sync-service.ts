@@ -98,7 +98,7 @@ type MobileSyncActivityListener = (state: MobileSyncActivityState) => void;
 
 
 type MobileSyncOfflineCause = 'network' | 'request';
-type MobileSyncResult = SyncRunResult & { offlineCause?: MobileSyncOfflineCause; activationProof?: 'remote-encrypted-no-key' };
+type MobileSyncResult = SyncRunResult & { offlineCause?: MobileSyncOfflineCause; activationProof?: 'remote-encrypted-no-key' | 'remote-plaintext' };
 export type MobileWebDavSyncConfig = { url: string; username: string; password: string; allowInsecureHttp?: boolean; allowWeakFingerprint?: boolean };
 export type MobileCloudSyncConfig = { url: string; token: string; allowInsecureHttp?: boolean };
 export type MobileDropboxSyncCredentials = { tokens: DropboxAuthTokens };
@@ -1059,6 +1059,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             return { ...result, data: redactSyncData(result.data) };
           },
         });
+        if (!cycleResult.success) await this.proveCandidatePlaintextRemote();
         result = this.activationProof ? { ...cycleResult, activationProof: this.activationProof } : cycleResult;
         await this.logActivationOutcome();
       } catch (error) {
@@ -1077,6 +1078,15 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
         : result;
     }
 
+
+    private async proveCandidatePlaintextRemote(): Promise<void> {
+      if (this.activationProof || !this.activationProbe || !this.configOverride || !this.locationScope
+        || (this.encryptionStateAtSetup !== 'enabled' && this.encryptionStateAtSetup !== 'remote-plaintext')) return;
+      const after = await host.encryption.loadSyncEncryptionLocalState().catch(() => null);
+      if (after?.state === 'remote-plaintext' && after.discoveredScope === this.locationScope) {
+        this.activationProof = 'remote-plaintext';
+      }
+    }
 
     private async logActivationOutcome(): Promise<void> {
       if (!this.activationProbe) return;

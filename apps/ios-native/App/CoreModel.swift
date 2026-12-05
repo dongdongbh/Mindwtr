@@ -819,7 +819,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let durationMs: Int
     }
     private(set) var settingsSyncErrorToast: SettingsSyncErrorToast?
-    private(set) var settingsSyncError: String?
+    private(set) var settingsSyncError: String? {
+        didSet { if settingsSyncError != oldValue { settingsSyncErrorBackend = settingsSyncError == nil ? nil : settingsSyncTargetBackend ?? settingsSyncSelectedBackend } }
+    }
+    private var settingsSyncErrorBackend: String?
+    private var settingsSyncTargetBackend: String?
+    private var settingsSyncSelectedBackend: String? {
+        settingsSync.object("backend").objects("options").first(where: { $0.flag("selected") })?.text("option")
+    }
+    var settingsSyncVisibleError: String? {
+        guard let settingsSyncError else { return nil }
+        return settingsSyncErrorBackend == nil || settingsSyncErrorBackend == settingsSyncSelectedBackend ? settingsSyncError : nil
+    }
     func dismissSettingsSyncErrorToast(_ id: UUID) {
         if settingsSyncErrorToast?.id == id { settingsSyncErrorToast = nil }
     }
@@ -8106,7 +8117,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         isolatedTestID: identifier,
                         cloudKitAccountFixture: arguments.contains("--native-cloudkit-no-account") ? "noAccount"
                             : arguments.contains("--native-cloudkit-fixture") ? "available" : nil,
-                        dropboxServerFixture: dropboxFixture != nil, dropboxAuthorization: dropboxFixture?.binding)
+                        dropboxServerFixture: dropboxFixture != nil,
+                        dropboxServerSeed: arguments.contains("--native-dropbox-fixture-plaintext")
+                            ? ["/data.json": Data(#"{"tasks":[],"projects":[],"sections":[],"areas":[],"settings":{}}"#.utf8)] : [:],
+                        dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
                     if arguments.contains("--native-board-move-commit-failure-once"), !boardMoveFixtureConfigured {
@@ -14732,6 +14746,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let view = settingsSyncValue(result, action: false) else { return }
 
         guard resetDraft || SettingsSyncFormKind(rawValue: view.object("panel").text("kind")) == form else {
+            if settingsSyncError != nil {
+                settingsSyncErrorBackend = view.object("backend").objects("options").first(where: { $0.flag("selected") })?.text("option")
+            }
             settingsSyncNeedsReload = true
             return
         }
@@ -14745,6 +14762,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard settingsSyncCanEdit, !settingsSyncChecking,
               settingsSync.object("backend").objects("options").contains(where: { $0.text("option") == option && !$0.flag("selected") }),
               let capturedHost = host else { return }
+        settingsSyncTargetBackend = option
+        defer { settingsSyncTargetBackend = nil }
         if option == "file" || option == "off" {
             await performSettingsSyncDirectory("selectSyncBackend", extra: ["option": option])
             return
@@ -14759,8 +14778,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let result = await callSettingsSync("selectSyncBackend",
             input: ["requestId": UUID().uuidString.lowercased(), "option": option], host: capturedHost),
               settingsSyncCurrent(capturedHost, session), let value = settingsSyncValue(result) else { return }
-        let succeeded = adoptSettingsSyncToasts(value)
-        await readSettingsSyncModel(resetDraft: succeeded)
+        _ = adoptSettingsSyncToasts(value)
+        await readSettingsSyncModel(resetDraft: true)
     }
 
     private func newSettingsSyncDirectoryOwner() -> SettingsSyncDirectoryOwner? {
@@ -14846,7 +14865,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if let value = settingsSyncValue(result) {
                 let succeeded = adoptSettingsSyncToasts(value)
                 archiveRetentionRequested = true
-                await readSettingsSyncModel(resetDraft: succeeded)
+                await readSettingsSyncModel(resetDraft: succeeded || command == "selectSyncBackend")
             }
             guard settingsSyncDirectoryCurrent(owner) else { throw CancellationError() }
         } catch {

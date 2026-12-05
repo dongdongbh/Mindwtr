@@ -1182,6 +1182,37 @@ describe('useSyncSettings cloud token validation', () => {
         expect(SyncService.performSync).toHaveBeenCalledTimes(1);
     });
 
+    it('saves a plaintext location found while this device encrypts and points to the encryption choice', async () => {
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({
+            success: false,
+            error: 'the Dropbox remote is no longer encrypted',
+        });
+        vi.spyOn(SyncService, 'getSyncEncryptionStatus').mockImplementation(async () => ({
+            state: vi.mocked(SyncService.performSync).mock.calls.length > 0 ? 'remote-plaintext' : 'enabled',
+        }));
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup();
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+
+        await stageBackend(result, 'cloud');
+        act(() => {
+            result.current.syncPageProps.onCloudUrlChange('https://example.com');
+            result.current.syncPageProps.onCloudTokenChange('a'.repeat(24));
+        });
+
+        await act(async () => {
+            await result.current.syncPageProps.onSyncNow();
+        });
+
+        expect(SyncService.commitProvenSyncConfiguration).toHaveBeenCalledWith(
+            expect.objectContaining({ backend: 'cloud' }),
+        );
+        expect(SyncService.performSync).toHaveBeenCalledTimes(1);
+        expect(showToast).toHaveBeenCalledWith(expect.stringContaining('not encrypted'), 'info', 8000);
+        expect(showToast).not.toHaveBeenCalledWith(expect.anything(), 'error', expect.anything());
+    });
+
     it('does not activate on an encrypted-remote error when the persisted state disagrees', async () => {
         vi.mocked(SyncService.performSync).mockResolvedValueOnce({
             success: false,

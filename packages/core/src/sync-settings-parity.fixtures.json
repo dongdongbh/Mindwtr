@@ -49,6 +49,13 @@
      "encryption: unlock: adds the explicit Upgrade sync encryption action while the encrypted card has no open flow; all existing UI, toasts, probes, storage and service calls matched the frozen run.",
      "encryption: decline and a location left behind: adds the explicit Upgrade sync encryption action while the encrypted card has no open flow; all existing UI, toasts, probes, storage and service calls matched the frozen run."
     ]
+   },
+   {
+    "base": "236d8ec06",
+    "command": "cd packages/core && bunx vitest run src/native-host-contract-settings-sync.test.ts -t \"peer turned it off\", with the plaintext-location choice in place (dd's request after TestFlight 156, 2026-12-04); React Native 1.3.x is frozen and does not get the new action, so the native replay drops the \"Encrypt this sync location\" action and its choice log line before it compares, and only the observation below was replaced",
+    "observations": [
+     "encryption: a peer turned it off, mid-transition: the plaintext card description no longer assumes another device turned encryption off, because a newly selected plaintext location reaches the same card. The native contract also offers \"Encrypt this sync location\" before \"Turn off encryption\"; that action is native-only and is not part of this frozen observation."
+    ]
    }
   ]
  },
@@ -24301,7 +24308,7 @@
      "Encryption",
      "Sync encryption guide",
      "Sync encryption is on",
-     "Another device turned encryption off at this sync location. Nothing here has been changed or downgraded. Turn sync encryption off on this device to keep syncing in plain form, or turn encryption back on at the sync location.",
+     "The data at this sync location is not encrypted, but this device encrypts its sync data. Mindwtr has not changed anything there. Encrypt this sync location with your passphrase, or turn off encryption on this device to sync in plain form.",
      "Turn off encryption",
      [
       "danger",
@@ -24480,7 +24487,7 @@
      "Encryption",
      "Sync encryption guide",
      "Sync encryption is on",
-     "Another device turned encryption off at this sync location. Nothing here has been changed or downgraded. Turn sync encryption off on this device to keep syncing in plain form, or turn encryption back on at the sync location.",
+     "The data at this sync location is not encrypted, but this device encrypts its sync data. Mindwtr has not changed anything there. Encrypt this sync location with your passphrase, or turn off encryption on this device to sync in plain form.",
      [
       "warning",
       "The synced files go back to plain text at the sync location. Data on your devices is unaffected."
@@ -24662,7 +24669,7 @@
      "Encryption",
      "Sync encryption guide",
      "Sync encryption is on",
-     "Another device turned encryption off at this sync location. Nothing here has been changed or downgraded. Turn sync encryption off on this device to keep syncing in plain form, or turn encryption back on at the sync location.",
+     "The data at this sync location is not encrypted, but this device encrypts its sync data. Mindwtr has not changed anything there. Encrypt this sync location with your passphrase, or turn off encryption on this device to sync in plain form.",
      [
       "warning",
       "The synced files go back to plain text at the sync location. Data on your devices is unaffected."

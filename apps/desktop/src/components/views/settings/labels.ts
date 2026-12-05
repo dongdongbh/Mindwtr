@@ -512,6 +512,7 @@ export const SETTINGS_LABEL_KEYS = [
     'syncEncryptionDisableWarning',
     'syncEncryptionDisableWarningNoBackend',
     'syncEncryptionRemotePlaintextDesc',
+    'syncEncryptionEncryptLocation',
     'syncEncryptionLockedTitle',
     'syncEncryptionLockedDesc',
     'syncEncryptionUnlock',

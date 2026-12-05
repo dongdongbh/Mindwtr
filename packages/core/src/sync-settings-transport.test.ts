@@ -590,6 +590,25 @@ describe('sync settings transport', () => {
         expect(toasts).toContainEqual(expect.objectContaining({ tone: 'warning', message: 'settings.syncEncryptionRemoteEncrypted' }));
     });
 
+    it('saves a plaintext location found while this device encrypts and asks how to continue instead of failing', async () => {
+        const { transport, storage, syncs, toasts, host } = setup([
+            { success: false, error: 'the sync location is no longer encrypted', activationProof: 'remote-plaintext' },
+        ]);
+        const logged = vi.spyOn(host, 'logInfo');
+        storage.set(SYNC_BACKEND_KEY, 'off');
+        storage.set(SYNC_PATH_KEY, 'file:///sync/data.json');
+        await transport.load().done;
+        await transport.handleSelectSyncBackend('file');
+        expect(storage.get(SYNC_BACKEND_KEY)).toBe('file');
+        expect(transport.getProven()).toEqual({ backend: 'file', cloudProvider: 'selfhosted', pending: false });
+        expect(syncs).toHaveLength(1);
+        expect(toasts).toContainEqual(expect.objectContaining({ tone: 'warning', message: 'settings.syncEncryptionRemotePlaintextDesc' }));
+        expect(toasts).not.toContainEqual(expect.objectContaining({ tone: 'error' }));
+        expect(logged).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+            extra: expect.objectContaining({ releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: 'asked' }),
+        }));
+    });
+
     it('keeps a later selection visible while an admitted Off write commits, then activates that selection', async () => {
         const { transport, storage, secrets, host, syncs } = setup([]);
         storage.set(SYNC_BACKEND_KEY, 'webdav');

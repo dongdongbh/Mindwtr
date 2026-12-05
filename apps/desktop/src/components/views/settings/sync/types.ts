@@ -258,6 +258,7 @@ export type SettingsSyncLabels = {
     syncEncryptionDisableWarning: string;
     syncEncryptionDisableWarningNoBackend: string;
     syncEncryptionRemotePlaintextDesc: string;
+    syncEncryptionEncryptLocation: string;
     syncEncryptionLockedTitle: string;
     syncEncryptionLockedDesc: string;
     syncEncryptionUnlock: string;

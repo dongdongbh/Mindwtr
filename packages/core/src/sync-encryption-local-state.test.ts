@@ -189,6 +189,23 @@ describe('sync encryption local state', () => {
         await expect(store.isSyncEncryptionPostureUnestablished(WEBDAV_SCOPE, true)).resolves.toBe(true);
     });
 
+    it('reports a plaintext discovery only for the saved location it was made on', async () => {
+        const { plain, store } = createHarness();
+        plain.set(SYNC_BACKEND_KEY, 'webdav');
+        plain.set(WEBDAV_URL_KEY, 'https://dav.example.com/sync');
+        plain.set(WEBDAV_USERNAME_KEY, 'alice');
+        plain.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+            state: 'remote-plaintext', discoveredSalt: '00', discoveredParams: KDF, discoveredScope: '["cloud","dropbox"]',
+        }));
+        await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'enabled' });
+
+        store.reset();
+        plain.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+            state: 'remote-plaintext', discoveredSalt: '00', discoveredParams: KDF, discoveredScope: WEBDAV_SCOPE,
+        }));
+        await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'remote-plaintext' });
+    });
+
     it('reads the active location from the stored keys, and null when they cannot be read', async () => {
         const { plain, control, storage } = createHarness();
         plain.set(SYNC_BACKEND_KEY, 'webdav');
