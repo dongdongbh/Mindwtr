@@ -3433,4 +3433,11 @@ export const daOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Gem kladden, kassér den, eller behold den på denne enhed til senere.",
         "taskEdit.finishDraftDesc": "Kassér kladden, eller behold den på denne enhed til senere. Gendannelsen skal være færdig, før du kan redigere videre.",
         "taskEdit.resumeDraft": "Genoptag kladde",
+    "projects.moveSectionToProject": "Flyt til projekt…",
+    "projects.moveSectionTitle": "Flyt sektion til projekt",
+    "projects.moveSectionSummary": "Flyt \"{{section}}\" ({{count}} opgaver) til {{destination}}.",
+    "projects.moveSectionSuccess": "Flyttede \"{{section}}\" til {{destination}}",
+    "projects.moveSectionNoDestinations": "Ingen andre projekter tilgængelige.",
+    "projects.moveSectionFailed": "Kunne ikke flytte sektionen.",
+    "projects.moveSectionUndoFailed": "Kunne ikke fortryde flytning af sektionen.",
 };

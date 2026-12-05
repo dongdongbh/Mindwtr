@@ -3119,4 +3119,11 @@ export const huOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Mentse a piszkozatot, vesse el, vagy tartsa meg ezen az eszközön későbbre.",
         "taskEdit.finishDraftDesc": "Vesse el a piszkozatot, vagy tartsa meg ezen az eszközön későbbre. A helyreállításnak be kell fejeződnie, mielőtt folytatja a szerkesztést.",
         "taskEdit.resumeDraft": "Piszkozat folytatása",
+    "projects.moveSectionToProject": "Áthelyezés projektbe…",
+    "projects.moveSectionTitle": "Szakasz áthelyezése projektbe",
+    "projects.moveSectionSummary": "„{{section}}” ({{count}} feladat) áthelyezése ide: {{destination}}.",
+    "projects.moveSectionSuccess": "„{{section}}” áthelyezve ide: {{destination}}",
+    "projects.moveSectionNoDestinations": "Nincs más elérhető projekt.",
+    "projects.moveSectionFailed": "Nem sikerült áthelyezni a szakaszt.",
+    "projects.moveSectionUndoFailed": "Nem sikerült visszavonni a szakasz áthelyezését.",
 };

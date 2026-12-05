@@ -3156,4 +3156,11 @@ export const faOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "این پیش‌نویس را ذخیره کنید، دور بیندازید یا برای بعد روی این دستگاه نگه دارید.",
         "taskEdit.finishDraftDesc": "این پیش‌نویس را دور بیندازید یا برای بعد روی این دستگاه نگه دارید. پیش از ادامهٔ ویرایش، بازیابی باید تمام شود.",
         "taskEdit.resumeDraft": "ادامهٔ پیش‌نویس",
+    "projects.moveSectionToProject": "انتقال به پروژه…",
+    "projects.moveSectionTitle": "انتقال بخش به پروژه",
+    "projects.moveSectionSummary": "انتقال «{{section}}» ({{count}} کار) به {{destination}}.",
+    "projects.moveSectionSuccess": "«{{section}}» به {{destination}} منتقل شد",
+    "projects.moveSectionNoDestinations": "پروژه دیگری در دسترس نیست.",
+    "projects.moveSectionFailed": "انتقال بخش ناموفق بود.",
+    "projects.moveSectionUndoFailed": "بازگرداندن انتقال بخش ناموفق بود.",
 };

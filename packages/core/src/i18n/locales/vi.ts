@@ -2739,4 +2739,11 @@ export const viOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Lưu bản nháp này, hủy bỏ hoặc giữ lại trên thiết bị này để làm sau.",
         "taskEdit.finishDraftDesc": "Hủy bỏ bản nháp này hoặc giữ lại trên thiết bị này để làm sau. Quá trình khôi phục phải hoàn tất trước khi tiếp tục chỉnh sửa.",
         "taskEdit.resumeDraft": "Tiếp tục bản nháp",
+    "projects.moveSectionToProject": "Chuyển sang dự án…",
+    "projects.moveSectionTitle": "Chuyển phần sang dự án",
+    "projects.moveSectionSummary": "Chuyển \"{{section}}\" ({{count}} tác vụ) sang {{destination}}.",
+    "projects.moveSectionSuccess": "Đã chuyển \"{{section}}\" sang {{destination}}",
+    "projects.moveSectionNoDestinations": "Không có dự án nào khác.",
+    "projects.moveSectionFailed": "Không thể chuyển phần.",
+    "projects.moveSectionUndoFailed": "Không thể hoàn tác việc chuyển phần.",
 };

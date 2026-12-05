@@ -1667,6 +1667,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     projectNotesPreview: (input) => contract.getProjectNotesPreview(input),
 
     projectToSectionOptions: (input) => contract.getProjectToSectionOptions(input),
+    projectSectionMoveToProjectOptions: (input) => contract.getSectionMoveToProjectOptions(input),
     weeklyProjectCompletion: (input) => {
         const read = contract.getWeeklyReviewProjectCompletion(input);
         return read.ok ? { ok: true, value: { completion: read.value } } : read;
@@ -5490,6 +5491,27 @@ globalThis.MindwtrHost = {
     },
     projectToSectionUndoCommit(json: string): string {
         return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedProjectToSectionUndo(editorJson(json) as Parameters<typeof contract.commitPreparedProjectToSectionUndo>[0])); });
+    },
+    sectionMoveToProjectOptions(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); requireSaved(); return unwrap(contract.getSectionMoveToProjectConversionOptions(completionJson(json, 4_096) as Parameters<typeof contract.getSectionMoveToProjectConversionOptions>[0])); });
+    },
+    sectionMoveToProjectPrepare(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); requireSaved(); return unwrap(contract.prepareSectionMoveToProjectConversion(completionJson(json, 4_096) as Parameters<typeof contract.prepareSectionMoveToProjectConversion>[0])); });
+    },
+    sectionMoveToProjectValidate(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(contract.validatePreparedSectionMoveToProject(editorJson(json) as Parameters<typeof contract.validatePreparedSectionMoveToProject>[0])); });
+    },
+    sectionMoveToProjectCommit(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedSectionMoveToProject(editorJson(json) as Parameters<typeof contract.commitPreparedSectionMoveToProject>[0])); });
+    },
+    sectionMoveToProjectUndoPrepare(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); requireSaved(); return unwrap(contract.prepareSectionMoveToProjectUndo(editorJson(json) as Parameters<typeof contract.prepareSectionMoveToProjectUndo>[0])); });
+    },
+    sectionMoveToProjectUndoValidate(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(contract.validatePreparedSectionMoveToProjectUndo(editorJson(json) as Parameters<typeof contract.validatePreparedSectionMoveToProjectUndo>[0])); });
+    },
+    sectionMoveToProjectUndoCommit(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedSectionMoveToProjectUndo(editorJson(json) as Parameters<typeof contract.commitPreparedSectionMoveToProjectUndo>[0])); });
     },
     taskDeletePrepare(json: string): string {
         return submit(async () => { requireSaved(); return unwrap(contract.prepareTaskDelete(editorJson(json) as Parameters<typeof contract.prepareTaskDelete>[0])); });

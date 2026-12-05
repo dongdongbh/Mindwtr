@@ -96,6 +96,8 @@ struct HostMethod: Equatable {
         "taskPromoteOptions": .readText, "taskPromoteUndoWrite": .writeText, "taskPromoteUndoRetryOutcome": .readText,
         "projectToSectionOptions": .readText, "projectToSectionWrite": .writeText, "projectToSectionRetryOutcome": .readText,
         "projectToSectionUndoWrite": .writeText, "projectToSectionUndoRetryOutcome": .readText,
+        "sectionMoveToProjectOptions": .readText, "sectionMoveToProjectWrite": .writeText, "sectionMoveToProjectRetryOutcome": .readText,
+        "sectionMoveToProjectUndoWrite": .writeText, "sectionMoveToProjectUndoRetryOutcome": .readText,
         "taskRowSwipeActions": .readText, "rowTaskFocus": .writeText, "rowTaskFocusRetryOutcome": .readText,
         "rowTaskDates": .writeText, "rowTaskDatesRetryOutcome": .readText,
         "rowTaskDestinationOptions": .readText, "rowTaskDestination": .writeText, "rowTaskDestinationRetryOutcome": .readText,

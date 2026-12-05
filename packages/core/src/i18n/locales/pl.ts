@@ -1887,4 +1887,11 @@ export const plOverrides: Record<string, string> = {
     'taskEdit.resizeColumnsHint': 'Przeciągnij, aby zmienić szerokość kolumn. Kliknij dwukrotnie, aby zresetować.',
     'settings.taskEditorLeftColumn': 'Lewa kolumna',
     'settings.taskEditorRightColumn': 'Prawa kolumna',
+    "projects.moveSectionToProject": "Przenieś do projektu…",
+    "projects.moveSectionTitle": "Przenieś sekcję do projektu",
+    "projects.moveSectionSummary": "Przenieś \"{{section}}\" ({{count}} zadań) do {{destination}}.",
+    "projects.moveSectionSuccess": "Przeniesiono \"{{section}}\" do {{destination}}",
+    "projects.moveSectionNoDestinations": "Brak innych dostępnych projektów.",
+    "projects.moveSectionFailed": "Nie udało się przenieść sekcji.",
+    "projects.moveSectionUndoFailed": "Nie udało się cofnąć przeniesienia sekcji.",
 };

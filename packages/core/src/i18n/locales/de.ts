@@ -2982,4 +2982,11 @@ export const deOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Speichere diesen Entwurf, verwirf ihn oder behalte ihn für später auf diesem Gerät.",
         "taskEdit.finishDraftDesc": "Verwirf diesen Entwurf oder behalte ihn für später auf diesem Gerät. Die Wiederherstellung muss abgeschlossen sein, bevor du weiter bearbeiten kannst.",
         "taskEdit.resumeDraft": "Entwurf fortsetzen",
+    "projects.moveSectionToProject": "In Projekt verschieben…",
+    "projects.moveSectionTitle": "Abschnitt in Projekt verschieben",
+    "projects.moveSectionSummary": "\"{{section}}\" ({{count}} Aufgaben) nach {{destination}} verschieben.",
+    "projects.moveSectionSuccess": "\"{{section}}\" nach {{destination}} verschoben",
+    "projects.moveSectionNoDestinations": "Keine anderen Projekte verfügbar.",
+    "projects.moveSectionFailed": "Abschnitt konnte nicht verschoben werden.",
+    "projects.moveSectionUndoFailed": "Verschieben des Abschnitts konnte nicht rückgängig gemacht werden.",
 };

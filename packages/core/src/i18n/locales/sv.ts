@@ -3155,4 +3155,11 @@ export const svOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Spara utkastet, släng det eller behåll det på den här enheten till senare.",
         "taskEdit.finishDraftDesc": "Släng utkastet eller behåll det på den här enheten till senare. Återställningen måste bli klar innan du kan fortsätta redigera.",
         "taskEdit.resumeDraft": "Återuppta utkast",
+    "projects.moveSectionToProject": "Flytta till projekt…",
+    "projects.moveSectionTitle": "Flytta sektion till projekt",
+    "projects.moveSectionSummary": "Flytta \"{{section}}\" ({{count}} uppgifter) till {{destination}}.",
+    "projects.moveSectionSuccess": "Flyttade \"{{section}}\" till {{destination}}",
+    "projects.moveSectionNoDestinations": "Inga andra projekt tillgängliga.",
+    "projects.moveSectionFailed": "Kunde inte flytta sektionen.",
+    "projects.moveSectionUndoFailed": "Kunde inte ångra flytt av sektionen.",
 };

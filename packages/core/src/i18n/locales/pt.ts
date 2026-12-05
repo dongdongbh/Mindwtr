@@ -1957,4 +1957,11 @@ export const ptOverrides: Record<string, string> = {
     'taskEdit.resizeColumnsHint': 'Arraste para redimensionar as colunas. Clique duas vezes para redefinir.',
     'settings.taskEditorLeftColumn': 'Coluna esquerda',
     'settings.taskEditorRightColumn': 'Coluna direita',
+    "projects.moveSectionToProject": "Mover para projeto…",
+    "projects.moveSectionTitle": "Mover seção para projeto",
+    "projects.moveSectionSummary": "Mover \"{{section}}\" ({{count}} tarefas) para {{destination}}.",
+    "projects.moveSectionSuccess": "\"{{section}}\" movida para {{destination}}",
+    "projects.moveSectionNoDestinations": "Nenhum outro projeto disponível.",
+    "projects.moveSectionFailed": "Não foi possível mover a seção.",
+    "projects.moveSectionUndoFailed": "Não foi possível desfazer a movimentação da seção.",
 };

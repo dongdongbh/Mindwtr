@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, FolderInput, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -14,6 +14,7 @@ type ProjectSectionActionsMenuProps = {
     moveForwardLabel: string;
     notesLabel: string;
     editLabel: string;
+    moveToProjectLabel?: string;
     deleteLabel: string;
     canMoveBack: boolean;
     canMoveForward: boolean;
@@ -24,6 +25,7 @@ type ProjectSectionActionsMenuProps = {
     onMoveForward: () => void;
     onToggleNotes: () => void;
     onRename: () => void;
+    onMoveToProject?: () => void;
     onDelete: () => void;
 
     flow?: {
@@ -45,6 +47,7 @@ export function ProjectSectionActionsMenu({
     moveForwardLabel,
     notesLabel,
     editLabel,
+    moveToProjectLabel,
     deleteLabel,
     canMoveBack,
     canMoveForward,
@@ -55,6 +58,7 @@ export function ProjectSectionActionsMenu({
     onMoveForward,
     onToggleNotes,
     onRename,
+    onMoveToProject,
     onDelete,
     flow,
 }: ProjectSectionActionsMenuProps) {
@@ -204,6 +208,19 @@ export function ProjectSectionActionsMenu({
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                         {editLabel}
                     </button>
+                    {onMoveToProject && moveToProjectLabel && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => runAction(onMoveToProject)}
+                            disabled={readOnly}
+                            title={readOnly ? readOnlyHint : moveToProjectLabel}
+                            className={MENU_ITEM_CLASS}
+                        >
+                            <FolderInput className="h-4 w-4" aria-hidden="true" />
+                            {moveToProjectLabel}
+                        </button>
+                    )}
                     <div className="my-1 border-t border-border/60" role="separator" />
                     <button
                         type="button"

@@ -3197,4 +3197,11 @@ export const en: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Save this draft, discard it, or keep it on this device for later.",
         "taskEdit.finishDraftDesc": "Discard this draft or keep it on this device for later. Recovery must finish before editing can continue.",
         "taskEdit.resumeDraft": "Resume draft",
+    "projects.moveSectionToProject": "Move to project…",
+    "projects.moveSectionTitle": "Move section to project",
+    "projects.moveSectionSummary": "Move \"{{section}}\" ({{count}} tasks) to {{destination}}.",
+    "projects.moveSectionSuccess": "Moved \"{{section}}\" to {{destination}}",
+    "projects.moveSectionNoDestinations": "No other projects available.",
+    "projects.moveSectionFailed": "Could not move section.",
+    "projects.moveSectionUndoFailed": "Could not undo moving section.",
 };

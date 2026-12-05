@@ -8531,7 +8531,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 calendarComposerRecoveredResult = recovery.object("result")
             } else if recovery.text("method") == "mindSweepCommit" {
                 mindSweepRecoveredResult = recovery.object("result")
-            } else if ["projectToSectionCommit", "projectToSectionUndoCommit", "projectCreateCommit", "projectFocusCommit", "projectMoveCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "areaCreateCommit", "areaColorCommit", "areaOrderCommit", "areaRenameCommit",
+            } else if ["projectToSectionCommit", "projectToSectionUndoCommit", "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "projectCreateCommit", "projectFocusCommit", "projectMoveCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "areaCreateCommit", "areaColorCommit", "areaOrderCommit", "areaRenameCommit",
                        "areaDeleteCommit"].contains(recovery.text("method")) {
 
 
@@ -37590,6 +37590,137 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                               "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
     }
 
+    private(set) var sectionMovePresented = false
+    private(set) var sectionMoveLoading = false
+    private(set) var sectionMoveOptions: CoreObject = [:]
+    private(set) var sectionMoveDestinationID = ""
+    private(set) var sectionMoveError: String?
+    private var sectionMoveSession = UUID()
+    private var sectionMoveRequest: String?
+    var sectionMovePending: Bool { sectionMoveRequest != nil }
+    var sectionMoveDestination: CoreObject {
+        sectionMoveOptions.objects("destinations").first { $0.text("id") == sectionMoveDestinationID } ?? [:]
+    }
+    var sectionMoveCanSubmit: Bool {
+        sectionMovePresented && !sectionMoveLoading && !busy && sectionMoveRequest == nil && !sectionMoveDestination.isEmpty
+    }
+
+    func beginProjectSectionMoveToProject(_ sectionID: String) async {
+        guard projectSectionEditEnabled(sectionID), sectionMoveRequest == nil, !sectionMovePresented else { return }
+        let id = projectHeader.text("id")
+        let revision = projectDetail.text("projectRevision")
+        guard !id.isEmpty, !revision.isEmpty, projectDetail.text("projectId") == id else { return }
+        sectionMoveOptions = [:]
+        sectionMoveDestinationID = ""
+        sectionMoveError = nil
+        sectionMovePresented = true
+        await readSectionMoveOptions(projectID: id, revision: revision, sectionID: sectionID)
+    }
+
+    private func readSectionMoveOptions(projectID: String, revision: String, sectionID: String) async {
+        let session = UUID()
+        sectionMoveSession = session
+        sectionMoveLoading = true
+        defer { if sectionMoveSession == session { sectionMoveLoading = false } }
+        do {
+            let options = try await query("sectionMoveToProjectOptions", [try json([
+                "projectId": projectID, "projectRevision": revision, "sectionId": sectionID])])
+            guard sectionMoveSession == session, sectionMovePresented else { return }
+            guard Set(options.keys) == Set(["projectId", "projectRevision", "sectionId", "sectionRevision", "sectionTitle", "canMove", "destinations"]),
+                  options.text("projectId") == projectID, options.text("projectRevision") == revision,
+                  options.text("sectionId") == sectionID, !options.text("sectionRevision").isEmpty,
+                  options["destinations"] is [Any],
+                  options.objects("destinations").allSatisfy({ row in
+                      Set(row.keys) == Set(["id", "title", "revision", "summary", "color"])
+                          && !row.text("id").isEmpty && !row.text("revision").isEmpty
+                  }) else { throw CocoaError(.coderReadCorrupt) }
+            sectionMoveOptions = options
+            if sectionMoveDestination.isEmpty { sectionMoveDestinationID = "" }
+        } catch {
+            guard sectionMoveSession == session, sectionMovePresented else { return }
+            sectionMoveError = error.localizedDescription
+        }
+    }
+
+    func selectSectionMoveDestination(_ id: String) {
+        guard sectionMovePresented, sectionMoveRequest == nil,
+              sectionMoveOptions.objects("destinations").contains(where: { $0.text("id") == id }) else { return }
+        sectionMoveDestinationID = id
+        sectionMoveError = nil
+    }
+
+    func cancelSectionMove() {
+        guard sectionMoveRequest == nil, !busy else { return }
+        sectionMoveSession = UUID()
+        sectionMovePresented = false
+        sectionMoveLoading = false
+        sectionMoveOptions = [:]
+        sectionMoveDestinationID = ""
+        sectionMoveError = nil
+    }
+
+    func submitSectionMove() async {
+        guard sectionMoveCanSubmit, !retryNeeded, selectedSurface == .project,
+              projectHeader.text("id") == sectionMoveOptions.text("projectId") else { return }
+        let destination = sectionMoveDestination
+        busy = true
+        sectionMoveError = nil
+        defer { finishOperation() }
+        do {
+            let request = try json([
+                "requestId": UUID().uuidString.lowercased(),
+                "projectId": sectionMoveOptions.text("projectId"),
+                "projectRevision": sectionMoveOptions.text("projectRevision"),
+                "sectionId": sectionMoveOptions.text("sectionId"),
+                "sectionRevision": sectionMoveOptions.text("sectionRevision"),
+                "destinationProjectId": destination.text("id"),
+                "destinationRevision": destination.text("revision"),
+            ])
+            sectionMoveRequest = request
+            let result = try await query("sectionMoveToProjectWrite", [request])
+            try await acknowledgeSectionMove(result)
+        } catch {
+            await handleSectionMoveError(error)
+        }
+    }
+
+    private func handleSectionMoveError(_ error: Error) async {
+        if isDefiniteRejection(error) { sectionMoveRequest = nil }
+        retryNeeded = sectionMoveRequest != nil
+        sectionMoveError = error.localizedDescription
+        guard sectionMoveRequest == nil, sectionMovePresented else { return }
+        let id = sectionMoveOptions.text("projectId")
+        let sectionID = sectionMoveOptions.text("sectionId")
+        _ = await readProjectDetail()
+        let revision = projectDetail.text("projectRevision")
+        guard sectionMovePresented, !id.isEmpty, !sectionID.isEmpty, projectHeader.text("id") == id, !revision.isEmpty else { return }
+        await readSectionMoveOptions(projectID: id, revision: revision, sectionID: sectionID)
+        sectionMoveError = error.localizedDescription
+    }
+
+    private func acknowledgeSectionMove(_ result: CoreObject) async throws {
+        guard let request = sectionMoveRequest else { throw CocoaError(.coderReadCorrupt) }
+        let decoded = try decode(request)
+        guard Set(result.keys) == Set(["sectionId", "sourceProjectId", "destinationProjectId", "message", "undoLabel"]),
+              result.text("sectionId") == decoded.text("sectionId"),
+              result.text("sourceProjectId") == decoded.text("projectId"),
+              result.text("destinationProjectId") == decoded.text("destinationProjectId"),
+              !result.text("message").isEmpty, !result.text("undoLabel").isEmpty else { throw CocoaError(.coderReadCorrupt) }
+        sectionMoveRequest = nil
+        retryNeeded = false
+        error = nil
+        sectionMoveSession = UUID()
+        sectionMovePresented = false
+        sectionMoveOptions = [:]
+        sectionMoveDestinationID = ""
+        sectionMoveError = nil
+        projectSectionsPresented = false
+        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        showTaskActionNotice(["message": result.text("message"), "undoLabel": result.text("undoLabel"),
+                              "undoEnabled": true, "operation": "sectionMoveToProject",
+                              "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
+    }
+
     func duplicateProject(expectedID: String, expectedRevision: String) async {
         guard projectDuplicateOpenEnabled else { return }
         let sourceID = projectHeader.text("id")
@@ -41317,6 +41448,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case "completion": return "taskCompletionUndo"
         case "promote": return "taskPromoteUndoWrite"
         case "projectToSection": return "projectToSectionUndoWrite"
+        case "sectionMoveToProject": return "sectionMoveToProjectUndoWrite"
         default: return "taskCancellationUndo"
         }
     }
@@ -41412,7 +41544,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let proofField = ["delete", "archiveBulkDelete", "doneBulkDelete", "referenceBulkDelete", "inboxBulkDelete", "statusListBulkDelete"].contains(taskActionNotice.text("operation")) ? "deleteRequestId"
                 : taskActionNotice.text("operation") == "completion" ? "completionRequestId"
                 : taskActionNotice.text("operation") == "promote" ? "promoteRequestId"
-                : taskActionNotice.text("operation") == "projectToSection" ? "convertRequestId" : "cancelRequestId"
+                : taskActionNotice.text("operation") == "projectToSection" ? "convertRequestId"
+                : taskActionNotice.text("operation") == "sectionMoveToProject" ? "moveRequestId" : "cancelRequestId"
             var fields: CoreObject = ["requestId": UUID().uuidString.lowercased(),
                                      proofField: taskActionNotice.text("requestId")]
             if taskActionNotice.text("operation") == "cancel", taskActionCompleteCancellation { fields["version"] = 2 }
@@ -46504,6 +46637,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     else { result = try await query("projectToSectionRetryOutcome", [request]) }
                     try await acknowledgeProjectConvert(result)
                 } catch { await handleProjectConvertError(error) }
+                return
+            }
+            if let request = sectionMoveRequest {
+                do {
+                    let result: CoreObject
+                    if let acknowledgment { result = try decode(acknowledgment) }
+                    else { result = try await query("sectionMoveToProjectRetryOutcome", [request]) }
+                    try await acknowledgeSectionMove(result)
+                } catch { await handleSectionMoveError(error) }
                 return
             }
             if let request = projectLifecycleRequest {

@@ -172,6 +172,9 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     var sections by mutableStateOf<JSONObject?>(null); private set
     var sectionDraft by mutableStateOf<SectionDraft?>(null)
     var sectionDelete by mutableStateOf<JSONObject?>(null)
+    var sectionMove by mutableStateOf<JSONObject?>(null); private set
+    var sectionMoveId by mutableStateOf<String?>(null); private set
+    var sectionMoveDestination by mutableStateOf<String?>(null); private set
 
     var actionsOpen by mutableStateOf(false)
     var actionConfirm by mutableStateOf<String?>(null)
@@ -388,7 +391,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         repeatDraft = null; repeatMenu = false; repeatError = null
         calendarStored = null; calendarOptions = null; calendarLoading = false; calendarSaveFailed = false
         calendarPicker = false; calendarQuery = ""; calendarLoadedFor = null
-        sections = null; sectionDraft = null; sectionDelete = null; help = null; actionsOpen = false; actionConfirm = null
+        sections = null; sectionDraft = null; sectionDelete = null; sectionMove = null; sectionMoveId = null; sectionMoveDestination = null; help = null; actionsOpen = false; actionConfirm = null
         convertRow = null; convert = null; convertConfirm = false
         viewOptionsOpen = false; sortOpen = false; sort = null
         resetFilters()
@@ -566,7 +569,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
     fun closeOverlays() {
         replies.close()
-        statusMenu = false; areaPicker = null; tagPicker = null; datePicker = null; repeatMenu = false; calendarPicker = false; help = null; notesFullscreen = false; closeSections()
+        statusMenu = false; areaPicker = null; tagPicker = null; datePicker = null; repeatMenu = false; calendarPicker = false; help = null; notesFullscreen = false; closeSectionMove(); closeSections()
     }
 
 
@@ -819,6 +822,52 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun moveSection(sectionId: String, direction: String) {
         val order = JSONArray().apply { sections?.menuObjects("sections")?.forEach { put(it.getString("id")) } }
         edit(projectId, "sectionMove") { put("sectionId", sectionId).put("direction", direction).put("order", order) }
+    }
+
+    private fun readSectionMove(sectionId: String, destination: String?) {
+        val id = projectId ?: return
+        val ticket = replies.ticket("sectionMoveToProject")
+        val query = input(id).put("sectionId", sectionId).put("destinationId", destination ?: JSONObject.NULL).toString()
+        shell.background(emptyList(), { runtime -> runtime.menuRead("projectSectionMoveToProjectOptions", query) }) { reply, _ ->
+            if (replies.current(ticket)) sectionMove = reply
+        }
+    }
+
+    fun startSectionMove(sectionId: String) {
+        sectionMoveId = sectionId
+        sectionMoveDestination = null
+        readSectionMove(sectionId, null)
+    }
+
+    fun pickSectionMoveDestination(destinationId: String) {
+        val sectionId = sectionMoveId ?: return
+        sectionMoveDestination = destinationId
+        readSectionMove(sectionId, destinationId)
+    }
+
+    fun closeSectionMove() {
+        sectionMove = null
+        sectionMoveId = null
+        sectionMoveDestination = null
+    }
+
+    fun moveSectionToProjectNow() {
+        val id = projectId ?: return
+        val sectionId = sectionMoveId ?: return
+        val destination = sectionMoveDestination ?: return
+        val expected = sectionMove?.optJSONObject("preview")?.menuText("token") ?: return
+        closeSectionMove()
+        closeSections()
+        var moveId = ""
+        val failed = { message: String -> shell.showToast(t("common.notice"), message, "error") }
+        moveId = edit(id, "sectionMoveToProject", refused = failed, answer = { reply ->
+            val done = reply.optJSONObject("reply") ?: return@edit
+            shell.showToast(done.getString("title"), done.getString("message"), "success", done.getString("undoLabel")) {
+                edit(id, "sectionMoveToProjectUndo", refused = failed) {
+                    put("sectionId", sectionId).put("moveRequestId", moveId)
+                }
+            }
+        }) { put("sectionId", sectionId).put("destinationProjectId", destination).put("expected", expected) } ?: return
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -1511,6 +1560,7 @@ fun ProjectDetailsDialogs(model: InboxViewModel) = with(model.projectDetails) {
         }, dismiss = { sortOpen = false })
     }
     convert?.let { options -> ConvertSheet(model, options) }
+    sectionMove?.let { options -> SectionMoveSheet(model, options) }
     actionConfirm?.let { action ->
 
         val cancel = action == "cancel"
@@ -1620,6 +1670,43 @@ private fun ConvertButton(label: String, enabled: Boolean, tag: String? = null, 
     Text(label, style = rnText(14, 700), color = LocalTheme.current.colors.text, modifier = Modifier.fade(if (enabled) 1f else 0.5f).clip(RoundedCornerShape(10.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier)
         .padding(horizontal = 10.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun SectionMoveSheet(model: InboxViewModel, options: JSONObject) = with(model.projectDetails) {
+    val c = LocalTheme.current.colors
+    val words = options.getJSONObject("words")
+    val preview = options.optJSONObject("preview")
+    val destinations = options.menuObjects("destinations")
+    val idle = !model.busy && model.failedAction == null
+    Overlay(::closeSectionMove, outsideCloses = false) {
+        val shape = RoundedCornerShape(12.dp)
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.85f).dp).clip(shape)
+            .background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).testTag("project-section-move-sheet")) {
+            Text(words.getString("title"), style = rnText(16, 700), color = c.text, modifier = Modifier.padding(bottom = 12.dp).semantics { heading() })
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (destinations.isEmpty()) {
+                    Text(words.getString("noDestinations"), style = rnText(14, 400), color = c.secondaryText)
+                } else {
+                    Text(words.getString("destination"), style = rnText(14, 400), color = c.text, modifier = Modifier.padding(bottom = 8.dp))
+                    for (destination in destinations) {
+                        val destId = destination.getString("id")
+                        val on = destId == sectionMoveDestination
+                        Text(destination.getString("title"), style = rnText(14, 400), color = if (on) c.tint else c.text, modifier = Modifier.fillMaxWidth()
+                            .selectable(on, enabled = idle, role = Role.RadioButton) { pickSectionMoveDestination(destId) }
+                            .padding(vertical = 10.dp).testTag("project-section-move-dest-$destId"))
+                    }
+                }
+                preview?.let { shown ->
+                    Text(shown.getString("summary"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(top = 12.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                ConvertButton(words.getString("cancel"), idle) { closeSectionMove() }
+                ConvertButton(words.getString("move"), idle && preview != null, "project-section-move-confirm") { moveSectionToProjectNow() }
+            }
+        }
+    }
 }
 
 
@@ -1961,33 +2048,36 @@ private fun SectionManager(model: InboxViewModel, options: JSONObject) = with(mo
                     for (section in rows) {
                         val id = section.getString("id")
                         val name = section.getString("title")
-                        Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 10.dp, vertical = 9.dp).testTag("project-section-row-$id"),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, style = rnText(14, 700), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 10.dp))
-                            if (canManage) {
-                                for ((direction, icon, key) in listOf(Triple("up", SettingsIonicons.ChevronUp, "projects.moveUp"), Triple("down", SettingsIonicons.ChevronDown, "projects.moveDown"))) {
-                                    val can = section.getBoolean(if (direction == "up") "canMoveUp" else "canMoveDown") && idle
-                                    val label = "${t(key)}: $name"
-                                    val iconShape = RoundedCornerShape(8.dp)
-                                    Box(Modifier.padding(end = 4.dp).size(30.dp).fade(if (can) 1f else 0.4f).clip(iconShape).background(c.cardBg).rnBorder(1.dp, c.border, iconShape)
-                                        .clickable(enabled = can, role = Role.Button) { moveSection(id, direction) }.semantics { contentDescription = label }
-                                        .testTag("project-section-move-$direction-$id"), contentAlignment = Alignment.Center) {
-                                        Icon(icon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        Column(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 10.dp, vertical = 9.dp).testTag("project-section-row-$id"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(name, style = rnText(14, 700), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                                if (canManage) {
+                                    for ((direction, icon, key) in listOf(Triple("up", SettingsIonicons.ChevronUp, "projects.moveUp"), Triple("down", SettingsIonicons.ChevronDown, "projects.moveDown"))) {
+                                        val can = section.getBoolean(if (direction == "up") "canMoveUp" else "canMoveDown") && idle
+                                        val label = "${t(key)}: $name"
+                                        val iconShape = RoundedCornerShape(8.dp)
+                                        Box(Modifier.padding(end = 4.dp).size(30.dp).fade(if (can) 1f else 0.4f).clip(iconShape).background(c.cardBg).rnBorder(1.dp, c.border, iconShape)
+                                            .clickable(enabled = can, role = Role.Button) { moveSection(id, direction) }.semantics { contentDescription = label }
+                                            .testTag("project-section-move-$direction-$id"), contentAlignment = Alignment.Center) {
+                                            Icon(icon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                                        }
                                     }
                                 }
-                                Spacer(Modifier.size(2.dp))
-
-                                if (!section.isNull("sequential")) {
-                                    val sequential = section.getBoolean("sequential")
-                                    val shown = t(if (sequential) "projects.sequential" else "projects.parallel")
-                                    val label = "${t("projects.sequenceMode")}: $name"
-                                    SmallButton(shown, idle, "project-section-flow-$id", color = c.secondaryText,
-                                        Modifier.semantics { contentDescription = label; stateDescription = shown }) { setSectionFlow(id, sequential) }
-                                    Spacer(Modifier.size(6.dp))
+                            }
+                            if (canManage) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (!section.isNull("sequential")) {
+                                        val sequential = section.getBoolean("sequential")
+                                        val shown = t(if (sequential) "projects.sequential" else "projects.parallel")
+                                        val label = "${t("projects.sequenceMode")}: $name"
+                                        SmallButton(shown, idle, "project-section-flow-$id", color = c.secondaryText,
+                                            Modifier.semantics { contentDescription = label; stateDescription = shown }) { setSectionFlow(id, sequential) }
+                                    }
+                                    SmallButton(t("common.edit"), idle, "project-section-edit-$id") { sectionDraft = SectionDraft(id, name) }
+                                    SmallButton(t("projects.moveSectionToProject"), idle, "project-section-move-project-$id") { startSectionMove(id) }
+                                    SmallButton(t("common.delete"), idle, "project-section-delete-$id", color = c.danger) { sectionDelete = section }
                                 }
-                                SmallButton(t("common.edit"), idle, "project-section-edit-$id") { sectionDraft = SectionDraft(id, name) }
-                                Spacer(Modifier.size(6.dp))
-                                SmallButton(t("common.delete"), idle, "project-section-delete-$id", color = c.danger) { sectionDelete = section }
                             }
                         }
                     }

@@ -1908,4 +1908,11 @@ export const trOverrides: Record<string, string> = {
     'taskEdit.resizeColumnsHint': 'Sütunları yeniden boyutlandırmak için sürükleyin. Sıfırlamak için çift tıklayın.',
     'settings.taskEditorLeftColumn': 'Sol sütun',
     'settings.taskEditorRightColumn': 'Sağ sütun',
+    "projects.moveSectionToProject": "Projeye taşı…",
+    "projects.moveSectionTitle": "Bölümü projeye taşı",
+    "projects.moveSectionSummary": "\"{{section}}\" ({{count}} görev) bölümünü {{destination}} projesine taşı.",
+    "projects.moveSectionSuccess": "\"{{section}}\" {{destination}} projesine taşındı",
+    "projects.moveSectionNoDestinations": "Kullanılabilir başka proje yok.",
+    "projects.moveSectionFailed": "Bölüm taşınamadı.",
+    "projects.moveSectionUndoFailed": "Bölüm taşıma işlemi geri alınamadı.",
 };

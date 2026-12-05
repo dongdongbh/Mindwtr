@@ -3125,4 +3125,11 @@ export const zhHans: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "保存这份草稿、放弃它，或将它留在这台设备上以后再处理。",
         "taskEdit.finishDraftDesc": "放弃这份草稿，或将它留在这台设备上以后再处理。恢复完成后才能继续编辑。",
         "taskEdit.resumeDraft": "继续草稿",
+    "projects.moveSectionToProject": "移动到项目…",
+    "projects.moveSectionTitle": "将分区移动到项目",
+    "projects.moveSectionSummary": "将“{{section}}”（{{count}} 个任务）移动到 {{destination}}。",
+    "projects.moveSectionSuccess": "已将“{{section}}”移动到 {{destination}}",
+    "projects.moveSectionNoDestinations": "没有其他可用项目。",
+    "projects.moveSectionFailed": "无法移动分区。",
+    "projects.moveSectionUndoFailed": "无法撤销移动分区。",
 };

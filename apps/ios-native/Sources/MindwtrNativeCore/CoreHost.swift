@@ -4731,6 +4731,7 @@ private final class Engine: @unchecked Sendable {
     private var confirmedChecklistMoveEnvelope: String?
     private var confirmedChecklistMoveUndoEnvelope: String?
     private var confirmedProjectToSectionEnvelope: String?
+    private var confirmedSectionMoveToProjectEnvelope: String?
     private var confirmedTaskPromoteEnvelope: String?
     private var confirmedRowTaskFocusEnvelope: String?
     private var confirmedRowTaskDatesEnvelope: String?
@@ -14737,7 +14738,7 @@ private final class Engine: @unchecked Sendable {
         }
         catch {
             if (method == "captureLinesSubmit" || Self.checklistMovePrefix(method) != nil), pending == nil { throw CoreHostRejection(message: error.localizedDescription) }
-            if (Self.conversionPrefix(method) != nil || ["taskPromoteOptions", "projectToSectionOptions"].contains(method)), pending == nil {
+            if (Self.conversionPrefix(method) != nil || ["taskPromoteOptions", "projectToSectionOptions", "sectionMoveToProjectOptions"].contains(method)), pending == nil {
                 throw CoreHostRejection(message: error.localizedDescription)
             }
             if (Self.historyTaskWritePrefix(method) != nil || ["referenceTasksRemoveTagWrite", "referenceTasksRemoveTagRetryOutcome", "referenceTasksAddTagWrite", "inboxTasksAddTagWrite", "projectTasksAddTagWrite", "inboxTasksRemoveTagWrite", "projectTasksRemoveTagWrite", "inboxTasksOrganizeWrite", "projectTasksOrganizeWrite", "inboxOrganizeDestinationCreateWrite", "projectOrganizeDestinationCreateWrite", "referenceTasksAddTagRetryOutcome", "inboxTasksAddTagRetryOutcome", "projectTasksAddTagRetryOutcome", "inboxTasksRemoveTagRetryOutcome", "projectTasksRemoveTagRetryOutcome", "inboxTasksOrganizeRetryOutcome", "projectTasksOrganizeRetryOutcome", "inboxOrganizeDestinationCreateRetryOutcome", "projectOrganizeDestinationCreateRetryOutcome", "referenceTasksMoveWrite", "referenceTasksMoveRetryOutcome", "referenceTasksMoveNotice", "inboxTasksMoveWrite", "projectTasksMoveWrite", "inboxTasksMoveRetryOutcome", "projectTasksMoveRetryOutcome", "inboxTasksMoveNotice", "projectTasksMoveNotice"].contains(method)), pending == nil {
@@ -21484,7 +21485,7 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
-    private static let conversionPrefixes = ["projectToSection", "projectToSectionUndo", "taskPromoteUndo"]
+    private static let conversionPrefixes = ["projectToSection", "projectToSectionUndo", "sectionMoveToProject", "sectionMoveToProjectUndo", "taskPromoteUndo"]
 
     private static func conversionPrefix(_ method: String) -> String? {
         conversionPrefixes.first { [$0 + "Write", $0 + "RetryOutcome", $0 + "Commit"].contains(method) }
@@ -21510,7 +21511,17 @@ private final class Engine: @unchecked Sendable {
             }
             return request
         }
-        let origin = prefix == "taskPromoteUndo" ? "promoteRequestId" : "convertRequestId"
+        if prefix == "sectionMoveToProject" {
+            guard Set(request.keys) == Set(["requestId", "projectId", "projectRevision", "sectionId", "sectionRevision", "destinationProjectId", "destinationRevision"]),
+                  uuid(request["requestId"]), bounded(request["projectId"], 500), bounded(request["projectRevision"], 500),
+                  bounded(request["sectionId"], 500), bounded(request["sectionRevision"], 500),
+                  bounded(request["destinationProjectId"], 500), bounded(request["destinationRevision"], 500),
+                  !equalJSON(request["projectId"], request["destinationProjectId"]) else {
+                throw HostFailure("INVALID_INPUT: Move section needs two saved projects, a section and a lowercase UUID")
+            }
+            return request
+        }
+        let origin = prefix == "taskPromoteUndo" ? "promoteRequestId" : prefix == "sectionMoveToProjectUndo" ? "moveRequestId" : "convertRequestId"
         guard Set(request.keys) == Set(["requestId", origin]), uuid(request["requestId"]), uuid(request[origin]),
               !equalJSON(request["requestId"], request[origin]) else {
             throw HostFailure("INVALID_INPUT: Conversion Undo needs distinct lowercase UUIDs")
@@ -21531,7 +21542,9 @@ private final class Engine: @unchecked Sendable {
     }
 
     private func conversionPrepared(_ prefix: String, _ envelope: [String: Any]) throws -> [String: Any] {
-        let frozen = prefix == "projectToSection" ? "command" : prefix == "projectToSectionUndo" ? "convert" : "promote"
+        let frozen = (prefix == "projectToSection" || prefix == "sectionMoveToProject") ? "command"
+            : prefix == "projectToSectionUndo" ? "convert"
+            : prefix == "sectionMoveToProjectUndo" ? "move" : "promote"
         guard Set(envelope.keys) == Set(["request", "prepared"]), let request = envelope["request"] as? [String: Any],
               let prepared = envelope["prepared"] as? [String: Any], Self.isInteger(prepared["version"], equalTo: 1),
               prepared["kind"] as? String == prefix, Set(prepared.keys) == Set(["version", "kind", "request", frozen, "result"]),
@@ -21549,15 +21562,16 @@ private final class Engine: @unchecked Sendable {
         guard let raw = args.first as? String else { throw HostFailure("INVALID_INPUT: Conversion needs a request") }
         let request = try Self.conversionRequest(prefix, raw)
         var input = raw
-        if prefix != "projectToSection" {
+        if prefix != "projectToSection" && prefix != "sectionMoveToProject" {
             let promote = prefix == "taskPromoteUndo"
-            guard let confirmed = promote ? confirmedTaskPromoteEnvelope : confirmedProjectToSectionEnvelope,
+            let sectionMove = prefix == "sectionMoveToProjectUndo"
+            guard let confirmed = promote ? confirmedTaskPromoteEnvelope : sectionMove ? confirmedSectionMoveToProjectEnvelope : confirmedProjectToSectionEnvelope,
                   let origin = try NativeJSON.jsonObject(with: Data(confirmed.utf8)) as? [String: Any],
                   let originRequest = origin["request"] as? [String: Any],
-                  Self.equalJSON(request[promote ? "promoteRequestId" : "convertRequestId"], originRequest["requestId"]) else {
+                  Self.equalJSON(request[promote ? "promoteRequestId" : sectionMove ? "moveRequestId" : "convertRequestId"], originRequest["requestId"]) else {
                 throw HostFailure("INVALID_INPUT: Undo needs its confirmed conversion")
             }
-            input = String(decoding: try JSONSerialization.data(withJSONObject: ["request": request, promote ? "promote" : "convert": origin],
+            input = String(decoding: try JSONSerialization.data(withJSONObject: ["request": request, promote ? "promote" : sectionMove ? "move" : "convert": origin],
                 options: [.sortedKeys]), as: UTF8.self)
             guard input.utf8.count <= 2_000_000 else { throw HostFailure("INVALID_INPUT: Conversion Undo is too large") }
         }
@@ -21604,6 +21618,8 @@ private final class Engine: @unchecked Sendable {
               let encoded = (try? conversionJournalArguments(command))?.first as? String else { return }
         if prefix == "projectToSection" { confirmedProjectToSectionEnvelope = encoded }
         else if prefix == "projectToSectionUndo" { confirmedProjectToSectionEnvelope = nil }
+        else if prefix == "sectionMoveToProject" { confirmedSectionMoveToProjectEnvelope = encoded }
+        else if prefix == "sectionMoveToProjectUndo" { confirmedSectionMoveToProjectEnvelope = nil }
         else { confirmedTaskPromoteEnvelope = nil }
     }
 
@@ -27244,7 +27260,7 @@ private final class Engine: @unchecked Sendable {
         if Self.checklistMovePrefix(method) != nil, json.utf8.count > (method == "taskChecklistMoveOptions" ? 98_308 : 24_586) {
             throw HostFailure("INVALID_INPUT: Add to checklist request is too large")
         }
-        if Self.conversionPrefix(method) != nil || ["taskPromoteOptions", "projectToSectionOptions"].contains(method),
+        if Self.conversionPrefix(method) != nil || ["taskPromoteOptions", "projectToSectionOptions", "sectionMoveToProjectOptions"].contains(method),
            json.utf8.count > (method.hasSuffix("Options") ? 8_192 : 220_000) {
             throw HostFailure("INVALID_INPUT: Conversion request is too large")
         }
@@ -28868,10 +28884,12 @@ private final class Engine: @unchecked Sendable {
             guard let raw = args.first as? String else { throw HostFailure("INVALID_INPUT: Conversion needs a request") }
             _ = try Self.conversionRequest(prefix, raw)
         }
-        if ["taskPromoteOptions", "projectToSectionOptions"].contains(method) {
+        if ["taskPromoteOptions", "projectToSectionOptions", "sectionMoveToProjectOptions"].contains(method) {
             guard let raw = args.first as? String, raw.utf8.count <= 4_096, try NativeJSON.hasUniqueObjectKeys(raw),
                   let request = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-                  Set(request.keys) == (method == "taskPromoteOptions" ? Set(["taskId", "taskRevision"]) : Set(["projectId", "projectRevision"])),
+                  Set(request.keys) == (method == "taskPromoteOptions" ? Set(["taskId", "taskRevision"])
+                    : method == "sectionMoveToProjectOptions" ? Set(["projectId", "projectRevision", "sectionId"])
+                    : Set(["projectId", "projectRevision"])),
                   request.values.allSatisfy({ ($0 as? String).map { !$0.isEmpty && $0.utf16.count <= 2_000 } == true }) else {
                 throw HostFailure("INVALID_INPUT: Conversion options need a bounded saved revision")
             }
@@ -34790,6 +34808,7 @@ private final class Engine: @unchecked Sendable {
         confirmedChecklistMoveEnvelope = nil
         confirmedChecklistMoveUndoEnvelope = nil
         confirmedProjectToSectionEnvelope = nil
+        confirmedSectionMoveToProjectEnvelope = nil
         confirmedTaskPromoteEnvelope = nil
         confirmedRowTaskFocusEnvelope = nil
         confirmedRowTaskDatesEnvelope = nil

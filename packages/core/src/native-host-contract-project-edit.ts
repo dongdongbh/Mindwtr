@@ -5,6 +5,7 @@ import { normalizeProjectTag } from './project-tags';
 import { resolveI18nText, type I18nTemplateValues, type TranslateFn } from './i18n';
 import { revisionOf } from './native-request-receipts';
 import { createProjectToSectionPreviewer, getProjectToSectionEligibility, planProjectToSection, type ProjectToSectionReceipt } from './project-to-section';
+import { createSectionMoveToProjectPreviewer, getSectionMoveToProjectEligibility, planSectionMoveToProject, type PreparedSectionMoveToProject, type SectionMoveToProjectReceipt } from './section-move-to-project';
 import { projectDuplicateId } from './native-host-contract-project-duplicate';
 import { useTaskStore } from './store';
 import { PROJECT_TASK_SORT_OPTIONS } from './task-list-sort-options';
@@ -47,6 +48,8 @@ export type NativeProjectEdit = { requestId: string; projectId: string } & (
 
     | { kind: 'toSection'; destinationProjectId: string; title: string; expected: string }
     | { kind: 'toSectionUndo'; convertRequestId: string }
+    | { kind: 'sectionMoveToProject'; sectionId: string; destinationProjectId: string; expected: string }
+    | { kind: 'sectionMoveToProjectUndo'; sectionId: string; moveRequestId: string }
 
     | { kind: 'sort'; sortBy: string }
 
@@ -113,6 +116,10 @@ const valid = (input: unknown): input is NativeProjectEdit => {
         case 'sort': return keys(edit, ['sortBy']) && (PROJECT_TASK_SORT_OPTIONS as readonly string[]).includes(edit.sortBy as string);
         case 'toSectionUndo': return keys(edit, ['convertRequestId']) && typeof edit.convertRequestId === 'string'
             && UUID.test(edit.convertRequestId) && edit.convertRequestId !== edit.requestId;
+        case 'sectionMoveToProject': return keys(edit, ['sectionId', 'destinationProjectId', 'expected'])
+            && id(edit.sectionId) && id(edit.destinationProjectId) && text(edit.expected, 200);
+        case 'sectionMoveToProjectUndo': return keys(edit, ['sectionId', 'moveRequestId']) && id(edit.sectionId)
+            && typeof edit.moveRequestId === 'string' && UUID.test(edit.moveRequestId) && edit.moveRequestId !== edit.requestId;
         default: return false;
     }
 };
@@ -152,6 +159,17 @@ export function createProjectEditMethods(deps: {
     const deletes = new Map<string, Json>();
 
     const conversions = new Map<string, ProjectToSectionReceipt>();
+    const sectionMoves = new Map<string, SectionMoveToProjectReceipt>();
+    const sectionMovePlans = new Map<string, PreparedSectionMoveToProject>();
+
+    const sectionMoveToken = (projectId: string, sectionId: string, destinationId: string): string => {
+        const state = useTaskStore.getState();
+        const rows = [state._projectsById.get(projectId), state._projectsById.get(destinationId),
+            ...state._allSections.filter((row) => row.id === sectionId || row.projectId === destinationId),
+            ...state._allTasks.filter((row) => row.sectionId === sectionId || row.projectId === destinationId)]
+            .map((row) => row ? `${row.id}@${revisionOf(row)}` : '-').sort();
+        return deterministicHash128(JSON.stringify([projectId, sectionId, destinationId, rows])).map((part) => part.toString(16)).join('');
+    };
 
 
     const preparedBy = new Map<string, { command: string; request: Json; prepared: Json }>();
@@ -402,6 +420,59 @@ export function createProjectEditMethods(deps: {
                     return { ok: true, value: { sourceProjectId: result.sourceProjectId } };
                 } } };
             }
+            case 'sectionMoveToProject': {
+                const movedReply = (destinationProjectId: string, sectionId: string, sectionTitle: string, destinationTitle: string) => ({
+                    destinationProjectId,
+                    sectionId,
+                    title: word('common.done'),
+                    message: word('projects.moveSectionSuccess', { section: sectionTitle, destination: destinationTitle }),
+                    undoLabel: word('common.undo'),
+                });
+                const existing = useTaskStore.getState()._allSections.find((row) => row.id === edit.sectionId && !row.deletedAt);
+                if (existing && existing.projectId === edit.destinationProjectId && sectionMoves.has(edit.requestId)) {
+                    const receipt = sectionMoves.get(edit.requestId)!;
+                    return { ok: true, value: { outcome: 'unchanged', reply: movedReply(edit.destinationProjectId, edit.sectionId, receipt.preview.sectionTitle, receipt.preview.destinationTitle) } };
+                }
+                const cached = sectionMovePlans.get(edit.requestId);
+                if (!cached && sectionMoveToken(edit.projectId, edit.sectionId, edit.destinationProjectId) !== edit.expected) {
+                    return { ok: true, value: { conflict: word('projects.moveSectionFailed') } };
+                }
+                return { ok: true, value: { run: async () => {
+                    const state = useTaskStore.getState();
+                    const device = ensureDeviceId(state.settings);
+                    const planned = cached ? { ok: true as const, command: cached } : planSectionMoveToProject(
+                        state,
+                        edit.sectionId,
+                        edit.destinationProjectId,
+                        new Date().toISOString(),
+                        state.settings.deviceId ?? null,
+                        device.updated ? device.deviceId : null,
+                    );
+                    if (!planned.ok) return fail('STALE_REVISION', word('projects.moveSectionFailed'));
+                    remember(sectionMovePlans, edit.requestId, planned.command);
+                    const result = await state.moveSectionToProject(planned.command);
+                    if (!result.success) {
+                        if (result.reason !== 'save-failed') sectionMovePlans.delete(edit.requestId);
+                        return fail(result.reason === 'save-failed' ? 'SAVE_FAILED' : 'STALE_REVISION', word('projects.moveSectionFailed'));
+                    }
+                    remember(sectionMoves, edit.requestId, result.receipt);
+                    return { ok: true, value: movedReply(result.destinationProjectId, result.sectionId, result.receipt.preview.sectionTitle, result.receipt.preview.destinationTitle) };
+                } } };
+            }
+            case 'sectionMoveToProjectUndo': {
+                const section = useTaskStore.getState()._allSections.find((row) => row.id === edit.sectionId && !row.deletedAt);
+                if (section && section.projectId === edit.projectId) {
+                    return { ok: true, value: { outcome: 'unchanged', reply: { sourceProjectId: edit.projectId, sectionId: edit.sectionId } } };
+                }
+                const receipt = sectionMoves.get(edit.moveRequestId);
+                if (!receipt) return { ok: true, value: { conflict: word('projects.moveSectionUndoFailed') } };
+                return { ok: true, value: { run: async () => {
+                    const result = await useTaskStore.getState().undoMoveSectionToProject(receipt);
+                    if (!result.success) return fail(result.reason === 'save-failed' ? 'SAVE_FAILED' : 'STALE_REVISION', word('projects.moveSectionUndoFailed'));
+                    sectionMoves.delete(edit.moveRequestId);
+                    return { ok: true, value: { sourceProjectId: result.sourceProjectId, sectionId: result.sectionId } };
+                } } };
+            }
             case 'lifecycle': case 'duplicate': case 'delete': case 'deleteUndo': {
                 const current = useTaskStore.getState()._projectsById.get(edit.projectId);
                 const gone = !current || Boolean(current.deletedAt) || Boolean(current.purgedAt);
@@ -476,6 +547,46 @@ export function createProjectEditMethods(deps: {
                     token: convertToken(input.projectId, destination.id),
                 } : null,
                 blocked: preview && !preview.ok ? word(`projects.convertBlocked.${preview.reason}`) : null,
+            } };
+        },
+
+        getSectionMoveToProjectOptions(input: { projectId: string; sectionId: string; destinationId: string | null }): NativeHostResult<Json> {
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            if (!input || typeof input !== 'object' || !id(input.projectId) || !id(input.sectionId)
+                || !(input.destinationId === null || id(input.destinationId)) || Object.keys(input).length !== 3) {
+                return fail('INVALID_INPUT', 'A project, section, and destination or null are required');
+            }
+            const state = useTaskStore.getState();
+            const eligible = getSectionMoveToProjectEligibility(state, input.sectionId);
+            const belongs = eligible.ok && eligible.source.id === input.projectId;
+            const previewer = belongs ? createSectionMoveToProjectPreviewer(state, input.sectionId) : null;
+            const areaById = new Map(state._allAreas.map((area) => [area.id, area]));
+            const destinations = belongs && previewer
+                ? state._allProjects.filter((row) => !row.deletedAt && previewer(row.id).ok)
+                    .map((row) => ({ id: row.id, title: row.title, color: getProjectAccentColor(row, areaById) ?? null }))
+                : [];
+            const preview = belongs && previewer && input.destinationId !== null ? previewer(input.destinationId) : null;
+            return { ok: true, value: {
+                canMove: belongs,
+                section: belongs ? { id: eligible.section.id, title: eligible.section.title } : null,
+                words: {
+                    title: word('projects.moveSectionTitle'),
+                    destination: word('projects.convertDestination'),
+                    choose: word('projects.convertChooseDestination'),
+                    noDestinations: word('projects.moveSectionNoDestinations'),
+                    cancel: word('common.cancel'),
+                    move: word('projects.moveSectionToProject'),
+                },
+                destinations,
+                preview: preview?.ok && input.destinationId ? {
+                    summary: word('projects.moveSectionSummary', {
+                        section: preview.sectionTitle,
+                        count: preview.taskCount,
+                        destination: preview.destinationTitle,
+                    }),
+                    token: sectionMoveToken(input.projectId, input.sectionId, input.destinationId),
+                } : null,
             } };
         },
 

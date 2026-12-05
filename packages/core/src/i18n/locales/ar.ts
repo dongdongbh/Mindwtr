@@ -1893,4 +1893,11 @@ export const arOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "احفظ هذه المسودة أو تجاهلها أو احتفظ بها على هذا الجهاز لوقت لاحق.",
         "taskEdit.finishDraftDesc": "تجاهل هذه المسودة أو احتفظ بها على هذا الجهاز لوقت لاحق. يجب أن تنتهي الاستعادة قبل متابعة التحرير.",
         "taskEdit.resumeDraft": "استئناف المسودة",
+    "projects.moveSectionToProject": "نقل إلى مشروع…",
+    "projects.moveSectionTitle": "نقل القسم إلى مشروع",
+    "projects.moveSectionSummary": "نقل \"{{section}}\" ({{count}} مهام) إلى {{destination}}.",
+    "projects.moveSectionSuccess": "تم نقل \"{{section}}\" إلى {{destination}}",
+    "projects.moveSectionNoDestinations": "لا توجد مشاريع أخرى متاحة.",
+    "projects.moveSectionFailed": "تعذر نقل القسم.",
+    "projects.moveSectionUndoFailed": "تعذر التراجع عن نقل القسم.",
 };

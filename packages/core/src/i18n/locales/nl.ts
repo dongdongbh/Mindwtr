@@ -1007,4 +1007,11 @@ export const nlOverrides: Record<string, string> = {
     'taskEdit.resizeColumnsHint': 'Sleep om de kolommen aan te passen. Dubbelklik om te resetten.',
     'settings.taskEditorLeftColumn': 'Linkerkolom',
     'settings.taskEditorRightColumn': 'Rechterkolom',
+    "projects.moveSectionToProject": "Verplaatsen naar project…",
+    "projects.moveSectionTitle": "Sectie verplaatsen naar project",
+    "projects.moveSectionSummary": "Verplaats \"{{section}}\" ({{count}} taken) naar {{destination}}.",
+    "projects.moveSectionSuccess": "\"{{section}}\" verplaatst naar {{destination}}",
+    "projects.moveSectionNoDestinations": "Geen andere projecten beschikbaar.",
+    "projects.moveSectionFailed": "Sectie kon niet worden verplaatst.",
+    "projects.moveSectionUndoFailed": "Verplaatsen van sectie kon niet ongedaan worden gemaakt.",
 };

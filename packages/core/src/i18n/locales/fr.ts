@@ -2552,4 +2552,11 @@ export const frOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Enregistrez ce brouillon, supprimez-le ou gardez-le sur cet appareil pour plus tard.",
         "taskEdit.finishDraftDesc": "Supprimez ce brouillon ou gardez-le sur cet appareil pour plus tard. La récupération doit se terminer avant de reprendre la modification.",
         "taskEdit.resumeDraft": "Reprendre le brouillon",
+    "projects.moveSectionToProject": "Déplacer vers un projet…",
+    "projects.moveSectionTitle": "Déplacer la section vers un projet",
+    "projects.moveSectionSummary": "Déplacer « {{section}} » ({{count}} tâches) vers {{destination}}.",
+    "projects.moveSectionSuccess": "« {{section}} » déplacée vers {{destination}}",
+    "projects.moveSectionNoDestinations": "Aucun autre projet disponible.",
+    "projects.moveSectionFailed": "Impossible de déplacer la section.",
+    "projects.moveSectionUndoFailed": "Impossible d’annuler le déplacement de la section.",
 };

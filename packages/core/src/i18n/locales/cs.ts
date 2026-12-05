@@ -2673,4 +2673,11 @@ export const csOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Uložte tento koncept, zahoďte ho, nebo ho ponechte na tomto zařízení na později.",
         "taskEdit.finishDraftDesc": "Zahoďte tento koncept, nebo ho ponechte na tomto zařízení na později. Před pokračováním v úpravách musí obnovení skončit.",
         "taskEdit.resumeDraft": "Pokračovat v konceptu",
+    "projects.moveSectionToProject": "Přesunout do projektu…",
+    "projects.moveSectionTitle": "Přesunout sekci do projektu",
+    "projects.moveSectionSummary": "Přesunout \"{{section}}\" ({{count}} úkolů) do {{destination}}.",
+    "projects.moveSectionSuccess": "Sekce \"{{section}}\" přesunuta do {{destination}}",
+    "projects.moveSectionNoDestinations": "Žádné další projekty nejsou k dispozici.",
+    "projects.moveSectionFailed": "Sekci se nepodařilo přesunout.",
+    "projects.moveSectionUndoFailed": "Přesun sekce se nepodařilo vrátit zpět.",
 };

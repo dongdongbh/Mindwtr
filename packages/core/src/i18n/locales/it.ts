@@ -3182,4 +3182,11 @@ export const itOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Salva questa bozza, scartala o tienila su questo dispositivo per dopo.",
         "taskEdit.finishDraftDesc": "Scarta questa bozza o tienila su questo dispositivo per dopo. Il ripristino deve terminare prima di continuare a modificare.",
         "taskEdit.resumeDraft": "Riprendi bozza",
+    "projects.moveSectionToProject": "Sposta in un progetto…",
+    "projects.moveSectionTitle": "Sposta sezione in un progetto",
+    "projects.moveSectionSummary": "Sposta \"{{section}}\" ({{count}} attività) in {{destination}}.",
+    "projects.moveSectionSuccess": "\"{{section}}\" spostata in {{destination}}",
+    "projects.moveSectionNoDestinations": "Nessun altro progetto disponibile.",
+    "projects.moveSectionFailed": "Impossibile spostare la sezione.",
+    "projects.moveSectionUndoFailed": "Impossibile annullare lo spostamento della sezione.",
 };

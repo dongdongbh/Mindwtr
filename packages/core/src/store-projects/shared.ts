@@ -58,6 +58,8 @@ export type ProjectActions = Pick<
     | 'toggleProjectFocus'
     | 'convertProjectToSection'
     | 'undoProjectToSection'
+    | 'moveSectionToProject'
+    | 'undoMoveSectionToProject'
     | 'addSection'
     | 'updateSection'
     | 'deleteSection'
@@ -131,6 +133,7 @@ export type ProjectCoreActions = Pick<
 
 export type SectionActions = Pick<ProjectActions, 'addSection' | 'commitPreparedProjectSectionCreate' | 'commitPreparedProjectSectionRename' | 'commitPreparedProjectSectionDelete' | 'updateSection' | 'deleteSection'>;
 export type ProjectToSectionActions = Pick<ProjectActions, 'convertProjectToSection' | 'undoProjectToSection'>;
+export type SectionMoveActions = Pick<ProjectActions, 'moveSectionToProject' | 'undoMoveSectionToProject'>;
 
 export type AreaActions = Pick<ProjectActions, 'addArea' | 'commitPreparedAreaCreate' | 'commitPreparedInboxOrganizeDestinationCreate' | 'commitPreparedProjectOrganizeDestinationCreate' | 'commitPreparedAreaColor' | 'commitPreparedAreaRename' | 'commitPreparedAreaOrder' | 'commitPreparedAreaDelete' | 'updateArea' | 'deleteArea' | 'restoreArea' | 'reorderAreas'>;
 

@@ -1862,4 +1862,11 @@ export const ruOverrides: Record<string, string> = {
     'taskEdit.resizeColumnsHint': 'Перетащите для изменения ширины столбцов. Двойной щелчок сбрасывает ширину.',
     'settings.taskEditorLeftColumn': 'Левая колонка',
     'settings.taskEditorRightColumn': 'Правая колонка',
+    "projects.moveSectionToProject": "Переместить в проект…",
+    "projects.moveSectionTitle": "Переместить раздел в проект",
+    "projects.moveSectionSummary": "Переместить «{{section}}» ({{count}} задач) в {{destination}}.",
+    "projects.moveSectionSuccess": "Раздел «{{section}}» перемещён в {{destination}}",
+    "projects.moveSectionNoDestinations": "Нет других доступных проектов.",
+    "projects.moveSectionFailed": "Не удалось переместить раздел.",
+    "projects.moveSectionUndoFailed": "Не удалось отменить перемещение раздела.",
 };

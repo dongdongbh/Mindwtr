@@ -3119,4 +3119,11 @@ export const esOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Guarda este borrador, descártalo o consérvalo en este dispositivo para después.",
         "taskEdit.finishDraftDesc": "Descarta este borrador o consérvalo en este dispositivo para después. La recuperación debe terminar antes de seguir editando.",
         "taskEdit.resumeDraft": "Reanudar borrador",
+    "projects.moveSectionToProject": "Mover a proyecto…",
+    "projects.moveSectionTitle": "Mover sección a proyecto",
+    "projects.moveSectionSummary": "Mover \"{{section}}\" ({{count}} tareas) a {{destination}}.",
+    "projects.moveSectionSuccess": "Se movió \"{{section}}\" a {{destination}}",
+    "projects.moveSectionNoDestinations": "No hay otros proyectos disponibles.",
+    "projects.moveSectionFailed": "No se pudo mover la sección.",
+    "projects.moveSectionUndoFailed": "No se pudo deshacer el movimiento de la sección.",
 };

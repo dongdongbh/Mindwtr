@@ -1862,4 +1862,11 @@ export const hiOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "इस ड्राफ़्ट को सहेजें, छोड़ें, या बाद के लिए इसी डिवाइस पर रखें।",
         "taskEdit.finishDraftDesc": "इस ड्राफ़्ट को छोड़ें या बाद के लिए इसी डिवाइस पर रखें। संपादन जारी रखने से पहले पुनर्प्राप्ति पूरी होनी चाहिए।",
         "taskEdit.resumeDraft": "ड्राफ़्ट फिर से खोलें",
+    "projects.moveSectionToProject": "प्रोजेक्ट में ले जाएँ…",
+    "projects.moveSectionTitle": "अनुभाग को प्रोजेक्ट में ले जाएँ",
+    "projects.moveSectionSummary": "\"{{section}}\" ({{count}} कार्य) को {{destination}} में ले जाएँ।",
+    "projects.moveSectionSuccess": "\"{{section}}\" को {{destination}} में ले जाया गया",
+    "projects.moveSectionNoDestinations": "कोई अन्य प्रोजेक्ट उपलब्ध नहीं है।",
+    "projects.moveSectionFailed": "अनुभाग को ले जाया नहीं जा सका।",
+    "projects.moveSectionUndoFailed": "अनुभाग ले जाना पूर्ववत नहीं किया जा सका।",
 };

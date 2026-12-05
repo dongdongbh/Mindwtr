@@ -12,6 +12,7 @@ import type { AreaOrderIntent } from './area-ordering';
 import type { ProjectTaskOrderAnchor, ProjectTaskOrderIdentity } from './project-task-reorder';
 import type { FocusControlState } from './focus-controls';
 import type { PreparedProjectToSection, ProjectToSectionReceipt } from './project-to-section';
+import type { PreparedSectionMoveToProject, SectionMoveToProjectReceipt } from './section-move-to-project';
 import type { FocusDateProjection } from './task-utils';
 
 
@@ -966,6 +967,14 @@ export interface TaskStore {
 
     undoProjectToSection: (receipt: ProjectToSectionReceipt) => Promise<
         { success: true; sourceProjectId: string }
+        | { success: false; reason: 'conflict' | 'save-failed' | 'invalid'; error: string }>;
+
+    moveSectionToProject: (command: PreparedSectionMoveToProject) => Promise<
+        { success: true; receipt: SectionMoveToProjectReceipt; sectionId: string; sourceProjectId: string; destinationProjectId: string }
+        | { success: false; reason: 'conflict' | 'save-failed' | 'invalid'; error: string }>;
+
+    undoMoveSectionToProject: (receipt: SectionMoveToProjectReceipt) => Promise<
+        { success: true; sectionId: string; sourceProjectId: string }
         | { success: false; reason: 'conflict' | 'save-failed' | 'invalid'; error: string }>;
 
 

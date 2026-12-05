@@ -20,6 +20,7 @@ import { Attachment,
     type TaskSortBy,
     generateUUID,
     formatI18nTemplate,
+    flushPendingSave,
     parseAttachmentLinkBatch,
     getInlineMarkdownPreview,
     stripMarkdown,
@@ -58,6 +59,7 @@ import { ProjectDetailsHeader } from './ProjectDetailsHeader';
 import { ProjectDetailsFields } from './ProjectDetailsFields';
 import { ProjectNotesSection } from './ProjectNotesSection';
 import { ProjectSectionActionsMenu } from './ProjectSectionActionsMenu';
+import { MoveSectionToProjectDialog } from './MoveSectionToProjectDialog';
 import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
 import { SectionNotesBlock } from './SectionNotesBlock';
 import { DraggableProjectTaskRow, SortableProjectTaskRow } from './SortableRows';
@@ -473,6 +475,7 @@ export function ProjectWorkspace({
     selectedProjectRef.current = selectedProject;
     const [showNotesPreview, setShowNotesPreview] = useState(true);
     const [showSectionPrompt, setShowSectionPrompt] = useState(false);
+    const [movingSection, setMovingSection] = useState<Section | null>(null);
     const [sectionDraft, setSectionDraft] = useState('');
     const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
     const [sectionNotesOpen, setSectionNotesOpen] = useState<Record<string, boolean>>({});
@@ -696,7 +699,7 @@ export function ProjectWorkspace({
     const columnsScrollRef = useRef<HTMLDivElement | null>(null);
     const handleColumnsPointerDown = useMiddleMousePan(columnsScrollRef);
 
-    const canDragSections = !isArchivedProject && projectSections.length > 1 && !showSectionPrompt
+    const canDragSections = !isArchivedProject && projectSections.length > 1 && !showSectionPrompt && !movingSection
         && !editingTaskId && !isCreatingProject && !Object.values(sectionNotesOpen).some(Boolean);
 
     const handleReorderSection = useCallback((sectionId: string, overSectionId: string) => {
@@ -1339,6 +1342,7 @@ export function ProjectWorkspace({
                         moveForwardLabel={moveForwardLabel}
                         notesLabel={t('projects.sectionNotes')}
                         editLabel={t('common.edit')}
+                        moveToProjectLabel={tFallback(t, 'projects.moveSectionToProject', 'Move to project…')}
                         deleteLabel={t('common.delete')}
                         canMoveBack={sectionTaskGroups.sections.length > 1 && canMoveBack}
                         canMoveForward={sectionTaskGroups.sections.length > 1 && canMoveForward}
@@ -1349,6 +1353,10 @@ export function ProjectWorkspace({
                         onMoveForward={() => handleMoveSection(group.section.id, 1)}
                         onToggleNotes={() => handleToggleSectionNotes(group.section.id)}
                         onRename={() => handleRenameSection(group.section)}
+                        onMoveToProject={() => {
+                            if (!getMutableSelectedProject()) return;
+                            setMovingSection(group.section);
+                        }}
                         onDelete={() => handleDeleteSection(group.section)}
                         flow={isPerSectionProject ? {
                             label: resolveText('projects.sequenceMode', 'Flow Mode'),
@@ -2243,6 +2251,51 @@ export function ProjectWorkspace({
                 onCancel={() => setBulkOrganizeOpen(false)}
                 onApply={handleApplyTaskBulkOrganize}
             />
+            {movingSection && (
+                <MoveSectionToProjectDialog
+                    key={movingSection.id}
+                    section={movingSection}
+                    projects={projects}
+                    t={t}
+                    onCancel={() => setMovingSection(null)}
+                    onSuccess={(result) => {
+                        setMovingSection(null);
+                        const message = formatI18nTemplate(
+                            tFallback(t, 'projects.moveSectionSuccess', 'Moved "{{section}}" to {{destination}}'),
+                            {
+                                section: result.receipt.preview.sectionTitle,
+                                destination: result.receipt.preview.destinationTitle,
+                            },
+                        );
+                        const undo = async () => {
+                            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                            try {
+                                await flushPendingSave();
+                            } catch {
+                                showToast(
+                                    tFallback(t, 'projects.moveSectionUndoFailed', 'Could not undo moving section.'),
+                                    'error',
+                                    5000,
+                                    { label: tFallback(t, 'common.retry', 'Retry'), onClick: () => { void undo(); } },
+                                );
+                                return;
+                            }
+                            const outcome = await useTaskStore.getState().undoMoveSectionToProject(result.receipt);
+                            if (!outcome.success) {
+                                showToast(
+                                    tFallback(t, 'projects.moveSectionUndoFailed', 'Could not undo moving section.'),
+                                    'error',
+                                    5000,
+                                    outcome.reason === 'save-failed'
+                                        ? { label: tFallback(t, 'common.retry', 'Retry'), onClick: () => { void undo(); } }
+                                        : undefined,
+                                );
+                            }
+                        };
+                        showUndoToast(message, () => { void undo(); }, t);
+                    }}
+                />
+            )}
         </>
     );
 }

@@ -6,6 +6,7 @@ import { createSectionActions } from './store-projects/section-actions';
 import type { ProjectActionContext, ProjectActions } from './store-projects/shared';
 import { createTaxonomyActions } from './store-projects/taxonomy-actions';
 import { createProjectToSectionActions } from './store-projects/project-to-section-actions';
+import { createSectionMoveActions } from './store-projects/section-move-actions';
 
 export const createProjectActions = (context: ProjectActionContext): ProjectActions => ({
     ...createProjectCoreActions(context),
@@ -15,4 +16,5 @@ export const createProjectActions = (context: ProjectActionContext): ProjectActi
     ...createPeopleActions(context),
     ...createTaxonomyActions(context),
     ...createProjectToSectionActions(context),
+    ...createSectionMoveActions(context),
 });

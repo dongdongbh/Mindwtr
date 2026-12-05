@@ -3160,4 +3160,11 @@ export const idOverrides: Record<string, string> = {
     "taskEdit.finishDraftSaveDesc": "Simpan draf ini, buang, atau simpan di perangkat ini untuk nanti.",
     "taskEdit.finishDraftDesc": "Buang draf ini atau simpan di perangkat ini untuk nanti. Pemulihan harus selesai sebelum pengeditan dapat dilanjutkan.",
     "taskEdit.resumeDraft": "Lanjutkan draf",
+    "projects.moveSectionToProject": "Pindahkan ke proyek…",
+    "projects.moveSectionTitle": "Pindahkan bagian ke proyek",
+    "projects.moveSectionSummary": "Pindahkan \"{{section}}\" ({{count}} tugas) ke {{destination}}.",
+    "projects.moveSectionSuccess": "\"{{section}}\" dipindahkan ke {{destination}}",
+    "projects.moveSectionNoDestinations": "Tidak ada proyek lain yang tersedia.",
+    "projects.moveSectionFailed": "Gagal memindahkan bagian.",
+    "projects.moveSectionUndoFailed": "Gagal mengurungkan pemindahan bagian.",
 };

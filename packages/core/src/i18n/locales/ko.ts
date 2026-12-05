@@ -2862,4 +2862,11 @@ export const koOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "이 초안을 저장하거나, 삭제하거나, 나중을 위해 이 기기에 보관하세요.",
         "taskEdit.finishDraftDesc": "이 초안을 삭제하거나 나중을 위해 이 기기에 보관하세요. 편집을 계속하려면 먼저 복구가 끝나야 합니다.",
         "taskEdit.resumeDraft": "초안 이어서 작성",
+    "projects.moveSectionToProject": "프로젝트로 이동…",
+    "projects.moveSectionTitle": "섹션을 프로젝트로 이동",
+    "projects.moveSectionSummary": "\"{{section}}\"({{count}}개 작업)을 {{destination}}(으)로 이동합니다.",
+    "projects.moveSectionSuccess": "\"{{section}}\"을 {{destination}}(으)로 이동했습니다",
+    "projects.moveSectionNoDestinations": "다른 프로젝트가 없습니다.",
+    "projects.moveSectionFailed": "섹션을 이동할 수 없습니다.",
+    "projects.moveSectionUndoFailed": "섹션 이동을 실행 취소할 수 없습니다.",
 };

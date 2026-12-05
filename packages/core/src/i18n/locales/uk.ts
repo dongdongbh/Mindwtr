@@ -3115,4 +3115,11 @@ export const ukOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "Збережіть чернетку, відкиньте її або залиште на цьому пристрої на потім.",
         "taskEdit.finishDraftDesc": "Відкиньте чернетку або залиште її на цьому пристрої на потім. Відновлення має завершитися, перш ніж можна буде продовжити редагування.",
         "taskEdit.resumeDraft": "Продовжити чернетку",
+    "projects.moveSectionToProject": "Перемістити до проєкту…",
+    "projects.moveSectionTitle": "Перемістити розділ до проєкту",
+    "projects.moveSectionSummary": "Перемістити «{{section}}» ({{count}} завдань) до {{destination}}.",
+    "projects.moveSectionSuccess": "Розділ «{{section}}» переміщено до {{destination}}",
+    "projects.moveSectionNoDestinations": "Немає інших доступних проєктів.",
+    "projects.moveSectionFailed": "Не вдалося перемістити розділ.",
+    "projects.moveSectionUndoFailed": "Не вдалося скасувати переміщення розділу.",
 };

@@ -1741,6 +1741,14 @@ struct ProjectDetailScreen: View {
                                         .buttonStyle(.plain).disabled(!model.projectSectionEditEnabled(row.text("id")))
                                         .accessibilityLabel(model.label("common.edit") + " " + row.text("title"))
                                         .accessibilityIdentifier("project-section-edit-" + row.text("id"))
+                                        Button { Task { await model.beginProjectSectionMoveToProject(row.text("id")) } } label: {
+                                            Text(model.label("projects.moveSectionToProject")).rnFont(14, .semibold)
+                                                .foregroundStyle(palette.tint)
+                                                .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain).disabled(!model.projectSectionEditEnabled(row.text("id")))
+                                        .accessibilityLabel(model.label("projects.moveSectionToProject") + " " + row.text("title"))
+                                        .accessibilityIdentifier("project-section-move-project-" + row.text("id"))
                                         Button {
                                             Task {
                                                 if await model.beginProjectSectionDelete(row.text("id")),
@@ -1807,6 +1815,7 @@ struct ProjectDetailScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityIdentifier("project-sections-sheet")
+        .overlay { if model.sectionMovePresented { SectionMoveToProjectDialog(model: model, palette: palette) } }
         .onChange(of: model.projectSectionEditing) { if $0 { sectionFocused = true } }
         .onChange(of: model.projectSectionInputEnabled) { if $0 && model.projectSectionEditing { sectionFocused = true } }
     }
@@ -2726,6 +2735,99 @@ private struct ProjectToSectionDialog: View {
         guard !frozen else { return }
         titleFocused = false
         model.cancelProjectConvert()
+    }
+}
+
+private struct SectionMoveToProjectDialog: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let model: CoreModel
+    let palette: AppPalette
+    private var options: CoreObject { model.sectionMoveOptions }
+    private var destination: CoreObject { model.sectionMoveDestination }
+    private var owed: Bool { model.sectionMovePending && model.retryNeeded }
+    private var frozen: Bool { model.busy || model.sectionMovePending }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.cancelSectionMove() }.accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(model.label("projects.moveSectionTitle")).rnFont(18, .bold)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("project-section-move-title")
+                    ScrollView { form.frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(maxHeight: max(160, min(dynamicTypeSize.isAccessibilitySize ? .infinity : 420, geometry.size.height - 160)))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("project-section-move-scroll")
+                    HStack {
+                        Spacer()
+                        Button { model.cancelSectionMove() } label: {
+                            Text(model.label("common.cancel")).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(palette.secondary)
+                        .disabled(frozen).accessibilityIdentifier("project-section-move-cancel")
+                        Button {
+                            Task { if owed { await model.retry() } else { await model.submitSectionMove() } }
+                        } label: {
+                            Text(owed ? model.label("common.retry") : model.label("projects.moveSectionToProject"))
+                                .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).foregroundStyle(palette.tint)
+                        .disabled(model.busy || (!owed && !model.sectionMoveCanSubmit))
+                        .accessibilityIdentifier(owed ? "project-section-move-retry" : "project-section-move-confirm")
+                    }
+                    .rnFont(14, .semibold)
+                }
+                .padding(16).frame(maxWidth: 460)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).padding(16)
+            }
+            .foregroundStyle(palette.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+            .accessibilityAction(.escape) { model.cancelSectionMove() }
+        }
+    }
+
+    @ViewBuilder private var form: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if model.sectionMoveLoading && options.isEmpty {
+                ProgressView().accessibilityLabel(model.label("common.loading"))
+            } else if options.objects("destinations").isEmpty && !options.isEmpty {
+                Text(model.label("projects.moveSectionNoDestinations")).rnFont(14).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("project-section-move-empty")
+            } else {
+                Text(model.label("projects.convertDestination")).rnFont(14).foregroundStyle(palette.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(options.objects("destinations").map { $0.text("id") }, id: \.self) { id in
+                    let row = options.objects("destinations").first { $0.text("id") == id } ?? [:]
+                    let selected = model.sectionMoveDestinationID == id
+                    PickerRowButton { model.selectSectionMoveDestination(id) } label: {
+                        HStack(spacing: 10) {
+                            Circle().fill(row.text("color").isEmpty ? palette.secondary : palette.einkSafe(Color(hex: row.text("color"))))
+                                .frame(width: 12, height: 12).accessibilityHidden(true)
+                            Text(row.text("title")).rnFont(16, selected ? .semibold : .regular)
+                                .foregroundStyle(selected ? palette.tint : palette.text)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if selected { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .disabled(frozen)
+                    .accessibilityAddTraits(selected ? [.isSelected] : [])
+                    .accessibilityIdentifier("project-section-move-dest-" + id)
+                }
+                if !destination.isEmpty {
+                    Text(destination.text("summary")).rnFont(14).foregroundStyle(palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("project-section-move-summary")
+                }
+            }
+            if let error = model.sectionMoveError {
+                Text(error).rnFont(13).foregroundStyle(palette.danger).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("project-section-move-error")
+            }
+        }
     }
 }
 

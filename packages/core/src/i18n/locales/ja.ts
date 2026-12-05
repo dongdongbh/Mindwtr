@@ -3189,4 +3189,11 @@ export const jaOverrides: Record<string, string> = {
         "taskEdit.finishDraftSaveDesc": "この下書きを保存するか、破棄するか、後で続けられるようにこのデバイスに残してください。",
         "taskEdit.finishDraftDesc": "この下書きを破棄するか、後で続けられるようにこのデバイスに残してください。編集を続ける前に復元を完了する必要があります。",
         "taskEdit.resumeDraft": "下書きを再開",
+    "projects.moveSectionToProject": "プロジェクトへ移動…",
+    "projects.moveSectionTitle": "セクションをプロジェクトへ移動",
+    "projects.moveSectionSummary": "「{{section}}」（{{count}}件のタスク）を{{destination}}へ移動します。",
+    "projects.moveSectionSuccess": "「{{section}}」を{{destination}}へ移動しました",
+    "projects.moveSectionNoDestinations": "他に利用可能なプロジェクトがありません。",
+    "projects.moveSectionFailed": "セクションを移動できませんでした。",
+    "projects.moveSectionUndoFailed": "セクションの移動を元に戻せませんでした。",
 };
