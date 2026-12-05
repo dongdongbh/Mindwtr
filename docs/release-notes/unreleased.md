@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- iOS: while Sync now or an encryption change runs in Settings › Sync, you can now tap Back. The work keeps going, the Encryption card shows its progress (for example "Documents 5 / 7"), and Settings shows "Waiting for sync…" until it finishes. Before, the screen stayed locked for up to a minute with no sign of progress.
+
 - iOS: the full-screen "The operation could not be confirmed" message no longer appears after leaving Settings › Sync or when pulling to sync while Mindwtr is still saving. A pull that has to wait now shows "Mindwtr is finishing other work. Try again in a moment."
 
 - Sync: when a sync location is not encrypted and still waits for your choice in the Encryption card, Sync now and pull to sync say so, instead of asking for a passphrase. Error messages under Last sync and in the sync history no longer show internal error names or a log file path, on desktop and the iOS and Android apps.

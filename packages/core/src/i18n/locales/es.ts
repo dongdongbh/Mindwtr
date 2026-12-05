@@ -1552,6 +1552,7 @@ export const esOverrides: Record<string, string> = {
 'settings.syncEncryptionEncryptLocation': "Cifrar esta ubicación de sincronización",
 'settings.syncEncryptionChooseOnCard': "Esta ubicación de sincronización no está cifrada. Elige una opción en la tarjeta Cifrado.",
 'settings.syncBusyTryAgain': "Mindwtr está terminando otra tarea. Inténtalo de nuevo en un momento.",
+'settings.syncWaitingForSync': "Esperando la sincronización…",
 'settings.syncEncryptionFinishSetupFirst': "Para cambiar el cifrado, termina primero de configurar este método de sincronización. Los cambios de cifrado solo se aplican a un método de sincronización guardado.",
 'settings.syncEncryptionPassphraseNeeded': "Sincronización detenida: la frase de contraseña de sincronización de esta ubicación no funcionó. Introdúcela de nuevo para continuar.",
 'settings.syncEncryptionStateUnavailable': "La sincronización está en pausa porque este dispositivo no pudo leer su estado de cifrado local. Reinicia Mindwtr e inténtalo de nuevo. Si el problema continúa, mantén la sincronización en pausa y contacta con el soporte antes de cambiar esta configuración de sincronización.",

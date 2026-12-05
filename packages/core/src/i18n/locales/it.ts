@@ -3123,6 +3123,7 @@ export const itOverrides: Record<string, string> = {
     "settings.syncEncryptionEncryptLocation": "Cifra questa posizione di sincronizzazione",
     "settings.syncEncryptionChooseOnCard": "Questa posizione di sincronizzazione non è cifrata. Scegli un'opzione nella scheda Cifratura.",
     "settings.syncBusyTryAgain": "Mindwtr sta completando un'altra operazione. Riprova tra un momento.",
+    "settings.syncWaitingForSync": "In attesa della sincronizzazione…",
     "settings.syncEncryptionFinishSetupFirst": "Per modificare la cifratura, completa prima la configurazione di questo metodo di sincronizzazione. Le modifiche alla cifratura si applicano solo a un metodo di sincronizzazione salvato.",
     "settings.syncEncryptionPassphraseNeeded": "Sincronizzazione interrotta: la passphrase di sincronizzazione di questa posizione non ha funzionato. Inseriscila di nuovo per continuare.",
     "settings.syncEncryptionStateUnavailable": "La sincronizzazione è in pausa perché questo dispositivo non è riuscito a leggere il proprio stato di crittografia locale. Riavvia Mindwtr e riprova. Se il problema continua, lascia la sincronizzazione in pausa e contatta l’assistenza prima di modificare questa configurazione di sincronizzazione.",

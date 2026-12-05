@@ -750,7 +750,7 @@ struct SettingsScreen: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(model.settingsSyncChecking || model.settingsSyncRestartRequired || (!model.settingsDataPresented && ((model.busy && !model.settingsAboutCanCancel && !model.settingsCalendarCanCancel && !model.settingsAICanCancel) || model.retryNeeded || model.somedaySectionRenamePending
+                .disabled(model.settingsSyncChecking || model.settingsSyncRestartRequired || (!model.settingsDataPresented && ((model.busy && !model.settingsAboutCanCancel && !model.settingsCalendarCanCancel && !model.settingsAICanCancel && !model.settingsSyncCanLeaveRunning) || model.retryNeeded || model.somedaySectionRenamePending
                           || model.somedaySectionRenameAwaitingRefresh
                           || model.somedaySectionDeletePending || model.somedaySectionDeleteAwaitingRefresh
                           || model.somedaySectionOrderActive || model.unassignedAreaColorActive
@@ -802,6 +802,17 @@ struct SettingsScreen: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(palette.card)
+            if let waiting = model.syncWaitingNotice {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(waiting).rnFont(14).foregroundStyle(palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(palette.card)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("sync-waiting-notice")
+            }
             if model.settingsRemindersPresented { appleRemindersContent }
             else if model.settingsSyncPresented { syncContent }
             else if model.settingsDataPresented {
@@ -1329,6 +1340,12 @@ struct SettingsScreen: View {
             Text(card.text("title")).rnFont(17, .semibold).accessibilityAddTraits(.isHeader)
             ForEach(rows.indices, id: \.self) { index in
                 syncEncryptionRow(rows[index], index: index)
+            }
+            if let progress = model.settingsSyncProgressText {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(progress).rnFont(14).foregroundStyle(palette.secondary)
+                }.accessibilityElement(children: .combine).accessibilityIdentifier("sync-encryption-progress")
             }
         }.padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
     }

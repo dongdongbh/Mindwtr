@@ -1599,6 +1599,7 @@ export const en: Record<string, string> = {
         'settings.syncEncryptionEncryptLocation': 'Encrypt this sync location',
         'settings.syncEncryptionChooseOnCard': 'This sync location is not encrypted. Choose an option in the Encryption card.',
         'settings.syncBusyTryAgain': 'Mindwtr is finishing other work. Try again in a moment.',
+        'settings.syncWaitingForSync': 'Waiting for sync…',
         'settings.syncEncryptionFinishSetupFirst': 'To change encryption, finish setting up this sync method first. Encryption changes apply only to a saved sync method.',
         'settings.syncEncryptionPassphraseNeeded': 'Sync stopped: the sync passphrase for this location did not work. Enter it again to continue.',
         'settings.syncEncryptionStateUnavailable': 'Sync is paused because this device could not read its local encryption state. Restart Mindwtr and try again. If the problem continues, keep sync paused and contact support before changing this sync setup.',

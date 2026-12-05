@@ -988,6 +988,10 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             },
         } : {}),
         ...(bindings.listRecoverySnapshots ? { listRecoverySnapshots: bindings.listRecoverySnapshots } : {}),
+        reportEncryptionProgress: (progress) => {
+            const bridge = (globalThis as { __mindwtrNative?: { syncProgress?: (json: string) => unknown } }).__mindwtrNative;
+            if (typeof bridge?.syncProgress === 'function') bridge.syncProgress(JSON.stringify(progress));
+        },
         clearSyncConfigCache: () => service.clearMobileSyncConfigCache(),
         reconcileBackgroundSync,
         rememberWebdavCapabilityProof: (config) => capabilityProof.rememberWebdavCapabilityProof(config),

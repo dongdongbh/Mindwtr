@@ -2732,6 +2732,7 @@ export const deOverrides: Record<string, string> = {
         'settings.syncEncryptionEncryptLocation': 'Diesen Synchronisierungsort verschlüsseln',
         'settings.syncEncryptionChooseOnCard': 'Dieser Synchronisierungsort ist nicht verschlüsselt. Wähle eine Option auf der Karte „Verschlüsselung“.',
         'settings.syncBusyTryAgain': 'Mindwtr schließt gerade eine andere Aufgabe ab. Versuche es gleich noch einmal.',
+        'settings.syncWaitingForSync': 'Warte auf die Synchronisierung…',
         'settings.syncEncryptionFinishSetupFirst': 'Richte diese Synchronisierungsmethode zuerst fertig ein, um die Verschlüsselung zu ändern. Änderungen an der Verschlüsselung gelten nur für eine gespeicherte Synchronisierungsmethode.',
         'settings.syncEncryptionRetry': 'Erneut versuchen',
         'settings.syncEncryptionShowPassphrase': 'Passphrase anzeigen',

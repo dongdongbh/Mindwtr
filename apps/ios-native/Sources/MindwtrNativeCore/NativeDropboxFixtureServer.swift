@@ -8,6 +8,7 @@ final class NativeDropboxFixtureServer: @unchecked Sendable {
     private var unexpected: [String] = []
     private var uploads = 0
     var current = true
+    var latency: TimeInterval = 0
     var observed: (uploads: Int, unexpected: [String]) { lock.lock(); defer { lock.unlock() }; return (uploads, unexpected) }
     func text(_ path: String) -> String? { lock.lock(); defer { lock.unlock() }; return files[path].map { String(decoding: $0.bytes, as: UTF8.self) } }
     var isCurrent: Bool { lock.lock(); defer { lock.unlock() }; return current }
@@ -82,6 +83,7 @@ final class NativeDropboxFixtureProtocol: URLProtocol {
             var buffer = [UInt8](repeating: 0, count: 4096)
             while stream.hasBytesAvailable { let count = stream.read(&buffer, maxLength: buffer.count); if count <= 0 { break }; body.append(buffer, count: count) }
         }
+        if state.latency > 0 { Thread.sleep(forTimeInterval: state.latency) }
         let (status, bytes, extra) = state.respond(request, body: body)
         var headers = ["Content-Type": "application/json", "Content-Length": String(bytes.count), "Date": HTTPURLResponse.dropboxFixtureDateFormatter.string(from: Date())]
         for (name, value) in extra { headers[name] = value }
@@ -102,8 +104,9 @@ private extension HTTPURLResponse {
 }
 
 extension NativeDropboxFixtureServer {
-    static func configuration(seed: [String: Data] = [:]) -> URLSessionConfiguration {
+    static func configuration(seed: [String: Data] = [:], latency: TimeInterval = 0) -> URLSessionConfiguration {
         let server = NativeDropboxFixtureServer()
+        server.latency = latency
         for (path, bytes) in seed { server.seed(path, bytes) }
         NativeDropboxFixtureProtocol.install(server)
         let value = URLSessionConfiguration.ephemeral

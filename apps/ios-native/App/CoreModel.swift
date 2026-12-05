@@ -804,6 +804,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     #endif
     private(set) var settingsReadError: String?
     private(set) var settingsSyncPresented = false
+    private(set) var settingsSyncLongCommand: String?
+    private(set) var settingsSyncDetached: UUID?
+    private(set) var settingsSyncProgress: (phase: String, completed: Int, total: Int)?
     private(set) var settingsSync: CoreObject = [:]
     private(set) var settingsSyncURL = ""
     private(set) var settingsSyncUsername = ""
@@ -2876,6 +2879,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if oldValue.map({ ObjectIdentifier($0) }) != host.map({ ObjectIdentifier($0) }) {
                 dropCapturePreread()
                 nativeDropboxAuthorization?.retire(); nativeDropboxAuthorization = nil; nativeDropboxAuthorizationHost = nil
+                oldValue?.setSyncProgressHandler(nil)
+                if let current = host {
+                    current.setSyncProgressHandler { [weak self, weak current] phase, completed, total in
+                        Task { @MainActor in
+                            guard let self, let current else { return }
+                            self.adoptSyncProgress(phase, completed, total, host: current)
+                        }
+                    }
+                }
                 heldReminderReplayEnabled = false
                 taskCardPresentationGeneration += 1
                 retireRowTaskBackdatePresentation()
@@ -8124,6 +8136,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         dropboxServerFixture: dropboxFixture != nil,
                         dropboxServerSeed: arguments.contains("--native-dropbox-fixture-plaintext")
                             ? ["/data.json": Data(#"{"tasks":[],"projects":[],"sections":[],"areas":[],"settings":{}}"#.utf8)] : [:],
+                        dropboxServerLatency: arguments.contains("--native-dropbox-fixture-latency") ? 1.5 : 0,
                         dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -14440,6 +14453,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func closeSyncSettings() async {
+        if settingsSyncCanLeaveRunning { leaveSyncSettingsWhileRunning(); return }
         guard settingsSyncPresented, settingsSyncCanClose, !appLock.concealed else { return }
         let capturedHost = host
         let available = settingsSyncAvailable
@@ -14687,8 +14701,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard settingsSyncEncryptionCurrent(owner), settingsSyncOpeningRevision == owner.revision, !settingsSyncDraftDirty else { throw CancellationError() }
             var input: CoreObject = ["revision": owner.revision, "action": action]
             if ["submit", "decline", "recheck"].contains(action.text("type")) { input["requestId"] = owner.id.uuidString.lowercased() }
-            let reply = try settingsSyncEncryptionReply(try await owner.host.foregroundSync(command: "runSyncEncryptionAction", requestJSON: try json(input)), action: true)
+            let longRunning = action.text("type") == "submit" && ["enable", "disable", "change", "upgrade", "upgrade-trusted-local"].contains(action.text("flow"))
+            if longRunning { settingsSyncProgress = nil; settingsSyncLongCommand = "runSyncEncryptionAction" }
+            let encoded: String
+            do { encoded = try await owner.host.foregroundSync(command: "runSyncEncryptionAction", requestJSON: try json(input)) }
+            catch { settingsSyncLongCommand = nil; throw error }
+            settingsSyncLongCommand = nil
+            let reply = try settingsSyncEncryptionReply(encoded, action: true)
             if action.text("type") == "submit", reply.flag("ok") { staged = false }
+            if settingsSyncDetached == owner.session, !staged {
+                await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction", outcome: reply.flag("ok") ? "settled" : "failed")
+                finishSettingsSyncEncryption(owner)
+                return
+            }
             guard settingsSyncEncryptionCurrent(owner) else { throw CancellationError() }
             settingsSyncPassphrases = [:]
             guard let value = settingsSyncValue(reply) else {
@@ -14714,6 +14739,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func finishSettingsSyncEncryption(_ owner: SettingsSyncEncryptionOwner) {
         guard settingsSyncEncryptionOwner?.id == owner.id else { return }
+        settingsSyncProgress = nil
         settingsSyncEncryptionOwner = nil
         settingsSyncEncryptionTask = nil
         settingsSyncPassphrases = [:]
@@ -14959,11 +14985,58 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if action != "test" { settingsSyncMissingFilesRoute = (false, nil) }
         busy = true
         defer { finishOperation() }
-        guard let result = await callSettingsSync(command, input: input, host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let value = settingsSyncValue(result) else { return }
+        if command == "syncNow" { settingsSyncLongCommand = command }
+        let reply = await callSettingsSync(command, input: input, host: capturedHost)
+        settingsSyncLongCommand = nil
+        if settingsSyncDetached == session {
+            await finishDetachedSyncSettings(capturedHost, operation: command, outcome: reply?.flag("ok") == true ? "settled" : "failed")
+            return
+        }
+        guard let result = reply, settingsSyncCurrent(capturedHost, session), let value = settingsSyncValue(result) else { return }
         let succeeded = adoptSettingsSyncToasts(value)
         archiveRetentionRequested = true
         await readSettingsSyncModel(resetDraft: succeeded && action != "test")
+    }
+
+    var settingsSyncCanLeaveRunning: Bool {
+        settingsSyncPresented && settingsSyncLongCommand != nil && settingsSyncDetached == nil
+            && !settingsSyncRestartRequired && !appLock.concealed
+    }
+
+    var syncWaitingNotice: String? {
+        guard settingsSyncDetached != nil else { return nil }
+        return [label("settings.syncWaitingForSync"), settingsSyncProgressText].compactMap { $0 }.joined(separator: " ")
+    }
+
+    var settingsSyncProgressText: String? {
+        guard let progress = settingsSyncProgress else { return nil }
+        let phase = progress.phase == "attachments" ? "settings.syncEncryptionProgressAttachments" : "settings.syncEncryptionProgressDocuments"
+        return "\(label(phase)) \(progress.completed) / \(progress.total)"
+    }
+
+    private func adoptSyncProgress(_ phase: String, _ completed: Int, _ total: Int, host reporting: CoreHost) {
+        guard host === reporting, settingsSyncEncryptionOwner != nil || settingsSyncDetached != nil else { return }
+        settingsSyncProgress = (phase, completed, total)
+    }
+
+    private func leaveSyncSettingsWhileRunning() {
+        guard settingsSyncCanLeaveRunning else { return }
+        settingsSyncDetached = settingsSyncSession
+        settingsSyncPassphrases = [:]
+        settingsSyncPresented = false
+    }
+
+    private func finishDetachedSyncSettings(_ capturedHost: CoreHost, operation: String, outcome: String) async {
+        settingsSyncPassphrases = [:]
+        _ = try? await capturedHost.foregroundSync(command: "closeSyncSettings", requestJSON: "{}")
+        settingsSyncSession = UUID()
+        settingsSyncGeneration += 1
+        settingsSyncDetached = nil
+        settingsSyncProgress = nil
+        _ = try? await capturedHost.call("logLine", argumentsJSON: json([
+            "Native iOS Sync screen left while its command ran",
+            try json(["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": operation, "outcome": outcome]),
+        ]))
     }
 
     func answerSettingsSyncMissingFiles(proceed: Bool) {

@@ -43978,10 +43978,10 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func openPlaintextDropboxWithEncryptionOn() -> XCUIApplication {
+    private func openPlaintextDropboxWithEncryptionOn(_ extraArguments: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
-        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"] + extraArguments
         app.launch()
         task736OpenInbox(app)
         task371OpenSync(app, flow: "enable", backend: "off")
@@ -44207,6 +44207,79 @@ extension FoundationUITests {
             "SyncEncryption", "(log:", "Enter the sync passphrase")).firstMatch
         XCTAssertFalse(raw.exists)
         XCTAssertTrue(app.buttons["sync-encryption-open-disable"].exists)
+    }
+}
+
+extension FoundationUITests {
+    func testLeavingSyncWhileEncryptingKeepsTheJobRunningWithProgressAndAWaitingNotice() {
+        let app = openPlaintextDropboxWithEncryptionOn(["--native-dropbox-fixture-latency"]); defer { app.terminate() }
+        let screen = app.scrollViews["sync-screen"]
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 60); revealPagedElement(app, open, in: screen)
+        boardTap(app, "sync-encryption-open-enable")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "new location phrase", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: screen)
+        boardTap(app, "sync-encryption-enable")
+        let back = app.buttons["sync-back"]
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: back)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.descendants(matching: .any)["sync-encryption-progress"].waitForExistence(timeout: 60), "The card shows core's progress counts while the change runs")
+        back.tap()
+        XCTAssertTrue(screen.waitForNonExistence(timeout: 10), "Back leaves Sync while the change keeps running")
+        let notice = app.descendants(matching: .any)["sync-waiting-notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertTrue(notice.label.hasPrefix("Waiting for sync…"), notice.label)
+        let syncRow = app.buttons["settings-sync"]
+        if syncRow.exists && syncRow.isHittable { syncRow.tap() }
+        XCTAssertFalse(screen.waitForExistence(timeout: 2), "A second Sync screen never opens while the first command runs")
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 180))
+        task337NoRestartGate(app, timeout: 3)
+        boardEnabled(syncRow, timeout: 30); boardTap(app, "settings-sync")
+        XCTAssertTrue(app.buttons["sync-encryption-open-change"].waitForExistence(timeout: 60), "The change finished while the screen was closed")
+    }
+}
+
+extension FoundationUITests {
+    private func timedLongEncryptionChange(_ app: XCUIApplication, open: String, submit: String, typed: Bool, name: String) {
+        let screen = app.scrollViews["sync-screen"]
+        let opener = app.buttons[open]
+        boardEnabled(opener, timeout: 60); revealPagedElement(app, opener, in: screen)
+        boardTap(app, open)
+        if typed { for field in encryptionFields("enable") { task322Type(app, "sync-encryption-" + field, "new location phrase", secure: true) } }
+        revealPagedElement(app, app.buttons[submit], in: screen)
+        let started = Date()
+        boardTap(app, submit)
+        let back = app.buttons["sync-back"]
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: back)
+        waitForExpectations(timeout: 10)
+        let backReady = Date().timeIntervalSince(started)
+        back.tap()
+        XCTAssertTrue(screen.waitForNonExistence(timeout: 10))
+        let left = Date().timeIntervalSince(started)
+        let notice = app.descendants(matching: .any)["sync-waiting-notice"]
+        let noticeShown = notice.waitForExistence(timeout: 10)
+        var firstCount = -1.0, lastText = noticeShown ? notice.label : "", samples = 0
+        while notice.exists, Date().timeIntervalSince(started) < 300 {
+            let text = notice.label
+            if text.contains(" / ") { if firstCount < 0 { firstCount = Date().timeIntervalSince(started) }; lastText = text }
+            samples += 1
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        let finished = Date().timeIntervalSince(started)
+        print(String(format: "TIMING %@ backEnabled=%.2f left=%.2f noticeShown=%@ firstCount=%.2f finished=%.2f samples=%d", name, backReady, left,
+                     noticeShown ? "yes" : "no", firstCount, finished, samples) + " lastNotice=[\(lastText)]")
+        XCTAssertTrue(noticeShown)
+        task337NoRestartGate(app, timeout: 3)
+        boardEnabled(app.buttons["settings-sync"], timeout: 30); boardTap(app, "settings-sync")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+    }
+
+    func testTimedEncryptAndTurnOffWithBackDuringTheChange() {
+        let app = openPlaintextDropboxWithEncryptionOn(["--native-dropbox-fixture-latency"]); defer { app.terminate() }
+        timedLongEncryptionChange(app, open: "sync-encryption-open-enable", submit: "sync-encryption-enable", typed: true, name: "encrypt")
+        XCTAssertTrue(app.buttons["sync-encryption-open-disable"].waitForExistence(timeout: 30))
+        timedLongEncryptionChange(app, open: "sync-encryption-open-disable", submit: "sync-encryption-disable", typed: false, name: "turn-off")
+        XCTAssertTrue(app.buttons["sync-encryption-open-enable"].waitForExistence(timeout: 30))
     }
 }
 

@@ -13,7 +13,7 @@ import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cle
 import { formatRecoverySnapshotLabel } from './recovery-snapshot-names';
 import { useTaskStore } from './store';
 import { isSyncEncryptionCleanupDeferredError } from './sync-encryption-service';
-import type { SyncEncryptionState, SyncEncryptionStatus, SyncEncryptionTransitionKind } from './sync-encryption';
+import type { SyncEncryptionState, SyncEncryptionStatus, SyncEncryptionTransitionKind, SyncEncryptionTransitionProgress } from './sync-encryption';
 import {
     createSyncEncryptionCard,
     getSyncEncryptionCardMessages,
@@ -127,6 +127,8 @@ export type NativeSyncSettingsHost = {
     addBreadcrumb?(message: string): void;
 
     pickSyncFolder?(): Promise<{ uri: string; bookmark?: string | null } | null>;
+
+    reportEncryptionProgress?(progress: SyncEncryptionTransitionProgress): void;
 
 
     dropbox?: SyncSettingsDropboxPort;
@@ -577,13 +579,22 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
         const { host } = current;
         const transitions = host.encryption.transitions;
         const missing = unavailable('Sync encryption');
+        const reported = <T extends { onProgress?: (progress: SyncEncryptionTransitionProgress) => void }>(options: T): T => ({
+            ...options,
+            onProgress: (progress: SyncEncryptionTransitionProgress) => {
+                options.onProgress?.(progress);
+                try {
+                    host.reportEncryptionProgress?.({ phase: progress.phase, completed: progress.completed, total: progress.total });
+                } catch { }
+            },
+        });
         return createSyncEncryptionCard({
             getStatus: () => host.encryption.getStatus(),
             isBackendPending: () => host.encryption.isBackendPending(),
-            enable: transitions ? (passphrase, options) => transitions.enable(passphrase, options) : missing,
-            upgrade: transitions ? (passphrase, options) => transitions.upgrade(passphrase, options) : missing,
-            change: transitions ? (current, next, options) => transitions.change(current, next, options) : missing,
-            disable: transitions ? (options) => transitions.disable(options) : missing,
+            enable: transitions ? (passphrase, options) => transitions.enable(passphrase, reported(options)) : missing,
+            upgrade: transitions ? (passphrase, options) => transitions.upgrade(passphrase, reported(options)) : missing,
+            change: transitions ? (current, next, options) => transitions.change(current, next, reported(options)) : missing,
+            disable: transitions ? (options) => transitions.disable(reported(options)) : missing,
             provide: transitions ? (passphrase) => transitions.provide(passphrase) : missing,
             decline: transitions ? () => transitions.decline() : missing,
             abandon: transitions ? () => transitions.abandon() : missing,

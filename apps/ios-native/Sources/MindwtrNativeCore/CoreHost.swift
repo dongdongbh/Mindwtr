@@ -972,6 +972,7 @@ public final class CoreHost: @unchecked Sendable {
     #endif
     private let queue = DispatchQueue(label: "tech.dongdongbh.mindwtr.native-core", qos: .userInitiated)
     private let engine: Engine
+    public func setSyncProgressHandler(_ handler: NativeSyncProgressRelay.Handler?) { engine.syncProgress.set(handler) }
     private let whisperJobs = NativeWhisperInferenceJobs()
     public let workspaceMode: NativeWorkspaceMode
     private enum Admission { case open, retiring, retired, unavailable }
@@ -1099,7 +1100,7 @@ public final class CoreHost: @unchecked Sendable {
     public convenience init(databaseURL: URL, bundleURL: URL,
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
-                            dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:],
+                            dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:], dropboxServerLatency: TimeInterval = 0,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1109,7 +1110,7 @@ public final class CoreHost: @unchecked Sendable {
             faults.cloudKitRequest = { try await fixture.call($0) }
         }
         #endif
-        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed) }
+        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed, latency: dropboxServerLatency) }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }
@@ -3739,6 +3740,7 @@ private enum TerminalResult: Codable {
 
 
 private final class Engine: @unchecked Sendable {
+    let syncProgress = NativeSyncProgressRelay()
     private static let cleanupMethod = "attachmentCleanupRetireOwned"
     private static let cleanupFailure = HostFailure("Attachment cleanup could not be confirmed; retry the retained request")
     private struct CleanupRequest {
@@ -27052,6 +27054,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS Sync screen left while its command ran":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-left-running", tokens: ["operation", "outcome"])
         case "Native iOS sync ended without the restart screen":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-no-restart-gate", tokens: ["operation", "reason"])
         case "Native iOS backup result shown":
@@ -34290,9 +34294,14 @@ private final class Engine: @unchecked Sendable {
             #endif
             NSLog("Native iOS task command releaseCheck=v1.3.3/native-ios-dev-task-command operation=%@ outcome=%@", operation, outcome)
         }
+        let syncProgressBlock: @convention(block) (JSValue) -> Void = { [weak self] value in
+            guard let self, value.isString, let json = value.toString() else { return }
+            self.syncProgress.deliver(json)
+        }
         let bridge = JSValue(newObjectIn: context)!
         for (name, block) in ["sqlRun": run as Any, "sqlAll": all as Any, "sqlExec": exec as Any,
-                              "nowMs": now as Any, "randomBytes": random as Any, "rnStateCommit": rnState as Any, "log": log as Any, "logFile": logFile as Any] {
+                              "nowMs": now as Any, "randomBytes": random as Any, "rnStateCommit": rnState as Any, "log": log as Any, "logFile": logFile as Any,
+                              "syncProgress": syncProgressBlock as Any] {
             bridge.setObject(block, forKeyedSubscript: name as NSString)
         }
         let netFetch: @convention(block) (JSValue) -> String = { [weak self] request in

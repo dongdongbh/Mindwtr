@@ -316,6 +316,7 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
             error: (error) => { device.logged.push(error instanceof Error ? `${error.name}: ${error.message}` : String(error)); },
         },
         addBreadcrumb: (message) => { calls.push(['breadcrumb', message]); },
+        reportEncryptionProgress: (progress) => { calls.push(['encryptionProgress', progress]); },
         pickSyncFolder: async () => {
             calls.push(['pickSyncFolder']);
             return answer('pick', null);
@@ -714,15 +715,16 @@ async function replay(scenario: Scenario, strings: Record<string, Record<string,
 }
 
 const NATIVE_ONLY_PLAINTEXT_ACTION = en['settings.syncEncryptionEncryptLocation'];
-const withoutNativeOnlyPlaintextChoice = <T,>(value: T): T => {
+const withoutNativeOnlyObservations = <T,>(value: T): T => {
     if (Array.isArray(value)) {
         return value.filter((entry) => entry !== NATIVE_ONLY_PLAINTEXT_ACTION
             && !(Array.isArray(entry) && entry[0] === NATIVE_ONLY_PLAINTEXT_ACTION)
-            && !(Array.isArray(entry) && entry[0] === 'logInfo' && entry[1] === 'Plaintext sync location choice ran'))
-            .map(withoutNativeOnlyPlaintextChoice) as T;
+            && !(Array.isArray(entry) && entry[0] === 'logInfo' && entry[1] === 'Plaintext sync location choice ran')
+            && !(Array.isArray(entry) && entry[0] === 'encryptionProgress'))
+            .map(withoutNativeOnlyObservations) as T;
     }
     if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withoutNativeOnlyPlaintextChoice(entry)])) as T;
+        return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, withoutNativeOnlyObservations(entry)])) as T;
     }
     return value;
 };
@@ -747,7 +749,7 @@ describe('native host contract: Settings › Sync', () => {
     it.each(fixture.scenarios.map((scenario) => [scenario.name, scenario] as const))(
         'replays the frozen React Native scenario through the contract: %s',
         async (name, scenario) => {
-            const observations = withoutNativeOnlyPlaintextChoice(await replay(scenario, strings));
+            const observations = withoutNativeOnlyObservations(await replay(scenario, strings));
             expect(observations).toEqual(fixture.observations[name]);
         },
     );
@@ -1367,6 +1369,21 @@ describe.each([
             ['logInfo', 'Plaintext sync location choice ran', { releaseCheck: 'v1.4.0/sync-switch-encryption-choice', outcome: 'encrypt', stateAfter: 'enabled' }],
         ]);
         expect(JSON.stringify(device.calls.filter((call) => call[0] === 'logInfo'))).not.toContain('private location phrase');
+    });
+
+    it('reports only progress counts while a long encryption change runs', async () => {
+        const { contract } = await start({ ...selected, encryption: { state: 'enabled' }, queues: { disable: ['hold'] } });
+        value(await act(contract, { type: 'open', flow: 'disable' }));
+        let started!: () => void;
+        const reached = new Promise<void>((resolve) => { started = resolve; });
+        device.holdStarted = started;
+        const running = act(contract, { type: 'submit', flow: 'disable' }, undefined, generateUUID());
+        await reached;
+        expect(device.calls.filter((call) => call[0] === 'encryptionProgress')).toEqual([
+            ['encryptionProgress', { phase: 'attachments', completed: 2, total: 5 }],
+        ]);
+        for (const resume of device.held.splice(0)) resume();
+        value(await running);
     });
 
     it('logs turning encryption off on this device for a plaintext sync location', async () => {

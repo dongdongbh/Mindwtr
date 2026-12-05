@@ -1550,6 +1550,7 @@ export const zhHant: Record<string, string> = {
         'settings.syncEncryptionEncryptLocation': '加密此同步位置',
         'settings.syncEncryptionChooseOnCard': '此同步位置未加密。請在「加密」卡片中選擇一個選項。',
         'settings.syncBusyTryAgain': 'Mindwtr 正在完成其他操作。請稍後再試。',
+        'settings.syncWaitingForSync': '正在等待同步…',
         'settings.syncEncryptionFinishSetupFirst': '要變更加密，請先完成此同步方式的設定。加密變更只適用於已儲存的同步方式。',
         'settings.syncEncryptionPassphraseNeeded': '同步已停止：此位置的同步密碼短語無效。請重新輸入以繼續。',
         'settings.syncEncryptionStateUnavailable': '此裝置無法讀取本機加密狀態，因此同步已暫停。請重新啟動 Mindwtr 後再試一次。如果問題持續發生，請讓同步保持暫停，並在變更此同步設定前聯絡支援人員。',

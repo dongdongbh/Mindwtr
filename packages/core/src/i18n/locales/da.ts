@@ -1614,6 +1614,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncEncryptionEncryptLocation': 'Krypter denne synkroniseringsplacering',
     'settings.syncEncryptionChooseOnCard': 'Denne synkroniseringsplacering er ikke krypteret. Vælg en mulighed på kortet Kryptering.',
     'settings.syncBusyTryAgain': 'Mindwtr er ved at gøre noget andet færdigt. Prøv igen om lidt.',
+    'settings.syncWaitingForSync': 'Venter på synkronisering…',
     'settings.syncEncryptionFinishSetupFirst': 'Gør opsætningen af denne synkroniseringsmetode færdig for at ændre krypteringen. Ændringer af kryptering gælder kun en gemt synkroniseringsmetode.',
     'settings.syncEncryptionPassphraseNeeded':
         'Synkroniseringen stoppede: Adgangssætningen til denne placering virkede ikke. Indtast den igen for at fortsætte.',

@@ -1556,6 +1556,7 @@ export const huOverrides: Record<string, string> = {
     'settings.syncEncryptionEncryptLocation': 'Szinkronizálási hely titkosítása',
     'settings.syncEncryptionChooseOnCard': 'Ez a szinkronizálási hely nincs titkosítva. Válassz egy lehetőséget a Titkosítás kártyán.',
     'settings.syncBusyTryAgain': 'A Mindwtr egy másik műveletet fejez be. Próbáld újra egy kicsit később.',
+    'settings.syncWaitingForSync': 'Várakozás a szinkronizálásra…',
     'settings.syncEncryptionFinishSetupFirst': 'A titkosítás módosításához először fejezd be ennek a szinkronizálási módnak a beállítását. A titkosítás módosítása csak mentett szinkronizálási módra vonatkozik.',
     'settings.syncEncryptionPassphraseNeeded': 'A szinkronizálás leállt: a hely szinkronizálási jelmondata nem működött. Adja meg újra a folytatáshoz.',
     'settings.syncEncryptionStateUnavailable': 'A szinkronizálás szüneteltetve van, mert az eszköz nem tudta beolvasni a helyi titkosítási állapotát. Indítsa újra a Mindwtr-t, és próbálja meg újra. Ha a probléma továbbra is fennáll, tartsa szüneteltetve a szinkronizálást, és lépjen kapcsolatba az ügyfélszolgálattal, mielőtt módosítja ezt a szinkronizálási beállítást.',

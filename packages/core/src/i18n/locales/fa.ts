@@ -1580,6 +1580,7 @@ export const faOverrides: Record<string, string> = {
         'settings.syncEncryptionEncryptLocation': 'رمزگذاری این محل همگام‌سازی',
         'settings.syncEncryptionChooseOnCard': 'این محل همگام‌سازی رمزگذاری نشده است. یکی از گزینه‌های کارت رمزگذاری را انتخاب کنید.',
         'settings.syncBusyTryAgain': 'Mindwtr در حال تمام کردن کار دیگری است. کمی بعد دوباره امتحان کنید.',
+        'settings.syncWaitingForSync': 'در انتظار همگام‌سازی…',
         'settings.syncEncryptionFinishSetupFirst': 'برای تغییر رمزگذاری، ابتدا راه‌اندازی این روش همگام‌سازی را کامل کنید. تغییرات رمزگذاری فقط روی روش همگام‌سازی ذخیره‌شده اعمال می‌شوند.',
         'settings.syncEncryptionPassphraseNeeded': 'همگام‌سازی متوقف شد: عبارت عبور این محل کار نکرد. برای ادامه دوباره آن را وارد کنید.',
         'settings.syncEncryptionStateUnavailable': 'همگام‌سازی موقتاً متوقف شده است زیرا این دستگاه نتوانست وضعیت رمزگذاری محلی را بخواند. Mindwtr را دوباره راه‌اندازی کنید و دوباره تلاش کنید. اگر مشکل ادامه داشت، همگام‌سازی را متوقف نگه دارید و پیش از تغییر تنظیمات آن با پشتیبانی تماس بگیرید.',

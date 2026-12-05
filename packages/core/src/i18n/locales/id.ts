@@ -1576,6 +1576,7 @@ export const idOverrides: Record<string, string> = {
     'settings.syncEncryptionEncryptLocation': 'Enkripsi lokasi sinkronisasi ini',
     'settings.syncEncryptionChooseOnCard': 'Lokasi sinkronisasi ini tidak dienkripsi. Pilih salah satu opsi di kartu Enkripsi.',
     'settings.syncBusyTryAgain': 'Mindwtr sedang menyelesaikan pekerjaan lain. Coba lagi sebentar lagi.',
+    'settings.syncWaitingForSync': 'Menunggu sinkronisasi…',
     'settings.syncEncryptionFinishSetupFirst': 'Untuk mengubah enkripsi, selesaikan dulu penyiapan metode sinkronisasi ini. Perubahan enkripsi hanya berlaku untuk metode sinkronisasi yang sudah disimpan.',
     'settings.syncEncryptionPassphraseNeeded': 'Sinkronisasi dihentikan: frasa sandi sinkronisasi untuk lokasi ini tidak berfungsi. Masukkan kembali untuk melanjutkan.',
     'settings.syncEncryptionStateUnavailable': 'Sinkronisasi dijeda karena perangkat ini tidak dapat membaca status enkripsi lokalnya. Mulai ulang Mindwtr lalu coba lagi. Jika masalah berlanjut, biarkan sinkronisasi tetap dijeda dan hubungi dukungan sebelum mengubah pengaturan sinkronisasi ini.',
