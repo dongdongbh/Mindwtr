@@ -218,6 +218,10 @@ export function isPresetGlobalQuickAddShortcut(value?: string | null): boolean {
     return Boolean(value && PRESET_SHORTCUTS.has(value));
 }
 
+export function globalQuickAddShortcutForDiagnostics(value: GlobalQuickAddShortcutSetting): string {
+    return isPresetGlobalQuickAddShortcut(value) ? value : 'custom';
+}
+
 export function isValidGlobalQuickAddShortcut(value?: string | null): boolean {
     if (!value) return false;
     const trimmed = value.trim();

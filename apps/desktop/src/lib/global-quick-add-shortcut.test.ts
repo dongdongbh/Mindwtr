@@ -8,6 +8,7 @@ import {
     GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
     GLOBAL_QUICK_ADD_SHORTCUT_LEGACY,
     formatGlobalQuickAddShortcutForDisplay,
+    globalQuickAddShortcutForDiagnostics,
     getDefaultGlobalQuickAddShortcut,
     getGlobalQuickAddShortcutOptions,
     isPresetGlobalQuickAddShortcut,
@@ -230,5 +231,11 @@ describe('global quick add shortcut', () => {
             .toEqual({ shortcut: 'Control+Shift+C' });
         expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', ctrlKey: true }), 'windows'))
             .toEqual({ shortcut: 'Control+Space' });
+    });
+
+    it('names only presets in diagnostics, never a recorded combination', () => {
+        expect(globalQuickAddShortcutForDiagnostics(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT)).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT);
+        expect(globalQuickAddShortcutForDiagnostics(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED)).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED);
+        expect(globalQuickAddShortcutForDiagnostics('Shift+Super+K')).toBe('custom');
     });
 });

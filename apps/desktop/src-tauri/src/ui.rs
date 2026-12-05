@@ -426,11 +426,7 @@ fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<
         return Ok(None);
     }
 
-    if trimmed == GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_N
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_Q
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_LEGACY
-    {
+    if is_preset_global_quick_add_shortcut(trimmed) {
         return Ok(Some(trimmed.to_string()));
     }
 
@@ -480,6 +476,72 @@ pub(crate) fn apply_global_quick_add_shortcut(
     Ok(guard
         .clone()
         .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()))
+}
+
+fn is_preset_global_quick_add_shortcut(shortcut: &str) -> bool {
+    [
+        GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT,
+        GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_N,
+        GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_Q,
+        GLOBAL_QUICK_ADD_SHORTCUT_LEGACY,
+    ]
+    .contains(&shortcut)
+}
+
+fn custom_shortcut_shape(shortcut: &str) -> Option<(usize, &'static str)> {
+    use tauri_plugin_global_shortcut::{Code, Modifiers};
+    let trimmed = shortcut.trim();
+    if is_preset_global_quick_add_shortcut(trimmed) {
+        return None;
+    }
+    let parsed = trimmed
+        .parse::<tauri_plugin_global_shortcut::Shortcut>()
+        .ok()?;
+    let modifiers = [
+        Modifiers::CONTROL,
+        Modifiers::ALT,
+        Modifiers::SHIFT,
+        Modifiers::SUPER | Modifiers::META,
+    ]
+    .iter()
+    .filter(|modifier| parsed.mods.intersects(**modifier))
+    .count();
+    let code_name = parsed.key.to_string();
+    let class = if code_name.starts_with("Key") {
+        "letter"
+    } else if code_name.starts_with("Digit") {
+        "digit"
+    } else if is_function_key_code(parsed.key) {
+        "function"
+    } else if matches!(
+        parsed.key,
+        Code::Minus
+            | Code::Equal
+            | Code::BracketLeft
+            | Code::BracketRight
+            | Code::Backslash
+            | Code::Semicolon
+            | Code::Quote
+            | Code::Backquote
+            | Code::Comma
+            | Code::Period
+            | Code::Slash
+    ) {
+        "punctuation"
+    } else {
+        "named"
+    };
+    Some((modifiers, class))
+}
+
+fn kept_shortcut_kind(shortcut: &str) -> &'static str {
+    if shortcut.eq_ignore_ascii_case(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED) {
+        "disabled"
+    } else if is_preset_global_quick_add_shortcut(shortcut) {
+        "preset"
+    } else {
+        "custom"
+    }
 }
 
 fn replace_registered_shortcut(
@@ -534,22 +596,37 @@ pub(crate) fn set_global_quick_add_shortcut(
         });
     }
 
-    match apply_global_quick_add_shortcut(&app, &state, shortcut.as_deref()) {
+    let applied = apply_global_quick_add_shortcut(&app, &state, shortcut.as_deref());
+    if let Some((modifiers, class)) = shortcut.as_deref().and_then(custom_shortcut_shape) {
+        let outcome = if applied.is_ok() {
+            "registered"
+        } else {
+            "refused"
+        };
+        let os = std::env::consts::OS;
+        log::info!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}");
+        crate::logging::append_native_log_line(
+            &app,
+            &format!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}"),
+        );
+    }
+    match applied {
         Ok(applied) => Ok(GlobalQuickAddShortcutApplyResult {
             shortcut: applied,
             warning: None,
         }),
-        Err(error) => {
+        Err(_) => {
             let kept = state
                 .0
                 .lock()
                 .map_err(|_| "Shortcut state lock poisoned".to_string())?
                 .clone()
                 .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string());
-            log::warn!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept} error={error}");
+            let kept_kind = kept_shortcut_kind(&kept);
+            log::warn!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}");
             crate::logging::append_native_log_line(
                 &app,
-                &format!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept}"),
+                &format!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}"),
             );
             Ok(GlobalQuickAddShortcutApplyResult {
                 shortcut: kept,
@@ -1186,6 +1263,32 @@ mod tests {
             assert!(quick_add_show_needs_focus_call(os, false));
             assert!(quick_add_show_needs_focus_call(os, true));
         }
+    }
+
+    #[test]
+    fn custom_shortcut_shape_reports_only_modifier_count_and_key_class() {
+        assert_eq!(custom_shortcut_shape("Shift+Super+K"), Some((2, "letter")));
+        assert_eq!(
+            custom_shortcut_shape("Control+Alt+Shift+7"),
+            Some((3, "digit"))
+        );
+        assert_eq!(custom_shortcut_shape("F13"), Some((0, "function")));
+        assert_eq!(custom_shortcut_shape("Alt+Space"), Some((1, "named")));
+        assert_eq!(
+            custom_shortcut_shape("Control+Alt+Minus"),
+            Some((2, "punctuation"))
+        );
+        assert_eq!(custom_shortcut_shape("Control+Alt+M"), None);
+        assert_eq!(custom_shortcut_shape("CommandOrControl+Shift+A"), None);
+        assert_eq!(custom_shortcut_shape("disabled"), None);
+        assert_eq!(custom_shortcut_shape(""), None);
+    }
+
+    #[test]
+    fn kept_shortcut_kind_hides_custom_combinations() {
+        assert_eq!(kept_shortcut_kind("disabled"), "disabled");
+        assert_eq!(kept_shortcut_kind("Control+Alt+N"), "preset");
+        assert_eq!(kept_shortcut_kind("Shift+Super+K"), "custom");
     }
 
     #[test]

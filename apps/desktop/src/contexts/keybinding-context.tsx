@@ -14,6 +14,7 @@ import {
     applyGlobalQuickAddShortcut,
     formatGlobalQuickAddShortcutForDisplay,
     GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
+    globalQuickAddShortcutForDiagnostics,
     type GlobalQuickAddShortcutSetting,
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
@@ -1131,8 +1132,8 @@ export function KeybindingProvider({
                     force: true,
                     extra: {
                         releaseCheck: 'v1.3.4/global-shortcut-startup',
-                        requestedShortcut: quickAddShortcut,
-                        appliedShortcut,
+                        requestedShortcut: globalQuickAddShortcutForDiagnostics(quickAddShortcut),
+                        appliedShortcut: globalQuickAddShortcutForDiagnostics(appliedShortcut),
                         outcome: appliedShortcut === quickAddShortcut ? 'applied' : 'fallback',
                     },
                 });
