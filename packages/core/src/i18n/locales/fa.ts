@@ -2226,6 +2226,7 @@ export const faOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': 'یک کلید تغییردهنده دوم اضافه کنید تا میان‌بر جای میان‌بر برنامه‌ها، مانند کپی یا چسباندن، را نگیرد.',
         'settings.globalQuickAddShortcutTypesText': 'این ترکیب یک نویسه تایپ می‌کند. ترکیب دیگری انتخاب کنید.',
         'settings.globalQuickAddShortcutUnsupportedKey': 'از یک حرف، یک عدد، یک کلید عملکردی یا Space استفاده کنید.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS از قبل از این میان‌بر استفاده می‌کند. میان‌بر دیگری انتخاب کنید.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr نتوانست از {shortcut} استفاده کند. ممکن است سیستم یا برنامه‌ای دیگر از قبل از آن استفاده کند.',
         'settings.globalQuickAddShortcutWaylandDesc': 'در Wayland، این میان‌بر اغلب کار نمی‌کند. برای میان‌بری که همیشه کار کند، در تنظیمات دسکتاپ خود میان‌بری اضافه کنید که mindwtr --quick-add را اجرا کند.',
         'settings.windowDecorations': 'تزئینات پنجره',

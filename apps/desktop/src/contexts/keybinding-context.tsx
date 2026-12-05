@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { formatI18nTemplate, isSandboxMode, resolveFeatureFlags, shallow, useTaskStore } from '@mindwtr/core';
+import { isSandboxMode, resolveFeatureFlags, shallow, useTaskStore } from '@mindwtr/core';
 import { useLanguage } from './language-context';
 import { KeybindingHelpModal } from '../components/KeybindingHelpModal';
 import { isFlatpakRuntime, isLinuxRuntime, isTauriRuntime } from '../lib/runtime';
@@ -12,12 +12,11 @@ import { useUiStore } from '../store/ui-store';
 import { saveStoredFullscreen } from '../lib/window-state';
 import {
     applyGlobalQuickAddShortcut,
-    formatGlobalQuickAddShortcutForDisplay,
-    GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
     globalQuickAddShortcutForDiagnostics,
     type GlobalQuickAddShortcutSetting,
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
+    resolveGlobalQuickAddApplyOutcome,
 } from '../lib/global-quick-add-shortcut';
 import { areaFilterSelectionToFilters } from '@mindwtr/core';
 import type { TaskStatus } from '@mindwtr/core';
@@ -1116,6 +1115,7 @@ export function KeybindingProvider({
 
 
     const isStoreHydrated = Boolean(settings.deviceId);
+    const startupShortcutAppliedRef = useRef(false);
     useEffect(() => {
         if (sandboxMode || isTest || !isTauriRuntime() || !isStoreHydrated) return;
         let cancelled = false;
@@ -1137,19 +1137,23 @@ export function KeybindingProvider({
                         outcome: appliedShortcut === quickAddShortcut ? 'applied' : 'fallback',
                     },
                 });
-                const shortcutTaken = appliedShortcut !== quickAddShortcut
-                    && quickAddShortcut !== GLOBAL_QUICK_ADD_SHORTCUT_DISABLED
-                    && !isFlatpakRuntime();
-                if (shortcutTaken) {
-                    const translate = translateRef.current;
-                    showToast(formatI18nTemplate(translate('settings.globalQuickAddShortcutTaken'), {
-                        shortcut: formatGlobalQuickAddShortcutForDisplay(quickAddShortcut, isMac, translate),
-                    }), 'info', 6000);
+                const isStartup = !startupShortcutAppliedRef.current;
+                startupShortcutAppliedRef.current = true;
+                const outcome = resolveGlobalQuickAddApplyOutcome({
+                    requested: quickAddShortcut,
+                    applied: appliedShortcut,
+                    isStartup,
+                    isFlatpak: isFlatpakRuntime(),
+                    isMac,
+                    translate: translateRef.current,
+                });
+                if (outcome.takenNotice) {
+                    showToast(outcome.takenNotice, 'info', 6000);
                 } else if (result?.warning) {
                     showToast(result.warning, 'info', 6000);
                 }
-                if (appliedShortcut !== quickAddShortcut) {
-                    updateSettings({ globalQuickAddShortcut: appliedShortcut })
+                if (outcome.persist) {
+                    updateSettings({ globalQuickAddShortcut: outcome.persist })
                         .catch((error) => reportError('Failed to persist quick add shortcut fallback', error));
                 }
             })

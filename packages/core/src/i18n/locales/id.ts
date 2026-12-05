@@ -2221,6 +2221,7 @@ export const idOverrides: Record<string, string> = {
     'settings.globalQuickAddShortcutNeedsSecondModifier': 'Tambahkan tombol pengubah kedua agar pintasan tidak menggantikan pintasan aplikasi seperti salin atau tempel.',
     'settings.globalQuickAddShortcutTypesText': 'Kombinasi ini mengetik karakter. Pilih yang lain.',
     'settings.globalQuickAddShortcutUnsupportedKey': 'Gunakan huruf, angka, tombol fungsi, atau Space.',
+    'settings.globalQuickAddShortcutSystemShortcut': 'macOS sudah menggunakan pintasan ini. Pilih yang lain.',
     'settings.globalQuickAddShortcutTaken': 'Mindwtr tidak dapat menggunakan {shortcut}. Sistem atau aplikasi lain mungkin sudah menggunakannya.',
     'settings.globalQuickAddShortcutWaylandDesc': 'Di Wayland, pintasan ini sering tidak berfungsi. Untuk pintasan yang selalu berfungsi, tambahkan satu di pengaturan desktop Anda yang menjalankan mindwtr --quick-add.',
     'settings.windowDecorations': 'Dekorasi jendela',

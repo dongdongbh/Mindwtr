@@ -2252,6 +2252,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': '修飾キーをもう 1 つ追加してください。コピーや貼り付けなど、アプリのショートカットを置き換えないようにするためです。',
         'settings.globalQuickAddShortcutTypesText': 'この組み合わせは文字が入力されます。別の組み合わせを選んでください。',
         'settings.globalQuickAddShortcutUnsupportedKey': '文字、数字、ファンクションキー、Space のいずれかを使ってください。',
+        'settings.globalQuickAddShortcutSystemShortcut': 'このショートカットは macOS がすでに使用しています。別のショートカットを選んでください。',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr は {shortcut} を使用できませんでした。システムまたは他のアプリがすでに使用している可能性があります。',
         'settings.globalQuickAddShortcutWaylandDesc': 'Wayland では、このショートカットは動作しないことがよくあります。常に動作するショートカットを使うには、デスクトップの設定で mindwtr --quick-add を実行するショートカットを追加してください。',
         'settings.windowDecorations': 'ウィンドウの枠',

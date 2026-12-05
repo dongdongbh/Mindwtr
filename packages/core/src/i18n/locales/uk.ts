@@ -2191,6 +2191,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.globalQuickAddShortcutNeedsSecondModifier": "Додайте другу клавішу-модифікатор, щоб ярлик не замінював ярлик програми, як-от копіювання чи вставлення.",
     "settings.globalQuickAddShortcutTypesText": "Ця комбінація вводить символ. Виберіть іншу.",
     "settings.globalQuickAddShortcutUnsupportedKey": "Використайте літеру, цифру, функціональну клавішу або Space.",
+    "settings.globalQuickAddShortcutSystemShortcut": "macOS уже використовує цей ярлик. Виберіть інший.",
     "settings.globalQuickAddShortcutTaken": "Mindwtr не зміг використати {shortcut}. Можливо, його вже використовує система або інша програма.",
     "settings.globalQuickAddShortcutWaylandDesc": "У Wayland цей ярлик часто не працює. Щоб мати ярлик, який працює завжди, додайте в налаштуваннях робочого столу ярлик, який запускає mindwtr --quick-add.",
     "settings.windowDecorations": "Віконні прикраси",

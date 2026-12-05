@@ -410,6 +410,7 @@ const technicalTermsByKey: Record<string, readonly string[]> = {
     'settings.globalQuickAddShortcutNeedsModifierMac': ['Cmd', 'Ctrl', 'Option'],
     'settings.globalQuickAddShortcutNeedsModifier': ['Ctrl', 'Alt', 'Super'],
     'settings.globalQuickAddShortcutUnsupportedKey': ['Space'],
+    'settings.globalQuickAddShortcutSystemShortcut': ['macOS'],
     'settings.globalQuickAddShortcutWaylandDesc': ['Wayland', 'mindwtr --quick-add'],
 };
 

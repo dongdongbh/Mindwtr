@@ -2186,6 +2186,7 @@ export const esOverrides: Record<string, string> = {
 'settings.globalQuickAddShortcutNeedsSecondModifier': "Añade una segunda tecla modificadora para que el atajo no reemplace un atajo de la aplicación, como copiar o pegar.",
 'settings.globalQuickAddShortcutTypesText': "Esta combinación escribe un carácter. Elige otra.",
 'settings.globalQuickAddShortcutUnsupportedKey': "Usa una letra, un número, una tecla de función o Space.",
+'settings.globalQuickAddShortcutSystemShortcut': "macOS ya usa este atajo. Elige otro.",
 'settings.globalQuickAddShortcutTaken': "Mindwtr no pudo usar {shortcut}. Puede que el sistema u otra aplicación ya lo esté usando.",
 'settings.globalQuickAddShortcutWaylandDesc': "En Wayland, este atajo a menudo no funciona. Para tener un atajo que siempre funcione, añade uno en los ajustes de tu escritorio que ejecute mindwtr --quick-add.",
 'settings.windowDecorations': "Decoraciones de ventana",

@@ -2327,6 +2327,7 @@ export const itOverrides: Record<string, string> = {
         "settings.globalQuickAddShortcutNeedsSecondModifier": "Aggiungi un secondo tasto modificatore, così la scorciatoia non sostituisce una scorciatoia dell’app, come copia o incolla.",
         "settings.globalQuickAddShortcutTypesText": "Questa combinazione digita un carattere. Scegline un’altra.",
         "settings.globalQuickAddShortcutUnsupportedKey": "Usa una lettera, un numero, un tasto funzione o Space.",
+        "settings.globalQuickAddShortcutSystemShortcut": "macOS usa già questa scorciatoia. Scegline un’altra.",
         "settings.globalQuickAddShortcutTaken": "Mindwtr non ha potuto usare {shortcut}. Il sistema o un’altra app potrebbe già usarla.",
         "settings.globalQuickAddShortcutWaylandDesc": "Su Wayland questa scorciatoia spesso non funziona. Per una scorciatoia che funzioni sempre, aggiungine una nelle impostazioni del desktop che esegua mindwtr --quick-add.",
         'settings.windowDecorations': 'Decorazioni finestra',

@@ -2190,6 +2190,7 @@ export const huOverrides: Record<string, string> = {
     'settings.globalQuickAddShortcutNeedsSecondModifier': 'Adj hozzá egy második módosítóbillentyűt, hogy a gyorsbillentyű ne írjon felül egy alkalmazásbeli gyorsbillentyűt, például a másolást vagy a beillesztést.',
     'settings.globalQuickAddShortcutTypesText': 'Ez a kombináció karaktert gépel be. Válassz másikat.',
     'settings.globalQuickAddShortcutUnsupportedKey': 'Használj betűt, számot, funkcióbillentyűt vagy Space billentyűt.',
+    'settings.globalQuickAddShortcutSystemShortcut': 'A macOS már használja ezt a gyorsbillentyűt. Válassz másikat.',
     'settings.globalQuickAddShortcutTaken': 'A Mindwtr nem tudta használni ezt: {shortcut}. A rendszer vagy egy másik alkalmazás már használhatja.',
     'settings.globalQuickAddShortcutWaylandDesc': 'Waylanden ez a gyorsbillentyű gyakran nem működik. Ha olyan gyorsbillentyűt szeretnél, amely mindig működik, adj hozzá az asztali környezet beállításaiban egyet, amely a mindwtr --quick-add parancsot futtatja.',
     'settings.windowDecorations': 'Ablakdíszítések',

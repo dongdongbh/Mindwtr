@@ -233,7 +233,9 @@ export function isValidGlobalQuickAddShortcut(value?: string | null): boolean {
 
 export type ShortcutRecorderPlatform = 'mac' | 'windows' | 'linux';
 
-export type ShortcutRecorderProblem = 'needsModifier' | 'needsSecondModifier' | 'typesText' | 'unsupportedKey';
+export type ShortcutRecorderProblem = 'needsModifier' | 'needsSecondModifier' | 'typesText' | 'unsupportedKey' | 'systemShortcut';
+
+const MAC_SYSTEM_SHORTCUTS = new Set(['Super+Space', 'Control+Space', 'Super+Tab']);
 
 export type RecordedGlobalQuickAddShortcut =
     | { shortcut: GlobalQuickAddShortcutSetting }
@@ -293,16 +295,16 @@ export function recordGlobalQuickAddShortcut(
     if (modifierCount < 2 && !(event.code in NON_PRINTING_CODES) && !isFunctionShortcutKey(key)) {
         return { problem: 'needsSecondModifier' };
     }
-    return {
-        shortcut: formatCanonicalShortcut({
-            ctrl: event.ctrlKey,
-            alt: event.altKey,
-            shift: event.shiftKey,
-            meta: event.metaKey,
-            commandOrControl: false,
-            key,
-        }),
-    };
+    const shortcut = formatCanonicalShortcut({
+        ctrl: event.ctrlKey,
+        alt: event.altKey,
+        shift: event.shiftKey,
+        meta: event.metaKey,
+        commandOrControl: false,
+        key,
+    });
+    if (platform === 'mac' && MAC_SYSTEM_SHORTCUTS.has(shortcut)) return { problem: 'systemShortcut' };
+    return { shortcut };
 }
 
 export function getDefaultGlobalQuickAddShortcut(
@@ -402,6 +404,36 @@ export function formatGlobalQuickAddShortcutForDisplay(
     if (parsed.meta) parts.push(isMac ? 'Cmd' : 'Super');
     parts.push(SHORTCUT_KEY_TO_DISPLAY[parsed.key] ?? parsed.key);
     return parts.join('+');
+}
+
+export type GlobalQuickAddApplyOutcome = {
+    persist: GlobalQuickAddShortcutSetting | null;
+    takenNotice: string | null;
+};
+
+export function resolveGlobalQuickAddApplyOutcome({
+    requested,
+    applied,
+    isStartup,
+    isFlatpak,
+    isMac,
+    translate,
+}: {
+    requested: GlobalQuickAddShortcutSetting;
+    applied: GlobalQuickAddShortcutSetting;
+    isStartup: boolean;
+    isFlatpak: boolean;
+    isMac: boolean;
+    translate: TranslateFn;
+}): GlobalQuickAddApplyOutcome {
+    if (applied === requested) return { persist: null, takenNotice: null };
+    const taken = requested !== GLOBAL_QUICK_ADD_SHORTCUT_DISABLED && !isFlatpak;
+    const takenNotice = taken
+        ? formatI18nTemplate(translate('settings.globalQuickAddShortcutTaken'), {
+            shortcut: formatGlobalQuickAddShortcutForDisplay(requested, isMac, translate),
+        })
+        : null;
+    return { persist: taken && isStartup ? null : applied, takenNotice };
 }
 
 export type GlobalQuickAddShortcutApplyResult = {

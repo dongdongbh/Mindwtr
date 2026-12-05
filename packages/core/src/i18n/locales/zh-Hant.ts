@@ -2110,6 +2110,7 @@ export const zhHant: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': '請再新增一個修飾鍵，以免此快捷方式取代複製、貼上等應用程式快捷方式。',
         'settings.globalQuickAddShortcutTypesText': '此組合會輸入字元，請選擇其他組合。',
         'settings.globalQuickAddShortcutUnsupportedKey': '請使用字母、數字、功能鍵或 Space。',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS 已使用此快捷方式。請選擇其他快捷方式。',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr 無法使用 {shortcut}。系統或其他應用程式可能已在使用。',
         'settings.globalQuickAddShortcutWaylandDesc': '在 Wayland 上，此快捷方式經常無法使用。若需要一律可用的快捷方式，請在桌面設定中新增一個執行 mindwtr --quick-add 的快捷方式。',
         'settings.windowDecorations': '窗飾',

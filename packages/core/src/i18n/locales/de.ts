@@ -1583,6 +1583,7 @@ export const deOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': 'Füge eine zweite Modifikatortaste hinzu, damit das Kürzel kein App-Kürzel wie Kopieren oder Einfügen ersetzt.',
         'settings.globalQuickAddShortcutTypesText': 'Diese Kombination tippt ein Zeichen. Wähle eine andere.',
         'settings.globalQuickAddShortcutUnsupportedKey': 'Verwende einen Buchstaben, eine Zahl, eine Funktionstaste oder Space.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS verwendet dieses Kürzel bereits. Wähle ein anderes.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr konnte {shortcut} nicht verwenden. Das System oder eine andere App nutzt es möglicherweise bereits.',
         'settings.globalQuickAddShortcutWaylandDesc': 'Unter Wayland funktioniert dieses Kürzel oft nicht. Für ein Kürzel, das immer funktioniert, füge in den Desktop-Einstellungen eines hinzu, das mindwtr --quick-add ausführt.',
         'settings.windowDecorations': 'Fensterdekorationen',

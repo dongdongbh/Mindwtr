@@ -2254,6 +2254,7 @@ export const en: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': 'Add a second modifier key, so the shortcut does not replace an app shortcut such as copy or paste.',
         'settings.globalQuickAddShortcutTypesText': 'This combination types a character. Choose another.',
         'settings.globalQuickAddShortcutUnsupportedKey': 'Use a letter, a number, a function key, or Space.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS already uses this shortcut. Choose another.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr could not use {shortcut}. The system or another app may already use it.',
         'settings.globalQuickAddShortcutWaylandDesc': 'On Wayland, this shortcut often does not work. For a shortcut that always works, add one in your desktop settings that runs mindwtr --quick-add.',
         'settings.windowDecorations': 'Window decorations',

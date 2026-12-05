@@ -637,6 +637,7 @@ const RECORDER_PROBLEM_KEYS: Record<ShortcutRecorderProblem, string> = {
     needsSecondModifier: 'settings.globalQuickAddShortcutNeedsSecondModifier',
     typesText: 'settings.globalQuickAddShortcutTypesText',
     unsupportedKey: 'settings.globalQuickAddShortcutUnsupportedKey',
+    systemShortcut: 'settings.globalQuickAddShortcutSystemShortcut',
 };
 
 type KeyboardLayoutNavigator = Navigator & {

@@ -2004,6 +2004,7 @@ export const koOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': '보조 키를 하나 더 추가하여 단축키가 복사나 붙여넣기 같은 앱 단축키를 대체하지 않도록 하세요.',
         'settings.globalQuickAddShortcutTypesText': '이 조합은 문자를 입력합니다. 다른 조합을 선택하세요.',
         'settings.globalQuickAddShortcutUnsupportedKey': '문자, 숫자, 기능 키 또는 Space를 사용하세요.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS에서 이미 이 단축키를 사용 중입니다. 다른 단축키를 선택하세요.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr에서 {shortcut}을(를) 사용할 수 없습니다. 시스템이나 다른 앱에서 이미 사용 중일 수 있습니다.',
         'settings.globalQuickAddShortcutWaylandDesc': 'Wayland에서는 이 단축키가 작동하지 않는 경우가 많습니다. 항상 작동하는 단축키를 쓰려면 데스크톱 설정에서 mindwtr --quick-add를 실행하는 단축키를 추가하세요.',
         'settings.windowDecorations': '창 테두리',

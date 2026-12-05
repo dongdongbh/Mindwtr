@@ -2298,6 +2298,7 @@ export const daOverrides: Record<string, string> = {
     'settings.globalQuickAddShortcutNeedsSecondModifier': 'Tilføj en ekstra modifikatortast, så genvejen ikke erstatter en app-genvej som kopiér eller sæt ind.',
     'settings.globalQuickAddShortcutTypesText': 'Denne kombination skriver et tegn. Vælg en anden.',
     'settings.globalQuickAddShortcutUnsupportedKey': 'Brug et bogstav, et tal, en funktionstast eller Space.',
+    'settings.globalQuickAddShortcutSystemShortcut': 'macOS bruger allerede denne genvej. Vælg en anden.',
     'settings.globalQuickAddShortcutTaken': 'Mindwtr kunne ikke bruge {shortcut}. Systemet eller en anden app bruger den måske allerede.',
     'settings.globalQuickAddShortcutWaylandDesc': 'På Wayland virker denne genvej ofte ikke. For en genvej, der altid virker, skal du tilføje en i dine skrivebordsindstillinger, som kører mindwtr --quick-add.',
     'settings.windowDecorations': 'Vinduesdekorationer',

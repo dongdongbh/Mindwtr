@@ -1856,6 +1856,7 @@ export const frOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': 'Ajoutez une deuxième touche de modification pour que le raccourci ne remplace pas un raccourci d’application, comme copier ou coller.',
         'settings.globalQuickAddShortcutTypesText': 'Cette combinaison saisit un caractère. Choisissez-en une autre.',
         'settings.globalQuickAddShortcutUnsupportedKey': 'Utilisez une lettre, un chiffre, une touche de fonction ou Space.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS utilise déjà ce raccourci. Choisissez-en un autre.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr n’a pas pu utiliser {shortcut}. Le système ou une autre application l’utilise peut-être déjà.',
         'settings.globalQuickAddShortcutWaylandDesc': 'Sous Wayland, ce raccourci ne fonctionne souvent pas. Pour un raccourci qui fonctionne toujours, ajoutez-en un dans les paramètres de votre bureau qui exécute mindwtr --quick-add.',
         'settings.windowDecorations': 'Décorations de fenêtres',

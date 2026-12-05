@@ -16,6 +16,7 @@ import {
     matchesGlobalQuickAddShortcut,
     normalizeGlobalQuickAddShortcut,
     recordGlobalQuickAddShortcut,
+    resolveGlobalQuickAddApplyOutcome,
 } from './global-quick-add-shortcut';
 
 const translateEnglish = (key: string) => en[key] ?? key;
@@ -237,5 +238,48 @@ describe('global quick add shortcut', () => {
         expect(globalQuickAddShortcutForDiagnostics(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT)).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT);
         expect(globalQuickAddShortcutForDiagnostics(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED)).toBe(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED);
         expect(globalQuickAddShortcutForDiagnostics('Shift+Super+K')).toBe('custom');
+    });
+
+    const applyOutcome = (overrides: Partial<Parameters<typeof resolveGlobalQuickAddApplyOutcome>[0]>) => resolveGlobalQuickAddApplyOutcome({
+        requested: 'Shift+Super+K',
+        applied: GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT,
+        isStartup: true,
+        isFlatpak: false,
+        isMac: true,
+        translate: translateEnglish,
+        ...overrides,
+    });
+
+    it('keeps the saved shortcut and shows the taken notice when it is taken at startup', () => {
+        expect(applyOutcome({})).toEqual({
+            persist: null,
+            takenNotice: 'Mindwtr could not use Shift+Cmd+K. The system or another app may already use it.',
+        });
+    });
+
+    it('reverts the setting to the shortcut that stayed active when a newly chosen one is taken', () => {
+        expect(applyOutcome({ isStartup: false })).toEqual({
+            persist: GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT,
+            takenNotice: 'Mindwtr could not use Shift+Cmd+K. The system or another app may already use it.',
+        });
+    });
+
+    it('still saves the fallback in Flatpak and changes nothing when the shortcut applied', () => {
+        expect(applyOutcome({ isFlatpak: true, applied: GLOBAL_QUICK_ADD_SHORTCUT_DISABLED }))
+            .toEqual({ persist: GLOBAL_QUICK_ADD_SHORTCUT_DISABLED, takenNotice: null });
+        expect(applyOutcome({ applied: 'Shift+Super+K' })).toEqual({ persist: null, takenNotice: null });
+    });
+
+    it('refuses macOS system shortcuts in the recorder', () => {
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', metaKey: true }), 'mac'))
+            .toEqual({ problem: 'systemShortcut' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', ctrlKey: true }), 'mac'))
+            .toEqual({ problem: 'systemShortcut' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Tab', key: 'Tab', metaKey: true }), 'mac'))
+            .toEqual({ problem: 'systemShortcut' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', altKey: true }), 'mac'))
+            .toEqual({ shortcut: 'Alt+Space' });
+        expect(recordGlobalQuickAddShortcut(keydown({ code: 'Space', key: ' ', ctrlKey: true }), 'linux'))
+            .toEqual({ shortcut: 'Control+Space' });
     });
 });

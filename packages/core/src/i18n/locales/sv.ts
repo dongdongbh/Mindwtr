@@ -2221,6 +2221,7 @@ export const svOverrides: Record<string, string> = {
         'settings.globalQuickAddShortcutNeedsSecondModifier': 'Lägg till en andra modifierarknapp så att genvägen inte ersätter en appgenväg som kopiera eller klistra in.',
         'settings.globalQuickAddShortcutTypesText': 'Den här kombinationen skriver ett tecken. Välj en annan.',
         'settings.globalQuickAddShortcutUnsupportedKey': 'Använd en bokstav, en siffra, en funktionstangent eller Space.',
+        'settings.globalQuickAddShortcutSystemShortcut': 'macOS använder redan den här genvägen. Välj en annan.',
         'settings.globalQuickAddShortcutTaken': 'Mindwtr kunde inte använda {shortcut}. Systemet eller en annan app kan redan använda den.',
         'settings.globalQuickAddShortcutWaylandDesc': 'I Wayland fungerar den här genvägen ofta inte. För en genväg som alltid fungerar lägger du till en i skrivbordsinställningarna som kör mindwtr --quick-add.',
         'settings.windowDecorations': 'Fönsterdekorationer',
