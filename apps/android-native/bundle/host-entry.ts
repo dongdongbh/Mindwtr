@@ -9264,6 +9264,7 @@ globalThis.MindwtrHost = {
     },
     iosForegroundSync(name: string, json: string, cleanup: unknown, currentTargetURI?: unknown, dropboxControl?: unknown): string {
         return submit(async (signal) => {
+            const commandStartedAt = Date.now();
             if (iosForegroundFailure) throw iosForegroundFailure;
             const unavailable = () => new Error('NOT_READY: Foreground sync is unavailable');
             const IOS_STORED_SYNC_COMMANDS = ['syncStored', 'syncResume', 'syncLeave', 'syncChange', 'syncPush', 'syncPull'];
@@ -9463,7 +9464,8 @@ globalThis.MindwtrHost = {
                     await diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios', message: 'Native iOS Dropbox saved backend checked',
                         context: { releaseCheck: 'v1.4.0/ios-dropbox-saved', operation: name, outcome: saved ? 'saved' : 'not-saved', connected: String(connected) } }, { force: true });
                 } catch { }
-                if (currentTargetURI === undefined && !((name === 'syncChange' || name === 'syncPush') && storedResult?.skipped)
+                const quietSettingsRead = ['openSyncSettings', 'syncSettings', 'closeSyncSettings'].includes(name) && result.ok && Date.now() - commandStartedAt < 2_000;
+                if (currentTargetURI === undefined && !quietSettingsRead && !((name === 'syncChange' || name === 'syncPush') && storedResult?.skipped)
                     && (name !== 'projectAttachmentDownload' || result.ok && result.value && typeof result.value === 'object'
                     && 'status' in result.value && result.value.status === 'available')) try {
                     const diagnostic = name === 'projectAttachmentDownload' ? { message: 'Native iOS Project file availability settled', releaseCheck: 'v1.3.5/ios-project-file-download' }

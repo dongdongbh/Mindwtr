@@ -44386,6 +44386,75 @@ extension FoundationUITests {
         for line in lines { XCTAssertFalse(line.contains("(log:") || line.contains("redacted") || line.contains("SyncEncryption"), line) }
     }
 
+    private func openEnablePassphraseFields(_ app: XCUIApplication) -> (XCUIElement, XCUIElement) {
+        let screen = app.scrollViews["sync-screen"]
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 60); revealPagedElement(app, open, in: screen)
+        boardTap(app, "sync-encryption-open-enable")
+        let first = app.secureTextFields["sync-encryption-next"], second = app.secureTextFields["sync-encryption-confirm"]
+        boardEnabled(first, timeout: 30); revealPagedElement(app, first, in: screen)
+        return (first, second)
+    }
+
+    private func assertPassphraseFieldsKeep(_ app: XCUIApplication, _ fields: [XCUIElement], count: Int) {
+        for field in fields { XCTAssertEqual((field.value as? String ?? "").count, count, "The field keeps every character") }
+        let enable = app.buttons["sync-encryption-enable"]
+        revealPagedElement(app, enable, in: app.scrollViews["sync-screen"])
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: enable); waitForExpectations(timeout: 10)
+    }
+
+    private func openDropboxWithEncryptionOff(_ extraArguments: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("passphrase-typing-162", "Passphrase typing 162")]))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"] + extraArguments
+        app.launch()
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let screen = app.scrollViews["sync-screen"]
+        let dropbox = app.buttons["sync-option-dropbox"]
+        boardEnabled(dropbox, timeout: 30); revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: screen); boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        return app
+    }
+
+    func testEncryptionPassphraseKeepsEveryCharacterWhileSettingsRereads() {
+        let app = openDropboxWithEncryptionOff(["--native-sync-settings-reread-while-typing"]); defer { app.terminate() }
+        let (first, second) = openEnablePassphraseFields(app), phrase = "synthetic typed phrase 25"
+        first.tap(); first.typeText(phrase)
+        revealPagedElement(app, second, in: app.scrollViews["sync-screen"])
+        second.tap(); second.typeText(phrase)
+        assertPassphraseFieldsKeep(app, [first, second], count: phrase.count)
+    }
+
+    func testEncryptionPassphraseKeepsEveryCharacterWhenTypedFast() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        let (first, second) = openEnablePassphraseFields(app), phrase = "synthetic typed phrase 25"
+        first.tap(); first.typeText(phrase)
+        revealPagedElement(app, second, in: app.scrollViews["sync-screen"])
+        second.tap(); second.typeText(phrase)
+        assertPassphraseFieldsKeep(app, [first, second], count: phrase.count)
+    }
+
+    func testEncryptionPassphraseKeepsEveryCharacterWhenPasted() throws {
+        let phrase = "synthetic pasted phrase 1"
+        UIPasteboard.general.string = phrase
+        guard UIPasteboard.general.string == phrase else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate(); UIPasteboard.general.string = "" }
+        let (first, second) = openEnablePassphraseFields(app)
+        for field in [first, second] {
+            revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
+            field.tap(); field.press(forDuration: 1.2)
+            let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+            XCTAssertTrue(paste.waitForExistence(timeout: 5), "The field offers Paste")
+            paste.tap()
+        }
+        assertPassphraseFieldsKeep(app, [first, second], count: phrase.count)
+    }
+
     func testSyncNowOnAPlaintextLocationWaitingForTheChoiceExplainsTheCard() {
         let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
         relaunchOnPlaintextDropboxCard(app)

@@ -87,3 +87,12 @@ test('opening Settings › Sync on iOS with directory File Sync never asks for t
     expect(opened).toMatchObject({ ok: true, value: { ok: true } });
     expect(log()).not.toContain('fileList');
 });
+
+test('opening, reading and closing Settings › Sync write no settle line, so the Diagnostics log keeps room for real syncs', async () => {
+    const { host, settle, log } = await openIosHost(new Map());
+    expect(await settle(host.iosForegroundSync('openSyncSettings', '{}', () => '{}'))).toMatchObject({ ok: true });
+    expect(await settle(host.iosForegroundSync('syncSettings', '{}', () => '{}'))).toMatchObject({ ok: true });
+    expect(await settle(host.iosForegroundSync('closeSyncSettings', '{}', () => '{}'))).toMatchObject({ ok: true });
+    for (let step = 0; step < 20; step++) await new Promise((done) => setTimeout(done, 0));
+    expect(log()).not.toContain('Native iOS foreground Sync command settled');
+});

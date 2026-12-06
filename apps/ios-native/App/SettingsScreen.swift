@@ -713,6 +713,7 @@ struct SettingsScreen: View {
     @State private var syncCloudKitHistoryExpanded = false
     private enum SyncField: Hashable { case url, username, password, token, encryption(String) }
     @FocusState private var syncField: SyncField?
+    @State private var syncPassphraseDrafts: [String: String] = [:]
     @State private var notificationPicker: String?
     @State private var notificationDayDraft = 0
     @State private var notificationDefaultDraft = "send"
@@ -1191,6 +1192,7 @@ struct SettingsScreen: View {
             }.padding(16).foregroundStyle(palette.text)
         }.accessibilityIdentifier("sync-screen")
             .overlay(alignment: .bottom) { SyncErrorToastOverlay(model: model, palette: palette) }
+            .onChange(of: model.settingsSyncPassphraseEpoch) { syncPassphraseDrafts = [:] }
     }
 
     private var appleRemindersContent: some View {
@@ -1311,13 +1313,13 @@ struct SettingsScreen: View {
         case "field":
             VStack(alignment: .leading, spacing: 8) {
                 Text(row.text("label")).rnFont(14, .semibold)
-                SecureField(row.text("label"), text: Binding(get: { model.settingsSyncPassphrase(row.text("field")) },
-                    set: { model.setSettingsSyncPassphrase($0, field: row.text("field")) }))
+                SecureField(row.text("label"), text: Binding(get: { syncPassphraseDrafts[row.text("field")] ?? model.settingsSyncPassphrase(row.text("field")) },
+                    set: { syncPassphraseDrafts[row.text("field")] = $0; model.setSettingsSyncPassphrase($0, field: row.text("field")) }))
                     .textInputAutocapitalization(.never).autocorrectionDisabled().privacySensitive()
                     .focused($syncField, equals: .encryption(row.text("field"))).submitLabel(.done).onSubmit { syncField = nil }
                     .rnFont(16).padding(12).frame(minHeight: 44)
                     .background(palette.bg, in: RoundedRectangle(cornerRadius: 8))
-                    .disabled(!model.settingsSyncCanEdit || model.settingsSyncChecking || model.settingsSyncDraftDirty)
+                    .disabled(!model.settingsSyncCanEdit || model.settingsSyncDraftDirty)
                     .accessibilityLabel(row.text("label")).accessibilityIdentifier("sync-encryption-" + row.text("field"))
                 if let tooLong = model.settingsSyncPassphraseTooLong(row.text("field")) {
                     Text(tooLong).rnFont(14).foregroundStyle(palette.danger)
@@ -1326,7 +1328,7 @@ struct SettingsScreen: View {
             }
         case "action":
             let action = row.object("action")
-            Button { syncField = nil; Task { await model.performSettingsSyncEncryption(action) } } label: {
+            Button { syncField = nil; let typed = syncPassphraseDrafts; Task { await model.performSettingsSyncEncryption(action, typedPassphrases: typed) } } label: {
                 Text(row.text("label")).rnFont(15, .semibold)
                     .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }.buttonStyle(.bordered).tint(palette.tint)

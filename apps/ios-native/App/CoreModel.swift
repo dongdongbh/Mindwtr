@@ -815,7 +815,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsSyncToken = ""
     private var settingsSyncTokenEdited = false
     private(set) var settingsSyncAllowInsecure = false
-    private var settingsSyncPassphrases: [String: String] = [:]
+    private var settingsSyncPassphrases: [String: String] = [:] {
+        didSet { if settingsSyncPassphrases.isEmpty { settingsSyncPassphraseEpoch &+= 1 } }
+    }
+    private(set) var settingsSyncPassphraseEpoch = 0
     struct SettingsSyncErrorToast: Equatable {
         let id = UUID()
         let title: String
@@ -987,6 +990,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var settingsSyncEncryptionTypedThrowOnce = false
     private var settingsSyncEncryptionTypedDelayOnce = false
     private var settingsSyncEncryptionTypedHolding = false
+    private var settingsSyncRereadWhileTypingOnce = false
     #endif
     var settingsSyncEncryptionTypedHeld: Bool {
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -8120,6 +8124,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     settingsSyncTestThrowOnce = arguments.contains("--native-sync-command-throw-once")
                     settingsSyncEncryptionTypedThrowOnce = arguments.contains("--native-encryption-typed-throw-once")
                     settingsSyncEncryptionTypedDelayOnce = arguments.contains("--native-encryption-typed-delay-once")
+                    settingsSyncRereadWhileTypingOnce = arguments.contains("--native-sync-settings-reread-while-typing")
                     startupSyncTestThrowOnce = arguments.contains("--native-startup-sync-command-throw-once")
                     resumeSyncTestThrowOnce = arguments.contains("--native-resume-sync-command-throw-once")
                     pullSyncTestDelayOnce = arguments.contains("--native-sync-pull-delay-once")
@@ -14613,8 +14618,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return row.text("tooLong")
     }
     func setSettingsSyncPassphrase(_ value: String, field: String) {
-        guard settingsSyncTypingOpen, !settingsSyncDraftDirty, !settingsSyncChecking, settingsSyncEncryptionField(field) != nil else { return }
+        guard settingsSyncTypingOpen, !settingsSyncDraftDirty, settingsSyncEncryptionField(field) != nil else { return }
         settingsSyncPassphrases[field] = value
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if settingsSyncRereadWhileTypingOnce, !value.isEmpty {
+            settingsSyncRereadWhileTypingOnce = false
+            settingsSyncChecking = true
+            Task { try? await Task.sleep(nanoseconds: 1_500_000_000); settingsSyncChecking = false }
+        }
+        #endif
     }
     func settingsSyncEncryptionActionID(_ action: CoreObject) -> String {
         if action.text("type") == "submit" { return action.text("flow") }
@@ -14667,8 +14679,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return reply
     }
 
-    func performSettingsSyncEncryption(_ action: CoreObject) async {
+    func performSettingsSyncEncryption(_ action: CoreObject, typedPassphrases: [String: String] = [:]) async {
         refreshNativeDropboxAuthorization()
+        if action.text("type") == "submit" {
+            for (field, value) in typedPassphrases where settingsSyncEncryptionField(field) != nil { settingsSyncPassphrases[field] = value }
+        }
         guard settingsSyncEncryptionActionEnabled(action), let capturedHost = host, settingsSyncEncryptionTask == nil else { return }
         settingsSyncReadTask?.cancel()
         settingsSyncReadTask = nil

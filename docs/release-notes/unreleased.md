@@ -16,6 +16,8 @@ Changes collected since the latest stable release.
 - iOS: pull to sync while offline now shows "No internet connection. Sync skipped." at the bottom of the screen, as the Android app does. Before, nothing happened.
 - Sync: choosing a sync method again (for example Off, then Dropbox) adds a line for it to Sync history, even when that sync found no changes.
 - iOS: the "System date format configured" Diagnostics line is written only when the date format changes, not on every refresh.
+- iOS: an encryption passphrase that you paste or type quickly in Settings › Sync now keeps every character. Before, some characters could be lost, so Enable stayed off or the two fields did not match.
+- iOS: opening and closing Settings › Sync no longer adds a line to the Diagnostics log each time, so a shared log keeps more of the sync work.
 - iOS: the Projects tab at the bottom (when Projects is your quick access tab) also opens at once during that work.
 - Sync: the first sync after you choose a different sync method is added to Sync history, even when it found no changes.
 - Sync: Mindwtr no longer rewrites device storage on every read of a saved sync password, token or Dropbox sign-in; an old plain copy is removed only when one is there, also if one comes back later. On iOS this also stops the repeated "legacy secret retirement" line in the Diagnostics log.
