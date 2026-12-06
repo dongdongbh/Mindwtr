@@ -108,6 +108,18 @@ describe('createSecureSyncConfigStore', () => {
         expect(storage.removeItem).toHaveBeenCalledTimes(1);
     });
 
+    it('scrubs a plaintext copy again when one comes back later in the same run', async () => {
+        const { plain, secure, storage, config } = createPorts();
+        secure.set('mindwtr_cloud_token', { value: 'kept-token', accessibility: 'after-first-unlock' });
+        await config.getSecureConfigValue(CLOUD_TOKEN_KEY);
+        plain.set(CLOUD_TOKEN_KEY, 'restored-plaintext');
+
+        await expect(config.getSecureConfigValue(CLOUD_TOKEN_KEY)).resolves.toBe('kept-token');
+
+        expect(plain.has(CLOUD_TOKEN_KEY)).toBe(false);
+        expect(storage.removeItem).toHaveBeenCalledTimes(1);
+    });
+
     it('reads the keystore first, scrubbing any plaintext copy', async () => {
         const { plain, secure, config } = createPorts();
         secure.set('mindwtr_webdav_password', { value: 'secure-pass', accessibility: 'after-first-unlock' });

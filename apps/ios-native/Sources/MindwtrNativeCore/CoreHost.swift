@@ -1101,7 +1101,7 @@ public final class CoreHost: @unchecked Sendable {
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
                             dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:], dropboxServerLatency: TimeInterval = 0,
-                            dropboxServerRefusesEncryptedUploads: Bool = false,
+                            dropboxServerRefusesEncryptedUploads: Bool = false, dropboxServerOffline: Bool = false,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1112,7 +1112,7 @@ public final class CoreHost: @unchecked Sendable {
         }
         #endif
         if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed, latency: dropboxServerLatency,
-            refusesEncryptedUploads: dropboxServerRefusesEncryptedUploads) }
+            refusesEncryptedUploads: dropboxServerRefusesEncryptedUploads, offline: dropboxServerOffline) }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }

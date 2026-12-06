@@ -195,6 +195,17 @@ export const formatSyncErrorMessage = (error: unknown, backend: SyncBackend): st
     return raw;
 };
 
+const DEVICE_OFFLINE_ERROR_PATTERNS = [
+    /internet connection appears to be offline/i,
+    /not connected to the internet/i,
+    /airplane mode/i,
+];
+
+export const isDeviceOfflineSyncError = (errorOrMessage: unknown): boolean => {
+    const message = String(errorOrMessage || '');
+    return DEVICE_OFFLINE_ERROR_PATTERNS.some((pattern) => pattern.test(message));
+};
+
 export const isLikelyOfflineSyncError = (errorOrMessage: unknown): boolean => {
     const message = String(errorOrMessage || '');
     return OFFLINE_ERROR_PATTERNS.some((pattern) => pattern.test(message));

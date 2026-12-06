@@ -8146,6 +8146,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                             ? ["/data.json": Data(#"{"tasks":[],"projects":[],"sections":[],"areas":[],"settings":{}}"#.utf8)] : [:],
                         dropboxServerLatency: arguments.contains("--native-dropbox-fixture-latency") ? 1.5 : 0,
                         dropboxServerRefusesEncryptedUploads: arguments.contains("--native-dropbox-fixture-refuse-encrypted-uploads"),
+                        dropboxServerOffline: arguments.contains("--native-dropbox-fixture-offline"),
                         dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)

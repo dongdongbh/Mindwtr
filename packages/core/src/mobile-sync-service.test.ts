@@ -370,6 +370,18 @@ describe('mobile sync service behind fake ports', () => {
     expect(classifySyncFailure(status.lastSyncError)).toBe('auth');
   });
 
+  it.each([
+    ['The Internet connection appears to be offline.', 'network'],
+    ['Network request failed', 'request'],
+  ])('reports a request that fails with "%s" as a %s offline skip', async (message, cause) => {
+    const fake = createFakeHost({ values: WEBDAV_VALUES });
+    vi.mocked(fake.host.core!.performSyncCycle!).mockRejectedValue(new TypeError(message));
+    const service = createMobileSyncService(fake.host);
+
+    await expect(service.performMobileSync(undefined, { manual: true }))
+      .resolves.toMatchObject({ success: true, skipped: 'offline', offlineCause: cause });
+  });
+
   it('skips a remote backend while the device is offline, without starting a cycle', async () => {
     const fake = createFakeHost({ values: WEBDAV_VALUES, offline: true });
     const service = createMobileSyncService(fake.host);

@@ -28,7 +28,7 @@ import { hasPendingSyncSideEffects, injectExternalCalendars as injectExternalCal
 import { buildFastSyncScope, parseFastSyncState, serializeFastSyncState, type FastSyncState } from './sync-fast-sync';
 import { CLOUD_PROVIDER_DROPBOX, CLOUD_PROVIDER_SELF_HOSTED, applySyncedDataToStore, captureInMemoryAppDataSnapshot, createAbortableFetch, getInMemoryAppDataSnapshot, loadLeavesStorePass, prepareSyncedDataPublishPass, normalizeCloudProvider as normalizeCoreCloudProvider, type CloudProvider } from './sync-client-helpers';
 import { buildSyncPayloadSurfaceTraceExtra, buildSyncPayloadTraceExtra, isSyncPayloadTraceEnabled, SYNC_TRACE_EVENT_MESSAGES } from './sync-payload-trace';
-import { isLikelyOfflineSyncError, isRemoteSyncBackend, SYNC_FILE_NAME, SyncFileLockUnavailableError, type SyncBackend } from './sync-service-utils';
+import { isDeviceOfflineSyncError, isLikelyOfflineSyncError, isRemoteSyncBackend, SYNC_FILE_NAME, SyncFileLockUnavailableError, type SyncBackend } from './sync-service-utils';
 import { summarizeTaskLifecycleCounts } from './task-utils';
 import { decodeUriSafe } from './async-utils';
 import { flushPendingSave, lastStoreLoadWasRecovery, sameStoreData, storeDataOf, useTaskStore } from './store';
@@ -1967,7 +1967,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             reason: this.offlineDetectionCause ?? 'unknown',
             error: formatSyncErrorMessage(error, backend),
           });
-          return buildOfflineSkipResult(this.networkWentOffline ? 'network' : 'request');
+          return buildOfflineSkipResult(this.networkWentOffline || isDeviceOfflineSyncError(error) ? 'network' : 'request');
         },
         finalizeErrorStatus: async ({ at, message, step, history, wroteLocal }) => {
           logSyncDiagnostic('Sync diagnostic error', this.syncDiagnosticStartedAt, {

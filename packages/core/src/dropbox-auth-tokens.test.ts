@@ -97,6 +97,18 @@ describe('Dropbox token storage', () => {
         expect(storage.removeItem).toHaveBeenCalledTimes(1);
     });
 
+    it('removes a plaintext copy again when one comes back later in the same run', async () => {
+        const { secure, plain, storage, store } = createStore();
+        secure.set(DROPBOX_SECURESTORE_TOKENS_KEY, { value: JSON.stringify(tokens), accessibility: 'when-unlocked' });
+        await store.getStoredDropboxTokens();
+        plain.set(DROPBOX_ASYNC_TOKENS_KEY, 'restored-plaintext-copy');
+
+        await expect(store.getStoredDropboxTokens()).resolves.toEqual(tokens);
+
+        expect(plain.has(DROPBOX_ASYNC_TOKENS_KEY)).toBe(false);
+        expect(storage.removeItem).toHaveBeenCalledTimes(1);
+    });
+
     it('never removes an absent plaintext copy when the keystore holds the bundle', async () => {
         const { secure, storage, store } = createStore();
         secure.set(DROPBOX_SECURESTORE_TOKENS_KEY, { value: JSON.stringify(tokens), accessibility: 'when-unlocked' });

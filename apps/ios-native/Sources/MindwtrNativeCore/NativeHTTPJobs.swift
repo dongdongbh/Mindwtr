@@ -280,7 +280,12 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         guard let job = job(task), !job.finished else { condition.unlock(); return }
         if job.cancelled { job.error = "Request cancelled"; job.responseTooLarge = false }
         else if job.error == nil {
-            if let error { job.error = (error as NSError).code == NSURLErrorTimedOut ? "Network request failed: request timed out" : "Network request failed" }
+            if let error {
+                let code = (error as NSError).code
+                job.error = code == NSURLErrorTimedOut ? "Network request failed: request timed out"
+                    : [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed].contains(code)
+                        ? "Network request failed: The Internet connection appears to be offline." : "Network request failed"
+            }
             else if job.response == nil || (!job.bodyless && job.expectedLength != nil && job.expectedLength != Int64(job.data.count)) { job.error = "Network request failed" }
         }
         if job.error != nil { job.data = Data() }

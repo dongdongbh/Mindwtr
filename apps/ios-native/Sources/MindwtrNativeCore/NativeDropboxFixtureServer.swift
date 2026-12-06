@@ -10,6 +10,7 @@ final class NativeDropboxFixtureServer: @unchecked Sendable {
     var current = true
     var latency: TimeInterval = 0
     var refusesEncryptedUploads = false
+    var offline = false
     var observed: (uploads: Int, unexpected: [String]) { lock.lock(); defer { lock.unlock() }; return (uploads, unexpected) }
     func text(_ path: String) -> String? { lock.lock(); defer { lock.unlock() }; return files[path].map { String(decoding: $0.bytes, as: UTF8.self) } }
     var isCurrent: Bool { lock.lock(); defer { lock.unlock() }; return current }
@@ -81,6 +82,7 @@ final class NativeDropboxFixtureProtocol: URLProtocol {
     override func startLoading() {
         Self.lock.lock(); let state = Self.store; Self.lock.unlock()
         guard let state, let url = request.url else { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return }
+        if state.offline { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         var body = request.httpBody ?? Data()
         if body.isEmpty, let stream = request.httpBodyStream {
             stream.open(); defer { stream.close() }
@@ -108,10 +110,12 @@ private extension HTTPURLResponse {
 }
 
 extension NativeDropboxFixtureServer {
-    static func configuration(seed: [String: Data] = [:], latency: TimeInterval = 0, refusesEncryptedUploads: Bool = false) -> URLSessionConfiguration {
+    static func configuration(seed: [String: Data] = [:], latency: TimeInterval = 0, refusesEncryptedUploads: Bool = false,
+                              offline: Bool = false) -> URLSessionConfiguration {
         let server = NativeDropboxFixtureServer()
         server.latency = latency
         server.refusesEncryptedUploads = refusesEncryptedUploads
+        server.offline = offline
         for (path, bytes) in seed { server.seed(path, bytes) }
         NativeDropboxFixtureProtocol.install(server)
         let value = URLSessionConfiguration.ephemeral

@@ -10,9 +10,10 @@ Changes collected since the latest stable release.
 - Sync: after a failed sync, the next successful sync is added to Sync history even when it found no changes, so the list no longer stops at an old error. Further syncs that change nothing are not added, so an earlier error stays visible and the list does not fill with "no changes" lines (desktop, iOS and Android).
 - iOS: if that work fails while you are on another screen, the error now shows as a message at the bottom of the screen you are on. Before, nothing said that it had failed.
 - iOS: a tap on Sync now, Test connection or Save in Settings › Sync is never silent anymore. When the app cannot run it right then (for example right after you come back from another app), it re-checks that it is in front and runs the sync, or says to try again in a moment.
+- iOS: Sync now or pull to sync while the phone is offline (for example in airplane mode) now says "No internet connection. Sync skipped." Before, it said the sync server could not be reached.
 - iOS: the Projects tab at the bottom (when Projects is your quick access tab) also opens at once during that work.
 - Sync: the first sync after you choose a different sync method is added to Sync history, even when it found no changes.
-- Sync: Mindwtr no longer rewrites device storage on every read of a saved sync password, token or Dropbox sign-in; an old plain copy is removed once. On iOS this also stops the repeated "legacy secret retirement" line in the Diagnostics log.
+- Sync: Mindwtr no longer rewrites device storage on every read of a saved sync password, token or Dropbox sign-in; an old plain copy is removed only when one is there, also if one comes back later. On iOS this also stops the repeated "legacy secret retirement" line in the Diagnostics log.
 - iOS and Android: the "Task reminder policy planned" Diagnostics line is written at most once a minute.
 - iOS: the Diagnostics log writes a repeated "delivered" or "reconciled" line at most once a minute, so a shared log now covers much more than a few minutes of sync work.
 

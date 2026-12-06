@@ -43786,6 +43786,35 @@ extension FoundationUITests {
         XCTAssertTrue(status.label.contains("Success"), status.label)
     }
 
+    func testSyncNowOfflineShowsTheOfflineMessage() throws {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("sync-offline-160", "Sync offline 160")]))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let screen = app.scrollViews["sync-screen"]
+        let dropbox = app.buttons["sync-option-dropbox"]
+        boardEnabled(dropbox, timeout: 30); revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: screen); boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        app.terminate()
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-offline"]
+        app.launch()
+        task736OpenInbox(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        task371OpenSync(app, openFlow: false, backend: "dropbox")
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 30); revealPagedElement(app, syncNow, in: app.scrollViews["sync-screen"]); boardTap(app, "sync-now")
+        let offline = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No internet connection. Sync skipped.")).firstMatch
+        XCTAssertTrue(offline.waitForExistence(timeout: 30), "Sync now offline says so")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Try again in a moment")).firstMatch.exists)
+        task337NoRestartGate(app, timeout: 3)
+    }
+
     func testPickingAFolderAfterDropboxWasConnectedSavesTheFolder() throws {
         continueAfterFailure = false
         let folder = try fileSyncFolder(), title = "File after Dropbox 159"

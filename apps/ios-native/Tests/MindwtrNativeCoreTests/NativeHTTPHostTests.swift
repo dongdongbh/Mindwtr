@@ -204,6 +204,29 @@ final class NativeHTTPHostTests: XCTestCase {
         XCTAssertEqual(state.count, 0); XCTAssertEqual(state.slots, 0)
     }
 
+    func testDeviceOfflineFailuresSaySoWhileOtherTransportFailuresStayGeneric() async throws {
+        let faults = faults { transport in
+            switch transport.request.url!.path {
+            case "/offline": transport.client?.urlProtocol(transport, didFailWithError: URLError(.notConnectedToInternet))
+            case "/data-off": transport.client?.urlProtocol(transport, didFailWithError: URLError(.dataNotAllowed))
+            default: transport.client?.urlProtocol(transport, didFailWithError: URLError(.networkConnectionLost))
+            }
+        }
+        let host = try host("""
+        const base=\(try literal(base)); const errors=[];
+        for(const path of ['offline','data-off','lost']) {try{await fetch(base+path);errors.push('SUCCESS')}catch(e){errors.push(e.message)}}
+        return {errors};
+        """, faults: faults)
+        try await start(host)
+        let result = try await probe(host)
+        XCTAssertEqual(result["errors"] as? [String], [
+            "Network request failed: The Internet connection appears to be offline.",
+            "Network request failed: The Internet connection appears to be offline.",
+            "Network request failed",
+        ])
+        try await drained()
+    }
+
     func testWholeBodyLimitsLengthAndEncodingFailClosed() async throws {
         let faults = faults { transport in
             switch transport.request.url!.path {
