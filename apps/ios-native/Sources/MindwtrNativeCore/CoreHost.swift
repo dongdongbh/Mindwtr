@@ -1101,6 +1101,7 @@ public final class CoreHost: @unchecked Sendable {
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
                             dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:], dropboxServerLatency: TimeInterval = 0,
+                            dropboxServerRefusesEncryptedUploads: Bool = false,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
@@ -1110,7 +1111,8 @@ public final class CoreHost: @unchecked Sendable {
             faults.cloudKitRequest = { try await fixture.call($0) }
         }
         #endif
-        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed, latency: dropboxServerLatency) }
+        if dropboxServerFixture { faults.httpConfiguration = NativeDropboxFixtureServer.configuration(seed: dropboxServerSeed, latency: dropboxServerLatency,
+            refusesEncryptedUploads: dropboxServerRefusesEncryptedUploads) }
         self.init(databaseURL: databaseURL, bundleURL: bundleURL, faults: faults, deviceStorage: deviceStorage, workspaceMode: workspaceMode,
                   dropboxAuthorization: dropboxAuthorization)
     }
@@ -27054,6 +27056,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS Sync action refused":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-action-refused", tokens: ["operation", "reason"])
         case "Native iOS Sync screen left while its command ran":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-left-running", tokens: ["operation", "outcome", "view"])
         case "Native iOS sync ended without the restart screen":

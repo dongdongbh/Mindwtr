@@ -81,6 +81,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS link title lookup", ["releaseCheck": "v1.4.0/ios-link-title-fetch", "kind": "synthetic-kind", "outcome": "synthetic-outcome"]),
             ("Native iOS saved list kept Today widget filter", ["releaseCheck": "v1.4.0/ios-widget-saved-list-filter", "outcome": "preserved"]),
             ("Native iOS Sync screen left while its command ran", ["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": "runSyncEncryptionAction", "outcome": "settled", "view": "tab"]),
+            ("Native iOS Sync action refused", ["releaseCheck": "v1.4.0/ios-sync-action-refused", "operation": "syncNow", "reason": "scene-inactive"]),
             ("Native iOS Sync screen left while its command ran", ["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": "syncNow", "outcome": "failed", "view": "settings"]),
             ("Native iOS attachment refusal shown", ["releaseCheck": "v1.3.10/ios-attachment-refused-message", "source": "synthetic-source", "outcome": "shown"]),
             ("Native Reminders foreground import stopped", ["releaseCheck": "v1.3.5/ios-reminders-foreground", "outcome": "stopped"]),

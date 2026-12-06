@@ -1630,6 +1630,20 @@ describe('runSharedSyncCycle', () => {
         expect(harness.statusUpdates.at(-1)).not.toHaveProperty('lastSyncHistory');
     });
 
+    it('adds one success for an unchanged sync on a newly selected backend even after a success on the old one', async () => {
+        const onFile = { ...historyEntry('success'), backend: 'file' as const };
+        const { harness, run } = createHarness({ fastSyncScope: 'scope-history-switched', backend: 'cloud' });
+        await run();
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: [onFile] };
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+
+        const history = harness.statusUpdates.at(-1)?.lastSyncHistory;
+        expect(history).toHaveLength(2);
+        expect(history?.[0]).toMatchObject({ status: 'success', backend: 'cloud' });
+        expect(history?.[1]).toEqual(onFile);
+    });
+
     it('adds exactly one success after an error, however many unchanged syncs follow', async () => {
         const failed = historyEntry('error');
         const { harness, run } = createHarness({ fastSyncScope: 'scope-history-recovered', backend: 'cloud' });

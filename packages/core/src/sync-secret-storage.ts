@@ -114,6 +114,7 @@ export const getSecureConfigValueReadOnly = async (
 
 
 export const createSecureSyncConfigStore = ({ storage, secrets, vault }: SecureSyncConfigStoreDeps): SecureSyncConfigStore => {
+    const plaintextCopiesRetired = new Set<string>();
     const migrateLegacyValue = async (key: string, legacyValue: string): Promise<void> => {
         await secrets.setItem(secureKeyFor(key), legacyValue, 'after-first-unlock');
         await storage.removeItem(key);
@@ -125,7 +126,10 @@ export const createSecureSyncConfigStore = ({ storage, secrets, vault }: SecureS
             if (await vault.isSecureStoreAvailable()) {
                 const secureValue = await secrets.getItem(secureKey);
                 if (secureValue !== null) {
-                    await storage.removeItem(key);
+                    if (!plaintextCopiesRetired.has(key)) {
+                        if (await storage.getItem(key) !== null) await storage.removeItem(key);
+                        plaintextCopiesRetired.add(key);
+                    }
                     return secureValue;
                 }
 

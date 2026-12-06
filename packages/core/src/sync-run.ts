@@ -1331,7 +1331,7 @@ class SharedSyncRunMachine {
                 lastSyncAt: at,
                 lastSyncStatus: 'success',
                 lastSyncError: undefined,
-                ...(newest?.status === 'success' ? {} : {
+                ...(newest?.status === 'success' && newest.backend === this.backend ? {} : {
                     lastSyncHistory: appendSyncHistory(settings, {
                         at,
                         status: 'success',

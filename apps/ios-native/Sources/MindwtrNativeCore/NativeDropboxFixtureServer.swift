@@ -9,6 +9,7 @@ final class NativeDropboxFixtureServer: @unchecked Sendable {
     private var uploads = 0
     var current = true
     var latency: TimeInterval = 0
+    var refusesEncryptedUploads = false
     var observed: (uploads: Int, unexpected: [String]) { lock.lock(); defer { lock.unlock() }; return (uploads, unexpected) }
     func text(_ path: String) -> String? { lock.lock(); defer { lock.unlock() }; return files[path].map { String(decoding: $0.bytes, as: UTF8.self) } }
     var isCurrent: Bool { lock.lock(); defer { lock.unlock() }; return current }
@@ -55,6 +56,9 @@ final class NativeDropboxFixtureServer: @unchecked Sendable {
             let mode = arg["mode"] as? [String: Any], tag = mode?[".tag"] as? String
             if tag == "add" && files[path] != nil || tag == "update" && files[path]?.rev != mode?["update"] as? String {
                 return (409, Data("{\"error_summary\":\"path/conflict/..\",\"error\":{\".tag\":\"path\",\"path\":{\".tag\":\"conflict\"}}}".utf8), [:])
+            }
+            if refusesEncryptedUploads && path.contains(".enc") {
+                return (507, Data("{\"error_summary\":\"path/insufficient_space/..\",\"error\":{\".tag\":\"path\",\"path\":{\".tag\":\"insufficient_space\"}}}".utf8), [:])
             }
             revision += 1; uploads += 1
             let entry = (bytes: body, rev: "rev" + String(revision)); files[path] = entry
@@ -104,9 +108,10 @@ private extension HTTPURLResponse {
 }
 
 extension NativeDropboxFixtureServer {
-    static func configuration(seed: [String: Data] = [:], latency: TimeInterval = 0) -> URLSessionConfiguration {
+    static func configuration(seed: [String: Data] = [:], latency: TimeInterval = 0, refusesEncryptedUploads: Bool = false) -> URLSessionConfiguration {
         let server = NativeDropboxFixtureServer()
         server.latency = latency
+        server.refusesEncryptedUploads = refusesEncryptedUploads
         for (path, bytes) in seed { server.seed(path, bytes) }
         NativeDropboxFixtureProtocol.install(server)
         let value = URLSessionConfiguration.ephemeral

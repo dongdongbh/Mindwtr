@@ -1042,16 +1042,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && settingsSyncEncryptionOwner == nil && settingsSyncDirectoryOwner == nil && settingsDropboxOwner == nil
     }
     var settingsSyncCanClose: Bool { !settingsRemindersPresented && !busy && !settingsSyncChecking && !settingsSyncRestartRequired && settingsSyncEncryptionOwner == nil && settingsSyncDirectoryOwner == nil && settingsDropboxOwner == nil }
-    func settingsSyncActionEnabled(_ action: String) -> Bool {
-        settingsSyncCanEdit && !settingsSyncChecking
-            && (settingsSyncFormKind == .dropbox && ["syncNow", "test"].contains(action)
-                && foregroundSyncSceneActive && applicationActive
-                || settingsSyncFormKind == .cloudkit && action == "syncNow"
-                && settingsSync.object("backend").objects("options").contains(where: { $0.text("option") == "cloudkit" && $0.flag("selected") })
-                || settingsSyncURL == settingsSyncValidatedURL
+    func settingsSyncActionEnabled(_ action: String) -> Bool { settingsSyncActionRefusal(action) == nil }
+
+    private func settingsSyncActionRefusal(_ action: String) -> String? {
+        if !settingsSyncTypingOpen { return "screen-closed" }
+        if !textInputAdmitted { return busy ? "busy" : "retry-needed" }
+        if settingsSyncChecking { return "checking" }
+        if settingsSyncFormKind == .dropbox && ["syncNow", "test"].contains(action) {
+            if !foregroundSyncSceneActive { return "scene-inactive" }
+            if !applicationActive { return "app-inactive" }
+        } else if settingsSyncFormKind == .cloudkit && action == "syncNow" {
+            if !settingsSync.object("backend").objects("options").contains(where: { $0.text("option") == "cloudkit" && $0.flag("selected") }) { return "not-selected" }
+        } else if !(settingsSyncURL == settingsSyncValidatedURL
                     && (settingsSyncFormKind == .file && action == "syncNow" || settingsSyncFormKind == .webdav || (settingsSyncFormKind == .selfhosted
-                        && settingsSyncTokenDraft == settingsSyncValidatedTokenDraft)))
-            && settingsSync.object("panel").object(action).flag("enabled")
+                        && settingsSyncTokenDraft == settingsSyncValidatedTokenDraft))) { return "form-not-validated" }
+        if !settingsSync.object("panel").object(action).flag("enabled") { return "panel-disabled" }
+        return nil
     }
     private(set) var manageSettings: CoreObject = [:]
     private(set) var managedSomedaySections: [CoreObject] = []
@@ -8139,6 +8145,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         dropboxServerSeed: arguments.contains("--native-dropbox-fixture-plaintext")
                             ? ["/data.json": Data(#"{"tasks":[],"projects":[],"sections":[],"areas":[],"settings":{}}"#.utf8)] : [:],
                         dropboxServerLatency: arguments.contains("--native-dropbox-fixture-latency") ? 1.5 : 0,
+                        dropboxServerRefusesEncryptedUploads: arguments.contains("--native-dropbox-fixture-refuse-encrypted-uploads"),
                         dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -14714,7 +14721,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let reply = try settingsSyncEncryptionReply(encoded, action: true)
             if action.text("type") == "submit", reply.flag("ok") { staged = false }
             if settingsSyncDetached == owner.session, !staged {
-                await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction", outcome: reply.flag("ok") ? "settled" : "failed")
+                await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction",
+                    failure: await detachedSyncFailure(reply, encryption: true, host: owner.host))
                 finishSettingsSyncEncryption(owner)
                 return
             }
@@ -14739,7 +14747,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await owner.host.close()
         }
         if settingsSyncDetached == owner.session {
-            await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction", outcome: "failed")
+            await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction", failure: label("settings.syncFailureGeneric"))
         }
         finishSettingsSyncEncryption(owner)
     }
@@ -14956,8 +14964,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func performSettingsSync(_ action: String) async {
-        guard ["save", "syncNow", "test"].contains(action), settingsSyncActionEnabled(action),
-              let capturedHost = host, let form = settingsSyncFormKind, !settingsSyncOpeningRevision.isEmpty else { return }
+        if ["syncNow", "test"].contains(action), settingsSyncActionRefusal(action) == "scene-inactive",
+           UIApplication.shared.applicationState == .active, !appLock.concealed {
+            requestForegroundSync(token: completedStartupToken, active: true)
+        }
+        guard ["save", "syncNow", "test"].contains(action) else { return }
+        let refusal = settingsSyncActionRefusal(action) ?? (host == nil ? "no-host" : settingsSyncFormKind == nil ? "no-form"
+            : settingsSyncOpeningRevision.isEmpty ? "no-revision" : nil)
+        if let refusal {
+            logSettingsSyncActionRefused(action, reason: refusal)
+            settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: label("settings.syncBusyTryAgain"), durationMs: 4200)
+            return
+        }
+        guard let capturedHost = host, let form = settingsSyncFormKind else { return }
         if form == .file {
             await performSettingsSyncDirectory("syncNow")
             return
@@ -14996,7 +15015,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let reply = await callSettingsSync(command, input: input, host: capturedHost)
         settingsSyncLongCommand = nil
         if settingsSyncDetached == session {
-            await finishDetachedSyncSettings(capturedHost, operation: command, outcome: reply?.flag("ok") == true ? "settled" : "failed")
+            var failure = settingsSyncError ?? label("settings.syncFailureGeneric")
+            if let reply { failure = await detachedSyncFailure(reply, encryption: false, host: capturedHost) ?? "" }
+            await finishDetachedSyncSettings(capturedHost, operation: command, failure: failure.isEmpty ? nil : failure)
             return
         }
         guard let result = reply, settingsSyncCurrent(capturedHost, session), let value = settingsSyncValue(result) else { return }
@@ -15048,7 +15069,35 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncPresented = false
     }
 
-    private func finishDetachedSyncSettings(_ capturedHost: CoreHost, operation: String, outcome: String) async {
+    private func logSettingsSyncActionRefused(_ action: String, reason: String) {
+        guard let currentHost = host else { return }
+        Task {
+            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS Sync action refused",
+                try self.json(["releaseCheck": "v1.4.0/ios-sync-action-refused", "operation": action, "reason": reason]),
+            ]))
+        }
+    }
+
+    private func detachedSyncFailure(_ reply: CoreObject, encryption: Bool, host capturedHost: CoreHost) async -> String? {
+        guard reply.flag("ok"), let value = reply["value"] as? CoreObject else { return label("settings.syncFailureGeneric") }
+        if let failed = value.objects("toasts").last(where: { $0.text("tone") == "error" }) {
+            return [failed.text("title"), failed.text("message")].filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        guard encryption, let raw = try? await capturedHost.foregroundSync(command: "syncSettings",
+                  requestJSON: json(["draft": ["url": settingsSyncURL]])),
+              let read = try? decode(raw), read.flag("ok"), let view = read["value"] as? CoreObject else { return nil }
+        let danger = view.object("encryption").objects("rows").filter { $0.text("kind") == "text" && $0.text("tone") == "danger" }
+        return danger.isEmpty ? nil : danger.map { $0.text("text") }.joined(separator: "\n")
+    }
+
+    private func showDetachedSyncFailure(_ message: String) {
+        guard !settingsSyncPresented, !message.isEmpty else { return }
+        settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: message, durationMs: 5200)
+    }
+
+    private func finishDetachedSyncSettings(_ capturedHost: CoreHost, operation: String, failure: String?) async {
+        let outcome = failure == nil ? "settled" : "failed"
         settingsSyncPassphrases = [:]
         _ = try? await capturedHost.foregroundSync(command: "closeSyncSettings", requestJSON: "{}")
         settingsSyncSession = UUID()
@@ -15061,6 +15110,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try json(["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": operation, "outcome": outcome,
                       "view": selectedSurface == .settings ? "settings" : "tab"]),
         ]))
+        if let failure { showDetachedSyncFailure(failure) }
     }
 
     func answerSettingsSyncMissingFiles(proceed: Bool) {
@@ -18839,6 +18889,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openProjects() async {
+        if switchSurfaceWhileSyncRuns(.projects) { return }
         if heldWhileBusy({ [weak self] in await self?.openProjects() }) { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !projectRenameEditing else { return }

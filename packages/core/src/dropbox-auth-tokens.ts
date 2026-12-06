@@ -94,6 +94,7 @@ export const createDropboxTokenStore = ({
 }: DropboxTokenStoreDeps): DropboxTokenStore => {
     let tokenWrites: Promise<unknown> = Promise.resolve();
     let currentRefreshToken: string | null | undefined;
+    let plaintextCopyRetired = false;
     const serializeTokenWrite = <T>(write: () => Promise<T>): Promise<T> => {
         const result = tokenWrites.then(write);
         tokenWrites = result.catch(() => undefined);
@@ -104,8 +105,13 @@ export const createDropboxTokenStore = ({
         if (await vault.isSecureStoreAvailable()) {
             const secureValue = await secrets.getItem(DROPBOX_SECURESTORE_TOKENS_KEY);
             if (secureValue) {
-                beforeMutation?.();
-                await storage.removeItem(DROPBOX_ASYNC_TOKENS_KEY);
+                if (!plaintextCopyRetired) {
+                    if (await storage.getItem(DROPBOX_ASYNC_TOKENS_KEY) !== null) {
+                        beforeMutation?.();
+                        await storage.removeItem(DROPBOX_ASYNC_TOKENS_KEY);
+                    }
+                    plaintextCopyRetired = true;
+                }
                 return secureValue;
             }
 

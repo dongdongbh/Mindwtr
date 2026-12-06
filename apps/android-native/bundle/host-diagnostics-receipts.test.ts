@@ -53,7 +53,7 @@ const host = () => {
 };
 
 describe('repeated success receipts in the Diagnostics log', () => {
-    it('writes an identical receipt at most once a minute, a changed outcome at once, and every sync, reminder policy and warning line', async () => {
+    it('writes an identical receipt at most once a minute, a changed outcome at once, and every sync and warning line', async () => {
         const { state, settle, lines, clock } = host();
         const storage = { releaseCheck: 'v1.3.5/ios-device-storage', operation: 'device-storage', outcome: 'delivered' };
         for (let index = 0; index < 40; index += 1) state.fixture.info('Native iOS device storage result delivered', storage);
@@ -75,6 +75,6 @@ describe('repeated success receipts in the Diagnostics log', () => {
         expect(lines('Native iOS device storage result delivered').filter((line) => line.includes('"level":"warn"'))).toHaveLength(3);
         expect(lines('Native iOS reminders reconciled')).toHaveLength(2);
         expect(lines('Native iOS Sync screen left while its command ran')).toHaveLength(2);
-        expect(lines('Task reminder policy planned')).toHaveLength(2);
+        expect(lines('Task reminder policy planned')).toHaveLength(1);
     });
 });

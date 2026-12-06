@@ -711,7 +711,6 @@ struct SettingsScreen: View {
     @State private var syncReloadConfirmPresented = false
     @State private var syncBackendPending: String?
     @State private var syncCloudKitHistoryExpanded = false
-    @State private var syncErrorToastDrag: (id: UUID, x: CGFloat)?
     private enum SyncField: Hashable { case url, username, password, token, encryption(String) }
     @FocusState private var syncField: SyncField?
     @State private var notificationPicker: String?
@@ -1191,47 +1190,7 @@ struct SettingsScreen: View {
                 }
             }.padding(16).foregroundStyle(palette.text)
         }.accessibilityIdentifier("sync-screen")
-            .overlay(alignment: .bottom) {
-                ZStack {
-                    if let toast = model.settingsSyncErrorToast {
-                        VStack(alignment: .leading, spacing: 3) {
-                            if !toast.title.isEmpty { Text(toast.title).rnFont(15, .bold).foregroundStyle(palette.text).lineLimit(2) }
-                            Text(toast.message).rnFont(13).foregroundStyle(palette.secondary).lineLimit(5)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16)
-                            .overlay(alignment: .leading) { Capsule().fill(palette.danger).frame(width: 4) }
-                            .padding(.vertical, 14).padding(.leading, 16).padding(.trailing, 14).frame(maxWidth: 520, minHeight: 56)
-                            .background(palette.card, in: RoundedRectangle(cornerRadius: 18))
-                            .overlay(RoundedRectangle(cornerRadius: 18).stroke(palette.border, lineWidth: 1))
-                            .shadow(color: .black.opacity(0.18), radius: 9, y: 10)
-                            .offset(x: syncErrorToastDrag?.id == toast.id ? syncErrorToastDrag?.x ?? 0 : 0)
-                            .gesture(DragGesture(minimumDistance: 12).onChanged { drag in
-                                let sideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.4
-                                syncErrorToastDrag = (toast.id, sideways ? drag.translation.width : 0)
-                            }.onEnded { drag in
-                                let sideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.4
-                                if sideways && (abs(drag.translation.width) >= 72 || abs(drag.velocity.width) >= 550) {
-                                    let direction: CGFloat = drag.translation.width < 0 ? -1 : 1
-                                    withAnimation(.easeOut(duration: 0.18)) {
-                                        syncErrorToastDrag = (toast.id, direction * 420)
-                                        model.dismissSettingsSyncErrorToast(toast.id)
-                                    }
-                                } else { withAnimation(.easeOut(duration: 0.14)) { syncErrorToastDrag = (toast.id, 0) } }
-                            })
-                            .padding(.horizontal, 16).padding(.bottom, 16)
-                            .accessibilityElement(children: .combine).accessibilityIdentifier("sync-error-toast")
-                            .transition(.opacity)
-                    }
-                }.animation(.easeOut(duration: 0.18), value: model.settingsSyncErrorToast?.id)
-            }
-            .onChange(of: model.settingsSyncErrorToast?.id) {
-                guard let toast = model.settingsSyncErrorToast else { return }
-                UIAccessibility.post(notification: .announcement, argument: [toast.title, toast.message].filter { !$0.isEmpty }.joined(separator: "\n"))
-            }
-            .task(id: model.settingsSyncErrorToast?.id) {
-                guard let toast = model.settingsSyncErrorToast else { return }
-                try? await Task.sleep(for: .milliseconds(toast.durationMs))
-                model.dismissSettingsSyncErrorToast(toast.id)
-            }
+            .overlay(alignment: .bottom) { SyncErrorToastOverlay(model: model, palette: palette) }
     }
 
     private var appleRemindersContent: some View {
@@ -5328,5 +5287,53 @@ struct SyncWaitingNoticeRow: View {
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(palette.card)
         .accessibilityElement(children: .combine).accessibilityIdentifier("sync-waiting-notice")
+    }
+}
+
+struct SyncErrorToastOverlay: View {
+    let model: CoreModel
+    let palette: AppPalette
+    @State private var syncErrorToastDrag: (id: UUID, x: CGFloat)?
+
+    var body: some View {
+        ZStack {
+            if let toast = model.settingsSyncErrorToast {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !toast.title.isEmpty { Text(toast.title).rnFont(15, .bold).foregroundStyle(palette.text).lineLimit(2) }
+                    Text(toast.message).rnFont(13).foregroundStyle(palette.secondary).lineLimit(5)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 16)
+                    .overlay(alignment: .leading) { Capsule().fill(palette.danger).frame(width: 4) }
+                    .padding(.vertical, 14).padding(.leading, 16).padding(.trailing, 14).frame(maxWidth: 520, minHeight: 56)
+                    .background(palette.card, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(palette.border, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.18), radius: 9, y: 10)
+                    .offset(x: syncErrorToastDrag?.id == toast.id ? syncErrorToastDrag?.x ?? 0 : 0)
+                    .gesture(DragGesture(minimumDistance: 12).onChanged { drag in
+                        let sideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.4
+                        syncErrorToastDrag = (toast.id, sideways ? drag.translation.width : 0)
+                    }.onEnded { drag in
+                        let sideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.4
+                        if sideways && (abs(drag.translation.width) >= 72 || abs(drag.velocity.width) >= 550) {
+                            let direction: CGFloat = drag.translation.width < 0 ? -1 : 1
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                syncErrorToastDrag = (toast.id, direction * 420)
+                                model.dismissSettingsSyncErrorToast(toast.id)
+                            }
+                        } else { withAnimation(.easeOut(duration: 0.14)) { syncErrorToastDrag = (toast.id, 0) } }
+                    })
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("sync-error-toast")
+                    .transition(.opacity)
+            }
+        }.animation(.easeOut(duration: 0.18), value: model.settingsSyncErrorToast?.id)
+        .onChange(of: model.settingsSyncErrorToast?.id) {
+            guard let toast = model.settingsSyncErrorToast else { return }
+            UIAccessibility.post(notification: .announcement, argument: [toast.title, toast.message].filter { !$0.isEmpty }.joined(separator: "\n"))
+        }
+        .task(id: model.settingsSyncErrorToast?.id) {
+            guard let toast = model.settingsSyncErrorToast else { return }
+            try? await Task.sleep(for: .milliseconds(toast.durationMs))
+            model.dismissSettingsSyncErrorToast(toast.id)
+        }
     }
 }

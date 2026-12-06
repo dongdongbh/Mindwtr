@@ -8,6 +8,12 @@ Changes collected since the latest stable release.
 - iOS: choosing a folder for File sync saves it again in builds that include Dropbox (TestFlight). Before, once Settings › Sync had been opened, the folder was not saved, even right after a fresh start with sync Off, and Settings › Sync showed "Dropbox requires its current foreground owner".
 - iOS: during that work you can also leave Settings. Focus, Inbox and Projects keep showing their content with a "Waiting for sync…" note, and refresh when the work ends.
 - Sync: after a failed sync, the next successful sync is added to Sync history even when it found no changes, so the list no longer stops at an old error. Further syncs that change nothing are not added, so an earlier error stays visible and the list does not fill with "no changes" lines (desktop, iOS and Android).
+- iOS: if that work fails while you are on another screen, the error now shows as a message at the bottom of the screen you are on. Before, nothing said that it had failed.
+- iOS: a tap on Sync now, Test connection or Save in Settings › Sync is never silent anymore. When the app cannot run it right then (for example right after you come back from another app), it re-checks that it is in front and runs the sync, or says to try again in a moment.
+- iOS: the Projects tab at the bottom (when Projects is your quick access tab) also opens at once during that work.
+- Sync: the first sync after you choose a different sync method is added to Sync history, even when it found no changes.
+- Sync: Mindwtr no longer rewrites device storage on every read of a saved sync password, token or Dropbox sign-in; an old plain copy is removed once. On iOS this also stops the repeated "legacy secret retirement" line in the Diagnostics log.
+- iOS and Android: the "Task reminder policy planned" Diagnostics line is written at most once a minute.
 - iOS: the Diagnostics log writes a repeated "delivered" or "reconciled" line at most once a minute, so a shared log now covers much more than a few minutes of sync work.
 
 - iOS: the full-screen "The operation could not be confirmed" message no longer appears after leaving Settings › Sync or when pulling to sync while Mindwtr is still saving. A pull that has to wait now shows "Mindwtr is finishing other work. Try again in a moment."
