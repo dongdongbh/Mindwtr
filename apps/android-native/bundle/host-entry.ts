@@ -9433,15 +9433,15 @@ globalThis.MindwtrHost = {
                 }
                 let storedResult: { success: boolean; skipped: boolean; toast?: { title: string; message: string; tone: string } } | null = null;
                 if (IOS_STORED_SYNC_COMMANDS.includes(name)) {
-                    const answer = name === 'syncPull' ? await iosManualSync!.performStoredManualSync()
-                        : await iosManualSync!.performStoredAutomaticSync(name === 'syncStored' ? 'startup'
-                            : name === 'syncLeave' ? 'leave' : name === 'syncChange' ? 'change' : name === 'syncPush' ? 'push' : 'resume');
+                    const manual = name === 'syncPull' ? await iosManualSync!.performStoredManualSync() : null;
+                    const answer = manual ?? await iosManualSync!.performStoredAutomaticSync(name === 'syncStored' ? 'startup'
+                        : name === 'syncLeave' ? 'leave' : name === 'syncChange' ? 'change' : name === 'syncPush' ? 'push' : 'resume');
                     await flushPendingSave();
                     requireSaved();
                     const after = getPersistenceStatus();
                     if (after.failed || after.queued || after.inFlight || after.immediate || after.retrying) throw unavailable();
                     storedResult = { success: answer.success === true, skipped: Boolean(answer.skipped),
-                        ...('toast' in answer && answer.toast ? { toast: answer.toast } : {}) };
+                        ...(manual?.toast ? { toast: manual.toast } : {}) };
                 }
                 const result = downloadResult ?? (storedResult ? { ok: true as const, value: storedResult }
                     : name === 'syncSettings' ? contract.getSyncSettings(input)
