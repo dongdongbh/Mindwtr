@@ -2,9 +2,14 @@ import type { Language } from '../../../contexts/language-context';
 import {
     type GlobalQuickAddShortcutSetting,
     GLOBAL_QUICK_ADD_SHORTCUT_DISABLED,
+    formatGlobalQuickAddShortcutForDisplay,
     getGlobalQuickAddShortcutOptions,
+    isPresetGlobalQuickAddShortcut,
+    recordGlobalQuickAddShortcut,
+    type ShortcutRecorderPlatform,
+    type ShortcutRecorderProblem,
 } from '../../../lib/global-quick-add-shortcut';
-import { normalizeWeekStartSetting, resolveFeatureFlags, useTaskStore, type TranslateFn } from '@mindwtr/core';
+import { formatI18nTemplate, normalizeWeekStartSetting, resolveFeatureFlags, useTaskStore, type TranslateFn } from '@mindwtr/core';
 import type { DesktopThemeMode } from '../../../lib/theme';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
@@ -16,6 +21,7 @@ import { HIDEABLE_SIDEBAR_VIEW_IDS, type HideableSidebarViewId } from '../../../
 import { canListInstalledFonts, loadInstalledFontFamilies } from '../../../lib/font-family';
 import { AutocompleteTextInput } from '../../ui/AutocompleteTextInput';
 import { systemShortDateExample } from '../../../lib/system-locale';
+import { isWaylandRuntime } from '../../../lib/runtime';
 
 const FLATPAK_QUICK_ADD_COMMAND = 'flatpak run tech.dongdongbh.mindwtr --quick-add';
 
@@ -493,21 +499,21 @@ export function SettingsMainPage({
                 <SettingRow padded
                     settingsKey="globalQuickAddShortcut"
                     title={t.globalQuickAddShortcut}
-                    description={isFlatpak ? t.globalQuickAddFlatpakDesc : t.globalQuickAddShortcutDesc}
+                    description={isFlatpak
+                        ? t.globalQuickAddFlatpakDesc
+                        : isWaylandRuntime()
+                            ? translate('settings.globalQuickAddShortcutWaylandDesc')
+                            : t.globalQuickAddShortcutDesc}
                 >
-                    <select
-                        aria-label={t.globalQuickAddShortcut}
+                    <GlobalQuickAddShortcutControl
+                        ariaLabel={t.globalQuickAddShortcut}
                         disabled={isFlatpak}
+                        platform={isMac ? 'mac' : isWindows ? 'windows' : 'linux'}
+                        options={globalQuickAddOptions}
+                        translate={translate}
                         value={quickAddShortcutValue}
-                        onChange={(e) => onGlobalQuickAddShortcutChange(e.target.value as GlobalQuickAddShortcutSetting)}
-                        className={`${selectCls} ${isFlatpak ? 'cursor-not-allowed opacity-70' : ''}`}
-                    >
-                        {globalQuickAddOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                        onChange={onGlobalQuickAddShortcutChange}
+                    />
                 </SettingRow>
                 {isFlatpak && (
                     <div className="px-4 py-3">
@@ -622,6 +628,149 @@ function FontFamilyControl({
                 }}
                 className={cn(selectCls, 'w-full')}
             />
+        </div>
+    );
+}
+
+const RECORDER_PROBLEM_KEYS: Record<ShortcutRecorderProblem, string> = {
+    needsModifier: 'settings.globalQuickAddShortcutNeedsModifier',
+    needsSecondModifier: 'settings.globalQuickAddShortcutNeedsSecondModifier',
+    typesText: 'settings.globalQuickAddShortcutTypesText',
+    unsupportedKey: 'settings.globalQuickAddShortcutUnsupportedKey',
+    systemShortcut: 'settings.globalQuickAddShortcutSystemShortcut',
+};
+
+type KeyboardLayoutNavigator = Navigator & {
+    keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> };
+};
+
+function GlobalQuickAddShortcutControl({
+    ariaLabel,
+    disabled,
+    platform,
+    options,
+    translate,
+    value,
+    onChange,
+}: {
+    ariaLabel: string;
+    disabled: boolean;
+    platform: ShortcutRecorderPlatform;
+    options: Array<{ value: GlobalQuickAddShortcutSetting; label: string }>;
+    translate: TranslateFn;
+    value: GlobalQuickAddShortcutSetting;
+    onChange: (shortcut: GlobalQuickAddShortcutSetting) => void;
+}) {
+    const [recording, setRecording] = useState(false);
+    const [problem, setProblem] = useState<ShortcutRecorderProblem | null>(null);
+    const layoutRef = useRef<ReadonlyMap<string, string> | null>(null);
+    const isMac = platform === 'mac';
+    const hasCustomValue = !disabled && !isPresetGlobalQuickAddShortcut(value);
+    const customLabel = hasCustomValue
+        ? formatI18nTemplate(translate('settings.globalQuickAddShortcutCustom'), {
+            shortcut: formatGlobalQuickAddShortcutForDisplay(value, isMac, translate),
+        })
+        : null;
+    const hint = problem === 'needsModifier' && isMac
+        ? translate('settings.globalQuickAddShortcutNeedsModifierMac')
+        : problem
+            ? translate(RECORDER_PROBLEM_KEYS[problem])
+            : null;
+
+    useEffect(() => {
+        if (!recording) return;
+        let active = true;
+        (navigator as KeyboardLayoutNavigator).keyboard?.getLayoutMap?.()
+            .then((layout) => {
+                if (active) layoutRef.current = layout;
+            })
+            .catch(() => undefined);
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+                setRecording(false);
+                setProblem(null);
+                return;
+            }
+
+            const recorded = recordGlobalQuickAddShortcut(event, platform, layoutRef.current);
+            if (!recorded) return;
+            if ('problem' in recorded) {
+                setProblem(recorded.problem);
+                return;
+            }
+
+            setRecording(false);
+            setProblem(null);
+            onChange(recorded.shortcut);
+        };
+
+        const handleBlur = () => {
+            setRecording(false);
+            setProblem(null);
+        };
+
+        window.addEventListener('keydown', handleKeyDown, true);
+        window.addEventListener('blur', handleBlur);
+        return () => {
+            active = false;
+            window.removeEventListener('keydown', handleKeyDown, true);
+            window.removeEventListener('blur', handleBlur);
+        };
+    }, [platform, onChange, recording]);
+
+    return (
+        <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+                <select
+                    aria-label={ariaLabel}
+                    disabled={disabled}
+                    value={value}
+                    onChange={(e) => {
+                        setRecording(false);
+                        setProblem(null);
+                        onChange(e.target.value as GlobalQuickAddShortcutSetting);
+                    }}
+                    className={`${selectCls} ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
+                >
+                    {customLabel && (
+                        <option value={value}>
+                            {customLabel}
+                        </option>
+                    )}
+                    {options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+                {!disabled && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setProblem(null);
+                            setRecording((prev) => !prev);
+                        }}
+                        className={cn(
+                            'text-[13px] rounded-md border px-2.5 py-1.5 transition-colors whitespace-nowrap',
+                            'focus:outline-none focus:ring-2 focus:ring-primary/40',
+                            recording
+                                ? 'border-primary bg-primary/10 text-primary font-medium'
+                                : 'border-border bg-muted/50 text-foreground hover:bg-muted',
+                        )}
+                    >
+                        {recording
+                            ? translate('settings.globalQuickAddShortcutRecording')
+                            : translate('settings.globalQuickAddShortcutRecord')}
+                    </button>
+                )}
+            </div>
+            {hint && (
+                <span role="status" className="text-xs text-muted-foreground">{hint}</span>
+            )}
         </div>
     );
 }

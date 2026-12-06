@@ -6,6 +6,7 @@ import { KeybindingProvider } from './keybinding-context';
 import { applyGlobalQuickAddShortcut } from '../lib/global-quick-add-shortcut';
 import nativeStartupSource from '../../src-tauri/src/lib.rs?raw';
 import { logInfo } from '../lib/app-log';
+import { useUiStore } from '../store/ui-store';
 
 vi.mock('../lib/runtime', () => ({
     isTauriRuntime: () => true,
@@ -19,6 +20,7 @@ vi.mock('../lib/global-quick-add-shortcut', async (importOriginal) => ({
 
 const originalUpdateSettings = useTaskStore.getState().updateSettings;
 const updateSettings = vi.fn(async () => undefined);
+const originalShowToast = useUiStore.getState().showToast;
 
 describe('global quick add shortcut startup', () => {
     beforeEach(() => {
@@ -34,6 +36,7 @@ describe('global quick add shortcut startup', () => {
     afterEach(() => {
         cleanup();
         useTaskStore.setState({ settings: {}, updateSettings: originalUpdateSettings });
+        useUiStore.setState({ showToast: originalShowToast });
         vi.unstubAllEnvs();
         vi.restoreAllMocks();
     });
@@ -94,7 +97,9 @@ describe('global quick add shortcut startup', () => {
         expect(updateSettings).not.toHaveBeenCalled();
     });
 
-    it('reports the bounded native fallback instead of claiming the requested shortcut registered', async () => {
+    it('keeps the saved shortcut and shows the taken notice when the shortcut is taken at startup', async () => {
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast });
         vi.mocked(applyGlobalQuickAddShortcut).mockResolvedValueOnce({ shortcut: 'disabled', warning: 'Unavailable' });
         useTaskStore.setState({ settings: { deviceId: 'loaded-device', globalQuickAddShortcut: 'Control+Alt+Q' } });
         render(<LanguageProvider><KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
@@ -110,6 +115,32 @@ describe('global quick add shortcut startup', () => {
                 },
             },
         ));
-        expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ globalQuickAddShortcut: 'disabled' });
+        await waitFor(() => expect(showToast).toHaveBeenCalledExactlyOnceWith(
+            'Mindwtr could not use Ctrl+Alt+Q. The system or another app may already use it.',
+            'info',
+            6000,
+        ));
+        expect(updateSettings).not.toHaveBeenCalled();
+    });
+
+    it('reverts the setting to the shortcut that stayed active when a shortcut chosen later is taken', async () => {
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast });
+        useTaskStore.setState({ settings: { deviceId: 'loaded-device', globalQuickAddShortcut: 'Control+Alt+M' } });
+        render(<LanguageProvider><KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+            <div>Inbox</div>
+        </KeybindingProvider></LanguageProvider>);
+        await waitFor(() => expect(logInfo).toHaveBeenCalledTimes(1));
+
+        vi.mocked(applyGlobalQuickAddShortcut).mockResolvedValueOnce({ shortcut: 'Control+Alt+M', warning: 'Unavailable' });
+        act(() => useTaskStore.setState({ settings: { deviceId: 'loaded-device', globalQuickAddShortcut: 'Control+Alt+Shift+K' } }));
+
+        await waitFor(() => expect(updateSettings).toHaveBeenCalledExactlyOnceWith({ globalQuickAddShortcut: 'Control+Alt+M' }));
+        expect(showToast).toHaveBeenCalledExactlyOnceWith(
+            'Mindwtr could not use Ctrl+Alt+Shift+K. The system or another app may already use it.',
+            'info',
+            6000,
+        );
     });
 });
+

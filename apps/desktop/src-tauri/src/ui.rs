@@ -385,6 +385,37 @@ pub(crate) fn acknowledge_close_request(
     state.0.store(true, Ordering::SeqCst);
 }
 
+fn is_function_key_code(code: tauri_plugin_global_shortcut::Code) -> bool {
+    use tauri_plugin_global_shortcut::Code;
+    matches!(
+        code,
+        Code::F1
+            | Code::F2
+            | Code::F3
+            | Code::F4
+            | Code::F5
+            | Code::F6
+            | Code::F7
+            | Code::F8
+            | Code::F9
+            | Code::F10
+            | Code::F11
+            | Code::F12
+            | Code::F13
+            | Code::F14
+            | Code::F15
+            | Code::F16
+            | Code::F17
+            | Code::F18
+            | Code::F19
+            | Code::F20
+            | Code::F21
+            | Code::F22
+            | Code::F23
+            | Code::F24
+    )
+}
+
 fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<String>, String> {
     let trimmed = shortcut.map(str::trim).unwrap_or("");
     if trimmed.is_empty() {
@@ -395,15 +426,24 @@ fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<
         return Ok(None);
     }
 
-    if trimmed == GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_N
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_Q
-        || trimmed == GLOBAL_QUICK_ADD_SHORTCUT_LEGACY
-    {
+    if is_preset_global_quick_add_shortcut(trimmed) {
         return Ok(Some(trimmed.to_string()));
     }
 
-    Err("Unsupported quick add shortcut".to_string())
+    let parsed = trimmed
+        .parse::<tauri_plugin_global_shortcut::Shortcut>()
+        .map_err(|_| "Unsupported quick add shortcut".to_string())?;
+    let has_primary_modifier = parsed.mods.intersects(
+        tauri_plugin_global_shortcut::Modifiers::CONTROL
+            | tauri_plugin_global_shortcut::Modifiers::ALT
+            | tauri_plugin_global_shortcut::Modifiers::SUPER
+            | tauri_plugin_global_shortcut::Modifiers::META,
+    );
+    if !has_primary_modifier && !is_function_key_code(parsed.key) {
+        return Err("Unsupported quick add shortcut".to_string());
+    }
+
+    Ok(Some(trimmed.to_string()))
 }
 
 pub(crate) fn apply_global_quick_add_shortcut(
@@ -417,28 +457,113 @@ pub(crate) fn apply_global_quick_add_shortcut(
         .lock()
         .map_err(|_| "Shortcut state lock poisoned".to_string())?;
 
-    if *guard == normalized {
-        return Ok(guard
-            .clone()
-            .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()));
-    }
+    replace_registered_shortcut(
+        &mut guard,
+        normalized,
+        |next_shortcut| {
+            app.global_shortcut()
+                .on_shortcut(next_shortcut, move |app, _shortcut, _event| {
+                    show_quick_add_window(app);
+                })
+                .map_err(|error| format!("Failed to register global quick add shortcut: {error}"))
+        },
+        |existing| {
+            if let Err(error) = app.global_shortcut().unregister(existing) {
+                log::warn!("Failed to unregister existing quick add shortcut: {error}");
+            }
+        },
+    )?;
+    Ok(guard
+        .clone()
+        .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()))
+}
 
-    if let Some(existing) = guard.as_ref() {
-        if let Err(error) = app.global_shortcut().unregister(existing.as_str()) {
-            log::warn!("Failed to unregister existing quick add shortcut: {error}");
+fn is_preset_global_quick_add_shortcut(shortcut: &str) -> bool {
+    [
+        GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT,
+        GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_N,
+        GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_Q,
+        GLOBAL_QUICK_ADD_SHORTCUT_LEGACY,
+    ]
+    .contains(&shortcut)
+}
+
+fn custom_shortcut_shape(shortcut: &str) -> Option<(usize, &'static str)> {
+    use tauri_plugin_global_shortcut::{Code, Modifiers};
+    let trimmed = shortcut.trim();
+    if is_preset_global_quick_add_shortcut(trimmed) {
+        return None;
+    }
+    let parsed = trimmed
+        .parse::<tauri_plugin_global_shortcut::Shortcut>()
+        .ok()?;
+    let modifiers = [
+        Modifiers::CONTROL,
+        Modifiers::ALT,
+        Modifiers::SHIFT,
+        Modifiers::SUPER | Modifiers::META,
+    ]
+    .iter()
+    .filter(|modifier| parsed.mods.intersects(**modifier))
+    .count();
+    let code_name = parsed.key.to_string();
+    let class = if code_name.starts_with("Key") {
+        "letter"
+    } else if code_name.starts_with("Digit") {
+        "digit"
+    } else if is_function_key_code(parsed.key) {
+        "function"
+    } else if matches!(
+        parsed.key,
+        Code::Minus
+            | Code::Equal
+            | Code::BracketLeft
+            | Code::BracketRight
+            | Code::Backslash
+            | Code::Semicolon
+            | Code::Quote
+            | Code::Backquote
+            | Code::Comma
+            | Code::Period
+            | Code::Slash
+    ) {
+        "punctuation"
+    } else {
+        "named"
+    };
+    Some((modifiers, class))
+}
+
+fn kept_shortcut_kind(shortcut: &str) -> &'static str {
+    if shortcut.eq_ignore_ascii_case(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED) {
+        "disabled"
+    } else if is_preset_global_quick_add_shortcut(shortcut) {
+        "preset"
+    } else {
+        "custom"
+    }
+}
+
+fn replace_registered_shortcut(
+    current: &mut Option<String>,
+    next: Option<String>,
+    mut register: impl FnMut(&str) -> Result<(), String>,
+    mut unregister: impl FnMut(&str),
+) -> Result<(), String> {
+    if *current == next {
+        return Ok(());
+    }
+    if let Some(existing) = current.as_deref() {
+        unregister(existing);
+    }
+    if let Some(next_shortcut) = next.as_deref() {
+        if let Err(error) = register(next_shortcut) {
+            *current = current.take().filter(|previous| register(previous).is_ok());
+            return Err(error);
         }
     }
-
-    if let Some(next_shortcut) = normalized.as_ref() {
-        app.global_shortcut()
-            .on_shortcut(next_shortcut.as_str(), move |app, _shortcut, _event| {
-                show_quick_add_window(app);
-            })
-            .map_err(|error| format!("Failed to register global quick add shortcut: {error}"))?;
-    }
-
-    *guard = normalized.clone();
-    Ok(normalized.unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string()))
+    *current = next;
+    Ok(())
 }
 
 #[tauri::command]
@@ -471,24 +596,42 @@ pub(crate) fn set_global_quick_add_shortcut(
         });
     }
 
-    match apply_global_quick_add_shortcut(&app, &state, shortcut.as_deref()) {
+    let applied = apply_global_quick_add_shortcut(&app, &state, shortcut.as_deref());
+    if let Some((modifiers, class)) = shortcut.as_deref().and_then(custom_shortcut_shape) {
+        let outcome = if applied.is_ok() {
+            "registered"
+        } else {
+            "refused"
+        };
+        let os = std::env::consts::OS;
+        log::info!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}");
+        crate::logging::append_native_log_line(
+            &app,
+            &format!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}"),
+        );
+    }
+    match applied {
         Ok(applied) => Ok(GlobalQuickAddShortcutApplyResult {
             shortcut: applied,
             warning: None,
         }),
-        Err(error) => {
-            log::warn!(
-                "Failed to apply global quick add shortcut; falling back to disabled: {error}"
-            );
-            let disabled = apply_global_quick_add_shortcut(
+        Err(_) => {
+            let kept = state
+                .0
+                .lock()
+                .map_err(|_| "Shortcut state lock poisoned".to_string())?
+                .clone()
+                .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string());
+            let kept_kind = kept_shortcut_kind(&kept);
+            log::warn!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}");
+            crate::logging::append_native_log_line(
                 &app,
-                &state,
-                Some(GLOBAL_QUICK_ADD_SHORTCUT_DISABLED),
-            )?;
+                &format!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}"),
+            );
             Ok(GlobalQuickAddShortcutApplyResult {
-                shortcut: disabled,
+                shortcut: kept,
                 warning: Some(
-                    "Global quick add shortcut is unavailable (likely already used by another app), so it was disabled."
+                    "Mindwtr could not use that shortcut. The system or another app may already use it."
                         .to_string(),
                 ),
             })
@@ -1120,5 +1263,122 @@ mod tests {
             assert!(quick_add_show_needs_focus_call(os, false));
             assert!(quick_add_show_needs_focus_call(os, true));
         }
+    }
+
+    #[test]
+    fn custom_shortcut_shape_reports_only_modifier_count_and_key_class() {
+        assert_eq!(custom_shortcut_shape("Shift+Super+K"), Some((2, "letter")));
+        assert_eq!(
+            custom_shortcut_shape("Control+Alt+Shift+7"),
+            Some((3, "digit"))
+        );
+        assert_eq!(custom_shortcut_shape("F13"), Some((0, "function")));
+        assert_eq!(custom_shortcut_shape("Alt+Space"), Some((1, "named")));
+        assert_eq!(
+            custom_shortcut_shape("Control+Alt+Minus"),
+            Some((2, "punctuation"))
+        );
+        assert_eq!(custom_shortcut_shape("Control+Alt+M"), None);
+        assert_eq!(custom_shortcut_shape("CommandOrControl+Shift+A"), None);
+        assert_eq!(custom_shortcut_shape("disabled"), None);
+        assert_eq!(custom_shortcut_shape(""), None);
+    }
+
+    #[test]
+    fn kept_shortcut_kind_hides_custom_combinations() {
+        assert_eq!(kept_shortcut_kind("disabled"), "disabled");
+        assert_eq!(kept_shortcut_kind("Control+Alt+N"), "preset");
+        assert_eq!(kept_shortcut_kind("Shift+Super+K"), "custom");
+    }
+
+    #[test]
+    fn failed_shortcut_registration_keeps_the_previous_shortcut_registered() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let mut registered = vec!["Control+Alt+M".to_string()];
+        let result = {
+            let registered = std::cell::RefCell::new(&mut registered);
+            replace_registered_shortcut(
+                &mut current,
+                Some("Super+Space".to_string()),
+                |shortcut| {
+                    if shortcut == "Super+Space" {
+                        return Err("taken".to_string());
+                    }
+                    registered.borrow_mut().push(shortcut.to_string());
+                    Ok(())
+                },
+                |shortcut| registered.borrow_mut().retain(|value| value != shortcut),
+            )
+        };
+        assert!(result.is_err());
+        assert_eq!(current.as_deref(), Some("Control+Alt+M"));
+        assert_eq!(registered, vec!["Control+Alt+M".to_string()]);
+    }
+
+    #[test]
+    fn failed_shortcut_restore_leaves_no_stale_shortcut_state() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let result = replace_registered_shortcut(
+            &mut current,
+            Some("Super+Space".to_string()),
+            |_| Err("taken".to_string()),
+            |_| {},
+        );
+        assert!(result.is_err());
+        assert_eq!(current, None);
+    }
+
+    #[test]
+    fn shortcut_replacement_swaps_the_registered_shortcut() {
+        let mut current = Some("Control+Alt+M".to_string());
+        let mut calls = Vec::new();
+        let result = {
+            let calls = std::cell::RefCell::new(&mut calls);
+            replace_registered_shortcut(
+                &mut current,
+                Some("Super+Space".to_string()),
+                |shortcut| {
+                    calls.borrow_mut().push(format!("register {shortcut}"));
+                    Ok(())
+                },
+                |shortcut| calls.borrow_mut().push(format!("unregister {shortcut}")),
+            )
+        };
+        assert!(result.is_ok());
+        assert_eq!(current.as_deref(), Some("Super+Space"));
+        assert_eq!(
+            calls,
+            vec![
+                "unregister Control+Alt+M".to_string(),
+                "register Super+Space".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn normalizes_preset_and_custom_global_quick_add_shortcuts() {
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("disabled")).unwrap(),
+            None
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Control+Alt+M")).unwrap(),
+            Some("Control+Alt+M".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Super+Shift+Space")).unwrap(),
+            Some("Super+Shift+Space".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("Alt+Space")).unwrap(),
+            Some("Alt+Space".to_string())
+        );
+        assert_eq!(
+            normalize_global_quick_add_shortcut(Some("F13")).unwrap(),
+            Some("F13".to_string())
+        );
+        assert!(normalize_global_quick_add_shortcut(Some("A")).is_err());
+        assert!(normalize_global_quick_add_shortcut(Some("Shift+A")).is_err());
+        assert!(normalize_global_quick_add_shortcut(Some("bad-value")).is_err());
     }
 }
