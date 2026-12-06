@@ -95,3 +95,13 @@ describe('actual exported iOS ordinary row Dates',()=>{
         const ios=fixture(),e=await prepare(ios,await ios.boot()),android=fixture('android',bootMode);await android.boot();const before=[...android.sqlCalls];for(const suffix of ['Prepare','Validate','Commit','Outcome']){expect(await android.call('rowTaskDates'+suffix,suffix==='Prepare'?e.request:e)).toEqual({ok:false,error:expect.stringContaining('requires iOS')});expect(android.sqlCalls).toEqual(before);}
     });
 });
+describe('task editor display values at the host seam (#1302)',()=>{
+    it.each(['ios','android'])('adds displayValues to %s editDraft reads only when asked',async platform=>{
+        const f=fixture(platform),ids=await f.boot();
+        const plain=await f.editor(ids.id);expect(plain.ok).toBe(true);expect(Object.keys(plain.value)).not.toContain('displayValues');
+        const opted=await f.call('editDraft',{id:ids.id,draft:plain.value.draft,displayValues:true});expect(opted.value.displayValues.status).toEqual({text:'Inbox',tone:'value'});
+        const edited=await f.call('editDraft',{id:ids.id,draft:plain.value.draft,edit:{type:'fields',patch:{priority:'high'}},displayValues:true});
+        expect(edited.value.displayValues.priority).toEqual({text:'High',tone:'value'});
+        expect(Object.keys((await f.call('editDraft',{id:ids.id,draft:plain.value.draft})).value)).not.toContain('displayValues');
+    });
+});

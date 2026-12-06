@@ -12,6 +12,7 @@ for (const presentation of ['inline', 'modal']) {
         await page.goto('/');
         await page.locator('[data-sidebar-item][data-view="inbox"]').click();
         await page.getByText('Date-only appointment', { exact: true }).dblclick();
+        await page.getByRole('button', { name: /^Due Date/ }).click();
         const policy = page.getByRole('combobox', { name: 'Start/due reminders', exact: true });
         if (!await policy.isVisible()) await page.getByRole('button', { name: /^Start\/due reminders:/ }).click();
         await expect(page.getByText(/Due reminder: 09:00 · date-only default/)).toBeVisible();
@@ -22,6 +23,7 @@ for (const presentation of ['inline', 'modal']) {
         await expect(advance).toBeDisabled();
         await policy.scrollIntoViewIfNeeded();
         await page.screenshot({ path: testInfo.outputPath(`date-only-${presentation}.png`) });
+        await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
         await expect.poll(() => page.evaluate(() => {
             const task = JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks?.find((entry: { id: string }) => entry.id === 'date-only');

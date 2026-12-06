@@ -95,7 +95,20 @@ const translations: Record<string, string> = {
     'viewSections.noSection': 'No section',
     'viewSections.somedaySection': 'Someday section',
     'status.done': 'Done',
+    'status.next': 'Next',
+    'status.waiting': 'Waiting',
+    'status.someday': 'Someday',
     'reference.convertToAction': 'Convert to action',
+    'common.notSet': 'Not set',
+    'taskEdit.statusLabel': 'Status',
+    'taskEdit.startDateLabel': 'Start Date',
+    'taskEdit.dueDateLabel': 'Due Date',
+    'taskEdit.reviewDateLabel': 'Review Date',
+    'taskEdit.recurrenceLabel': 'Repeat',
+    'taskEdit.priorityLabel': 'Priority',
+    'priority.high': 'High',
+    'task.dateIssue.startAfterDue': 'Starts after due date',
+    'agenda.overdue': 'Overdue',
 };
 
 const t = (key: string) => translations[key] ?? key;
@@ -154,7 +167,7 @@ describe('TaskItemEditor', () => {
     });
 
     it.each([false, true])('keeps configured fields once and in reading order (modal: %s)', (isModalEditor) => {
-        const { getByText, getAllByText, getByRole } = render(
+        const { getByText, getAllByText, getByRole, getAllByRole } = render(
             <TaskItemEditor
                 {...baseProps}
                 isModalEditor={isModalEditor}
@@ -165,10 +178,11 @@ describe('TaskItemEditor', () => {
             />
         );
 
-        for (const field of ['status', 'description', 'checklist', 'attachments', 'recurrence', 'contexts']) {
+        for (const field of ['description', 'checklist', 'attachments', 'contexts']) {
             expect(getAllByText(`field:${field}`)).toHaveLength(1);
         }
-        const metadata = getByText('field:status');
+        for (const row of [/^Status/, /^Repeat/]) expect(getAllByRole('button', { name: row })).toHaveLength(1);
+        const metadata = getByRole('button', { name: /^Status/ });
         const content = getByText('field:checklist');
         const first = isModalEditor ? content : metadata;
         const second = isModalEditor ? metadata : content;
@@ -259,13 +273,13 @@ describe('TaskItemEditor', () => {
     });
 
     it('keeps empty optional sections collapsed when their defaults are off', () => {
-        const { getByRole, queryByText } = render(<TaskItemEditor {...baseProps} />);
+        const { getByRole, queryByRole, queryByText } = render(<TaskItemEditor {...baseProps} />);
 
         expect(getByRole('button', { name: /^Scheduling/i })).toHaveAttribute('aria-expanded', 'false');
         expect(getByRole('button', { name: /^Organization/i })).toHaveAttribute('aria-expanded', 'false');
         expect(getByRole('button', { name: /^Details/i })).toHaveAttribute('aria-expanded', 'false');
 
-        expect(queryByText('field:recurrence')).not.toBeInTheDocument();
+        expect(queryByRole('button', { name: /^Repeat/ })).not.toBeInTheDocument();
         expect(queryByText('field:contexts')).not.toBeInTheDocument();
         expect(queryByText('field:description')).not.toBeInTheDocument();
         expect(queryByText('Location')).not.toBeInTheDocument();
@@ -283,7 +297,8 @@ describe('TaskItemEditor', () => {
         for (const name of [/^Scheduling/i, /^Organization/i, /^Details/i]) {
             expect(getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true');
         }
-        for (const field of ['recurrence', 'contexts', 'description']) {
+        expect(getByRole('button', { name: /^Repeat/ })).toBeVisible();
+        for (const field of ['contexts', 'description']) {
             expect(getByText(`field:${field}`)).toBeVisible();
         }
     });
@@ -482,10 +497,8 @@ describe('TaskItemEditor', () => {
             />
         );
 
-        ['Destination'].forEach((label) => {
-            expect(getByText(label)).toHaveClass('text-xs', 'font-semibold');
-            expect(getByText(label)).not.toHaveClass('font-medium');
-        });
+        expect(getByText('Destination').parentElement).toHaveClass('text-xs', 'text-muted-foreground');
+        expect(getByText('Destination').parentElement).not.toHaveClass('font-semibold');
     });
 
     it('does not show a delete action without an edit-mode delete handler', () => {
@@ -747,7 +760,7 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
             projectId: 'proj-1',
             sectionId: 'sec-1',
         };
-        const { getByText, getByRole } = render(
+        const { getByRole } = render(
             <TaskItemEditor
                 {...baseProps}
                 isModalEditor
@@ -776,52 +789,143 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
             />
         );
 
-        expect(getByText('field:status')).toBeInTheDocument();
+        expect(getByRole('button', { name: /^Status/ })).toBeInTheDocument();
         expect(getByRole('button', { name: 'Destination' })).toBeInTheDocument();
         expect(getByRole('button', { name: 'Phase 1' })).toBeInTheDocument();
     });
 
-    it('groups consecutive date fields in a responsive grid row while preserving configured field order', () => {
-        const { getAllByTestId } = render(
+    it('shows single-value fields as one-line label and value rows in one grouped container (#1302)', () => {
+        const draft = createTaskDraft({ ...baseTask, status: 'waiting', dueDate: '2020-01-02', priority: 'high' });
+        const { getByRole, queryByText } = render(
             <TaskItemEditor
                 {...baseProps}
-                isModalEditor
-                basicFieldsBeforeOrganizers={['status', 'dueDate', 'startTime']}
-                detailsFields={['description', 'reviewAt', 'startTime', 'dueDate', 'checklist']}
-                sectionOpenDefaults={{ basic: true, scheduling: false, organization: false, details: true }}
+                draft={draft}
+                basicFieldsBeforeOrganizers={['description', 'status']}
+                basicFieldsAfterOrganizers={['dueDate', 'priority']}
+                schedulingFields={['startTime', 'recurrence']}
+                sectionOpenDefaults={{ basic: true, scheduling: true, organization: false, details: false }}
             />
         );
 
-        const dateRows = getAllByTestId('task-editor-date-row');
-        expect(dateRows).toHaveLength(2);
-        expect(dateRows[0].className).toContain('grid-cols-[repeat(auto-fit,minmax(min(14.5rem,100%),1fr))]');
-        expect(Array.from(dateRows[0].children).map((child) => child.textContent)).toEqual([
-            'field:reviewAt',
-            'field:startTime',
-            'field:dueDate',
-        ]);
-        expect(Array.from(dateRows[1].children).map((child) => child.textContent)).toEqual([
-            'field:dueDate',
-            'field:startTime',
-        ]);
+        const status = getByRole('button', { name: /^Status/ });
+        const due = getByRole('button', { name: /^Due Date/ });
+        const priority = getByRole('button', { name: /^Priority/ });
+        expect(status).toHaveTextContent('Waiting');
+        expect(status.querySelector('[data-row-value]')).toHaveClass('text-[hsl(var(--status-waiting))]');
+        expect(due.querySelector('[data-row-value]')).toHaveClass('text-destructive');
+        expect(priority).toHaveTextContent('High');
+        expect(priority.querySelector('[data-priority-flag="high"]')).toBeInTheDocument();
+        expect(priority.querySelector('[data-row-value]')).not.toHaveClass('bg-primary');
+        expect(getByRole('button', { name: /^Start Date/ })).toHaveTextContent('Not set');
+        expect(status.closest('[data-testid="task-editor-rows"]')).toBe(due.closest('[data-testid="task-editor-rows"]'));
+        expect(queryByText('field:description')).toBeInTheDocument();
+        expect(queryByText('field:status')).not.toBeInTheDocument();
+        expect(queryByText('field:dueDate')).not.toBeInTheDocument();
     });
 
-    it('does not wrap single or non-consecutive date fields in a date row', () => {
-        const { queryByTestId, getByText } = render(
+    it('marks an overdue due date with an icon and screen-reader text, not color alone (#1302)', () => {
+        const draft = createTaskDraft({ ...baseTask, dueDate: '2020-01-02' });
+        const { getByRole } = render(<TaskItemEditor {...baseProps} draft={draft} basicFieldsBeforeOrganizers={['dueDate']} />);
+
+        const due = getByRole('button', { name: /^Due Date/ });
+        expect(due).toHaveAccessibleName(/Overdue/);
+        expect(due.querySelector('[data-row-value] svg.lucide-alert-circle')).toBeInTheDocument();
+    });
+
+    it('gives the Destination row the same hover and keyboard focus ring as popover rows (#1302)', () => {
+        const { getByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} organizerFields={['project']} />
+        );
+
+        const destinationRow = getByRole('button', { name: 'Destination' }).closest('[data-field-row]');
+        const statusRow = getByRole('button', { name: /^Status/ });
+        expect(destinationRow).not.toBeNull();
+        for (const name of ['hover:bg-muted/50', 'cursor-pointer']) expect(destinationRow).toHaveClass(name);
+        expect(destinationRow!.className).toMatch(/has-\[:focus-visible\]:ring-2/);
+        expect(statusRow).toHaveClass('hover:bg-muted/50', 'focus-visible:ring-2');
+    });
+
+    it('opens one popover per row and Escape closes only that layer (#1302)', () => {
+        const onCancel = vi.fn();
+        const { getByRole, queryByRole, queryByText } = render(
             <TaskItemEditor
                 {...baseProps}
-                isModalEditor
-                detailsFields={['startTime', 'recurrence', 'dueDate']}
-                schedulingFields={['reviewAt']}
-                sectionOpenDefaults={{ basic: true, scheduling: true, organization: false, details: true }}
+                onCancel={onCancel}
+                basicFieldsBeforeOrganizers={['status', 'dueDate']}
             />
         );
 
-        expect(queryByTestId('task-editor-date-row')).not.toBeInTheDocument();
-        expect(getByText('field:startTime')).toBeInTheDocument();
-        expect(getByText('field:recurrence')).toBeInTheDocument();
-        expect(getByText('field:dueDate')).toBeInTheDocument();
-        expect(getByText('field:reviewAt')).toBeInTheDocument();
+        const due = getByRole('button', { name: /^Due Date/ });
+        expect(due).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(due);
+        const popover = getByRole('dialog', { name: 'Due Date' });
+        expect(within(popover).getByText('field:dueDate')).toBeInTheDocument();
+        expect(due).toHaveAttribute('aria-expanded', 'true');
+
+        fireEvent.keyDown(popover, { key: 'Escape' });
+        expect(queryByRole('dialog', { name: 'Due Date' })).not.toBeInTheDocument();
+        expect(queryByText('field:dueDate')).not.toBeInTheDocument();
+        expect(onCancel).not.toHaveBeenCalled();
+        expect(due).toHaveFocus();
+    });
+
+    it('blurs the focused popover field before closing so its pending text commits (#1302)', () => {
+        const onBlur = vi.fn();
+        const { getByRole, getByLabelText, queryByRole } = render(
+            <TaskItemEditor
+                {...baseProps}
+                basicFieldsBeforeOrganizers={['dueDate']}
+                renderField={(fieldId) => <input aria-label={`input:${fieldId}`} onBlur={onBlur} />}
+            />
+        );
+
+        fireEvent.click(getByRole('button', { name: /^Due Date/ }));
+        const input = getByLabelText('input:dueDate');
+        expect(input).toHaveFocus();
+        fireEvent.pointerDown(document.body);
+        expect(onBlur).toHaveBeenCalledTimes(1);
+        expect(queryByRole('dialog', { name: 'Due Date' })).not.toBeInTheDocument();
+    });
+
+    it('shows the start-after-due warning under the rows without opening a popover', () => {
+        const draft = createTaskDraft({ ...baseTask, startTime: '2026-06-10', dueDate: '2026-06-01' });
+        const { getByRole } = render(
+            <TaskItemEditor {...baseProps} draft={draft} basicFieldsBeforeOrganizers={['startTime', 'dueDate']} />
+        );
+
+        expect(getByRole('note')).toHaveTextContent('Starts after due date');
+    });
+
+    it('puts Basic Description in the wide left column of the Pop-up editor, above Details (#1302)', () => {
+        const { getByText, getByRole } = render(
+            <TaskItemEditor
+                {...baseProps}
+                isModalEditor
+                basicFieldsBeforeOrganizers={['description', 'status']}
+                detailsFields={['checklist']}
+            />
+        );
+
+        const description = getByText('field:description');
+        const details = getByRole('button', { name: /^Details/i });
+        const status = getByRole('button', { name: /^Status/ });
+        expect(description.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(details.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(getByRole('separator', { name: 'Resize editor columns' })).toBeInTheDocument();
+    });
+
+    it('lets the inline editor scroll with the list and keeps Save and Cancel pinned (#1302)', () => {
+        const inline = render(<TaskItemEditor {...baseProps} />);
+        const form = inline.container.querySelector('form')!;
+        expect(form.className).not.toContain('max-h-');
+        expect(form.querySelector('.overflow-y-auto')).toBeNull();
+        const actions = inline.getByRole('button', { name: 'Save' }).closest('[data-editor-actions]');
+        expect(actions).toHaveClass('sticky', 'bottom-0');
+        inline.unmount();
+
+        const modal = render(<TaskItemEditor {...baseProps} isModalEditor />);
+        expect(modal.container.querySelector('form')!.className).toContain('max-h-[calc(90vh-3rem)]');
+        expect(modal.container.querySelector('form .overflow-y-auto')).not.toBeNull();
     });
 
     it('opens Details by default in Pop-up mode even when empty, while keeping empty right-column sections collapsed', () => {
@@ -845,7 +949,7 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
     });
 
     it('auto-opens the first right-column section in Pop-up mode when no Basic fields remain on the right', () => {
-        const { getByRole, getByText } = render(
+        const { getByRole } = render(
             <TaskItemEditor
                 {...baseProps}
                 isModalEditor
@@ -862,7 +966,7 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
 
         expect(getByRole('button', { name: /^Details/i })).toHaveAttribute('aria-expanded', 'true');
         expect(getByRole('button', { name: /^Scheduling/i })).toHaveAttribute('aria-expanded', 'true');
-        expect(getByText('field:startTime')).toBeVisible();
+        expect(getByRole('button', { name: /^Start Date/ })).toBeVisible();
         expect(getByRole('button', { name: /^Organization/i })).toHaveAttribute('aria-expanded', 'false');
     });
 });

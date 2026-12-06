@@ -39,6 +39,28 @@
      "task editor: a custom layout",
      "task editor: in German"
     ]
+   },
+   {
+    "base": "b8a4ea20c",
+    "command": "cd apps/mobile && MINDWTR_CAPTURE_GTD_SETTINGS=1 TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with Description first in Basic, Section after Destination, Contexts after Due and task editor defaultsVersion 6 (#1302); only the observations below were replaced. The non-task-editor ones differ only by defaultsVersion 6 in their writes",
+    "observations": [
+     "hub: defaults",
+     "hub: stored values",
+     "pomodoro: on",
+     "pomodoro: exact alarms denied",
+     "capture: defaults",
+     "capture: stored values",
+     "review: defaults",
+     "review: stored values",
+     "inbox: defaults",
+     "inbox: stored values",
+     "archive: defaults",
+     "archive: a value no option has",
+     "task editor: defaults",
+     "task editor: a custom layout",
+     "task editor: in German",
+     "task editor: an unreadable open mode"
+    ]
    }
   ],
   "projected": "2026-10-01: New Focus toggle label, description, and default-on switch were inserted into hub observations from the current shared GTD model and RN row; test execution was not requested."
@@ -1278,7 +1300,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "focusTaskLimit": 1
@@ -1545,7 +1567,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "focusTaskLimit": 1,
@@ -1936,7 +1958,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "focusTaskLimit": 1,
@@ -2580,7 +2602,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "focusTaskLimit": 1,
@@ -3631,7 +3653,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -3804,7 +3826,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -4213,7 +4235,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4475,7 +4497,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4619,7 +4641,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4704,7 +4726,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4790,7 +4812,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4883,7 +4905,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -4971,7 +4993,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -5059,7 +5081,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -5338,7 +5360,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -5429,7 +5451,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "pomodoro": {
@@ -5671,7 +5693,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "fixed",
@@ -5850,7 +5872,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "active",
@@ -6186,7 +6208,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "none",
@@ -6432,7 +6454,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "none",
@@ -6522,7 +6544,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "none",
@@ -6673,7 +6695,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "none",
@@ -6824,7 +6846,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "defaultAreaMode": "none",
@@ -7186,7 +7208,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -7670,7 +7692,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "dailyReview": {
@@ -7727,7 +7749,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "dailyReview": {
@@ -7787,7 +7809,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "dailyReview": {
@@ -7913,7 +7935,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -8015,7 +8037,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "inboxProcessing": {
@@ -8078,7 +8100,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "inboxProcessing": {
@@ -8142,7 +8164,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "inboxProcessing": {
@@ -8207,7 +8229,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "inboxProcessing": {
@@ -8345,7 +8367,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -8483,7 +8505,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "autoArchiveDays": 30
@@ -8620,7 +8642,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1,
         "autoArchiveDays": 0
@@ -8820,7 +8842,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -8848,25 +8870,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -8901,7 +8925,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -8936,12 +8970,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -8956,12 +8990,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -8976,7 +9010,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -9010,25 +9044,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -9063,7 +9099,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -9098,12 +9144,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -9118,12 +9164,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -9138,7 +9184,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -9178,25 +9224,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Hidden",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -9231,7 +9279,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -9266,12 +9324,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -9286,12 +9344,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -9306,7 +9364,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -9327,12 +9385,12 @@
        "gtd": {
         "taskEditor": {
          "hidden": [
+          "description",
           "section",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -9341,19 +9399,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -9389,25 +9447,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Hidden",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -9442,7 +9502,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -9477,12 +9547,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -9497,12 +9567,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -9517,7 +9587,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -9551,18 +9621,20 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
+     "Project section",
      "Shown",
      "Due Date",
      "Shown",
-     "Project section",
+     "Contexts",
      "Shown",
      "Scheduling",
      "3",
@@ -9589,7 +9661,7 @@
      "Assigned To",
      "Shown",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -9624,7 +9696,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -9659,12 +9741,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
+      "Hide from editor: Project section",
       true,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Shown",
       false,
       false
      ],
@@ -9679,12 +9761,12 @@
       false
      ],
      [
-      "Hide from editor: Project section",
+      "Hide from editor: Contexts",
       true,
       false
      ],
      [
-      "Project section|Shown",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -9779,7 +9861,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -9811,19 +9893,19 @@
        "gtd": {
         "taskEditor": {
          "hidden": [],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -9862,25 +9944,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -9915,7 +9999,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -9950,12 +10044,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -9970,12 +10064,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -9990,7 +10084,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -10017,19 +10111,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -10065,19 +10159,21 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Open sections by default",
@@ -10091,7 +10187,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -10126,7 +10222,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -10161,12 +10267,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -10181,12 +10287,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -10231,7 +10337,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -10271,19 +10377,21 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Open sections by default",
@@ -10297,7 +10405,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -10332,7 +10440,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -10367,12 +10485,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -10387,12 +10505,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -10437,7 +10555,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -10537,17 +10655,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Due Date",
      "Shown",
      "Scheduling",
@@ -10563,7 +10683,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -10598,7 +10718,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -10633,22 +10763,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -10703,7 +10833,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -10795,19 +10925,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
           "section",
+          "contexts",
           "dueDate",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -10843,19 +10973,21 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Open sections by default",
@@ -10869,7 +11001,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -10904,7 +11036,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -10939,12 +11081,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -10959,12 +11101,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -11009,7 +11151,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -11101,19 +11243,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -11150,17 +11292,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -11176,7 +11320,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -11211,7 +11355,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -11246,22 +11400,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -11316,7 +11470,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -11408,19 +11562,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -11459,17 +11613,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -11485,7 +11641,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -11520,7 +11676,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -11555,22 +11721,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -11625,7 +11791,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -11719,19 +11885,19 @@
           "location",
           "dueDate"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -11770,17 +11936,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -11796,7 +11964,7 @@
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -11831,7 +11999,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -11866,22 +12044,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -11936,7 +12114,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -11977,17 +12155,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -12015,7 +12195,7 @@
      "Assigned To",
      "Hidden",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -12050,7 +12230,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -12085,22 +12275,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -12205,7 +12395,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -12251,17 +12441,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -12289,7 +12481,7 @@
      "Assigned To",
      "Hidden",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -12324,7 +12516,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -12359,22 +12561,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -12479,7 +12681,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -12522,19 +12724,19 @@
           "dueDate",
           "priority"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -12573,17 +12775,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Open sections by default",
@@ -12611,7 +12815,7 @@
      "Assigned To",
      "Hidden",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -12646,7 +12850,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -12681,22 +12895,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -12801,7 +13015,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -12845,19 +13059,19 @@
           "priority",
           "tags"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -12896,17 +13110,19 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "5",
+     "6",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
      "Project section",
      "Hidden",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "4",
      "Organization",
@@ -12924,7 +13140,7 @@
      "Assigned To",
      "Hidden",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -12959,7 +13175,17 @@
       false
      ],
      [
-      "Basic|5",
+      "Basic|6",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -12994,22 +13220,22 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
-      false
-     ],
-     [
-      "Contexts|Shown",
-      false,
-      false
-     ],
-     [
       "Show in editor: Project section",
       false,
       false
      ],
      [
       "Project section|Hidden",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Contexts",
+      true,
+      false
+     ],
+     [
+      "Contexts|Shown",
       false,
       false
      ],
@@ -13074,7 +13300,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -13110,19 +13336,19 @@
           "priority",
           "tags"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -13162,25 +13388,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -13215,7 +13443,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -13250,12 +13488,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -13270,12 +13508,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -13290,7 +13528,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -13322,19 +13560,19 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5,
+         "defaultsVersion": 6,
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -13370,25 +13608,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -13423,7 +13663,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -13458,12 +13708,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -13478,12 +13728,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -13498,7 +13748,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -13535,11 +13785,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -13559,15 +13811,13 @@
      "Organization",
      "4",
      "Details",
-     "6",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
      "Tags",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -13608,7 +13858,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -13629,6 +13879,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -13703,7 +13963,7 @@
       false
      ],
      [
-      "Details|6",
+      "Details|5",
       false,
       false
      ],
@@ -13724,16 +13984,6 @@
      ],
      [
       "Tags|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -13809,11 +14059,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -13833,15 +14085,13 @@
      "Organization",
      "4",
      "Details",
-     "6",
+     "5",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
      "Tags",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -13882,7 +14132,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -13903,6 +14153,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -13977,7 +14237,7 @@
       false
      ],
      [
-      "Details|6",
+      "Details|5",
       false,
       false
      ],
@@ -13998,16 +14258,6 @@
      ],
      [
       "Tags|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -14142,11 +14392,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -14166,13 +14418,11 @@
      "Organization",
      "5",
      "Details",
-     "5",
+     "4",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -14213,7 +14463,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -14234,6 +14484,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -14308,7 +14568,7 @@
       false
      ],
      [
-      "Details|5",
+      "Details|4",
       false,
       false
      ],
@@ -14319,16 +14579,6 @@
      ],
      [
       "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -14454,12 +14704,12 @@
           "tags",
           "project",
           "contexts",
+          "description",
           "area",
           "section",
           "startTime",
           "reviewAt",
           "recurrence",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -14481,7 +14731,7 @@
           "scheduling": true,
           "details": true
          },
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -14508,11 +14758,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -14532,13 +14784,11 @@
      "Organization",
      "5",
      "Details",
-     "5",
+     "4",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -14579,7 +14829,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -14600,6 +14850,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -14674,7 +14934,7 @@
       false
      ],
      [
-      "Details|5",
+      "Details|4",
       false,
       false
      ],
@@ -14685,16 +14945,6 @@
      ],
      [
       "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -14770,11 +15020,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -14806,13 +15058,11 @@
      "Assigned To",
      "Shown",
      "Details",
-     "5",
+     "4",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -14853,7 +15103,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -14874,6 +15124,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -14998,7 +15258,7 @@
       false
      ],
      [
-      "Details|5",
+      "Details|4",
       false,
       false
      ],
@@ -15009,16 +15269,6 @@
      ],
      [
       "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -15099,11 +15349,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -15135,13 +15387,11 @@
      "Assigned To",
      "Shown",
      "Details",
-     "5",
+     "4",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -15182,7 +15432,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -15203,6 +15453,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -15327,7 +15587,7 @@
       false
      ],
      [
-      "Details|5",
+      "Details|4",
       false,
       false
      ],
@@ -15338,16 +15598,6 @@
      ],
      [
       "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -15422,12 +15672,12 @@
           "tags",
           "project",
           "contexts",
+          "description",
           "area",
           "section",
           "startTime",
           "reviewAt",
           "recurrence",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -15448,7 +15698,7 @@
           "scheduling": true,
           "details": true
          },
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -15475,11 +15725,13 @@
      "Full",
      "Current layout: Custom",
      "Basic",
-     "4",
+     "5",
      "Project",
      "Shown",
      "Contexts",
      "Shown",
+     "Description",
+     "Hidden",
      "Area",
      "Shown",
      "Project section",
@@ -15489,13 +15741,11 @@
      "Organization",
      "5",
      "Details",
-     "5",
+     "4",
      "Open sections by default",
      "Start task editing with this section expanded.",
      "Status",
      "Shown",
-     "Description",
-     "Hidden",
      "Attachments",
      "Shown",
      "Checklist",
@@ -15536,7 +15786,7 @@
       false
      ],
      [
-      "Basic|4",
+      "Basic|5",
       false,
       false
      ],
@@ -15557,6 +15807,16 @@
      ],
      [
       "Contexts|Shown",
+      false,
+      false
+     ],
+     [
+      "Show in editor: Description",
+      false,
+      false
+     ],
+     [
+      "Description|Hidden",
       false,
       false
      ],
@@ -15591,7 +15851,7 @@
       false
      ],
      [
-      "Details|5",
+      "Details|4",
       false,
       false
      ],
@@ -15602,16 +15862,6 @@
      ],
      [
       "Status|Shown",
-      false,
-      false
-     ],
-     [
-      "Show in editor: Description",
-      false,
-      false
-     ],
-     [
-      "Description|Hidden",
       false,
       false
      ],
@@ -15673,12 +15923,12 @@
           "tags",
           "project",
           "contexts",
+          "description",
           "area",
           "section",
           "startTime",
           "reviewAt",
           "recurrence",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -15698,7 +15948,7 @@
          "sectionOpen": {
           "details": true
          },
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -15724,25 +15974,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -15777,7 +16029,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -15812,12 +16074,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -15832,12 +16094,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -15852,7 +16114,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -15873,17 +16135,17 @@
        "gtd": {
         "taskEditor": {
          "order": [
+          "description",
           "status",
           "project",
           "area",
-          "contexts",
-          "dueDate",
           "section",
+          "dueDate",
+          "contexts",
           "startTime",
           "reviewAt",
           "recurrence",
           "tags",
-          "description",
           "attachments",
           "checklist",
           "priority",
@@ -15901,7 +16163,7 @@
          ],
          "sections": {},
          "sectionOpen": {},
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -15929,25 +16191,27 @@
      "Standard",
      "Vollständig",
      "Einfach",
-     "6",
+     "7",
+     "Beschreibung",
+     "Gezeigt",
      "Status",
      "Gezeigt",
      "Projekt",
      "Gezeigt",
      "Bereich",
      "Gezeigt",
-     "Kontexte",
-     "Gezeigt",
-     "Fälligkeitsdatum",
-     "Gezeigt",
      "Abschnitt",
      "Versteckt",
+     "Fälligkeitsdatum",
+     "Gezeigt",
+     "Kontexte",
+     "Gezeigt",
      "Terminplanung",
      "3",
      "Organisation",
      "5",
      "Details",
-     "4",
+     "3",
      "Auf Standard zurücksetzen"
     ],
     "controls": [
@@ -15982,7 +16246,17 @@
       false
      ],
      [
-      "Einfach|6",
+      "Einfach|7",
+      false,
+      false
+     ],
+     [
+      "Im Editor ausblenden: Beschreibung",
+      true,
+      false
+     ],
+     [
+      "Beschreibung|Gezeigt",
       false,
       false
      ],
@@ -16017,12 +16291,12 @@
       false
      ],
      [
-      "Im Editor ausblenden: Kontexte",
-      true,
+      "Im Editor anzeigen: Abschnitt",
+      false,
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Abschnitt|Versteckt",
       false,
       false
      ],
@@ -16037,12 +16311,12 @@
       false
      ],
      [
-      "Im Editor anzeigen: Abschnitt",
-      false,
+      "Im Editor ausblenden: Kontexte",
+      true,
       false
      ],
      [
-      "Abschnitt|Versteckt",
+      "Kontexte|Gezeigt",
       false,
       false
      ],
@@ -16057,7 +16331,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -16091,25 +16365,27 @@
      "Standard",
      "Vollständig",
      "Einfach",
-     "6",
+     "7",
+     "Beschreibung",
+     "Gezeigt",
      "Status",
      "Gezeigt",
      "Projekt",
      "Gezeigt",
      "Bereich",
      "Gezeigt",
-     "Kontexte",
-     "Gezeigt",
-     "Fälligkeitsdatum",
-     "Gezeigt",
      "Abschnitt",
      "Versteckt",
+     "Fälligkeitsdatum",
+     "Gezeigt",
+     "Kontexte",
+     "Gezeigt",
      "Terminplanung",
      "3",
      "Organisation",
      "5",
      "Details",
-     "4",
+     "3",
      "Auf Standard zurücksetzen"
     ],
     "controls": [
@@ -16144,7 +16420,17 @@
       false
      ],
      [
-      "Einfach|6",
+      "Einfach|7",
+      false,
+      false
+     ],
+     [
+      "Im Editor ausblenden: Beschreibung",
+      true,
+      false
+     ],
+     [
+      "Beschreibung|Gezeigt",
       false,
       false
      ],
@@ -16179,12 +16465,12 @@
       false
      ],
      [
-      "Im Editor ausblenden: Kontexte",
-      true,
+      "Im Editor anzeigen: Abschnitt",
+      false,
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Abschnitt|Versteckt",
       false,
       false
      ],
@@ -16199,12 +16485,12 @@
       false
      ],
      [
-      "Im Editor anzeigen: Abschnitt",
-      false,
+      "Im Editor ausblenden: Kontexte",
+      true,
       false
      ],
      [
-      "Abschnitt|Versteckt",
+      "Kontexte|Gezeigt",
       false,
       false
      ],
@@ -16219,7 +16505,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],
@@ -16271,7 +16557,7 @@
       [
        "Nach oben verschieben",
        false,
-       true
+       false
       ],
       [
        "Nach unten verschieben",
@@ -16314,25 +16600,27 @@
      "Standard",
      "Full",
      "Basic",
-     "6",
+     "7",
+     "Description",
+     "Shown",
      "Status",
      "Shown",
      "Project",
      "Shown",
      "Area",
      "Shown",
-     "Contexts",
-     "Shown",
-     "Due Date",
-     "Shown",
      "Project section",
      "Hidden",
+     "Due Date",
+     "Shown",
+     "Contexts",
+     "Shown",
      "Scheduling",
      "3",
      "Organization",
      "5",
      "Details",
-     "4",
+     "3",
      "Reset to default"
     ],
     "controls": [
@@ -16367,7 +16655,17 @@
       false
      ],
      [
-      "Basic|6",
+      "Basic|7",
+      false,
+      false
+     ],
+     [
+      "Hide from editor: Description",
+      true,
+      false
+     ],
+     [
+      "Description|Shown",
       false,
       false
      ],
@@ -16402,12 +16700,12 @@
       false
      ],
      [
-      "Hide from editor: Contexts",
-      true,
+      "Show in editor: Project section",
+      false,
       false
      ],
      [
-      "Contexts|Shown",
+      "Project section|Hidden",
       false,
       false
      ],
@@ -16422,12 +16720,12 @@
       false
      ],
      [
-      "Show in editor: Project section",
-      false,
+      "Hide from editor: Contexts",
+      true,
       false
      ],
      [
-      "Project section|Hidden",
+      "Contexts|Shown",
       false,
       false
      ],
@@ -16442,7 +16740,7 @@
       false
      ],
      [
-      "Details|4",
+      "Details|3",
       false,
       false
      ],

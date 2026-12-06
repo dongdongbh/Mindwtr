@@ -116,7 +116,7 @@ describe('convertTaskToSection (RN store) frozen fixture', () => {
                   "gtd": {
                     "focusGroupByDefaultsVersion": 1,
                     "taskEditor": {
-                      "defaultsVersion": 5,
+                      "defaultsVersion": 6,
                       "hidden": [
                         "section",
                         "priority",

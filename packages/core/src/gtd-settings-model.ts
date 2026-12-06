@@ -18,6 +18,7 @@ import {
     getTaskEditorSectionOpenDefaults,
     isDefaultTaskEditorHiddenList,
     isTaskEditorSectionableField,
+    normalizeTaskEditorOrder,
     TASK_EDITOR_SECTION_ORDER,
 } from './task-editor-layout';
 import type { AppSettings, Area, DefaultProjectFlowMode, FeatureSettings, TaskEditorFieldId, TaskEditorSectionId } from './types';
@@ -99,11 +100,8 @@ export const buildTaskEditorPresetConfig = (
     const featureHiddenSet = new Set(featureHiddenFields);
     const visibleSet = new Set(TASK_EDITOR_PRESET_VISIBLE_FIELDS[presetId]);
     const hidden = DEFAULT_TASK_EDITOR_ORDER.filter((fieldId) => !visibleSet.has(fieldId));
-    const simpleOrder: TaskEditorFieldId[] = ['status', 'project', 'area', 'contexts', 'dueDate'];
     const base: TaskEditorPresetConfig = {
-        order: presetId === 'simple'
-            ? [...simpleOrder, ...DEFAULT_TASK_EDITOR_ORDER.filter((fieldId) => !simpleOrder.includes(fieldId))]
-            : [...DEFAULT_TASK_EDITOR_ORDER],
+        order: [...DEFAULT_TASK_EDITOR_ORDER],
         hidden: normalizeTaskEditorHidden(hidden, featureHiddenSet),
         sections: {},
         sectionOpen: {},
@@ -235,8 +233,7 @@ function resolveTaskEditorLayout(settings: AppSettings) {
         (id) => !DEFAULT_TASK_EDITOR_VISIBLE.includes(id) || featureHiddenFields.has(id)
     );
     const known = new Set(DEFAULT_TASK_EDITOR_ORDER);
-    const savedOrder = (settings.gtd?.taskEditor?.order ?? []).filter((id) => known.has(id));
-    const order = [...savedOrder, ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !savedOrder.includes(id))];
+    const order = normalizeTaskEditorOrder(settings.gtd?.taskEditor?.order ?? [], new Set());
     const usesLegacyDefaultHidden = !settings.gtd?.taskEditor?.order?.length
         && isDefaultTaskEditorHiddenList(settings.gtd?.taskEditor?.hidden);
     const savedHidden = usesLegacyDefaultHidden

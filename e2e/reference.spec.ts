@@ -120,7 +120,8 @@ test('converting an action to Reference keeps an editable checklist and restores
 
     const updatedTitle = 'Keep all the garden notes';
     await listItems.nth(1).fill(updatedTitle);
-    await editor.getByRole('button', { name: 'Reference', exact: true }).click();
+    await editor.getByRole('button', { name: /^Status/ }).click();
+    await page.getByRole('dialog', { name: 'Status' }).getByRole('button', { name: 'Reference', exact: true }).click();
     await expect(editor.getByText('List', { exact: true })).toBeVisible();
     await expect(listItems.nth(1)).toHaveValue(updatedTitle);
     await expect(editor.getByRole('button', { name: /^Checklist \d+$/ })).toHaveCount(0);

@@ -162,3 +162,79 @@ for (const presentation of ['inline', 'modal']) {
         await expect(page.getByRole('dialog').getByText('Buy train tickets', { exact: true })).toBeVisible();
     });
 }
+
+test('the inline editor scrolls with a virtualized list and keeps Save and Cancel pinned (#1302)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [
+            { id: 'a-long-editor', title: 'A long garden plan', status: 'next' },
+            ...Array.from({ length: 40 }, (_, index) => ({ id: `filler-${index}`, title: `Filler ${index + 1}`, status: 'next' as const })),
+        ],
+        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('A long garden plan', { exact: true }).dblclick();
+    const editor = page.locator('form').filter({ has: page.getByRole('combobox', { name: 'Title', exact: true }) });
+    for (const name of [/^Organization/, /^Details/]) {
+        const section = editor.getByRole('button', { name });
+        if ((await section.getAttribute('aria-expanded')) === 'false') await section.click();
+    }
+    const layout = await editor.evaluate((form) => {
+        const scrollable = (element: Element) => /(auto|scroll)/.test(getComputedStyle(element).overflowY)
+            && element.scrollHeight > element.clientHeight + 1;
+        const ancestors: Element[] = [];
+        for (let node = form.parentElement; node; node = node.parentElement) if (scrollable(node)) ancestors.push(node);
+        form.scrollIntoView({ block: 'start' });
+        const row = form.closest<HTMLElement>('[data-index]')!;
+        const next = document.querySelector(`[data-index="${Number(row.dataset.index) + 1}"]`)!;
+        const bar = form.querySelector('[data-editor-actions]')!;
+        return {
+            scrollers: ancestors.length,
+            innerScrollers: [...form.querySelectorAll('*')].filter(scrollable).length,
+            formBottom: form.getBoundingClientRect().bottom,
+            barBottom: bar.getBoundingClientRect().bottom,
+            scrollerBottom: ancestors[0].getBoundingClientRect().bottom,
+            rowBottom: row.getBoundingClientRect().bottom,
+            nextTop: next.getBoundingClientRect().top,
+        };
+    });
+    expect(layout.scrollers).toBe(1);
+    expect(layout.innerScrollers).toBe(0);
+    expect(layout.formBottom).toBeGreaterThan(layout.scrollerBottom);
+    expect(Math.abs(layout.barBottom - layout.scrollerBottom)).toBeLessThan(2);
+    expect(layout.nextTop).toBeGreaterThanOrEqual(layout.rowBottom - 1);
+    await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+});
+
+test('a short typed due date commits when its row popover closes from an outside click (#1302)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'short-date', title: 'Book the plumber', status: 'next' }],
+        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Book the plumber', { exact: true }).dblclick();
+    await page.getByRole('button', { name: /^Due Date/ }).click();
+    await page.getByRole('dialog', { name: 'Due Date' }).getByLabel('Due date', { exact: true }).fill('12/25/27');
+    await page.getByText(/^Captured/).click();
+    await expect(page.getByRole('dialog', { name: 'Due Date' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Due Date/ })).toContainText('12/25/2027');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks
+        ?.find((task: { id: string }) => task.id === 'short-date')?.dueDate)).toContain('2027-12-25');
+});
+
+test('a row click right after focusing the empty notes field opens its popover (#1302)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'notes-then-row', title: 'Water the beds', status: 'next' }],
+        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Water the beds', { exact: true }).dblclick();
+    await page.getByRole('textbox', { name: 'Task description', exact: true }).click();
+    await page.getByRole('button', { name: /^Status/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Status' })).toBeVisible();
+});

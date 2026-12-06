@@ -17,6 +17,7 @@ for (const locale of ['en-US', 'en-GB']) {
             await page.goto('/');
             await page.locator('[data-sidebar-item][data-view="waiting"]').click();
             await page.getByText('Check the appointment', { exact: true }).dblclick();
+            await page.getByRole('button', { name: /^Start Date/ }).click();
             await expect(page.getByLabel('Start time', { exact: true })).toHaveValue(locale === 'en-US' ? '1:59 PM' : '13:59');
         });
 
@@ -32,9 +33,10 @@ for (const locale of ['en-US', 'en-GB']) {
             const openEditor = async () => {
                 await page.locator('[data-sidebar-item][data-view="waiting"]').click();
                 await page.getByText('Plan the garden', { exact: true }).dblclick();
+                await page.getByRole('button', { name: /^Start Date/ }).click();
             };
             const editor = page.locator('form').filter({ has: page.getByRole('combobox', { name: 'Title', exact: true }) });
-            const time = editor.getByLabel('Start time', { exact: true });
+            const time = page.getByRole('dialog', { name: 'Start Date' }).getByLabel('Start time', { exact: true });
             const storedTimes = () => page.evaluate(() => {
                 const task = JSON.parse(localStorage.getItem('mindwtr-data')!).tasks.find((item: { id: string }) => item.id === 'time-format-task');
                 const start = new Date(task.startTime);

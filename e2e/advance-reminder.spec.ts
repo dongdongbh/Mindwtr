@@ -12,12 +12,14 @@ for (const presentation of ['inline', 'modal']) {
         await page.goto('/');
         await page.locator('[data-sidebar-item][data-view="inbox"]').click();
         await page.getByText('Friday appointment', { exact: true }).dblclick();
+        await page.getByRole('button', { name: /^Due Date/ }).click();
         const advance = page.getByRole('combobox', { name: 'Advance reminder', exact: true });
         if (!await advance.isVisible()) await page.getByRole('button', { name: /^Start\/due reminders:/ }).click();
         await expect(advance).toHaveValue('0');
         await advance.selectOption('2880');
         await advance.scrollIntoViewIfNeeded();
         await page.screenshot({ path: testInfo.outputPath(`advance-${presentation}.png`) });
+        await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
         await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks?.find((t: { id: string }) => t.id === 'advance-task')?.dueReminderLeadMinutes)).toBe(2880);
 
@@ -27,10 +29,12 @@ for (const presentation of ['inline', 'modal']) {
         await reopened.goto('/');
         await reopened.locator('[data-sidebar-item][data-view="inbox"]').click();
         await reopened.getByText('Friday appointment', { exact: true }).dblclick();
+        await reopened.getByRole('button', { name: /^Due Date/ }).click();
         const saved = reopened.getByRole('combobox', { name: 'Advance reminder', exact: true });
         if (!await saved.isVisible()) await reopened.getByRole('button', { name: /^Start\/due reminders:/ }).click();
         await expect(saved).toHaveValue('2880');
         await saved.selectOption('0');
+        await reopened.keyboard.press('Escape');
         await reopened.getByRole('button', { name: 'Save', exact: true }).click();
         await expect.poll(() => reopened.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks?.find((t: { id: string }) => t.id === 'advance-task')?.dueReminderLeadMinutes)).toBe(0);
     });

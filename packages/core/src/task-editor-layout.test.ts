@@ -10,10 +10,14 @@ import {
     isTaskEditorPriorityFieldVisible,
     isTaskEditorSectionableField,
     isTaskEditorSectionFieldVisible,
+    migrateTaskEditorDescriptionPlacement,
     normalizeTaskEditorOrder,
     TASK_EDITOR_FIXED_FIELDS,
 } from './task-editor-layout';
-import type { TaskEditorFieldId, TaskEditorSettings } from './types';
+import { buildTaskEditorPresetConfig, resolveTaskEditorPresetId } from './gtd-settings-model';
+import { getTaskEditorFieldLayout } from './task-editor-model';
+import { createTaskDraft } from './task-draft';
+import type { Task, TaskEditorFieldId, TaskEditorSettings } from './types';
 
 describe('isTaskEditorSectionFieldVisible (#1190)', () => {
     it.each([
@@ -187,7 +191,7 @@ describe('normalizeTaskEditorOrder', () => {
     });
 
     it('appends fields missing from the saved order, in roster order', () => {
-        const result = normalizeTaskEditorOrder(['status'], new Set());
+        const result = normalizeTaskEditorOrder([DEFAULT_TASK_EDITOR_ORDER[0]], new Set());
         expect(result).toEqual(DEFAULT_TASK_EDITOR_ORDER);
     });
 
@@ -204,5 +208,56 @@ describe('normalizeTaskEditorOrder', () => {
     it('preserves a valid saved order verbatim', () => {
         const custom = [...DEFAULT_TASK_EDITOR_ORDER].reverse();
         expect(normalizeTaskEditorOrder(custom, new Set())).toEqual(custom);
+    });
+});
+
+describe('Description under the title (#1302)', () => {
+    const LEGACY_ORDER: TaskEditorFieldId[] = ['status', 'project', 'area', 'contexts', 'dueDate', 'section', 'startTime', 'reviewAt',
+        'recurrence', 'tags', 'description', 'attachments', 'checklist', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'];
+    const CUSTOM_ORDER: TaskEditorFieldId[] = ['project', 'status', ...LEGACY_ORDER.filter((id) => id !== 'project' && id !== 'status')];
+    const layout = (taskEditor: TaskEditorSettings | undefined, description = '') => {
+        const task: Task = { id: 't', title: 'T', status: 'next', description, tags: [], contexts: [], createdAt: '2026-09-01T00:00:00.000Z',
+            updatedAt: '2026-09-01T00:00:00.000Z' };
+        return getTaskEditorFieldLayout({ task, draft: createTaskDraft(task), checklist: [], taskEditor, hasProjectSections: false,
+            prioritiesEnabled: true, timeEstimatesEnabled: true, contextInputDraft: '', descriptionDraft: description, tagInputDraft: '',
+            visibleAttachmentsLength: 0 }).sections;
+    };
+
+    it('puts Description first in Basic for fresh installs and every preset', () => {
+        expect(layout(undefined).basic[0]).toBe('description');
+        expect(layout(undefined).details).not.toContain('description');
+        for (const presetId of ['standard', 'full'] as const) {
+            const preset = buildTaskEditorPresetConfig(presetId);
+            expect(layout({ ...preset, defaultsVersion: 6 }).basic[0], presetId).toBe('description');
+            expect(resolveTaskEditorPresetId(preset), presetId).toBe(presetId);
+        }
+        const simple = buildTaskEditorPresetConfig('simple');
+        expect(resolveTaskEditorPresetId(simple)).toBe('simple');
+        expect(layout({ ...simple, defaultsVersion: 6 }).basic).not.toContain('description');
+        expect(layout({ ...simple, defaultsVersion: 6 }, 'notes').basic[0]).toBe('description');
+    });
+
+    it('moves an untouched or preset order to the new default and its preset still matches', () => {
+        const standard = buildTaskEditorPresetConfig('standard');
+        const migrated = migrateTaskEditorDescriptionPlacement({ ...standard, order: [...LEGACY_ORDER], defaultsVersion: 5 });
+        expect(migrated.order).toEqual(DEFAULT_TASK_EDITOR_ORDER);
+        expect(migrated.sections).toEqual({});
+        expect(resolveTaskEditorPresetId({ order: migrated.order!, hidden: migrated.hidden!, sections: migrated.sections,
+            sectionOpen: migrated.sectionOpen })).toBe('standard');
+        expect(layout(migrated).basic[0]).toBe('description');
+        const withoutLateFields = LEGACY_ORDER.filter((id) => id !== 'location' && id !== 'assignedTo');
+        expect(migrateTaskEditorDescriptionPlacement({ order: withoutLateFields }).order).toEqual(DEFAULT_TASK_EDITOR_ORDER);
+    });
+
+    it('keeps Description where it was for a custom order or a placed Description', () => {
+        const custom = migrateTaskEditorDescriptionPlacement({ order: [...CUSTOM_ORDER], hidden: [] });
+        expect(custom).toEqual({ order: CUSTOM_ORDER, hidden: [], sections: { description: 'details' } });
+        expect(layout(custom).details).toContain('description');
+        expect(layout(custom).basic).not.toContain('description');
+        const placed = { order: [...CUSTOM_ORDER], sections: { description: 'organization' as const } };
+        expect(migrateTaskEditorDescriptionPlacement(placed)).toEqual(placed);
+        const placedDefaultOrder = { order: [...LEGACY_ORDER], sections: { description: 'scheduling' as const } };
+        expect(migrateTaskEditorDescriptionPlacement(placedDefaultOrder)).toEqual({ ...placedDefaultOrder, order: DEFAULT_TASK_EDITOR_ORDER });
+        expect(migrateTaskEditorDescriptionPlacement({ hidden: [] })).toEqual({ hidden: [] });
     });
 });

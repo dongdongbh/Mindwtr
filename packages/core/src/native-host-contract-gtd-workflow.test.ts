@@ -195,7 +195,7 @@ async function plannedField(env: Awaited<ReturnType<typeof open>>, field: 'descr
 }
 
 async function plannedSection(env: Awaited<ReturnType<typeof open>>,
-    field: 'description', value: 'basic' | 'scheduling' | 'details', requestId = generateUUID()) {
+    field: 'description' | 'attachments', value: 'basic' | 'scheduling' | 'organization' | 'details', requestId = generateUUID()) {
     const options = await env.host.getGtdTaskEditorFieldOptions({});
     if (!options.ok) throw new Error(JSON.stringify(options));
     const request: NativeGtdWorkflowRequest = { requestId,
@@ -241,7 +241,7 @@ describe('prepared GTD Task Editor field order', () => {
         expect(status?.sheet.order.moveDown).toMatchObject({ disabled: false,
             edit: { type: 'taskEditorOrder' } });
         expect(status?.sheet.order.moveDown.edit?.value).toEqual([
-            'project', 'startTime', 'status', ...interleaved.slice(3)]);
+            interleaved[2], 'startTime', 'status', ...interleaved.slice(3)]);
         const planned = await plannedOrder(env, 'status', 'moveDown');
         expect(new TextEncoder().encode(JSON.stringify(first.value)).length).toBeLessThanOrEqual(65_536);
         expect(new TextEncoder().encode(JSON.stringify(planned.envelope)).length).toBeLessThanOrEqual(8192);
@@ -273,7 +273,7 @@ describe('prepared GTD Task Editor field order', () => {
         expect(planned.request.edit.value).toHaveLength(DEFAULT_TASK_EDITOR_ORDER.length);
         expect(new Set(planned.request.edit.value).size).toBe(DEFAULT_TASK_EDITOR_ORDER.length);
         expect(planned.request.edit.value[2]).toBe('tags');
-        expect(planned.request.edit.value[10]).toBe('priority');
+        expect(planned.request.edit.value[11]).toBe('priority');
         expect(await env.host.commitPreparedGtdWorkflow(planned.envelope)).toEqual({ ok: true,
             value: planned.prepared.result });
         expect(env.data().settings.gtd?.taskEditor?.order).toEqual(planned.request.edit.value);
@@ -328,16 +328,16 @@ describe('prepared GTD Task Editor field order', () => {
         const before = await env.host.getGtdTaskEditorFieldOptions({});
         if (!before.ok) throw new Error(JSON.stringify(before));
         const descriptionBefore = before.value.taskEditor.groups.flatMap((group) => group.fields)
-            .find((row) => row.id === 'description');
+            .find((row) => row.id === 'attachments');
         expect(descriptionBefore?.sheet.order.moveUp).toMatchObject({ disabled: true, edit: null });
         expect(descriptionBefore?.sheet.order.moveDown.disabled).toBe(false);
-        const section = await plannedSection(env, 'description', 'scheduling');
+        const section = await plannedSection(env, 'attachments', 'scheduling');
         expect(await env.host.commitPreparedGtdWorkflow(section.envelope)).toEqual({ ok: true,
             value: section.prepared.result });
         const after = await env.host.getGtdTaskEditorFieldOptions({});
         if (!after.ok) throw new Error(JSON.stringify(after));
         const descriptionAfter = after.value.taskEditor.groups.flatMap((group) => group.fields)
-            .find((row) => row.id === 'description');
+            .find((row) => row.id === 'attachments');
         expect(descriptionAfter?.sheet.order.moveUp.disabled).toBe(false);
         expect(descriptionAfter?.sheet.order.moveDown).toMatchObject({ disabled: true, edit: null });
         expect(after.value.taskEditor.expandedResetKey).toBe(before.value.taskEditor.expandedResetKey);
@@ -469,7 +469,7 @@ describe('GTD Task Editor field-options RN expansion metadata', () => {
 });
 
 describe('prepared GTD Task Editor field section assignment', () => {
-    it('moves Description to Scheduling and restores its default Details assignment', async () => {
+    it('moves Description to Scheduling and restores its default Basic assignment (#1302)', async () => {
         const start = initial();
         start.tasks.push({ id: 'section-editor', title: 'Section editor', status: 'next',
             tags: [], contexts: [], createdAt: AT, updatedAt: AT });
@@ -483,7 +483,7 @@ describe('prepared GTD Task Editor field section assignment', () => {
             .find((row) => row.id === 'description');
         expect(field?.sheet.sections?.options.map((row) => row.value)).toEqual([
             'basic', 'scheduling', 'organization', 'details']);
-        expect(field?.sheet.sections?.options.find((row) => row.selected)?.value).toBe('details');
+        expect(field?.sheet.sections?.options.find((row) => row.selected)?.value).toBe('basic');
         expect(first.prepared.result).toEqual({ type: 'taskEditorFieldSection',
             field: 'description', value: 'scheduling', changed: true });
         expect(first.prepared.after.selected?.sections.value).toEqual({ description: 'scheduling' });
@@ -498,7 +498,7 @@ describe('prepared GTD Task Editor field section assignment', () => {
         if (!editor.ok) throw new Error(JSON.stringify(editor));
         expect(editor.value.layout.sections.find((group) => group.id === 'scheduling')?.fields)
             .toContain('description');
-        const second = await plannedSection(env, 'description', 'details');
+        const second = await plannedSection(env, 'description', 'basic');
         expect(second.options.taskEditor.groups.find((group) => group.id === 'scheduling')?.fields
             .some((row) => row.id === 'description')).toBe(true);
         expect(second.prepared.after.selected?.sections.value).toEqual({});
@@ -538,19 +538,19 @@ describe('prepared GTD Task Editor field section assignment', () => {
             value: statusToDetails.prepared.result });
         expect(env.data().settings.gtd?.taskEditor?.sections?.status).toBe('details');
 
-        const basic = await plannedSection(env, 'description', 'basic');
-        expect(await env.host.commitPreparedGtdWorkflow(basic.envelope)).toEqual({ ok: true,
-            value: basic.prepared.result });
-        expect(env.data().settings.gtd?.taskEditor?.sections?.description).toBe('basic');
+        const organization = await plannedSection(env, 'description', 'organization');
+        expect(await env.host.commitPreparedGtdWorkflow(organization.envelope)).toEqual({ ok: true,
+            value: organization.prepared.result });
+        expect(env.data().settings.gtd?.taskEditor?.sections?.description).toBe('organization');
         const next = await env.host.getGtdTaskEditorFieldOptions({});
         if (!next.ok) throw new Error(JSON.stringify(next));
         expect(next.value.taskEditor.groups.find((group) => group.id === 'details')?.fields
             .some((field) => field.id === 'status')).toBe(true);
-        expect(next.value.taskEditor.groups.find((group) => group.id === 'basic')?.fields
+        expect(next.value.taskEditor.groups.find((group) => group.id === 'organization')?.fields
             .some((field) => field.id === 'description')).toBe(true);
         expect(next.value.taskEditor.groups.flatMap((group) => group.fields)
             .find((field) => field.id === 'description')?.sheet.sections?.options
-            .find((row) => row.selected)?.value).toBe('basic');
+            .find((row) => row.selected)?.value).toBe('organization');
     });
 
     it('refuses forged field results and composite receipts, plus stale layout, features, or GTD stamp', async () => {
@@ -1219,7 +1219,7 @@ describe('prepared GTD workflow defaults', () => {
 
     it('opens a filled Details section despite its closed default without writing a Task', async () => {
         const start = initial(); start.tasks.push({ id: 'editor-filled', title: 'Filled editor', status: 'next',
-            description: 'Already has content', tags: [], contexts: [], createdAt: AT, updatedAt: AT });
+            checklist: [{ id: 'step', title: 'Already has content', isCompleted: false }], tags: [], contexts: [], createdAt: AT, updatedAt: AT });
         const env = await open(start);
         const editor = env.host.getTaskEditorModel({ id: 'editor-filled' });
         if (!editor.ok) throw new Error(JSON.stringify(editor));

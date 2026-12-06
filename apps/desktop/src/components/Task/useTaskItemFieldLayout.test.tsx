@@ -258,7 +258,7 @@ describe('useTaskItemFieldLayout', () => {
         expect(result.current.organizationFields).toContain('tags');
         expect(result.current.organizationFields).not.toContain('priority');
         expect(result.current.organizationFields).not.toContain('timeEstimate');
-        expect(result.current.detailsFields).toContain('description');
+        expect(result.current.basicFields[0]).toBe('description');
         expect(result.current.detailsFields).toContain('attachments');
         expect(result.current.detailsFields).toContain('checklist');
         expect(result.current.detailsFields).not.toContain('location');
@@ -318,13 +318,13 @@ describe('useTaskItemFieldLayout', () => {
 
         expect(result.current.basicFieldsBeforeOrganizers).toEqual(['contexts', 'dueDate']);
         expect(result.current.organizerFields).toEqual(['area', 'project']);
-        expect(result.current.basicFieldsAfterOrganizers).toEqual(['status']);
+        expect(result.current.basicFieldsAfterOrganizers).toEqual(['status', 'description']);
     });
 
-    it('keeps status above the organizer row with the default order', () => {
+    it('keeps Description and status above the organizer row with the default order (#1302)', () => {
         const { result } = renderHook(() => useTaskItemFieldLayout(buildParams()));
 
-        expect(result.current.basicFieldsBeforeOrganizers).toEqual(['status']);
+        expect(result.current.basicFieldsBeforeOrganizers).toEqual(['description', 'status']);
         expect(result.current.organizerFields).toEqual(['project', 'area']);
         expect(result.current.basicFieldsAfterOrganizers).toEqual(expect.arrayContaining(['contexts', 'dueDate']));
         expect(result.current.basicFields).toEqual([

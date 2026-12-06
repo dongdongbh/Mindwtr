@@ -1941,7 +1941,7 @@ describe('TaskStore', () => {
         await flushPendingSave();
 
         const taskEditor = useTaskStore.getState().settings.gtd?.taskEditor;
-        expect(taskEditor?.defaultsVersion).toBe(5);
+        expect(taskEditor?.defaultsVersion).toBe(6);
         expect(taskEditor?.hidden).toEqual(expect.arrayContaining([
             'section',
             'priority',

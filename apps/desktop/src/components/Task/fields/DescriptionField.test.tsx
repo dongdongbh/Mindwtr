@@ -69,3 +69,31 @@ describe('DescriptionField audio input', () => {
         expect(onDescriptionAudioInput).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('DescriptionField under the title (#1302)', () => {
+    it('starts as a one-line Add notes field and keeps its layout still on focus and blur', () => {
+        const { container, getByRole, queryByRole, queryByText } = render(<DescriptionField {...baseProps} />);
+
+        const textarea = getByRole('textbox', { name: 'Description' });
+        expect(textarea).toHaveAttribute('placeholder', 'Add notes...');
+        expect(textarea.style.height).toBe('40px');
+        expect(queryByText('Description')).not.toBeInTheDocument();
+        expect(getByRole('button', { name: 'Dictate description' })).toBeInTheDocument();
+        const before = container.innerHTML;
+
+        fireEvent.focus(textarea);
+        expect(container.innerHTML).toBe(before);
+        expect(queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
+        fireEvent.blur(textarea);
+        expect(container.innerHTML).toBe(before);
+    });
+
+    it('shows its tools below the text once it has notes, so the text never moves', () => {
+        const { getByRole } = render(<DescriptionField {...baseProps} editDescription="Call first" />);
+
+        const textarea = getByRole('textbox', { name: 'Description' });
+        const preview = getByRole('button', { name: 'Preview' });
+        expect(textarea.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(textarea.compareDocumentPosition(getByRole('button', { name: 'Expand' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+});

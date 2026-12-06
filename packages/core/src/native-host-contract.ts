@@ -40,11 +40,13 @@ import {
     buildTaskEditUpdatePatch,
     clearInvalidTaskDraftSection,
     getTaskEditorBackdatedCompletionStart,
+    getTaskEditorDisplayValues,
     getTaskEditorSuggestions,
     resolveTaskEditorBackdatedCompletion,
     TASK_EDITOR_ENERGY_LEVEL_OPTIONS,
     TASK_EDITOR_PRIORITY_OPTIONS,
     TASK_EDITOR_STATUS_OPTIONS,
+    type TaskEditorDisplayValues,
     type TaskEditorModel,
     type TaskEditorSuggestions,
     type TaskDraftDestinationPicker,
@@ -474,6 +476,8 @@ export type NativeTaskEditorModel = TaskEditorModel & {
 
     scheduleBase: NativeTaskScheduleBase;
     recurrenceBase: NativeTaskRecurrenceBase;
+
+    displayValues?: TaskEditorDisplayValues;
 };
 
 export type NativeTaskDraftDestinationPicker = TaskDraftDestinationPicker & {
@@ -1716,7 +1720,7 @@ export function createNativeHostContract(options: {
         && useTaskStore.getState()._allProjects.find((project) => project.id === task.projectId)?.status === 'archived';
 
 
-    const taskEditorModel = (task: Task, draft: TaskDraft, now: Date, checklist?: ChecklistItem[]): NativeTaskEditorModel => {
+    const taskEditorModel = (task: Task, draft: TaskDraft, now: Date, checklist?: ChecklistItem[], displayValues = false): NativeTaskEditorModel => {
         const state = useTaskStore.getState();
         const derived = state.getDerivedState();
         const { allContexts, allTags } = derived;
@@ -1771,6 +1775,10 @@ export function createNativeHostContract(options: {
                 formatDate: createDateFormatter(dateFormatting()),
                 language,
             }),
+            ...(displayValues ? { displayValues: getTaskEditorDisplayValues({
+                draft, projects: state.projects, sections: state.sections, areas: state.areas, t: translate,
+                formatDate: createDateFormatter(dateFormatting()), now,
+            }) } : {}),
         };
     };
 
@@ -3207,14 +3215,14 @@ export function createNativeHostContract(options: {
             });
         },
 
-        getTaskEditorModel(input: { id: string }): NativeHostResult<NativeTaskEditorModel> {
+        getTaskEditorModel(input: { id: string; displayValues?: boolean }): NativeHostResult<NativeTaskEditorModel> {
             const ready = readiness();
             if (!ready.ok) return ready;
             if (!input || typeof input.id !== 'string' || !input.id.trim()) return fail('INVALID_INPUT', 'Task ID is required');
             const state = useTaskStore.getState();
             const task = state._tasksById.get(input.id);
             if (!task || task.deletedAt) return fail('TASK_NOT_FOUND', 'Task not found');
-            return { ok: true, value: taskEditorModel(task, createTaskDraft(task), new Date()) };
+            return { ok: true, value: taskEditorModel(task, createTaskDraft(task), new Date(), undefined, input.displayValues === true) };
         },
 
 
@@ -3468,6 +3476,7 @@ export function createNativeHostContract(options: {
             draft: TaskDraft;
             edit?: NativeTaskDraftEdit;
             checklist?: ChecklistItem[];
+            displayValues?: boolean;
         }): NativeHostResult<NativeTaskEditorModel> {
             const ready = readiness();
             if (!ready.ok) return ready;
@@ -3489,7 +3498,7 @@ export function createNativeHostContract(options: {
                 defaultScheduleTime: normalizeClockTimeInput(state.settings.gtd?.defaultScheduleTime) || '',
             });
             if (!edited) return fail('INVALID_INPUT', 'edit is not a valid editor edit');
-            return { ok: true, value: taskEditorModel(task, edited, now, checklist) };
+            return { ok: true, value: taskEditorModel(task, edited, now, checklist, input.displayValues === true) };
         },
 
 

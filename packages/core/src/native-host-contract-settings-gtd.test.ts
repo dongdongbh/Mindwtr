@@ -545,7 +545,7 @@ describe('native host contract: Settings › GTD', () => {
             ['default area', { type: 'defaultArea', value: 'a-errands' },
                 (saved: AppSettings) => expect(saved.gtd).toMatchObject({ defaultAreaMode: 'fixed', defaultAreaId: 'a-errands' })],
             ['task editor preset', { type: 'taskEditorPreset', value: 'simple' },
-                (saved: AppSettings) => expect(saved.gtd?.taskEditor?.order?.slice(0, 5)).toEqual(['status', 'project', 'area', 'contexts', 'dueDate'])],
+                (saved: AppSettings) => expect(saved.gtd?.taskEditor?.order).toEqual(DEFAULT_TASK_EDITOR_ORDER)],
             ['field visibility', { type: 'taskEditorFieldVisible', field: 'timeEstimate', value: true }, (saved: AppSettings) => {
                 expect(saved.features?.timeEstimates).toBe(true);
                 expect(saved.gtd?.taskEditor?.hidden).not.toContain('timeEstimate');

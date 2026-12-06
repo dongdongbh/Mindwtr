@@ -399,9 +399,12 @@ describe('TaskItem', () => {
         fireEvent.click(view.getByRole('button', { name: 'Details' }));
         fireEvent.click(view.getByRole('button', { name: /add item/i }));
         fireEvent.change(view.getByPlaceholderText(/item name/i), { target: { value: 'Reusable step' } });
+        fireEvent.click(view.getByRole('button', { name: /^Status/ }));
         fireEvent.click(view.getByRole('button', { name: 'Next' }));
+        expect(view.queryByRole('dialog', { name: 'Status' })).toBeNull();
         expect(view.getByDisplayValue('Reusable step')).toBeInTheDocument();
         expect(view.getByRole('button', { name: /add to.*focus/i })).toBeInTheDocument();
+        fireEvent.click(view.getByRole('button', { name: /^Status/ }));
         fireEvent.click(view.getByRole('button', { name: 'Reference' }));
         expect(view.queryByRole('button', { name: /add to.*focus/i })).toBeNull();
         expect(view.getByDisplayValue('Reusable step')).toBeInTheDocument();

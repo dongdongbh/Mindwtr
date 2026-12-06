@@ -8,7 +8,7 @@ import { filterProjectsBySelectedArea } from './project-utils';
 import { WEEKDAY_ORDER } from './recurrence-constants';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { createTaskDraft, setTaskDraftField, type TaskDraft, type TaskDraftField } from './task-draft';
-import { DEFAULT_TASK_EDITOR_HIDDEN, DEFAULT_TASK_EDITOR_ORDER, getTaskEditorSectionOpenDefaults, TASK_EDITOR_SECTION_ORDER } from './task-editor-layout';
+import { DEFAULT_TASK_EDITOR_HIDDEN, DEFAULT_TASK_EDITOR_ORDER, getTaskEditorSectionOpenDefaults, normalizeTaskEditorOrder, TASK_EDITOR_SECTION_ORDER } from './task-editor-layout';
 import {
     applyTaskDraftPatch,
     buildTaskEditorModel,
@@ -22,10 +22,12 @@ import {
     getTaskEditorProjectSections,
     getTaskEditorSuggestions,
     getTaskEditorBackdatedCompletionStart,
+    getTaskEditorDisplayValues,
     getTaskEditorTimeEstimateValues,
     resolveTaskEditorBackdatedCompletion,
     toggleTaskEditorToken,
     resolveTaskEditorMonthlyAnchorDate,
+    TASK_EDITOR_DISPLAY_FIELDS,
     TASK_EDITOR_ENERGY_LEVEL_OPTIONS,
     TASK_EDITOR_PRIORITY_OPTIONS,
     TASK_EDITOR_RECURRENCE_OPTIONS,
@@ -177,10 +179,7 @@ const approvedLayout = (key: string, frozen: [string, number[], boolean]): [stri
 
     const sectionLists = encodedFields.split('|').map((part) => (part ? part.split(',') as TaskEditorFieldId[] : []));
     const flags = resolveFeatureFlags(settings);
-    const order = [
-        ...(settings.gtd?.taskEditor?.order ?? []).filter((id) => DEFAULT_TASK_EDITOR_ORDER.includes(id)),
-        ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => !(settings.gtd?.taskEditor?.order ?? []).includes(id)),
-    ];
+    const order = normalizeTaskEditorOrder(settings.gtd?.taskEditor?.order ?? [], new Set());
     const insertOrdered = (sectionIndex: number, fieldId: TaskEditorFieldId) => {
         if (sectionLists[sectionIndex].includes(fieldId)) return;
         sectionLists[sectionIndex] = order.filter((id) => sectionLists[sectionIndex].includes(id) || id === fieldId);
@@ -210,9 +209,16 @@ const approvedLayout = (key: string, frozen: [string, number[], boolean]): [stri
         insertOrdered(3, 'project');
     }
 
+    const descriptionMovedUnderTitle = sectionLists[3].includes('description') && !settings.gtd?.taskEditor?.sections?.description;
+    if (descriptionMovedUnderTitle) {
+        sectionLists[3] = sectionLists[3].filter((id) => id !== 'description');
+        insertOrdered(0, 'description');
+    }
+
+    const inOrder = sectionLists.map((fields) => order.filter((id) => fields.includes(id)));
     return [
-        sectionLists.map((fields) => fields.join(',')).join('|'),
-        sectionLists.map((fields) => countTaskEditorFilledFields(fields, state)),
+        inOrder.map((fields) => fields.join(',')).join('|'),
+        inOrder.map((fields) => countTaskEditorFilledFields(fields, state)),
         showStatusField,
     ];
 };
@@ -248,7 +254,7 @@ describe('task editor model parity with the mobile editor', () => {
         ]))).toEqual(snapshot.sectionOpen);
     });
 
-    it('preserves frozen layouts with approved visibility changes (#1565, #1630, #1635)', () => {
+    it('preserves frozen layouts with approved visibility changes (#1565, #1630, #1635, #1302)', () => {
         const expectedLayouts = Object.fromEntries(Object.entries(snapshot.layouts).map(([key, frozen]) => [
             key, approvedLayout(key, frozen),
         ]));
@@ -316,7 +322,7 @@ describe('task editor model parity with the mobile editor', () => {
         expect(JSON.stringify(patches)).toBe(expected);
     });
 
-    it('preserves frozen host layouts with approved visibility changes (#1565, #1630, #1635)', () => {
+    it('preserves frozen host layouts with approved visibility changes (#1565, #1630, #1635, #1302)', () => {
         for (const key of Object.keys(snapshot.layouts).filter((entry) => entry.endsWith('|none'))) {
             const [taskId, settingsName] = key.split('|');
             const task = tasksById.get(taskId)!;
@@ -598,5 +604,68 @@ describe('task editor filled-field count', () => {
         const scheduling = model.layout.sections.find((section) => section.id === 'scheduling');
         expect(scheduling?.fields).toContain('dueDate');
         expect(scheduling).toMatchObject({ filledCount: 1, open: true });
+    });
+});
+
+describe('task editor display values (#1302)', () => {
+    const formatDate = createDateFormatter({ language: 'en', dateFormat: 'system', timeFormat: 'system', systemLocale: 'en-US' });
+    const now = new Date('2026-09-27T12:00:00.000Z');
+    const project: Project = { id: 'p1', title: 'Launch', status: 'active', color: '#123456', order: 0, tagIds: [], createdAt: CREATED, updatedAt: CREATED };
+    const area: Area = { id: 'a1', name: 'Work', order: 0, createdAt: CREATED, updatedAt: CREATED };
+    const section: Section = { id: 's1', projectId: 'p1', title: 'Week 1', order: 0, createdAt: CREATED, updatedAt: CREATED };
+    let t: (key: string) => string = (key) => key;
+    beforeAll(async () => {
+        const english = await loadTranslations('en');
+        t = (key) => english[key] || key;
+    });
+    const display = (extra: Partial<Task>) => {
+        const task: Task = { id: 'd', title: 'Display', status: 'next', tags: [], contexts: [], createdAt: CREATED, updatedAt: CREATED, ...extra };
+        return getTaskEditorDisplayValues({ draft: createTaskDraft(task), projects: [project], sections: [section], areas: [area], t, formatDate, now });
+    };
+
+    it('gives every single-value field one fixed-shape value', () => {
+        const values = display({});
+        expect(Object.keys(values)).toEqual([...TASK_EDITOR_DISPLAY_FIELDS]);
+        for (const field of TASK_EDITOR_DISPLAY_FIELDS) expect(Object.keys(values[field]).sort(), field).toEqual(['text', 'tone']);
+        expect(values).toEqual({
+            status: { text: 'Next', tone: 'value' },
+            destination: { text: 'None', tone: 'placeholder' },
+            section: { text: 'No Section', tone: 'placeholder' },
+            startTime: { text: 'Not set', tone: 'placeholder' },
+            dueDate: { text: 'Not set', tone: 'placeholder' },
+            reviewAt: { text: 'Not set', tone: 'placeholder' },
+            recurrence: { text: 'None', tone: 'placeholder' },
+            priority: { text: 'None', tone: 'placeholder' },
+            energyLevel: { text: 'None', tone: 'placeholder' },
+            timeEstimate: { text: 'None', tone: 'placeholder' },
+            assignedTo: { text: 'None', tone: 'placeholder' },
+        });
+    });
+
+    it('prints filled values the way the destination picker and editor dates already do', () => {
+        expect(display({ status: 'waiting', projectId: 'p1', sectionId: 's1', startTime: '2026-10-01T09:30:00',
+            dueDate: '2026-10-02', reviewAt: '2026-10-03', recurrence: { rule: 'weekly', strategy: 'fluid' },
+            priority: 'urgent', energyLevel: 'high', timeEstimate: '30min', assignedTo: '  Sam  ' })).toEqual({
+            status: { text: 'Waiting', tone: 'value' },
+            destination: { text: 'Launch', tone: 'value' },
+            section: { text: 'Week 1', tone: 'value' },
+            startTime: { text: '10/01/2026 9:30 AM', tone: 'value' },
+            dueDate: { text: '10/02/2026', tone: 'value' },
+            reviewAt: { text: '10/03/2026', tone: 'value' },
+            recurrence: { text: 'Weekly · after completion', tone: 'value' },
+            priority: { text: 'Urgent', tone: 'value' },
+            energyLevel: { text: 'High energy', tone: 'value' },
+            timeEstimate: { text: '30m', tone: 'value' },
+            assignedTo: { text: 'Sam', tone: 'value' },
+        });
+        expect(display({ areaId: 'a1' }).destination).toEqual({ text: 'Work', tone: 'value' });
+        expect(display({ status: 'archived' }).status).toEqual({ text: 'Archived', tone: 'value' });
+    });
+
+    it('marks only an overdue due date on an open task as danger', () => {
+        expect(display({ dueDate: '2026-09-20' }).dueDate.tone).toBe('danger');
+        expect(display({ dueDate: '2026-09-20', status: 'done' }).dueDate.tone).toBe('value');
+        expect(display({ dueDate: '2026-10-20' }).dueDate.tone).toBe('value');
+        expect(display({ startTime: '2026-09-20' }).startTime.tone).toBe('value');
     });
 });

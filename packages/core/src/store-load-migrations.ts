@@ -22,7 +22,8 @@ import { isTaskActionable, isTaskFinished } from './task-status';
 import { generateUUID as uuidv4 } from './uuid';
 import { runToEnd, type CooperativePass } from './cooperative';
 import { retainTaxonomyEffects } from './taxonomy-catalog';
-import type { AppData, Area, Project, Task, TaskEditorFieldId } from './types';
+import { getTaskEditorDescriptionPlacementOutcome, migrateTaskEditorDescriptionPlacement, TASK_EDITOR_DEFAULTS_VERSION } from './task-editor-layout';
+import type { AppData, Area, Project, Task, TaskEditorFieldId, TaskEditorSettings } from './types';
 
 
 export const MIGRATION_VERSION = 1;
@@ -30,7 +31,6 @@ export const MIGRATION_VERSION = 1;
 
 export const LEGACY_REFERENCE_RECOVERY_VERSION = 1;
 export const TOMBSTONE_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
-const TASK_EDITOR_DEFAULTS_VERSION = 5;
 const FOCUS_GROUP_BY_DEFAULTS_VERSION = 1;
 const TASK_EDITOR_LEAN_DEFAULT_HIDDEN: TaskEditorFieldId[] = [
     'section',
@@ -171,20 +171,34 @@ const taskEditorDefaultsMigration: LoadMigration = {
         const existing = data.settings.gtd?.taskEditor;
         const currentVersion = existing?.defaultsVersion ?? 0;
         if (currentVersion >= TASK_EDITOR_DEFAULTS_VERSION) return null;
-        const legacyHidden = (existing?.hidden ?? []).filter((fieldId) => fieldId !== 'textDirection');
-        const legacyOrder = existing?.order?.filter((fieldId) => fieldId !== 'textDirection');
-        const hasCustomLayout = Boolean(
-            legacyHidden.length > 0
-            || (legacyOrder && legacyOrder.length > 0)
-            || Object.keys(existing?.sections ?? {}).length > 0
-            || Object.keys(existing?.sectionOpen ?? {}).length > 0
-        );
-        const hidden = new Set<TaskEditorFieldId>(
-            hasCustomLayout ? legacyHidden : TASK_EDITOR_LEAN_DEFAULT_HIDDEN
-        );
-        if (currentVersion < 4) {
-            hidden.delete('textDirection');
+        let taskEditor: TaskEditorSettings = existing ?? {};
+        if (currentVersion < 5) {
+            const legacyHidden = (existing?.hidden ?? []).filter((fieldId) => fieldId !== 'textDirection');
+            const legacyOrder = existing?.order?.filter((fieldId) => fieldId !== 'textDirection');
+            const hasCustomLayout = Boolean(
+                legacyHidden.length > 0
+                || (legacyOrder && legacyOrder.length > 0)
+                || Object.keys(existing?.sections ?? {}).length > 0
+                || Object.keys(existing?.sectionOpen ?? {}).length > 0
+            );
+            const hidden = new Set<TaskEditorFieldId>(
+                hasCustomLayout ? legacyHidden : TASK_EDITOR_LEAN_DEFAULT_HIDDEN
+            );
+            if (currentVersion < 4) {
+                hidden.delete('textDirection');
+            }
+            taskEditor = { ...taskEditor, ...(legacyOrder ? { order: legacyOrder } : {}), hidden: Array.from(hidden) };
         }
+        logInfo('Task editor notes placement migrated', {
+            scope: 'store',
+            category: 'storage',
+            context: {
+                releaseCheck: 'v1.4.0/task-editor-notes-default',
+                outcome: getTaskEditorDescriptionPlacementOutcome(taskEditor),
+                fromVersion: currentVersion,
+                toVersion: TASK_EDITOR_DEFAULTS_VERSION,
+            },
+        });
         return {
             ...data,
             settings: {
@@ -192,9 +206,7 @@ const taskEditorDefaultsMigration: LoadMigration = {
                 gtd: {
                     ...(data.settings.gtd ?? {}),
                     taskEditor: {
-                        ...(existing ?? {}),
-                        ...(legacyOrder ? { order: legacyOrder } : {}),
-                        hidden: Array.from(hidden),
+                        ...migrateTaskEditorDescriptionPlacement(taskEditor),
                         defaultsVersion: TASK_EDITOR_DEFAULTS_VERSION,
                     },
                 },

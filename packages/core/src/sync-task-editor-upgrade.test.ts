@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { performSyncCycle } from './sync';
 import { mergeSettingsForSync } from './sync-merge-settings';
 import { buildLoadContext, runLoadMigrations } from './store-load-migrations';
-import { DEFAULT_TASK_EDITOR_HIDDEN, DEFAULT_TASK_EDITOR_ORDER } from './task-editor-layout';
-import { buildGtdSettingsUpdate } from './gtd-settings-model';
+import { DEFAULT_TASK_EDITOR_HIDDEN, DEFAULT_TASK_EDITOR_ORDER, normalizeTaskEditorOrder } from './task-editor-layout';
+import { buildGtdSettingsUpdate, resolveTaskEditorPresetId } from './gtd-settings-model';
+import { getTaskEditorFieldLayout } from './task-editor-model';
+import { createTaskDraft } from './task-draft';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
-import type { AppData, TaskEditorSettings } from './types';
+import type { AppData, Task, TaskEditorFieldId, TaskEditorSettings } from './types';
 
 const NOW = '2026-09-12T12:00:00.000Z';
 const layoutA: TaskEditorSettings = { order: ['status', 'project', 'priority'], hidden: ['location'], defaultsVersion: 5 };
@@ -151,5 +153,111 @@ describe('Task Editor Layout upgrade sync', () => {
         b = await cycle(b);
         expect(a.settings.gtd?.taskEditor).toEqual(aligned);
         expect(b.settings.gtd?.taskEditor).toEqual(aligned);
+    });
+
+    describe('Description under the title with clients that have not updated (#1302)', () => {
+        const LEGACY_ORDER: TaskEditorFieldId[] = ['status', 'project', 'area', 'contexts', 'dueDate', 'section', 'startTime', 'reviewAt',
+            'recurrence', 'tags', 'description', 'attachments', 'checklist', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'];
+        const CUSTOM_ORDER: TaskEditorFieldId[] = ['project', 'status', ...LEGACY_ORDER.filter((id) => id !== 'project' && id !== 'status')];
+        const layout = (taskEditor: TaskEditorSettings | undefined) => {
+            const task: Task = { id: 't', title: 'T', status: 'next', tags: [], contexts: [], createdAt: NOW, updatedAt: NOW };
+            return getTaskEditorFieldLayout({ task, draft: createTaskDraft(task), checklist: [], taskEditor, hasProjectSections: false,
+                prioritiesEnabled: true, timeEstimatesEnabled: true, contextInputDraft: '', descriptionDraft: '', tagInputDraft: '',
+                visibleAttachmentsLength: 0 }).sections;
+        };
+
+        it('puts Description back in Details on the next load when an unmigrated custom layout wins a sync', () => {
+            const local = settings({ order: CUSTOM_ORDER, hidden: [], sections: { description: 'details' }, defaultsVersion: 6 });
+            const incoming = settings({ order: CUSTOM_ORDER, hidden: [], defaultsVersion: 5 }, NOW);
+            const merged = mergeSettingsForSync(local, incoming).gtd?.taskEditor;
+            expect(merged?.defaultsVersion).toBe(5);
+            const reloaded = runLoadMigrations(document(settings(merged!)), buildLoadContext(settings(merged!), false, NOW, Date.parse(NOW))).data;
+            expect(layout(reloaded.settings.gtd?.taskEditor).details).toContain('description');
+            expect(layout(reloaded.settings.gtd?.taskEditor).basic).not.toContain('description');
+        });
+
+        const upgrade = (data: AppData) => runLoadMigrations(data, buildLoadContext(data.settings, false, NOW, Date.parse(NOW)));
+        const LATER = '2026-09-13T12:00:00.000Z';
+
+        it('does not migrate again or override a placement chosen on the updated device when a 1.3.x layout syncs in (guardrail case 1)', () => {
+            const chosen = settings({ order: CUSTOM_ORDER, hidden: [], sections: { description: 'organization' }, defaultsVersion: 6 }, LATER);
+            const olderDevice = settings({ order: CUSTOM_ORDER, hidden: [], defaultsVersion: 5 }, NOW);
+            for (const merged of [mergeSettingsForSync(chosen, olderDevice), mergeSettingsForSync(olderDevice, chosen)]) {
+                expect(merged.gtd?.taskEditor).toEqual(chosen.gtd?.taskEditor);
+                const reloaded = upgrade(document(merged));
+                expect(reloaded.applied).not.toContain('task-editor-defaults');
+                expect(layout(reloaded.data.settings.gtd?.taskEditor).organization).toContain('description');
+            }
+        });
+
+        it('lets a 1.3.x device keep and pass on a version 6 layout it edits (guardrail case 1)', () => {
+            const updated = settings({ order: CUSTOM_ORDER, hidden: [], sections: { description: 'organization' }, defaultsVersion: 6 }, NOW);
+            const edit = buildGtdSettingsUpdate(updated, { type: 'taskEditorFieldVisible', field: 'location', value: true });
+            if (!edit) throw new Error('Expected a visibility edit');
+            const olderEdit = { ...updated, ...edit, syncPreferencesUpdatedAt: { gtd: LATER } };
+            expect(olderEdit.gtd?.taskEditor).toMatchObject({ defaultsVersion: 6, sections: { description: 'organization' } });
+            const merged = mergeSettingsForSync(updated, olderEdit);
+            expect(merged.gtd?.taskEditor?.defaultsVersion).toBe(6);
+            expect(upgrade(document(merged)).applied).not.toContain('task-editor-defaults');
+            expect(layout(merged.gtd?.taskEditor).organization).toContain('description');
+        });
+
+        it('converges with tied clocks between a migrated layout and its 1.3.x original (guardrail case 1)', () => {
+            const original = settings({ order: CUSTOM_ORDER, hidden: [] , defaultsVersion: 5 });
+            const migrated = { ...original, gtd: upgrade(document(original)).data.settings.gtd };
+            expect(migrated.gtd?.taskEditor).toMatchObject({ defaultsVersion: 6, sections: { description: 'details' } });
+            const ab = mergeSettingsForSync(migrated, original);
+            const ba = mergeSettingsForSync(original, migrated);
+            expect(ab.gtd?.taskEditor).toEqual(ba.gtd?.taskEditor);
+            expect(mergeSettingsForSync(ab, ba)).toEqual(ab);
+            expect(layout(upgrade(document(ab)).data.settings.gtd?.taskEditor).details).toContain('description');
+        });
+
+        it('keeps a Description placed before the update through the migration and a sync round trip (guardrail case 2)', async () => {
+            const placed = { order: [...LEGACY_ORDER], hidden: [], sections: { description: 'scheduling' as const }, defaultsVersion: 5 };
+            let updated = upgrade(document(settings(placed))).data;
+            expect(updated.settings.gtd?.taskEditor).toMatchObject({ sections: { description: 'scheduling' }, defaultsVersion: 6 });
+            let remote = document(settings(placed));
+            const result = await performSyncCycle({
+                readLocal: async () => updated,
+                readRemote: async () => structuredClone(remote),
+                writeLocal: async (data) => { updated = structuredClone(data); },
+                writeRemote: async (data) => { remote = JSON.parse(JSON.stringify(data)) as AppData; },
+                now: () => NOW,
+            });
+            expect(result.status).toBe('success');
+            for (const taskEditor of [upgrade(updated).data.settings.gtd?.taskEditor, remote.settings.gtd?.taskEditor]) {
+                expect(taskEditor?.sections?.description).toBe('scheduling');
+                expect(layout(taskEditor).scheduling).toContain('description');
+            }
+        });
+
+        it('keeps a new-format custom order where the user put Description when its layout was saved before the migration (iOS cold recovery)', () => {
+            const moved = ['status', 'description', ...DEFAULT_TASK_EDITOR_ORDER.filter((id) => id !== 'status' && id !== 'description')];
+            const reloaded = upgrade(document(settings({ order: moved, hidden: [] })));
+            expect(reloaded.data.settings.gtd?.taskEditor).toMatchObject({ defaultsVersion: 6 });
+            expect(reloaded.data.settings.gtd?.taskEditor?.sections).toBeUndefined();
+            expect(layout(reloaded.data.settings.gtd?.taskEditor).basic.slice(0, 2)).toEqual(['status', 'description']);
+        });
+
+        it('keeps the Details placement of a 1.3.x custom order that is edited before it is migrated', () => {
+            const olderLayout = settings({ order: CUSTOM_ORDER, hidden: [], defaultsVersion: 5 });
+            const edit = buildGtdSettingsUpdate(olderLayout, { type: 'taskEditorFieldSection', field: 'location', value: 'basic' });
+            if (!edit) throw new Error('Expected a section edit');
+            const edited = upgrade(document({ ...olderLayout, ...edit })).data.settings.gtd?.taskEditor;
+            expect(edited?.sections).toEqual({ location: 'basic', description: 'details' });
+            expect(layout(edited).details).toContain('description');
+            const placed = buildGtdSettingsUpdate(olderLayout, { type: 'taskEditorFieldSection', field: 'description', value: 'organization' });
+            const placedLayout = upgrade(document({ ...olderLayout, ...placed })).data.settings.gtd?.taskEditor;
+            expect(layout(placedLayout).organization).toContain('description');
+        });
+
+        it('reads the old default order an older client writes back as the new default order and preset', () => {
+            const rewritten: TaskEditorSettings = { order: LEGACY_ORDER, hidden: [...DEFAULT_TASK_EDITOR_HIDDEN], defaultsVersion: 6 };
+            expect(layout(rewritten).basic[0]).toBe('description');
+            const order = normalizeTaskEditorOrder(rewritten.order!, new Set());
+            expect(order).toEqual(DEFAULT_TASK_EDITOR_ORDER);
+            expect(resolveTaskEditorPresetId({ order, hidden: rewritten.hidden!, sections: {}, sectionOpen: {} })).toBe('standard');
+        });
     });
 });

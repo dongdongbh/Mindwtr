@@ -139,6 +139,30 @@ for (const theme of THEMES) {
 }
 
 
+for (const theme of THEMES) {
+    test(`the task editor date calendar keeps every day readable in the ${theme} theme (#1302)`, async ({ page }) => {
+        if (theme === 'system-oled') await page.emulateMedia({ colorScheme: 'light' });
+        await dismissOnboarding(page);
+        await seedTheme(page, theme);
+        await seedAppData(page, {
+            tasks: [{ id: 'calendar-contrast', title: 'Calendar contrast', status: 'next', dueDate: localDateKey(0) }],
+            settings: { theme, gtd: { taskEditor: { presentation: 'inline' } } },
+        });
+        await page.goto('/?view=next');
+        await page.getByText('Calendar contrast', { exact: true }).dblclick();
+        await page.getByRole('button', { name: /^Due Date/ }).click();
+        const calendar = page.getByRole('group', { name: /Calendar$/ });
+        await expect(calendar).toBeVisible();
+        await page.addScriptTag({ content: axeSource });
+        const failures = await calendar.evaluate(async (element) => {
+            const result = await (window as unknown as { axe: { run: (context: Element, options: unknown) => Promise<{ violations: Array<{ nodes: Array<{ target: string[] }> }> }> } })
+                .axe.run(element, { runOnly: { type: 'rule', values: ['color-contrast'] } });
+            return result.violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(' ')));
+        });
+        expect(failures).toEqual([]);
+    });
+}
+
 test('keeps no stale entries in the known contrast violations', () => {
     expect([...KNOWN_CONTRAST_VIOLATIONS].filter((key) => !seenViolationKeys.has(key))).toEqual([]);
 });

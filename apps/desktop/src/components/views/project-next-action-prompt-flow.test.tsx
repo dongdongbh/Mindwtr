@@ -117,6 +117,7 @@ describe('project next-action prompt after completing the last next action', () 
         const view = render(app(<ListView title="Next" statusFilter="next" />, 'next'));
         const row = within(view.container).getByText('Book flights').closest('[data-task-id]') as HTMLElement;
         fireEvent.doubleClick(row);
+        fireEvent.click(await view.findByRole('button', { name: /^Status/ }));
         const statusGroup = await view.findByRole('group', { name: 'Task status' });
         fireEvent.click(within(statusGroup).getByRole('button', { name: 'Done' }));
         fireEvent.click(view.getByRole('button', { name: 'Save' }));

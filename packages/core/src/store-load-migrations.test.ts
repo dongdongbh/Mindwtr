@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
-import { isTaskEditorSectionFieldVisible } from './task-editor-layout';
+import { DEFAULT_TASK_EDITOR_ORDER, isTaskEditorSectionFieldVisible } from './task-editor-layout';
 import {
     buildLoadContext,
     runLoadMigrations,
@@ -483,11 +483,64 @@ describe('runLoadMigrations', () => {
         data.settings = { ...data.settings, gtd: { ...data.settings.gtd, taskEditor: { hidden: [], defaultsVersion: 4 } } };
         const { data: result, applied } = runLoadMigrations(data, ctxFor(data));
         expect(applied).toEqual(['task-editor-defaults']);
-        expect(result.settings.gtd?.taskEditor?.defaultsVersion).toBe(5);
+        expect(result.settings.gtd?.taskEditor?.defaultsVersion).toBe(6);
         expect(result.settings.gtd?.taskEditor?.hidden).toEqual(expect.arrayContaining(['section', 'priority']));
         expect(isTaskEditorSectionFieldVisible(result.settings.gtd?.taskEditor, {
             projectId: 'project-with-sections', sectionId: undefined, hasProjectSections: true,
         })).toBe(true);
+    });
+
+    it('task-editor-defaults v6: keeps a v5 layout and only places Description (#1302)', () => {
+        const legacyOrder = ['status', 'project', 'area', 'contexts', 'dueDate', 'section', 'startTime', 'reviewAt', 'recurrence', 'tags',
+            'description', 'attachments', 'checklist', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as const;
+        const migrate = (taskEditor: NonNullable<AppSettings['gtd']>['taskEditor']) => {
+            const data = settledData();
+            data.settings = { ...data.settings, gtd: { ...data.settings.gtd, taskEditor } };
+            const { data: result, applied } = runLoadMigrations(data, ctxFor(data));
+            expect(applied).toEqual(['task-editor-defaults']);
+            return result.settings.gtd?.taskEditor;
+        };
+        expect(migrate({ hidden: [], defaultsVersion: 5 })).toEqual({ hidden: [], defaultsVersion: 6 });
+        expect(migrate({ hidden: ['location'], order: [...legacyOrder], defaultsVersion: 5 })).toEqual({
+            hidden: ['location'], order: DEFAULT_TASK_EDITOR_ORDER, defaultsVersion: 6,
+        });
+        const customOrder = ['project', 'status', ...legacyOrder.filter((id) => id !== 'project' && id !== 'status')];
+        expect(migrate({ hidden: [], order: customOrder, defaultsVersion: 5 })).toEqual({
+            hidden: [], order: customOrder, sections: { description: 'details' }, defaultsVersion: 6,
+        });
+        expect(migrate({ hidden: [], order: customOrder, defaultsVersion: 3 })).toEqual({
+            hidden: [], order: customOrder, sections: { description: 'details' }, defaultsVersion: 6,
+        });
+    });
+
+    it('task-editor-defaults v6: logs one line with the outcome and versions, without layout contents (#1302)', () => {
+        const logs: LogPayload[] = [];
+        setLogger((payload) => logs.push(payload));
+        try {
+            const legacyOrder = ['status', 'project', 'area', 'contexts', 'dueDate', 'section', 'startTime', 'reviewAt', 'recurrence', 'tags',
+                'description', 'attachments', 'checklist', 'priority', 'energyLevel', 'timeEstimate', 'assignedTo', 'location'] as const;
+            const cases = [
+                [{ hidden: [], order: [...legacyOrder], defaultsVersion: 5 }, 'moved', 5],
+                [{ hidden: [], order: ['project', 'status', ...legacyOrder.filter((id) => id !== 'project' && id !== 'status')], sections: { description: 'organization' as const }, defaultsVersion: 5 }, 'kept-placed', 5],
+                [{ hidden: [], order: ['project', 'status', ...legacyOrder.filter((id) => id !== 'project' && id !== 'status')], defaultsVersion: 3 }, 'kept-custom-order', 3],
+            ] as const;
+            for (const [taskEditor, outcome, fromVersion] of cases) {
+                logs.length = 0;
+                const data = settledData();
+                data.settings = { ...data.settings, gtd: { ...data.settings.gtd, taskEditor: taskEditor as never } };
+                runLoadMigrations(data, ctxFor(data));
+                const lines = logs.filter((log) => (log.context as Record<string, unknown> | undefined)?.releaseCheck === 'v1.4.0/task-editor-notes-default');
+                expect(lines).toHaveLength(1);
+                expect(lines[0].context).toEqual({ releaseCheck: 'v1.4.0/task-editor-notes-default', outcome, fromVersion, toVersion: 6 });
+            }
+            logs.length = 0;
+            const current = settledData();
+            current.settings = { ...current.settings, gtd: { ...current.settings.gtd, taskEditor: { hidden: [], defaultsVersion: 6 } } };
+            runLoadMigrations(current, ctxFor(current));
+            expect(logs.some((log) => JSON.stringify(log).includes('task-editor-notes-default'))).toBe(false);
+        } finally {
+            setLogger(consoleLogger);
+        }
     });
 
     it('focus-group-by-defaults: migrates the legacy context grouping default to none', () => {
@@ -541,7 +594,7 @@ describe('runLoadMigrations', () => {
 
             expect(applied).not.toContain('normalize-area-timestamps');
             expect(applied).toContain('task-editor-defaults');
-            expect(result.settings.gtd?.taskEditor?.defaultsVersion).toBe(5);
+            expect(result.settings.gtd?.taskEditor?.defaultsVersion).toBe(6);
             expect(logs.some((log) => (
                 log.level === 'warn'
                 && log.message.includes('Load migration failed')

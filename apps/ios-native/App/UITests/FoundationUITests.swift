@@ -25950,8 +25950,8 @@ final class FoundationUITests: XCTestCase {
             let eye = app.buttons["gtd-taskEditorFieldVisible-" + field]
             revealPagedElement(app, eye, in: app.scrollViews["gtd-taskEditor-scroll"]); XCTAssertEqual(eye.isSelected, visible)
         }
-        task145OpenField(app, "description", group: "details")
-        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
+        task145OpenField(app, "description", group: "basic")
+        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Basic")
         let visible = app.switches["gtd-taskEditorFieldVisible"]
         revealPagedElement(app, visible, in: app.scrollViews["gtd-field-scroll"]); XCTAssertEqual(visible.value as? String, "1")
         let down = app.buttons["gtd-field-moveDown"]
@@ -25986,8 +25986,8 @@ final class FoundationUITests: XCTestCase {
         task146Reset(app); task146VerifyReset(app)
         let reset = app.buttons["gtd-taskEditorReset"]
         revealPagedElement(app, reset, in: app.scrollViews["gtd-taskEditor-scroll"]); boardEnabled(reset); reset.tap(); boardEnabled(reset)
-        XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Expand")
-        XCTAssertEqual(app.buttons["gtd-editor-group-details"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["gtd-editor-group-details"].value as? String, "Expand")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN Task Editor Reset"; shot.lifetime = .keepAlways; add(shot)
         app.terminate(); app.launch(); task144Open(app); task146VerifyReset(app); app.terminate()
     }
@@ -26028,7 +26028,7 @@ final class FoundationUITests: XCTestCase {
 
     private func task145FailedSave(_ app: XCUIApplication) {
         gtdWorkflowFailedSave(app, seedDocument()) {
-            task144Open(app); task145OpenField(app, "description", group: "details")
+            task144Open(app); task145OpenField(app, "description", group: "basic")
             let down = app.buttons["gtd-field-moveDown"]
             revealPagedElement(app, down, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(down); down.tap()
         }
@@ -26045,22 +26045,22 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task144Open(app); task144Group(app, "basic", expanded: false)
-        task145OpenField(app, "description", group: "details")
+        task145OpenField(app, "description", group: "basic")
         let up = app.buttons["gtd-field-moveUp"]
         revealPagedElement(app, app.buttons["gtd-field-moveDown"], in: app.scrollViews["gtd-field-scroll"]); XCTAssertFalse(up.isEnabled)
         task145Move(app, "moveDown")
-        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
+        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Basic")
         task145Move(app, "moveUp"); XCTAssertFalse(up.isEnabled)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN within-section order"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "gtd-field-done")
-        XCTAssertEqual(app.buttons["gtd-editor-group-details"].value as? String, "Collapse")
+        XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Collapse")
         task145OpenField(app, "status", group: "basic")
         XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635")
-        XCTAssertFalse(up.isEnabled)
-        task145Move(app, "moveDown")
-        task145Move(app, "moveUp"); XCTAssertFalse(up.isEnabled)
+        XCTAssertTrue(up.isEnabled, "Description sits above Status by default since #1302")
+        task145Move(app, "moveUp")
+        task145Move(app, "moveDown"); XCTAssertTrue(up.isEnabled)
         boardTap(app, "gtd-field-done"); app.terminate(); app.launch(); task144Open(app)
-        task145OpenField(app, "description", group: "details")
+        task145OpenField(app, "description", group: "basic")
         revealPagedElement(app, app.buttons["gtd-field-moveDown"], in: app.scrollViews["gtd-field-scroll"]); XCTAssertFalse(up.isEnabled)
         boardTap(app, "gtd-field-done"); app.terminate()
     }
@@ -26086,12 +26086,12 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(); task145FailedSave(app)
         app.terminate(); clearFailCommit(app)
         app.launch(); boardEnabled(app.buttons["gtd-field-done"], timeout: 30)
-        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
+        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Basic")
         let up = app.buttons["gtd-field-moveUp"]
         revealPagedElement(app, up, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(up)
         XCTAssertFalse(app.buttons["gtd-retry"].exists)
         boardTap(app, "gtd-field-done"); app.terminate(); app.launch(); task144Open(app)
-        task145OpenField(app, "description", group: "details")
+        task145OpenField(app, "description", group: "basic")
         revealPagedElement(app, up, in: app.scrollViews["gtd-field-scroll"]); boardEnabled(up)
         boardTap(app, "gtd-field-done"); app.terminate()
     }
@@ -26133,16 +26133,16 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument())]
         app.launch(); task144Open(app); task144Defaults(app)
-        task144Group(app, "basic", expanded: false); task144Group(app, "details", expanded: true)
+        task144Group(app, "details", expanded: true)
         let eye = app.buttons["gtd-taskEditorFieldVisible-description"]
         revealPagedElement(app, eye, in: app.scrollViews["gtd-taskEditor-scroll"]); XCTAssertTrue(eye.isSelected)
         boardTap(app, "gtd-taskEditorField-description"); boardEnabled(app.buttons["gtd-field-done"])
-        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Details")
+        XCTAssertEqual(app.staticTexts["gtd-field-current-section"].label, "Basic")
         let visible = app.switches["gtd-taskEditorFieldVisible"]
         boardEnabled(visible); visible.tap()
         expectation(for: NSPredicate(format: "value == '0' AND enabled == true"), evaluatedWith: visible); waitForExpectations(timeout: 30)
         boardTap(app, "gtd-field-done")
-        XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Expand")
+        XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Collapse")
         XCTAssertEqual(app.buttons["gtd-editor-group-details"].value as? String, "Collapse")
         revealPagedElement(app, eye, in: app.scrollViews["gtd-taskEditor-scroll"]); XCTAssertFalse(eye.isSelected); eye.tap()
         expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: eye); waitForExpectations(timeout: 30)
@@ -26219,20 +26219,22 @@ final class FoundationUITests: XCTestCase {
         let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText("Task143 empty editor")
         boardTap(app, "search-task-task143-empty"); boardTap(app, "task-mode-edit")
         let scroll = app.scrollViews["task-editor-scroll"]
-        for id in ["scheduling", "organization", "details"] {
-            let header = app.buttons["task-editor-section-" + id]
-            if header.exists {
-                revealPagedElement(app, header, in: scroll)
-                if header.value as? String == "Collapse" { header.tap() }
-            }
-        }
         let note = app.textViews["task-editor-note"]
-        if section != "basic" {
+        if section == "basic" {
+            revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists)
+        } else {
+            for id in ["scheduling", "organization", "details"] {
+                let header = app.buttons["task-editor-section-" + id]
+                if header.exists {
+                    revealPagedElement(app, header, in: scroll)
+                    if header.value as? String == "Collapse" { header.tap() }
+                }
+            }
             XCTAssertFalse(note.exists)
             let header = app.buttons["task-editor-section-" + section]
             revealPagedElement(app, header, in: scroll); boardEnabled(header); header.tap()
+            revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists)
         }
-        revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists)
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
     }
 
@@ -26301,11 +26303,6 @@ final class FoundationUITests: XCTestCase {
         let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText("Task142 empty editor")
         boardTap(app, "search-task-task142-empty"); boardTap(app, "task-mode-edit")
         let scroll = app.scrollViews["task-editor-scroll"]
-        let section = app.buttons["task-editor-section-details"]
-        if section.exists {
-            revealPagedElement(app, section, in: scroll)
-            if section.value as? String == "Expand" { section.tap() }
-        }
         let note = app.textViews["task-editor-note"]
         if shown { revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists) }
         else { XCTAssertFalse(note.exists) }
@@ -26416,7 +26413,9 @@ final class FoundationUITests: XCTestCase {
                 XCTAssertFalse(app.textFields["task-editor-tags"].exists)
                 XCTAssertFalse(app.textViews["task-editor-note"].exists)
             } else {
-                for (section, field) in [("scheduling", "task-editor-startTime"), ("organization", "task-editor-tags"), ("details", "task-editor-note")] {
+                let note = app.textViews["task-editor-note"]
+                revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists, "Notes sit under the title since #1302")
+                for (section, field) in [("scheduling", "task-editor-startTime"), ("organization", "task-editor-tags")] {
                     let header = app.buttons["task-editor-section-" + section]
                     revealPagedElement(app, header, in: scroll)
                     if header.value as? String == "Expand" { header.tap() }
@@ -26578,7 +26577,8 @@ final class FoundationUITests: XCTestCase {
     func testGtdTaskEditorOpenConsumer() {
         continueAfterFailure = false
         let filled = seedTask("task108-filled", "Task108 filled editor",
-                              ["startTime": "2026-01-05", "tags": ["#task108"], "description": "Task108 note"])
+                              ["startTime": "2026-01-05", "tags": ["#task108"], "description": "Task108 note",
+                               "checklist": [["id": "task108-step", "title": "Task108 step", "isCompleted": false]]])
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library",
                                seedLibrary(app, seedDocument(tasks: [seedTask("task108-empty", "Task108 empty editor"), filled]))]

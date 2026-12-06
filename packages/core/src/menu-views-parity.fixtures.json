@@ -3,7 +3,17 @@
   "command": "cd apps/mobile && MINDWTR_CAPTURE_MENU_VIEWS=1 MINDWTR_CAPTURE_MENU_VIEWS_COMMIT=$(git rev-parse HEAD) bunx vitest run components/views/menu-views-parity.test.tsx",
   "capturedAt": "afb2066e92dc83ae900d1f42bf9b2efe699daf1d",
   "projectColorPolicy": "#1422 updates only deferred Project identity colors: live Area, then area-less legacy color, then the captured secondaryText fallback. Original capture commit remains above.",
-  "noEstimateFilterAdjustment": "2026-11-19 (#1507): added No estimate to enabled Someday choices and projected estimate filter visibility for empty Someday lists."
+  "noEstimateFilterAdjustment": "2026-11-19 (#1507): added No estimate to enabled Someday choices and projected estimate filter visibility for empty Someday lists.",
+  "recaptured": [
+   {
+    "base": "6ec77d9f9",
+    "command": "Edited by hand: the full recapture needs a committed HEAD. Task editor defaultsVersion 5 became 6 in the writes below (#1302); nothing else changed",
+    "observations": [
+     "someday: sections, moves, undo, add task and new section",
+     "someday sections: rename and reorder"
+    ]
+   }
+  ]
  },
  "timeZone": "America/New_York",
  "now": "2026-09-23T14:00:00.000Z",
@@ -6620,7 +6630,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -16391,7 +16401,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -16574,7 +16584,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -16757,7 +16767,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -16928,7 +16938,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }

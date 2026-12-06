@@ -548,7 +548,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         const { getByText } = render(
             <TaskItemFieldRenderer
                 fieldId={fieldId}
-                {...createProps()}
+                {...createProps(fieldId === 'description' ? { draft: { description: 'Notes' }, showDescriptionPreview: true } : {})}
             />
         );
 
@@ -1166,7 +1166,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         });
     });
 
-    it('renders status choices as pills and keeps archived available', () => {
+    it('renders status choices as a menu list with status colors and keeps archived available', () => {
         const setField = vi.fn();
 
         const { getByRole, queryByRole } = render(
@@ -1182,14 +1182,11 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         const selectedStatus = getByRole('button', { name: 'Inbox' });
         expect(selectedStatus).toHaveAttribute('aria-pressed', 'true');
 
-        expect(selectedStatus).toHaveClass('border-[hsl(var(--status-inbox))]', 'text-[hsl(var(--status-inbox))]');
+        expect(selectedStatus.querySelector('.lucide-inbox')).toHaveClass('text-[hsl(var(--status-inbox))]');
+        expect(selectedStatus).not.toHaveClass('bg-primary');
+        expect(selectedStatus.lastElementChild).toHaveClass('lucide-check');
         expect(getByRole('button', { name: 'Archived' })).toBeInTheDocument();
-
-
-        const statusGlyphCount = statusGroup.querySelectorAll(
-            '.lucide-inbox, .lucide-arrow-right, .lucide-pause-circle, [class*="lucide-clock"], .lucide-book, .lucide-check, .lucide-archive'
-        );
-        expect(statusGlyphCount).toHaveLength(7);
+        expect(statusGroup.querySelectorAll('svg[class*="--status-"]')).toHaveLength(7);
         expect(getByRole('button', { name: 'Someday' }).querySelector('[class*="lucide-calendar"]')).toBeNull();
         expect(getByRole('button', { name: 'Next' }).querySelector('.lucide-arrow-right')).not.toBeNull();
 
@@ -1217,7 +1214,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         expect(setField).toHaveBeenCalledWith('status', 'reference');
     });
 
-    it('changes status pill choices with arrow keys', () => {
+    it('moves focus through status choices with arrow keys without picking one (#1302)', () => {
         const setField = vi.fn();
 
         const { getByRole } = render(
@@ -1230,9 +1227,12 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         const inboxButton = getByRole('button', { name: 'Inbox' });
         inboxButton.focus();
         fireEvent.keyDown(inboxButton, { key: 'ArrowDown' });
+        fireEvent.keyDown(getByRole('button', { name: 'Next' }), { key: 'ArrowDown' });
 
-        expect(getByRole('button', { name: 'Next' })).toHaveFocus();
-        expect(setField).toHaveBeenCalledWith('status', 'next');
+        expect(getByRole('button', { name: 'Waiting' })).toHaveFocus();
+        expect(setField).not.toHaveBeenCalled();
+        fireEvent.click(getByRole('button', { name: 'Waiting' }));
+        expect(setField).toHaveBeenCalledWith('status', 'waiting');
     });
 
     it('requests a completion time when the Done status pill is right-clicked', () => {
@@ -1254,7 +1254,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         expect(setField).not.toHaveBeenCalled();
     });
 
-    it('renders priority choices as pills including None', () => {
+    it('renders priority choices as a menu list including None, without an accent fill', () => {
         const setField = vi.fn();
 
         const { getByRole, queryByRole } = render(
@@ -1269,7 +1269,8 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         expect(priorityGroup).toBeInTheDocument();
         const selectedPriority = getByRole('button', { name: 'Low' });
         expect(selectedPriority).toHaveAttribute('aria-pressed', 'true');
-        expect(selectedPriority).toHaveClass('bg-primary', 'text-primary-foreground');
+        expect(selectedPriority).not.toHaveClass('bg-primary');
+        expect(selectedPriority.lastElementChild).toHaveClass('lucide-check');
 
         expect(priorityGroup.querySelectorAll('[data-priority-flag]')).toHaveLength(4);
         expect(priorityGroup.querySelector('[data-priority-flag="low"]')).toHaveAttribute('stroke', '#3b82f6');
@@ -1279,14 +1280,14 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
 
 
         expect(nonePriorityButton.querySelector('.lucide-circle-slash')).not.toBeNull();
-        expect(nonePriorityButton).not.toHaveTextContent('None');
+        expect(nonePriorityButton).toHaveTextContent('None');
 
         fireEvent.click(getByRole('button', { name: 'None' }));
 
         expect(setField).toHaveBeenCalledWith('priority', '');
     });
 
-    it('renders energy level choices as pills including None', () => {
+    it('renders energy level choices as a menu list including None, without an accent fill', () => {
         const setField = vi.fn();
 
         const { getByRole, queryByRole } = render(
@@ -1301,7 +1302,8 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         expect(energyGroup).toBeInTheDocument();
         const selectedEnergyLevel = getByRole('button', { name: 'Medium energy' });
         expect(selectedEnergyLevel).toHaveAttribute('aria-pressed', 'true');
-        expect(selectedEnergyLevel).toHaveClass('bg-primary', 'text-primary-foreground');
+        expect(selectedEnergyLevel).not.toHaveClass('bg-primary');
+        expect(selectedEnergyLevel.lastElementChild).toHaveClass('lucide-check');
 
         expect(energyGroup.querySelectorAll('.lucide-battery-low, .lucide-battery-medium, .lucide-battery-full')).toHaveLength(3);
         expect(getByRole('button', { name: 'Low energy' }).querySelector('.lucide-battery-low')).not.toBeNull();
@@ -1686,7 +1688,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         }
     });
 
-    it('keeps the description textarea height stable when focused', () => {
+    it('sizes the description textarea to its text when focused instead of jumping to a fixed height', () => {
         const { getByRole } = render(<DescriptionHarness />);
         const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
         Object.defineProperty(textarea, 'scrollHeight', {
@@ -1696,7 +1698,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
 
         fireEvent.focus(textarea);
 
-        expect(textarea.style.height).toBe('112px');
+        expect(textarea.style.height).toBe('80px');
     });
 
     it('enables native spell checking for inline description edits', () => {
@@ -2101,7 +2103,7 @@ describe('TaskItemFieldRenderer quick-add token hints (#918)', () => {
         ['attachments' as const, '/link:'],
     ])('shows the %s field quick-add token as a quiet badge', (fieldId, token) => {
         const { getByTitle } = render(
-            <TaskItemFieldRenderer fieldId={fieldId} {...createProps()} />
+            <TaskItemFieldRenderer fieldId={fieldId} {...createProps(fieldId === 'description' ? { draft: { description: 'Notes' }, showDescriptionPreview: true } : {})} />
         );
 
         expect(getByTitle(`Quick add: ${token}`)).toHaveTextContent(token);

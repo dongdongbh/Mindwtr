@@ -15373,7 +15373,7 @@ final class CoreHostTests: XCTestCase {
             let gtd = try XCTUnwrap(settings["gtd"] as? [String: Any])
             let editor = try XCTUnwrap(gtd["taskEditor"] as? [String: Any])
             XCTAssertEqual(editor["retained146"] as? String, "editor")
-            XCTAssertEqual(editor["defaultsVersion"] as? Int, 5)
+            XCTAssertEqual(editor["defaultsVersion"] as? Int, 6)
             XCTAssertEqual((editor["order"] as? [String])?.count, 18)
             let hidden = try XCTUnwrap(editor["hidden"] as? [String])
             XCTAssertFalse(hidden.contains("priority")); XCTAssertTrue(hidden.contains("timeEstimate"))
@@ -15547,7 +15547,7 @@ final class CoreHostTests: XCTestCase {
 
     func testGtdTaskEditorOrderOptionsAndBoundary() async throws {
         let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
-        let roster = ["status", "project", "area", "contexts", "dueDate", "section", "startTime", "reviewAt", "recurrence", "tags", "description", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"]
+        let roster = ["description", "status", "project", "area", "section", "dueDate", "contexts", "startTime", "reviewAt", "recurrence", "tags", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"]
         var settings = try calendarPreferenceSettings()
         var gtd = settings["gtd"] as? [String: Any] ?? [:]
         var editor = gtd["taskEditor"] as? [String: Any] ?? [:]
@@ -15591,7 +15591,7 @@ final class CoreHostTests: XCTestCase {
                                        "expected": witness]
         var duplicate = offered; duplicate[17] = duplicate[0]
         var unknown = offered; unknown[0] = "unknown145"
-        var crossGroup = roster; crossGroup.swapAt(2, 6)
+        var crossGroup = roster; crossGroup.swapAt(2, 7)
         let invalidEdits: [[String: Any]] = [
             ["type": "taskEditorOrder", "field": "project", "value": Array(offered.dropLast())],
             ["type": "taskEditorOrder", "field": "project", "value": offered + ["status"]],

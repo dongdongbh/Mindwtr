@@ -11,14 +11,37 @@ import {
 } from 'react';
 import { ContextualHelp } from '../ContextualHelp';
 import { dismissDesktopOnboardingHint, isDesktopOnboardingHintDismissed } from '../../lib/desktop-onboarding-events';
-import { ArrowRight, Check, FolderPlus, HelpCircle, Layers, MapPin, Rows3, Trash2 } from 'lucide-react';
+import {
+    Archive,
+    ArrowRight,
+    BatteryCharging,
+    Calendar,
+    CalendarClock,
+    CalendarDays,
+    Check,
+    Flag,
+    FolderPlus,
+    HelpCircle,
+    Hourglass,
+    Layers,
+    ListTodo,
+    MapPin,
+    Repeat,
+    Rows3,
+    Trash2,
+    User,
+    type LucideIcon,
+} from 'lucide-react';
 import {
     buildTaskMovePatch,
     formatTaskTokenInput,
+    getTaskDateCoherenceIssues,
+    getTaskEditorDisplayValues,
     resolveAutoTextDirection,
     setTaskViewSectionId,
     splitTaskTokenInput,
     tFallback,
+    type TaskEditorDisplayField,
     type Area,
     type Project,
     type Section,
@@ -35,12 +58,16 @@ import { SomedaySectionSelector } from '../ui/SomedaySectionSelector';
 import { TaskInput, type TaskInputAcceptedSuggestion } from './TaskInput';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
+import { TASK_STATUS_ICONS } from '../../lib/task-status-icons';
+import { STATUS_TEXT_CLASSES } from './fields/TaskMetadataFields';
+import { PriorityFlag } from './PriorityFlag';
 import {
-    QUICK_ADD_FIELD_TOKENS,
-    QuickAddTokenBadge,
-    taskEditorLabelClassName,
-    TaskEditorFieldLabel,
-} from './task-editor-label';
+    TASK_EDITOR_ROW_TONE_CLASS,
+    TaskEditorFieldRow,
+    TaskEditorFieldRows,
+    TaskEditorInlineFieldRow,
+    taskEditorInlineRowControlClassName,
+} from './TaskEditorFieldRow';
 import { findAttachmentsSection } from './task-item-helpers';
 import { FocusStarIcon } from '../FocusStarIcon';
 import { TaskEditorAiMenu, TaskEditorAiPanels } from './TaskEditorAiPanels';
@@ -57,43 +84,36 @@ import {
     writeStoredTaskEditorRightColumnWidth,
 } from './task-editor-column-width';
 
-const TASK_EDITOR_DATE_FIELDS = new Set<TaskEditorFieldId>(['startTime', 'dueDate', 'reviewAt']);
+const POPOVER_ROW_FIELDS: Partial<Record<TaskEditorFieldId, { display: TaskEditorDisplayField; labelKey: string; icon: LucideIcon; closeOnChoice?: boolean }>> = {
+    status: { display: 'status', labelKey: 'taskEdit.statusLabel', icon: ListTodo, closeOnChoice: true },
+    startTime: { display: 'startTime', labelKey: 'taskEdit.startDateLabel', icon: Calendar },
+    dueDate: { display: 'dueDate', labelKey: 'taskEdit.dueDateLabel', icon: CalendarDays },
+    reviewAt: { display: 'reviewAt', labelKey: 'taskEdit.reviewDateLabel', icon: CalendarClock },
+    recurrence: { display: 'recurrence', labelKey: 'taskEdit.recurrenceLabel', icon: Repeat },
+    priority: { display: 'priority', labelKey: 'taskEdit.priorityLabel', icon: Flag, closeOnChoice: true },
+    energyLevel: { display: 'energyLevel', labelKey: 'taskEdit.energyLevel', icon: BatteryCharging, closeOnChoice: true },
+    timeEstimate: { display: 'timeEstimate', labelKey: 'taskEdit.timeEstimateLabel', icon: Hourglass },
+    assignedTo: { display: 'assignedTo', labelKey: 'taskEdit.assignedTo', icon: User },
+};
 
-type TaskEditorSectionFieldGroup =
-    | { kind: 'field'; fieldId: TaskEditorFieldId; index: number }
-    | { kind: 'dateRow'; fieldIds: TaskEditorFieldId[] };
+const isRowField = (fieldId: TaskEditorFieldId): boolean =>
+    fieldId in POPOVER_ROW_FIELDS || fieldId === 'project' || fieldId === 'area' || fieldId === 'section';
 
-function groupConsecutiveDateFields(
-    sectionFields: TaskEditorFieldId[],
-    hasProject: boolean,
-): TaskEditorSectionFieldGroup[] {
+type TaskEditorFieldGroup =
+    | { kind: 'rows'; fieldIds: TaskEditorFieldId[] }
+    | { kind: 'field'; fieldId: TaskEditorFieldId };
+
+function groupRowFields(sectionFields: TaskEditorFieldId[], hasProject: boolean): TaskEditorFieldGroup[] {
     const firstDestinationIndex = sectionFields.findIndex((id) => id === 'area' || id === 'project');
-    const groups: TaskEditorSectionFieldGroup[] = [];
-    let pendingDateFields: TaskEditorFieldId[] = [];
-
-    const flushDateFields = () => {
-        if (pendingDateFields.length === 0) return;
-        if (pendingDateFields.length === 1) {
-            const fieldId = pendingDateFields[0];
-            groups.push({ kind: 'field', fieldId, index: sectionFields.indexOf(fieldId) });
-        } else {
-            groups.push({ kind: 'dateRow', fieldIds: pendingDateFields });
-        }
-        pendingDateFields = [];
-    };
-
+    const groups: TaskEditorFieldGroup[] = [];
     sectionFields.forEach((fieldId, index) => {
         if ((fieldId === 'area' || fieldId === 'project') && index !== firstDestinationIndex) return;
         if (fieldId === 'section' && !hasProject) return;
-        if (TASK_EDITOR_DATE_FIELDS.has(fieldId)) {
-            pendingDateFields.push(fieldId);
-            return;
-        }
-        flushDateFields();
-        groups.push({ kind: 'field', fieldId, index });
+        const last = groups[groups.length - 1];
+        if (!isRowField(fieldId)) groups.push({ kind: 'field', fieldId });
+        else if (last?.kind === 'rows') last.fieldIds.push(fieldId);
+        else groups.push({ kind: 'rows', fieldIds: [fieldId] });
     });
-
-    flushDateFields();
     return groups;
 }
 
@@ -256,9 +276,10 @@ export function TaskItemEditor({
         setEditAreaId(patch.areaId ?? '');
         setEditSectionId(patch.sectionId ?? '');
     };
-    const hasBasicFields = basicFieldsBeforeOrganizers.length > 0
-        || organizerFields.length > 0
-        || basicFieldsAfterOrganizers.length > 0;
+    const allBasicFields = [...basicFieldsBeforeOrganizers, ...organizerFields, ...basicFieldsAfterOrganizers];
+    const descriptionBesideDetails = isModalEditor && allBasicFields.includes('description');
+    const basicFields = descriptionBesideDetails ? allBasicFields.filter((fieldId) => fieldId !== 'description') : allBasicFields;
+    const hasBasicFields = basicFields.length > 0;
     const modalAutoOpenScheduling = isModalEditor && !hasBasicFields && schedulingFields.length > 0;
     const modalAutoOpenOrganization = isModalEditor && !hasBasicFields && schedulingFields.length === 0 && organizationFields.length > 0;
     const [schedulingOpen, setSchedulingOpen] = useState(
@@ -292,13 +313,11 @@ export function TaskItemEditor({
         detailsFields,
     ].some((fields) => fields.includes('status'));
     const showFallbackSomedaySection = editStatus === 'someday' && !hasStatusField;
-    const hasRightColumnContent = basicFieldsBeforeOrganizers.length > 0
-        || organizerFields.length > 0
-        || basicFieldsAfterOrganizers.length > 0
+    const hasRightColumnContent = hasBasicFields
         || schedulingFields.length > 0
         || organizationFields.length > 0
         || showFallbackSomedaySection;
-    const isTwoColumnModal = isModalEditor && detailsFields.length > 0 && hasRightColumnContent;
+    const isTwoColumnModal = isModalEditor && (detailsFields.length > 0 || descriptionBesideDetails) && hasRightColumnContent;
     const maxRightColumnWidth = getMaxTaskEditorRightColumnWidth(columnsContainerWidth);
     const effectiveRightColumnWidth = clampTaskEditorRightColumnWidth(rightColumnWidth, columnsContainerWidth);
 
@@ -482,11 +501,14 @@ export function TaskItemEditor({
         return false;
     };
 
-    const somedaySectionControl = editStatus === 'someday' ? (
-        <div className="flex flex-col gap-1">
-            <label className={taskEditorLabelClassName} htmlFor="task-edit-someday-section">
-                {tFallback(t, 'viewSections.somedaySection', 'Someday section')}
-            </label>
+    const displayValues = getTaskEditorDisplayValues({ draft, projects, sections, areas, t });
+    const startAfterDue = getTaskDateCoherenceIssues({
+        startTime: draft.startTime || undefined,
+        dueDate: draft.dueDate || undefined,
+    }).some((issue) => issue.code === 'start_after_due');
+
+    const somedaySectionRow = editStatus === 'someday' ? (
+        <TaskEditorInlineFieldRow key="someday-section" fieldId="somedaySection" label={tFallback(t, 'viewSections.somedaySection', 'Someday section')} icon={Archive}>
             <SomedaySectionSelector
                 id="task-edit-someday-section"
                 sections={somedaySections}
@@ -497,18 +519,13 @@ export function TaskItemEditor({
                 )}
                 onCreateSection={onCreateSomedaySection}
                 t={t}
-                className="w-full rounded border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="max-w-full rounded-sm bg-transparent text-right text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             />
-        </div>
+        </TaskEditorInlineFieldRow>
     ) : null;
 
     const renderDestinationControl = (showProjects: boolean, showAreas: boolean, key: string) => (
-        <div key={key} className="flex flex-col gap-1 flex-1 min-w-0">
-            <TaskEditorFieldLabel icon={MapPin}>
-                {t('task.destination')}
-                {showProjects && <QuickAddTokenBadge t={t} token={QUICK_ADD_FIELD_TOKENS.project} />}
-                {showAreas && <QuickAddTokenBadge t={t} token={QUICK_ADD_FIELD_TOKENS.area} />}
-            </TaskEditorFieldLabel>
+        <TaskEditorInlineFieldRow key={key} fieldId="destination" label={t('task.destination')} icon={MapPin}>
             <DestinationSelector
                 projects={projects}
                 areas={areas}
@@ -527,16 +544,16 @@ export function TaskItemEditor({
                 createAreaLabel={t('areas.new')}
                 showProjects={showProjects}
                 showAreas={showAreas}
-                className="w-full"
+                className="min-w-0 max-w-full"
+                controlClassName={cn(taskEditorInlineRowControlClassName, TASK_EDITOR_ROW_TONE_CLASS[displayValues.destination.tone])}
             />
-        </div>
+        </TaskEditorInlineFieldRow>
     );
 
     const renderProjectSectionControl = (key: string) => {
         if (!editProjectId) return null;
         return (
-            <div key={key} className="flex flex-col gap-1 flex-1 min-w-0">
-                <TaskEditorFieldLabel icon={Layers}>{t('taskEdit.sectionLabel')}</TaskEditorFieldLabel>
+            <TaskEditorInlineFieldRow key={key} fieldId="section" label={t('taskEdit.sectionLabel')} icon={Layers}>
                 <SectionSelector
                     sections={sections}
                     value={editSectionId}
@@ -547,68 +564,88 @@ export function TaskItemEditor({
                     searchPlaceholder={t('sections.search')}
                     noMatchesLabel={t('common.noMatches')}
                     createSectionLabel={t('projects.addSection')}
-                    className="w-full"
+                    className="min-w-0 max-w-full"
+                    controlClassName={cn(taskEditorInlineRowControlClassName, TASK_EDITOR_ROW_TONE_CLASS[displayValues.section.tone])}
                 />
-            </div>
+            </TaskEditorInlineFieldRow>
         );
     };
 
-    const renderFieldWithExtras = (fieldId: TaskEditorFieldId) => (
-        <div
-            key={fieldId}
-            ref={fieldId === 'attachments' ? attachmentsFieldRef : undefined}
-            className={cn(
-                'min-w-0',
-                fieldId === 'status' && somedaySectionControl && 'space-y-3',
-            )}
-        >
-            {renderField(fieldId)}
-            {fieldId === 'status' ? somedaySectionControl : null}
-        </div>
-    );
+    const renderPopoverRow = (fieldId: TaskEditorFieldId) => {
+        const config = POPOVER_ROW_FIELDS[fieldId];
+        if (!config) return null;
+        const StatusIcon = TASK_STATUS_ICONS[editStatus];
+        return (
+            <TaskEditorFieldRow
+                key={fieldId}
+                fieldId={fieldId}
+                label={t(config.labelKey)}
+                icon={config.icon}
+                value={displayValues[config.display]}
+                closeOnChoice={config.closeOnChoice}
+                dangerLabel={tFallback(t, 'agenda.overdue', 'Overdue')}
+                valueClassName={fieldId === 'status' ? STATUS_TEXT_CLASSES[editStatus] : undefined}
+                valueLeading={fieldId === 'status'
+                    ? <StatusIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    : fieldId === 'priority' && draft.priority
+                        ? <PriorityFlag priority={draft.priority} className="h-3.5 w-3.5" />
+                        : undefined}
+            >
+                {renderField(fieldId)}
+            </TaskEditorFieldRow>
+        );
+    };
 
-    const renderSectionField = (fieldId: TaskEditorFieldId, index: number, sectionFields: TaskEditorFieldId[]) => {
+    const renderRow = (fieldId: TaskEditorFieldId, sectionFields: TaskEditorFieldId[]) => {
         if (fieldId === 'area' || fieldId === 'project') {
-            const firstDestinationIndex = sectionFields.findIndex((id) => id === 'area' || id === 'project');
-            if (index !== firstDestinationIndex) return null;
-            return renderDestinationControl(
-                sectionFields.includes('project'),
-                sectionFields.includes('area'),
-                'destination',
-            );
+            return renderDestinationControl(sectionFields.includes('project'), sectionFields.includes('area'), 'destination');
         }
-        if (fieldId === 'section') {
-            return renderProjectSectionControl(fieldId);
-        }
-        return renderFieldWithExtras(fieldId);
+        if (fieldId === 'section') return renderProjectSectionControl(fieldId);
+        if (fieldId === 'status') return [renderPopoverRow(fieldId), somedaySectionRow];
+        return renderPopoverRow(fieldId);
     };
 
     const renderSectionFields = (sectionFields: TaskEditorFieldId[]) =>
-        groupConsecutiveDateFields(sectionFields, Boolean(editProjectId)).map((group) => {
-            if (group.kind === 'dateRow') {
+        groupRowFields(sectionFields, Boolean(editProjectId)).map((group) => {
+            if (group.kind === 'field') {
                 return (
                     <div
-                        key={`date-row-${group.fieldIds.join('-')}`}
-                        data-testid="task-editor-date-row"
-                        className="grid grid-cols-[repeat(auto-fit,minmax(min(14.5rem,100%),1fr))] gap-3 items-start"
+                        key={group.fieldId}
+                        ref={group.fieldId === 'attachments' ? attachmentsFieldRef : undefined}
+                        className="min-w-0"
                     >
-                        {group.fieldIds.map((fieldId) => renderFieldWithExtras(fieldId))}
+                        {renderField(group.fieldId)}
                     </div>
                 );
             }
-            return renderSectionField(group.fieldId, group.index, sectionFields);
+            const hasDatePair = group.fieldIds.includes('startTime') || group.fieldIds.includes('dueDate');
+            return (
+                <div key={`rows-${group.fieldIds.join('-')}`} className="space-y-1">
+                    <TaskEditorFieldRows>
+                        {group.fieldIds.map((fieldId) => renderRow(fieldId, sectionFields))}
+                    </TaskEditorFieldRows>
+                    {hasDatePair && startAfterDue && (
+                        <p className="px-1 text-xs text-warning" role="note">
+                            {tFallback(t, 'task.dateIssue.startAfterDue', 'Starts after due date')}
+                        </p>
+                    )}
+                </div>
+            );
         });
 
-    const detailsSection = detailsFields.length > 0 && (
-        <div className={cn('min-w-0', isTwoColumnModal && 'lg:pr-6')}>
-            <TaskEditorSection
-                title={t('taskEdit.details')}
-                count={sectionCounts.details}
-                open={detailsOpen}
-                onToggle={() => setDetailsOpen((prev) => !prev)}
-            >
-                {renderSectionFields(detailsFields)}
-            </TaskEditorSection>
+    const detailsSection = (detailsFields.length > 0 || descriptionBesideDetails) && (
+        <div className={cn('min-w-0 space-y-3', isTwoColumnModal && 'lg:pr-6')}>
+            {descriptionBesideDetails && renderSectionFields(['description'])}
+            {detailsFields.length > 0 && (
+                <TaskEditorSection
+                    title={t('taskEdit.details')}
+                    count={sectionCounts.details}
+                    open={detailsOpen}
+                    onToggle={() => setDetailsOpen((prev) => !prev)}
+                >
+                    {renderSectionFields(detailsFields)}
+                </TaskEditorSection>
+            )}
         </div>
     );
 
@@ -648,11 +685,14 @@ export function TaskItemEditor({
             onDrop={handleFormDrop}
             className={cn(
                 'flex flex-col gap-3',
-                isModalEditor ? 'max-h-[calc(90vh-3rem)]' : 'max-h-[80vh]',
+                isModalEditor && 'max-h-[calc(90vh-3rem)]',
                 isFileDragOver && 'ring-2 ring-primary/50',
             )}
         >
-            <div className="flex-1 min-h-0 overflow-y-auto pr-1 pl-1 -ml-1 pt-1 -mt-1 pb-1 -mb-1 space-y-3">
+            <div className={cn(
+                'pr-1 pl-1 -ml-1 pt-1 -mt-1 pb-1 -mb-1 space-y-3',
+                isModalEditor && 'flex-1 min-h-0 overflow-y-auto',
+            )}>
                 <div className="flex items-start gap-3 pt-0.5">
                     {onMarkDone && (
                         <button
@@ -770,22 +810,12 @@ export function TaskItemEditor({
                 'min-w-0 space-y-3',
                 isTwoColumnModal && 'lg:pl-6',
             )}>
-            {basicFieldsBeforeOrganizers.length > 0 && (
+            {hasBasicFields && (
                 <div className="space-y-3">
-                    {renderSectionFields(basicFieldsBeforeOrganizers)}
+                    {renderSectionFields(basicFields)}
                 </div>
             )}
-            {organizerFields.length > 0 && (
-                <div className={cn('flex gap-4', isModalEditor ? 'flex-col' : 'flex-wrap')}>
-                    {organizerFields.map((fieldId, index) => renderSectionField(fieldId, index, organizerFields))}
-                </div>
-            )}
-            {showFallbackSomedaySection ? somedaySectionControl : null}
-            {basicFieldsAfterOrganizers.length > 0 && (
-                <div className="space-y-3">
-                    {renderSectionFields(basicFieldsAfterOrganizers)}
-                </div>
-            )}
+            {showFallbackSomedaySection ? <TaskEditorFieldRows>{somedaySectionRow}</TaskEditorFieldRows> : null}
             <div className="space-y-3">
                 {(schedulingFields.length > 0 || detailsFields.length > 0) && (
                     <ContextualHelp topic={schedulingOpen && schedulingFields.length > 0 ? 'scheduling' : 'details'} t={t} />
@@ -819,10 +849,13 @@ export function TaskItemEditor({
             </div>
             <TaskCapturedLine createdAt={createdAt} language={language} t={t} />
             </div>
-            <div className={cn(
-                'flex shrink-0 flex-wrap items-center gap-2',
-                isModalEditor ? 'border-t border-border pt-4' : 'pt-1',
-            )}>
+            <div
+                data-editor-actions
+                className={cn(
+                    'flex shrink-0 flex-wrap items-center gap-2',
+                    isModalEditor ? 'border-t border-border pt-4' : 'sticky bottom-0 z-10 -mx-1 border-t border-border/60 bg-card px-1 py-2',
+                )}
+            >
                 {!editorLayoutHelpDismissed && (
                     <div className="relative">
                         <button

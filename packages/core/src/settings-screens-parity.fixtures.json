@@ -43,6 +43,13 @@
     "observations": [
      "general: language: the language picker lists Bahasa Indonesia. Writes, alerts and device writes are unchanged."
     ]
+   },
+   {
+    "base": "6ec77d9f9",
+    "command": "cd apps/mobile && MINDWTR_CAPTURE_SETTINGS_SCREENS=1 TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with task editor defaultsVersion 6 (#1302); only the observations below were replaced, and they differ only by defaultsVersion 6 in their writes",
+    "observations": [
+     "manage: someday sections"
+    ]
    }
   ]
  },
@@ -23910,7 +23917,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -24194,7 +24201,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }
@@ -24384,7 +24391,7 @@
           "assignedTo",
           "location"
          ],
-         "defaultsVersion": 5
+         "defaultsVersion": 6
         },
         "focusGroupByDefaultsVersion": 1
        }

@@ -234,6 +234,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'items', 'outcome',
 
+    'fromVersion', 'toVersion',
+
     'engine', 'cache', 'load',
 
     'rows',

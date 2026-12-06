@@ -94,55 +94,65 @@ export function DescriptionField({
 
 
     const descriptionModeToggleLabel = showDescriptionPreview ? t('markdown.edit') : t('markdown.preview');
+    const compact = !editDescription && !showDescriptionPreview;
+    const audioButton = (
+        <button
+            type="button"
+            onClick={onDescriptionAudioInput}
+            disabled={descriptionAudioState === 'transcribing'}
+            className={cn(
+                'rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60',
+                descriptionAudioState === 'recording' && 'text-destructive hover:text-destructive'
+            )}
+            aria-label={descriptionAudioLabel}
+            title={descriptionAudioLabel}
+        >
+            {descriptionAudioState === 'transcribing' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+            ) : descriptionAudioState === 'recording' ? (
+                <Square className="h-4 w-4 fill-current" />
+            ) : (
+                <Mic className="h-4 w-4" />
+            )}
+        </button>
+    );
+    const previewToggle = (
+        <button
+            type="button"
+            onClick={onTogglePreview}
+            aria-label={descriptionModeToggleLabel}
+            title={descriptionModeToggleLabel}
+            className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+            {showDescriptionPreview
+                ? <Pencil className="h-4 w-4" aria-hidden="true" />
+                : <Eye className="h-4 w-4" aria-hidden="true" />}
+        </button>
+    );
+    const expandButton = (
+        <button
+            type="button"
+            onClick={onExpand}
+            className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            aria-label={t('markdown.expand')}
+        >
+            <Maximize2 className="h-4 w-4" />
+        </button>
+    );
 
     return (
         <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
+            {showDescriptionPreview && <div className="flex items-center justify-between">
                 <TaskEditorFieldLabel icon={AlignLeft}>
                     {t('taskEdit.descriptionLabel')}
                     <QuickAddTokenBadge t={t} token={QUICK_ADD_FIELD_TOKENS.note} />
                 </TaskEditorFieldLabel>
                 <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={onDescriptionAudioInput}
-                        disabled={descriptionAudioState === 'transcribing'}
-                        className={cn(
-                            'rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60',
-                            descriptionAudioState === 'recording' && 'text-destructive hover:text-destructive'
-                        )}
-                        aria-label={descriptionAudioLabel}
-                        title={descriptionAudioLabel}
-                    >
-                        {descriptionAudioState === 'transcribing' ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : descriptionAudioState === 'recording' ? (
-                            <Square className="h-4 w-4 fill-current" />
-                        ) : (
-                            <Mic className="h-4 w-4" />
-                        )}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onTogglePreview}
-                        aria-label={descriptionModeToggleLabel}
-                        title={descriptionModeToggleLabel}
-                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                    >
-                        {showDescriptionPreview
-                            ? <Pencil className="h-4 w-4" aria-hidden="true" />
-                            : <Eye className="h-4 w-4" aria-hidden="true" />}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onExpand}
-                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        aria-label={t('markdown.expand')}
-                    >
-                        <Maximize2 className="h-4 w-4" />
-                    </button>
+                    {audioButton}
+                    {previewToggle}
+                    {expandButton}
                 </div>
-            </div>
+            </div>}
             {showDescriptionPreview ? (
                 <div
                     role="button"
@@ -160,41 +170,56 @@ export function DescriptionField({
                 </div>
             ) : (
                 <div className="relative flex flex-col gap-2">
-                    <MarkdownFormatToolbar
-                        textareaRef={descriptionTextareaRef}
-                        t={t}
-                        canUndo={descriptionUndoDepth > 0}
-                        onUndo={onUndo}
-                        onApplyAction={onApplyAction}
-                    />
-                    <AutosizeTextarea
-                        ref={descriptionTextareaRef}
-                        aria-label={t('task.aria.description')}
-                        value={editDescription}
-                        onChange={(event) => {
-                            onDescriptionInput(event.target.value, {
-                                start: event.currentTarget.selectionStart ?? event.currentTarget.value.length,
-                                end: event.currentTarget.selectionEnd ?? event.currentTarget.value.length,
-                            }, event.currentTarget);
-                        }}
-                        onSelect={(event) => {
-                            onSelectionChange({
-                                start: event.currentTarget.selectionStart ?? event.currentTarget.value.length,
-                                end: event.currentTarget.selectionEnd ?? event.currentTarget.value.length,
-                            });
-                        }}
-                        onKeyDown={onKeyDown}
-                        onPaste={onPaste}
-                        minHeight={112}
-                        maxHeight={480}
-                        className={cn(
-                            'w-full text-sm leading-6 bg-muted/50 border border-border rounded px-3 py-2 resize-none transition-[border-color,box-shadow] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40',
-                            isRtl && 'text-right'
-                        )}
-                        placeholder={t('taskEdit.descriptionPlaceholder')}
-                        spellCheck={true}
-                        dir={resolvedDirection}
-                    />
+                    <div className="flex items-start gap-1">
+                        <AutosizeTextarea
+                            ref={descriptionTextareaRef}
+                            aria-label={t('task.aria.description')}
+                            value={editDescription}
+                            onChange={(event) => {
+                                onDescriptionInput(event.target.value, {
+                                    start: event.currentTarget.selectionStart ?? event.currentTarget.value.length,
+                                    end: event.currentTarget.selectionEnd ?? event.currentTarget.value.length,
+                                }, event.currentTarget);
+                            }}
+                            onSelect={(event) => {
+                                onSelectionChange({
+                                    start: event.currentTarget.selectionStart ?? event.currentTarget.value.length,
+                                    end: event.currentTarget.selectionEnd ?? event.currentTarget.value.length,
+                                });
+                            }}
+                            onKeyDown={onKeyDown}
+                            onPaste={onPaste}
+                            rows={1}
+                            minHeight={40}
+                            maxHeight={480}
+                            className={cn(
+                                'min-w-0 flex-1 text-sm leading-6 bg-muted/50 border border-border rounded px-3 py-2 resize-none transition-[border-color,box-shadow] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40',
+                                isRtl && 'text-right'
+                            )}
+                            placeholder={t('taskEdit.descriptionPlaceholder')}
+                            spellCheck={true}
+                            dir={resolvedDirection}
+                        />
+                        {compact && audioButton}
+                    </div>
+                    {!compact && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                                <MarkdownFormatToolbar
+                                    textareaRef={descriptionTextareaRef}
+                                    t={t}
+                                    canUndo={descriptionUndoDepth > 0}
+                                    onUndo={onUndo}
+                                    onApplyAction={onApplyAction}
+                                />
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {audioButton}
+                                {previewToggle}
+                                {expandButton}
+                            </div>
+                        </div>
+                    )}
                     <MarkdownReferenceAutocompleteMenu
                         isOpen={descriptionAutocomplete.isOpen}
                         suggestions={descriptionAutocomplete.suggestions}
