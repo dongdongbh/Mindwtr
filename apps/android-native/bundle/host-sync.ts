@@ -953,7 +953,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     const settingsHost: NativeSyncSettingsHost = {
         platform: { os: platform, cloudKitAvailable: cloudKit?.isAvailable() === true, isFossBuild: bindings.isFossBuild, dropboxAppKey: dropbox?.configuration.clientId ?? '' },
         ...(dropbox ? { dropbox: dropbox.settings,
-            beforeDropboxPromotion: async () => dropbox.assertCurrent(), beforeActivation: async () => dropbox.assertCurrent() } : {}),
+            beforeDropboxPromotion: async () => dropbox.assertCurrent(),
+            beforeActivation: async (backend) => { if (backend !== 'file' && backend !== 'off') dropbox.assertCurrent(); } } : {}),
         ...(cloudKit ? { cloudKit: { getAccountStatus: () => cloudKit.getAccountStatus() } } : {}),
         storage: {
             multiGet: (keys) => keyValue.multiGet(keys),

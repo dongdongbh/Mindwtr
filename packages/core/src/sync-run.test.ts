@@ -1600,6 +1600,54 @@ describe('runSharedSyncCycle', () => {
         expect(harness.infos.some((info) => info.message === 'Sync fast check found no changes')).toBe(true);
     });
 
+    const historyEntry = (status: 'success' | 'error') => ({ at: '2026-12-04T22:46:43.000Z', status, backend: 'cloud' as const, type: 'merge' as const,
+        conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0, ...(status === 'error' ? { error: 'HTTP 503' } : {}) });
+
+    it('records an unchanged sync in the sync history on top of the earlier entries', async () => {
+        const earlier = historyEntry('error');
+        const { harness, run } = createHarness({ fastSyncScope: 'scope-history', backend: 'cloud' });
+        await run();
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: [earlier] };
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+
+        const history = harness.statusUpdates.at(-1)?.lastSyncHistory;
+        expect(history).toHaveLength(2);
+        expect(history?.[0]).toMatchObject({ status: 'success', backend: 'cloud', type: 'merge', conflicts: 0 });
+        expect(history?.[0].at).toBe(harness.statusUpdates.at(-1)?.lastSyncAt);
+        expect(history?.[1]).toEqual(earlier);
+    });
+
+    it('adds no entry for an unchanged sync when the newest entry is already a success', async () => {
+        const earlier = historyEntry('success');
+        const { harness, run } = createHarness({ fastSyncScope: 'scope-history-success', backend: 'cloud' });
+        await run();
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: [earlier] };
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+
+        expect(harness.statusUpdates.at(-1)).toMatchObject({ lastSyncStatus: 'success' });
+        expect(harness.statusUpdates.at(-1)).not.toHaveProperty('lastSyncHistory');
+    });
+
+    it('adds exactly one success after an error, however many unchanged syncs follow', async () => {
+        const failed = historyEntry('error');
+        const { harness, run } = createHarness({ fastSyncScope: 'scope-history-recovered', backend: 'cloud' });
+        await run();
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: [failed] };
+
+        for (let index = 0; index < 2; index += 1) {
+            expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+            const written = harness.statusUpdates.at(-1)?.lastSyncHistory;
+            if (written) harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: written };
+        }
+
+        const history = harness.inMemory.settings.lastSyncHistory;
+        expect(history).toHaveLength(2);
+        expect(history?.[0]).toMatchObject({ status: 'success', backend: 'cloud' });
+        expect(history?.[1]).toEqual(failed);
+    });
+
     it('keeps a genuine unchanged fast-check lock-free', async () => {
         const aligned = createData([createTask('t-aligned', 'Aligned task')]);
         const acquireRemoteMutationFence = vi.fn().mockResolvedValue(createFenceLease());

@@ -6,6 +6,7 @@ import { getDocsGuideUrl } from './docs-guidance';
 import { createDateFormatter } from './date';
 import { isDropboxClientConfigured, type DropboxAuthTokens } from './dropbox-auth-tokens';
 import type { Language } from './i18n/i18n-types';
+import type { SyncConfigurationPort } from './sync-configuration-transaction';
 import { NATIVE_HOST_CONTRACT_VERSION, type NativeHostResult } from './native-host-contract';
 import { fail, isObjectRecord, isText } from './native-host-contract-menu-views';
 import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './native-request-receipts';
@@ -87,7 +88,7 @@ type Translate = (key: string) => string;
 
 export type NativeSyncSettingsHost = {
     beforeDropboxPromotion?: () => Promise<void>;
-    beforeActivation?: () => Promise<void>;
+    beforeActivation?: SyncConfigurationPort['beforeActivation'];
     platform: {
         os: 'android' | 'ios';
 

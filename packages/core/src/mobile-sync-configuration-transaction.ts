@@ -32,7 +32,7 @@ type StorageEntry = readonly [string, string];
 type StorageSnapshotEntry = readonly [string, string | null];
 
 export type MobileSyncConfigurationTransactionDependencies = {
-    beforeActivation?: () => Promise<void>;
+    beforeActivation?: SyncConfigurationPort['beforeActivation'];
     beforeDropboxPromotion?: () => Promise<void>;
     clearConfigCache: () => void;
     clearDropboxTokens: () => Promise<void>;

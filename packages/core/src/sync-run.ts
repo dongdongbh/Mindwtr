@@ -1324,10 +1324,25 @@ class SharedSyncRunMachine {
         await this.hooks.onUnchangedSkip?.(this.state.localSnapshotChangeAt);
         this.store.setUiError(null);
         try {
+            const at = this.nowIso();
+            const settings = this.store.getSettings();
+            const newest = Array.isArray(settings?.lastSyncHistory) ? settings.lastSyncHistory[0] : undefined;
             await this.storage.persistSyncStatus({
-                lastSyncAt: this.nowIso(),
+                lastSyncAt: at,
                 lastSyncStatus: 'success',
                 lastSyncError: undefined,
+                ...(newest?.status === 'success' ? {} : {
+                    lastSyncHistory: appendSyncHistory(settings, {
+                        at,
+                        status: 'success',
+                        backend: this.backend,
+                        type: 'merge',
+                        conflicts: 0,
+                        conflictIds: [],
+                        maxClockSkewMs: 0,
+                        timestampAdjustments: 0,
+                    }),
+                }),
             });
         } catch (error) {
             this.notifier.logWarning('Failed to persist unchanged sync status', error);

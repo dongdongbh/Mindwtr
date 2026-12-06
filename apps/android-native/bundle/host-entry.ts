@@ -451,19 +451,38 @@ const diagnosticsFileLog = createDiagnosticsLog({
 });
 const feedbackDiagnosticsBuffer = createFeedbackDiagnosticsBuffer();
 
+const REPEATED_RECEIPTS = new Set([
+    'v1.3.5/ios-device-storage', 'v1.3.5/ios-secure-storage', 'v1.3.5/ios-http-transport', 'v1.3.5/ios-sync-crypto',
+    'v1.3.5/ios-pomodoro-panel', 'v1.3.5/ios-pomodoro-alarm-effects', 'v1.3.5/ios-reminder-apply', 'v1.3.5/ios-reminder-lifecycle',
+    'v1.3.9/ios-widget-family-read', 'v1.3.9/ios-widget-family-publication', 'v1.3.5/ios-search-publication',
+]);
+const REPEATED_RECEIPT_INTERVAL_MS = 60_000;
+const MAX_TRACKED_RECEIPTS = 256;
+const receiptWrittenAt = new Map<string, number>();
+const repeatedReceipt = (entry: Parameters<typeof diagnosticsFileLog.append>[0]): boolean => {
+    const releaseCheck = entry.context?.releaseCheck;
+    if (entry.level !== 'info' || typeof releaseCheck !== 'string' || !REPEATED_RECEIPTS.has(releaseCheck)) return false;
+    const receipt = `${entry.message}\n${JSON.stringify(entry.context)}`;
+    const now = Date.now(), last = receiptWrittenAt.get(receipt);
+    if (last !== undefined && now - last < REPEATED_RECEIPT_INTERVAL_MS) return true;
+    if (last !== undefined || receiptWrittenAt.size < MAX_TRACKED_RECEIPTS) receiptWrittenAt.set(receipt, now);
+    return false;
+};
 
 const diagnosticsLog = {
     ...diagnosticsFileLog,
     append: (...args: Parameters<typeof diagnosticsFileLog.append>) => {
-
+        try {
+            if (repeatedReceipt(args[0])) return diagnosticsFileLog.path();
+        } catch {                                                                 }
         try {
             const entry = feedbackDiagnosticEntry(args[0]);
             if (entry) feedbackDiagnosticsBuffer.record(entry);
         } catch {                                                                 }
         return diagnosticsFileLog.append(...args);
     },
-    clear: () => { feedbackDiagnosticsBuffer.clear(); return diagnosticsFileLog.clear(); },
-    clearChecked: () => { feedbackDiagnosticsBuffer.clear(); return diagnosticsFileLog.clearChecked(); },
+    clear: () => { receiptWrittenAt.clear(); feedbackDiagnosticsBuffer.clear(); return diagnosticsFileLog.clear(); },
+    clearChecked: () => { receiptWrittenAt.clear(); feedbackDiagnosticsBuffer.clear(); return diagnosticsFileLog.clearChecked(); },
 };
 
 setLogger((payload) => {

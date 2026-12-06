@@ -78,6 +78,22 @@ describe('sync settings model', () => {
         expect(JSON.stringify(history)).not.toContain('(log:');
     });
 
+    it('drops a real file log reference before redacting, and an entry stored with its closing parenthesis already redacted away', () => {
+        const unredacted = 'SyncEncryptionNoKeyError: This sync folder is encrypted. Enter the sync passphrase to continue. (log: file:///var/mobile/Containers/Data/Application/A1/Library/logs/x.log)';
+        const storedOnTestFlight158 = 'This sync folder is encrypted. Enter the sync passphrase to continue. (log: [redacted-file-uri]';
+        const shown = 'This sync folder is encrypted. Enter the sync passphrase to continue.';
+        expect(getSyncLastErrorText(unredacted, t)).toBe(shown);
+        expect(getSyncLastErrorText(storedOnTestFlight158, t)).toBe(shown);
+        const history = buildSyncHistoryLines([unredacted, storedOnTestFlight158].map((error) => ({ at: '2026-12-04T22:44:04.000Z', status: 'error' as const,
+            backend: 'cloud' as const, type: 'merge' as const, conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0, details: 'setup', error })),
+        t, (iso) => iso);
+        for (const line of history) {
+            expect(line.endsWith(` • ${shown}`)).toBe(true);
+            expect(line).not.toContain('(log:');
+            expect(line).not.toContain('redacted');
+        }
+    });
+
     it('formats the last sync line and the history with the host\'s dates', () => {
         const date = (iso: string) => `<${iso}>`;
         expect(getSyncLastStatusLine({ lastSyncStatus: 'error' }, t, date)).toBe('settings.lastSyncNeversettings.syncStatusFailedSuffix');

@@ -750,7 +750,7 @@ struct SettingsScreen: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(model.settingsSyncChecking || model.settingsSyncRestartRequired || (!model.settingsDataPresented && ((model.busy && !model.settingsAboutCanCancel && !model.settingsCalendarCanCancel && !model.settingsAICanCancel && !model.settingsSyncCanLeaveRunning) || model.retryNeeded || model.somedaySectionRenamePending
+                .disabled(model.settingsSyncChecking || model.settingsSyncRestartRequired || (!model.settingsDataPresented && ((model.busy && !model.settingsAboutCanCancel && !model.settingsCalendarCanCancel && !model.settingsAICanCancel && !model.settingsSyncCanLeaveRunning && !model.settingsCanLeaveWhileSyncRuns) || model.retryNeeded || model.somedaySectionRenamePending
                           || model.somedaySectionRenameAwaitingRefresh
                           || model.somedaySectionDeletePending || model.somedaySectionDeleteAwaitingRefresh
                           || model.somedaySectionOrderActive || model.unassignedAreaColorActive
@@ -802,17 +802,7 @@ struct SettingsScreen: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(palette.card)
-            if let waiting = model.syncWaitingNotice {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(waiting).rnFont(14).foregroundStyle(palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16).padding(.vertical, 8)
-                .background(palette.card)
-                .accessibilityElement(children: .combine).accessibilityIdentifier("sync-waiting-notice")
-            }
+            if let waiting = model.syncWaitingNotice { SyncWaitingNoticeRow(text: waiting, palette: palette) }
             if model.settingsRemindersPresented { appleRemindersContent }
             else if model.settingsSyncPresented { syncContent }
             else if model.settingsDataPresented {
@@ -5321,5 +5311,22 @@ private struct GmailCaptureCard: View {
             .navigationTitle(model.label("settings.gmailCaptureLabel"))
             .navigationBarTitleDisplayMode(.inline)
         }.presentationDetents([.medium, .large])
+    }
+}
+
+struct SyncWaitingNoticeRow: View {
+    let text: String
+    let palette: AppPalette
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text(text).rnFont(14).foregroundStyle(palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(palette.card)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("sync-waiting-notice")
     }
 }

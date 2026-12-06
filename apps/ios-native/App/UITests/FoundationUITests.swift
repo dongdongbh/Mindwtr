@@ -43755,6 +43755,36 @@ extension FoundationUITests {
         task337NoRestartGate(app, timeout: 3)
     }
 
+    func testPickingAFolderAfterDropboxWasConnectedSavesTheFolder() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), title = "File after Dropbox 159"
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("filesync-after-dropbox-159", title)]))
+        app.launchEnvironment["MINDWTR_UI_TEST_SYNC_FOLDER"] = folder.path
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let screen = app.scrollViews["sync-screen"]
+        let dropbox = app.buttons["sync-option-dropbox"]
+        boardEnabled(dropbox, timeout: 30); revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: screen); boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        let file = app.buttons["sync-option-file"]
+        revealPagedElement(app, file, in: screen); boardTap(app, "sync-option-file")
+        let select = app.buttons["sync-select-folder"]
+        boardEnabled(select, timeout: 30); revealPagedElement(app, select, in: screen); boardTap(app, "sync-select-folder")
+        XCTAssertNotNil(fileSyncWait(folder.appendingPathComponent("data.json")) { String(decoding: $0, as: UTF8.self).contains(title) })
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        XCTAssertTrue(app.buttons["sync-option-file"].isSelected)
+        let error = app.staticTexts["sync-error"]
+        XCTAssertFalse(error.waitForExistence(timeout: 3), error.exists ? error.label : "")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "finish setting up this sync method")).firstMatch.exists,
+            "The picked folder is saved, so the Encryption card can act on it")
+    }
+
     func testNativeFileSyncEncryptedRoundTripAcrossLibraries() throws {
         continueAfterFailure = false
         let folder = try fileSyncFolder(), title = "FileSync owner 1203", phrase = "correct horse battery staple"
@@ -43978,11 +44008,15 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
-    private func openPlaintextDropboxWithEncryptionOn(_ extraArguments: [String] = []) -> XCUIApplication {
+    private func openPlaintextDropboxWithEncryptionOn(_ extraArguments: [String] = [], visitFocusFirst: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
         app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"] + extraArguments
         app.launch()
+        if visitFocusFirst {
+            boardEnabled(app.buttons["tab-focus"], timeout: 40); boardTap(app, "tab-focus")
+            XCTAssertTrue(app.scrollViews["focus-scroll"].waitForExistence(timeout: 30))
+        }
         task736OpenInbox(app)
         task371OpenSync(app, flow: "enable", backend: "off")
         for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "correct horse battery staple", secure: true) }
@@ -44193,6 +44227,35 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
+    func testSyncHistoryRecordsEverySyncAndShowsCleanErrors() {
+        let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
+        let screen = app.scrollViews["sync-screen"]
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 30); revealPagedElement(app, syncNow, in: screen); boardTap(app, "sync-now")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@",
+            "This sync location is not encrypted. Choose an option in the Encryption card.")).firstMatch.waitForExistence(timeout: 60))
+        let disable = app.buttons["sync-encryption-open-disable"]
+        boardEnabled(disable, timeout: 30); revealPagedElement(app, disable, in: screen); boardTap(app, "sync-encryption-open-disable")
+        revealPagedElement(app, app.buttons["sync-encryption-disable"], in: screen); boardTap(app, "sync-encryption-disable")
+        XCTAssertTrue(app.buttons["sync-encryption-open-enable"].waitForExistence(timeout: 120))
+        for _ in 0..<2 {
+            Thread.sleep(forTimeInterval: 1.1)
+            boardEnabled(syncNow, timeout: 60); revealPagedElement(app, syncNow, in: screen); boardTap(app, "sync-now")
+            boardEnabled(app.buttons["sync-back"], timeout: 60)
+        }
+        let history = app.buttons["sync-dropbox-history"]
+        boardEnabled(history, timeout: 30); revealPagedElement(app, history, in: screen); boardTap(app, "sync-dropbox-history")
+        let entries = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " • Type: "))
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        let lines = entries.allElementsBoundByIndex.map(\.label)
+        let shown = lines.joined(separator: "\n")
+        XCTAssertGreaterThanOrEqual(lines.count, 3, shown)
+        XCTAssertTrue(lines[0].contains("Sync completed") && lines[1].contains("Sync completed") && lines[0] != lines[1],
+            "Both Sync now taps are in the history, even one that found no changes: " + shown)
+        XCTAssertTrue(lines.contains { $0.hasSuffix(" • This sync location is not encrypted. Choose an option in the Encryption card.") }, shown)
+        for line in lines { XCTAssertFalse(line.contains("(log:") || line.contains("redacted") || line.contains("SyncEncryption"), line) }
+    }
+
     func testSyncNowOnAPlaintextLocationWaitingForTheChoiceExplainsTheCard() {
         let app = openPlaintextDropboxWithEncryptionOn(); defer { app.terminate() }
         relaunchOnPlaintextDropboxCard(app)
@@ -44236,6 +44299,54 @@ extension FoundationUITests {
         task337NoRestartGate(app, timeout: 3)
         boardEnabled(syncRow, timeout: 30); boardTap(app, "settings-sync")
         XCTAssertTrue(app.buttons["sync-encryption-open-change"].waitForExistence(timeout: 60), "The change finished while the screen was closed")
+    }
+
+    func testLeavingSettingsWhileEncryptingKeepsTheTabsUsableWithTheWaitingNotice() {
+        let app = openPlaintextDropboxWithEncryptionOn(["--native-dropbox-fixture-latency"], visitFocusFirst: true); defer { app.terminate() }
+        let screen = app.scrollViews["sync-screen"]
+        let open = app.buttons["sync-encryption-open-enable"]
+        boardEnabled(open, timeout: 60); revealPagedElement(app, open, in: screen)
+        boardTap(app, "sync-encryption-open-enable")
+        for name in encryptionFields("enable") { task322Type(app, "sync-encryption-" + name, "new location phrase", secure: true) }
+        revealPagedElement(app, app.buttons["sync-encryption-enable"], in: screen)
+        let started = Date()
+        boardTap(app, "sync-encryption-enable")
+        let syncBack = app.buttons["sync-back"]
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: syncBack)
+        waitForExpectations(timeout: 10)
+        syncBack.tap()
+        XCTAssertTrue(screen.waitForNonExistence(timeout: 10))
+        let leftSync = Date().timeIntervalSince(started)
+        let settingsBack = app.buttons["settings-back"]
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: settingsBack)
+        waitForExpectations(timeout: 5)
+        let settingsBackReady = Date().timeIntervalSince(started)
+        settingsBack.tap()
+        XCTAssertTrue(app.scrollViews["settings-scroll"].waitForNonExistence(timeout: 5), "Back leaves Settings while the change keeps running")
+        let leftSettings = Date().timeIntervalSince(started)
+        let notice = app.descendants(matching: .any)["sync-waiting-notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), "The tab says the sync is still running")
+        XCTAssertTrue(notice.label.hasPrefix("Waiting for sync…"), notice.label)
+        XCTAssertTrue(app.buttons["tab-inbox"].isSelected)
+        let tapped = Date()
+        boardTap(app, "tab-focus")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["tab-focus"])
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(app.scrollViews["focus-scroll"].waitForExistence(timeout: 5), "Focus shows its content instead of a blank screen")
+        let tabSwitch = Date().timeIntervalSince(tapped)
+        let swiped = Date()
+        app.scrollViews["focus-scroll"].swipeUp()
+        let scroll = Date().timeIntervalSince(swiped)
+        XCTAssertTrue(notice.exists, "The change is still running after the tab switch")
+        boardTap(app, "tab-inbox")
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["tab-inbox"])
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 180))
+        print(String(format: "TIMING leave-settings leftSync=%.2f settingsBackEnabled=%.2f leftSettings=%.2f tabSwitch=%.2f scroll=%.2f finished=%.2f",
+                     leftSync, settingsBackReady, leftSettings, tabSwitch, scroll, Date().timeIntervalSince(started)))
+        task337NoRestartGate(app, timeout: 3)
+        task371OpenSync(app, openFlow: false, backend: "dropbox")
+        XCTAssertTrue(app.buttons["sync-encryption-open-change"].waitForExistence(timeout: 60), "The change finished after Settings was closed")
     }
 }
 

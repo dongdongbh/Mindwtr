@@ -261,7 +261,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'format', 'artifactKind',
 
-    'retryAfterMs',
+    'retryAfterMs', 'view',
 
     'status',
 

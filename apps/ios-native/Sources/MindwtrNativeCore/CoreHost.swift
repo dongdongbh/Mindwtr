@@ -27055,7 +27055,7 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
         case "Native iOS Sync screen left while its command ran":
-            valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-left-running", tokens: ["operation", "outcome"])
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-left-running", tokens: ["operation", "outcome", "view"])
         case "Native iOS sync ended without the restart screen":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-sync-no-restart-gate", tokens: ["operation", "reason"])
         case "Native iOS backup result shown":

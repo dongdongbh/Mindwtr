@@ -6,6 +6,7 @@ import { runSerializedSyncDocumentOperation } from './data-transfer-transaction'
 import { cloudGetJson, isValidCloudSyncToken } from './cloud';
 import { isDropboxUnauthorizedError as isCoreDropboxUnauthorizedError } from './dropbox';
 import type { DropboxAccessTokenResolution, DropboxAuthTokens } from './dropbox-auth-tokens';
+import type { SyncConfigurationPort } from './sync-configuration-transaction';
 import type { I18nTemplateValues } from './i18n';
 import {
     commitProvenMobileSyncConfiguration,
@@ -181,7 +182,7 @@ export type SyncSettingsDropboxPort = {
 
 export type SyncSettingsTransportHost = {
     beforeDropboxPromotion?: () => Promise<void>;
-    beforeActivation?: () => Promise<void>;
+    beforeActivation?: SyncConfigurationPort['beforeActivation'];
     params(): SyncSettingsTransportParams;
 
     storage: {

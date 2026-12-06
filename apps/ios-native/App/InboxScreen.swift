@@ -157,6 +157,7 @@ struct InboxScreen: View {
 
     private var surfaceNotices: AnyView {
         AnyView(Group {
+            if model.selectedSurface != .settings, let waiting = model.syncWaitingNotice { SyncWaitingNoticeRow(text: waiting, palette: palette) }
             if !model.referenceProjectNextActionPresented { taskActionNoticeView }
             if let notice = model.taskReferenceCopyNotice, !model.taskPresented {
                 Text(notice).rnFont(14).padding(12).frame(maxWidth: .infinity, alignment: .leading)

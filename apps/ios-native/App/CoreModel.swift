@@ -265,7 +265,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         didSet {
             if selectedSurface != .inbox { foregroundSyncIntent = nil }
             if oldValue != selectedSurface {
-                if oldValue == .settings { cancelNativeDropboxAuthorization() }
+                if oldValue == .settings && settingsSyncDetached == nil { cancelNativeDropboxAuthorization() }
                 schedulePublishShownState()
                 taskCardPresentationGeneration += 1
                 retireRowTaskBackdatePresentation()
@@ -806,6 +806,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsSyncPresented = false
     private(set) var settingsSyncLongCommand: String?
     private(set) var settingsSyncDetached: UUID?
+    private var surfacesReadThisHost: Set<Surface> = []
     private(set) var settingsSyncProgress: (phase: String, completed: Int, total: Int)?
     private(set) var settingsSync: CoreObject = [:]
     private(set) var settingsSyncURL = ""
@@ -2880,6 +2881,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 dropCapturePreread()
                 nativeDropboxAuthorization?.retire(); nativeDropboxAuthorization = nil; nativeDropboxAuthorizationHost = nil
                 oldValue?.setSyncProgressHandler(nil)
+                surfacesReadThisHost = []
                 if let current = host {
                     current.setSyncProgressHandler { [weak self, weak current] phase, completed, total in
                         Task { @MainActor in
@@ -12347,6 +12349,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectSurface(_ surface: Surface) async {
+        if switchSurfaceWhileSyncRuns(surface) { return }
         if heldWhileBusy({ [weak self] in await self?.selectSurface(surface) }) { return }
         guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
@@ -12480,7 +12483,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func closeSettings() async {
         guard !settingsSyncPresented, !settingsSyncRestartRequired, !calendarSettingActive else { return }
-        guard selectedSurface == .settings, !busy, !retryNeeded,
+        guard selectedSurface == .settings, !busy || settingsCanLeaveWhileSyncRuns, !retryNeeded,
               !somedaySectionRenamePending, !somedaySectionRenameAwaitingRefresh,
               !somedaySectionDeleteActive, !somedaySectionOrderActive, !settingsAreaDeleteActive,
               !unassignedAreaColorActive, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else { return }
@@ -12492,6 +12495,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsAboutPresented = false
         invalidateAboutLinkOpening()
         selectedSurface = settingsCaller
+        if busy { refreshRequested = true; return }
         if processInboxAISettingsVisit != nil { await resumeProcessInboxAISettingsVisit(); return }
         busy = true
         defer { finishOperation() }
@@ -14734,6 +14738,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
             await owner.host.close()
         }
+        if settingsSyncDetached == owner.session {
+            await finishDetachedSyncSettings(owner.host, operation: "runSyncEncryptionAction", outcome: "failed")
+        }
         finishSettingsSyncEncryption(owner)
     }
 
@@ -15003,6 +15010,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !settingsSyncRestartRequired && !appLock.concealed
     }
 
+    var settingsCanLeaveWhileSyncRuns: Bool {
+        busy && settingsSyncDetached != nil && selectedSurface == .settings && !settingsSyncPresented
+            && !settingsSyncRestartRequired && !appLock.concealed && !retryNeeded && processInboxAISettingsVisit == nil
+    }
+
+    private func switchSurfaceWhileSyncRuns(_ surface: Surface) -> Bool {
+        guard busy, settingsSyncDetached != nil, ready, !retryNeeded, !appLock.concealed,
+              [.focus, .inbox, .projects].contains(selectedSurface), selectedSurface != surface,
+              surfacesReadThisHost.contains(surface), !morePresented, !capturePresented, !taskPresented,
+              !inboxSelectionMode, !inboxSortPresented, !inboxGroupPresented, !inboxFiltersPresented else { return false }
+        selectedSurface = surface
+        refreshRequested = true
+        return true
+    }
+
     var syncWaitingNotice: String? {
         guard settingsSyncDetached != nil else { return nil }
         return [label("settings.syncWaitingForSync"), settingsSyncProgressText].compactMap { $0 }.joined(separator: " ")
@@ -15033,9 +15055,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncGeneration += 1
         settingsSyncDetached = nil
         settingsSyncProgress = nil
+        if selectedSurface != .settings { cancelNativeDropboxAuthorization() }
         _ = try? await capturedHost.call("logLine", argumentsJSON: json([
             "Native iOS Sync screen left while its command ran",
-            try json(["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": operation, "outcome": outcome]),
+            try json(["releaseCheck": "v1.4.0/ios-sync-left-running", "operation": operation, "outcome": outcome,
+                      "view": selectedSurface == .settings ? "settings" : "tab"]),
         ]))
     }
 
@@ -49555,6 +49579,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             invalidateSearch()
             await readSearch(generation: searchGeneration, ownsOperation: true)
         }
+        if [.focus, .inbox, .projects].contains(selectedSurface) { surfacesReadThisHost.insert(selectedSurface) }
     }
 
     private func query(_ method: String, _ args: [Any] = [], beforeDispatch: (@MainActor () -> Bool)? = nil) async throws -> CoreObject {
