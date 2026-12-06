@@ -790,7 +790,19 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         if (platform !== 'ios') throw new Error('Stored manual sync is unavailable on this host');
         if (iosAutomaticFrame) throw new Error('An automatic foreground sync is already in progress');
         const answer = await performSync(undefined, { manual: true });
-        return { success: answer.success === true, skipped: Boolean(answer.skipped) };
+        let toast: { title: string; message: string; tone: string } | null = null;
+        try {
+            const outcome = await runManualPullSync({
+                getConfigurationStatus: () => service.getMobileSyncConfigurationStatus(),
+                getActivityState: () => service.getMobileSyncActivityState(),
+                performSync: async () => answer,
+                isLikelyOfflineSyncError,
+                getSyncConflictCount,
+                t: bindings.translate,
+            });
+            if (outcome.toast) toast = { title: outcome.toast.title, message: outcome.toast.message, tone: outcome.toast.tone };
+        } catch { }
+        return { success: answer.success === true, skipped: Boolean(answer.skipped), ...(toast ? { toast } : {}) };
     };
     const performStoredAutomaticSync = async (reason: 'startup' | 'resume' | 'leave' | 'change' | 'push') => {
         if (fatalCleanupError) throw fatalCleanupError;

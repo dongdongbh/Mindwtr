@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { takeSyncBackendActivation } from './sync-activation-history';
 
 import type { DropboxAuthTokens } from './dropbox-auth-tokens';
 import {
@@ -172,6 +173,25 @@ describe('commitProvenMobileSyncConfiguration', () => {
 
         expect(harness.events).toEqual([]);
         expect(harness.storage.get(SYNC_BACKEND_KEY)).toBe('webdav');
+    });
+
+    it('notes the activated backend so its next sync is recorded in the history, and never notes a failed activation', async () => {
+        takeSyncBackendActivation('webdav');
+        const harness = createHarness({ [SYNC_BACKEND_KEY]: 'off' });
+        await commitProvenMobileSyncConfiguration({
+            backend: 'webdav',
+            webdav: { url: 'https://new.example.test/dav', username: 'new-user', password: 'new-password', allowInsecureHttp: false },
+        }, harness.dependencies);
+        expect(takeSyncBackendActivation('webdav')).toBe(true);
+        expect(takeSyncBackendActivation('webdav')).toBe(false);
+
+        const refused = createHarness({ [SYNC_BACKEND_KEY]: 'off' });
+        refused.dependencies.beforeActivation = async () => { throw new Error('Activation owner retired'); };
+        await expect(commitProvenMobileSyncConfiguration({
+            backend: 'webdav',
+            webdav: { url: 'https://new.example.test/dav', username: 'new-user', password: 'new-password', allowInsecureHttp: false },
+        }, refused.dependencies)).rejects.toThrow('Activation owner retired');
+        expect(takeSyncBackendActivation('webdav')).toBe(false);
     });
 
     it('disables an active same-backend configuration before changing its transport', async () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteSyncBackendActivated } from './sync-activation-history';
 
 import type { AppData, Attachment, Project, Task } from './types';
 import type {
@@ -1642,6 +1643,23 @@ describe('runSharedSyncCycle', () => {
         expect(history).toHaveLength(2);
         expect(history?.[0]).toMatchObject({ status: 'success', backend: 'cloud' });
         expect(history?.[1]).toEqual(onFile);
+    });
+
+    it('adds one entry for the first unchanged sync after the user activates a backend, then none', async () => {
+        const earlier = historyEntry('success');
+        const { harness, run } = createHarness({ fastSyncScope: 'scope-history-activated', backend: 'cloud' });
+        await run();
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: [earlier] };
+        noteSyncBackendActivated('cloud');
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        const written = harness.statusUpdates.at(-1)?.lastSyncHistory;
+        expect(written).toHaveLength(2);
+        expect(written?.[0]).toMatchObject({ status: 'success', backend: 'cloud' });
+        harness.inMemory.settings = { ...harness.inMemory.settings, lastSyncHistory: written };
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(harness.statusUpdates.at(-1)).not.toHaveProperty('lastSyncHistory');
     });
 
     it('adds exactly one success after an error, however many unchanged syncs follow', async () => {

@@ -1,4 +1,5 @@
 import type { AppData, Attachment } from './types';
+import { takeSyncBackendActivation } from './sync-activation-history';
 import type { CloudProvider, PreparedStorePublish } from './sync-client-helpers';
 import type { SyncBackend } from './sync-service-utils';
 import {
@@ -141,6 +142,7 @@ type SharedSyncRunState = {
     keptAttachmentNotFoundLogged: boolean;
 
     locationScope: string | null;
+    activationHistoryOwed: boolean;
 };
 
 const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -657,6 +659,7 @@ class SharedSyncRunMachine {
         acceptedMissingAttachments: [],
         keptAttachmentNotFoundLogged: false,
         locationScope: null,
+        activationHistoryOwed: false,
     };
 
     constructor(ports: SyncRunPorts) {
@@ -735,6 +738,7 @@ class SharedSyncRunMachine {
         this.state.cloudProvider = setup.cloudProvider ?? 'selfhosted';
         this.state.fastSyncScope = setup.fastSyncScope;
         this.state.locationScope = setup.locationScope ?? null;
+        this.state.activationHistoryOwed = !this.options.activationProbe && takeSyncBackendActivation(setup.backend);
         this.io = setup.io;
 
         if (this.policy.preSyncAttachmentsBeforeFastCheck) {
@@ -1331,7 +1335,7 @@ class SharedSyncRunMachine {
                 lastSyncAt: at,
                 lastSyncStatus: 'success',
                 lastSyncError: undefined,
-                ...(newest?.status === 'success' && newest.backend === this.backend ? {} : {
+                ...(newest?.status === 'success' && newest.backend === this.backend && !this.state.activationHistoryOwed ? {} : {
                     lastSyncHistory: appendSyncHistory(settings, {
                         at,
                         status: 'success',

@@ -43786,6 +43786,72 @@ extension FoundationUITests {
         XCTAssertTrue(status.label.contains("Success"), status.label)
     }
 
+    func testSyncHistoryAddsALineWhenDropboxIsChosenAgain() throws {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("history-reactivate-161", "History reactivate 161")]))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let screen = app.scrollViews["sync-screen"]
+        let dropbox = app.buttons["sync-option-dropbox"]
+        boardEnabled(dropbox, timeout: 30); revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: screen); boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        let syncNow = app.buttons["sync-now"]
+        boardEnabled(syncNow, timeout: 60); revealPagedElement(app, syncNow, in: screen); boardTap(app, "sync-now")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        let entries = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " • Type: "))
+        let history = app.buttons["sync-dropbox-history"]
+        boardEnabled(history, timeout: 30); revealPagedElement(app, history, in: screen); boardTap(app, "sync-dropbox-history")
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        let before = entries.count
+        Thread.sleep(forTimeInterval: 1.1)
+        let off = app.buttons["sync-option-off"]
+        revealPagedElement(app, off, in: screen); boardTap(app, "sync-option-off")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        if !entries.firstMatch.exists { revealPagedElement(app, history, in: screen); boardTap(app, "sync-dropbox-history") }
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        let lines = entries.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(lines.count, min(before + 1, 5), lines.joined(separator: "\n"))
+        XCTAssertTrue(lines[0].contains("Sync completed") && lines[0].contains("Backend: cloud"), lines.joined(separator: "\n"))
+    }
+
+    func testPullToSyncOfflineShowsTheOfflineMessage() throws {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("pull-offline-161", "Pull offline 161")]))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-plaintext"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        let screen = app.scrollViews["sync-screen"]
+        let dropbox = app.buttons["sync-option-dropbox"]
+        boardEnabled(dropbox, timeout: 30); revealPagedElement(app, dropbox, in: screen); boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        boardEnabled(connect, timeout: 30); revealPagedElement(app, connect, in: screen); boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        app.terminate()
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-dropbox-fixture-offline"]
+        app.launch()
+        task736OpenInbox(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30); Thread.sleep(forTimeInterval: 3)
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+        inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            .press(forDuration: 0.1, thenDragTo: inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        let toast = app.descendants(matching: .any)["sync-error-toast"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 30), "Pull to sync offline says so")
+        XCTAssertTrue(toast.label.contains("No internet connection. Sync skipped."), toast.label)
+        task337NoRestartGate(app, timeout: 3)
+    }
+
     func testSyncNowOfflineShowsTheOfflineMessage() throws {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")

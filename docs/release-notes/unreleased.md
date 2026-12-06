@@ -11,6 +11,9 @@ Changes collected since the latest stable release.
 - iOS: if that work fails while you are on another screen, the error now shows as a message at the bottom of the screen you are on. Before, nothing said that it had failed.
 - iOS: a tap on Sync now, Test connection or Save in Settings › Sync is never silent anymore. When the app cannot run it right then (for example right after you come back from another app), it re-checks that it is in front and runs the sync, or says to try again in a moment.
 - iOS: Sync now or pull to sync while the phone is offline (for example in airplane mode) now says "No internet connection. Sync skipped." Before, it said the sync server could not be reached.
+- iOS: pull to sync while offline now shows "No internet connection. Sync skipped." at the bottom of the screen, as the Android app does. Before, nothing happened.
+- Sync: choosing a sync method again (for example Off, then Dropbox) adds a line for it to Sync history, even when that sync found no changes.
+- iOS: the "System date format configured" Diagnostics line is written only when the date format changes, not on every refresh.
 - iOS: the Projects tab at the bottom (when Projects is your quick access tab) also opens at once during that work.
 - Sync: the first sync after you choose a different sync method is added to Sync history, even when it found no changes.
 - Sync: Mindwtr no longer rewrites device storage on every read of a saved sync password, token or Dropbox sign-in; an old plain copy is removed only when one is there, also if one comes back later. On iOS this also stops the repeated "legacy secret retirement" line in the Diagnostics log.

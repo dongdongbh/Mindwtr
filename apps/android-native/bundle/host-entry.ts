@@ -459,6 +459,7 @@ const REPEATED_RECEIPTS = new Set([
 ]);
 const REPEATED_RECEIPT_INTERVAL_MS = 60_000;
 const MAX_TRACKED_RECEIPTS = 256;
+let lastLoggedSystemDateFormat: string | null = null;
 const receiptWrittenAt = new Map<string, number>();
 const repeatedReceipt = (entry: Parameters<typeof diagnosticsFileLog.append>[0]): boolean => {
     const releaseCheck = entry.context?.releaseCheck;
@@ -3516,10 +3517,13 @@ globalThis.MindwtrHost = {
                 throw new Error('INVALID_INPUT: The system date format must be a bounded string');
             }
             const applied = unwrap(contract.setSystemDateFormat({ systemDateFormat: format || null }));
-            try {
-                logInfo('System date format configured', { scope: 'regional-format', force: true,
-                    context: { releaseCheck: 'v1.3.9/ios-native-system-date-format', outcome: applied.systemDateFormat ? 'native' : 'locale-fallback' } });
-            } catch { }
+            if (format !== lastLoggedSystemDateFormat) {
+                lastLoggedSystemDateFormat = format;
+                try {
+                    logInfo('System date format configured', { scope: 'regional-format', force: true,
+                        context: { releaseCheck: 'v1.3.9/ios-native-system-date-format', outcome: applied.systemDateFormat ? 'native' : 'locale-fallback' } });
+                } catch { }
+            }
             return applied;
         });
     },
@@ -9427,7 +9431,7 @@ globalThis.MindwtrHost = {
                     const after = getPersistenceStatus();
                     if (after.failed || after.queued || after.inFlight || after.immediate || after.retrying) throw unavailable();
                 }
-                let storedResult: { success: boolean; skipped: boolean } | null = null;
+                let storedResult: { success: boolean; skipped: boolean; toast?: { title: string; message: string; tone: string } } | null = null;
                 if (IOS_STORED_SYNC_COMMANDS.includes(name)) {
                     const answer = name === 'syncPull' ? await iosManualSync!.performStoredManualSync()
                         : await iosManualSync!.performStoredAutomaticSync(name === 'syncStored' ? 'startup'
@@ -9436,7 +9440,8 @@ globalThis.MindwtrHost = {
                     requireSaved();
                     const after = getPersistenceStatus();
                     if (after.failed || after.queued || after.inFlight || after.immediate || after.retrying) throw unavailable();
-                    storedResult = { success: answer.success === true, skipped: Boolean(answer.skipped) };
+                    storedResult = { success: answer.success === true, skipped: Boolean(answer.skipped),
+                        ...('toast' in answer && answer.toast ? { toast: answer.toast } : {}) };
                 }
                 const result = downloadResult ?? (storedResult ? { ok: true as const, value: storedResult }
                     : name === 'syncSettings' ? contract.getSyncSettings(input)

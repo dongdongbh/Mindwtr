@@ -12111,6 +12111,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             var syncSucceeded = true
             var retentionPurged = false
+            var pullToast: CoreObject?
             do {
                 #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
                 if owner.reason == .pull, self.pullSyncTestDelayOnce {
@@ -12150,6 +12151,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 } else {
                     try self.validateForegroundSyncReply(result)
                     syncSucceeded = result.flag("ok") && result.object("value").flag("success")
+                    pullToast = owner.reason == .pull ? result.object("value")["toast"] as? CoreObject : nil
                     self.archiveRetentionRequested = true
                 }
             } catch is CancellationError {
@@ -12177,6 +12179,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard self.foregroundSyncCurrent(owner) else { return }
                     try await self.readSelectedSurface()
                     self.error = syncSucceeded ? nil : self.label("settings.syncFailureGeneric")
+                    if let pullToast, !self.settingsSyncPresented {
+                        self.settingsSyncErrorToast = SettingsSyncErrorToast(title: pullToast.text("title"), message: pullToast.text("message"), durationMs: 4200)
+                    }
                 } else {
                     try await self.readInbox(foregroundSyncOwner: owner.id)
                 }
@@ -12224,16 +12229,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !appLockRecoveryPending && foregroundSyncContextClean(owner.reason)
     }
 
+    private static func validPullToast(_ raw: Any?) -> Bool {
+        guard let toast = raw as? CoreObject, Set(toast.keys) == Set(["title", "message", "tone"]) else { return false }
+        return ["title", "message", "tone"].allSatisfy { field in (toast[field] as? String).map { $0.utf16.count <= 2_000 } == true }
+    }
+
     private func validateForegroundSyncReply(_ result: CoreObject) throws {
         guard let ok = result["ok"] as? NSNumber, CFGetTypeID(ok) == CFBooleanGetTypeID() else {
             throw CocoaError(.coderReadCorrupt)
         }
         if ok.boolValue {
             guard Set(result.keys) == Set(["ok", "value"]), let value = result["value"] as? CoreObject,
-                  Set(value.keys) == Set(["success", "skipped"]),
+                  Set(value.keys).subtracting(["toast"]) == Set(["success", "skipped"]),
                   ["success", "skipped"].allSatisfy({ field in
                       (value[field] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true
-                  }) else { throw CocoaError(.coderReadCorrupt) }
+                  }),
+                  value["toast"] == nil || Self.validPullToast(value["toast"]) else { throw CocoaError(.coderReadCorrupt) }
         } else {
             guard Set(result.keys) == Set(["ok", "error"]), let error = result["error"] as? CoreObject,
                   Set(error.keys) == Set(["code", "message"]), error.text("code") == "ACTION_FAILED",

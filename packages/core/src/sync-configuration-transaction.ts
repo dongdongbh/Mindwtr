@@ -1,4 +1,5 @@
 import type { CloudProvider } from './sync-client-helpers';
+import { noteSyncBackendActivated } from './sync-activation-history';
 import type { SyncBackend } from './sync-service-utils';
 
 
@@ -509,6 +510,7 @@ export async function commitProvenSyncConfiguration(
 
         await dependencies.beforeActivation?.(candidate.backend);
         await dependencies.writeBackend(candidate.backend);
+        noteSyncBackendActivated(candidate.backend);
         const expectedActive = { ...expectedDisabled, backend: candidate.backend };
         const persistedActive = await dependencies.readConfiguration(verificationRequirements);
         if (!configurationMatches(persistedActive, expectedActive)) {
