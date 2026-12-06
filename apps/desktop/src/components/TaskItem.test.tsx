@@ -1950,6 +1950,83 @@ describe('TaskItem', () => {
         expect(getByRole('textbox', { name: /rename task/i })).toHaveValue('Test Task');
     });
 
+    describe('in a sequential section', () => {
+        const at = '2026-10-01T09:00:00.000Z';
+        const project: Project = { id: 'flow', title: 'Flow', status: 'active', color: '#123456', order: 0, tagIds: [], perSectionFlow: true, createdAt: at, updatedAt: at };
+        const section: Section = { id: 'steps', projectId: 'flow', title: 'Steps', order: 0, isSequential: true, createdAt: at, updatedAt: at };
+        const step = (id: string, order: number, extra: Partial<Task> = {}): Task => ({
+            ...mockTask, id, title: id, status: 'next', projectId: 'flow', sectionId: 'steps', order, createdAt: at, updatedAt: at, ...extra,
+        });
+        const seed = (tasks: Task[]) => act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                tasks, _allTasks: tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])),
+                projects: [project], _allProjects: [project], _projectsById: new Map([[project.id, project]]),
+                sections: [section], _allSections: [section], _sectionsById: new Map([[section.id, section]]),
+            }));
+        });
+        const focusedIn = (id: string) => useTaskStore.getState()._tasksById.get(id)?.isFocusedToday === true;
+
+        it('blocks the second step from the editor star like the row menu does', async () => {
+            const tasks = [step('first-step', 0), step('second-step', 1)];
+            seed(tasks);
+            const { getAllByRole, getByRole } = render(<LanguageProvider><TaskItem task={tasks[1]} /></LanguageProvider>);
+            await act(async () => {
+                fireEvent.click(getAllByRole('button', { name: /edit/i })[0]);
+            });
+            const star = getByRole('button', { name: 'Complete the earlier sequential action before focusing this task.' });
+            await act(async () => {
+                fireEvent.click(star);
+                fireEvent.click(getAllByRole('button', { name: 'Save' })[0]);
+            });
+            expect(focusedIn('second-step')).toBe(false);
+        });
+
+        it('blocks the second step from the toggle-focus shortcut', async () => {
+            const tasks = [step('first-step', 0), step('second-step', 1)];
+            seed(tasks);
+            const { container } = render(<LanguageProvider><TaskItem task={tasks[1]} /></LanguageProvider>);
+            fireEvent(container.querySelector('[data-task-id="second-step"]')!, new CustomEvent('mindwtr:task-row-action', { detail: 'toggle-focus' }));
+            await act(async () => {});
+            expect(focusedIn('second-step')).toBe(false);
+        });
+
+        it('stars an inbox first step from the editor', async () => {
+            const tasks = [step('first-step', 0, { status: 'inbox' }), step('second-step', 1)];
+            seed(tasks);
+            const { getAllByRole, getByRole } = render(<LanguageProvider><TaskItem task={tasks[0]} /></LanguageProvider>);
+            await act(async () => {
+                fireEvent.click(getAllByRole('button', { name: /edit/i })[0]);
+            });
+            await act(async () => {
+                fireEvent.click(getByRole('button', { name: "Add to today's focus" }));
+                fireEvent.click(getAllByRole('button', { name: 'Save' })[0]);
+            });
+            await waitFor(() => expect(focusedIn('first-step')).toBe(true));
+        });
+
+        it.each([
+            ['a later step is already starred', { isFocusedToday: true }],
+            ['a later step is due today', { dueDate: new Date().toISOString() }],
+        ])('lets the row menu star the first step when %s', async (_name, later) => {
+            const tasks = [step('first-step', 0), step('second-step', 1, later)];
+            seed(tasks);
+            const { container, getByRole } = render(<LanguageProvider><TaskItem task={tasks[0]} /></LanguageProvider>);
+            fireEvent.contextMenu(container.querySelector('[data-task-id="first-step"]')!);
+            fireEvent.click(getByRole('menuitem', { name: /add to today's focus/i }));
+            await waitFor(() => expect(focusedIn('first-step')).toBe(true));
+        });
+
+        it('names Clarify, not the sequence, for an inbox first step in the row menu', () => {
+            const tasks = [step('first-step', 0, { status: 'inbox' }), step('second-step', 1)];
+            seed(tasks);
+            const { container, getByRole } = render(<LanguageProvider><TaskItem task={tasks[0]} /></LanguageProvider>);
+            fireEvent.contextMenu(container.querySelector('[data-task-id="first-step"]')!);
+            expect(getByRole('menuitem', { name: /add to today's focus/i }))
+                .toHaveAttribute('title', 'Clarify this task before adding it to Focus.');
+        });
+    });
+
     it('does not add unclarified inbox tasks to today focus from the quick actions menu', () => {
         const inboxTask: Task = {
             ...mockTask,

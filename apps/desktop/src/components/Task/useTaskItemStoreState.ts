@@ -19,7 +19,7 @@ type UseTaskItemStoreStateParams = {
 export const selectTaskItemStoreState = ({ task, propProject, isEditing, hasQuickActionMenu = false }: UseTaskItemStoreStateParams) =>
     (state: TaskStore) => {
         const includePickers = isEditing || hasQuickActionMenu;
-        const includeQuickActionFocusData = hasQuickActionMenu;
+        const includeQuickActionFocusData = hasQuickActionMenu || isEditing;
         const derived = includeQuickActionFocusData ? state.getDerivedState() : undefined;
         const project = propProject ?? (task.projectId ? state.getDerivedState().projectMap.get(task.projectId) : undefined);
         const mutationProject = task.projectId

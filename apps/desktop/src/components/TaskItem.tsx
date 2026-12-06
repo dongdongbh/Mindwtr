@@ -380,7 +380,7 @@ export const TaskItem = memo(function TaskItem({
     }), [activeTasksByStatus, focusTaskLimit, focusedCount, projectMap, sections, sequentialProjectIds, sequentialSectionKeys, sequentialWithinSectionProjectIds, task]);
     const toggleTaskFocus = useCallback(() => {
         if (effectiveReadOnly) return;
-        const action = resolveFocusStar();
+        const action = useTaskStore.getState().getFocusStarAction(task);
         const blockedText = getFocusStarBlockedText(t, action, focusTaskLimit);
         if (!action.canToggle) {
             if (blockedText) showToast(blockedText, 'info');
@@ -390,7 +390,7 @@ export const TaskItem = memo(function TaskItem({
             .then((result) => {
                 if (!result.success) showToast(result.error || t('task.updateFailed'), 'error');
             });
-    }, [effectiveReadOnly, focusTaskLimit, resolveFocusStar, showToast, t, task.id, updateTask]);
+    }, [effectiveReadOnly, focusTaskLimit, showToast, t, task, updateTask]);
 
     const quickActionFocus = useMemo(() => {
 

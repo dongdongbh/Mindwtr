@@ -123,6 +123,7 @@ export type TaskFocusEligibilityOptions = {
     sections?: readonly SequentialSection[];
 
     sequentialFirstTaskIds?: ReadonlySet<string>;
+    sequentialManualHeads?: SequentialManualHeads;
 
     allowFutureStart?: boolean;
 };
@@ -745,14 +746,14 @@ export function isSequentialChainStatus(status: TaskStatus | undefined): boolean
     return status === 'next' || status === 'waiting';
 }
 
-export function getSequentialFirstTaskIds<T extends Pick<Task, 'createdAt' | 'id' | 'order' | 'orderNum' | 'projectId'> & Partial<Pick<Task, 'sectionId'>>>(
-    tasks: T[],
-    sequentialProjectIds: ReadonlySet<string>,
-    options: SequentialFirstTaskOptions = {},
-): Set<string> {
-    const sectionOrder = buildSequentialSectionOrder(options.sections);
-    const sequencing = { sequentialProjectIds, sectionScopedProjectIds: options.sectionScopedProjectIds,
-        sequentialSectionKeys: options.sequentialSectionKeys };
+type SequentialHead<T> = { task: T; hasOrder: boolean };
+export type SequentialManualHeads = ReadonlyMap<string, SequentialHead<Pick<Task, 'createdAt' | 'id' | 'order' | 'orderNum' | 'projectId'> & Partial<Pick<Task, 'sectionId'>>>>;
+
+function getSequentialManualHeads<T extends Pick<Task, 'createdAt' | 'id' | 'order' | 'orderNum' | 'projectId'> & Partial<Pick<Task, 'sectionId'>>>(
+    tasks: readonly T[],
+    sequencing: Partial<TaskSequencing>,
+    sectionOrder?: SequentialSectionOrder,
+): Map<string, SequentialHead<T>> {
     const tasksByGroup = new Map<string, T[]>();
     for (const task of tasks) {
         const groupKey = getTaskSequenceKey(task, sequencing, sectionOrder);
@@ -762,17 +763,27 @@ export function getSequentialFirstTaskIds<T extends Pick<Task, 'createdAt' | 'id
         tasksByGroup.set(groupKey, list);
     }
 
-    const firstTaskIds = new Set<string>();
-    tasksByGroup.forEach((tasksForProject) => {
+    const heads = new Map<string, SequentialHead<T>>();
+    tasksByGroup.forEach((tasksForProject, groupKey) => {
         const hasOrder = tasksForProject.some((task) => Number.isFinite(task.order) || Number.isFinite(task.orderNum));
         const firstTask = tasksForProject.reduce<T | null>((best, task) => (
             !best || compareSequentialManualHierarchy(task, best, hasOrder, sectionOrder) < 0 ? task : best
         ), null);
 
-        if (firstTask) firstTaskIds.add(firstTask.id);
+        if (firstTask) heads.set(groupKey, { task: firstTask, hasOrder });
     });
 
-    return firstTaskIds;
+    return heads;
+}
+
+export function getSequentialFirstTaskIds<T extends Pick<Task, 'createdAt' | 'id' | 'order' | 'orderNum' | 'projectId'> & Partial<Pick<Task, 'sectionId'>>>(
+    tasks: T[],
+    sequentialProjectIds: ReadonlySet<string>,
+    options: SequentialFirstTaskOptions = {},
+): Set<string> {
+    const heads = getSequentialManualHeads(tasks, { sequentialProjectIds, sectionScopedProjectIds: options.sectionScopedProjectIds,
+        sequentialSectionKeys: options.sequentialSectionKeys }, buildSequentialSectionOrder(options.sections));
+    return new Set(Array.from(heads.values(), (head) => head.task.id));
 }
 
 export function isFocusSequentialCandidate(
@@ -904,29 +915,47 @@ export function buildTaskFocusEligibilityContext(options: {
     sections?: readonly SequentialSection[];
     now?: Date;
 }): Required<Pick<TaskFocusEligibilityOptions,
-    'projects' | 'sequentialProjectIds' | 'sectionScopedProjectIds' | 'sequentialSectionKeys' | 'sequentialFirstTaskIds'>> {
+    'projects' | 'sequentialProjectIds' | 'sectionScopedProjectIds' | 'sequentialSectionKeys' | 'sequentialFirstTaskIds'
+    | 'sequentialManualHeads'>> {
     const now = options.now ?? new Date();
     const projectMap = getFocusEligibilityProjectMap(options.projects);
-    const { sequentialProjectIds, sectionScopedProjectIds, sequentialSectionKeys } = getFocusEligibilitySequentialProjectIds(
-        projectMap,
-        options.sections,
-    );
+    const sequencing = getFocusEligibilitySequentialProjectIds(projectMap, options.sections);
+    const activeTasks = getFocusEligibilityActiveTasks(options.tasks, projectMap);
     return {
         projects: projectMap,
-        sequentialProjectIds,
-        sectionScopedProjectIds,
-        sequentialSectionKeys,
+        ...sequencing,
         sequentialFirstTaskIds: getFocusSequentialFirstTaskIds(
-            options.tasks.filter((candidate) => (
-                !candidate.deletedAt
-                && FOCUS_ELIGIBILITY_ACTIVE_STATUS_SET.has(candidate.status)
-                && isTaskInActiveProject(candidate, projectMap)
-            )),
-            sequentialProjectIds,
-            { now, sectionScopedProjectIds, sequentialSectionKeys, sections: options.sections },
+            activeTasks,
+            sequencing.sequentialProjectIds,
+            { now, sectionScopedProjectIds: sequencing.sectionScopedProjectIds,
+                sequentialSectionKeys: sequencing.sequentialSectionKeys, sections: options.sections },
+        ),
+        sequentialManualHeads: getSequentialManualHeads(
+            activeTasks.filter((candidate) => isFocusSequentialCandidate(candidate, { now })),
+            sequencing,
+            buildSequentialSectionOrder(options.sections),
         ),
     };
 }
+
+const getFocusEligibilityActiveTasks = (tasks: readonly Task[], projectMap: Map<string, Project>): Task[] => tasks.filter((candidate) => (
+    !candidate.deletedAt
+    && FOCUS_ELIGIBILITY_ACTIVE_STATUS_SET.has(candidate.status)
+    && isTaskInActiveProject(candidate, projectMap)
+));
+
+const isEarliestInSequence = (
+    task: Task,
+    heads: SequentialManualHeads,
+    sequencing: Partial<TaskSequencing>,
+    sectionOrder?: SequentialSectionOrder,
+): boolean => {
+    const groupKey = getTaskSequenceKey(task, sequencing, sectionOrder);
+    const head = groupKey ? heads.get(groupKey) : undefined;
+    if (!head || head.task.id === task.id) return true;
+    const hasOrder = head.hasOrder || Number.isFinite(task.order) || Number.isFinite(task.orderNum);
+    return compareSequentialManualHierarchy(task, head.task, hasOrder, sectionOrder) < 0;
+};
 
 export function getTaskFocusEligibility(
     task: Task,
@@ -945,22 +974,26 @@ export function getTaskFocusEligibility(
         ?? derivedSequential?.sequentialSectionKeys
         ?? new Set<string>();
     const sequencing = { sequentialProjectIds, sectionScopedProjectIds, sequentialSectionKeys };
-
+    const frozenLocalDay = options.endOfTodayIso !== undefined && options.frozenDates !== undefined
+        ? { endOfTodayIso: options.endOfTodayIso, dates: options.frozenDates }
+        : undefined;
 
     const sequentialFirstTaskIds = options.sequentialFirstTaskIds
         ?? getFocusSequentialFirstTaskIds(
-            options.tasks.filter((candidate) => (
-                !candidate.deletedAt
-                && FOCUS_ELIGIBILITY_ACTIVE_STATUS_SET.has(candidate.status)
-                && isTaskInActiveProject(candidate, projectMap)
-            )),
+            getFocusEligibilityActiveTasks(options.tasks, projectMap),
             sequentialProjectIds,
-            { now, sectionScopedProjectIds, sequentialSectionKeys, sections: options.sections,
-                ...(options.endOfTodayIso !== undefined && options.frozenDates !== undefined
-                    ? { frozenLocalDay: { endOfTodayIso: options.endOfTodayIso,
-                        dates: options.frozenDates } } : {}) },
+            { now, sectionScopedProjectIds, sequentialSectionKeys, sections: options.sections, frozenLocalDay },
         );
-    const isSequentialBlocked = isTaskSequenceBlocked(task, sequencing, sequentialFirstTaskIds);
+    const isSequentialBlocked = isTaskSequenceBlocked(task, sequencing, sequentialFirstTaskIds) && (() => {
+        const sectionOrder = buildSequentialSectionOrder(options.sections);
+        const heads = options.sequentialManualHeads ?? getSequentialManualHeads(
+            getFocusEligibilityActiveTasks(options.tasks, projectMap)
+                .filter((candidate) => isFocusSequentialCandidate(candidate, { now, frozenLocalDay })),
+            sequencing,
+            sectionOrder,
+        );
+        return !isEarliestInSequence(task, heads, sequencing, sectionOrder);
+    })();
     const isVisibleForStart = options.allowFutureStart === true
         || (options.endOfTodayIso && options.frozenDates !== undefined
             ? !isTaskFutureStartBeforeBoundary(task, options.endOfTodayIso, options.frozenDates)

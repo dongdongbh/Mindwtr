@@ -173,6 +173,33 @@ describe('Per section Flow mode (#1429)', () => {
         expect(lists.focusedTasks.map((item) => item.id)).toEqual(['reserve-site']);
     });
 
+    it.each([
+        ['a later step is starred', { isFocusedToday: true }],
+        ['a later step is due today', { dueDate: '2026-10-21' }],
+        ['a later step is due for review', { status: 'someday' as const, reviewAt: '2026-10-20T09:00:00.000Z' }],
+    ])('lets the first step of a Sequential section be starred when %s (#1647)', (_name, later) => {
+        const tasks = campingTasks().map((item) => item.id === 'pay-deposit' ? { ...item, ...later } : item);
+        const context = buildTaskFocusEligibilityContext({ tasks, projects: [trip], sections: [book, prep], now: NOW });
+        for (const options of [{ tasks, ...context, now: NOW }, { tasks, projects: [trip], sections: [book, prep], now: NOW }]) {
+            expect(getTaskFocusEligibility(tasks[0], options).reason).toBe('eligible');
+            expect(getTaskFocusEligibility(tasks[1], options).reason).toBe('sequential');
+        }
+    });
+
+    it('lets the first task of a project-wide Sequential project be starred when a later task is starred (#1647)', () => {
+        const sequential: Project = { ...trip, isSequential: true, perSectionFlow: false };
+        const tasks = [task('first', undefined, 1), task('second', undefined, 2), task('third', undefined, 3, { isFocusedToday: true })];
+        const options = { tasks, projects: [sequential], sections: [], now: NOW };
+        expect(getTaskFocusEligibility(tasks[0], options).reason).toBe('eligible');
+        expect(getTaskFocusEligibility(tasks[1], options).reason).toBe('sequential');
+    });
+
+    it('names Clarify, not the sequence, for an unclarified first step (#1647)', () => {
+        const tasks = campingTasks().map((item) => item.id === 'find-site' ? { ...item, status: 'inbox' as const } : item);
+        expect(getTaskFocusEligibility(tasks[0], { tasks, projects: [trip], sections: [book, prep], now: NOW }).reason).toBe('clarify');
+        expect(getTaskFocusEligibility(tasks[2], { tasks, projects: [trip], sections: [book, prep], now: NOW }).reason).toBe('sequential');
+    });
+
     it('prompts per section only for a Sequential section left without a next action', () => {
         const tasks = [task('find-site', 'book', 1, { status: 'done' }), task('reserve-site', 'book', 2, { status: 'someday' }),
             task('find-tent', 'prep', 1)];
