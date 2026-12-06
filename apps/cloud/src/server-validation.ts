@@ -14,6 +14,7 @@ import {
     normalizeStartReminderLeadMinutes,
     normalizeTimeSpentMinutes,
     filterTasksBySearch,
+    sortTasks,
     taskMatchesQuery,
     TASK_SORT_BY_VALUE_SET,
     TASK_STATUS_VALUES,
@@ -625,5 +626,5 @@ export function pickTaskList(
         const matchingTaskIds = new Set(filterCloudTasksBySearch(tasks, filterNotDeleted(data.projects), opts.query).map((task) => task.id));
         tasks = tasks.filter((task) => matchingTaskIds.has(task.id));
     }
-    return tasks;
+    return sortTasks(tasks);
 }

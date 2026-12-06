@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Cloud: `GET /v1/tasks` now lists tasks in status order (Inbox, Next, Waiting, Someday, Reference, Done, Archived), then by due date and creation time, before it splits them into pages. Before, tasks came back in storage order. (#1290)
+
 - Desktop: you can now fold any Board column into a thin strip that shows its name and task count. Click the button in the column header to fold it, and click the strip to open it again. The Completed column starts folded, and Mindwtr remembers your choice on this device. A folded strip still takes dropped cards, so dropping a card on Completed still completes the task. (#1649)
 
 - Focus: in a Sequential project or section, the first task in the list can now be starred from its menu, even when a later task is already starred or due today. A task in the Inbox shows "Clarify this task" instead of "Complete the earlier sequential action". On desktop, the star in the task editor and the Focus shortcut now follow the same rule as the menu. Before, the editor let you star a later step, which then blocked the first one. (#1647)

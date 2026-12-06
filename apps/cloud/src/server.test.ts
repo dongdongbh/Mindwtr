@@ -4614,6 +4614,37 @@ describe('cloud server api', () => {
         );
     });
 
+    test('GET /v1/tasks returns tasks in status order before paging', async () => {
+        const iso = '2026-01-01T00:00:00.000Z';
+        const seeded = [
+            { id: 'order-someday', status: 'someday' },
+            { id: 'order-next-late', status: 'next', dueDate: '2026-03-02' },
+            { id: 'order-waiting', status: 'waiting' },
+            { id: 'order-inbox', status: 'inbox' },
+            { id: 'order-next-early', status: 'next', dueDate: '2026-03-01' },
+        ].map((task) => ({ ...task, title: task.id, createdAt: iso, updatedAt: iso }));
+        const seedResponse = await fetch(`${baseUrl}/v1/data`, {
+            method: 'PUT',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ tasks: seeded, projects: [], sections: [], areas: [], settings: {} }),
+        });
+        expect(seedResponse.status).toBe(200);
+
+        const pageIds = async (offset: number): Promise<string[]> => {
+            const response = await fetch(`${baseUrl}/v1/tasks?offset=${offset}&limit=2`, { headers: authHeaders });
+            expect(response.status).toBe(200);
+            return ((await response.json()).tasks as Array<{ id: string }>).map((task) => task.id);
+        };
+
+        expect([...(await pageIds(0)), ...(await pageIds(2)), ...(await pageIds(4))]).toEqual([
+            'order-inbox',
+            'order-next-early',
+            'order-next-late',
+            'order-waiting',
+            'order-someday',
+        ]);
+    });
+
     test('rejects invalid /v1/search pagination parameters', async () => {
         const response = await fetch(`${baseUrl}/v1/search?query=Alpha&limit=0`, {
             headers: authHeaders,
