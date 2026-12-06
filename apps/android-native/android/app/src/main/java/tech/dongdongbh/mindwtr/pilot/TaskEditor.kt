@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -38,10 +39,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -72,17 +78,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -91,6 +102,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -131,6 +143,59 @@ data class EditorSection(val id: String, val titleKey: String?, val fields: List
 data class EditorChoice(val id: String, val title: String)
 
 data class SomedayChoice(val id: String, val title: String, val selected: Boolean, val viewSectionIds: String)
+
+data class RowValue(val text: String, val tone: String)
+
+internal enum class RowOpen { MENU, SHEET, PICKER }
+
+internal const val ROW_MAX_WIDTH_DP = 480
+
+internal val ROW_FIELDS = setOf(
+    "status", "destination", "project", "area", "section",
+    "startTime", "dueDate", "reviewAt", "recurrence",
+    "priority", "energyLevel", "timeEstimate", "assignedTo",
+)
+
+private val ROW_TONES = setOf("value", "placeholder", "danger")
+
+internal fun readRowValues(json: JSONObject?): Map<String, RowValue> {
+    if (json == null) return emptyMap()
+    val result = LinkedHashMap<String, RowValue>()
+    val keys = json.keys()
+    while (keys.hasNext()) {
+        val key = keys.next()
+        val entry = json.optJSONObject(key) ?: continue
+        val rawText = entry.opt("text") as? String ?: continue
+        val rawTone = entry.opt("tone") as? String
+        val tone = if (rawTone in ROW_TONES) rawTone!! else "value"
+        result[key] = RowValue(rawText, tone)
+    }
+    return result
+}
+
+internal fun rowOpens(field: String): RowOpen = when (field) {
+    "status", "priority", "energyLevel", "timeEstimate" -> RowOpen.MENU
+    "project", "area", "destination", "section" -> RowOpen.PICKER
+    else -> RowOpen.SHEET
+}
+
+internal fun rowGroups(fields: List<String>, isRow: (String) -> Boolean): List<Pair<Boolean, List<String>>> {
+    val groups = ArrayList<Pair<Boolean, MutableList<String>>>()
+    for (field in fields) {
+        val row = isRow(field)
+        if (groups.isNotEmpty() && groups.last().first == row) {
+            groups.last().second.add(field)
+        } else {
+            groups.add(row to mutableListOf(field))
+        }
+    }
+    return groups.map { it.first to it.second.toList() }
+}
+
+internal fun rowSemantics(label: String, value: RowValue, overdue: String): String =
+    if (value.tone == "danger" && overdue.isNotEmpty()) "$label, ${value.text}, $overdue" else "$label, ${value.text}"
+
+internal fun rowStacks(fontScale: Float): Boolean = fontScale >= 1.6f
 
 
 class EditorModel(val source: String) {
@@ -184,6 +249,8 @@ class EditorModel(val source: String) {
     val checklistField: JSONObject? = root.optJSONObject("field")
 
     val fields = EditorFields(reply.getJSONObject("fields"))
+
+    val displayValues: Map<String, RowValue> = readRowValues(reply.optJSONObject("displayValues"))
 
 
     fun edited(model: JSONObject, field: JSONObject?) = of(model, content, field)
@@ -607,15 +674,38 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 EditorAIRows(model, locked)
 
                 val destination = editor.view.sections.flatMap { it.fields }.firstOrNull { it == "project" || it == "area" }
-                val field = @Composable { id: String -> EditorField(model, editor, id, locked, id == destination, { picker = it }, { pickDate = it }, { pickTime = it },
+                val field = @Composable { id: String -> EditorField(model, editor, id, locked, { picker = it }, { pickDate = it }, { pickTime = it },
                     { descriptionExpanded = true }, follow) }
+                val sectionContent = @Composable { fields: List<String> ->
+                    val visible = fields.filter { id ->
+                        when (id) {
+                            "project", "area" -> id == destination
+                            "section" -> editor.text("projectId").isNotEmpty()
+                            else -> true
+                        }
+                    }
+                    for ((isRows, group) in rowGroups(visible) { it in ROW_FIELDS }) {
+                        if (isRows) {
+                            val shape = RoundedCornerShape(10.dp)
+                            Column(Modifier.widthIn(max = ROW_MAX_WIDTH_DP.dp).fillMaxWidth().padding(bottom = 12.dp)
+                                .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)) {
+                                group.forEachIndexed { index, id ->
+                                    if (index > 0) HorizontalDivider(Modifier.padding(start = 12.dp), thickness = Dp.Hairline, color = c.border)
+                                    EditorRow(model, editor, id, locked, { picker = it })
+                                }
+                            }
+                        } else {
+                            group.forEach { field(it) }
+                        }
+                    }
+                }
                 val hasBasicSection = editor.view.sections.any { it.titleKey == null }
                 for (section in editor.view.sections) {
                     if (section.titleKey == null) {
-                        section.fields.forEach { field(it) }
+                        sectionContent(section.fields)
                         if (editor.view.showSomedaySection) SomedaySections(model, editor, locked)
                     } else {
-                        CollapsibleSection(editor.id, section) { section.fields.forEach { field(it) } }
+                        CollapsibleSection(editor.id, section) { sectionContent(section.fields) }
                     }
                 }
                 if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
@@ -675,6 +765,10 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             for (section in editor.view.projectSections) PickerItem(section.title) { editFields(mapOf("sectionId" to section.id)); picker = null }
         }
         MONTHLY_CUSTOM -> MonthlyCustomDialog(model, editor, locked) { picker = null }
+        else -> picker?.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")?.let { sheetField ->
+            EditorFieldSheet(model, editor, sheetField, locked, { picker = it }, { pickDate = it }, { pickTime = it },
+                { descriptionExpanded = true }, follow) { picker = null }
+        }
     }
 
     if (descriptionExpanded && !editor.readOnly) DescriptionFullscreen(model, editor, locked, follow) { descriptionExpanded = false }
@@ -760,105 +854,34 @@ private fun InboxViewModel.setDate(field: String, value: String) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, destination: Boolean,
+private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean,
                         openPicker: (String) -> Unit, pickDate: (String) -> Unit, pickTime: (String) -> Unit,
                         expandDescription: () -> Unit, follow: (JSONObject) -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     when (id) {
-        "status" -> FormGroup {
-            FieldHeading(Lucide.ListTodo, t("taskEdit.statusLabel"))
-            StatusChipGrid {
-                for (status in editor.view.statuses) {
-                    val active = editor.text("status") == status
-
-                    val choose = { if (status == "waiting" && !active) openWaitingPrompt() else editFields(mapOf("status" to status)) }
-
-                    val backdate = if (status == "done") t("task.completeBackdateHintMobile") to { completedAt.openEditor() } else null
-                    Chip(active, !locked, "${t("taskEdit.statusLabel")}: ${t("status.$status")}", choose,
-                        shape = RoundedCornerShape(14.dp), compact = true, longPress = backdate) { color ->
-                        Icon(STATUS_ICONS[status] ?: Lucide.CircleDot, null, tint = color, modifier = Modifier.size(14.dp))
-                        Text(t("status.$status"), style = rnText(13, 600), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-            }
-        }
-        "project", "area" -> if (destination) FormGroup {
-            val project = editor.text("projectId")
-            val area = editor.text("areaId")
-            val value = when {
-                project.isNotEmpty() -> editor.view.projects.firstOrNull { it.id == project }?.title ?: t("taskEdit.noProjectOption")
-                area.isNotEmpty() -> editor.view.areas.firstOrNull { it.id == area }?.title ?: t("taskEdit.noAreaOption")
-                else -> t("common.none")
-            }
-            FieldHeading(Lucide.Folder, t("task.destination"))
-            DateButton(value, t("task.destination"), !locked, Modifier.fillMaxWidth()) { openPicker("destination") }
-        }
-        "section" -> if (editor.text("projectId").isNotEmpty()) FormGroup {
-            FieldHeading(Lucide.Layers, t("taskEdit.sectionLabel"))
-
-            val section = editor.view.projectSections.firstOrNull { it.id == editor.text("sectionId") }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DateButton(section?.title ?: t("taskEdit.noSectionOption"), t("taskEdit.sectionLabel"), !locked, Modifier.weight(1f)) { openPicker("section") }
-                if (editor.text("sectionId").isNotEmpty()) SmallButton(Lucide.X, "${t("common.clear")} ${t("taskEdit.sectionLabel")}", !locked) {
-                    editFields(mapOf("sectionId" to ""))
-                }
-            }
-        }
-        "priority" -> FormGroup {
-            FieldHeading(Lucide.Flag, t("taskEdit.priorityLabel"))
-            ChoiceChips(editor, "priority", editor.view.priorities, !locked, t("taskEdit.priorityLabel"), { t("priority.$it") }) { value, color ->
-                Icon(Lucide.Flag, null, tint = LocalTheme.current.priority(value) ?: color, modifier = Modifier.size(12.dp))
-            }
-        }
-        "energyLevel" -> FormGroup {
-            FieldHeading(Lucide.BatteryCharging, t("taskEdit.energyLevel"))
-            ChoiceChips(editor, "energyLevel", editor.view.energyLevels, !locked, t("taskEdit.energyLevel"), { t("energyLevel.$it") }) { value, color ->
-                Icon(ENERGY_ICONS[value] ?: Lucide.BatteryMedium, null, tint = color, modifier = Modifier.size(14.dp))
-            }
-        }
-        "timeEstimate" -> FormGroup {
-            FieldHeading(Lucide.Hourglass, t("taskEdit.timeEstimateLabel"))
-            val current = editor.text("timeEstimate")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((value, label) in editor.view.timeEstimates) {
-                    Chip(current == value, !locked, "${t("taskEdit.timeEstimateLabel")}: $label", { editFields(mapOf("timeEstimate" to value)) }) { color ->
-                        if (value.isEmpty()) Icon(Lucide.CircleSlash, null, tint = color, modifier = Modifier.size(16.dp))
-                        else Text(label, style = rnText(14, 400), color = color)
-                    }
-                }
-                val estimate = editor.view.fields.timeEstimate
-                val customLabel = estimate.getString("customLabel")
-                Chip(estimate.getBoolean("customSelected"), !locked, "${t("taskEdit.timeEstimateLabel")}: $customLabel",
-                    { editFields(mapOf("timeEstimate" to estimate.getString("customValue"))) }) { color ->
-                    Text(customLabel, style = rnText(14, 400), color = color)
-                }
-            }
-            val estimate = editor.view.fields.timeEstimate
-            if (estimate.getBoolean("customSelected")) {
-
-                TypedInput(estimate.getString("customText"), "${t("taskEdit.timeEstimateLabel")}: ${estimate.getString("customLabel")}", !locked,
-                    editor.pendingFor("timeEstimate")) { editDraft(JSONObject().put("type", "timeEstimate").put("text", it), "timeEstimate") }
-            }
-            if (editor.view.fields.timeSpent) {
-                FieldHeading(Lucide.History, t("taskEdit.timeSpentLabel"), Modifier.padding(top = 12.dp))
-                val spent = (editor.value("timeSpentMinutes") as? Number)?.toInt()?.toString() ?: ""
-                TypedInput(spent, t("taskEdit.timeSpentLabel"), !locked, editor.pendingFor("timeSpent")) {
-                    editDraft(JSONObject().put("type", "timeSpent").put("text", it), "timeSpent")
-                }
-            }
-        }
         "contexts", "tags" -> FormGroup {
             val contexts = id == "contexts"
             val label = t(if (contexts) "taskEdit.contextsLabel" else "taskEdit.tagsLabel")
+            val scope = "editor-${editor.id}-$id"
+            var browseExpanded by remember(scope) { mutableStateOf(false) }
+            var browseQuery by remember(scope) { mutableStateOf("") }
             FieldHeading(if (contexts) Lucide.AtSign else Lucide.Tag, label)
-            EditorInput(editor.input(id), { editInput(id, it) }, t(if (contexts) "taskEdit.contextsPlaceholder" else "taskEdit.tagsPlaceholder"),
+            TokenInput(editor.input(id), { editInput(id, it) }, t(if (contexts) "taskEdit.contextsPlaceholder" else "taskEdit.tagsPlaceholder"),
                 !locked, singleLine = true, description = label, tag = "editor-$id",
-                commit = { committedTokens(editor.input(id), suggestions[id])?.let { editInput(id, it) } })
+                commit = { committedTokens(editor.input(id), suggestions[id])?.let { editInput(id, it) } }) {
+                TokenBrowseInlineButton(scope, label, t("settings.browse"), browseExpanded) {
+                    browseExpanded = !browseExpanded
+                    browseQuery = ""
+                }
+            }
             val shown = suggestions[id]?.takeIf { it.text == editor.input(id) }
-            TokenBrowsePicker("editor-${editor.id}-$id", label, t("settings.browse"), t("common.search"), t("common.noMatches"),
-                suggestions[id]?.browse.orEmpty(), !locked && shown != null) { option ->
-                shown?.let { editInput(id, it.toggledToken(option)) }
+            if (browseExpanded) {
+                Box(Modifier.padding(top = 4.dp)) {
+                    TokenBrowsePanel(scope, label, t("common.search"), t("common.noMatches"),
+                        suggestions[id]?.browse.orEmpty(), !locked && shown != null, browseQuery, { browseQuery = it }) { option ->
+                        shown?.let { editInput(id, it.toggledToken(option)) }
+                    }
+                }
             }
             if (shown != null && shown.matches.isNotEmpty()) SuggestionMenu(shown.matches, !locked) { editInput(id, it) }
             if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -881,27 +904,25 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
             EditorInput(editor.text("location"), { editText("location", it) }, t("taskEdit.locationPlaceholder"), !locked, description = t("taskEdit.locationLabel"))
         }
         "description" -> FormGroup {
-
-
             var previewing by rememberSaveable(editor.id) { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FieldHeading(Lucide.AlignLeft, t("taskEdit.descriptionLabel"), Modifier.weight(1f), bottom = 0)
-                Box(Modifier.offset(x = 10.dp).size(66.dp, 38.dp)) {
-                    val previewLabel = t(if (previewing) "markdown.edit" else "markdown.preview")
-                    Box(Modifier.align(Alignment.CenterStart).size(38.dp).clickable(role = Role.Button) { previewing = !previewing }
-                        .semantics { contentDescription = previewLabel }, contentAlignment = Alignment.Center) {
-                        Icon(if (previewing) Lucide.Pencil else Lucide.Eye, null, tint = c.tint, modifier = Modifier.size(18.dp))
-                    }
-                    val expandLabel = t("markdown.expand")
-                    Box(Modifier.align(Alignment.CenterEnd).size(40.dp).clickable(enabled = !editor.readOnly, role = Role.Button, onClick = expandDescription)
-                        .semantics { contentDescription = expandLabel }, contentAlignment = Alignment.Center) {
-                        Icon(Ionicons.ExpandOutline, null, tint = c.tint, modifier = Modifier.size(20.dp))
+            if (editor.text("description").isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.offset(x = 10.dp).size(66.dp, 38.dp)) {
+                        val previewLabel = t(if (previewing) "markdown.edit" else "markdown.preview")
+                        Box(Modifier.align(Alignment.CenterStart).size(38.dp).clickable(role = Role.Button) { previewing = !previewing }
+                            .semantics { contentDescription = previewLabel }, contentAlignment = Alignment.Center) {
+                            Icon(if (previewing) Lucide.Pencil else Lucide.Eye, null, tint = c.tint, modifier = Modifier.size(18.dp))
+                        }
+                        val expandLabel = t("markdown.expand")
+                        Box(Modifier.align(Alignment.CenterEnd).size(40.dp).clickable(enabled = !editor.readOnly, role = Role.Button, onClick = expandDescription).semantics { contentDescription = expandLabel }, contentAlignment = Alignment.Center) {
+                            Icon(Ionicons.ExpandOutline, null, tint = c.tint, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
-            if (previewing) DescriptionPreview(model, editor, follow, Modifier.fillMaxWidth())
+            if (previewing && editor.text("description").isNotEmpty()) DescriptionPreview(model, editor, follow, Modifier.fillMaxWidth())
             else EditorInput(editor.text("description"), { editText("description", it) }, t("taskEdit.descriptionPlaceholder"), !locked,
-                singleLine = false, minHeight = 100, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id))
+                singleLine = false, minHeight = 44, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id))
         }
         "dueDate", "startTime", "reviewAt" -> FormGroup {
             val part = editor.view.fields.dates.getValue(id)
@@ -1203,7 +1224,7 @@ private fun CollapsibleSection(editorId: String, section: EditorSection, content
     var open by rememberSaveable(editorId, section.id) { mutableStateOf(section.open) }
     var helpOpen by rememberSaveable(editorId, section.id, "help") { mutableStateOf(false) }
     val title = t(section.titleKey!!)
-    Column(Modifier.padding(top = 8.dp).rnBorderTop(c.border)) {
+    Column(Modifier.padding(top = 4.dp).rnBorderTop(c.border)) {
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t(if (open) "markdown.collapse" else "markdown.expand")) { open = !open }
             .semantics { contentDescription = title; heading() }.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
@@ -1217,8 +1238,8 @@ private fun CollapsibleSection(editorId: String, section: EditorSection, content
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (section.filledCount > 0) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.tint).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Text("${section.filledCount}", style = rnText(12, 600), color = c.onTint)
+            if (section.filledCount > 0) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.filterBg).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                Text("${section.filledCount}", style = rnText(12, 600), color = c.secondaryText)
             }
         }
         section.help?.let { if (helpOpen) ContextualHelpBody(editorId, section.id, it) }
@@ -1319,6 +1340,46 @@ private fun DescriptionFullscreen(model: InboxViewModel, editor: TaskEditor, loc
 
 
 @Composable
+private fun TokenInput(value: String, onChange: (String) -> Unit, placeholder: String, enabled: Boolean, singleLine: Boolean = true,
+                       description: String, tag: String, commit: () -> Unit, trailing: @Composable () -> Unit) {
+    val c = LocalTheme.current.colors
+    val focusManager = LocalFocusManager.current
+    val shape = RoundedCornerShape(10.dp)
+    val reveal = remember { BringIntoViewRequester() }
+    val viewport = LocalFormViewport.current
+    var focused by remember { mutableStateOf(false) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(focused, viewport) {
+        if (focused && viewport > 0) reveal.bringIntoView(Rect(0f, 0f, size.width.toFloat(), focusRevealBottom(size.height, viewport)))
+    }
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    Row(
+        Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }
+            .fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicTextField(field, { typed ->
+            field = typed
+            if (typed.text != value) onChange(typed.text)
+        }, enabled = enabled, singleLine = singleLine, textStyle = rnText(16, 400).copy(color = if (enabled) c.text else c.secondaryText),
+            cursorBrush = SolidColor(c.tint),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            modifier = Modifier.weight(1f)
+                .onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused }
+                .testTag(tag).semantics { contentDescription = description },
+            decorationBox = { inner ->
+                Box(Modifier.padding(start = 12.dp, end = 4.dp, top = 11.dp, bottom = 11.dp)) {
+                    if (value.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText)
+                    inner()
+                }
+            })
+        trailing()
+    }
+}
+
+@Composable
 private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: String?, enabled: Boolean, singleLine: Boolean = false,
                         minHeight: Int = 0, description: String? = null, tag: String? = null, commit: (() -> Unit)? = null, number: Boolean = false,
                         assist: MarkdownAssist? = null) {
@@ -1380,49 +1441,6 @@ private fun Chip(active: Boolean, enabled: Boolean, description: String, onClick
         .padding(horizontal = horizontal.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start) {
         content(if (active) c.onTint else c.secondaryText)
-    }
-}
-
-
-internal fun fittingColumns(widest: Int, width: Int, gap: Int, maxColumns: Int = 3): Int =
-    (maxColumns downTo 2).firstOrNull { it * widest + (it - 1) * gap <= width } ?: 1
-
-
-@Composable
-private fun StatusChipGrid(content: @Composable () -> Unit) = Layout(content, Modifier.fillMaxWidth()) { chips, constraints ->
-    val gap = 8.dp.roundToPx()
-    val width = constraints.maxWidth
-    val columns = fittingColumns(chips.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) } ?: 0, width, gap)
-    val rows = chips.chunked(columns).map { row ->
-        val cell = ((width - gap * (row.size - 1)) / row.size).coerceAtLeast(0)
-        cell to row.map { it.measure(Constraints.fixedWidth(cell)) }
-    }
-    val heights = rows.map { (_, row) -> row.maxOf { it.height } }
-    layout(width, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
-        var y = 0
-        rows.forEachIndexed { index, (cell, row) ->
-            row.forEachIndexed { column, chip -> chip.placeRelative(column * (cell + gap), y) }
-            y += heights[index] + gap
-        }
-    }
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun InboxViewModel.ChoiceChips(editor: TaskEditor, field: String, values: List<String>, enabled: Boolean, fieldLabel: String,
-                                       label: (String) -> String, icon: @Composable (String, androidx.compose.ui.graphics.Color) -> Unit) {
-    val current = editor.text(field)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip(current.isEmpty(), enabled, "$fieldLabel: ${t("common.none")}", { editFields(mapOf(field to "")) }) { color ->
-            Icon(Lucide.CircleSlash, null, tint = color, modifier = Modifier.size(16.dp))
-        }
-        for (value in values) {
-            Chip(current == value, enabled, "$fieldLabel: ${label(value)}", { editFields(mapOf(field to value)) }) { color ->
-                icon(value, color)
-                Text(label(value), style = rnText(14, 400), color = color, modifier = Modifier.padding(start = 6.dp))
-            }
-        }
     }
 }
 
@@ -1686,4 +1704,256 @@ internal fun destinationMatches(query: String, title: String): Boolean {
 @Composable
 internal fun PickerHeading(text: String) {
     Text(text, style = rnText(16, 700), color = LocalTheme.current.colors.secondaryText, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+}
+
+private fun InboxViewModel.editorRowLabel(id: String): String = when (id) {
+    "status" -> t("taskEdit.statusLabel")
+    "project", "area", "destination" -> t("task.destination")
+    "section" -> t("taskEdit.sectionLabel")
+    "startTime" -> t("taskEdit.startDateLabel")
+    "dueDate" -> t("taskEdit.dueDateLabel")
+    "reviewAt" -> t("taskEdit.reviewDateLabel")
+    "recurrence" -> t("taskEdit.recurrenceLabel")
+    "priority" -> t("taskEdit.priorityLabel")
+    "energyLevel" -> t("taskEdit.energyLevel")
+    "timeEstimate" -> t("taskEdit.timeEstimateLabel")
+    else -> t("taskEdit.assignedTo")
+}
+
+private fun editorRowIcon(id: String): ImageVector = when (id) {
+    "status" -> Lucide.ListTodo
+    "project", "area", "destination" -> Lucide.Folder
+    "section" -> Lucide.Layers
+    "startTime" -> Lucide.Calendar
+    "dueDate" -> Lucide.CalendarDays
+    "reviewAt" -> Lucide.CalendarClock
+    "recurrence" -> Lucide.Repeat
+    "priority" -> Lucide.Flag
+    "energyLevel" -> Lucide.BatteryCharging
+    "timeEstimate" -> Lucide.Hourglass
+    else -> Lucide.User
+}
+
+private fun InboxViewModel.editorRowValue(editor: TaskEditor, id: String): RowValue {
+    val key = if (id == "project" || id == "area") "destination" else id
+    editor.view.displayValues[key]?.let { return it }
+    return RowValue(t("common.none"), "placeholder")
+}
+
+@Composable
+private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit) = with(model) {
+    val theme = LocalTheme.current
+    val c = theme.colors
+    val label = editorRowLabel(id)
+    val value = editorRowValue(editor, id)
+    val open = rowOpens(id)
+    val rowTag = if (id == "project" || id == "area") "destination" else id
+    val stacked = rowStacks(LocalDensity.current.fontScale)
+    var menuOpen by remember(editor.id, id) { mutableStateOf(false) }
+
+    val statusValue = editor.text("status")
+    val priorityValue = editor.text("priority")
+    val valueColor = when {
+        value.tone == "placeholder" -> c.secondaryText
+        value.tone == "danger" -> c.danger
+        id == "status" -> theme.status(statusValue).text
+        else -> c.text
+    }
+    val valueIcon: (@Composable () -> Unit)? = when {
+        value.tone == "danger" -> { { Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp)) } }
+        value.tone == "value" && id == "status" -> { { Icon(STATUS_ICONS[statusValue] ?: Lucide.CircleDot, null, tint = valueColor, modifier = Modifier.size(14.dp)) } }
+        value.tone == "value" && id == "priority" && priorityValue.isNotEmpty() -> { { Icon(Lucide.Flag, null, tint = theme.priority(priorityValue) ?: c.text, modifier = Modifier.size(13.dp)) } }
+        else -> null
+    }
+    val trailingIcon = if (open == RowOpen.MENU) Lucide.ChevronDown else Lucide.ChevronRight
+    val onRowClick = {
+        when (open) {
+            RowOpen.MENU -> menuOpen = true
+            RowOpen.PICKER -> openPicker(if (id == "section") "section" else "destination")
+            RowOpen.SHEET -> openPicker("sheet:$id")
+        }
+    }
+    val valueWeight = if (value.tone == "danger") 600 else 400
+    val semanticsText = rowSemantics(label, value, t("agenda.overdue"))
+
+    val rowSurface = @Composable { rowModifier: Modifier ->
+        Box(rowModifier.heightIn(min = 48.dp)
+            .clickable(enabled = !locked, role = Role.Button, onClick = onRowClick)
+            .clearAndSetSemantics {
+                contentDescription = semanticsText
+                role = Role.Button
+                testTag = "editor-row-$rowTag"
+                if (!locked) onClick { onRowClick(); true } else disabled()
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart) {
+            if (stacked) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        Text(label, style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f))
+                        Icon(trailingIcon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        valueIcon?.invoke()
+                        Text(value.text, style = rnText(14, valueWeight), color = valueColor)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                    Text(label, style = rnText(14, 400), color = c.secondaryText, maxLines = 1, softWrap = false)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        valueIcon?.let {
+                            it()
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(value.text, style = rnText(14, valueWeight), color = valueColor,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+                    }
+                    Icon(trailingIcon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+
+    when {
+        open == RowOpen.MENU -> Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth()) {
+                rowSurface(Modifier.fillMaxWidth())
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.cardBg) {
+                    when (id) {
+                        "status" -> {
+                            for (status in editor.view.statuses) {
+                                val active = statusValue == status
+                                val statusTint = theme.status(status).text
+                                DropdownMenuItem(
+                                    text = { Text(t("status.$status"), style = rnText(14, if (active) 600 else 400), color = c.text) },
+                                    leadingIcon = { Icon(STATUS_ICONS[status] ?: Lucide.CircleDot, null, tint = statusTint, modifier = Modifier.size(16.dp)) },
+                                    trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                    onClick = {
+                                        menuOpen = false
+                                        if (status == "waiting" && !active) openWaitingPrompt() else editFields(mapOf("status" to status))
+                                    },
+                                )
+                            }
+                            if ("done" in editor.view.statuses) {
+                                HorizontalDivider(color = c.border)
+                                DropdownMenuItem(
+                                    text = { Text(t("task.completedAtPromptTitle"), style = rnText(14, 400), color = c.text) },
+                                    leadingIcon = { Icon(Lucide.CalendarClock, null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        completedAt.openEditor()
+                                    },
+                                )
+                            }
+                        }
+                        "priority" -> {
+                            DropdownMenuItem(
+                                text = { Text(t("common.none"), style = rnText(14, if (priorityValue.isEmpty()) 600 else 400), color = c.secondaryText) },
+                                trailingIcon = if (priorityValue.isEmpty()) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                onClick = { menuOpen = false; editFields(mapOf("priority" to "")) },
+                            )
+                            editor.view.priorities.forEach {
+                                val active = priorityValue == it
+                                DropdownMenuItem(
+                                    text = { Text(t("priority.$it"), style = rnText(14, if (active) 600 else 400), color = c.text) },
+                                    leadingIcon = { Icon(Lucide.Flag, null, tint = theme.priority(it) ?: c.text, modifier = Modifier.size(15.dp)) },
+                                    trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                    onClick = { menuOpen = false; editFields(mapOf("priority" to it)) },
+                                )
+                            }
+                        }
+                        "energyLevel" -> {
+                            val currentEnergy = editor.text("energyLevel")
+                            DropdownMenuItem(
+                                text = { Text(t("common.none"), style = rnText(14, if (currentEnergy.isEmpty()) 600 else 400), color = c.secondaryText) },
+                                trailingIcon = if (currentEnergy.isEmpty()) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                onClick = { menuOpen = false; editFields(mapOf("energyLevel" to "")) },
+                            )
+                            editor.view.energyLevels.forEach {
+                                val active = currentEnergy == it
+                                DropdownMenuItem(
+                                    text = { Text(t("energyLevel.$it"), style = rnText(14, if (active) 600 else 400), color = c.text) },
+                                    leadingIcon = { Icon(ENERGY_ICONS[it] ?: Lucide.BatteryMedium, null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
+                                    trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                    onClick = { menuOpen = false; editFields(mapOf("energyLevel" to it)) },
+                                )
+                            }
+                        }
+                        "timeEstimate" -> {
+                            val currentEstimate = editor.text("timeEstimate")
+                            val estimate = editor.view.fields.timeEstimate
+                            val customSelected = estimate.getBoolean("customSelected")
+                            for ((optValue, optLabel) in editor.view.timeEstimates) {
+                                val active = !customSelected && currentEstimate == optValue
+                                DropdownMenuItem(
+                                    text = { Text(optLabel, style = rnText(14, if (active) 600 else 400), color = if (optValue.isEmpty()) c.secondaryText else c.text) },
+                                    trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                    onClick = { menuOpen = false; editFields(mapOf("timeEstimate" to optValue)) },
+                                )
+                            }
+                            val customLabel = estimate.getString("customLabel")
+                            DropdownMenuItem(
+                                text = { Text(customLabel, style = rnText(14, if (customSelected) 600 else 400), color = c.text) },
+                                trailingIcon = if (customSelected) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
+                                onClick = { menuOpen = false; editFields(mapOf("timeEstimate" to estimate.getString("customValue"))) },
+                            )
+                        }
+                    }
+                }
+            }
+            if (id == "timeEstimate") {
+                val estimate = editor.view.fields.timeEstimate
+                val customSelected = estimate.getBoolean("customSelected")
+                if (customSelected || editor.view.fields.timeSpent) {
+                    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                        if (customSelected) {
+                            TypedInput(estimate.getString("customText"), "${t("taskEdit.timeEstimateLabel")}: ${estimate.getString("customLabel")}", !locked,
+                                editor.pendingFor("timeEstimate")) { editDraft(JSONObject().put("type", "timeEstimate").put("text", it), "timeEstimate") }
+                        }
+                        if (editor.view.fields.timeSpent) {
+                            FieldHeading(Lucide.History, t("taskEdit.timeSpentLabel"), Modifier.padding(top = 12.dp))
+                            val spent = (editor.value("timeSpentMinutes") as? Number)?.toInt()?.toString() ?: ""
+                            TypedInput(spent, t("taskEdit.timeSpentLabel"), !locked, editor.pendingFor("timeSpent")) {
+                                editDraft(JSONObject().put("type", "timeSpent").put("text", it), "timeSpent")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        id == "section" && editor.text("sectionId").isNotEmpty() -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            rowSurface(Modifier.weight(1f))
+            SmallButton(Lucide.X, "${t("common.clear")} ${t("taskEdit.sectionLabel")}", !locked) {
+                editFields(mapOf("sectionId" to ""))
+            }
+            Spacer(Modifier.width(8.dp))
+        }
+        else -> rowSurface(Modifier.fillMaxWidth())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorFieldSheet(model: InboxViewModel, editor: TaskEditor, fieldId: String, locked: Boolean,
+                             openPicker: (String) -> Unit, pickDate: (String) -> Unit, pickTime: (String) -> Unit,
+                             expandDescription: () -> Unit, follow: (JSONObject) -> Unit, dismiss: () -> Unit) = with(model) {
+    val c = LocalTheme.current.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState, containerColor = c.cardBg) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)
+            .testTag("editor-sheet-$fieldId")) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(editorRowLabel(fieldId), style = rnText(16, 700), color = c.text,
+                    modifier = Modifier.weight(1f).semantics { heading() })
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = dismiss)
+                    .testTag("editor-sheet-done").padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(t("common.done"), style = rnText(14, 700), color = c.tint)
+                }
+            }
+            EditorField(model, editor, fieldId, locked, openPicker, pickDate, pickTime, expandDescription, follow)
+        }
+    }
 }

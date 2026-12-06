@@ -1174,12 +1174,12 @@ assert.match(processUi, /val edit = t\("common\.edit"\)\s+Box\(Modifier\.size\(4
 assert.match(processUi, /\.heightIn\(min = headerMinHeight\(statusTop\)\.dp\)[^\n]*\s+\.padding\(start = 20\.dp, end = 20\.dp, top = headerTopPadding\(statusTop\)\.dp, bottom = 10\.dp\)/);
 assert.match(model, /if \(processing\?\.takeUnless \{ it\.hidden \}\?\.taskId == closed\?\.id\) editStep\(JSONObject\(\)\.put\("reload", true\)\)/);
 
-assert.match(editorUi, /FieldHeading\(Lucide\.Folder, t\("task\.destination"\)\)\s+DateButton\(value, t\("task\.destination"\), !locked, Modifier\.fillMaxWidth\(\)\) \{ openPicker\("destination"\) \}/);
+assert.match(editorUi, /RowOpen\.PICKER -> openPicker\(if \(id == "section"\) "section" else "destination"\)/);
 
 
 assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Tab,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.Tab, onClick = onClick\)\)/);
 
-assert.match(editorUi, /val backdate = if \(status == "done"\) t\("task\.completeBackdateHintMobile"\) to \{ completedAt\.openEditor\(\) \} else null/);
+assert.match(editorUi, /if \("done" in editor\.view\.statuses\) \{[\s\S]{0,400}?t\("task\.completedAtPromptTitle"\)[\s\S]{0,400}?completedAt\.openEditor\(\)/);
 assert.match(source('TaskView.kt'), /StatusPill\(status, row\.getString\("value"\), editable, pickStatus,\s+if \(status == "done"\) \{ \{ completedAt\.openEditor\(\) \} \} else null\)/);
 assert.match(source('TaskView.kt'), /if \(enabled && backdate != null\) onLongClick\(t\("task\.completeBackdateHintMobile"\)\) \{ backdate\(\); true \}/);
 assert.match(source('TaskView.kt'), /\.testTag\("task-preview-mark-done"\)\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = t\("task\.completeBackdateHintMobile"\), onLongClick = \{ completedAt\.openEditor\(saveOnPick = true\) \}\) \{ completeEditor\(\) \}/);
@@ -2060,7 +2060,7 @@ assert.match(editorUi, /JSONObject\(\)\.put\("type", "pickDate"\)\.put\("field",
 assert.match(editorUi, /ClockPickerDialog\(hour, minute, \{ pickTime = null \}\) \{ time -> editDraft\(JSONObject\(\)\.put\("type", "pickTime"\)\.put\("field", target\)\.put\("time", time\)\) \}/);
 assert.doesNotMatch(code(editorUi), /relativeStartOffset" to null\)(?!\))/, 'the relative start cascade is core\'s');
 assert.equal(code(editorUi).match(/"relativeStartOffset"/g).length, 1, 'only the Absolute chip names the relative start');
-assert.match(editorUi, /section\.fields\.forEach \{ field\(it\) \}/);
+assert.match(editorUi, /sectionContent\(section\.fields\)/);
 assert.doesNotMatch(code(editorUi), /\.(sort\w*|sorted\w*|groupBy|reversed|shuffled|distinct\w*)\b/);
 
 
@@ -2235,7 +2235,7 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
         'TaskEditor.kt: t("priority.$it")': [1, priorityKeys],
         'TaskEditor.kt: t("recurrence.ordinal." + when (ordinal) { "-1" -> "last"; "2" -> "second"; "3" -> "third"; "4" -> "fourth"; else -> "first" })': [1, ordinalKeys],
-        'TaskEditor.kt: t("status.$status")': [3, statusKeys],
+        'TaskEditor.kt: t("status.$status")': [2, statusKeys],
         'TaskEditor.kt: t(key)': [4, recurrenceKeys],
         'TaskEditor.kt: t(label)': [2, kotlinLiterals],
         'TaskEditor.kt: t(section.titleKey!!)': [1, sectionKeys],
@@ -2395,7 +2395,7 @@ for (const [list, prefix] of [['EDITOR_STATUSES', 'status'], ['EDITOR_PRIORITIES
     for (const value of values) assert(labelKeys.includes(`${prefix}.${value}`), `LABEL_KEYS lacks ${prefix}.${value}`);
 }
 assert.match(editorUi, /for \(status in editor\.view\.statuses\)/);
-assert.match(editorUi, /ChoiceChips\(editor, "priority", editor\.view\.priorities, !locked, t\("taskEdit\.priorityLabel"\), \{ t\("priority\.\$it"\) \}\)/);
+assert.match(editorUi, /editor\.view\.priorities\.forEach \{[\s\S]{0,300}?t\("priority\.\$it"\)/);
 assert.match(editorUi, /Chip\(custom, !locked, t\("recurrence\.custom"\), \{ openPicker\(MONTHLY_CUSTOM\) \}\)/);
 assert.match(editorUi, /MONTHLY_CUSTOM -> MonthlyCustomDialog\(model, editor, locked\) \{ picker = null \}/);
 assert.match(editorUi, /description = "\$\{t\("recurrence\.repeatEvery"\)\}, \$\{t\("recurrence\.monthUnit"\)\}", tag = "monthly-custom-interval"/);

@@ -49,6 +49,83 @@ internal fun tokenBrowseOptions(values: JSONArray?): List<TokenBrowseOption> {
 }
 
 @Composable
+internal fun TokenBrowseInlineButton(
+    scope: String,
+    fieldLabel: String,
+    browseLabel: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    Box(
+        Modifier.size(48.dp).clickable(role = Role.Button, onClick = onToggle)
+            .semantics { contentDescription = "$fieldLabel · $browseLabel" }
+            .testTag("$scope-browse"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (expanded) Lucide.ChevronUp else Ionicons.ListOutline,
+            contentDescription = null,
+            tint = colors.tint,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+internal fun TokenBrowsePanel(
+    scope: String,
+    fieldLabel: String,
+    searchLabel: String,
+    noMatchesLabel: String,
+    options: List<TokenBrowseOption>,
+    enabled: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onToggle: (TokenBrowseOption) -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    val visible = options.filter { it.token.contains(query.trim(), ignoreCase = true) }
+    val shape = RoundedCornerShape(10.dp)
+    val searchShape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(colors.cardBg).rnBorder(1.dp, colors.border, shape).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BasicTextField(query, onQueryChange, singleLine = true, textStyle = rnText(14, 400).copy(color = colors.text), cursorBrush = SolidColor(colors.tint),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$fieldLabel · $searchLabel" }.testTag("$scope-browse-search"),
+            decorationBox = { inner ->
+                Box(Modifier.heightIn(min = 44.dp).clip(searchShape).background(colors.inputBg).rnBorder(1.dp, colors.border, searchShape)
+                    .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text(searchLabel, style = rnText(14, 400), color = colors.secondaryText)
+                    inner()
+                }
+            })
+        if (visible.isEmpty()) {
+            Text(noMatchesLabel, style = rnText(14, 400), color = colors.secondaryText,
+                modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite })
+        } else {
+            val optionShape = RoundedCornerShape(6.dp)
+            LazyColumn(Modifier.heightIn(max = 220.dp)) {
+                items(visible, key = { it.token }) { option ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(optionShape)
+                            .background(if (option.selected) colors.filterBg else colors.cardBg)
+                            .toggleable(value = option.selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle(option) })
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(option.token, style = rnText(14, 400), color = colors.text, modifier = Modifier.weight(1f))
+                        if (option.selected) Icon(Lucide.Check, contentDescription = null, tint = colors.tint, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun TokenBrowsePicker(
     scope: String,
     fieldLabel: String,
@@ -74,43 +151,6 @@ internal fun TokenBrowsePicker(
         Icon(if (expanded) Lucide.ChevronUp else Lucide.ChevronDown, contentDescription = null, tint = colors.tint, modifier = Modifier.size(16.dp))
     }
     if (expanded) {
-        val visible = options.filter { it.token.contains(query.trim(), ignoreCase = true) }
-        val shape = RoundedCornerShape(10.dp)
-        val searchShape = RoundedCornerShape(8.dp)
-        Column(Modifier.fillMaxWidth().clip(shape).background(colors.cardBg).rnBorder(1.dp, colors.border, shape).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BasicTextField(query, { query = it }, singleLine = true, textStyle = rnText(14, 400).copy(color = colors.text), cursorBrush = SolidColor(colors.tint),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$fieldLabel · $searchLabel" }.testTag("$scope-browse-search"),
-                decorationBox = { inner ->
-                    Box(Modifier.heightIn(min = 44.dp).clip(searchShape).background(colors.inputBg).rnBorder(1.dp, colors.border, searchShape)
-                        .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text(searchLabel, style = rnText(14, 400), color = colors.secondaryText)
-                        inner()
-                    }
-                })
-            if (visible.isEmpty()) {
-                Text(noMatchesLabel, style = rnText(14, 400), color = colors.secondaryText,
-                    modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite })
-            } else {
-                val optionShape = RoundedCornerShape(6.dp)
-                LazyColumn(Modifier.heightIn(max = 220.dp)) {
-                    items(visible, key = { it.token }) { option ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(optionShape)
-                                .background(if (option.selected) colors.filterBg else colors.cardBg)
-                                .toggleable(value = option.selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle(option) })
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(option.token, style = rnText(14, 400), color = colors.text, modifier = Modifier.weight(1f))
-                            if (option.selected) Icon(Lucide.Check, contentDescription = null, tint = colors.tint, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        }
+        TokenBrowsePanel(scope, fieldLabel, searchLabel, noMatchesLabel, options, enabled, query, { query = it }, onToggle)
     }
 }

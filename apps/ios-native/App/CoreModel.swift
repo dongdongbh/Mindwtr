@@ -6725,7 +6725,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.taskAIBusyOwner = claim; self.busy = true
                 guard current() else { throw CancellationError() }
                 let draft = try self.decode(owner.draftJSON)
-                var request: CoreObject = ["id": owner.taskID, "draft": draft, "checklist": self.taskChecklist]
+                var request: CoreObject = ["id": owner.taskID, "draft": draft, "checklist": self.taskChecklist, "displayValues": true]
                 var checklist = self.taskChecklist, field = self.taskChecklistField
                 if operation == "clarify" { request["edit"] = apply }
                 else {
@@ -6742,7 +6742,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                           !projected.object("draft").isEmpty else { throw CancellationError() }
                     checklist = list; field = projected.object("field")
                     editor = try await self.query("editDraft", [try self.json([
-                        "id": owner.taskID, "draft": projected.object("draft"), "checklist": list])], beforeDispatch: current)
+                        "id": owner.taskID, "draft": projected.object("draft"), "checklist": list, "displayValues": true])], beforeDispatch: current)
                     guard current(), !editor.object("draft").isEmpty, !editor.object("fields").isEmpty else { throw CancellationError() }
                 }
                 let next = editor.object("draft")
@@ -6817,7 +6817,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return draft
     }
     private func taskEditRequest(_ edit: CoreObject? = nil) -> CoreObject {
-        var request: CoreObject = ["id": viewedTaskID, "draft": taskDraft]
+        var request: CoreObject = ["id": viewedTaskID, "draft": taskDraft, "displayValues": true]
         if taskChecklistLoaded { request["checklist"] = taskChecklist }
         if let edit { request["edit"] = edit }
         return request
@@ -40929,7 +40929,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 restoredEditor = try await query("editDraft", [try json([
                     "id": snapshot.taskID, "draft": freshEditor.object("draft"),
                     "checklist": restoredChecklist,
-                    "edit": ["type": "fields", "patch": restoredEdits]])])
+                    "edit": ["type": "fields", "patch": restoredEdits],
+                    "displayValues": true])])
                 try requireOwnedRestore()
             }
             var checklistRestore: CoreObject = ["id": snapshot.taskID, "draft": restoredEditor.object("draft"),
@@ -40940,7 +40941,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard let checklist = checklistResult["checklist"] as? [CoreObject],
                   !checklistResult.object("field").isEmpty else { throw CocoaError(.coderReadCorrupt) }
             let finalEditor = try await query("editDraft", [try json([
-                "id": snapshot.taskID, "draft": checklistResult.object("draft"), "checklist": checklist])])
+                "id": snapshot.taskID, "draft": checklistResult.object("draft"), "checklist": checklist, "displayValues": true])])
             try requireOwnedRestore()
             var restoredQueue: [TaskScheduleEdit] = []
             for item in queue {
@@ -41144,7 +41145,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !result.object("draft").isEmpty, result["checklist"] is [CoreObject],
               !result.object("field").isEmpty else { throw CocoaError(.coderReadCorrupt) }
         let editor = try await query("editDraft", [try json([
-            "id": id, "draft": result.object("draft"), "checklist": result.objects("checklist")])])
+            "id": id, "draft": result.object("draft"), "checklist": result.objects("checklist"), "displayValues": true])])
         guard taskPresented, viewedTaskID == id, taskChecklistSession == session else { throw CancellationError() }
         taskEditor = editor
         taskChecklist = result.objects("checklist")
@@ -43611,8 +43612,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 guard ownedGuard?() != false else { return }
                 if taskEditor.isEmpty {
-                    let editor = try await query("editorModel", [id])
+                    var editor = try await query("editorModel", [id])
                     guard ownedGuard?() != false else { return }
+                    if !editor.flag("readOnly") {
+                        let hydrated = try await query("editDraft", [try json([
+                            "id": id, "draft": editor.object("draft"), "displayValues": true])])
+                        guard ownedGuard?() != false else { return }
+                        editor = hydrated
+                    }
                     await readTaskEditorSectionHelp(editor)
                     guard ownedGuard?() != false, taskPresented, viewedTaskID == id, taskChecklistSession == session else { return }
                     if var intent = taskOpeningIntent {

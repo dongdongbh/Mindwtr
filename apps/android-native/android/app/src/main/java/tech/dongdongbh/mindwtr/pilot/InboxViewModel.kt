@@ -772,11 +772,16 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     internal fun owe(action: FailedAction) { failedAction = action }
 
 
+    private fun addRows(runtime: CoreHost, id: String, model: JSONObject) {
+        model.put("displayValues", runtime.editTaskDraft(id, model.getJSONObject("draft").toString(), "").optJSONObject("displayValues"))
+    }
+
     private fun readEditor(runtime: CoreHost, id: String): EditorModel {
         val model = runtime.taskEditorModel(id)
         val view = runtime.taskView(JSONObject().put("id", id).toString())
         val field = if (view.getBoolean("readOnly")) null
             else runtime.editTaskChecklist(id, model.getJSONObject("draft").toString(), view.getJSONArray("checklistBase").toString(), "").getJSONObject("field")
+        field?.let { addRows(runtime, id, model) }
         return EditorModel.of(model, view, field)
     }
 

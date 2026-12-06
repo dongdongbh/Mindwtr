@@ -121,7 +121,7 @@ val LABEL_KEYS = listOf(
     "settings.gmailCaptureDisconnected", "settings.gmailCaptureRevokeManually", "settings.gmailCaptureAuthFailed",
     "settings.gmailCaptureNetworkFailed", "settings.gmailCaptureConfigFailed", "settings.gmailCaptureStorageFailed", "settings.gmailCaptureFailed",
 
-    "task.completeBackdateHintMobile", "task.editCompletedAt",
+    "task.completeBackdateHintMobile", "task.editCompletedAt", "task.completedAtPromptTitle", "agenda.overdue",
 
     "quickAdd.audioRecord", "quickAdd.audioStop", "quickAdd.audioRecording", "quickAdd.audioProcessing", "quickAdd.speechNotConfigured",
     "quickAdd.audioPermissionTitle", "quickAdd.audioPermissionBody", "quickAdd.audioErrorTitle", "sandbox.unavailable",

@@ -677,7 +677,7 @@ class CoreHost(
 
 
     fun editTaskDraft(id: String, draftJson: String, editJson: String, checklistJson: String = ""): JSONObject =
-        callAsync("editDraft", JSONObject().put("id", id).put("draft", JSONObject(draftJson))
+        callAsync("editDraft", JSONObject().put("id", id).put("draft", JSONObject(draftJson)).put("displayValues", true)
             .apply { if (editJson.isNotEmpty()) put("edit", JSONObject(editJson)) }
             .apply { if (checklistJson.isNotEmpty()) put("checklist", JSONArray(checklistJson)) }.toString())
 

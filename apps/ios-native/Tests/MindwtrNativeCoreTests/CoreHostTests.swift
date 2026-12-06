@@ -43889,4 +43889,45 @@ extension CoreHostTests {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         await reopened.close()
     }
+
+    func testEditDraftDisplayValuesOnlyWhenAsked() async throws {
+        let writer = host()
+        _ = try await writer.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await writer.call("captureSubmit", argumentsJSON: capture(writer, title: "Display values task", id: id))
+        await writer.close()
+        let sqlite = try SQLiteBridge(url: database)
+        _ = try sqlite.execute("UPDATE tasks SET status = ?, dueDate = ?, priority = ? WHERE id = ?", parametersJSON: json([
+            "next", "2020-01-02", "high", id,
+        ]))
+        sqlite.close()
+
+        let core = host()
+        _ = try await core.start()
+        let opening = try object(await core.call("editorModel", argumentsJSON: json([id])))
+        XCTAssertNil(opening["displayValues"])
+        let draft = try XCTUnwrap(opening["draft"] as? [String: Any])
+
+        let plain = try object(await core.call("editDraft", argumentsJSON: json([json([
+            "id": id, "draft": draft,
+        ])])))
+        XCTAssertNil(plain["displayValues"])
+        for field in TaskEditorRowValue.fields {
+            XCTAssertNil(TaskEditorRowValue.read(plain, field: field), "plain editDraft must omit \(field)")
+        }
+
+        let opted = try object(await core.call("editDraft", argumentsJSON: json([json([
+            "id": id, "draft": draft, "displayValues": true,
+        ])])))
+        for field in TaskEditorRowValue.fields {
+            let value = try XCTUnwrap(TaskEditorRowValue.read(opted, field: field), "displayValues missing \(field)")
+            XCTAssertFalse(value.text.isEmpty, "displayValues empty for \(field)")
+        }
+        XCTAssertEqual(TaskEditorRowValue.read(opted, field: "status"), TaskEditorRowValue(text: "Next", tone: .value))
+        XCTAssertEqual(TaskEditorRowValue.read(opted, field: "priority"), TaskEditorRowValue(text: "High", tone: .value))
+        XCTAssertEqual(TaskEditorRowValue.read(opted, field: "dueDate")?.tone, .danger)
+        XCTAssertEqual(TaskEditorRowValue.read(opted, field: "energyLevel")?.tone, .placeholder)
+        XCTAssertEqual(TaskEditorRowValue.read(opted, field: "assignedTo")?.tone, .placeholder)
+        await core.close()
+    }
 }
