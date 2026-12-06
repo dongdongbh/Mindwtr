@@ -27,6 +27,12 @@ class AboutEndpointsTest {
         for (port in listOf("", "0", "65536", "-1", "80a", "example.test:80")) assertNull(port, aboutStub(port))
     }
 
+    @Test fun theDeviceModelJoinsMakerAndModelAndSkipsBlanks() {
+        assertEquals("samsung SM-S911U", aboutDeviceModel("samsung", "SM-S911U"))
+        assertEquals("Pixel 9 Pro Fold", aboutDeviceModel(" ", " Pixel 9 Pro Fold "))
+        assertEquals("", aboutDeviceModel(null, null))
+    }
+
     @Test fun thisVariantFollowsTheRule() {
         if (BuildConfig.BUILD_TYPE != "release") assertEquals("", aboutFeedbackEndpoint(BuildConfig.BUILD_TYPE, BuildConfig.FEEDBACK_ENDPOINT_URL, null))
     }

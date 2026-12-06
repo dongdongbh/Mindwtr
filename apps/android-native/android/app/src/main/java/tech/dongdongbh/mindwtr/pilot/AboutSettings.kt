@@ -96,6 +96,7 @@ fun aboutAppInfo(): String {
         .put("platform", "android")
         .put("platformVersion", Build.VERSION.SDK_INT)
         .put("osRelease", Build.VERSION.RELEASE ?: "")
+        .put("deviceModel", aboutDeviceModel(Build.MANUFACTURER, Build.MODEL))
         .put("feedbackEndpointUrl", aboutFeedbackEndpoint(BuildConfig.BUILD_TYPE, BuildConfig.FEEDBACK_ENDPOINT_URL, stub))
         .put("analyticsHeartbeatUrl", stub?.let { "$it/heartbeat" } ?: BuildConfig.ANALYTICS_HEARTBEAT_URL)
         .put("analyticsHeartbeatChannel", BuildConfig.ANALYTICS_HEARTBEAT_CHANNEL)
@@ -104,6 +105,9 @@ fun aboutAppInfo(): String {
         .toString()
 }
 
+
+internal fun aboutDeviceModel(manufacturer: String?, model: String?): String =
+    listOfNotNull(manufacturer?.trim()?.takeIf { it.isNotEmpty() }, model?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" ")
 
 internal fun aboutStub(port: String): String? = port.trim().toIntOrNull()?.takeIf { it in 1..65535 }?.let { "http://127.0.0.1:$it" }
 

@@ -76,6 +76,15 @@ final class NativeAnalyticsHeartbeatHostTests: XCTestCase {
         XCTAssertEqual(encoded["analyticsHeartbeatChannel"] as? String, "")
         XCTAssertEqual(encoded["isPad"] as? Bool, true)
         XCTAssertEqual(encoded["isDev"] as? Bool, false)
+        XCTAssertEqual(encoded["deviceModel"] as? String, "")
+    }
+
+    func testAppInfoCarriesTheDeviceModel() throws {
+        let encoded = try object(NativeAppInfo.encode(info: [:], bundleIdentifier: "tech.dongdongbh.mindwtr", systemVersion: "17.5.1",
+            isPad: false, isDev: false, deviceModel: "iPhone13,2"))
+        XCTAssertEqual(encoded["deviceModel"] as? String, "iPhone13,2")
+        XCTAssertEqual(NativeAppInfo.machineIdentifier(environment: ["SIMULATOR_MODEL_IDENTIFIER": "iPhone13,2"]), "iPhone13,2")
+        XCTAssertFalse(NativeAppInfo.machineIdentifier(environment: [:]).isEmpty)
     }
 
     func testDevelopmentAndTestBundlesNeverGetAHeartbeatURL() throws {

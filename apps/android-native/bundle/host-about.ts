@@ -19,7 +19,8 @@ const isAppInfo = (value: unknown): value is NativeAppInfo => {
         && (typeof info.platformVersion === 'string' || typeof info.platformVersion === 'number')
         && (info.githubReleasesApi === undefined || typeof info.githubReleasesApi === 'string')
         && (info.releaseCandidateUpdates === undefined || typeof info.releaseCandidateUpdates === 'boolean')
-        && (info.isPad === undefined || typeof info.isPad === 'boolean');
+        && (info.isPad === undefined || typeof info.isPad === 'boolean')
+        && (info.deviceModel === undefined || typeof info.deviceModel === 'string');
 };
 
 

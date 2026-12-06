@@ -91,3 +91,4 @@ Changes collected since the latest stable release.
 - Mindwtr is now fully available in Indonesian (Bahasa Indonesia).
 
 - Desktop: the task editor reads like a form. Status, Destination, dates, Repeat, Priority, Energy, Estimate and Person are now one-line rows with the label on the left and the value on the right, in color; click a row (or press Enter) to change it, and date popovers show the calendar and quick dates at once. Notes sit right under the title on every app, and the in-row editor scrolls with the list while Save and Cancel stay in view. (#1302)
+- The daily anonymous diagnostics heartbeat on iOS and Android now includes the device model (for example iPhone13,2), so problems on specific devices such as foldables and tablets can be found. Turning off diagnostics in Settings stops it.

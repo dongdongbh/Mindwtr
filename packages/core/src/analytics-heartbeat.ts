@@ -17,6 +17,7 @@ type SendHeartbeatRequestOptions = {
     channel?: string | null;
     appVersion?: string | null;
     deviceClass?: string | null;
+    deviceModel?: string | null;
     osMajor?: string | null;
     locale?: string | null;
     storage: StorageLike;
@@ -34,6 +35,11 @@ export const HEARTBEAT_LAST_SENT_DAY_KEY = 'mindwtr-analytics-last-heartbeat-day
 export const HEARTBEAT_OPT_OUT_SENT_KEY = 'mindwtr-analytics-opt-out-sent';
 
 const trimValue = (value: string | null | undefined): string => String(value ?? '').trim();
+
+const DEVICE_MODEL_MAX_LENGTH = 64;
+
+const deviceModelValue = (value: string | null | undefined): string =>
+    String(value ?? '').replace(/[^A-Za-z0-9 ,._()+-]/g, '').trim().slice(0, DEVICE_MODEL_MAX_LENGTH);
 
 const getIsoDay = (now: Date): string => now.toISOString().slice(0, 10);
 
@@ -58,6 +64,7 @@ const buildHeartbeatPayload = (
     const channel = trimValue(options.channel);
     const appVersion = trimValue(options.appVersion);
     const deviceClass = trimValue(options.deviceClass);
+    const deviceModel = deviceModelValue(options.deviceModel);
     const osMajor = trimValue(options.osMajor);
     const locale = trimValue(options.locale);
 
@@ -79,6 +86,7 @@ const buildHeartbeatPayload = (
         payload.analytics_enabled = 'false';
     }
     if (deviceClass) payload.device_class = deviceClass;
+    if (deviceModel) payload.device_model = deviceModel;
     if (osMajor) payload.os_major = osMajor;
     if (locale) payload.locale = locale;
     return payload;
@@ -205,6 +213,7 @@ export type MobileHeartbeatDevice = {
 
     osRelease?: string | null;
     isPad?: boolean;
+    deviceModel?: string | null;
     locale: string;
 
     isDev: boolean;
@@ -290,6 +299,7 @@ async function buildMobileHeartbeatOptions(config: MobileAnalyticsHeartbeatConfi
         channel,
         appVersion: config.appVersion,
         deviceClass: getMobileDeviceClass(device.platform, device.isPad),
+        deviceModel: device.deviceModel,
         osMajor: getMobileOsMajor(device.platform, device.platformVersion, device.osRelease),
         locale: device.locale,
         storage: device.storage,

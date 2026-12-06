@@ -383,6 +383,15 @@ describe('the mobile heartbeat (React Native and the native hosts)', () => {
         expect(d.bodies[0].profile_id).toBeUndefined();
     });
 
+    it('omits device_model when the device gives none and caps a long one at 64 characters', async () => {
+        const d = device();
+        await expect(sendMobileDailyHeartbeat(config, {}, d.value)).resolves.toBe(true);
+        expect(d.bodies[0].device_model).toBeUndefined();
+        const long = device();
+        await expect(sendMobileDailyHeartbeat(config, {}, { ...long.value, deviceModel: 'A'.repeat(80) })).resolves.toBe(true);
+        expect(long.bodies[0].device_model).toBe('A'.repeat(64));
+    });
+
     it('sends the synced profile id and keeps the made distinct id', async () => {
         const d = device();
         await expect(sendMobileDailyHeartbeat(config, { analyticsProfileId: 'profile-1' }, d.value)).resolves.toBe(true);

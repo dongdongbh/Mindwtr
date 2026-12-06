@@ -357,6 +357,16 @@ describe('native host contract: Settings › About against RN\'s frozen fixture'
         expect(bound.events.filter((event) => event[0] === 'fetch')).toHaveLength(1);
     });
 
+    it('sends the device model with the heartbeat and drops characters outside the model alphabet', async () => {
+        const bound = device({ heartbeatUrl: 'https://analytics.example.test/', version: '1.4.0', releaseVersion: 'v1.4.0' });
+        bound.host.app = { ...bound.host.app, platform: 'android', platformVersion: 36, osRelease: '16', deviceModel: ' samsung SM-F966U\u0000<x> ' };
+        const contract = await openContract(bound, 'en', {}, 'analyticsAbout');
+        expect(value(await contract.sendAboutHeartbeat())).toEqual({ sent: true });
+        const sent = bound.events.filter((event) => event[0] === 'fetch')[0][1] as { body: Record<string, string> };
+        expect(sent.body.device_model).toBe('samsung SM-F966Ux');
+        expect(sent.body.device_class).toBe('phone');
+    });
+
     it('sends RN\'s opt-out event once after the opt-out is saved, and re-arms it after opting back in', async () => {
         const bound = device({ heartbeatUrl: 'https://analytics.example.test/', storage: { 'mindwtr-analytics-distinct-id': 'rn-id' } });
         bound.host.app = { ...bound.host.app, platform: 'ios', platformVersion: '17.5.1', osRelease: '17.5.1' };

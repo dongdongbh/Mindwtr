@@ -1127,7 +1127,8 @@ struct MindwtrNativeApp: App {
         let isDev = false
         #endif
         NativeAppInfo.install(NativeAppInfo.encode(info: Bundle.main.infoDictionary ?? [:], bundleIdentifier: Bundle.main.bundleIdentifier,
-            systemVersion: UIDevice.current.systemVersion, isPad: UIDevice.current.userInterfaceIdiom == .pad, isDev: isDev))
+            systemVersion: UIDevice.current.systemVersion, isPad: UIDevice.current.userInterfaceIdiom == .pad, isDev: isDev,
+            deviceModel: NativeAppInfo.machineIdentifier()))
     }
     @State private var model = NativeAppModel.shared
     @StateObject private var workspace = NativeAppModel.session
