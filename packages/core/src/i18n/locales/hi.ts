@@ -670,6 +670,8 @@ export const hiOverrides: Record<string, string> = {
         'board.hint': 'खींचने के लिए दबाए रखें • हटाने के लिए बाएं स्वाइप करें',
         'board.dragTask': 'कार्य खींचें',
         'board.delete': 'मिटाना',
+        'board.showColumn': '{column} कॉलम दिखाएँ ({count} कार्य)',
+        'board.hideColumn': '{column} कॉलम छिपाएँ',
         'calendar.title': 'कैलेंडर',
         'calendar.addTask': 'नया कार्य जोड़ें...',
         'calendar.schedulePlaceholder': 'शेड्यूल करने के लिए कार्य खोजें...',

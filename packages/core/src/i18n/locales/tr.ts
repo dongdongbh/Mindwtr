@@ -674,6 +674,8 @@ export const trOverrides: Record<string, string> = {
         'board.hint': 'Sürüklemek için basılı tutun • Silmek için sola kaydırın',
         'board.dragTask': 'Görevi sürükleyin',
         'board.delete': 'Silmek',
+        'board.showColumn': '{column} sütununu göster ({count} görev)',
+        'board.hideColumn': '{column} sütununu gizle',
         'calendar.title': 'Takvim',
         'calendar.addTask': 'Yeni görev ekle...',
         'calendar.schedulePlaceholder': 'Zamanlanacak görevleri arayın...',

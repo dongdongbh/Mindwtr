@@ -891,6 +891,8 @@ export const svOverrides: Record<string, string> = {
         'board.hint': 'Håll för att dra • Svep vänster för att ta bort',
         'board.dragTask': 'Dra uppgift',
         'board.delete': 'Ta bort',
+        'board.showColumn': 'Visa kolumnen {column} ({count} uppgifter)',
+        'board.hideColumn': 'Dölj kolumnen {column}',
 
         'calendar.title': 'Kalender',
         'calendar.tasksAndEvents': 'Uppgifter och externa händelser efter datum',

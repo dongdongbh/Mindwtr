@@ -909,6 +909,8 @@ export const jaOverrides: Record<string, string> = {
         'board.hint': '長押しでドラッグ・左スワイプで削除',
         'board.dragTask': 'タスクをドラッグ',
         'board.delete': '削除',
+        'board.showColumn': '{column}列を表示（{count}件のタスク）',
+        'board.hideColumn': '{column}列を非表示',
 
 
         'calendar.title': 'カレンダー',

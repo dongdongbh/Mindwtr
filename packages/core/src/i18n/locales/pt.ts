@@ -679,6 +679,8 @@ export const ptOverrides: Record<string, string> = {
         'board.hint': 'Segure para arrastar • Deslize para a esquerda para excluir',
         'board.dragTask': 'Arrastar tarefa',
         'board.delete': 'Excluir',
+        'board.showColumn': 'Mostrar coluna {column} ({count} tarefas)',
+        'board.hideColumn': 'Ocultar coluna {column}',
 
 
         'calendar.title': 'Calendário',

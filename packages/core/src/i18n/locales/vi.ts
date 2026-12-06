@@ -803,6 +803,8 @@ export const viOverrides: Record<string, string> = {
         'board.hint': 'Giữ để kéo • Vuốt trái để xóa',
         'board.dragTask': 'Kéo nhiệm vụ',
         'board.delete': 'Xóa',
+        'board.showColumn': 'Hiện cột {column} ({count} nhiệm vụ)',
+        'board.hideColumn': 'Ẩn cột {column}',
 
 
         'calendar.title': 'Lịch',

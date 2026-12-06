@@ -889,6 +889,8 @@ export const idOverrides: Record<string, string> = {
     'board.hint': 'Tahan untuk menyeret • Geser ke kiri untuk menghapus',
     'board.dragTask': 'Seret tugas',
     'board.delete': 'Hapus',
+    'board.showColumn': 'Tampilkan kolom {column} ({count} tugas)',
+    'board.hideColumn': 'Sembunyikan kolom {column}',
 
     'calendar.title': 'Kalender',
     'calendar.tasksAndEvents': 'Tugas dan acara eksternal berdasarkan tanggal',

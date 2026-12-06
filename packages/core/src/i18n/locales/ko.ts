@@ -875,6 +875,8 @@ export const koOverrides: Record<string, string> = {
         'board.hint': '길게 눌러 드래그 • 삭제하려면 왼쪽으로 스와이프하세요.',
         'board.dragTask': '드래그 할 일',
         'board.delete': '삭제',
+        'board.showColumn': '{column} 열 표시 (작업 {count}개)',
+        'board.hideColumn': '{column} 열 숨기기',
 
 
         'calendar.title': '캘린더',

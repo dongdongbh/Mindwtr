@@ -886,6 +886,8 @@ export const ukOverrides: Record<string, string> = {
     "board.hint": "Утримуйте, щоб перетягнути • Проведіть ліворуч, щоб видалити",
     "board.dragTask": "Перетягніть завдання",
     "board.delete": "Видалити",
+    "board.showColumn": "Показати стовпець «{column}» ({count} завдань)",
+    "board.hideColumn": "Сховати стовпець «{column}»",
     "calendar.title": "Календар",
     "calendar.tasksAndEvents": "Завдання та зовнішні події за датою",
     "calendar.today": "Сьогодні",

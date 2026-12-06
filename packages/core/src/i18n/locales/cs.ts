@@ -779,6 +779,8 @@ export const csOverrides: Record<string, string> = {
         'board.hint': 'Podržením táhněte • Přejetím doleva smažete',
         'board.dragTask': 'Táhnout úkol',
         'board.delete': 'Smazat',
+        'board.showColumn': 'Zobrazit sloupec {column} ({count} úkolů)',
+        'board.hideColumn': 'Skrýt sloupec {column}',
         'calendar.title': 'Kalendář',
         'calendar.tasksAndEvents': 'Úkoly a externí události podle data',
         'calendar.today': 'Dnes',

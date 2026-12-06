@@ -682,6 +682,8 @@ export const arOverrides: Record<string, string> = {
         'board.hint': 'اضغط مع الاستمرار للسحب • اسحب لليسار للحذف',
         'board.dragTask': 'مهمة السحب',
         'board.delete': 'يمسح',
+        'board.showColumn': 'إظهار عمود {column} ({count} مهام)',
+        'board.hideColumn': 'إخفاء عمود {column}',
         'calendar.title': 'تقويم',
         'calendar.addTask': 'إضافة مهمة جديدة...',
         'calendar.schedulePlaceholder': 'البحث عن المهام لجدولتها...',

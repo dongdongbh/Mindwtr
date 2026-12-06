@@ -662,6 +662,8 @@ export const ruOverrides: Record<string, string> = {
         'board.hint': 'Удерживайте, чтобы перетащить • Проведите пальцем влево, чтобы удалить',
         'board.dragTask': 'Перетащите задачу',
         'board.delete': 'Удалить',
+        'board.showColumn': 'Показать столбец «{column}» ({count} задач)',
+        'board.hideColumn': 'Скрыть столбец «{column}»',
         'calendar.title': 'Календарь',
         'calendar.addTask': 'Добавить новую задачу...',
         'calendar.schedulePlaceholder': 'Поиск задач для планирования...',

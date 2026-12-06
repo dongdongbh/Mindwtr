@@ -178,7 +178,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `gb` (Vim, Standard), `Alt+B` (Emacs).
 - Code: `apps/desktop/src/components/views/BoardView.tsx`, `apps/desktop/src/components/views/board/BoardFiltersPanel.tsx`
 - Checks: `apps/desktop/src/components/views/BoardView.test.tsx`
-- Notes: Dragging a card to another column changes its status.
+- Notes: Dragging a card to another column changes its status. Each column header has a fold button ("Hide <column> column"). A folded column is a narrow strip with its label and filtered task count; click the strip ("Show <column> column (N tasks)") to open it. Completed starts folded. Fold choices persist per device in localStorage `mindwtr:view:board:v1` (`foldedColumns`). A card dropped on a folded strip moves to that status.
 
 ## Timeline
 

@@ -900,6 +900,8 @@ export const zhHant: Record<string, string> = {
         'board.hint': '長按拖動 • 左滑刪除',
         'board.dragTask': '拖動任務',
         'board.delete': '刪除',
+        'board.showColumn': '顯示「{column}」欄（{count} 個任務）',
+        'board.hideColumn': '隱藏「{column}」欄',
         'calendar.title': '日曆',
         'calendar.tasksAndEvents': '按日期查看任務和外部日程',
         'calendar.today': '今天',

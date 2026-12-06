@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: you can now fold any Board column into a thin strip that shows its name and task count. Click the button in the column header to fold it, and click the strip to open it again. The Completed column starts folded, and Mindwtr remembers your choice on this device. A folded strip still takes dropped cards, so dropping a card on Completed still completes the task. (#1649)
+
 - Focus: in a Sequential project or section, the first task in the list can now be starred from its menu, even when a later task is already starred or due today. A task in the Inbox shows "Clarify this task" instead of "Complete the earlier sequential action". On desktop, the star in the task editor and the Focus shortcut now follow the same rule as the menu. Before, the editor let you star a later step, which then blocked the first one. (#1647)
 
 - Desktop: you can now record your own global quick add shortcut. Go to Settings › General › Input, click Record next to Global quick add shortcut, and press the keys. Mindwtr won't take a combination that types a character, one that other apps use for commands such as copy or paste, or one that macOS keeps for itself (Cmd+Space, Ctrl+Space, Cmd+Tab). On Windows and Linux, if another app or the system already has the combination, your previous shortcut keeps working and Mindwtr tells you. Before, Mindwtr turned the shortcut off. If your saved shortcut is busy when Mindwtr starts, Mindwtr keeps your choice and tries it again at the next start. On Wayland, the setting now says the shortcut often doesn't work there. (#1645)

@@ -957,6 +957,8 @@ export const itOverrides: Record<string, string> = {
         'board.hint': 'Tieni premuto per trascinare • Scorri a sinistra per eliminare',
         'board.dragTask': 'Trascina attività',
         'board.delete': 'Elimina',
+        'board.showColumn': 'Mostra colonna {column} ({count} attività)',
+        'board.hideColumn': 'Nascondi colonna {column}',
 
 
         'calendar.title': 'Calendario',

@@ -892,6 +892,8 @@ export const daOverrides: Record<string, string> = {
     'board.hint': 'Hold nede for at trække • Stryg til venstre for at slette',
     'board.dragTask': 'Træk opgave',
     'board.delete': 'Slet',
+    'board.showColumn': 'Vis kolonnen {column} ({count} opgaver)',
+    'board.hideColumn': 'Skjul kolonnen {column}',
     'calendar.title': 'Kalender',
     'calendar.tasksAndEvents': 'Opgaver og eksterne arrangementer efter dato',
     'calendar.today': 'I dag',

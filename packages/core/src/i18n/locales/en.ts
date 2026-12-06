@@ -907,6 +907,8 @@ export const en: Record<string, string> = {
         'board.hint': 'Hold to drag • Swipe left to delete',
         'board.dragTask': 'Drag task',
         'board.delete': 'Delete',
+        'board.showColumn': 'Show {column} column ({count} tasks)',
+        'board.hideColumn': 'Hide {column} column',
 
 
         'calendar.title': 'Calendar',

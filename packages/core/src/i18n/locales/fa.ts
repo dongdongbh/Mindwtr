@@ -896,6 +896,8 @@ export const faOverrides: Record<string, string> = {
         'board.hint': 'برای کشیدن نگه دارید • برای حذف به چپ بکشید',
         'board.dragTask': 'کشیدن کار',
         'board.delete': 'حذف',
+        'board.showColumn': 'نمایش ستون {column} ({count} کار)',
+        'board.hideColumn': 'پنهان کردن ستون {column}',
 
         'calendar.title': 'تقویم',
         'calendar.tasksAndEvents': 'کارها و رویدادهای خارجی بر اساس تاریخ',

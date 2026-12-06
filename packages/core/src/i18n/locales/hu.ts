@@ -877,6 +877,8 @@ export const huOverrides: Record<string, string> = {
     'board.hint': 'Tartsa lenyomva a húzáshoz • Húzza balra a törléshez',
     'board.dragTask': 'Feladat húzása',
     'board.delete': 'Törlés',
+    'board.showColumn': '{column} oszlop megjelenítése ({count} feladat)',
+    'board.hideColumn': '{column} oszlop elrejtése',
     'calendar.title': 'Naptár',
     'calendar.tasksAndEvents': 'Feladatok és külső események dátum szerint',
     'calendar.today': 'Ma',

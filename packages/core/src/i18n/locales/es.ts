@@ -873,6 +873,8 @@ export const esOverrides: Record<string, string> = {
 'board.hint': "Mantén pulsado para arrastrar • Desliza a la izquierda para eliminar",
 'board.dragTask': "Arrastrar tarea",
 'board.delete': "Eliminar",
+'board.showColumn': "Mostrar columna {column} ({count} tareas)",
+'board.hideColumn': "Ocultar columna {column}",
 'calendar.title': "Calendario",
 'calendar.tasksAndEvents': "Tareas y eventos externos por fecha",
 'calendar.today': "Hoy",

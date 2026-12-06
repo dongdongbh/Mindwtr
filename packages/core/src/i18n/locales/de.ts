@@ -742,6 +742,8 @@ export const deOverrides: Record<string, string> = {
         'board.hint': 'Halten zum Verschieben • Zum Löschen nach links wischen',
         'board.dragTask': 'Aufgabe verschieben',
         'board.delete': 'Löschen',
+        'board.showColumn': 'Spalte {column} anzeigen ({count} Aufgaben)',
+        'board.hideColumn': 'Spalte {column} ausblenden',
 
 
         'calendar.title': 'Kalender',

@@ -666,6 +666,8 @@ export const plOverrides: Record<string, string> = {
         'board.hint': 'Przytrzymaj, aby przeciągnąć • Przesuń w lewo, aby usunąć',
         'board.dragTask': 'Przeciągnij zadanie',
         'board.delete': 'Usuń',
+        'board.showColumn': 'Pokaż kolumnę {column} ({count} zadań)',
+        'board.hideColumn': 'Ukryj kolumnę {column}',
         'calendar.title': 'Kalendarz',
         'calendar.addTask': 'Dodaj nowe zadanie...',
         'calendar.schedulePlaceholder': 'Wyszukaj zadania, aby zaplanować...',

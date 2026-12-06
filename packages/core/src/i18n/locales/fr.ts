@@ -769,6 +769,8 @@ export const frOverrides: Record<string, string> = {
         'board.hint': 'Maintenez enfoncé pour faire glisser • Balayez vers la gauche pour supprimer.',
         'board.dragTask': 'Déplacer la tâche',
         'board.delete': 'Supprimer',
+        'board.showColumn': 'Afficher la colonne {column} ({count} tâches)',
+        'board.hideColumn': 'Masquer la colonne {column}',
 
 
         'calendar.title': 'Calendrier',
