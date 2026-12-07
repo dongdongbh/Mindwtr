@@ -102,7 +102,7 @@ val LABEL_KEYS = listOf(
     "projects.reviewAt", "projects.sectionPlaceholder", "projects.moveUp", "projects.moveDown", "projects.deleteSectionConfirm", "projects.moveSectionToProject", "common.add",
     "projects.parallel", "projects.sequential", "projects.perSection", "projects.perSectionTooltip", "projects.sequenceMode",
 
-    "projects.moveProjectFailed", "areas.manage", "projects.manageAreas", "projects.renameArea", "areas.new", "areas.nameExists", "projects.changeColor", "common.rename", "projects.sortByName", "projects.sortByColor", "projects.colorNone", "projects.color", "projects.useAreaColor",
+    "projects.moveProjectFailed", "areas.manage", "projects.manageAreas", "projects.renameArea", "areas.new", "areas.nameExists", "projects.changeColor", "common.rename", "projects.sortByName", "projects.sortByColor", "projects.colorNone", "projects.color", "projects.useAreaColor", "sort.label",
 
     "settings.gettingStartedContentContinueTitle", "settings.gettingStartedContentContinueDesc", "onboarding.startFreshTitle",
 

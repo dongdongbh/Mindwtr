@@ -130,6 +130,7 @@ const core = (mode, db = pullDatabase()) => JSON.parse(execFileSync('bun', ['-e'
                 language: settings.language ?? null, focusTaskLimit: settings.gtd?.focusTaskLimit ?? null },
             areas: live(store()._allAreas).filter((area) => area.name === names.area).length,
             areaId: live(store()._allAreas).find((area) => area.name === names.area)?.id ?? null,
+            areaColor: live(store()._allAreas).find((area) => area.name === names.area)?.color ?? null,
             areaOrder: live(store()._allAreas).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)).map((area) => area.id),
             task: task && { id: task.id, status: task.status, rev: task.rev ?? null, checklist: (task.checklist ?? []).map((item) => [item.title, item.isCompleted]),
                 section: layout && { titleKey: layout.titleKey, open: layout.open } },
@@ -412,12 +413,16 @@ try {
     const placed = core('views');
     const at = placed.areaOrder.indexOf(placed.areaId);
     check(at > 0, `(d) the new area ${names.area} is stored after another area (place ${at + 1} of ${placed.areaOrder.length})`);
-    const step = async (direction, expected) => {
-        const { node } = await revealTagged(`manage-area-${direction}-${placed.areaId}`, `the ${direction} arrow of ${names.area}`);
+    const menuItem = async (tag, description) => {
+        const { node } = await revealTagged(`manage-area-more-${placed.areaId}`, `the … menu of ${names.area}`);
         await tap(node);
+        await tap(tagged(await waitFor(description, (current) => tagged(current, tag), 10_000), tag));
+    };
+    const step = async (direction, expected) => {
+        await menuItem(`manage-area-${direction}-${placed.areaId}`, `Move ${direction} in the … menu of ${names.area}`);
         await waitFor(`${names.area} stored at place ${expected + 1}`, () => core('views').areaOrder.indexOf(placed.areaId) === expected, 30_000);
         nodes = await waitFor(`the Areas rows redrawn`, (current) => {
-            const row = (id) => current.find((item) => (item['resource-id'] ?? '').split('/').pop() === `manage-area-up-${id}`);
+            const row = (id) => current.find((item) => (item['resource-id'] ?? '').split('/').pop() === `manage-area-more-${id}`);
             const mine = row(placed.areaId);
             const other = row(placed.areaOrder[at - 1]);
             return mine && other && (direction === 'up' ? box(mine)[1] < box(other)[1] : box(mine)[1] > box(other)[1]);
@@ -426,11 +431,19 @@ try {
     };
     shot('manage-areas-before');
     await step('up', at - 1);
-    check(true, `(d) Settings › Manage › Areas: ↑ stores ${names.area} one place up and the list shows it above its old neighbour`);
+    check(true, `(d) Settings › Manage › Areas: … › Move up stores ${names.area} one place up and the list shows it above its old neighbour`);
     await step('down', at);
-    check(true, `(d) ↓ stores ${names.area} back in its place`);
-    const sortName = (await revealTagged('manage-area-sortName', 'Sort by name')).node;
-    check(Boolean(sortName) && Boolean(tagged(await screen(), 'manage-area-sortColor')), '(d) Settings › Manage › Areas offers Sort by name and Sort by color');
+    check(true, `(d) … › Move down stores ${names.area} back in its place`);
+    check(core('views').areaColor !== null, `(d) ${names.area} starts with a color`);
+    await menuItem(`manage-area-color-none-${placed.areaId}`, `Color: None in the … menu of ${names.area}`);
+    await waitFor(`${names.area} stored with no color`, () => core('views').areaColor === null, 30_000);
+    shot('manage-areas-color-none');
+    check(true, `(d) … › Color: None clears the color of ${names.area}`);
+    const { node: sortMenu } = await revealTagged('manage-area-sort', 'the Sort menu');
+    await tap(sortMenu);
+    nodes = await waitFor('the Sort menu items', (current) => tagged(current, 'manage-area-sortName') && tagged(current, 'manage-area-sortColor'), 10_000);
+    check(true, '(d) Settings › Manage › Areas › Sort offers Sort by name and Sort by color');
+    sh('input keyevent KEYCODE_BACK');
 
 
     nodes = await openSettings(english, 'gtd', 'gtd');

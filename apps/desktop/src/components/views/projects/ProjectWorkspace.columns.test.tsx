@@ -183,7 +183,6 @@ const renderWorkspace = ({ store = {}, props = {}, layout }: RenderOptions = {})
                 isCreatingProject={false}
                 language="en"
                 onDuplicateProject={vi.fn()}
-                onManageAreas={vi.fn()}
                 onRequestQuickArea={vi.fn()}
                 onToggleShowCompletedTasks={vi.fn()}
                 requestConfirmation={vi.fn()}

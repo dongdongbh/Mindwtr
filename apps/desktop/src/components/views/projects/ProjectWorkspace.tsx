@@ -376,7 +376,6 @@ type ProjectWorkspaceProps = {
     onDuplicateProject: (projectId: string) => Promise<void> | void;
     onConvertProjectToSection?: (projectId: string) => Promise<void> | void;
 
-    onManageAreas: () => void;
 
     onRequestQuickArea: (projectId: string) => void;
 
@@ -418,7 +417,6 @@ export function ProjectWorkspace({
     language,
     onDuplicateProject,
     onConvertProjectToSection,
-    onManageAreas,
     onRequestQuickArea,
     onToggleShowCompletedTasks,
     requestConfirmation,
@@ -1963,7 +1961,6 @@ export function ProjectWorkspace({
                                             const current = getMutableSelectedProject();
                                             if (current) onRequestQuickArea(current.id);
                                         }}
-                                        onManageAreas={onManageAreas}
                                         onAreaChange={(value) => {
                                             updateMutableSelectedProject({ areaId: value === noAreaId ? undefined : value });
                                         }}

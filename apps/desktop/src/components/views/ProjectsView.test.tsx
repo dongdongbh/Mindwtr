@@ -72,19 +72,6 @@ vi.mock('../PromptModal', () => ({
     ),
 }));
 
-vi.mock('./projects/AreaManagerModal', () => ({
-    AreaManagerModal: ({ newAreaName, onChangeNewAreaName, onCreateArea }: {
-        newAreaName: string;
-        onChangeNewAreaName: (event: { target: { value: string } }) => void;
-        onCreateArea: () => void;
-    }) => (
-        <>
-            <input aria-label="New area name" value={newAreaName} onChange={onChangeNewAreaName} />
-            <button type="button" onClick={onCreateArea}>Create area</button>
-        </>
-    ),
-}));
-
 vi.mock('./projects/ProjectsSidebar', () => ({
     ProjectsSidebar: ({
         collapseLabel,
@@ -127,14 +114,12 @@ vi.mock('./projects/ProjectWorkspace', () => ({
         projectsSidebarCollapsed,
         onToggleProjectsSidebar,
         onRequestQuickArea,
-        onManageAreas,
         onConvertProjectToSection,
         taskDragEndRef,
     }: {
         projectsSidebarCollapsed?: boolean;
         onToggleProjectsSidebar?: () => void;
         onRequestQuickArea?: (projectId: string) => void;
-        onManageAreas?: () => void;
         onConvertProjectToSection?: (projectId: string) => void;
         taskDragEndRef: RefObject<((event: DragEndEvent) => void) | null>;
     }) => {
@@ -142,7 +127,6 @@ vi.mock('./projects/ProjectWorkspace', () => ({
         return (
         <div data-testid="project-workspace">
             Workspace
-            {onManageAreas && <button type="button" onClick={onManageAreas}>Manage areas</button>}
             {onConvertProjectToSection && <button type="button" onClick={() => onConvertProjectToSection('project-1')}>Convert project</button>}
             {onRequestQuickArea && (
                 <button type="button" onClick={() => onRequestQuickArea('project-1')}>Request quick area</button>
@@ -212,10 +196,7 @@ vi.mock('./projects/useAreaSidebarState', () => ({
         sortedAreas: [],
         areaById: new Map(),
         areaFilterLabel: null,
-        areaSensors: [],
         toggleAreaCollapse: vi.fn(),
-        handleAreaDragEnd: vi.fn(),
-        handleDeleteArea: vi.fn(),
     }),
 }));
 
@@ -554,19 +535,12 @@ describe('ProjectsView', () => {
         expect(useTaskStore.getState()._allAreas).toContainEqual(createdArea);
     });
 
-    it('refuses a new area named like a live area in both create flows and keeps the typed name', async () => {
+    it('refuses a new area named like a live area in the quick area flow and keeps the typed name', async () => {
         const now = '2026-08-31T12:00:00.000Z';
         const home: Area = { id: 'area-home', name: 'Home', order: 0, color: '#22c55e', createdAt: now, updatedAt: now };
         const addArea = vi.fn();
         projectsViewStoreOverrides.current = { addArea, areas: [home] };
         render(<ProjectsView />);
-
-
-        fireEvent.click(screen.getByRole('button', { name: 'Manage areas' }));
-        fireEvent.change(screen.getByLabelText('New area name'), { target: { value: ' home ' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Create area' }));
-        expect(addArea).not.toHaveBeenCalled();
-        expect(screen.getByLabelText('New area name')).toHaveValue(' home ');
 
 
         quickAreaName.current = 'HOME';

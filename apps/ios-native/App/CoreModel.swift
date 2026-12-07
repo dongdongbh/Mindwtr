@@ -1179,10 +1179,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectSectionOrderOptions: CoreObject = [:]
     private(set) var projectSectionError: String?
     private(set) var projectSectionReadError: String?
-    private(set) var areaManagerPresented = false {
-        didSet { if areaManagerPresented { foregroundSyncIntent = nil } }
-    }
-    private(set) var areaManagerProjectID: String?
     private(set) var areaCreateOptions: CoreObject = [:]
     private(set) var areaCreateName = ""
     private(set) var areaCreateColor = ""
@@ -1606,25 +1602,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsAreaCreatePresented = false
     private(set) var settingsAreaCreateAwaitingRefresh = false
     private(set) var areaColorOptions: CoreObject = [:]
-    private(set) var expandedAreaColorID: String?
-    private(set) var areaColorIntentID: String?
-    private(set) var areaColorIntentColor: String?
     private(set) var areaColorError: String?
     private(set) var areaColorReadError: String?
     private(set) var areaOrderOptions: CoreObject = [:]
-    private(set) var areaOrderIntent: CoreObject?
     private(set) var areaOrderError: String?
     private(set) var areaOrderReadError: String?
     private(set) var areaRenameEditingID: String?
-    private(set) var areaRenameOriginalName = ""
     private(set) var areaRenameDraft = ""
     private(set) var settingsAreaEditColor = ""
     private(set) var areaRenameError: String?
     private(set) var areaRenameReadError: String?
     private(set) var areaDeleteOptions: CoreObject = [:]
-    private(set) var areaDeleteIntentID: String?
-    private(set) var areaDeleteError: String?
-    private(set) var areaDeleteReadError: String?
     private(set) var projectSelectionMode = false
     private(set) var projectSelectedIDs: [String] = [] {
         didSet { projectSelectedIDBytes = Set(projectSelectedIDs.map { Data($0.utf8) }) }
@@ -3721,23 +3709,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var settingsPersonCreateAcknowledged = false
     private var settingsAreaCreateAcknowledged = false
     private var areaColorExpectedID: String?
-    private var areaColorOptionsCurrent = false
     private var areaOrderExpectedIDs: [String]?
-    private var areaOrderOptionsCurrent = false
     private var areaRenameOpeningExpected: CoreObject?
     private var areaRenameRequest: String?
     private var areaRenameExpectedSourceID: String?
     private var areaRenameCloseAfterRefresh = false
-    private var areaRenameFromSettings = false
     private var settingsAreaEditIndex: Int?
     private var settingsAreaEditOpeningColor = ""
     private(set) var settingsAreaEditAwaitingRefresh = false
     private var areaDeleteRequest: String?
     private var areaDeleteExpectedID: String?
-    private var areaDeleteFromSettings = false
     private var settingsAreaDeleteID: String?
     private var settingsAreaDeleteIndex: Int?
-    private var areaDeleteOptionsCurrent = false
     private var contextsCaller: Surface = .inbox
     private var contextsSelection: CoreObject = ["filters": CoreObject()]
     @ObservationIgnored private var contextsSavedFilterSort: (filterID: String, sortBy: String)?
@@ -4005,7 +3988,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectActionsEnabled && !appLockConcealed && !projectDetail.text("projectRevision").isEmpty
             && projectDeleteRequest == nil && projectDeleteUndoRequest == nil
             && !projectNotesDirty && !projectNotesWritePending && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && !projectSectionsPresented && !projectAreaPresented && !projectTagsPresented
             && projectDateField == nil && !projectStatusOpen && !projectAttachmentLinkPresented
             && !projectAttachmentEditOpening && !projectViewOptionsPresented && !projectFiltersPresented
@@ -4081,7 +4064,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func projectViewReady(inSelection: Bool) -> Bool {
         projectActionsCurrent && projectSelectionMode == inSelection && !projectBulkCompositionBlocked && pendingProjectView == nil && projectFilterPendingEdit == nil
             && !projectFilterNeedsRead && !capturePresented && !areaPickerPresented
-            && !areaManagerPresented && !morePresented && !projectSectionsPresented && !projectAreaPresented
+            && !morePresented && !projectSectionsPresented && !projectAreaPresented
             && !projectTagsPresented && projectDateField == nil && !projectStatusOpen
             && !projectAttachmentLinkPresented && !projectAttachmentEditOpening && !projectNotesReferenceOpening
     }
@@ -4126,7 +4109,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectRenameOpenEnabled: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && projectRenameRequest == nil
     }
     var projectRenameInputEnabled: Bool { projectRenameInputOpen && textInputAdmitted }
@@ -4232,14 +4215,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ready && selectedSurface == .project && projectCurrent && !retryNeeded && !taskPresented
             && !projectSelectionMode && !projectBulkCompositionBlocked
             && !projectRenameEditing && !capturePresented && !areaPickerPresented
-            && !areaManagerPresented && !morePresented && !projectSectionsPresented
+            && !morePresented && !projectSectionsPresented
             && !projectSectionPending
     }
     var projectCalendarReferencePending: Bool { projectCalendarReferenceRequest != nil }
     var projectCalendarReferenceCanEdit: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !busy && !retryNeeded
             && !projectCalendarReferencePending && !projectRenameEditing && !taskPresented
-            && !capturePresented && !areaPickerPresented && !areaManagerPresented
+            && !capturePresented && !areaPickerPresented
             && projectCalendarReferenceOptions.flag("canEdit")
             && projectCalendarReferenceOptions.object("project").text("id") == projectHeader.text("id")
             && projectCalendarReferenceOptions.text("revision") == projectDetail.text("mutationRevision")
@@ -4249,7 +4232,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ready && selectedSurface == .project && !retryNeeded && !taskPresented
             && !projectSelectionMode && !projectBulkCompositionBlocked
             && !projectRenameEditing && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && projectDateRequest == nil
     }
     var projectDateOpenEnabled: Bool { projectDateTapEnabled && projectActionsEnabled }
@@ -4261,15 +4244,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectAreaOpenEnabled: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && !projectAreaPresented && !projectSectionsPresented && projectDateField == nil
             && projectAreaRequest == nil
     }
     var projectAreaCloseEnabled: Bool {
-        if areaManagerPresented {
-            return areaManagerProjectID != nil && areaManagerCloseEnabled
-        }
-        return !projectAreaCreatePresented && !busy && !retryNeeded && projectAreaRequest == nil
+        !projectAreaCreatePresented && !busy && !retryNeeded && projectAreaRequest == nil
             && areaCreateRequest == nil
     }
     var projectAreaChoiceEnabled: Bool {
@@ -4289,11 +4269,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectAreaAddEnabled: Bool {
         projectAreaChoiceEnabled && !projectAreaCreatePresented && projectAreaCreatedID == nil
             && areaCreateRequest == nil
-    }
-    var projectAreaManagerOpenEnabled: Bool {
-        projectAreaChoiceEnabled && !projectAreaCreatePresented && projectAreaCreatedID == nil
-            && !areaManagerPresented && areaCreateRequest == nil && areaColorWrite.pending == nil
-            && areaOrderWrite.pending == nil && areaRenameRequest == nil && areaDeleteRequest == nil
     }
     var projectAreaCreateInputEnabled: Bool { projectAreaCreateInputOpen && textInputAdmitted }
     private var projectAreaCreateInputOpen: Bool {
@@ -4316,7 +4291,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectTagsPending: Bool { projectTagsRequest != nil }
     var projectTagsOpenEnabled: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && !projectTagsPresented && !projectAreaPresented && !projectSectionsPresented
             && projectDateField == nil && projectTagsRequest == nil
     }
@@ -4355,7 +4330,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ready && selectedSurface == .project && !retryNeeded && !taskPresented
             && !projectSelectionMode && !projectBulkCompositionBlocked
             && !projectRenameEditing && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && projectStatusRequest == nil
     }
     var projectStatusPickTapEnabled: Bool {
@@ -4364,7 +4339,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectStatusOpenEnabled: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && projectStatusRequest == nil
     }
     var projectNotesWritePending: Bool { projectNotesWriteRequest != nil }
@@ -4383,7 +4358,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var projectFlowInputEnabled: Bool {
         projectActionsEnabled && !projectDetail.flag("readOnly") && !capturePresented
-            && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !areaPickerPresented && !morePresented
             && projectFlowRequest == nil && projectFlowReadError == nil && !projectFlowModePresented
     }
     var projectCreateInputEnabled: Bool { projectCreateInputOpen && textInputAdmitted }
@@ -4391,7 +4366,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         ready && selectedSurface == .projects && projectCreateRequest == nil
             && projectFocusWrite.pending == nil && projectMoveWrite.pending == nil
             && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaManagerPresented
+            && areaRenameRequest == nil && areaDeleteRequest == nil
             && !taskPresented && !capturePresented && !areaPickerPresented && !morePresented
     }
     var projectCreateCanSubmit: Bool {
@@ -4470,11 +4445,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsAreaCreatePresented && !busy && !retryNeeded && areaCreateRequest == nil
             && !settingsAreaCreateAwaitingRefresh
     }
-    var areaColorPending: Bool { areaColorWrite.pending != nil }
-    var areaOrderPending: Bool { areaOrderWrite.pending != nil }
-    var areaRenamePending: Bool { areaRenameRequest != nil }
-    var areaRenameEditing: Bool { areaRenameEditingID != nil }
-    var settingsAreaEditActive: Bool { areaRenameFromSettings && areaRenameEditingID != nil }
+    var settingsAreaEditActive: Bool { areaRenameEditingID != nil }
     var settingsAreaEditCanCancel: Bool {
         settingsAreaEditActive && !busy && !retryNeeded && areaRenameRequest == nil
             && !settingsAreaEditAwaitingRefresh
@@ -4490,8 +4461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && (manageSettings.object("editor").objects("colors").contains { $0.text("color") == settingsAreaEditColor }
                 || settingsAreaEditColor == settingsAreaEditOpeningColor)
     }
-    var areaDeletePending: Bool { areaDeleteRequest != nil }
-    var settingsAreaDeletePending: Bool { areaDeleteFromSettings && areaDeleteRequest != nil }
+    var settingsAreaDeletePending: Bool { areaDeleteRequest != nil }
     var settingsAreaDeleteCanCancel: Bool {
         settingsAreaDeleteActive && !busy && !retryNeeded && !settingsAreaDeletePending
             && !settingsAreaDeleteAwaitingRefresh
@@ -4501,83 +4471,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !busy && !retryNeeded && !settingsAreaDeletePending && !settingsAreaDeleteAwaitingRefresh
             && settingsAreaDeleteOptions.text("id") == settingsAreaDeleteID && manageReadError == nil
     }
-    private var areaManagerOptionsCurrent: Bool {
-        areaCreateOptionsCurrent && areaColorOptionsCurrent && areaOrderOptionsCurrent && areaDeleteOptionsCurrent
+    var settingsAreaRowActionsEnabled: Bool {
+        ready && selectedSurface == .settings && settingsManagePresented && !busy && !retryNeeded
+            && manageReadError == nil && !generalPreferenceActive && !settingsTaxonomyActive
+            && !settingsPersonCreatePresented && !settingsPersonEditPresented && !settingsPersonDeleteActive
+            && !settingsAreaDeleteActive && !settingsAreaCreatePresented && !settingsAreaEditActive
+            && !unassignedAreaColorActive && !somedaySectionDeleteActive && !somedaySectionOrderActive
+            && somedaySectionRenameIndex == nil && areaCreateRequest == nil && areaColorWrite.pending == nil
+            && areaOrderWrite.pending == nil && areaRenameRequest == nil && areaDeleteRequest == nil
     }
-    private var areaManagerProjectOriginCurrent: Bool {
-        guard let id = areaManagerProjectID else { return false }
-        return selectedSurface == .project && projectAreaPresented && projectCurrent
-            && !projectDetail.flag("readOnly") && projectHeader.text("id") == id
-            && projectDetail.text("projectId") == id
-    }
-    private var areaManagerContextCurrent: Bool {
-        if let id = areaManagerProjectID {
-            return areaManagerProjectOriginCurrent && projectAreaOptionsCurrent
-                && projectAreaOptions.flag("canEdit")
-                && projectAreaOptions.object("project").text("id") == id
-                && projectAreaOptions.text("revision") == projectDetail.text("mutationRevision")
-        }
-        return selectedSurface == .projects
-    }
-    private var areaManagerProjectCompositionIdle: Bool {
-        areaManagerProjectID == nil || (projectAreaRequest == nil && projectAreaCreatedID == nil)
-    }
-    var areaManagerCloseEnabled: Bool {
-        areaManagerPresented && !busy && !retryNeeded && areaCreateRequest == nil
-            && areaColorWrite.pending == nil && areaOrderWrite.pending == nil && areaRenameRequest == nil
-            && areaDeleteRequest == nil && projectAreaRequest == nil && !areaRenameEditing
-    }
-    var areaCreateInputEnabled: Bool { areaCreateInputOpen && textInputAdmitted }
-    private var areaCreateInputOpen: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaRenameEditing
-            && areaManagerOptionsCurrent && areaManagerProjectCompositionIdle
-    }
-    var areaCreateCanSubmit: Bool {
-        areaCreateInputEnabled && areaCreateOptionsCurrent && areaCreateReadError == nil
-            && !areaCreateNameChecking && !areaCreateNameTaken
-            && !areaCreateName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (areaCreateOptions["colors"] as? [String])?.contains(areaCreateColor) == true
-    }
-    var areaManagerAreas: [CoreObject] {
-        areaDeleteOptionsCurrent ? areaDeleteOptions.objects("areas")
-            : areaOrderOptionsCurrent ? areaOrderOptions.objects("areas")
-            : areaColorOptionsCurrent ? areaColorOptions.objects("areas") : areaCreateOptions.objects("areas")
-    }
-    var areaColorInputEnabled: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent && !busy && !retryNeeded
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaRenameEditing
-            && areaManagerOptionsCurrent && areaColorReadError == nil && areaManagerProjectCompositionIdle
-    }
-    var areaOrderInputEnabled: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent && !busy && !retryNeeded
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaRenameEditing
-            && areaManagerOptionsCurrent && areaOrderReadError == nil && areaManagerProjectCompositionIdle
-    }
-    var areaRenameOpenEnabled: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent && !busy && !retryNeeded
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaRenameEditing
-            && areaManagerOptionsCurrent && areaOrderReadError == nil && areaManagerProjectCompositionIdle
-    }
-    var areaRenameInputEnabled: Bool { areaRenameInputOpen && textInputAdmitted }
-    private var areaRenameInputOpen: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && areaRenameEditing
-            && areaManagerOptionsCurrent && areaRenameReadError == nil && areaManagerProjectCompositionIdle
-    }
-    var areaRenameCanSubmit: Bool {
-        areaRenameInputEnabled && areaRenameOpeningExpected != nil
-    }
-    var areaDeleteInputEnabled: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent && !busy && !retryNeeded
-            && areaCreateRequest == nil && areaColorWrite.pending == nil && areaOrderWrite.pending == nil
-            && areaRenameRequest == nil && areaDeleteRequest == nil && !areaRenameEditing
-            && areaManagerOptionsCurrent && areaDeleteReadError == nil && areaManagerProjectCompositionIdle
+    func settingsAreaColorIsSet(_ id: String) -> Bool {
+        areaOrderOptions.objects("areas").first(where: { $0.text("id") == id })?["color"] is String
     }
     var contextsControlsEnabled: Bool {
         ready && selectedSurface == .contexts && !contexts.isEmpty && !busy && !retryNeeded && !taskPresented && !areaPickerPresented
@@ -7975,8 +7879,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await retryProjectFileAvailability()
             return
         }
-        areaManagerPresented = false
-        areaManagerProjectID = nil
         busy = true
         error = nil
         var boardTaskOpened = false
@@ -8812,7 +8714,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && calendarEventOpenPresentation == nil
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
             && !mindSweepPresented && mindSweepRequest == nil && mindSweepDraft.isEmpty
-            && !morePresented && !areaPickerPresented && !areaManagerPresented && bulkConfirm.isEmpty
+            && !morePresented && !areaPickerPresented && bulkConfirm.isEmpty
             && (!taskPresented || allowingEntityPreview) && taskOpeningIntent == nil
             && (taskEditor.isEmpty || allowingEntityPreview) && !taskSavePending
             && !taskRecoveryAvailable && !taskRecoveryGateVisible && !taskRecoveryStartupCorrupt
@@ -21171,7 +21073,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func retryProjectFocusRead() async {
         if heldWhileBusy({ [weak self] in await self?.retryProjectFocusRead() }) { return }
-        guard ready, selectedSurface == .projects, !areaManagerPresented, !busy, !retryNeeded,
+        guard ready, selectedSurface == .projects, !busy, !retryNeeded,
               projectFocusWrite.pending == nil else { return }
         busy = true
         defer { finishOperation() }
@@ -21298,7 +21200,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectRowAreaOverList: Bool { projectRowAreaOpening || projectAreaReturnsToList }
     var projectRowAreaReturnReady: Bool {
         projectAreaReturnsToList && selectedSurface == .project && !projectAreaPresented
-            && !areaManagerPresented && !busy && !retryNeeded
+            && !busy && !retryNeeded
     }
 
     func returnFromProjectRowArea() async {
@@ -23263,11 +23165,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func closeProjectArea() {
-        if areaManagerPresented {
-            guard areaManagerProjectID != nil else { return }
-            closeAreaManager()
-            return
-        }
         guard projectAreaCloseEnabled else { return }
         dismissProjectAreaPresentation()
     }
@@ -23462,14 +23359,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && projectAreaCreatedID == projectAreaExpectedAreaID
             && (projectAreaOpeningAssociation?.id != projectAreaExpectedAreaID
                 || projectAreaOpeningAssociation?.title != (result["areaTitle"] as? String))
-        let fromAreaManager = areaManagerProjectID != nil
         projectAreaRequest = nil
         projectAreaHasRequestedChoice = false
         projectAreaRequestedID = nil
         projectAreaExpectedID = nil
         projectAreaExpectedAreaID = nil
         dismissProjectAreaPresentation()
-        if fromAreaManager { dismissAreaManagerPresentation() }
         retryNeeded = false
         error = nil
         if createdAndAssigned {
@@ -23527,7 +23422,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard ready, selectedSurface == .project, projectAreaPresented,
               !busy, !retryNeeded, projectAreaRequest == nil else { return }
         let id = projectHeader.text("id")
-        let returnFromAreaManager = areaManagerProjectID == id
         busy = true
         defer { finishOperation() }
         do {
@@ -23539,7 +23433,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAreaReadError = nil
             projectAreaError = nil
             error = nil
-            if returnFromAreaManager { dismissAreaManagerPresentation() }
         } catch { projectAreaReadError = error.localizedDescription }
     }
 
@@ -23870,108 +23763,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaCreateReadError = nil
             projectAreaReadError = nil
         } catch { areaCreateReadError = error.localizedDescription }
-    }
-
-    private func invalidateAreaManagerOptions() {
-        areaCreateOptionsCurrent = false
-        areaColorOptionsCurrent = false
-        areaOrderOptionsCurrent = false
-        areaDeleteOptionsCurrent = false
-    }
-
-    private func readAreaManagerOptions() async throws {
-        invalidateAreaManagerOptions()
-        do { try await readAreaCreateOptions() }
-        catch { areaCreateReadError = error.localizedDescription; throw error }
-        do { try await readAreaColorOptions() }
-        catch { areaColorReadError = error.localizedDescription; throw error }
-        do { try await readAreaOrderOptions() }
-        catch { areaOrderReadError = error.localizedDescription; throw error }
-        do { try await readAreaDeleteOptions() }
-        catch { areaDeleteReadError = error.localizedDescription; throw error }
-        scheduleAreaCreateNameCheck()
-    }
-
-    private func refreshAreaManagerAfterWrite() async throws {
-        let projectID = areaManagerProjectID
-        invalidateAreaManagerOptions()
-        try await readSelectedSurface()
-        if let projectID {
-            guard areaManagerProjectID == projectID, areaManagerProjectOriginCurrent else {
-                throw CocoaError(.coderReadCorrupt)
-            }
-            projectAreaOpeningAssociation = nil
-            try await readProjectAreaOptions(projectID: projectID)
-            guard areaManagerContextCurrent else { throw CocoaError(.coderReadCorrupt) }
-        } else {
-            guard areaManagerPresented, selectedSurface == .projects else {
-                throw CocoaError(.coderReadCorrupt)
-            }
-        }
-        try await readAreaManagerOptions()
-    }
-
-    private func prepareAreaManagerPresentation(projectID: String?) {
-        areaManagerProjectID = projectID
-        areaManagerPresented = true
-        expandedAreaColorID = nil
-        areaColorIntentID = nil
-        areaColorIntentColor = nil
-        areaColorError = nil
-        areaColorReadError = nil
-        areaOrderIntent = nil
-        areaOrderError = nil
-        areaOrderReadError = nil
-        clearAreaRenameForm()
-        areaDeleteIntentID = nil
-        areaDeleteError = nil
-        areaDeleteReadError = nil
-        invalidateAreaManagerOptions()
-    }
-
-    private func dismissAreaManagerPresentation() {
-        areaManagerPresented = false
-        areaManagerProjectID = nil
-        areaCreateNameGeneration += 1
-        areaCreateNameChecking = false
-        expandedAreaColorID = nil
-        areaColorIntentID = nil
-        areaColorIntentColor = nil
-        areaColorError = nil
-        areaOrderIntent = nil
-        areaOrderError = nil
-        areaDeleteIntentID = nil
-        areaDeleteError = nil
-    }
-
-    func openAreaManager() async {
-        guard projectCreateInputEnabled else { return }
-        prepareAreaManagerPresentation(projectID: nil)
-        busy = true
-        defer { finishOperation() }
-        do { try await readAreaManagerOptions() }
-        catch {                                                                   }
-    }
-
-    func openProjectAreaManager() async {
-        let id = projectHeader.text("id")
-        guard projectAreaManagerOpenEnabled, !id.isEmpty,
-              projectAreaOptions.object("project").text("id") == id else { return }
-        projectAreaCreateProjectID = id
-        projectAreaCreatedID = nil
-        projectAreaCreateDurableChange = false
-        prepareAreaManagerPresentation(projectID: id)
-        busy = true
-        defer { finishOperation() }
-        do { try await readAreaManagerOptions() }
-        catch {                                                                   }
-    }
-
-    func closeAreaManager() {
-        guard areaManagerCloseEnabled else { return }
-        let fromProject = areaManagerProjectID != nil
-        dismissAreaManagerPresentation()
-        if fromProject { dismissProjectAreaPresentation() }
     }
 
     func openSettingsTaxonomy(kind: String, index: Int = -1, deleting: Bool = false, creating: Bool = false) async {
@@ -24588,7 +24379,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func setAreaCreateName(_ name: String) {
-        guard (settingsAreaCreatePresented ? settingsAreaCreateInputOpen : areaCreateInputOpen),
+        guard settingsAreaCreateInputOpen,
               Data(name.utf8) != Data(areaCreateName.utf8) else { return }
         areaCreateName = name
         areaCreateError = nil
@@ -24597,7 +24388,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func selectAreaCreateColor(_ color: String) {
-        guard (settingsAreaCreatePresented ? settingsAreaCreateInputEnabled : areaCreateInputEnabled),
+        guard settingsAreaCreateInputEnabled,
               (areaCreateOptions["colors"] as? [String])?.contains(color) == true else { return }
         areaCreateColor = color
         areaCreateError = nil
@@ -24613,7 +24404,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAreaCreateNameValid = false
         }
         else { areaCreateNameTaken = false }
-        guard (forProject ? projectAreaCreatePresented : areaManagerPresented || settingsAreaCreatePresented),
+        guard (forProject ? projectAreaCreatePresented : settingsAreaCreatePresented),
               (forProject ? !name.isEmpty : !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) else {
             if forProject { projectAreaCreateNameChecking = false }
             else { areaCreateNameChecking = false }
@@ -24624,7 +24415,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         Task {
             try? await Task.sleep(nanoseconds: 150_000_000)
             guard generation == areaCreateNameGeneration,
-                  (forProject ? projectAreaCreatePresented : areaManagerPresented || settingsAreaCreatePresented),
+                  (forProject ? projectAreaCreatePresented : settingsAreaCreatePresented),
                   areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
                   areaRenameRequest == nil, areaDeleteRequest == nil else { return }
             do {
@@ -24632,7 +24423,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     "requestId": UUID().uuidString.lowercased(), "name": name,
                 ])])
                 guard generation == areaCreateNameGeneration,
-                      (forProject ? projectAreaCreatePresented : areaManagerPresented || settingsAreaCreatePresented),
+                      (forProject ? projectAreaCreatePresented : settingsAreaCreatePresented),
                       areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
                       areaRenameRequest == nil, areaDeleteRequest == nil else { return }
                 if forProject {
@@ -24646,7 +24437,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if areaCreateOptionsCurrent { areaCreateReadError = nil }
             } catch {
                 guard generation == areaCreateNameGeneration,
-                      (forProject ? projectAreaCreatePresented : areaManagerPresented || settingsAreaCreatePresented),
+                      (forProject ? projectAreaCreatePresented : settingsAreaCreatePresented),
                       areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
                       areaRenameRequest == nil, areaDeleteRequest == nil else { return }
                 if forProject && error.localizedDescription.hasPrefix("INVALID_INPUT:") {
@@ -24671,17 +24462,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if projectAreaCreatePresented {
             if !colors.contains(projectAreaCreateColor) { projectAreaCreateColor = options.text("defaultColor") }
             guard colors.contains(projectAreaCreateColor) else { throw CocoaError(.coderReadCorrupt) }
-        } else if settingsAreaCreatePresented {
+        } else {
             let draftColor = manageSettings.object("areas").object("newArea").object("edit").object("draft").text("color")
             if areaCreateColor != draftColor && !colors.contains(areaCreateColor) {
                 areaCreateColor = draftColor
             }
-            guard !draftColor.isEmpty, areaCreateColor == draftColor || colors.contains(areaCreateColor) else {
+            guard settingsAreaCreatePresented, !draftColor.isEmpty,
+                  areaCreateColor == draftColor || colors.contains(areaCreateColor) else {
                 throw CocoaError(.coderReadCorrupt)
             }
-        } else {
-            if !colors.contains(areaCreateColor) { areaCreateColor = options.text("defaultColor") }
-            guard colors.contains(areaCreateColor) else { throw CocoaError(.coderReadCorrupt) }
         }
         areaCreateOptions = options
         areaCreateOptionsCurrent = true
@@ -24690,21 +24479,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func addArea() async {
         let fromProjectForm = projectAreaCreatePresented
-        let fromProjectManager = areaManagerProjectID != nil
-        let fromSettings = settingsAreaCreatePresented
-        let assignsProject = fromProjectForm || fromProjectManager
-        guard (fromProjectForm ? projectAreaCreateCanSubmit
-            : fromSettings ? settingsAreaCreateCanSave : areaCreateCanSubmit) else { return }
+        guard fromProjectForm ? projectAreaCreateCanSubmit : settingsAreaCreateCanSave else { return }
         let projectID = projectAreaCreateProjectID
         busy = true
         areaCreateNameGeneration += 1
         if fromProjectForm { projectAreaCreateNameChecking = false }
         else { areaCreateNameChecking = false }
         defer { finishOperation() }
-        if assignsProject {
+        if fromProjectForm {
             do {
-                guard let projectID, projectHeader.text("id") == projectID,
-                      !fromProjectManager || areaManagerProjectID == projectID else {
+                guard let projectID, projectHeader.text("id") == projectID else {
                     throw CocoaError(.coderReadCorrupt)
                 }
                 try await refreshProjectAreaAfterWrite()
@@ -24713,7 +24497,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch { areaCreateReadError = error.localizedDescription; return }
         }
         let name = fromProjectForm ? projectAreaCreateName
-            : fromProjectManager ? areaCreateName
             : areaCreateName.trimmingCharacters(in: .whitespacesAndNewlines)
         let color = fromProjectForm ? projectAreaCreateColor : areaCreateColor
         let id = UUID().uuidString.lowercased()
@@ -24736,25 +24519,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         let result: CoreObject
-        do { result = try await query(fromSettings ? "manageAreaCreate" : "areaCreate", [request]) }
+        do { result = try await query(fromProjectForm ? "areaCreate" : "manageAreaCreate", [request]) }
         catch { await handleAreaCreateWriteError(error); return }
         do { try acknowledgeAreaCreate(result) }
         catch { await handleAreaCreateWriteError(error); return }
-        if assignsProject {
-            await completeProjectAreaCreation(projectID: projectID)
-            return
-        }
-        if fromSettings {
-            await refreshSettingsAreaCreation()
-            return
-        }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            areaManagerPresented = false
-        } catch {
-            areaCreateReadError = error.localizedDescription
-            self.error = error.localizedDescription
-        }
+        if fromProjectForm { await completeProjectAreaCreation(projectID: projectID) }
+        else { await refreshSettingsAreaCreation() }
     }
 
     private func acknowledgeAreaCreate(_ result: CoreObject) throws {
@@ -24769,18 +24539,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsAreaCreateAcknowledged = true
             settingsAreaCreateAwaitingRefresh = true
         }
-        if projectAreaCreatePresented || areaManagerProjectID != nil {
+        if projectAreaCreatePresented {
             projectAreaCreatedID = expected
             projectAreaCreateDurableChange = result["created"] as? Bool == true
-            if projectAreaCreatePresented {
-                projectAreaCreatePresented = false
-                projectAreaCreateName = ""
-                projectAreaCreateNameTaken = false
-                projectAreaCreateNameValid = false
-            } else {
-                areaCreateName = ""
-                areaCreateNameTaken = false
-            }
+            projectAreaCreatePresented = false
+            projectAreaCreateName = ""
+            projectAreaCreateNameTaken = false
+            projectAreaCreateNameValid = false
         } else {
             areaCreateName = ""
             areaCreateNameTaken = false
@@ -24803,12 +24568,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             }
             do {
-                if projectAreaCreatePresented {
-                    guard let id = projectAreaCreateProjectID else { throw CocoaError(.coderReadCorrupt) }
-                    try await refreshProjectAreaAfterWrite()
-                    try await readProjectAreaOptions(projectID: id)
-                    try await readAreaCreateOptions()
-                } else { try await refreshAreaManagerAfterWrite() }
+                guard projectAreaCreatePresented, let id = projectAreaCreateProjectID else { throw CocoaError(.coderReadCorrupt) }
+                try await refreshProjectAreaAfterWrite()
+                try await readProjectAreaOptions(projectID: id)
+                try await readAreaCreateOptions()
             } catch { areaCreateReadError = error.localizedDescription }
         } else {
             retryNeeded = areaCreateRequest != nil
@@ -24866,8 +24629,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let id = projectAreaCreatedID, let projectID,
               projectAreaCreateProjectID == projectID,
               selectedSurface == .project, projectAreaPresented,
-              projectHeader.text("id") == projectID,
-              areaManagerProjectID == nil || areaManagerProjectID == projectID else {
+              projectHeader.text("id") == projectID else {
             projectAreaReadError = CocoaError(.coderReadCorrupt).localizedDescription
             return
         }
@@ -24883,32 +24645,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { projectAreaReadError = error.localizedDescription }
     }
 
-    func retryAreaCreateRead() async {
-        if heldWhileBusy({ [weak self] in await self?.retryAreaCreateRead() }) { return }
-        guard areaManagerPresented, !busy, !retryNeeded,
-              areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
-              areaRenameRequest == nil, areaDeleteRequest == nil else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            error = nil
-        } catch { areaCreateReadError = error.localizedDescription }
-    }
-
-    func toggleAreaColorPicker(_ id: String) {
-        guard areaColorInputEnabled,
-              areaColorOptions.objects("areas").contains(where: { $0.text("id") == id }) else { return }
-        if expandedAreaColorID != id {
-            areaColorIntentID = nil
-            areaColorIntentColor = nil
-            areaColorError = nil
-        }
-        expandedAreaColorID = expandedAreaColorID == id ? nil : id
-    }
-
     private func readAreaColorOptions() async throws {
-        areaColorOptionsCurrent = false
         let options = try await query("areaColorOptions")
         guard !options.text("revision").isEmpty,
               let colors = options["colors"] as? [String], !colors.isEmpty,
@@ -24920,51 +24657,48 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       && (row["revBy"] is String || row["revBy"] is NSNull)
               }) else { throw CocoaError(.coderReadCorrupt) }
         areaColorOptions = options
-        areaColorOptionsCurrent = true
         areaColorReadError = nil
     }
 
-    func changeAreaColor(_ id: String, color: String?) async {
-        guard areaColorInputEnabled, let currentHost = host,
-              let row = areaColorOptions.objects("areas").first(where: { $0.text("id") == id }),
-              color.map({ (areaColorOptions["colors"] as? [String])?.contains($0) == true }) ?? true else { return }
-        areaCreateNameGeneration += 1
-        areaCreateNameChecking = false
-        expandedAreaColorID = nil
-        areaColorIntentID = id
-        areaColorIntentColor = color
+    func clearSettingsAreaColor(_ id: String) async {
+        guard settingsAreaRowActionsEnabled else { return }
+        busy = true
         areaColorError = nil
+        var writeOwnsBusy = false
+        defer { if !writeOwnsBusy { finishOperation() } }
         do {
+            try await readAreaColorOptions()
+            guard let currentHost = host,
+                  let row = areaColorOptions.objects("areas").first(where: { $0.text("id") == id }) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
             let expected: CoreObject = ["name": row.text("name"), "color": row["color"] ?? NSNull(),
                                         "rev": row["rev"] ?? NSNull(), "revBy": row["revBy"] ?? NSNull(),
                                         "updatedAt": row.text("updatedAt")]
-            let requestedColor: Any = color.map { $0 as Any } ?? NSNull()
             areaColorWrite.stage(try json(["requestId": UUID().uuidString.lowercased(), "areaId": id,
-                                           "color": requestedColor, "expected": expected]), on: currentHost)
+                                           "color": NSNull(), "expected": expected]), on: currentHost)
             areaColorExpectedID = id
         } catch {
             areaColorReadError = error.localizedDescription
             return
         }
-        await runAreaColorWrite(retry: false)
+        writeOwnsBusy = true
+        await runAreaColorWrite(retry: false, adoptingBusy: true)
     }
 
-    private func runAreaColorWrite(retry: Bool) async {
-        await runDurableWrite(areaColorWrite, retry: retry, .init(
+    private func runAreaColorWrite(retry: Bool, adoptingBusy: Bool = false) async {
+        await runDurableWrite(areaColorWrite, retry: retry, adoptingBusy: adoptingBusy, .init(
             admit: { currentHost in self.host === currentHost && self.ready },
             dispatch: { _, request, _ in try self.json(await self.query("areaColor", [request])) },
             retryOutcome: { _, request in try self.json(await self.query("areaColorRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeAreaColor(reply) },
             fail: { failure, definite in
+                if definite { self.areaColorExpectedID = nil }
                 self.areaColorError = failure.localizedDescription
-                if definite {
-                    self.areaColorExpectedID = nil
-                    self.expandedAreaColorID = self.areaColorIntentID
-                }
                 return failure.localizedDescription
             },
             refresh: { acknowledged in
-                do { try await self.refreshAreaManagerAfterWrite() }
+                do { try await self.refreshSettingsAreas() }
                 catch {
                     self.areaColorReadError = error.localizedDescription
                     if acknowledged { self.error = error.localizedDescription }
@@ -24977,31 +24711,39 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let result = try decode(reply)
         guard let expected = areaColorExpectedID,
               result.count == 2, result.text("id") == expected,
-              (areaColorIntentColor.map { result["color"] as? String == $0 }
-                  ?? (result["color"] is NSNull)) else { throw CocoaError(.coderReadCorrupt) }
+              result["color"] is NSNull else { throw CocoaError(.coderReadCorrupt) }
         areaColorExpectedID = nil
-        areaColorIntentID = nil
-        areaColorIntentColor = nil
         areaColorError = nil
         areaColorReadError = nil
     }
 
-    func retryAreaColorRead() async {
-        if heldWhileBusy({ [weak self] in await self?.retryAreaColorRead() }) { return }
-        guard areaManagerPresented, !busy, !retryNeeded,
-              areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
-              areaRenameRequest == nil, areaDeleteRequest == nil else { return }
+    private func refreshSettingsAreas() async throws {
+        try await readManageSettings()
+        try await readAreaOrderOptions()
+    }
+
+    func readSettingsAreaOrder() async {
+        guard ready, selectedSurface == .settings, settingsManagePresented else { return }
+        do { try await readAreaOrderOptions() }
+        catch { areaOrderReadError = error.localizedDescription }
+    }
+
+    func retrySettingsAreaRead() async {
+        if heldWhileBusy({ [weak self] in await self?.retrySettingsAreaRead() }) { return }
+        if retryNeeded { await retry(); return }
+        guard ready, selectedSurface == .settings, settingsManagePresented, !busy else { return }
         busy = true
         defer { finishOperation() }
         do {
-            try await refreshAreaManagerAfterWrite()
+            try await refreshSettingsAreas()
+            areaColorError = nil
             areaColorReadError = nil
+            areaOrderError = nil
             error = nil
-        } catch { areaColorReadError = error.localizedDescription }
+        } catch { areaOrderReadError = error.localizedDescription }
     }
 
     private func readAreaOrderOptions() async throws {
-        areaOrderOptionsCurrent = false
         let options = try await query("areaOrderOptions")
         guard !options.text("revision").isEmpty,
               let areas = options["areas"] as? [CoreObject],
@@ -25014,24 +24756,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       && (row["revBy"] is String || row["revBy"] is NSNull)
               }) else { throw CocoaError(.coderReadCorrupt) }
         areaOrderOptions = options
-        areaOrderOptionsCurrent = true
         areaOrderReadError = nil
     }
 
-    func changeAreaOrder(_ kind: String, areaID: String? = nil) async {
-        guard areaOrderInputEnabled, ["moveUp", "sortName", "sortColor"].contains(kind), let currentHost = host else { return }
-        let rows = areaOrderOptions.objects("areas")
-        if kind == "moveUp" {
-            guard let areaID, let index = rows.firstIndex(where: { $0.text("id") == areaID }),
-                  index > 0 else { return }
-        } else { guard areaID == nil else { return } }
-        areaCreateNameGeneration += 1
-        areaCreateNameChecking = false
-        expandedAreaColorID = nil
-        let intent: CoreObject = kind == "moveUp" ? ["kind": kind, "areaId": areaID!] : ["kind": kind]
-        areaOrderIntent = intent
+    func moveSettingsArea(_ id: String, up: Bool) async {
+        await writeSettingsAreaOrder { ids in
+            guard let index = ids.firstIndex(of: id) else { return nil }
+            let moving = up ? (index > 0 ? id : nil) : (index + 1 < ids.count ? ids[index + 1] : nil)
+            return moving.map { ["kind": "moveUp", "areaId": $0] as CoreObject }
+        }
+    }
+
+    func sortSettingsAreas(_ kind: String) async {
+        guard ["sortName", "sortColor"].contains(kind) else { return }
+        await writeSettingsAreaOrder { _ in ["kind": kind] }
+    }
+
+    private func writeSettingsAreaOrder(_ intentFor: ([String]) -> CoreObject?) async {
+        guard settingsAreaRowActionsEnabled else { return }
+        busy = true
         areaOrderError = nil
+        var writeOwnsBusy = false
+        defer { if !writeOwnsBusy { finishOperation() } }
         do {
+            try await readAreaOrderOptions()
+            let rows = areaOrderOptions.objects("areas")
+            guard let intent = intentFor(rows.map { $0.text("id") }) else {
+                try await readManageSettings()
+                return
+            }
+            guard let currentHost = host else { throw CocoaError(.coderReadCorrupt) }
             areaOrderWrite.stage(try json(["requestId": UUID().uuidString.lowercased(),
                                            "intent": intent, "expectedAreas": rows]), on: currentHost)
             areaOrderExpectedIDs = rows.map { $0.text("id") }
@@ -25039,11 +24793,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaOrderReadError = error.localizedDescription
             return
         }
-        await runAreaOrderWrite(retry: false)
+        writeOwnsBusy = true
+        await runAreaOrderWrite(retry: false, adoptingBusy: true)
     }
 
-    private func runAreaOrderWrite(retry: Bool) async {
-        await runDurableWrite(areaOrderWrite, retry: retry, .init(
+    private func runAreaOrderWrite(retry: Bool, adoptingBusy: Bool = false) async {
+        await runDurableWrite(areaOrderWrite, retry: retry, adoptingBusy: adoptingBusy, .init(
             admit: { currentHost in self.host === currentHost && self.ready },
             dispatch: { _, request, _ in try self.json(await self.query("areaOrder", [request])) },
             retryOutcome: { _, request in try self.json(await self.query("areaOrderRetryOutcome", [request])) },
@@ -25054,7 +24809,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return failure.localizedDescription
             },
             refresh: { acknowledged in
-                do { try await self.refreshAreaManagerAfterWrite() }
+                do { try await self.refreshSettingsAreas() }
                 catch {
                     self.areaOrderReadError = error.localizedDescription
                     if acknowledged { self.error = error.localizedDescription }
@@ -25070,23 +24825,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               ordered.count == expected.count, Set(ordered).count == ordered.count,
               Set(ordered) == Set(expected) else { throw CocoaError(.coderReadCorrupt) }
         areaOrderExpectedIDs = nil
-        areaOrderIntent = nil
         areaOrderError = nil
         areaOrderReadError = nil
-    }
-
-    func retryAreaOrderRead() async {
-        if heldWhileBusy({ [weak self] in await self?.retryAreaOrderRead() }) { return }
-        guard areaManagerPresented, !busy, !retryNeeded,
-              areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
-              areaRenameRequest == nil, areaDeleteRequest == nil else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            areaOrderReadError = nil
-            error = nil
-        } catch { areaOrderReadError = error.localizedDescription }
     }
 
     private func areaRenameToken(_ row: CoreObject) -> CoreObject? {
@@ -25103,52 +24843,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func clearAreaRenameForm() {
         areaRenameEditingID = nil
-        areaRenameOriginalName = ""
         areaRenameDraft = ""
         areaRenameError = nil
         areaRenameReadError = nil
         areaRenameOpeningExpected = nil
         areaRenameExpectedSourceID = nil
         areaRenameCloseAfterRefresh = false
-        areaRenameFromSettings = false
         settingsAreaEditIndex = nil
         settingsAreaEditColor = ""
         settingsAreaEditOpeningColor = ""
         settingsAreaEditAwaitingRefresh = false
     }
 
-    func openAreaRename(_ id: String) {
-        guard areaRenameOpenEnabled,
-              let row = areaOrderOptions.objects("areas").first(where: { $0.text("id") == id }),
-              let expected = areaRenameToken(row) else { return }
-        areaRenameEditingID = id
-        areaRenameFromSettings = false
-        areaRenameOriginalName = row.text("name")
-        areaRenameDraft = row.text("name")
-        areaRenameOpeningExpected = expected
-        areaRenameError = nil
-        areaRenameReadError = nil
-        areaRenameCloseAfterRefresh = false
-        expandedAreaColorID = nil
-    }
-
     func setAreaRenameDraft(_ name: String) {
-        guard (areaRenameFromSettings ? settingsAreaEditInputOpen : areaRenameInputOpen),
-              Data(name.utf8) != Data(areaRenameDraft.utf8) else { return }
+        guard settingsAreaEditInputOpen, Data(name.utf8) != Data(areaRenameDraft.utf8) else { return }
         areaRenameDraft = name
         areaRenameError = nil
-    }
-
-    var areaRenameCanCancel: Bool {
-        ready && areaManagerPresented && areaManagerContextCurrent && areaRenameEditing
-            && !busy && !retryNeeded && areaCreateRequest == nil && areaColorWrite.pending == nil
-            && areaOrderWrite.pending == nil && areaRenameRequest == nil && areaDeleteRequest == nil
-            && areaManagerProjectCompositionIdle
-    }
-
-    func cancelAreaRename() {
-        guard areaRenameCanCancel else { return }
-        clearAreaRenameForm()
     }
 
     func openSettingsAreaEdit(index: Int) async {
@@ -25165,10 +24875,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !id.isEmpty, target.text("type") == "area", target.text("id") == id,
               !target.text("revision").isEmpty, !draft.text("name").isEmpty,
               !draft.text("color").isEmpty else { return }
-        areaRenameFromSettings = true
         areaRenameEditingID = id
         settingsAreaEditIndex = index
-        areaRenameOriginalName = draft.text("name")
         areaRenameDraft = draft.text("name")
         settingsAreaEditColor = draft.text("color")
         settingsAreaEditOpeningColor = draft.text("color")
@@ -25192,7 +24900,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             throw CocoaError(.coderReadCorrupt)
         }
         areaRenameOpeningExpected = expected
-        areaRenameOriginalName = row.text("name")
         settingsAreaEditOpeningColor = managedAreas[index].object("edit").object("draft").text("color")
         areaRenameReadError = nil
     }
@@ -25263,39 +24970,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func renameArea() async {
-        guard areaRenameCanSubmit, let id = areaRenameEditingID,
-              let expected = areaRenameOpeningExpected else { return }
-        busy = true
-        areaCreateNameGeneration += 1
-        areaCreateNameChecking = false
-        expandedAreaColorID = nil
-        areaRenameError = nil
-        defer { finishOperation() }
-        let request: String
-        do {
-            request = try json(["requestId": UUID().uuidString.lowercased(), "areaId": id,
-                                "name": areaRenameDraft, "expected": expected])
-            areaRenameRequest = request
-            areaRenameExpectedSourceID = id
-        } catch {
-            areaRenameReadError = error.localizedDescription
-            return
-        }
-        let result: CoreObject
-        do { result = try await query("areaRename", [request]) }
-        catch { await handleAreaRenameWriteError(error); return }
-        do { try acknowledgeAreaRename(result) }
-        catch { await handleAreaRenameWriteError(error); return }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            completeAreaRenameAfterRefresh()
-        } catch {
-            areaRenameReadError = error.localizedDescription
-            self.error = error.localizedDescription
-        }
-    }
-
     private func acknowledgeAreaRename(_ result: CoreObject) throws {
         guard areaRenameRequest != nil, let expected = areaRenameExpectedSourceID,
               result.count == 3, result.text("id") == expected,
@@ -25305,7 +24979,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         areaRenameRequest = nil
         areaRenameExpectedSourceID = nil
         areaRenameCloseAfterRefresh = true
-        if areaRenameFromSettings { settingsAreaEditAwaitingRefresh = true }
+        settingsAreaEditAwaitingRefresh = true
         retryNeeded = false
         areaRenameError = nil
         areaRenameReadError = nil
@@ -25326,7 +25000,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaRenameError = failure.localizedDescription
             areaRenameReadError = failure.localizedDescription
             error = nil
-            if areaRenameFromSettings { await refreshSettingsAreaEditOpening() }
+            await refreshSettingsAreaEditOpening()
         } else {
             retryNeeded = areaRenameRequest != nil
             areaRenameError = failure.localizedDescription
@@ -25334,32 +25008,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func retryAreaRenameRead() async {
-        if heldWhileBusy({ [weak self] in await self?.retryAreaRenameRead() }) { return }
-        guard areaManagerPresented, areaRenameEditing, !busy, !retryNeeded,
-              areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
-              areaRenameRequest == nil, areaDeleteRequest == nil else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            if areaRenameCloseAfterRefresh {
-                completeAreaRenameAfterRefresh()
-            } else {
-                guard let id = areaRenameEditingID,
-                      let row = areaOrderOptions.objects("areas").first(where: { $0.text("id") == id }),
-                      let expected = areaRenameToken(row) else { throw CocoaError(.coderReadCorrupt) }
-                areaRenameOriginalName = row.text("name")
-                areaRenameOpeningExpected = expected
-                areaRenameError = nil
-                areaRenameReadError = nil
-            }
-            error = nil
-        } catch { areaRenameReadError = error.localizedDescription }
-    }
-
     private func readAreaDeleteOptions() async throws {
-        areaDeleteOptionsCurrent = false
         let options = try await query("areaDeleteOptions")
         guard !options.text("revision").isEmpty,
               let areas = options["areas"] as? [CoreObject],
@@ -25381,8 +25030,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   return true
               }) else { throw CocoaError(.coderReadCorrupt) }
         areaDeleteOptions = options
-        areaDeleteOptionsCurrent = true
-        areaDeleteReadError = nil
     }
 
     func openSettingsPersonDelete(index: Int) async {
@@ -25548,7 +25195,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsAreaDeleteIndex = nil
         settingsAreaDeleteOptions = [:]
         settingsAreaDeleteError = nil
-        areaDeleteFromSettings = false
     }
 
     func confirmSettingsAreaDelete() async {
@@ -25563,8 +25209,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                     "detachProjects": true])
             areaDeleteRequest = request
             areaDeleteExpectedID = id
-            areaDeleteFromSettings = true
-            let result = try await query("manageAreaDelete", [request])
+                let result = try await query("manageAreaDelete", [request])
             try acknowledgeAreaDelete(result)
             await refreshManageAfterAreaDelete()
         } catch { await handleAreaDeleteWriteError(error) }
@@ -25606,54 +25251,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func deleteArea(_ id: String) async {
-        guard areaDeleteInputEnabled,
-              let row = areaDeleteOptions.objects("areas").first(where: { $0.text("id") == id }),
-              row.flag("canDelete") else { return }
-        busy = true
-        areaCreateNameGeneration += 1
-        areaCreateNameChecking = false
-        expandedAreaColorID = nil
-        areaDeleteIntentID = id
-        areaDeleteError = nil
-        defer { finishOperation() }
-        let request: String
-        do {
-            let expected: CoreObject = ["name": row.text("name"), "color": row["color"] ?? NSNull(),
-                                        "order": row["order"] ?? NSNull(), "rev": row["rev"] ?? NSNull(),
-                                        "revBy": row["revBy"] ?? NSNull(),
-                                        "updatedAt": row.text("updatedAt")]
-            request = try json(["requestId": UUID().uuidString.lowercased(), "areaId": id,
-                                "expected": expected])
-            areaDeleteRequest = request
-            areaDeleteExpectedID = id
-        } catch {
-            areaDeleteReadError = error.localizedDescription
-            return
-        }
-        let result: CoreObject
-        do { result = try await query("areaDelete", [request]) }
-        catch { await handleAreaDeleteWriteError(error); return }
-        do { try acknowledgeAreaDelete(result) }
-        catch { await handleAreaDeleteWriteError(error); return }
-        do { try await refreshAreaManagerAfterWrite() }
-        catch {
-            areaDeleteReadError = error.localizedDescription
-            self.error = error.localizedDescription
-        }
-    }
-
     private func acknowledgeAreaDelete(_ result: CoreObject) throws {
         guard areaDeleteRequest != nil, let expected = areaDeleteExpectedID,
               result.count == 1, result.text("areaId") == expected else { throw CocoaError(.coderReadCorrupt) }
         areaDeleteRequest = nil
         areaDeleteExpectedID = nil
-        if areaDeleteFromSettings { settingsAreaDeleteAwaitingRefresh = true }
+        settingsAreaDeleteAwaitingRefresh = true
         retryNeeded = false
-        areaDeleteIntentID = nil
-        areaDeleteError = nil
-        areaDeleteReadError = nil
-        if areaDeleteFromSettings { settingsAreaDeleteError = nil }
+        settingsAreaDeleteError = nil
         error = nil
     }
 
@@ -25662,38 +25267,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaDeleteRequest = nil
             areaDeleteExpectedID = nil
             retryNeeded = false
-            if areaDeleteFromSettings {
-                settingsAreaDeleteOptions = [:]
-                settingsAreaDeleteError = failure.localizedDescription
-                error = nil
-                do { try await readManageSettings() }
-                catch { manageReadError = error.localizedDescription }
-                return
-            }
-            areaDeleteError = failure.localizedDescription
+            settingsAreaDeleteOptions = [:]
+            settingsAreaDeleteError = failure.localizedDescription
             error = nil
-            do { try await refreshAreaManagerAfterWrite() }
-            catch { areaDeleteReadError = error.localizedDescription }
+            do { try await readManageSettings() }
+            catch { manageReadError = error.localizedDescription }
         } else {
             retryNeeded = areaDeleteRequest != nil
-            if areaDeleteFromSettings { settingsAreaDeleteError = failure.localizedDescription }
-            areaDeleteError = failure.localizedDescription
+            settingsAreaDeleteError = failure.localizedDescription
             error = failure.localizedDescription
         }
-    }
-
-    func retryAreaDeleteRead() async {
-        if heldWhileBusy({ [weak self] in await self?.retryAreaDeleteRead() }) { return }
-        guard areaManagerPresented, !busy, !retryNeeded,
-              areaCreateRequest == nil, areaColorWrite.pending == nil, areaOrderWrite.pending == nil,
-              areaRenameRequest == nil, areaDeleteRequest == nil else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            try await refreshAreaManagerAfterWrite()
-            areaDeleteReadError = nil
-            error = nil
-        } catch { areaDeleteReadError = error.localizedDescription }
     }
 
     func openBoard() async {
@@ -30465,7 +30048,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var projectSelectionContextClean: Bool { projectSelectionContextIsClean() }
     private func projectSelectionContextIsClean(allowingComposer: Bool = false, allowingOrganize: Bool = false) -> Bool {
         (allowingOrganize || !projectBulkOrganizePresented) && (allowingComposer || !projectBulkComposerPresented) && !appLockConcealed && applicationActive
-            && !taskPresented && !capturePresented && !areaPickerPresented && !areaManagerPresented && !morePresented
+            && !taskPresented && !capturePresented && !areaPickerPresented && !morePresented
             && !projectViewOptionsPresented && !projectFiltersPresented && !projectTaskSortPresented
             && !projectSectionsPresented && !projectAreaPresented && !projectTagsPresented && projectDateField == nil
             && !projectStatusOpen && !projectAttachmentLinkPresented && !projectAttachmentEditOpening
@@ -37356,8 +36939,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDateExpectedID = nil
         projectDateExpectedField = nil
         projectDateExpectedValue = nil
-        areaManagerPresented = false
-        areaManagerProjectID = nil
         projectAreaPresented = false
         projectAreaOptions = [:]
         projectAreaOptionsCurrent = false
@@ -38879,7 +38460,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !capturePresented && !capturePending && draft.isEmpty && noteDraft.isEmpty
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
             && !mindSweepPresented && mindSweepRequest == nil && mindSweepDraft.isEmpty
-            && !morePresented && !areaPickerPresented && !areaManagerPresented && bulkConfirm.isEmpty
+            && !morePresented && !areaPickerPresented && bulkConfirm.isEmpty
             && !taskPresented && taskOpeningIntent == nil && taskEditor.isEmpty && !taskSavePending
             && !taskRecoveryAvailable && !taskRecoveryGateVisible && !taskRecoveryStartupCorrupt
             && !taskRecoveryHydrating && !taskRecoverySaving && taskRecoveryCheckpointTask == nil
@@ -47628,33 +47209,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if let request = areaRenameRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
-                else { result = try await query(areaRenameFromSettings ? "manageAreaEditRetryOutcome" : "areaRenameRetryOutcome", [request]) }
+                else { result = try await query("manageAreaEditRetryOutcome", [request]) }
                 try acknowledgeAreaRename(result)
-                if areaRenameFromSettings { await refreshManageAfterAreaEdit() }
-                else {
-                    do {
-                        try await refreshAreaManagerAfterWrite()
-                        completeAreaRenameAfterRefresh()
-                    } catch {
-                        areaRenameReadError = error.localizedDescription
-                        self.error = error.localizedDescription
-                    }
-                }
+                await refreshManageAfterAreaEdit()
                 return
             }
             if let request = areaDeleteRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
-                else { result = try await query(areaDeleteFromSettings ? "manageAreaDeleteRetryOutcome" : "areaDeleteRetryOutcome", [request]) }
+                else { result = try await query("manageAreaDeleteRetryOutcome", [request]) }
                 try acknowledgeAreaDelete(result)
-                if areaDeleteFromSettings { await refreshManageAfterAreaDelete() }
-                else {
-                    do { try await refreshAreaManagerAfterWrite() }
-                    catch {
-                        areaDeleteReadError = error.localizedDescription
-                        self.error = error.localizedDescription
-                    }
-                }
+                await refreshManageAfterAreaDelete()
                 return
             }
             if let request = appLockRequest {
@@ -47675,24 +47240,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
                 else { result = try await query("areaCreateRetryOutcome", [request]) }
-                let fromProject = projectAreaCreatePresented || areaManagerProjectID != nil
+                let fromProject = projectAreaCreatePresented
                 let projectID = projectAreaCreateProjectID
                 try acknowledgeAreaCreate(result)
-                if fromProject {
-                    await completeProjectAreaCreation(projectID: projectID)
-                    return
-                }
-                if settingsAreaCreatePresented {
-                    await refreshSettingsAreaCreation()
-                    return
-                }
-                do {
-                    try await refreshAreaManagerAfterWrite()
-                    areaManagerPresented = false
-                } catch {
-                    areaCreateReadError = error.localizedDescription
-                    self.error = error.localizedDescription
-                }
+                if fromProject { await completeProjectAreaCreation(projectID: projectID) }
+                else { await refreshSettingsAreaCreation() }
                 return
             }
             if let request = projectCreateRequest {

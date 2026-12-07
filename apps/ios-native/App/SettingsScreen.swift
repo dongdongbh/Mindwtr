@@ -3372,6 +3372,11 @@ struct SettingsScreen: View {
                                     .frame(minHeight: 44).accessibilityIdentifier("manage-area-delete-error-cancel")
                             }
                         }
+                    } else if let failure = model.areaOrderError ?? model.areaOrderReadError
+                                ?? model.areaColorError ?? model.areaColorReadError {
+                        errorBlock(failure, id: "manage-area-order-error", retryID: "manage-area-order-retry") {
+                            Task { await model.retrySettingsAreaRead() }
+                        }
                     } else if let failure = model.somedaySectionOrderError {
                         errorBlock(failure, id: "manage-someday-order-error",
                                    retryID: "manage-someday-order-retry") {
@@ -3430,11 +3435,13 @@ struct SettingsScreen: View {
                             }
                             if areas && section.flag("open") {
                                 unassignedAreaRow
+                                    .task(id: model.manageSettings.text("revision")) { await model.readSettingsAreaOrder() }
                                 if model.managedAreasTotal == 0,
                                    let empty = model.manageSettings.object("areas")["empty"] as? String {
                                     Text(empty).rnFont(14).foregroundStyle(palette.secondary)
                                         .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                                 }
+                                if model.managedAreasTotal > 1 { areaSortRow }
                                 ForEach(Array(model.managedAreas.enumerated()), id: \.offset) { rowIndex, area in
                                     areaRow(area, index: rowIndex)
                                 }
@@ -3720,10 +3727,72 @@ struct SettingsScreen: View {
                       || model.somedaySectionOrderActive || model.somedaySectionRenameIndex != nil)
             .accessibilityLabel(model.label("common.delete") + ": " + row.text("name"))
             .accessibilityIdentifier("manage-area-delete-\(index)")
+            areaRowMenu(row, index: index)
         }
         .padding(.horizontal, 12).frame(minHeight: 52)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("manage-area-row-\(index)")
+    }
+
+    @ViewBuilder
+    private func areaRowMenu(_ row: CoreObject, index: Int) -> some View {
+        let id = row.text("id")
+        let canMoveUp = index > 0
+        let canMoveDown = index < model.managedAreasTotal - 1
+        let colorSet = model.settingsAreaColorIsSet(id)
+        if canMoveUp || canMoveDown || colorSet {
+            areaRowMenuButton(row, index: index, canMoveUp: canMoveUp, canMoveDown: canMoveDown, colorSet: colorSet)
+        } else {
+            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+        }
+    }
+
+    private func areaRowMenuButton(_ row: CoreObject, index: Int, canMoveUp: Bool, canMoveDown: Bool,
+                                   colorSet: Bool) -> some View {
+        let id = row.text("id")
+        return Menu {
+            Section(row.text("name")) {
+                if canMoveUp {
+                    Button(model.label("projects.moveUp")) { Task { await model.moveSettingsArea(id, up: true) } }
+                        .accessibilityIdentifier("manage-area-up-\(index)")
+                }
+                if canMoveDown {
+                    Button(model.label("projects.moveDown")) { Task { await model.moveSettingsArea(id, up: false) } }
+                        .accessibilityIdentifier("manage-area-down-\(index)")
+                }
+                if colorSet {
+                    Button(model.label("projects.color") + ": " + model.label("projects.colorNone")) {
+                        Task { await model.clearSettingsAreaColor(id) }
+                    }
+                    .accessibilityIdentifier("manage-area-color-none-\(index)")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18)).foregroundStyle(palette.secondary)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .disabled(!model.settingsAreaRowActionsEnabled)
+        .accessibilityLabel(model.label("common.more") + ": " + row.text("name"))
+        .accessibilityIdentifier("manage-area-more-\(index)")
+    }
+
+    private var areaSortRow: some View {
+        HStack {
+            Spacer(minLength: 0)
+            Menu {
+                Button(model.label("projects.sortByName")) { Task { await model.sortSettingsAreas("sortName") } }
+                    .accessibilityIdentifier("manage-area-sortName")
+                Button(model.label("projects.sortByColor")) { Task { await model.sortSettingsAreas("sortColor") } }
+                    .accessibilityIdentifier("manage-area-sortColor")
+            } label: {
+                Label(model.label("sort.label"), systemImage: "arrow.up.arrow.down")
+                    .rnFont(14, .semibold).foregroundStyle(palette.tint)
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .disabled(!model.settingsAreaRowActionsEnabled)
+            .accessibilityIdentifier("manage-area-sort")
+        }
+        .padding(.horizontal, 12)
     }
 
     private var newAreaRow: some View {

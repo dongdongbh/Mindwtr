@@ -8,6 +8,7 @@ import { buildPersonSearchQuery, DEFAULT_AREA_COLOR, formatI18nTemplate, getPers
     baseTextCollator, buildSomedaySectionsSettingsUpdate, isManageAreaNameTaken, isSafePersonReferenceLink, orderSomedaySections, removeSomedaySection, renameSomedaySection, updateSettingsFromLatest,
 } from '@mindwtr/core';
 import { AreaColorPicker } from '../projects/AreaColorPicker';
+import { sortAreasByColor, sortAreasByName } from '../projects/projects-utils';
 import { reportError } from '../../../lib/report-error';
 import { isImeComposing } from '../../../lib/ime';
 import { isTauriRuntime } from '../../../lib/runtime';
@@ -559,8 +560,10 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
     }, [sortedAreas, reorderAreas]);
 
     const handleSortAreasByName = useCallback(() => {
-        const sorted = [...sortedAreas].sort((a, b) => a.name.localeCompare(b.name));
-        void reorderAreas(sorted.map((a) => a.id));
+        void reorderAreas(sortAreasByName(sortedAreas));
+    }, [sortedAreas, reorderAreas]);
+    const handleSortAreasByColor = useCallback(() => {
+        void reorderAreas(sortAreasByColor(sortedAreas));
     }, [sortedAreas, reorderAreas]);
 
     const handleCreatePerson = useCallback(async () => {
@@ -616,6 +619,13 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                                 className="text-xs px-2 py-1 rounded border border-border bg-muted/50 hover:bg-muted"
                             >
                                 {translate('projects.sortByName')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleSortAreasByColor}
+                                className="text-xs px-2 py-1 rounded border border-border bg-muted/50 hover:bg-muted"
+                            >
+                                {translate('projects.sortByColor')}
                             </button>
                         </div>
                         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>

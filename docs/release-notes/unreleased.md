@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Areas: Settings › Manage › Areas is now the one place to manage Areas on desktop, iOS and Android. You can add, rename, recolor (including no color), reorder, sort A–Z or by color, and delete Areas there; renaming an Area to another Area's name merges them. On iOS and Android, each Area row has a … menu with Move up, Move down and Color: None. The project page no longer opens a separate Area manager (desktop and iOS); you still pick or add a project's Area there.
+
 - Cloud: `GET /v1/tasks` now lists tasks in status order (Inbox, Next, Waiting, Someday, Reference, Done, Archived), then by due date and creation time, before it splits them into pages. Before, tasks came back in storage order. (#1290)
 
 - Desktop: you can now fold any Board column into a thin strip that shows its name and task count. Click the button in the column header to fold it, and click the strip to open it again. The Completed column starts folded, and Mindwtr remembers your choice on this device. A folded strip still takes dropped cards, so dropping a card on Completed still completes the task. (#1649)

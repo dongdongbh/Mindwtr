@@ -16613,7 +16613,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu")
         boardTap(app, "menu-projects")
-        boardEnabled(app.buttons["projects-manage-areas"])
+        boardEnabled(app.textFields["projects-create-title"])
     }
 
     private func createProjectRow(_ app: XCUIApplication, _ title: String) -> String {
@@ -16672,7 +16672,7 @@ final class FoundationUITests: XCTestCase {
         let areaShot = XCTAttachment(screenshot: app.screenshot()); areaShot.name = "Project row Area sheet over the Projects list"
         areaShot.lifetime = .keepAlways; add(areaShot)
         boardTap(app, "project-area-close")
-        boardEnabled(app.buttons["projects-manage-areas"], timeout: 20)
+        boardEnabled(app.textFields["projects-create-title"], timeout: 20)
         boardEnabled(app.buttons["project-open-" + alpha])
         XCTAssertFalse(app.buttons["project-back"].exists, "RN keeps the Projects list open under a row's Area picker")
         app.terminate()
@@ -16687,7 +16687,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["project-back"], timeout: 20)
         XCTAssertTrue(app.staticTexts["project-duplicate-notice"].waitForExistence(timeout: 10))
         boardTap(app, "project-back")
-        boardEnabled(app.buttons["projects-manage-areas"])
+        boardEnabled(app.textFields["projects-create-title"])
         let copies = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
             "project-open-", "Row Gamma"))
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: copies)], timeout: 20), .completed)
@@ -16706,149 +16706,198 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    private func openProjectsList(_ app: XCUIApplication) {
+        for back in ["manage-back", "settings-back"] where app.buttons[back].exists { boardTap(app, back) }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardEnabled(app.textFields["projects-create-title"])
+    }
+
+    private func createAreaInSettings(_ app: XCUIApplication, _ title: String, color: String? = nil) {
+        task87OpenEditor(app)
+        let input = app.textFields["manage-area-create-name"]
+        let scroll = app.scrollViews.containing(.textField, identifier: "manage-area-create-name").firstMatch
+        boardEnabled(input); input.tap(); input.typeText(title)
+        if let color {
+            let choice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH[c] %@",
+                "manage-area-create-color-", color)).firstMatch
+            revealPagedElement(app, choice, in: scroll); boardEnabled(choice); choice.tap()
+            XCTAssertTrue(choice.isSelected)
+        }
+        let save = app.buttons["manage-area-create-save"]
+        revealPagedElement(app, save, in: scroll); boardTap(app, "manage-area-create-save")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: input)
+        waitForExpectations(timeout: 20)
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+    }
+
+    private func createProjectInArea(_ app: XCUIApplication, _ title: String, area: String) -> XCUIElement {
+        let project = app.textFields["projects-create-title"]
+        boardEnabled(project); project.tap(); project.typeText(title)
+        let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+            "projects-create-area-", area)).firstMatch
+        boardEnabled(chip); chip.tap()
+        XCTAssertTrue(chip.isSelected)
+        boardTap(app, "projects-create-add")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "project-open-", title)).firstMatch
+        boardEnabled(row)
+        return app.buttons[row.identifier]
+    }
+
     func testAreaCreateDuplicateCancelColorAndProjectRelaunch() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
         print("Area creation isolated library: " + library)
         app.launch()
-        func openProjects() {
-            boardTap(app, "tab-menu")
-            boardTap(app, "menu-projects")
-            boardEnabled(app.buttons["projects-manage-areas"])
-        }
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        openProjects()
-        boardTap(app, "projects-manage-areas")
-        let name = app.textFields["area-create-name"]
-        let save = app.buttons["area-create-save"]
-        let scroll = app.scrollViews["area-manager-scroll"]
+        task87OpenAreas(app)
+        createAreaInSettings(app, "Native Area Green", color: "#10b981")
+        task87OpenEditor(app)
+        let name = app.textFields["manage-area-create-name"]
+        let save = app.buttons["manage-area-create-save"]
+        let scroll = app.scrollViews.containing(.textField, identifier: "manage-area-create-name").firstMatch
         boardEnabled(name)
         XCTAssertFalse(save.isEnabled)
-        name.tap(); name.typeText("Native Area Green")
-        let green = app.buttons["area-create-color-#10b981"]
-        revealPagedElement(app, green, in: scroll)
-        boardTap(app, green.identifier)
-        XCTAssertTrue(green.isSelected)
-        revealPagedElement(app, save, in: scroll)
-        boardEnabled(save)
-        XCTAssertGreaterThanOrEqual(save.frame.height, 44)
-        save.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
-        waitForExpectations(timeout: 15)
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(name)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "area-rename-open-", "Native Area Green")).firstMatch.exists)
-        revealPagedElement(app, green, in: scroll)
-        XCTAssertTrue(green.isSelected, "RN retains the selected creation color")
-        revealPagedElement(app, name, in: scroll)
         name.tap(); name.typeText(" native area green ")
-        XCTAssertTrue(app.staticTexts["area-create-name-taken"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["manage-area-create-name-taken"].waitForExistence(timeout: 10))
         XCTAssertFalse(save.isEnabled)
         replaceTextView(name, with: "Cancelled Area")
-        revealPagedElement(app, app.buttons["area-create-cancel"], in: scroll)
-        let cancel = app.buttons["area-create-cancel"]
+        let cancel = app.buttons["manage-area-create-cancel"]
+        revealPagedElement(app, cancel, in: scroll)
         boardEnabled(cancel)
-        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
-        cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-        boardEnabled(app.buttons["projects-manage-areas"])
-        let project = app.textFields["projects-create-title"]
-        project.tap(); project.typeText("Area project")
-        let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-            "projects-create-area-", "Native Area Green")).firstMatch
-        boardEnabled(chip)
-        chip.tap()
-        XCTAssertTrue(chip.isSelected)
-        boardTap(app, "projects-create-add")
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "project-open-", "Area project")).firstMatch
-        boardEnabled(row)
-        let projectID = row.identifier
-        app.terminate(); app.launch()
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        openProjects()
-        boardEnabled(app.buttons[projectID])
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(name)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "area-rename-open-", "Native Area Green")).firstMatch.exists)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "area-rename-open-", "Cancelled Area")).firstMatch.exists)
-        boardTap(app, "area-manager-close")
-    }
-
-    func testAreaColorNonePresetProjectPropagationAndRelaunch() {
-        let app = uiApp()
-        let library = UUID().uuidString.lowercased()
-        app.launchArguments = ["--native-ui-test-library", library]
-        print("Area color isolated library: " + library)
-        app.launch()
-        func openProjects() {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu")
-            boardTap(app, "menu-projects")
-            boardEnabled(app.buttons["projects-manage-areas"])
-        }
-        openProjects()
-        boardTap(app, "projects-manage-areas")
-        let name = app.textFields["area-create-name"]
-        let scroll = app.scrollViews["area-manager-scroll"]
-        boardEnabled(name)
-        name.tap(); name.typeText("Color Work")
-        let save = app.buttons["area-create-save"]
-        revealPagedElement(app, save, in: scroll)
-        boardTap(app, "area-create-save")
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44 - 0.001)
+        cancel.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
         waitForExpectations(timeout: 15)
-        let project = app.textFields["projects-create-title"]
-        boardEnabled(project)
-        project.tap(); project.typeText("Color project")
-        let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-            "projects-create-area-", "Color Work")).firstMatch
-        boardEnabled(chip); chip.tap()
-        boardTap(app, "projects-create-add")
-        boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "project-open-", "Color project")).firstMatch)
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(name)
-        let dot = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "area-color-open-")).firstMatch
-        boardEnabled(dot)
-        let areaID = String(dot.identifier.dropFirst("area-color-open-".count))
-        name.tap(); name.typeText("Retained creation draft")
-        let green = app.buttons["area-create-color-#10b981"]
-        revealPagedElement(app, green, in: scroll)
-        boardTap(app, green.identifier)
-        revealPagedElement(app, dot, in: scroll)
-        boardTap(app, dot.identifier)
-        let red = app.buttons["area-color-" + areaID + "-#ef4444"]
-        revealPagedElement(app, red, in: scroll)
-        boardTap(app, red.identifier)
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: red)
-        waitForExpectations(timeout: 15)
-        boardEnabled(dot)
-        XCTAssertEqual(name.value as? String, "Retained creation draft")
-        revealPagedElement(app, green, in: scroll)
-        XCTAssertTrue(green.isSelected, "Editing an Area keeps the independent creation color")
-        revealPagedElement(app, dot, in: scroll)
-        boardTap(app, dot.identifier)
-        revealPagedElement(app, red, in: scroll)
-        XCTAssertTrue(red.isSelected)
-        let none = app.buttons["area-color-" + areaID + "-none"]
-        revealPagedElement(app, none, in: scroll)
-        boardTap(app, none.identifier)
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: none)
-        waitForExpectations(timeout: 15)
-        boardEnabled(dot)
-        XCTAssertEqual(name.value as? String, "Retained creation draft")
-        boardTap(app, "area-manager-close")
+        XCTAssertFalse(app.staticTexts["Cancelled Area"].exists)
+        openProjectsList(app)
+        let row = createProjectInArea(app, "Area project", area: "Native Area Green")
         app.terminate(); app.launch()
-        openProjects()
-        boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "project-open-", "Color project")).firstMatch)
-        boardTap(app, "projects-manage-areas")
-        boardTap(app, "area-color-open-" + areaID)
-        revealPagedElement(app, none, in: scroll)
-        XCTAssertTrue(none.isSelected)
-        XCTAssertFalse(app.staticTexts["Retained creation draft"].exists)
-        boardTap(app, "area-manager-close")
+        openProjectsList(app)
+        boardEnabled(row)
+        task87OpenAreas(app)
+        XCTAssertTrue(app.staticTexts["Native Area Green"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Cancelled Area"].exists)
+    }
+
+    private func areaMenuSeed() -> String {
+        seedDocument(projects: [seedProject("area-menu-project", "Area menu project", ["areaId": "area-menu-beta"])],
+                     areas: [seedArea("area-menu-zulu", "Zulu"),
+                             seedArea("area-menu-alpha", "Alpha", order: 1).merging(["color": "#ef4444"]) { $1 },
+                             seedArea("area-menu-beta", "Beta", order: 2).merging(["color": "#10b981"]) { $1 }])
+    }
+
+    private func assertAreaOrder(_ app: XCUIApplication, _ titles: [String]) {
+        for (index, title) in titles.enumerated() {
+            expectation(for: NSPredicate(format: "label == %@", title),
+                        evaluatedWith: app.staticTexts["manage-area-name-\(index)"])
+        }
+        waitForExpectations(timeout: 20)
+    }
+
+    private func openAreaMenu(_ app: XCUIApplication, index: Int, title: String) {
+        _ = task89Area(app, index: index, title: title)
+        let more = app.buttons["manage-area-more-\(index)"]
+        boardEnabled(more, timeout: 20)
+        XCTAssertEqual(more.label, "More: " + title)
+        XCTAssertGreaterThanOrEqual(more.frame.width, 44 - 0.001)
+        XCTAssertGreaterThanOrEqual(more.frame.height, 44 - 0.001)
+        more.tap()
+    }
+
+    private func chooseAreaSort(_ app: XCUIApplication, _ label: String) {
+        let sort = app.buttons["manage-area-sort"]
+        revealPagedElement(app, sort, in: app.scrollViews["manage-someday-scroll"])
+        boardTap(app, "manage-area-sort")
+        projectRowMenuTap(app, label)
+    }
+
+    func testManageAreaMenuMovesSortsAndClearsColorAcrossRelaunch() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, areaMenuSeed())]
+        app.launch(); task89OpenManageAreas(app)
+        assertAreaOrder(app, ["Zulu", "Alpha", "Beta"])
+        openAreaMenu(app, index: 2, title: "Beta")
+        boardEnabled(projectRowMenuItem(app, "Move up"))
+        XCTAssertFalse(projectRowMenuItem(app, "Move down").exists)
+        projectRowMenuTap(app, "Move up")
+        assertAreaOrder(app, ["Zulu", "Beta", "Alpha"])
+        openAreaMenu(app, index: 0, title: "Zulu")
+        boardEnabled(projectRowMenuItem(app, "Move down"))
+        XCTAssertFalse(projectRowMenuItem(app, "Move up").exists)
+        projectRowMenuTap(app, "Move down")
+        assertAreaOrder(app, ["Beta", "Zulu", "Alpha"])
+        chooseAreaSort(app, "Sort A–Z")
+        assertAreaOrder(app, ["Alpha", "Beta", "Zulu"])
+        openAreaMenu(app, index: 1, title: "Beta")
+        projectRowMenuTap(app, "Color: None")
+        openAreaMenu(app, index: 1, title: "Beta")
+        boardEnabled(projectRowMenuItem(app, "Move up"))
+        XCTAssertFalse(projectRowMenuItem(app, "Color: None").exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Settings Area row menu after clearing its color"; shot.lifetime = .keepAlways; add(shot)
+        projectRowMenuTap(app, "Move up")
+        assertAreaOrder(app, ["Beta", "Alpha", "Zulu"])
+        XCTAssertFalse(app.staticTexts["manage-area-order-error"].exists)
+        app.terminate(); app.launch(); task89OpenManageAreas(app)
+        assertAreaOrder(app, ["Beta", "Alpha", "Zulu"])
+        openAreaMenu(app, index: 1, title: "Alpha")
+        boardEnabled(projectRowMenuItem(app, "Color: None"))
+        projectRowMenuTap(app, "Move up")
+        assertAreaOrder(app, ["Alpha", "Beta", "Zulu"])
+        openAreaMenu(app, index: 1, title: "Beta")
+        boardEnabled(projectRowMenuItem(app, "Move down"))
+        XCTAssertFalse(projectRowMenuItem(app, "Color: None").exists)
+        projectRowMenuTap(app, "Move down")
+        assertAreaOrder(app, ["Alpha", "Zulu", "Beta"])
+        chooseAreaSort(app, "Sort by color")
+        boardEnabled(app.buttons["manage-area-sort"], timeout: 20)
+        XCTAssertFalse(app.staticTexts["manage-area-order-error"].exists)
+        app.terminate()
+    }
+
+    func testManageAreaOrderFailedSaveRetries() { areaMenuRecovery(commit: "areaOrderCommit") }
+
+    func testManageAreaColorFailedSaveRetries() { areaMenuRecovery(commit: "areaColorCommit") }
+
+    private func areaMenuRecovery(commit: String) {
+        continueAfterFailure = false
+        let app = uiApp()
+        let ordering = commit == "areaOrderCommit"
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, areaMenuSeed())]
+        failCommit(app, commit, count: 1)
+        app.launch(); task89OpenManageAreas(app)
+        assertAreaOrder(app, ["Zulu", "Alpha", "Beta"])
+        openAreaMenu(app, index: 1, title: "Alpha")
+        projectRowMenuTap(app, ordering ? "Move up" : "Color: None")
+        let failure = app.staticTexts["manage-area-order-error"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["manage-area-more-0"].isEnabled)
+        XCTAssertFalse(app.buttons["manage-area-edit-0"].isEnabled)
+        XCTAssertFalse(app.buttons["manage-area-sort"].isEnabled)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Settings Area " + (ordering ? "order" : "color") + " save failure with Retry"
+        shot.lifetime = .keepAlways; add(shot)
+        revealPagedElement(app, app.buttons["manage-area-order-retry"], in: app.scrollViews["manage-someday-scroll"])
+        boardTap(app, "manage-area-order-retry")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: failure)
+        waitForExpectations(timeout: 20)
+        if ordering {
+            assertAreaOrder(app, ["Alpha", "Zulu", "Beta"])
+        } else {
+            openAreaMenu(app, index: 1, title: "Alpha")
+            boardEnabled(projectRowMenuItem(app, "Move up"))
+            XCTAssertFalse(projectRowMenuItem(app, "Color: None").exists)
+            projectRowMenuTap(app, "Move up")
+            assertAreaOrder(app, ["Alpha", "Zulu", "Beta"])
+        }
+        app.terminate(); clearFailCommit(app)
+        app.launch(); task89OpenManageAreas(app)
+        assertAreaOrder(app, ["Alpha", "Zulu", "Beta"])
+        XCTAssertFalse(app.staticTexts["manage-area-order-error"].exists)
+        app.terminate()
     }
 
     func testArchiveRetentionReviewCancelSaveNeverAndRestart() {
@@ -18281,12 +18330,10 @@ final class FoundationUITests: XCTestCase {
         let title = "Added Project Area"
         func scroll() -> XCUIElement {
             if app.scrollViews["project-area-sheet"].exists { return app.scrollViews["project-area-sheet"] }
-            if app.scrollViews["area-manager-scroll"].exists { return app.scrollViews["area-manager-scroll"] }
             return pageScroll(app)
         }
         func reveal(_ element: XCUIElement) {
-            if app.scrollViews["area-manager-scroll"].exists { revealAreaRenameControl(app, element) }
-            else { revealPagedElement(app, element, in: scroll(), outerEdge: true) }
+            revealPagedElement(app, element, in: scroll(), outerEdge: true)
         }
         func tap(_ id: String, minimum: CGFloat = 48) {
             let button = app.buttons[id]
@@ -18319,12 +18366,6 @@ final class FoundationUITests: XCTestCase {
         }
         projects()
         fill("projects-create-title", "Retained Add Area project draft")
-        revealPagedElement(app, app.buttons["projects-manage-areas"], in: app.scrollViews["projects-scroll"])
-        boardTap(app, "projects-manage-areas")
-        fill("area-create-name", "Retained manager Area draft")
-        reveal(app.buttons["area-create-color-#ef4444"])
-        boardTap(app, "area-create-color-#ef4444")
-        boardTap(app, "area-manager-close")
         boardTap(app, "area-open")
         XCTAssertFalse(app.keyboards.firstMatch.exists)
         boardTap(app, "area-option-__none__")
@@ -18373,12 +18414,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["area-option-__none__"].isSelected)
         boardTap(app, "area-option-__all__"); boardEnabled(app.buttons["area-option-__all__"])
         app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        boardTap(app, "projects-manage-areas")
-        XCTAssertEqual(app.textFields["area-create-name"].value as? String, "Retained manager Area draft")
-        let red = app.buttons["area-create-color-#ef4444"]
-        reveal(red)
-        XCTAssertTrue(red.isSelected)
-        boardTap(app, "area-manager-close")
         app.terminate(); app.launch(); projects(); open()
         XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label, title)
         tap("project-area-open")
@@ -19474,45 +19509,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "Focus project next action").count, 1)
     }
 
-    private func revealAreaRenameControl(_ app: XCUIApplication, _ element: XCUIElement) {
-        let scroll = app.scrollViews["area-manager-scroll"]
-        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
-        for _ in 0..<30 {
-            var viewport = scroll.frame.intersection(app.frame)
-            let keyboard = app.keyboards.firstMatch
-            if keyboard.exists && keyboard.frame.intersects(viewport) {
-                viewport.size.height = max(0, keyboard.frame.minY - viewport.minY)
-            }
-            if element.exists && element.isHittable && element.frame.minY >= viewport.minY
-                && element.frame.maxY <= viewport.maxY { return }
-            let downward = element.exists && element.frame.minY < viewport.minY
-            if keyboard.exists && keyboard.frame.intersects(scroll.frame) {
-
-                let top = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                    CGVector(dx: viewport.minX + 6, dy: viewport.minY + viewport.height * 0.4))
-                let bottom = app.coordinate(withNormalizedOffset: .zero).withOffset(
-                    CGVector(dx: viewport.minX + 6, dy: viewport.minY + viewport.height * 0.6))
-                (downward ? top : bottom).press(forDuration: 0.01, thenDragTo: downward ? bottom : top)
-            } else if downward { scroll.swipeDown() }
-            else { scroll.swipeUp() }
-        }
-        XCTFail("Area rename control could not be scrolled into view")
-    }
-
-    private func openProjectAreaManager(_ app: XCUIApplication, recovering: Bool = false) {
-        if recovering { boardEnabled(app.textFields["projects-create-title"], timeout: 30) }
-        else {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        }
-        let row = app.buttons["project-open-776dd5c5-1926-4da1-96ff-5d5096971050"]
-        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-        row.tap(); boardTap(app, "project-details-toggle")
-        projectManagerTap(app, "project-area-open")
-        projectManagerTap(app, "project-area-manage")
-        boardEnabled(app.textFields["area-create-name"])
-    }
-
     private func projectPageScroll(_ app: XCUIApplication) -> XCUIElement {
         for id in ["project-sections-scroll", "project-detail-scroll"] where app.scrollViews[id].exists { return app.scrollViews[id] }
         return pageScroll(app)
@@ -19520,16 +19516,9 @@ final class FoundationUITests: XCTestCase {
 
     private func projectManagerTap(_ app: XCUIApplication, _ id: String) {
         let button = app.buttons[id]
-        if id == "area-manager-close" {
-
-            XCTAssertTrue(button.waitForExistence(timeout: 10))
-        } else if app.scrollViews["area-manager-scroll"].exists {
-            revealAreaRenameControl(app, button)
-        } else {
-            let sheet = app.scrollViews["project-area-sheet"]
-            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app),
-                               outerEdge: !app.scrollViews["projects-scroll"].exists)
-        }
+        let sheet = app.scrollViews["project-area-sheet"]
+        revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app),
+                           outerEdge: !app.scrollViews["projects-scroll"].exists)
         boardEnabled(button)
 
         XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001)
@@ -19537,207 +19526,6 @@ final class FoundationUITests: XCTestCase {
         button.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: button.frame.width - 4, dy: 4)).tap()
     }
-
-    func testProjectManageAreasAndDrafts() {
-        projectManageAreas(seed: projectFamilySeed())
-    }
-
-    func testProjectManageAreasLargestText() {
-        projectManageAreas(seed: projectFamilySeed())
-    }
-
-    private func projectManageAreas(seed: String) {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
-        let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
-        let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
-        let managerName = app.textFields["area-create-name"]
-        let projectName = app.textFields["project-area-create-name"]
-        func tap(_ id: String) { projectManagerTap(app, id) }
-        func closeWait(_ id: String) {
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons[id])
-            waitForExpectations(timeout: 15)
-        }
-        func manager() { tap("project-area-open"); tap("project-area-manage") }
-        openProjectAreaManager(app)
-        revealAreaRenameControl(app, managerName)
-        replaceTextView(managerName, with: "Retained manager draft")
-        tap("area-manager-close"); closeWait("area-manager-close")
-        XCTAssertTrue(app.buttons["project-area-open"].exists)
-        tap("project-area-open"); tap("project-area-add")
-        boardEnabled(projectName)
-        replaceTextView(projectName, with: "Retained Project Area draft")
-        tap("project-area-create-cancel"); tap("project-area-close")
-        let notesToggle = app.buttons["project-notes-toggle"]
-        revealPagedElement(app, notesToggle, in: pageScroll(app), outerEdge: true)
-        boardTap(app, "project-notes-toggle")
-        let notes = app.textViews["project-notes-input"]
-        revealPagedElement(app, notes, in: pageScroll(app), outerEdge: true)
-        replaceProjectNotesText(notes, with: "# Project manager Notes\n\n**Bold** and café.\n")
-        manager()
-        XCTAssertEqual(managerName.value as? String, "Retained manager draft")
-        XCTAssertFalse(app.buttons["area-delete-" + source].isEnabled)
-        for (value, cancel) in [("Cancelled Area", true), ("  Renamed Source  ", false),
-                                ("  Renamed Source  ", false), ("  HOME  ", false)] {
-            tap("area-rename-open-" + source)
-            let input = app.textFields["area-rename-name"]
-            boardEnabled(input); revealAreaRenameControl(app, input)
-            replaceTextView(input, with: value)
-            tap(cancel ? "area-rename-cancel" : "area-rename-save")
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: input)
-            waitForExpectations(timeout: 15)
-            XCTAssertEqual(managerName.value as? String, "Retained manager draft")
-        }
-        XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
-        let survivor = app.buttons["area-rename-open-" + destination]
-        revealAreaRenameControl(app, survivor); boardEnabled(survivor)
-        XCTAssertTrue(survivor.label.contains("HOME"))
-        tap("area-manager-close"); closeWait("area-manager-close")
-        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label, "HOME")
-        XCTAssertEqual(notes.value as? String, "# Project manager Notes\n\n**Bold** and café.\n")
-        manager(); revealAreaRenameControl(app, managerName)
-        replaceTextView(managerName, with: "  Project Managed Area  ")
-        tap("area-create-color-#10b981"); tap("area-create-save")
-        closeWait("area-manager-close")
-        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label, "Project Managed Area")
-        tap("project-area-open")
-        let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-            "project-area-choice-", "Project Managed Area"))
-        XCTAssertEqual(created.count, 1); XCTAssertTrue(created.firstMatch.isSelected)
-        tap("project-area-add"); boardEnabled(projectName)
-        XCTAssertEqual(projectName.value as? String, projectName.placeholderValue)
-        tap("project-area-create-cancel"); tap("project-area-close")
-        let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Project Manage Areas preserves Notes and returns to Details"
-        capture.lifetime = .keepAlways; add(capture)
-        app.terminate(); app.launch(); openProjectAreaManager(app)
-        tap("area-manager-close"); closeWait("area-manager-close")
-        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label, "Project Managed Area")
-        app.terminate()
-    }
-
-    func testProjectManageAreaControls() {
-        projectManageAreaControls(seed: projectFamilySeed())
-    }
-
-    func testProjectManageAreaControlsLargestText() {
-        projectManageAreaControls(seed: projectFamilySeed())
-    }
-
-    private func projectManageAreaControls(seed: String) {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]; app.launch()
-        let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
-        let home = "af884128-31d5-41eb-978c-2fd1a44b62e8"
-        let metadata = "3abf38fa-7ec4-45f4-ad79-4e30f08b78ad"
-        let eligible = "446f1b63-d93c-4372-8b06-49f5db93d8d0"
-        let target = "776dd5c5-1926-4da1-96ff-5d5096971050"
-        let archivedID = "98432619-81dd-480e-9c35-d4dfa1705ff1"
-        let projectDraft = app.textFields["projects-create-title"]
-        func tap(_ id: String) { projectManagerTap(app, id) }
-        func assertOrder(_ ids: [String]) {
-            let expected = ids.map { "area-order-up-" + $0 }
-            let query = app.buttons.matching(NSPredicate(
-                format: "identifier BEGINSWITH %@", "area-order-up-"))
-            expectation(for: NSPredicate { _, _ in
-                query.allElementsBoundByIndex.map(\.identifier) == expected
-            }, evaluatedWith: app)
-            waitForExpectations(timeout: 15)
-            XCTAssertFalse(app.buttons[expected[0]].isEnabled)
-        }
-        func chooseSourceColor(_ color: String, initiallySelected: Bool) {
-            tap("area-color-open-" + source)
-            let swatch = app.buttons["area-color-" + source + "-" + color]
-            revealAreaRenameControl(app, swatch); boardEnabled(swatch)
-            XCTAssertEqual(swatch.isSelected, initiallySelected)
-            tap(swatch.identifier)
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: swatch)
-            waitForExpectations(timeout: 15)
-            boardEnabled(app.buttons["area-manager-close"], timeout: 15)
-            XCTAssertFalse(app.staticTexts["area-color-error"].exists)
-        }
-        func openProject(_ id: String) {
-            let row = app.buttons["project-open-" + id]
-            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-            boardEnabled(row); row.tap(); boardTap(app, "project-details-toggle")
-        }
-
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        boardEnabled(projectDraft)
-        boardTap(app, "area-open"); boardTap(app, "area-option-" + source)
-        boardEnabled(app.buttons["area-option-" + source])
-        XCTAssertTrue(app.buttons["area-option-" + source].isSelected)
-        app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["area-title"])
-        waitForExpectations(timeout: 10)
-
-        projectDraft.tap(); projectDraft.typeText("Retained controls Project draft")
-        let sourceChip = app.buttons["projects-create-area-" + source]
-        boardEnabled(sourceChip); XCTAssertTrue(sourceChip.isSelected)
-        openProject(target)
-        tap("project-area-open"); tap("project-area-manage")
-        boardEnabled(app.textFields["area-create-name"])
-
-        let protectedDelete = app.buttons["area-delete-" + source]
-        revealAreaRenameControl(app, protectedDelete)
-        XCTAssertTrue(protectedDelete.exists); XCTAssertFalse(protectedDelete.isEnabled)
-        assertOrder([metadata, source, home, eligible])
-
-        chooseSourceColor("#10b981", initiallySelected: false)
-        chooseSourceColor("#10b981", initiallySelected: true)
-        tap("area-order-sort-name")
-        boardEnabled(app.buttons["area-manager-close"], timeout: 15)
-        assertOrder([eligible, home, metadata, source])
-        tap("area-order-sort-color")
-        boardEnabled(app.buttons["area-manager-close"], timeout: 15)
-        assertOrder([source, home, metadata, eligible])
-        tap("area-order-up-" + eligible)
-        boardEnabled(app.buttons["area-manager-close"], timeout: 15)
-        assertOrder([source, home, eligible, metadata])
-
-        tap("area-delete-" + eligible)
-        expectation(for: NSPredicate(format: "exists == false"),
-                    evaluatedWith: app.buttons["area-delete-" + eligible])
-        waitForExpectations(timeout: 15)
-        XCTAssertFalse(app.staticTexts["area-delete-error"].exists)
-        revealAreaRenameControl(app, protectedDelete)
-        XCTAssertTrue(protectedDelete.exists); XCTAssertFalse(protectedDelete.isEnabled)
-        assertOrder([source, home, metadata])
-
-        tap("area-manager-close")
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["area-manager-close"])
-        waitForExpectations(timeout: 15)
-        XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Metadata parallel Project")
-        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label, "Rename Source")
-        boardTap(app, "project-back")
-        boardEnabled(projectDraft)
-        XCTAssertEqual(projectDraft.value as? String, "Retained controls Project draft")
-        XCTAssertTrue(app.buttons["projects-create-area-" + source].isSelected)
-
-        boardTap(app, "area-open")
-        boardEnabled(app.buttons["area-option-" + source])
-        XCTAssertTrue(app.buttons["area-option-" + source].isSelected)
-        boardTap(app, "area-option-__all__")
-        boardEnabled(app.buttons["area-option-__all__"])
-        XCTAssertTrue(app.buttons["area-option-__all__"].isSelected)
-        app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["area-title"])
-        waitForExpectations(timeout: 10)
-
-        let archived = app.buttons["projects-section-archived"]
-        revealPagedElement(app, archived, in: app.scrollViews["projects-scroll"])
-        if archived.value as? String == "Expand" { archived.tap() }
-        openProject(archivedID)
-        XCTAssertFalse(app.buttons["project-area-open"].exists)
-        XCTAssertFalse(app.buttons["project-area-manage"].exists)
-        XCTAssertTrue(app.staticTexts["project-detail-meta-area"].exists)
-        let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Project-origin Area controls preserve drafts and archived read-only state"
-        capture.lifetime = .keepAlways; add(capture)
-        app.terminate()
-    }
-
 
     func testProjectTaskFiltersNormalText() { projectTaskFilterFlow() }
     func testProjectTaskFiltersLargestText() { projectTaskFilterFlow() }
@@ -21673,9 +21461,8 @@ final class FoundationUITests: XCTestCase {
         selected("projects-tag-filter-4")
         choose("projects-create-area-" + home)
         row(target).tap(); boardTap(app, "project-details-toggle")
-        tap("project-area-open"); tap("project-area-manage")
-        boardEnabled(app.textFields["area-create-name"])
-        tap("area-manager-close"); boardTap(app, "project-back")
+        tap("project-area-open"); tap("project-area-close")
+        boardTap(app, "project-back")
         selected("projects-tag-filter-4")
         XCTAssertEqual(draft.value as? String, "Retained tag filter Project draft")
         XCTAssertTrue(app.buttons["projects-create-area-" + home].isSelected)
@@ -21693,458 +21480,6 @@ final class FoundationUITests: XCTestCase {
         tap(toggle); selected("projects-tag-filter-all")
         _ = row(target); _ = row(destination)
         app.terminate()
-    }
-
-    func testProjectManageAreaRenameFailure() { projectManagerRecovery(phase: "rename", failed: true) }
-    func testProjectManageAreaRenameColdRecovery() { projectManagerRecovery(phase: "rename", failed: false) }
-    func testProjectManageAreaCreateFailure() { projectManagerRecovery(phase: "create", failed: true) }
-    func testProjectManageAreaCreateColdRecovery() { projectManagerRecovery(phase: "create", failed: false) }
-    func testProjectManageAreaAssignmentFailure() { projectManagerRecovery(phase: "assignment", failed: true) }
-    func testProjectManageAreaAssignmentColdRecovery() { projectManagerRecovery(phase: "assignment", failed: false) }
-
-    func testProjectManageCreatedAreaCanCloseAfterReadFailure() {
-        projectManagerCreatedAreaCorrection(blocked: false)
-    }
-
-    func testProjectManageBlockedAssignmentRetainsCreatedAreaForExplicitChoice() {
-        projectManagerCreatedAreaCorrection(blocked: true)
-    }
-
-    private func projectManagerCreatedAreaCorrection(blocked: Bool) {
-        let app = uiApp(), library = seedLibrary(app, projectFamilySeed())
-        app.launchArguments = ["--native-ui-test-library", library,
-            blocked ? "--native-project-area-blocked-write" : "--native-project-area-read-failure"]
-        app.launch()
-        openProjectAreaManager(app)
-        let name = app.textFields["area-create-name"]
-        revealAreaRenameControl(app, name); boardEnabled(name)
-        replaceTextView(name, with: "  Unassigned Managed Area  ")
-        projectManagerTap(app, "area-create-save")
-        XCTAssertTrue(app.staticTexts["project-area-created-status"].waitForExistence(timeout: 15))
-        boardEnabled(app.buttons["area-manager-close"])
-        XCTAssertFalse(name.isEnabled)
-        XCTAssertFalse(app.buttons["area-create-save"].isEnabled)
-        if blocked {
-            projectManagerTap(app, "project-area-read-retry")
-            boardEnabled(app.buttons["project-area-close"])
-            XCTAssertFalse(app.buttons["area-manager-close"].exists)
-            XCTAssertTrue(app.staticTexts["project-area-created-status"].exists)
-            let createdChoice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                "project-area-choice-", "Unassigned Managed Area"))
-            XCTAssertEqual(createdChoice.count, 1)
-            XCTAssertFalse(createdChoice.firstMatch.isSelected)
-            XCTAssertTrue(app.buttons["project-area-choice-170c1eab-65ec-4a38-931d-3f03399b7d17"].isSelected)
-
-            boardTap(app, "project-area-close")
-        } else {
-            XCTAssertTrue(app.staticTexts["project-area-read-error"].exists)
-            projectManagerTap(app, "area-manager-close")
-        }
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["area-manager-close"])
-        waitForExpectations(timeout: 15)
-        boardTap(app, "project-back")
-        boardEnabled(app.buttons["projects-manage-areas"])
-        app.terminate()
-        app.launchArguments = ["--native-ui-test-library", library]; app.launch()
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        boardTap(app, "projects-manage-areas")
-        let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "area-rename-open-", "Unassigned Managed Area"))
-        XCTAssertEqual(created.count, 1)
-        boardTap(app, "area-manager-close"); app.terminate()
-    }
-
-    private func projectManagerRecovery(phase: String, failed: Bool) {
-        let methods = ["rename": "areaRenameCommit", "create": "areaCreateCommit", "assignment": "projectAreaCommit"]
-        let app = uiApp()
-        failCommit(app, methods[phase]!, count: 3)
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]; app.launch()
-        let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
-        let rawName = phase == "rename" ? "  HOME  " : "  Recover Managed Area  "
-        func tap(_ id: String) { projectManagerTap(app, id) }
-        openProjectAreaManager(app)
-        if phase == "rename" { tap("area-rename-open-" + source) }
-        let name = app.textFields[phase == "rename" ? "area-rename-name" : "area-create-name"]
-        revealAreaRenameControl(app, name); boardEnabled(name)
-        replaceTextView(name, with: rawName)
-        tap(phase == "rename" ? "area-rename-save" : "area-create-save")
-        let prefix = phase == "assignment" ? "project-area" : "area-" + phase
-        let error = app.staticTexts[prefix + "-error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 15))
-        for _ in 0..<2 {
-            XCTAssertFalse(app.buttons["area-manager-close"].isEnabled)
-            XCTAssertFalse(app.buttons["area-create-save"].isEnabled)
-            XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
-            if phase != "assignment" { XCTAssertEqual(name.value as? String, rawName) }
-            tap(prefix + "-retry"); boardEnabled(app.buttons[prefix + "-retry"])
-            XCTAssertTrue(error.exists)
-        }
-        let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Project manager exact " + phase + " retry"
-        capture.lifetime = .keepAlways; add(capture)
-        app.terminate()
-        guard !failed else { return }
-        clearFailCommit(app)
-        app.launch()
-        openProjectAreaManager(app, recovering: true)
-        tap("area-manager-close")
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["area-manager-close"])
-        waitForExpectations(timeout: 15)
-        XCTAssertEqual(app.staticTexts["project-detail-meta-area"].label,
-            phase == "rename" ? "HOME" : phase == "assignment" ? "Recover Managed Area" : "Rename Source")
-        tap("project-area-open")
-        if phase != "rename" {
-            let created = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-                "project-area-choice-", "Recover Managed Area"))
-            XCTAssertEqual(created.count, 1)
-            XCTAssertEqual(created.firstMatch.isSelected, phase == "assignment")
-        }
-        tap("project-area-close")
-        app.terminate()
-    }
-
-    func testAreaRenameMergeAndDrafts() {
-        areaRenameFlow(seed: projectFamilySeed())
-    }
-
-    func testAreaRenameMergeLargestText() {
-        areaRenameFlow(seed: projectFamilySeed())
-    }
-
-    private func areaRenameFlow(seed: String) {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
-        app.launch()
-        let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
-        let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
-        let input = app.textFields["area-rename-name"]
-        let create = app.textFields["area-create-name"]
-        let project = app.textFields["projects-create-title"]
-        func openProjects() {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-            boardEnabled(project)
-        }
-        func tap(_ id: String) {
-            let button = app.buttons[id]
-            revealAreaRenameControl(app, button); boardEnabled(button)
-            if id.hasPrefix("area-rename-") {
-
-                XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-                XCTAssertGreaterThanOrEqual(button.frame.width, 44)
-            }
-            button.tap()
-        }
-        func rename(_ value: String, cancel: Bool = false) {
-            tap("area-rename-open-" + source)
-            boardEnabled(input); revealAreaRenameControl(app, input)
-            replaceTextView(input, with: value)
-            if cancel {
-                let decomposed = value.decomposedStringWithCanonicalMapping
-                replaceTextView(input, with: decomposed)
-                XCTAssertEqual(Array((input.value as? String ?? "").utf8), Array(decomposed.utf8))
-            }
-            tap(cancel ? "area-rename-cancel" : "area-rename-save")
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: input)
-            waitForExpectations(timeout: 15)
-            XCTAssertFalse(app.staticTexts["area-rename-error"].exists)
-            XCTAssertEqual(create.value as? String, "Retained Area draft")
-        }
-        openProjects()
-        project.tap(); project.typeText("Retained Project draft")
-        revealPagedElement(app, app.buttons["projects-manage-areas"], in: app.scrollViews["projects-scroll"])
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(create); revealAreaRenameControl(app, create)
-        create.tap(); create.typeText("Retained Area draft")
-        rename("Cancelled Caf\u{e9}", cancel: true)
-        rename("  Renamed Source  ")
-        XCTAssertTrue(app.buttons["area-rename-open-" + source].label.contains("Renamed Source"))
-        rename("  Renamed Source  ")
-        rename("  HOME  ")
-        XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
-        let survivor = app.buttons["area-rename-open-" + destination]
-        revealAreaRenameControl(app, survivor); boardEnabled(survivor)
-        XCTAssertTrue(survivor.label.contains("HOME"))
-        let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Area merge preserves destination and Area draft"
-        capture.lifetime = .keepAlways; add(capture)
-        boardTap(app, "area-manager-close")
-        XCTAssertEqual(project.value as? String, "Retained Project draft")
-        app.terminate(); app.launch(); openProjects()
-        boardTap(app, "projects-manage-areas"); boardEnabled(create)
-        XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
-        revealAreaRenameControl(app, survivor); boardEnabled(survivor)
-        XCTAssertTrue(survivor.label.contains("HOME"))
-        boardTap(app, "area-manager-close"); app.terminate()
-    }
-
-    func testAreaRenameFailureRetainsRawDraft() {
-        areaRenameRecovery(expectFailure: true)
-    }
-
-    func testAreaRenameColdRecovery() {
-        areaRenameRecovery(expectFailure: false)
-    }
-
-    private func areaRenameRecovery(expectFailure: Bool) {
-        let app = uiApp()
-        failCommit(app, "areaRenameCommit", count: 3)
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectFamilySeed())]
-        app.launch()
-        let source = "170c1eab-65ec-4a38-931d-3f03399b7d17"
-        let destination = "af884128-31d5-41eb-978c-2fd1a44b62e8"
-        func tap(_ id: String) {
-            let button = app.buttons[id]
-            revealAreaRenameControl(app, button); boardEnabled(button); button.tap()
-        }
-        func openAreas() {
-            boardTap(app, "projects-manage-areas")
-            boardEnabled(app.textFields["area-create-name"])
-        }
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        openAreas()
-        tap("area-rename-open-" + source)
-        let input = app.textFields["area-rename-name"]
-        boardEnabled(input); revealAreaRenameControl(app, input)
-        replaceTextView(input, with: "  HOME  "); tap("area-rename-save")
-        let error = app.staticTexts["area-rename-error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 15))
-        for _ in 0..<2 {
-            XCTAssertEqual(input.value as? String, "  HOME  ")
-            XCTAssertFalse(input.isEnabled)
-            for id in ["area-manager-close", "area-create-save", "area-create-cancel",
-                       "area-rename-save", "area-rename-cancel", "area-order-sort-name",
-                       "area-order-sort-color", "area-color-open-" + source,
-                       "area-rename-open-" + destination, "area-order-up-" + source] {
-                XCTAssertFalse(app.buttons[id].isEnabled, id)
-            }
-            XCTAssertFalse(app.textFields["area-create-name"].isEnabled)
-            tap("area-rename-retry"); boardEnabled(app.buttons["area-rename-retry"])
-            XCTAssertTrue(error.exists)
-        }
-        let capture = XCTAttachment(screenshot: app.screenshot())
-        capture.name = "Failed Area merge retains raw draft and Retry"
-        capture.lifetime = .keepAlways; add(capture)
-        app.terminate()
-        guard !expectFailure else { return }
-        clearFailCommit(app)
-        app.launch()
-        boardEnabled(app.textFields["projects-create-title"], timeout: 30)
-        openAreas()
-        XCTAssertFalse(app.buttons["area-rename-open-" + source].exists)
-        let survivor = app.buttons["area-rename-open-" + destination]
-        revealAreaRenameControl(app, survivor); boardEnabled(survivor)
-        XCTAssertTrue(survivor.label.contains("HOME"))
-        XCTAssertFalse(app.staticTexts["area-rename-error"].exists)
-        XCTAssertFalse(app.textFields["area-rename-name"].exists)
-        boardTap(app, "area-manager-close")
-        app.terminate()
-    }
-
-    func testAreaDeleteProtectsProjectsRetainsTaskAndDraftAcrossRelaunch() {
-        let app = uiApp()
-        let library = UUID().uuidString.lowercased()
-        app.launchArguments = ["--native-ui-test-library", library]
-        print("Area deletion isolated library: " + library)
-        app.launch()
-        func openProjects() {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-            boardEnabled(app.buttons["projects-manage-areas"])
-        }
-        openProjects()
-        let name = app.textFields["area-create-name"]
-        let scroll = app.scrollViews["area-manager-scroll"]
-        func createArea(_ title: String, _ color: String) {
-            boardTap(app, "projects-manage-areas")
-            boardEnabled(name); revealPagedElement(app, name, in: scroll)
-            name.tap(); name.typeText(title)
-            let swatch = app.buttons["area-create-color-" + color]
-            revealPagedElement(app, swatch, in: scroll); boardTap(app, swatch.identifier)
-            revealPagedElement(app, app.buttons["area-create-save"], in: scroll)
-            boardTap(app, "area-create-save")
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
-            waitForExpectations(timeout: 15)
-        }
-        createArea("Delete target", "#10b981")
-        createArea("Protected Area", "#3b82f6")
-        let project = app.textFields["projects-create-title"]
-        boardEnabled(project); project.tap(); project.typeText("Protected project")
-        let protectedChip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-            "projects-create-area-", "Protected Area")).firstMatch
-        boardEnabled(protectedChip); protectedChip.tap()
-        boardTap(app, "projects-create-add")
-        boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "project-open-", "Protected project")).firstMatch)
-        boardTap(app, "tab-inbox")
-        boardTap(app, "capture-open")
-        app.textViews["capture-input"].typeText("Task kept after Area deletion")
-        boardTap(app, "capture-save")
-        let task = app.buttons["Task kept after Area deletion"]
-        boardEnabled(task); task.tap(); boardTap(app, "task-mode-edit")
-        revealPagedElement(app, app.buttons["task-editor-destination"], in: app.scrollViews["task-editor-scroll"])
-        boardTap(app, "task-editor-destination")
-        let targetChoice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "task-destination-choice-area-", "Delete target")).firstMatch
-        boardEnabled(targetChoice); targetChoice.tap()
-        boardEnabled(app.buttons["task-editor-destination"])
-        XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, "Delete target")
-        boardTap(app, "task-editor-save")
-        boardEnabled(task)
-        openProjects(); boardTap(app, "projects-manage-areas"); boardEnabled(name)
-        func areaID(_ title: String) -> String {
-            let dot = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@",
-                "area-color-open-", title)).firstMatch
-            XCTAssertTrue(dot.waitForExistence(timeout: 10))
-            return String(dot.identifier.dropFirst("area-color-open-".count))
-        }
-        let targetID = areaID("Delete target"), protectedID = areaID("Protected Area")
-        let remove = app.buttons["area-delete-" + targetID]
-        let protectedRemove = app.buttons["area-delete-" + protectedID]
-        XCTAssertTrue(protectedRemove.exists); XCTAssertFalse(protectedRemove.isEnabled)
-        func changeColor(_ id: String, _ color: String) {
-            let dot = app.buttons["area-color-open-" + id]
-            revealPagedElement(app, dot, in: scroll); boardTap(app, dot.identifier)
-            let swatch = app.buttons["area-color-" + id + "-" + color]
-            revealPagedElement(app, swatch, in: scroll); boardTap(app, swatch.identifier)
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: swatch)
-            waitForExpectations(timeout: 15); boardEnabled(dot)
-        }
-        changeColor(targetID, "#ef4444")
-        revealPagedElement(app, app.buttons["area-order-sort-name"], in: scroll)
-        boardTap(app, "area-order-sort-name"); boardEnabled(remove)
-        revealPagedElement(app, name, in: scroll)
-        name.tap(); name.typeText("Retained deletion draft")
-        revealPagedElement(app, remove, in: scroll)
-        XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
-        remove.tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: remove)
-        waitForExpectations(timeout: 15)
-        boardEnabled(name)
-        XCTAssertEqual(name.value as? String, "Retained deletion draft")
-        XCTAssertFalse(protectedRemove.isEnabled)
-        XCTAssertFalse(app.staticTexts["area-delete-error"].exists)
-        changeColor(protectedID, "none")
-        XCTAssertFalse(protectedRemove.isEnabled)
-        XCTAssertEqual(name.value as? String, "Retained deletion draft")
-        let blue = app.buttons["area-create-color-#3b82f6"]
-        revealPagedElement(app, blue, in: scroll); XCTAssertTrue(blue.isSelected)
-        boardTap(app, "area-manager-close")
-        app.terminate(); app.launch()
-        boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
-        boardEnabled(task); task.tap(); boardTap(app, "task-mode-edit")
-        boardEnabled(app.buttons["task-editor-destination"])
-        XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, "None")
-        boardTap(app, "task-view-close")
-        openProjects(); boardTap(app, "projects-manage-areas"); boardEnabled(name)
-        XCTAssertFalse(remove.exists)
-        XCTAssertTrue(protectedRemove.exists); XCTAssertFalse(protectedRemove.isEnabled)
-        XCTAssertFalse(app.staticTexts["Retained deletion draft"].exists)
-        boardTap(app, "area-manager-close")
-    }
-
-    func testAreaOrderingColorFreshnessDraftAndRelaunch() {
-        let app = uiApp()
-        let library = UUID().uuidString.lowercased()
-        app.launchArguments = ["--native-ui-test-library", library]
-        print("Area ordering isolated library: " + library)
-        app.launch()
-        func openProjects() {
-            boardEnabled(app.buttons["tab-menu"], timeout: 30)
-            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-            boardEnabled(app.buttons["projects-manage-areas"])
-        }
-        openProjects()
-        let name = app.textFields["area-create-name"]
-        let scroll = app.scrollViews["area-manager-scroll"]
-        func createArea(_ title: String, _ color: String) {
-            boardTap(app, "projects-manage-areas")
-            boardEnabled(name)
-            revealPagedElement(app, name, in: scroll)
-            name.tap(); name.typeText(title)
-            let swatch = app.buttons["area-create-color-" + color]
-            revealPagedElement(app, swatch, in: scroll)
-            boardTap(app, swatch.identifier)
-            revealPagedElement(app, app.buttons["area-create-save"], in: scroll)
-            boardTap(app, "area-create-save")
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
-            waitForExpectations(timeout: 15)
-        }
-        createArea("Zulu", "#3b82f6")
-        createArea("Alpha", "#ef4444")
-        createArea("Beta", "#10b981")
-        let project = app.textFields["projects-create-title"]
-        boardEnabled(project); project.tap(); project.typeText("Ordered Area project")
-        let betaChip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
-            "projects-create-area-", "Beta")).firstMatch
-        boardEnabled(betaChip); betaChip.tap()
-        boardTap(app, "projects-create-add")
-        boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-            "project-open-", "Ordered Area project")).firstMatch)
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(name)
-        var ids: [String: String] = [:]
-        for title in ["Zulu", "Alpha", "Beta"] {
-            let dot = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@",
-                "area-color-open-", title)).firstMatch
-            boardEnabled(dot)
-            ids[title] = String(dot.identifier.dropFirst("area-color-open-".count))
-        }
-        func assertOrder(_ titles: [String]) {
-            let expected = titles.map { "area-order-up-" + ids[$0]! }
-            let query = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "area-order-up-"))
-            expectation(for: NSPredicate { _, _ in
-                query.allElementsBoundByIndex.map(\.identifier) == expected
-            }, evaluatedWith: app)
-            waitForExpectations(timeout: 15)
-            XCTAssertFalse(app.buttons[expected[0]].isEnabled)
-        }
-        func tapOrder(_ identifier: String) {
-            let button = app.buttons[identifier]
-            revealPagedElement(app, button, in: scroll)
-            boardTap(app, identifier)
-        }
-        func chooseBetaColor(_ color: String) {
-            let dot = app.buttons["area-color-open-" + ids["Beta"]!]
-            revealPagedElement(app, dot, in: scroll)
-            boardTap(app, dot.identifier)
-            let swatch = app.buttons["area-color-" + ids["Beta"]! + "-" + color]
-            revealPagedElement(app, swatch, in: scroll)
-            boardTap(app, swatch.identifier)
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: swatch)
-            waitForExpectations(timeout: 15)
-            boardEnabled(dot)
-            XCTAssertFalse(app.staticTexts["area-color-error"].exists)
-        }
-        assertOrder(["Zulu", "Alpha", "Beta"])
-        revealPagedElement(app, name, in: scroll)
-        name.tap(); name.typeText("Retained ordering draft")
-        tapOrder("area-order-sort-name")
-        assertOrder(["Alpha", "Beta", "Zulu"])
-        XCTAssertEqual(name.value as? String, "Retained ordering draft")
-        tapOrder("area-order-up-" + ids["Zulu"]!)
-        assertOrder(["Alpha", "Zulu", "Beta"])
-        chooseBetaColor("none")
-        tapOrder("area-order-sort-color")
-        assertOrder(["Zulu", "Alpha", "Beta"])
-        chooseBetaColor("#10b981")
-        tapOrder("area-order-sort-color")
-        assertOrder(["Beta", "Zulu", "Alpha"])
-        XCTAssertEqual(name.value as? String, "Retained ordering draft")
-        XCTAssertFalse(app.staticTexts["area-order-error"].exists)
-        let green = app.buttons["area-create-color-#10b981"]
-        revealPagedElement(app, green, in: scroll)
-        XCTAssertTrue(green.isSelected)
-        boardTap(app, "area-manager-close")
-        app.terminate(); app.launch()
-        openProjects()
-        boardTap(app, "projects-manage-areas")
-        boardEnabled(name)
-        assertOrder(["Beta", "Zulu", "Alpha"])
-        XCTAssertFalse(app.staticTexts["Retained ordering draft"].exists)
-        boardTap(app, "area-manager-close")
     }
 
     func testProjectsQuickAddDonePlusDuplicateAndRelaunch() {
@@ -42938,21 +42273,6 @@ extension FoundationUITests {
         waitForExpectations(timeout: 10)
         notes.typeText("Focused notes")
         XCTAssertEqual(notes.value as? String, "Focused notes")
-    }
-
-    func testAreaManagerNamesStayOnOneLineAtLargestText() {
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
-            areas: [seedArea("area-line-home", "HOME"), seedArea("area-line-eligible", "Eligible Area", order: 1)]))]
-        app.launch(); defer { app.terminate() }
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        boardTap(app, "projects-manage-areas")
-        for id in ["area-line-home", "area-line-eligible"] {
-            let name = app.buttons["area-rename-open-" + id]
-            boardEnabled(name, timeout: 30)
-            XCTAssertLessThan(name.frame.height, 90, "An Area name stays on one line like RN")
-        }
     }
 
     func testUITestSeedRestoresFreshLibraryOnce() {

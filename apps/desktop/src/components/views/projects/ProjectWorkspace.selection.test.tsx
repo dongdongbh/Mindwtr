@@ -256,7 +256,6 @@ const defaultProps: ProjectWorkspaceProps = {
     isCreatingProject: false,
     language: 'en',
     onDuplicateProject: vi.fn(),
-    onManageAreas: vi.fn(),
     onRequestQuickArea: vi.fn(),
     onToggleShowCompletedTasks: vi.fn(),
     requestConfirmation: vi.fn(),

@@ -114,6 +114,26 @@ describe('SettingsManagePage Someday sections', () => {
         });
     });
 
+    it('sorts Areas A–Z and by color, the sorts the Projects view used to offer', () => {
+        const reorderAreas = vi.fn(async () => undefined);
+        const stamp = '2026-06-01T00:00:00.000Z';
+        const area = (id: string, name: string, order: number, color?: string) => ({ id, name, order, color, createdAt: stamp, updatedAt: stamp });
+        const areas = [area('zulu', 'Zulu', 0, '#3b82f6'), area('alpha', 'Alpha', 1), area('beta', 'Beta', 2, '#10b981')];
+        useTaskStore.setState({ reorderAreas, areas, _allAreas: areas });
+        const view = render(
+            <SettingsManagePage
+                t={{ manage: 'Manage' }}
+                translate={translate}
+                requestConfirmation={vi.fn(async () => true)}
+            />,
+        );
+        fireEvent.click(view.getByRole('button', { name: /Manage Areas\s*3/ }));
+        fireEvent.click(view.getByRole('button', { name: 'projects.sortByName' }));
+        expect(reorderAreas).toHaveBeenLastCalledWith(['alpha', 'beta', 'zulu']);
+        fireEvent.click(view.getByRole('button', { name: 'projects.sortByColor' }));
+        expect(reorderAreas).toHaveBeenLastCalledWith(['beta', 'zulu', 'alpha']);
+    });
+
     it('refuses a new area named like a live area: Create is off, the line says why, the typed name stays', () => {
         const addArea = vi.fn(async () => null);
         const home = { id: 'home', name: 'Home', order: 0, color: '#22c55e', createdAt: '2026-06-01T00:00:00.000Z', updatedAt: '2026-06-01T00:00:00.000Z' };

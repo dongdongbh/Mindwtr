@@ -40,6 +40,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +74,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -763,30 +766,57 @@ private fun ManageAreas(model: InboxViewModel, page: SettingsPage) = with(model.
     areas.menuText("empty")?.let { Text(it, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(16.dp)) }
     LaunchedEffect(page.view, idle) { if (idle) settings.readAreaOrder() }
     val order = settings.areaOrder.orEmpty()
-    if (order.size > 1) Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-        for ((kind, key) in AREA_SORTS) {
-            Box(Modifier.testTag("manage-area-$kind")) {
-                PillButton(t(key), onClick = { settings.orderAreas(JSONObject().put("kind", kind)) }, enabled = idle)
+    if (order.size > 1) Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        var open by remember { mutableStateOf(false) }
+        Box {
+            Row(Modifier.fade(if (idle) 1f else 0.5f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                .clearAndSetSemantics { contentDescription = t("sort.label"); role = Role.Button; testTag = "manage-area-sort"; if (idle) onClick { open = true; true } else disabled() }
+                .clickable(enabled = idle) { open = true }.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.ArrowUpDown, null, tint = c.tint, modifier = Modifier.size(16.dp))
+                Text(t("sort.label"), style = rnText(14, 600), color = c.tint, modifier = Modifier.padding(start = 6.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                for ((kind, key) in AREA_SORTS) {
+                    DropdownMenuItem(text = { Text(t(key), style = rnText(14, 400), color = c.text) }, modifier = Modifier.testTag("manage-area-$kind"),
+                        onClick = { open = false; settings.orderAreas(JSONObject().put("kind", kind)) })
+                }
             }
         }
     }
     for (row in page.list("areas")) {
         val name = row.getString("name")
-        val (up, down) = areaMoveIntents(order, row.getString("id"))
+        val id = row.getString("id")
+        val (up, down) = areaMoveIntents(order, id)
         Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 16.dp, vertical = 6.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             Swatch(row.getString("color"))
             Text(name, style = rnText(16, 500, 21), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            RowButton(SettingsIonicons.ChevronUp, "${t("projects.moveUp")}: $name", c.secondaryText.copy(alpha = if (up != null) 1f else 0.35f), idle && up != null, "manage-area-up-${row.getString("id")}") {
-                up?.let(settings::orderAreas)
-            }
-            RowButton(SettingsIonicons.ChevronDown, "${t("projects.moveDown")}: $name", c.secondaryText.copy(alpha = if (down != null) 1f else 0.35f), idle && down != null, "manage-area-down-${row.getString("id")}") {
-                down?.let(settings::orderAreas)
-            }
             RowButton(SettingsIonicons.PencilOutline, "${t("common.edit")}: $name", c.secondaryText, idle) { settings.openEditor(row.getJSONObject("edit")) }
             RowButton(SettingsIonicons.TrashOutline, "${t("common.delete")}: $name", theme.deleteAction, idle) {
                 confirm(row.getJSONObject("deleteConfirm"), JSONObject().put("target", row.getJSONObject("delete")), "manageDelete")
             }
+            val colored = id in settings.coloredAreas
+            if (up != null || down != null || colored) {
+                var open by remember(id) { mutableStateOf(false) }
+                Box {
+                    RowButton(Ionicons.EllipsisHorizontal, "${t("common.more")}: $name", c.secondaryText, idle, "manage-area-more-$id") { open = true }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                        up?.let { intent ->
+                            DropdownMenuItem(text = { Text(t("projects.moveUp"), style = rnText(14, 400), color = c.text) }, modifier = Modifier.testTag("manage-area-up-$id"),
+                                onClick = { open = false; settings.orderAreas(intent) })
+                        }
+                        down?.let { intent ->
+                            DropdownMenuItem(text = { Text(t("projects.moveDown"), style = rnText(14, 400), color = c.text) }, modifier = Modifier.testTag("manage-area-down-$id"),
+                                onClick = { open = false; settings.orderAreas(intent) })
+                        }
+                        if (colored) {
+                            DropdownMenuItem(text = { Text("${t("projects.color")}: ${t("projects.colorNone")}", style = rnText(14, 400), color = c.text) },
+                                modifier = Modifier.testTag("manage-area-color-none-$id"), onClick = { open = false; settings.clearAreaColor(id) })
+                        }
+                    }
+                }
+            } else Spacer(Modifier.size(44.dp))
         }
     }
     if (page.list("areas").size < page.total("areas")) ListMore(model, "areas")

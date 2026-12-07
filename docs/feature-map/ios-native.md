@@ -213,11 +213,11 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Areas
 
-- Reach: Settings › Manage › Areas creates, edits and deletes Areas; Project Details › Area and area heading menus also open area management.
-- Selectors: `project-area-manage`, `area-manager-close`, `area-create-name`, `area-create-save`, `area-rename-save`, `area-order-sort-name`, `manage-area-add`, `manage-area-delete-confirm`
-- Code: `apps/ios-native/App/ProjectsScreen.swift`, `apps/ios-native/App/SettingsScreen.swift`
+- Reach: Settings › Manage › Areas is the only Area manager (dd 2026-12-06). It creates, edits (name and color) and deletes Areas. Each row's … menu has Move up, Move down and Color: None; the Sort menu above the rows has Sort A–Z and Sort by color. Project Details › Area only picks the project's Area; its Add Area creates one and assigns it.
+- Selectors: `manage-area-add`, `manage-area-edit-`, `manage-area-delete-`, `manage-area-more-` (+ row index), `manage-area-sort`, `manage-area-order-error`, `manage-area-order-retry`, `manage-area-delete-confirm`, `project-area-open`, `project-area-add`
+- Code: `apps/ios-native/App/SettingsScreen.swift` (areaRow, areaRowMenu, areaSortRow), `apps/ios-native/App/CoreModel.swift` (moveSettingsArea, sortSettingsAreas, clearSettingsAreaColor, retrySettingsAreaRead)
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testArea…, testManageArea…, testProjectArea…)
-- Notes: Renaming to an existing name merges the Areas. Delete moves live projects and direct area tasks to Unassigned.
+- Notes: Renaming to an existing name merges the Areas. Delete moves live projects and direct area tasks to Unassigned. Color: None clears the Area's color and repaints its projects that have no color of their own. A failed move, sort or color write shows the error with Retry at the top of Manage; Retry sends the same write.
 
 ## Contexts
 

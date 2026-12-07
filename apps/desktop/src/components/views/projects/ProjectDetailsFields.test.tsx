@@ -9,7 +9,6 @@ import { ProjectDetailsFields } from './ProjectDetailsFields';
 const translations: Record<string, string> = {
     'projects.areaLabel': 'Area',
     'projects.create': 'Create',
-    'projects.manageAreas': 'Manage areas',
     'projects.noArea': 'No area',
     'projects.parallel': 'Parallel',
     'projects.parallelTooltip': 'Parallel project',
@@ -67,7 +66,6 @@ const defaultProps = {
     onTagDraftChange: vi.fn(),
     onCommitTags: vi.fn(),
     onNewArea: vi.fn(),
-    onManageAreas: vi.fn(),
     onAreaChange: vi.fn(),
     flowMode: 'parallel' as const,
     onFlowModeChange: vi.fn(),
@@ -109,6 +107,14 @@ describe('ProjectDetailsFields', () => {
         expect(repeat).toHaveValue('10');
         expect(unit).toHaveValue('week');
         expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('offers the Area picker and New area, but no Area manager: Areas are managed in Settings', () => {
+        const onNewArea = vi.fn();
+        render(<LanguageProvider><ProjectDetailsFields {...defaultProps} onNewArea={onNewArea} /></LanguageProvider>);
+        fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+        expect(onNewArea).toHaveBeenCalledOnce();
+        expect(screen.queryByRole('button', { name: /manage ?areas/i })).toBeNull();
     });
 
     it('displays a saved interval and clears both fields in one update', async () => {

@@ -13,3 +13,10 @@ internal fun areaMoveIntents(order: List<String>, id: String): Pair<JSONObject?,
     val down = order.getOrNull(index + 1)?.let { JSONObject().put("kind", "moveUp").put("areaId", it) }
     return up to down
 }
+
+
+internal fun coloredAreaIds(areas: List<JSONObject>): Set<String> =
+    areas.filter { !it.isNull("color") }.map { it.getString("id") }.toSet()
+
+
+internal fun clearAreaColorInput(id: String): JSONObject = JSONObject().put("areaId", id).put("color", JSONObject.NULL)

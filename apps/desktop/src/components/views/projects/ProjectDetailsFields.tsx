@@ -1,6 +1,6 @@
 import { normalizeProjectRepeatAfterCount, normalizeProjectRepeatAfterUnit, PROJECT_REPEAT_UNITS, safeFormatDate, safeParseDate, type Project, type ProjectFlowMode, type ProjectRepeatUnit, type StoreActionResult } from '@mindwtr/core';
 import { joinDateTime, splitDateTime } from '@mindwtr/core/date-draft';
-import { Calendar, CalendarClock, CalendarRange, FolderOpenDot, ListOrdered, Plus, Repeat, Settings2, Signal, Tags } from 'lucide-react';
+import { Calendar, CalendarClock, CalendarRange, FolderOpenDot, ListOrdered, Plus, Repeat, Signal, Tags } from 'lucide-react';
 import { useNativeDateInputLocale } from '../../../hooks/use-native-date-input-locale';
 import { isImeComposing } from '../../../lib/ime';
 import { TokenAutocompleteInput } from '../../Task/TokenAutocompleteInput';
@@ -22,7 +22,6 @@ type ProjectDetailsFieldsProps = {
     onTagDraftChange: (value: string) => void;
     onCommitTags: () => void;
     onNewArea: () => void;
-    onManageAreas: () => void;
     onAreaChange: (value: string) => void;
     onColorChange?: (value: string | null) => unknown | Promise<unknown>;
     flowMode: ProjectFlowMode;
@@ -53,7 +52,6 @@ export function ProjectDetailsFields({
     onTagDraftChange,
     onCommitTags,
     onNewArea,
-    onManageAreas,
     onAreaChange,
     onColorChange,
     flowMode,
@@ -238,15 +236,6 @@ export function ProjectDetailsFields({
                             aria-label={t('projects.create')}
                         >
                             <Plus className="h-4 w-4" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onManageAreas}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-                            title={t('projects.manageAreas')}
-                            aria-label={t('projects.manageAreas')}
-                        >
-                            <Settings2 className="h-4 w-4" />
                         </button>
                     </div>
                 </div>

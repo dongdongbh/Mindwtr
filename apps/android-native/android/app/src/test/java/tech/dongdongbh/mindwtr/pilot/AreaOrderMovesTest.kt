@@ -1,7 +1,9 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 
@@ -21,5 +23,17 @@ class AreaOrderMovesTest {
 
     @Test fun anAreaMissingFromCoresOrderOffersNoMove() {
         assertEquals(null to null, areaMoveIntents(order, "gone"))
+    }
+
+    @Test fun onlyAreasWithASavedColorOfferColorNone() {
+        val areas = listOf(JSONObject().put("id", "home").put("color", "#ef4444"), JSONObject().put("id", "work").put("color", JSONObject.NULL))
+        assertEquals(setOf("home"), coloredAreaIds(areas))
+    }
+
+    @Test fun colorNoneSendsCoresAreaColorWriteWithANullColor() {
+        val input = clearAreaColorInput("home")
+        assertEquals(setOf("areaId", "color"), input.keys().asSequence().toSet())
+        assertEquals("home", input.getString("areaId"))
+        assertTrue(input.isNull("color"))
     }
 }

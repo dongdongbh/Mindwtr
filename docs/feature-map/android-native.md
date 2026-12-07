@@ -430,8 +430,8 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Manage
 
-- Reach: Settings › Manage. Core's five sections include areas, people, contexts, and tags. A row opens the editor dialog. Areas is the only place to rename, recolor, delete or order areas (#1302): each area row has Move up and Move down arrows, and the row above the list has Sort by name and Sort by color. The order sets the Projects list's area groups.
-- Selectors: `manage-editor`, `manage-editor-name`, `manage-editor-save`, `manage-area-add`, `manage-area-up-`, `manage-area-down-`, `manage-area-sortName`, `manage-area-sortColor`
+- Reach: Settings › Manage. Core's five sections include areas, people, contexts, and tags. A row opens the editor dialog. Areas is the only place to rename, recolor, delete or order areas (#1302, dd 2026-12-06): each area row's … menu has Move up, Move down and Color: None, and the Sort menu above the list has Sort A–Z and Sort by color. Color: None clears the area's color and repaints its projects that have no color of their own. The order sets the Projects list's area groups.
+- Selectors: `manage-editor`, `manage-editor-name`, `manage-editor-save`, `manage-area-add`, `manage-area-more-`, `manage-area-up-`, `manage-area-down-`, `manage-area-color-none-`, `manage-area-sort`, `manage-area-sortName`, `manage-area-sortColor`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SettingsScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AreaOrder.kt`, `packages/core/src/native-host-contract-area-order.ts`
 - Checks: `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AreaOrderMovesTest.kt`, `packages/core/src/native-host-contract-area-order.test.ts`
 - Notes: A new area named like a live one shows the taken-name line, and Save writes nothing.

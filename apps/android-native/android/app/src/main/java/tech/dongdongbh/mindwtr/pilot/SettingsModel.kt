@@ -467,10 +467,15 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
 
 
     var areaOrder by mutableStateOf<List<String>?>(null); private set
+    var coloredAreas by mutableStateOf(emptySet<String>()); private set
 
     fun readAreaOrder() = shell.background(emptyList(), { runtime -> runtime.menuRead("projectAreaManager", "{}") }) { reply, _ ->
-        areaOrder = reply.menuObjects("areas").map { it.getString("id") }
+        val areas = reply.menuObjects("areas")
+        areaOrder = areas.map { it.getString("id") }
+        coloredAreas = coloredAreaIds(areas)
     }
+
+    fun clearAreaColor(id: String) = menu.command("areaColor", clearAreaColorInput(id))
 
     fun orderAreas(intent: JSONObject) {
         val order = areaOrder ?: return
