@@ -128,6 +128,47 @@ describe('encryption upgrade retained-generation identities', () => {
         expect(JSON.stringify(mapping)).not.toContain('file://');
         expect(folder.files.has(`${PATH_DIR}/${originalName}`)).toBe(false);
     });
+
+    it('preserves desktop recovery relative-path AAD when rotating passphrase over recovery artifacts', async () => {
+        const folder = pathFolder();
+        const originalName = '.mindwtr-encryption-quarantine-fixture/data.json.enc';
+        const recoveryPlain = new TextEncoder().encode('desktop recovery payload');
+        const oldMaterial = await deriveSyncKeyMaterial('old-phrase', new Uint8Array(16).fill(5), { mKib: 64, t: 1, p: 1 });
+        folder.files.set(`${PATH_DIR}/data.json.enc`, await encryptSyncArtifact(
+            new TextEncoder().encode(JSON.stringify(toRemoteSyncDocument(data))), oldMaterial, defaultSyncCryptoPrimitives, { kind: 'document' }));
+        folder.files.set(`${PATH_DIR}/${originalName}`, await encryptSyncArtifact(
+            recoveryPlain, oldMaterial, defaultSyncCryptoPrimitives, { kind: 'recovery', artifactName: originalName }));
+        const { host } = fakeHost({ os: () => 'ios', crypto: defaultSyncCryptoPrimitives, path: {
+            ...folder.port,
+            exists: (uri) => folder.files.has(uri) || [...folder.files.keys()].some((path) => path.startsWith(`${uri}/`)),
+            list: async (directory) => [...new Set([...folder.files.keys()]
+                .filter((path) => path.startsWith(directory.endsWith('/') ? directory : `${directory}/`))
+                .map((path) => path.slice(directory.endsWith('/') ? directory.length : directory.length + 1).split('/')[0]))],
+        } });
+        const remote = await createMobileFileSync(host).createFileSyncEncryptionRemotePort(`${PATH_DIR}/data.json`);
+        if (!remote) throw new Error('Expected a File Sync remote port');
+        let currentKey: Uint8Array | null = oldMaterial.key;
+        let state: SyncEncryptionLocalState | null = { state: 'enabled' };
+        await runChangeSyncEncryptionPassphraseOverRemote(
+            'old-phrase',
+            'new-phrase',
+            remote,
+            { getKey: async () => currentKey, setKey: async (next) => { currentKey = next; }, clearKey: async () => { currentKey = null; } },
+            { read: () => state, write: async (next) => { state = next; } },
+            undefined,
+            defaultSyncCryptoPrimitives,
+            { mKib: 64, t: 1, p: 1 },
+        );
+        const rewrapped = folder.files.get(`${PATH_DIR}/${originalName}`);
+        if (!rewrapped || !currentKey) throw new Error('Expected rewrapped recovery artifact and rotated key');
+        const decrypted = await decryptSyncArtifact(
+            rewrapped,
+            currentKey,
+            defaultSyncCryptoPrimitives,
+            { kind: 'recovery', artifactName: originalName },
+        );
+        expect(new TextDecoder().decode(decrypted)).toBe('desktop recovery payload');
+    });
 });
 
 describe('promise-capable File Sync path ports', () => {

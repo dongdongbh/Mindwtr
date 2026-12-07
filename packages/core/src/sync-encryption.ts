@@ -1103,16 +1103,18 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         );
     }
 
-    const rewrap = async (name: string): Promise<void> => {
+    const rewrap = async (entry: SyncEncryptionRemoteEntry): Promise<void> => {
+        const { name } = entry;
         const current = snapshotRemoteRead(snapshot, name);
         if (!current.bytes) return;
         const version = requireExistingRemoteVersion(name, current);
         const plain = rewrapPlan.get(name);
         if (!plain) return;
-        const sealed = await encryptSyncArtifact(plain, newMaterial, prims, entryContext({ name, kind: expectedKinds.get(name) ?? 'document' }));
+        const context = entryContext({ ...entry, kind: expectedKinds.get(name) ?? entry.kind });
+        const sealed = await encryptSyncArtifact(plain, newMaterial, prims, context);
         await ensureTransitionJournal();
         const verified = await writeVerifiedRemoteBytes(remote, name, sealed, version, async (verify) => {
-            const verifiedPlain = await decryptRemoteArtifactOrThrow(verify, newMaterial.key, prims, entryContext({ name, kind: expectedKinds.get(name) ?? 'document' }));
+            const verifiedPlain = await decryptRemoteArtifactOrThrow(verify, newMaterial.key, prims, context);
             if (!bytesEqual(verifiedPlain, plain)) {
                 throw new SyncEncryptionRemoteConflictError(`${name} changed during sync encryption passphrase verification`);
             }
@@ -1122,12 +1124,12 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
 
     for (const entry of attachments) {
         report('attachments');
-        await rewrap(entry.name);
+        await rewrap(entry);
         completed += 1;
     }
     for (const entry of encDocuments) {
         report('documents');
-        await rewrap(entry.name);
+        await rewrap(entry);
         completed += 1;
     }
 
