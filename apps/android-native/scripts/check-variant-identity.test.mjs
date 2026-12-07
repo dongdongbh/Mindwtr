@@ -200,6 +200,11 @@ test('narrower share filters, or the debug build\'s check entries in another bui
         const sender = (await parseStringPromise(leaked.manifest)).manifest;
         sender.application[0].activity.push({ $: { 'android:name': 'tech.dongdongbh.mindwtr.pilot.ShareTestSender', 'android:exported': 'true' } });
         assert.notDeepEqual(await problems(type, { ...leaked, manifest: new Builder().buildObject({ manifest: sender }) }), [], `${type} sender`);
+        for (const probeName of ['tech.dongdongbh.mindwtr.pilot.SyncLockProbe', 'tech.dongdongbh.mindwtr.pilot.SyncLockHolder']) {
+            const probe = (await parseStringPromise(leaked.manifest)).manifest;
+            probe.application[0].activity.push({ $: { 'android:name': probeName, 'android:exported': 'true' } });
+            assert.notDeepEqual(await problems(type, { ...leaked, manifest: new Builder().buildObject({ manifest: probe }) }), [], `${type} ${probeName}`);
+        }
     }
 });
 

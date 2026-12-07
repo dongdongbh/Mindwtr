@@ -44,8 +44,13 @@ const GOOGLE_SERVICE_PREFIXES = ['com.google.android.gms.', 'com.google.firebase
     'com.google.android.datatransport.', 'com.google.android.ump.', 'com.android.billingclient.', 'com.android.installreferrer.'];
 const SHARE_CONFIG = app.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-share-intent')[1];
 
-const DEBUG_ONLY = ['tech.dongdongbh.mindwtr.pilot.WidgetHostActivity', 'tech.dongdongbh.mindwtr.pilot.ShareTestProvider',
-    'tech.dongdongbh.mindwtr.pilot.ShareTestSender'];
+const DEBUG_ONLY = [
+    'tech.dongdongbh.mindwtr.pilot.WidgetHostActivity',
+    'tech.dongdongbh.mindwtr.pilot.ShareTestProvider',
+    'tech.dongdongbh.mindwtr.pilot.ShareTestSender',
+    'tech.dongdongbh.mindwtr.pilot.SyncLockProbe',
+    'tech.dongdongbh.mindwtr.pilot.SyncLockHolder',
+];
 const WIDGET_PROVIDERS = ['TasksWidgetProvider', 'CompactWidgetProvider', 'QuickCaptureWidgetProvider'].map((name) => `tech.dongdongbh.mindwtr.androidwidget.${name}`);
 
 const attr = (node, name) => node?.$?.[`android:${name}`];

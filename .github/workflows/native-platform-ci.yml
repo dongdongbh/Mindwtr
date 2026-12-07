@@ -275,7 +275,7 @@ jobs:
                 ;;
             esac
             case "$path" in
-              apps/android-native/*|apps/mobile/modules/sync-file-lock/*|apps/mobile/modules/sync-file-transition-cas/*|packages/core/src/*|packages/core/package.json|scripts/ci/setup-android-sdk.sh|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/android-native/*|apps/mobile/modules/sync-file-lock/*|apps/mobile/modules/sync-file-transition-cas/*|packages/core/src/*|packages/core/package.json|apps/mobile/modules/*/android/*|scripts/ci/setup-android-sdk.sh|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 android_client=true
                 ;;
             esac
@@ -285,7 +285,7 @@ jobs:
                 ;;
             esac
             case "$path" in
-              apps/ios-native/*|apps/android-native/bundle/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/ios-native/*|apps/android-native/bundle/*|apps/mobile/modules/*/ios/*|apps/mobile/widgets-ios/*|apps/mobile/ios-app-intents/*|apps/mobile/targets/watch/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 ios_client=true
                 ;;
             esac
@@ -603,7 +603,7 @@ jobs:
 
       - name: Run the native app's JVM tests
         working-directory: apps/android-native/android
-        run: ./gradlew :app:testPlayDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
   ios-client:
 

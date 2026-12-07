@@ -49,6 +49,8 @@ jobs:
           java-version: 17
 
       - name: Setup Android SDK
+        env:
+          ANDROID_SDK_PACKAGES: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1"
         run: bash scripts/ci/setup-android-sdk.sh
 
       - name: Setup Bun
@@ -73,11 +75,13 @@ jobs:
             bun install --frozen-lockfile
           )
 
-      - name: Build debug APK
-        run: bash apps/mobile/scripts/android_build_debug.sh
+      - name: Build native core bundle
+        run: node apps/android-native/scripts/build-bundle.mjs
+
+      - name: Build native debug APK
+        working-directory: apps/android-native/android
+        run: ./gradlew :app:assemblePlayDebug --no-daemon
         env:
-          ARCHS: ${{ inputs.archs }}
-          EXPO_NO_TELEMETRY: "1"
           DONATION_PROMPT_ENABLED: "true"
           FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
 
@@ -85,16 +89,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p android-debug-artifacts
-          cp apps/mobile/build/*-debug.apk android-debug-artifacts/
+          cp apps/android-native/android/app/build/outputs/apk/play/debug/app-play-debug.apk android-debug-artifacts/mindwtr-native-debug.apk
           {
-            echo "Mindwtr Android debug APK"
+            echo "Mindwtr Native Android debug APK"
             echo "Commit: ${GITHUB_SHA}"
-            echo "ABIs: ${{ inputs.archs }}"
+            echo "Requested ABIs: ${{ inputs.archs }}"
             echo
             echo "Install with:"
-            echo "adb install -r -d <apk>"
+            echo "adb install -r -d mindwtr-native-debug.apk"
             echo
-            echo "This is a debuggable APK for local diagnostics and profiling."
+            echo "This is a debuggable native Android APK for local diagnostics and profiling."
           } > android-debug-artifacts/README.txt
           ls -la android-debug-artifacts
 
