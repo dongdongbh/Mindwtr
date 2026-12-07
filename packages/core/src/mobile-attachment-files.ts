@@ -529,8 +529,8 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
         try {
           if (isTempAttachmentFile(entry)) {
             const info = await fs.getInfo(`${dir}${entry}`);
-            const modifiedAtMs = typeof info.modificationTime === 'number' ? info.modificationTime * 1000 : null;
-            if (info.isDirectory || !isStaleAttachmentWriteTempFile(entry, modifiedAtMs, nowMs)) continue;
+            const modifiedAtMs = typeof info?.modificationTime === 'number' ? info.modificationTime * 1000 : null;
+            if (info?.isDirectory || !isStaleAttachmentWriteTempFile(entry, modifiedAtMs, nowMs)) continue;
             await fs.delete(`${dir}${entry}`);
           } else if (
             referencedNames !== null

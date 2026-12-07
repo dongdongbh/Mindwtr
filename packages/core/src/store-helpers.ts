@@ -857,17 +857,11 @@ export const applyProjectLifecycleTransition = (
     } else if (reactivated) {
         nextTasks = mapChanged(tasks, (task) => {
             if (!isProjectChild(task) || task.deletedAt) return task;
-            let changed = task.projectArchivedAt
+            const changed = task.projectArchivedAt
                 ? restoreTaskFromProjectArchive(task, now, deviceId)
-                : task;
-            if (changed === task && hasTaskProjectArchiveMetadata(task)) {
-                changed = retireTaskProjectArchiveMetadata(task, now, deviceId);
-            }
-            if (changed.status !== 'archived' && changed.archivedAt) {
-                changed = changed === task
-                    ? { ...changed, archivedAt: undefined, updatedAt: now, rev: nextRevision(changed.rev), revBy: deviceId }
-                    : { ...changed, archivedAt: undefined };
-            }
+                : task.status !== 'archived' && task.archivedAt
+                    ? { ...task, archivedAt: undefined, updatedAt: now, rev: nextRevision(task.rev), revBy: deviceId }
+                    : task;
             return repairSectionOnlyOwner(task, changed);
         });
         nextSections = mapChanged(sections, (section) => (

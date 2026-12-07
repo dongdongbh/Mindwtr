@@ -556,7 +556,7 @@ describe('project archive restore helpers', () => {
         expect(restoreTaskFromProjectArchive(task, '2026-01-06T00:00:00.000Z', 'device-b')).toBe(task);
     });
 
-    it('retires stale projectArchivedAt and non-archived archivedAt when reactivating a project with edited tasks', () => {
+    it('restores untouched archive-owned tasks while preserving edited child tasks untouched on project reactivation', () => {
         const archivedAt = '2026-01-05T00:00:00.000Z';
         const editedAt = '2026-01-05T12:00:00.000Z';
         const restoredAt = '2026-01-06T00:00:00.000Z';
@@ -610,16 +610,7 @@ describe('project archive restore helpers', () => {
         expect(nextUntouched.rev).toBe(3);
 
         const nextEdited = transition.tasks.find((task) => task.id === 'edited-done-task')!;
-        expect(nextEdited.status).toBe('done');
-        expect(nextEdited.completedAt).toBe(editedAt);
-        expect(nextEdited.archivedAt).toBeUndefined();
-        expect(nextEdited.projectArchivedAt).toBeUndefined();
-        expect(nextEdited.statusBeforeProjectArchive).toBeUndefined();
-        expect(nextEdited.completedAtBeforeProjectArchive).toBeUndefined();
-        expect(nextEdited.isFocusedTodayBeforeProjectArchive).toBeUndefined();
-        expect(nextEdited.updatedAt).toBe(restoredAt);
-        expect(nextEdited.rev).toBe(5);
-        expect(nextEdited.revBy).toBe('device-b');
+        expect(nextEdited).toEqual(editedDoneTask);
     });
 
     it('restores only sections hidden by project archive', () => {
