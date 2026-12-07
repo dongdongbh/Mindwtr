@@ -740,7 +740,15 @@ fn normalize_project_task_sort_by(value: Option<&str>) -> Option<&str> {
         Some(value)
             if matches!(
                 value,
-                "due" | "start" | "review" | "title" | "created" | "created-desc"
+                "due"
+                    | "start"
+                    | "review"
+                    | "title"
+                    | "created"
+                    | "created-desc"
+                    | "priority"
+                    | "timeEstimate"
+                    | "completed"
             ) =>
         {
             Some(value)
@@ -6354,6 +6362,60 @@ fn parse_json_relaxed(raw: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_task_sort_by_round_trips_all_supported_modes() {
+        let temporary = tempfile::tempdir().unwrap();
+        let database = temporary.path().join(DB_FILE_NAME);
+        let conn = open_sqlite_path(&database).unwrap();
+        let modes = [
+            "due",
+            "start",
+            "review",
+            "title",
+            "created",
+            "created-desc",
+            "priority",
+            "timeEstimate",
+            "completed",
+        ];
+        let projects: Vec<Value> = modes
+            .iter()
+            .enumerate()
+            .map(|(index, mode)| {
+                serde_json::json!({
+                    "id": format!("p-{index}"),
+                    "title": format!("Project {mode}"),
+                    "status": "active",
+                    "color": "#3b82f6",
+                    "order": index,
+                    "tagIds": [],
+                    "taskSortBy": mode,
+                    "createdAt": "2026-12-07T00:00:00.000Z",
+                    "updatedAt": "2026-12-07T00:00:00.000Z"
+                })
+            })
+            .collect();
+        let snapshot = serde_json::json!({
+            "tasks": [],
+            "projects": projects,
+            "sections": [],
+            "areas": [],
+            "people": [],
+            "settings": {}
+        });
+        replace_data_in_transaction(&conn, snapshot).unwrap();
+        let reloaded = read_sqlite_data(&conn).unwrap();
+        let reloaded_projects = reloaded["projects"].as_array().unwrap();
+        for (index, mode) in modes.iter().enumerate() {
+            let project = reloaded_projects
+                .iter()
+                .find(|row| row["id"].as_str() == Some(&format!("p-{index}")))
+                .unwrap();
+            assert_eq!(project["taskSortBy"].as_str(), Some(*mode));
+        }
+        assert_eq!(normalize_project_task_sort_by(Some("unknown")), None);
+    }
 
     #[test]
     fn managed_attachment_cleanup_rechecks_a_competing_writer_and_uri_alias() {
