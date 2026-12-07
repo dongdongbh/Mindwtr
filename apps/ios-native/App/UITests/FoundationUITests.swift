@@ -13812,7 +13812,14 @@ final class FoundationUITests: XCTestCase {
 
     private func task442Reveal(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, requireEnabled: Bool = true) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
-        func viewport() -> CGRect { scroll.frame.intersection(app.frame) }
+        func viewport() -> CGRect {
+            var frame = scroll.frame.intersection(app.frame)
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists && keyboard.frame.intersects(frame) {
+                frame.size.height = max(0, keyboardCoverTop(app, keyboard) - frame.minY)
+            }
+            return frame
+        }
         func fullyVisible() -> Bool {
             guard element.exists else { return false }
             let frame = element.frame
@@ -13832,9 +13839,9 @@ final class FoundationUITests: XCTestCase {
             let distance = min(max(44, needed + 24), visible.height * (exists ? 0.4 : 0.7))
             let origin = app.coordinate(withNormalizedOffset: .zero)
 
-            let start = origin.withOffset(CGVector(dx: visible.minX + visible.width * 0.2, dy: startY))
+            let start = origin.withOffset(CGVector(dx: visible.minX + 4, dy: startY))
             start.press(forDuration: 0.05,
-                thenDragTo: origin.withOffset(CGVector(dx: visible.minX + visible.width * 0.2, dy: startY + (above ? distance : -distance))),
+                thenDragTo: origin.withOffset(CGVector(dx: visible.minX + 4, dy: startY + (above ? distance : -distance))),
                 withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         XCTAssertTrue(element.exists, element.identifier)
