@@ -105,13 +105,11 @@ export function AutocompleteTextInput({
                 selectSuggestion(matches[activeIndex] ?? matches[0]);
                 return;
             }
-            if (event.key === 'Escape' && activeIndex >= 0) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
                 event.stopPropagation();
-                if (hasCreateAction) {
-                    setFocused(false);
-                } else {
-                    setActiveIndex(-1);
-                }
+                setFocused(false);
+                setActiveIndex(-1);
                 return;
             }
         }
@@ -129,7 +127,10 @@ export function AutocompleteTextInput({
                 aria-expanded={optionCount > 0}
                 aria-controls={listboxId}
                 aria-activedescendant={activeIndex >= 0 && activeIndex < optionCount ? `${listboxId}-option-${activeIndex}` : undefined}
-                onChange={(event) => onChange(event.target.value)}
+                onChange={(event) => {
+                    setFocused(true);
+                    onChange(event.target.value);
+                }}
                 onKeyDown={handleKeyDown}
                 onFocus={(event) => {
                     setFocused(true);

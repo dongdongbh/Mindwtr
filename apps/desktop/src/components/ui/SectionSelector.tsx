@@ -37,6 +37,7 @@ export function SectionSelector({
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const selected = sections.find((section) => section.id === value);
     const { dropdownClassName, listMaxHeight } = useDropdownPosition({
@@ -95,7 +96,9 @@ export function SectionSelector({
         if (isImeComposing(event)) return;
         if (event.key === 'Escape') {
             event.preventDefault();
+            event.stopPropagation();
             closeDropdown();
+            triggerRef.current?.focus();
             return;
         }
         if (event.key === 'ArrowDown') {
@@ -142,12 +145,15 @@ export function SectionSelector({
     return (
         <div ref={containerRef} className={cn('relative', className)}>
             <button
+                ref={triggerRef}
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
                 onKeyDown={(event) => {
                     if (event.key === 'Escape' && open) {
                         event.preventDefault();
+                        event.stopPropagation();
                         closeDropdown();
+                        triggerRef.current?.focus();
                     }
                 }}
                 aria-label={ariaLabel}

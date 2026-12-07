@@ -564,6 +564,7 @@ export function TaskItemEditor({
                     searchPlaceholder={t('sections.search')}
                     noMatchesLabel={t('common.noMatches')}
                     createSectionLabel={t('projects.addSection')}
+                    ariaLabel={t('taskEdit.sectionLabel')}
                     className="min-w-0 max-w-full"
                     controlClassName={cn(taskEditorInlineRowControlClassName, TASK_EDITOR_ROW_TONE_CLASS[displayValues.section.tone])}
                 />
@@ -662,6 +663,7 @@ export function TaskItemEditor({
             onKeyDown={(event) => {
                 if (isImeComposing(event)) return;
                 if (event.key === 'Escape') {
+                    if (event.defaultPrevented) return;
                     event.preventDefault();
                     event.stopPropagation();
                     onCancel();

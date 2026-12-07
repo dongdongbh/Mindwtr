@@ -67,4 +67,29 @@ describe('SectionSelector', () => {
 
         expect(getByRole('option', { name: 'Launch' })).toHaveFocus();
     });
+
+    it('stops Escape propagation and restores focus to the trigger button', () => {
+        const onParentKeyDown = vi.fn();
+        const { getByRole, getByLabelText, queryByRole } = render(
+            <div onKeyDown={onParentKeyDown}>
+                <SectionSelector
+                    sections={sections}
+                    value=""
+                    onChange={vi.fn()}
+                    placeholder="Select section"
+                    searchPlaceholder="Search sections"
+                    ariaLabel="Section"
+                />
+            </div>
+        );
+
+        const trigger = getByRole('button', { name: 'Section' });
+        fireEvent.click(trigger);
+        const input = getByLabelText('Search sections');
+        fireEvent.keyDown(input, { key: 'Escape' });
+
+        expect(queryByRole('listbox')).not.toBeInTheDocument();
+        expect(onParentKeyDown).not.toHaveBeenCalled();
+        expect(trigger).toHaveFocus();
+    });
 });

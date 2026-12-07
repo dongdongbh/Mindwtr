@@ -163,4 +163,22 @@ describe('AutocompleteTextInput', () => {
         expect(fireEvent.mouseDown(screen.getByRole('listbox'))).toBe(false);
         expect(screen.getAllByRole('option')).toHaveLength(2);
     });
+
+    it('consumes Escape when suggestions are open without bubbling to parent forms', () => {
+        const onParentKeyDown = vi.fn();
+        render(
+            <div onKeyDown={onParentKeyDown}>
+                <ControlledAutocomplete suggestions={['Inter', 'Roboto']} showAllWhenEmpty />
+            </div>
+        );
+
+        const input = screen.getByRole('combobox', { name: 'Assignee' });
+        fireEvent.focus(input);
+        expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+        const notPrevented = fireEvent.keyDown(input, { key: 'Escape' });
+        expect(notPrevented).toBe(false);
+        expect(onParentKeyDown).not.toHaveBeenCalled();
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
 });

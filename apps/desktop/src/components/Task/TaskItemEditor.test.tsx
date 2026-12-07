@@ -760,9 +760,11 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
             projectId: 'proj-1',
             sectionId: 'sec-1',
         };
-        const { getByRole } = render(
+        const onCancel = vi.fn();
+        const { getByRole, getByPlaceholderText } = render(
             <TaskItemEditor
                 {...baseProps}
+                onCancel={onCancel}
                 isModalEditor
                 draft={createTaskDraft(projectTask)}
                 projects={[{
@@ -791,7 +793,12 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
 
         expect(getByRole('button', { name: /^Status/ })).toBeInTheDocument();
         expect(getByRole('button', { name: 'Destination' })).toBeInTheDocument();
-        expect(getByRole('button', { name: 'Phase 1' })).toBeInTheDocument();
+        const sectionTrigger = getByRole('button', { name: 'Section' });
+        expect(sectionTrigger).toHaveTextContent('Phase 1');
+        fireEvent.click(sectionTrigger);
+        fireEvent.keyDown(getByPlaceholderText('Search sections'), { key: 'Escape' });
+        expect(onCancel).not.toHaveBeenCalled();
+        expect(sectionTrigger).toHaveFocus();
     });
 
     it('shows single-value fields as one-line label and value rows in one grouped container (#1302)', () => {
