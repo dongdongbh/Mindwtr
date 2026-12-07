@@ -22,6 +22,7 @@ import {
     STT_MODE_VALUE_SET,
     STT_PROVIDER_VALUE_SET,
     getGtdSyncSnapshot,
+    isSettingsSyncGroupEnabled,
     type GtdSyncSnapshot,
 } from './settings-options';
 import { isNonEmptyString, isObjectRecord, isValidTimestamp } from './sync-normalization';
@@ -269,8 +270,153 @@ const restoreDeviceLocalSecurity = (merged: AppData, deviceLocal: AppData): AppD
     return { ...merged, settings: { ...merged.settings, security: cloneSettingValue(security) } };
 };
 
+const restoreOptedOutAndLocalSettings = (merged: AppData, deviceLocal: AppData): AppData => {
+    const source = deviceLocal.settings;
+    if (!source || Object.keys(source).length === 0) return merged;
+    let nextSettings: AppData['settings'] | null = null;
+    const currentSettings = () => nextSettings ?? merged.settings;
+    const ensureSettings = () => (nextSettings ??= { ...merged.settings });
+
+    const applyTopLevelField = <K extends keyof AppData['settings']>(key: K, value: AppData['settings'][K]) => {
+        if (isDeepJsonEqual(currentSettings()[key], value)) return;
+        const target = ensureSettings();
+        if (value === undefined) {
+            delete target[key];
+        } else {
+            target[key] = cloneSettingValue(value);
+        }
+    };
+
+    applyTopLevelField('globalQuickAddShortcut', source.globalQuickAddShortcut);
+
+    const localDefaultMode = source.gtd?.inboxProcessing?.defaultMode;
+    const mergedDefaultMode = currentSettings().gtd?.inboxProcessing?.defaultMode;
+    if (localDefaultMode !== mergedDefaultMode) {
+        const target = ensureSettings();
+        const nextGtd = { ...(target.gtd ?? {}) } as Record<string, unknown>;
+        const nextInboxProcessing = isObjectRecord(nextGtd.inboxProcessing)
+            ? { ...nextGtd.inboxProcessing }
+            : {};
+        if (localDefaultMode === undefined) {
+            delete nextInboxProcessing.defaultMode;
+        } else {
+            nextInboxProcessing.defaultMode = localDefaultMode;
+        }
+        if (Object.keys(nextInboxProcessing).length > 0) {
+            nextGtd.inboxProcessing = nextInboxProcessing;
+        } else {
+            delete nextGtd.inboxProcessing;
+        }
+        if (Object.keys(nextGtd).length > 0) {
+            target.gtd = nextGtd as GtdSettings;
+        } else {
+            delete target.gtd;
+        }
+    }
+
+    for (const group of SETTINGS_SYNC_GROUP_KEYS) {
+        if (isSettingsSyncGroupEnabled(source.syncPreferences, group)) continue;
+        if (group === 'appearance') {
+            applyTopLevelField('theme', source.theme);
+            applyTopLevelField('appearance', source.appearance);
+            applyTopLevelField('keybindingStyle', source.keybindingStyle);
+        } else if (group === 'language') {
+            applyTopLevelField('language', source.language);
+            applyTopLevelField('weekStart', source.weekStart);
+            applyTopLevelField('dateFormat', source.dateFormat);
+            applyTopLevelField('timeFormat', source.timeFormat);
+        } else if (group === 'gtd') {
+            const snapshot = getGtdSyncSnapshot(source);
+            const currentGtd = currentSettings().gtd;
+            const nextGtd = { ...(currentGtd ?? {}) } as Record<string, unknown>;
+            let gtdChanged = false;
+            for (const key of GTD_SYNCED_FIELD_KEYS) {
+                const value = snapshot.gtd?.[key];
+                if (!isDeepJsonEqual(nextGtd[key], value)) {
+                    gtdChanged = true;
+                    if (value === undefined) delete nextGtd[key];
+                    else nextGtd[key] = cloneSettingValue(value);
+                }
+            }
+            const nextInboxProcessing = isObjectRecord(nextGtd.inboxProcessing)
+                ? { ...nextGtd.inboxProcessing }
+                : {};
+            let inboxChanged = false;
+            for (const key of GTD_SYNCED_INBOX_PROCESSING_FIELD_KEYS) {
+                const value = snapshot.gtd?.inboxProcessing?.[key];
+                if (!isDeepJsonEqual(nextInboxProcessing[key], value)) {
+                    inboxChanged = true;
+                    if (value === undefined) delete nextInboxProcessing[key];
+                    else nextInboxProcessing[key] = cloneSettingValue(value);
+                }
+            }
+            if (inboxChanged) {
+                gtdChanged = true;
+                if (Object.keys(nextInboxProcessing).length > 0) nextGtd.inboxProcessing = nextInboxProcessing;
+                else delete nextGtd.inboxProcessing;
+            }
+            if (gtdChanged) {
+                const target = ensureSettings();
+                if (Object.keys(nextGtd).length > 0) target.gtd = nextGtd as GtdSettings;
+                else delete target.gtd;
+            }
+            for (const key of GTD_SYNCED_APP_SETTINGS_FIELD_KEYS) {
+                applyTopLevelField(key, snapshot[key]);
+            }
+            const currentFeatures = isObjectRecord(currentSettings().features)
+                ? { ...currentSettings().features }
+                : {};
+            let featuresChanged = false;
+            for (const key of GTD_SYNCED_FEATURE_FIELD_KEYS) {
+                const value = snapshot.features?.[key];
+                if (!isDeepJsonEqual(currentFeatures[key], value)) {
+                    featuresChanged = true;
+                    if (value === undefined) delete currentFeatures[key];
+                    else currentFeatures[key] = cloneSettingValue(value);
+                }
+            }
+            if (featuresChanged) {
+                const target = ensureSettings();
+                if (Object.keys(currentFeatures).length > 0) target.features = currentFeatures;
+                else delete target.features;
+            }
+        } else if (group === 'externalCalendars') {
+            applyTopLevelField('externalCalendars', source.externalCalendars);
+        } else if (group === 'savedFilters') {
+            applyTopLevelField('savedFilters', source.savedFilters);
+        } else if (group === 'ai') {
+            applyTopLevelField('ai', source.ai);
+        }
+
+        const localStamp = source.syncPreferencesUpdatedAt?.[group];
+        const currentStamp = currentSettings().syncPreferencesUpdatedAt?.[group];
+        if (localStamp !== currentStamp) {
+            const target = ensureSettings();
+            const nextUpdatedAt = { ...(target.syncPreferencesUpdatedAt ?? {}) };
+            if (localStamp === undefined) {
+                delete nextUpdatedAt[group];
+            } else {
+                nextUpdatedAt[group] = localStamp;
+            }
+            if (Object.keys(nextUpdatedAt).length > 0) {
+                target.syncPreferencesUpdatedAt = nextUpdatedAt;
+            } else {
+                delete target.syncPreferencesUpdatedAt;
+            }
+        }
+    }
+
+    return nextSettings ? { ...merged, settings: nextSettings } : merged;
+};
+
 export const restoreDeviceLocalSettings = (merged: AppData, deviceLocal: AppData): AppData =>
-    restoreDeviceLocalSecurity(restoreDeviceLocalAiSettings(merged, deviceLocal), deviceLocal);
+    restoreDeviceLocalSecurity(
+        restoreDeviceLocalAiSettings(
+            restoreOptedOutAndLocalSettings(merged, deviceLocal),
+            deviceLocal,
+        ),
+        deviceLocal,
+    );
 
 const SETTINGS_SYNC_GROUP_KEYS: SettingsSyncGroup[] = ['appearance', 'language', 'gtd', 'externalCalendars', 'ai', 'savedFilters'];
 const SETTINGS_SYNC_UPDATED_AT_KEYS: Array<SettingsSyncGroup | 'preferences'> = ['preferences', ...SETTINGS_SYNC_GROUP_KEYS];

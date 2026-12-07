@@ -3,6 +3,7 @@ import {
     mergeSettingsForSync,
     mergeSupportPromptSettings,
     restoreDeviceLocalAiSettings,
+    restoreDeviceLocalSettings,
     sanitizeMergedSettingsForSync,
 } from './sync-merge-settings';
 import { selectFocusSavedFilters } from './focus-controls';
@@ -954,5 +955,70 @@ describe('restoreDeviceLocalAiSettings', () => {
 
         expect(restored).toBe(merged);
         expect(restored.settings.ai?.baseUrl).toBe('http://disk/v1');
+    });
+});
+
+describe('restoreDeviceLocalSettings', () => {
+    const appData = (settings: Settings): AppData => ({
+        tasks: [], projects: [], sections: [], areas: [], people: [], settings,
+    });
+
+    it('restores inboxProcessing.defaultMode, globalQuickAddShortcut, and opted-out settings groups from deviceLocal', () => {
+        const oldFilter: SavedFilter = {
+            id: 'f1',
+            name: 'First',
+            view: 'focus',
+            criteria: normalizeFilterCriteria({}),
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const secondFilter: SavedFilter = {
+            id: 'f2',
+            name: 'Second',
+            view: 'focus',
+            criteria: normalizeFilterCriteria({}),
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const merged = appData({
+            theme: 'light',
+            language: 'en',
+            globalQuickAddShortcut: 'Alt+Shift+M',
+            gtd: { inboxProcessing: { defaultMode: 'guided' }, focusTaskLimit: 5 },
+            savedFilters: [oldFilter, secondFilter],
+            syncPreferences: { savedFilters: false, appearance: false, language: false, gtd: true },
+            syncPreferencesUpdatedAt: { savedFilters: '2026-01-01T00:00:00.000Z', gtd: '2026-01-02T00:00:00.000Z' },
+        });
+        const deviceLocal = appData({
+            theme: 'dark',
+            language: 'id',
+            globalQuickAddShortcut: 'Ctrl+Alt+K',
+            gtd: { inboxProcessing: { defaultMode: 'quick' }, focusTaskLimit: 3 },
+            savedFilters: [secondFilter, oldFilter],
+            syncPreferences: { savedFilters: false, appearance: false, language: false, gtd: true },
+            syncPreferencesUpdatedAt: { savedFilters: '2026-01-03T00:00:00.000Z', gtd: '2026-01-01T00:00:00.000Z' },
+        });
+
+        const restored = restoreDeviceLocalSettings(merged, deviceLocal);
+
+        expect(restored.settings.globalQuickAddShortcut).toBe('Ctrl+Alt+K');
+        expect(restored.settings.gtd?.inboxProcessing?.defaultMode).toBe('quick');
+        expect(restored.settings.gtd?.focusTaskLimit).toBe(5);
+        expect(restored.settings.theme).toBe('dark');
+        expect(restored.settings.language).toBe('id');
+        expect(restored.settings.savedFilters?.map((f) => f.id)).toEqual(['f2', 'f1']);
+        expect(restored.settings.syncPreferencesUpdatedAt?.savedFilters).toBe('2026-01-03T00:00:00.000Z');
+        expect(restored.settings.syncPreferencesUpdatedAt?.gtd).toBe('2026-01-02T00:00:00.000Z');
+    });
+
+    it('returns the exact same merged reference when nothing changed or deviceLocal settings are empty', () => {
+        const shared: Settings = {
+            theme: 'dark',
+            globalQuickAddShortcut: 'Alt+Shift+M',
+            gtd: { inboxProcessing: { defaultMode: 'quick' } },
+        };
+        const merged = appData(shared);
+        expect(restoreDeviceLocalSettings(merged, appData({ ...shared, gtd: { inboxProcessing: { defaultMode: 'quick' } } }))).toBe(merged);
+        expect(restoreDeviceLocalSettings(merged, appData({}))).toBe(merged);
     });
 });

@@ -5816,3 +5816,50 @@ describe('cloud follow-up after a default-off settings group is switched on with
         expect(harness.persisted.settings.syncPreferencesUpdatedAt?.appearance).toBe(tie);
     });
 });
+
+describe('mid-sync device-local and opted-out settings preservation', () => {
+    it('preserves mid-sync edits to opted-out savedFilters and inboxProcessing.defaultMode', async () => {
+        const filterA = {
+            id: 'f-a',
+            name: 'A',
+            view: 'focus' as const,
+            criteria: { contexts: [], tags: [], projects: [], priorities: [], energyLevels: [], timeEstimates: [] },
+            createdAt: STAMP,
+            updatedAt: STAMP,
+        };
+        const filterB = {
+            id: 'f-b',
+            name: 'B',
+            view: 'focus' as const,
+            criteria: { contexts: [], tags: [], projects: [], priorities: [], energyLevels: [], timeEstimates: [] },
+            createdAt: STAMP,
+            updatedAt: STAMP,
+        };
+        const local = createData([createTask('t-1', 'Task 1')], {
+            gtd: { inboxProcessing: { defaultMode: 'guided' } },
+            savedFilters: [filterA, filterB],
+            syncPreferences: { savedFilters: false },
+            syncPreferencesUpdatedAt: { savedFilters: '2026-07-01T00:00:00.000Z' },
+        });
+        const remote = createData([createTask('t-1', 'Task 1'), createTask('t-remote', 'Remote task')], {});
+        const { harness, run } = createHarness({ local, remote });
+        harness.inMemory = {
+            ...harness.inMemory,
+            settings: {
+                ...harness.inMemory.settings,
+                gtd: { ...harness.inMemory.settings.gtd, inboxProcessing: { defaultMode: 'quick' } },
+                savedFilters: [filterB, filterA],
+                syncPreferencesUpdatedAt: {
+                    ...harness.inMemory.settings.syncPreferencesUpdatedAt,
+                    savedFilters: '2026-07-15T00:00:00.000Z',
+                },
+            },
+        };
+        harness.lastDataChangeAt += 1;
+
+        expect((await run()).success).toBe(true);
+        expect(harness.persisted.settings.gtd?.inboxProcessing?.defaultMode).toBe('quick');
+        expect(harness.persisted.settings.savedFilters?.map((f) => f.id)).toEqual(['f-b', 'f-a']);
+        expect(harness.persisted.settings.syncPreferencesUpdatedAt?.savedFilters).toBe('2026-07-15T00:00:00.000Z');
+    });
+});
