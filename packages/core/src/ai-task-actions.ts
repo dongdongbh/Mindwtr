@@ -12,6 +12,7 @@ import type {
     CopilotResponse,
     ReviewAnalysisResponse,
     ReviewSnapshotItem,
+    ReviewSuggestion,
 } from './ai/types';
 import {
     formatCaptureModalCopilotApplied,
@@ -254,7 +255,21 @@ export const getWeeklyReviewAnalysisError = (error: unknown, t: Translate, apiKe
 );
 
 
-export function readWeeklyReviewAnalysis(response: ReviewAnalysisResponse, staleItems: readonly ReviewSnapshotItem[]): {
+export const isActionableWeeklyReviewSuggestion = (
+    suggestion: Pick<ReviewSuggestion, 'id' | 'action'>,
+    options?: { includeProjects?: boolean },
+): boolean => (
+    options?.includeProjects
+        ? suggestion.action === 'someday' || suggestion.action === 'archive'
+        : isActionableReviewSuggestion(suggestion)
+);
+
+
+export function readWeeklyReviewAnalysis(
+    response: ReviewAnalysisResponse,
+    staleItems: readonly ReviewSnapshotItem[],
+    options?: { includeProjects?: boolean },
+): {
     suggestions: TitledReviewSuggestion[];
     selectedIds: string[];
 } {
@@ -262,6 +277,8 @@ export function readWeeklyReviewAnalysis(response: ReviewAnalysisResponse, stale
     const suggestions = filterReviewSuggestions(response.suggestions || [], staleItems);
     return {
         suggestions,
-        selectedIds: suggestions.filter(isActionableReviewSuggestion).map((suggestion) => suggestion.id),
+        selectedIds: suggestions
+            .filter((suggestion) => isActionableWeeklyReviewSuggestion(suggestion, options))
+            .map((suggestion) => suggestion.id),
     };
 }

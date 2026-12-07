@@ -3,6 +3,8 @@ import {
     formatRedactedAIFailure,
     getTaskClarifySuggestionEdit,
     getWeeklyReviewAnalysisError,
+    isActionableWeeklyReviewSuggestion,
+    readWeeklyReviewAnalysis,
 } from './ai-task-actions';
 import type { AppSettings } from './types';
 
@@ -50,5 +52,29 @@ describe('ai-task-actions', () => {
             title: 'Call plumber',
             patch: { contexts: '@home, @phone', timeEstimate: '15min' },
         });
+    });
+
+    it('keeps project suggestions non-actionable by default and selects them when includeProjects is enabled', () => {
+        const response = {
+            suggestions: [
+                { id: 'task-1', action: 'someday' as const, reason: 'Stale task' },
+                { id: 'project:p-1', action: 'someday' as const, reason: 'Stale project' },
+                { id: 'project:p-2', action: 'keep' as const, reason: 'Still active' },
+            ],
+        };
+        const staleItems = [
+            { id: 'task-1', title: 'Old task', daysStale: 30, status: 'next' as const },
+            { id: 'project:p-1', title: 'Stale Project', daysStale: 45, status: 'active' as const },
+            { id: 'project:p-2', title: 'Active Project', daysStale: 20, status: 'active' as const },
+        ];
+
+        const taskOnly = readWeeklyReviewAnalysis(response, staleItems);
+        expect(taskOnly.selectedIds).toEqual(['task-1']);
+        expect(isActionableWeeklyReviewSuggestion(response.suggestions[1])).toBe(false);
+
+        const withProjects = readWeeklyReviewAnalysis(response, staleItems, { includeProjects: true });
+        expect(withProjects.selectedIds).toEqual(['task-1', 'project:p-1']);
+        expect(isActionableWeeklyReviewSuggestion(response.suggestions[1], { includeProjects: true })).toBe(true);
+        expect(isActionableWeeklyReviewSuggestion(response.suggestions[2], { includeProjects: true })).toBe(false);
     });
 });

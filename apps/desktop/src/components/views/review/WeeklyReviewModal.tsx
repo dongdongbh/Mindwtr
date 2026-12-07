@@ -14,7 +14,7 @@ import {
     getWeeklyReviewRecapPage,
     getProjectAccentColor,
     einkSafeColor,
-    isActionableReviewSuggestion,
+    isActionableWeeklyReviewSuggestion,
     isSandboxMode,
     isTaskInActiveProject,
     isTaskFinished,
@@ -508,7 +508,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
             const response = await provider.analyzeReview({ items: staleItems });
 
 
-            const { suggestions, selectedIds } = readWeeklyReviewAnalysis(response, staleItems);
+            const { suggestions, selectedIds } = readWeeklyReviewAnalysis(response, staleItems, { includeProjects: true });
             setAiSuggestions(suggestions);
             setAiSelectedIds(new Set(selectedIds));
         } catch (error) {
@@ -521,7 +521,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
     const applyAiSuggestions = async () => {
         const selectedSuggestions = aiSuggestions
             .filter((suggestion) => aiSelectedIds.has(suggestion.id))
-            .filter(isActionableReviewSuggestion);
+            .filter((suggestion) => isActionableWeeklyReviewSuggestion(suggestion, { includeProjects: true }));
 
         const taskUpdates = selectedSuggestions
             .filter((suggestion) => !getSuggestionProjectId(suggestion.id))
@@ -1060,7 +1060,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                         {aiSuggestions.length > 0 && (
                             <div className="space-y-3">
                                 {aiSuggestions.map((suggestion) => {
-                                    const actionable = isActionableReviewSuggestion(suggestion);
+                                    const actionable = isActionableWeeklyReviewSuggestion(suggestion, { includeProjects: true });
                                     const suggestionTitle = staleItemTitleMap[suggestion.id] || suggestion.id;
                                     const actionLabel = t(`review.aiAction.${suggestion.action}`);
                                     return (
