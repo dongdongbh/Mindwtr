@@ -32,6 +32,7 @@ import {
     buildQuickAddParseOptions,
     parseQuickAdd,
     parseSyncDocument,
+    planSectionMoveToProject,
     repairMergedSyncReferences,
     resolveCaptureStatusForStart,
     resolveTaskFocusCreation,
@@ -1067,6 +1068,43 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
             if (!projectId) return errorResponse('Missing project id');
             if (!data.projects.some((project) => project.id === projectId && !project.deletedAt)) {
                 return errorResponse('Project not found', 404);
+            }
+            if (projectId !== existing.projectId) {
+                const planned = planSectionMoveToProject(
+                    {
+                        _allProjects: data.projects,
+                        _allSections: data.sections,
+                        _allTasks: data.tasks,
+                        settings: data.settings,
+                    },
+                    existing.id,
+                    projectId,
+                    nowIso,
+                    CLOUD_API_REV_BY,
+                    null,
+                );
+                if (!planned.ok) {
+                    return errorResponse('Cannot move section between inactive projects', 409);
+                }
+                const movedById = new Map<string, Task>();
+                for (const entry of planned.command.tasks) movedById.set(entry.after.id, entry.after);
+                for (const entry of planned.command.detachedTasks) movedById.set(entry.after.id, entry.after);
+                if (movedById.size > 0) {
+                    data.tasks = data.tasks.map((task) => movedById.get(task.id) ?? task);
+                }
+                const movedSection = planned.command.section.after;
+                return {
+                    ...movedSection,
+                    ...updates,
+                    projectId: movedSection.projectId,
+                    order: typeof updates.order === 'number' && Number.isFinite(updates.order)
+                        ? updates.order
+                        : movedSection.order,
+                    title: typeof updates.title === 'string' ? updates.title.trim() : movedSection.title,
+                    updatedAt: movedSection.updatedAt,
+                    rev: movedSection.rev,
+                    revBy: movedSection.revBy,
+                };
             }
             return {
                 ...existing,

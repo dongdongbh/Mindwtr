@@ -4974,6 +4974,56 @@ describe('cloud server api', () => {
         expect(stored.sections.find((section) => section.id === destination.section.id)?.deletedAt).toBeUndefined();
     });
 
+    test('PATCH /v1/sections/:id atomically moves member tasks when changing projectId and returns 409 for archived projects', async () => {
+        const headers = { ...authHeaders, 'content-type': 'application/json' };
+        const src = (await (await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Move Source' }),
+        })).json()).project as Project;
+        const dst = (await (await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Move Dest' }),
+        })).json()).project as Project;
+        const archived = (await (await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Archived Dest', props: { status: 'archived' } }),
+        })).json()).project as Project;
+        const sec = (await (await fetch(`${baseUrl}/v1/sections`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Phase 2', projectId: src.id }),
+        })).json()).section as Section;
+        const task = (await (await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Move me', props: { projectId: src.id, sectionId: sec.id } }),
+        })).json()).task as Task;
+
+        const archivedMove = await fetch(`${baseUrl}/v1/sections/${encodeURIComponent(sec.id)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ projectId: archived.id }),
+        });
+        expect(archivedMove.status).toBe(409);
+
+        const okMove = await fetch(`${baseUrl}/v1/sections/${encodeURIComponent(sec.id)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ projectId: dst.id }),
+        });
+        expect(okMove.status).toBe(200);
+        const movedSection = (await okMove.json()).section as Section;
+        expect(movedSection.projectId).toBe(dst.id);
+
+        const stored = await (await fetch(`${baseUrl}/v1/data`, { headers: authHeaders })).json() as AppData;
+        const movedTask = stored.tasks.find((item) => item.id === task.id);
+        expect(movedTask?.projectId).toBe(dst.id);
+        expect(movedTask?.sectionId).toBe(sec.id);
+    });
+
     test('bumps revision when completing and archiving a task', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',
