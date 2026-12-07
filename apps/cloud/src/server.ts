@@ -1261,6 +1261,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
         }
     });
     const rateLimiter = createRateLimiter({ windowMs, maxKeys: runtimeConfig.rateMaxKeys });
+    const unauthRateLimiter = createRateLimiter({ windowMs, maxKeys: runtimeConfig.rateMaxKeys });
 
     const getRequestIpAddress = (req: Request): string | null => {
         const bunServer = server as { requestIP?: (request: Request) => { address?: string | null } | null };
@@ -1282,7 +1283,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
             }),
         ].filter((key): key is string => Boolean(key));
         for (const key of authRateLimitKeys) {
-            const authRateLimitResponse = rateLimiter.check(key, runtimeConfig.authFailureRateMax);
+            const authRateLimitResponse = unauthRateLimiter.check(key, runtimeConfig.authFailureRateMax);
             if (authRateLimitResponse) {
                 return authRateLimitResponse;
             }
@@ -1336,7 +1337,9 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
     const attachmentPathServerConfig: ServerConfig = { ...attachmentServerConfig, guardMethods: (method) => method === 'PUT' };
 
     const cleanupTimer = setInterval(() => {
-        rateLimiter.prune(Date.now());
+        const now = Date.now();
+        rateLimiter.prune(now);
+        unauthRateLimiter.prune(now);
     }, rateLimitCleanupMs);
     if (typeof cleanupTimer.unref === 'function') {
         cleanupTimer.unref();
@@ -1462,7 +1465,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                 if (req.method === 'GET' && pathname === '/ready') {
 
 
-                    const readyRateLimitResponse = rateLimiter.check(
+                    const readyRateLimitResponse = unauthRateLimiter.check(
                         `ready-client:${getAuthFailureRateKey(req, {
                             trustProxyHeaders,
                             trustedProxyIps,
@@ -1830,7 +1833,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                         trustedProxyIps,
                         requestIpAddress: getRequestIpAddress(req),
                     });
-                    const feedClientRateLimitResponse = rateLimiter.check(
+                    const feedClientRateLimitResponse = unauthRateLimiter.check(
                         `ics-client:${feedClientRateKey}`,
                         maxPerWindow,
                     );
@@ -1843,7 +1846,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                     if (!feedNamespaceKey || (allowedAuthTokens && !allowedAuthTokens.keys.has(feedNamespaceKey))) {
                         return errorResponse('Not found', 404);
                     }
-                    const feedRateLimitResponse = rateLimiter.check(
+                    const feedRateLimitResponse = unauthRateLimiter.check(
                         `ics:${tokenToKey(calendarFeedToken)}`,
                         maxPerWindow,
                     );

@@ -5024,6 +5024,40 @@ describe('cloud server api', () => {
         expect(movedTask?.sectionId).toBe(sec.id);
     });
 
+    test('toRateLimitRoute collapses entity IDs and unauthenticated traffic does not evict authenticated rate-limit buckets', async () => {
+        expect(toRateLimitRoute('/v1/projects/proj-123')).toBe('/v1/projects/:id');
+        expect(toRateLimitRoute('/v1/sections/sec-456')).toBe('/v1/sections/:id');
+        expect(toRateLimitRoute('/v1/areas/area-789')).toBe('/v1/areas/:id');
+
+        const isolatedDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-rate-iso-'));
+        const goodToken = 'rate-isolation-token-1234567890';
+        const isolated = await startCloudServer({
+            port: 0,
+            host: '127.0.0.1',
+            dataDir: isolatedDir,
+            allowedAuthTokens: new Set([goodToken]),
+            rateMaxKeys: 2,
+            maxPerWindow: 2,
+            windowMs: 60_000,
+        });
+        try {
+            const url = `http://127.0.0.1:${isolated.port}`;
+            const headers = { Authorization: `Bearer ${goodToken}` };
+            expect((await fetch(`${url}/v1/tasks`, { headers })).status).toBe(200);
+            expect((await fetch(`${url}/v1/tasks`, { headers })).status).toBe(200);
+
+            for (let i = 0; i < 6; i += 1) {
+                await fetch(`${url}/v1/tasks`, { headers: { Authorization: `Bearer bad-token-${i}` } });
+                await fetch(`${url}/ready`);
+            }
+
+            expect((await fetch(`${url}/v1/tasks`, { headers })).status).toBe(429);
+        } finally {
+            isolated.stop(true);
+            rmSync(isolatedDir, { recursive: true, force: true });
+        }
+    });
+
     test('bumps revision when completing and archiving a task', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',

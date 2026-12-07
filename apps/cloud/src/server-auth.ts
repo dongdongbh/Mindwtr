@@ -223,6 +223,15 @@ export function toRateLimitRoute(pathname: string): string {
     if (/^\/v1\/tasks\/[^/]+$/.test(pathname)) {
         return '/v1/tasks/:id';
     }
+    if (/^\/v1\/projects\/[^/]+$/.test(pathname)) {
+        return '/v1/projects/:id';
+    }
+    if (/^\/v1\/sections\/[^/]+$/.test(pathname)) {
+        return '/v1/sections/:id';
+    }
+    if (/^\/v1\/areas\/[^/]+$/.test(pathname)) {
+        return '/v1/areas/:id';
+    }
     if (/^\/v1\/capture-tokens\/[^/]+$/.test(pathname)) {
         return '/v1/capture-tokens/:id';
     }
