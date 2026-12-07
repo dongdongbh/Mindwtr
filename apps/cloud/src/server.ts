@@ -817,6 +817,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 nowIso,
                 deviceId: CLOUD_API_REV_BY,
                 now: new Date(),
+                preserveArchiveSectionReference: true,
             });
             if (!planned.ok) {
                 if (planned.code === 'focus_limit_refused') {

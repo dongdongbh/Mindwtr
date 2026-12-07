@@ -12,6 +12,7 @@ import {
     getTaskOrder,
     isRestorableProjectArchiveSection,
     isTaskCountedAsFocused,
+    isTaskSectionProjectArchiveReference,
     nextRevision,
     normalizeTaskUpdate,
     replaceEntityInArray,
@@ -49,6 +50,7 @@ export const prepareTaskUpdatesForStore = ({
     nowMs,
     reserveProjectOrder,
     projectOrderReserver,
+    preserveArchiveSectionReference,
 }: {
     task: Task;
     updates: Partial<Task>;
@@ -61,20 +63,28 @@ export const prepareTaskUpdatesForStore = ({
     nowMs?: number;
     reserveProjectOrder?: boolean;
     projectOrderReserver?: ProjectOrderReserver;
+    preserveArchiveSectionReference?: boolean;
 }): { ok: true; updates: Partial<Task> } | { ok: false; error: string } => {
     const projectReactivationTarget = findTaskProjectReactivationTarget(task, updates, allProjects);
-    const preservedArchivedProjectId = projectReactivationTarget?.id
-        ?? (!hasOwnField(updates, 'projectId') && !hasOwnField(updates, 'sectionId') ? task.projectId : undefined);
+    const archivedProject = preserveArchiveSectionReference
+        && !projectReactivationTarget
+        && !hasOwnField(updates, 'projectId')
+        && !hasOwnField(updates, 'sectionId')
+        ? allProjects.find((project) => project.id === task.projectId)
+        : undefined;
+    const isReactivatingProjectSection = projectReactivationTarget
+        ? (section: Section) => section.projectId === projectReactivationTarget.id
+            && isRestorableProjectArchiveSection(section)
+        : archivedProject
+            ? (section: Section) => isTaskSectionProjectArchiveReference(task, section, archivedProject)
+            : undefined;
     const containerPatch = buildTaskContainerMovePatch({
         task,
         updates,
         allProjects,
         allSections,
         allAreas,
-        isReactivatingProjectSection: preservedArchivedProjectId
-            ? (section) => section.projectId === preservedArchivedProjectId
-                && isRestorableProjectArchiveSection(section)
-            : undefined,
+        isReactivatingProjectSection,
         reserveProjectOrder,
         projectOrderReserver,
     });
@@ -180,6 +190,7 @@ export type PlanAppDataTaskUpdateInput = {
     createId?: () => string;
     now?: Date;
     includeDeleted?: boolean;
+    preserveArchiveSectionReference?: boolean;
 };
 
 export type PlanAppDataTaskUpdateResult =
@@ -229,6 +240,7 @@ export function planAppDataTaskUpdate(input: PlanAppDataTaskUpdateInput): PlanAp
         allAreas: input.data.areas,
         settings: input.data.settings,
         nowMs: focusNow.getTime(),
+        preserveArchiveSectionReference: input.preserveArchiveSectionReference,
     });
     if (!prepared.ok) {
         return { ok: false, code: 'invalid_update', error: prepared.error };

@@ -227,4 +227,58 @@ describe('planAppDataTaskUpdate', () => {
         if (!noop.ok) return;
         expect(noop.unchanged).toBe(true);
     });
+
+    it('rejects non-actionable edits on archive-owned sections by default and allows them only when preserveArchiveSectionReference is set', () => {
+        const archivedAt = '2026-06-10T00:00:00.000Z';
+        const archivedProject = makeProject({
+            id: 'proj-arch',
+            status: 'archived',
+            archivedAt,
+            updatedAt: archivedAt,
+        });
+        const archivedSection = makeSection({
+            id: 'sec-arch',
+            projectId: archivedProject.id,
+            deletedAt: archivedAt,
+            projectArchivedAt: archivedAt,
+            updatedAt: archivedAt,
+        });
+        const archivedTask = makeTask({
+            id: 'task-arch',
+            status: 'done',
+            completedAt: archivedAt,
+            projectId: archivedProject.id,
+            sectionId: archivedSection.id,
+            projectArchivedAt: archivedAt,
+            updatedAt: archivedAt,
+        });
+        const data = makeData({
+            tasks: [archivedTask],
+            projects: [archivedProject],
+            sections: [archivedSection],
+        });
+
+        const rejected = planAppDataTaskUpdate({
+            data,
+            taskId: archivedTask.id,
+            updates: { description: 'Keep archived note' },
+            nowIso,
+            deviceId: 'dev-a',
+        });
+        expect(rejected).toEqual({ ok: false, code: 'invalid_update', error: 'Section not found' });
+
+        const preserved = planAppDataTaskUpdate({
+            data,
+            taskId: archivedTask.id,
+            updates: { description: 'Keep archived note' },
+            nowIso,
+            deviceId: 'dev-a',
+            preserveArchiveSectionReference: true,
+        });
+        expect(preserved.ok).toBe(true);
+        if (!preserved.ok) return;
+        expect(preserved.updatedTask.description).toBe('Keep archived note');
+        expect(preserved.updatedTask.sectionId).toBe(archivedSection.id);
+        expect(preserved.data.projects[0]?.status).toBe('archived');
+    });
 });
