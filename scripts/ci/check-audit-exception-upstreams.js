@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const GLOB_ADVISORIES = ["GHSA-3g3m-2fjr-6pw4", "GHSA-qxr8-q827-836c"];
+const GLOB_ADVISORIES = ["GHSA-3g3m-2fjr-6pw4", "GHSA-qxr8-q827-836c", "GHSA-c6wh-w8c3-cv3g"];
 const MINIMATCH_ADVISORIES = { "GHSA-g3hv-75wg-m249": "11.0.1", "GHSA-c859-jr93-m5j4": "11.0.8" };
 const TAR_ADVISORIES = "tar <8.0.2";
 const MINIMATCH_CONSUMERS = [

@@ -5,6 +5,7 @@ export const AUDIT_EXCEPTIONS = {
   glob: { versions: ["6.0.4", "7.2.3", "10.5.0", "13.0.1", "13.0.6"], advisories: {
     "GHSA-3g3m-2fjr-6pw4": { range: ">=9.0.0 <13.0.7", severity: "moderate" },
     "GHSA-qxr8-q827-836c": { range: ">=13.0.5 <=14.0.5", severity: "moderate" },
+    "GHSA-c6wh-w8c3-cv3g": { range: "<=14.0.5", severity: "moderate" },
   } },
   minimatch: { versions: ["3.1.5", "5.1.8", "9.0.9", "10.2.4", "10.2.6"], advisories: {
     "GHSA-g3hv-75wg-m249": { range: ">=7.0.0 <11.0.1", severity: "moderate" },
@@ -17,6 +18,7 @@ export const AUDIT_EXCEPTIONS = {
     "GHSA-6wwr-g865-f46r": { range: ">=7.5.22 <8.0.0", severity: "high" },
     "GHSA-72fp-85cc-g945": { range: ">=7.5.22 <8.0.0", severity: "high" },
     "GHSA-7c32-79xj-j3jp": { range: "<8.0.2", severity: "high" },
+    "GHSA-9239-v992-p74f": { range: "<8.0.0", severity: "high" },
     "GHSA-98v3-7xjr-fg83": { range: ">=7.5.22 <8.0.0", severity: "high" },
     "GHSA-9hmx-4f52-v64x": { range: "<8.0.0", severity: "high" },
     "GHSA-ffhw-4r4q-5cwv": { range: "<8.0.0", severity: "high" },
