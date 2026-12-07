@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import type { Project, Section } from '@mindwtr/core';
+import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore, type AppData, type Project, type Section, type Task } from '@mindwtr/core';
+import { useUiStore } from '../../../store/ui-store';
 import { useProjectSectionActions } from './useProjectSectionActions';
 
 const baseSection: Section = {
@@ -126,5 +127,42 @@ describe('useProjectSectionActions', () => {
         });
 
         expect(deleteSection).not.toHaveBeenCalled();
+    });
+
+    it('converts a section into a project with an Undo toast that puts it back (#1288)', async () => {
+        const at = '2026-01-01T00:00:00.000Z';
+        const tasks: Task[] = [2, 1].map((n) => ({
+            id: `t${n}`, title: `Task ${n}`, status: 'next', projectId: 'project-1', sectionId: 'section-1',
+            order: n, orderNum: n, tags: [], contexts: [], createdAt: at, updatedAt: at,
+        }));
+        let saved: AppData = { tasks, projects: [baseProject], sections: [baseSection], areas: [], settings: { deviceId: 'dev' } };
+        setStorageAdapter({ getData: async () => saved, saveData: async (data) => { saved = structuredClone(data); } });
+        useTaskStore.setState({ _allTasks: tasks, _allProjects: [baseProject], _allSections: [baseSection], _allAreas: [],
+            settings: { deviceId: 'dev' }, persistenceFailure: null });
+        useUiStore.setState({ toasts: [] });
+        const { hook } = setup({ t: (key) => (key === 'projects.convertSectionSuccess' ? 'Made "{{section}}" a project ({{count}} tasks)' : key) });
+
+        await act(async () => {
+            await hook.result.current.handleConvertSectionToProject(baseSection);
+        });
+
+        const created = useTaskStore.getState()._allProjects.find((project) => project.title === 'Section 1');
+        expect(created?.deletedAt).toBeUndefined();
+        expect(useTaskStore.getState()._allSections[0].deletedAt).toBeTruthy();
+        expect(useTaskStore.getState()._allTasks.map((task) => [task.id, task.projectId, task.order]))
+            .toEqual([['t2', created?.id, 1], ['t1', created?.id, 0]]);
+        const toasts = useUiStore.getState().toasts;
+        const toast = toasts[toasts.length - 1];
+        expect(toast.message).toBe('Made "Section 1" a project (2 tasks)');
+
+        await act(async () => {
+            toast.action!.onClick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            await flushPendingSave();
+        });
+        expect(useTaskStore.getState()._allSections[0].deletedAt).toBeUndefined();
+        expect(useTaskStore.getState()._allTasks.every((task) => task.projectId === 'project-1' && task.sectionId === 'section-1')).toBe(true);
+        expect(useTaskStore.getState()._allProjects.find((project) => project.id === created?.id)?.deletedAt).toBeTruthy();
+        resetForTests();
     });
 });

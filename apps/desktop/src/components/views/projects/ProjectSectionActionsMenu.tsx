@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, FolderInput, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, FileText, FolderInput, FolderPlus, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -15,6 +15,7 @@ type ProjectSectionActionsMenuProps = {
     notesLabel: string;
     editLabel: string;
     moveToProjectLabel?: string;
+    convertToProjectLabel?: string;
     deleteLabel: string;
     canMoveBack: boolean;
     canMoveForward: boolean;
@@ -26,6 +27,7 @@ type ProjectSectionActionsMenuProps = {
     onToggleNotes: () => void;
     onRename: () => void;
     onMoveToProject?: () => void;
+    onConvertToProject?: () => void;
     onDelete: () => void;
 
     flow?: {
@@ -48,6 +50,7 @@ export function ProjectSectionActionsMenu({
     notesLabel,
     editLabel,
     moveToProjectLabel,
+    convertToProjectLabel,
     deleteLabel,
     canMoveBack,
     canMoveForward,
@@ -59,6 +62,7 @@ export function ProjectSectionActionsMenu({
     onToggleNotes,
     onRename,
     onMoveToProject,
+    onConvertToProject,
     onDelete,
     flow,
 }: ProjectSectionActionsMenuProps) {
@@ -219,6 +223,19 @@ export function ProjectSectionActionsMenu({
                         >
                             <FolderInput className="h-4 w-4" aria-hidden="true" />
                             {moveToProjectLabel}
+                        </button>
+                    )}
+                    {onConvertToProject && convertToProjectLabel && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => runAction(onConvertToProject)}
+                            disabled={readOnly}
+                            title={readOnly ? readOnlyHint : convertToProjectLabel}
+                            className={MENU_ITEM_CLASS}
+                        >
+                            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+                            {convertToProjectLabel}
                         </button>
                     )}
                     <div className="my-1 border-t border-border/60" role="separator" />

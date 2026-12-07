@@ -3183,4 +3183,8 @@ export const idOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Tidak ada proyek lain yang tersedia.",
     "projects.moveSectionFailed": "Gagal memindahkan bagian.",
     "projects.moveSectionUndoFailed": "Gagal mengurungkan pemindahan bagian.",
+    "projects.convertSectionToProject": "Ubah menjadi proyek",
+    "projects.convertSectionSuccess": "\"{{section}}\" kini menjadi proyek ({{count}} tugas)",
+    "projects.convertSectionFailed": "Tidak dapat mengubah bagian.",
+    "projects.convertSectionUndoFailed": "Tidak dapat membatalkan pengubahan bagian.",
 };

@@ -1016,4 +1016,8 @@ export const nlOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Geen andere projecten beschikbaar.",
     "projects.moveSectionFailed": "Sectie kon niet worden verplaatst.",
     "projects.moveSectionUndoFailed": "Verplaatsen van sectie kon niet ongedaan worden gemaakt.",
+    "projects.convertSectionToProject": "Omzetten naar project",
+    "projects.convertSectionSuccess": "\"{{section}}\" is nu een project ({{count}} taken)",
+    "projects.convertSectionFailed": "Kan sectie niet omzetten.",
+    "projects.convertSectionUndoFailed": "Kan omzetten van sectie niet ongedaan maken.",
 };

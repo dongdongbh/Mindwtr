@@ -17836,6 +17836,70 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testProjectSectionConvertToProjectUndoAndRedo() {
+        let app = uiApp()
+        let project = "task1288-project", section = "task1288-section"
+        let seed = seedDocument(
+            tasks: [seedTask("task1288-first", "Task1288 first task", status: "next", ["projectId": project, "sectionId": section]),
+                    seedTask("task1288-second", "Task1288 second task", status: "next", ["projectId": project, "sectionId": section, "order": 1])],
+            projects: [seedProject(project, "Task1288 Project")],
+            sections: [["id": section, "projectId": project, "title": "Task1288 Errands", "order": 0,
+                        "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-" + project)
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        let sectionToggle = app.buttons["project-section-toggle-" + section]
+        boardEnabled(sectionToggle, timeout: 30)
+        func tap(_ id: String) {
+            let sheet = app.scrollViews["project-sections-scroll"]
+            let button = app.buttons[id]
+            revealPagedElement(app, button, in: sheet.exists ? sheet : projectPageScroll(app))
+            boardEnabled(button); XCTAssertGreaterThanOrEqual(button.frame.height + 0.000001, 44)
+            button.tap()
+        }
+        func convert() {
+            if !app.buttons["project-sections-open"].exists { tap("project-details-toggle") }
+            tap("project-sections-open")
+            XCTAssertEqual(app.staticTexts["project-section-row-" + section].label, "Task1288 Errands")
+            let button = app.buttons["project-section-convert-project-" + section]
+            boardEnabled(button, timeout: 20)
+            XCTAssertEqual(button.label, "Convert to project Task1288 Errands")
+            let row = XCTAttachment(screenshot: app.screenshot()); row.name = "Section row with Convert to project"; row.lifetime = .keepAlways; add(row)
+            tap("project-section-convert-project-" + section)
+        }
+        convert()
+        let notice = app.staticTexts["task-sectionToProject-notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertEqual(notice.label, "Made \"Task1288 Errands\" a project (2 tasks)")
+        XCTAssertTrue(app.scrollViews["project-sections-scroll"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(sectionToggle.waitForNonExistence(timeout: 10))
+        let undo = app.buttons["task-sectionToProject-undo"]
+        boardEnabled(undo, timeout: 10)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Convert section to project notice"; shot.lifetime = .keepAlways; add(shot)
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 20))
+        boardEnabled(sectionToggle, timeout: 30)
+        func revealTask(_ id: String) {
+            let task = app.buttons["task-title-" + id]
+            revealPagedElement(app, task, in: projectPageScroll(app)); boardEnabled(task, timeout: 30)
+        }
+        revealTask("task1288-first"); revealTask("task1288-second")
+        convert()
+        XCTAssertTrue(notice.waitForExistence(timeout: 30))
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20))
+        XCTAssertFalse(sectionToggle.exists)
+        boardTap(app, "project-back")
+        let converted = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", "Task1288 Errands")).firstMatch
+        revealPagedElement(app, converted, in: app.scrollViews["projects-scroll"])
+        converted.tap()
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task1288 Errands")
+        revealTask("task1288-first"); revealTask("task1288-second")
+    }
+
     func testProjectSectionDeleteAndRelaunch() {
         projectSectionDelete(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section"]))
     }

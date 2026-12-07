@@ -3212,4 +3212,8 @@ export const jaOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "他に利用可能なプロジェクトがありません。",
     "projects.moveSectionFailed": "セクションを移動できませんでした。",
     "projects.moveSectionUndoFailed": "セクションの移動を元に戻せませんでした。",
+    "projects.convertSectionToProject": "プロジェクトに変換",
+    "projects.convertSectionSuccess": "「{{section}}」をプロジェクトにしました（{{count}} 件のタスク）",
+    "projects.convertSectionFailed": "セクションを変換できませんでした。",
+    "projects.convertSectionUndoFailed": "セクションの変換を元に戻せませんでした。",
 };

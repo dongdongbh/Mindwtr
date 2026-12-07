@@ -4737,6 +4737,7 @@ private final class Engine: @unchecked Sendable {
     private var confirmedChecklistMoveUndoEnvelope: String?
     private var confirmedProjectToSectionEnvelope: String?
     private var confirmedSectionMoveToProjectEnvelope: String?
+    private var confirmedSectionToProjectEnvelope: String?
     private var confirmedTaskPromoteEnvelope: String?
     private var confirmedRowTaskFocusEnvelope: String?
     private var confirmedRowTaskDatesEnvelope: String?
@@ -21490,7 +21491,7 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
-    private static let conversionPrefixes = ["projectToSection", "projectToSectionUndo", "sectionMoveToProject", "sectionMoveToProjectUndo", "taskPromoteUndo"]
+    private static let conversionPrefixes = ["projectToSection", "projectToSectionUndo", "sectionMoveToProject", "sectionMoveToProjectUndo", "sectionToProject", "sectionToProjectUndo", "taskPromoteUndo"]
 
     private static func conversionPrefix(_ method: String) -> String? {
         conversionPrefixes.first { [$0 + "Write", $0 + "RetryOutcome", $0 + "Commit"].contains(method) }
@@ -21526,6 +21527,14 @@ private final class Engine: @unchecked Sendable {
             }
             return request
         }
+        if prefix == "sectionToProject" {
+            guard Set(request.keys) == Set(["requestId", "projectId", "projectRevision", "sectionId"]),
+                  uuid(request["requestId"]), bounded(request["projectId"], 500), bounded(request["projectRevision"], 500),
+                  bounded(request["sectionId"], 500) else {
+                throw HostFailure("INVALID_INPUT: Convert section needs a saved project, a section and a lowercase UUID")
+            }
+            return request
+        }
         let origin = prefix == "taskPromoteUndo" ? "promoteRequestId" : prefix == "sectionMoveToProjectUndo" ? "moveRequestId" : "convertRequestId"
         guard Set(request.keys) == Set(["requestId", origin]), uuid(request["requestId"]), uuid(request[origin]),
               !equalJSON(request["requestId"], request[origin]) else {
@@ -21547,8 +21556,8 @@ private final class Engine: @unchecked Sendable {
     }
 
     private func conversionPrepared(_ prefix: String, _ envelope: [String: Any]) throws -> [String: Any] {
-        let frozen = (prefix == "projectToSection" || prefix == "sectionMoveToProject") ? "command"
-            : prefix == "projectToSectionUndo" ? "convert"
+        let frozen = ["projectToSection", "sectionMoveToProject", "sectionToProject"].contains(prefix) ? "command"
+            : ["projectToSectionUndo", "sectionToProjectUndo"].contains(prefix) ? "convert"
             : prefix == "sectionMoveToProjectUndo" ? "move" : "promote"
         guard Set(envelope.keys) == Set(["request", "prepared"]), let request = envelope["request"] as? [String: Any],
               let prepared = envelope["prepared"] as? [String: Any], Self.isInteger(prepared["version"], equalTo: 1),
@@ -21567,10 +21576,11 @@ private final class Engine: @unchecked Sendable {
         guard let raw = args.first as? String else { throw HostFailure("INVALID_INPUT: Conversion needs a request") }
         let request = try Self.conversionRequest(prefix, raw)
         var input = raw
-        if prefix != "projectToSection" && prefix != "sectionMoveToProject" {
+        if !["projectToSection", "sectionMoveToProject", "sectionToProject"].contains(prefix) {
             let promote = prefix == "taskPromoteUndo"
             let sectionMove = prefix == "sectionMoveToProjectUndo"
-            guard let confirmed = promote ? confirmedTaskPromoteEnvelope : sectionMove ? confirmedSectionMoveToProjectEnvelope : confirmedProjectToSectionEnvelope,
+            guard let confirmed = promote ? confirmedTaskPromoteEnvelope : sectionMove ? confirmedSectionMoveToProjectEnvelope
+                    : prefix == "sectionToProjectUndo" ? confirmedSectionToProjectEnvelope : confirmedProjectToSectionEnvelope,
                   let origin = try NativeJSON.jsonObject(with: Data(confirmed.utf8)) as? [String: Any],
                   let originRequest = origin["request"] as? [String: Any],
                   Self.equalJSON(request[promote ? "promoteRequestId" : sectionMove ? "moveRequestId" : "convertRequestId"], originRequest["requestId"]) else {
@@ -21625,6 +21635,8 @@ private final class Engine: @unchecked Sendable {
         else if prefix == "projectToSectionUndo" { confirmedProjectToSectionEnvelope = nil }
         else if prefix == "sectionMoveToProject" { confirmedSectionMoveToProjectEnvelope = encoded }
         else if prefix == "sectionMoveToProjectUndo" { confirmedSectionMoveToProjectEnvelope = nil }
+        else if prefix == "sectionToProject" { confirmedSectionToProjectEnvelope = encoded }
+        else if prefix == "sectionToProjectUndo" { confirmedSectionToProjectEnvelope = nil }
         else { confirmedTaskPromoteEnvelope = nil }
     }
 
@@ -34840,6 +34852,7 @@ private final class Engine: @unchecked Sendable {
         confirmedChecklistMoveUndoEnvelope = nil
         confirmedProjectToSectionEnvelope = nil
         confirmedSectionMoveToProjectEnvelope = nil
+        confirmedSectionToProjectEnvelope = nil
         confirmedTaskPromoteEnvelope = nil
         confirmedRowTaskFocusEnvelope = nil
         confirmedRowTaskDatesEnvelope = nil

@@ -27,7 +27,8 @@ struct NativeStartupRecovery: Equatable {
         "projectSectionRenameCommit", "projectStatusCommit", "projectTagsWriteCommit", "projectTaskOrderCommit",
         "projectTaskSortCommit", "projectTasksAddTagCommit", "projectTasksDeleteCommit", "projectTasksDeleteUndoCommit",
         "projectTasksMoveCommit", "projectTasksOrganizeCommit", "projectTasksRemoveTagCommit", "projectToSectionCommit",
-        "projectToSectionUndoCommit", "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "referenceProjectNextActionCommit", "referenceTaskBackdateCommit",
+        "projectToSectionUndoCommit", "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "sectionToProjectCommit", "sectionToProjectUndoCommit",
+        "referenceProjectNextActionCommit", "referenceTaskBackdateCommit",
         "referenceTaskDestinationCommit", "referenceTasksAddTagCommit", "referenceTasksMoveCommit",
         "referenceTasksRemoveTagCommit", "reminderCompletionCommit", "reminderSnoozeCommit", "rowQuickStatusCommit",
         "rowTaskBackdateCommit", "rowTaskDatesCommit", "rowTaskDestinationCommit", "rowTaskFocusCommit",
@@ -53,7 +54,7 @@ struct NativeStartupRecovery: Equatable {
     static let releasedWithRuntime: Set<String> = [
         "boardCommit", "rowQuickStatusCommit", "inlineChecklistCommit", "doneTaskStatusCommit", "referenceTaskBackdateCommit",
         "taskChecklistMoveCommit", "taskChecklistMoveUndoCommit", "projectToSectionCommit", "projectToSectionUndoCommit",
-        "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit",
+        "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "sectionToProjectCommit", "sectionToProjectUndoCommit",
         "taskPromoteUndoCommit", "rowTaskFocusCommit", "rowTaskDatesCommit", "rowTaskDestinationCommit", "rowTaskBackdateCommit",
         "referenceTaskDestinationCommit", "referenceProjectNextActionCommit", "doneTaskCompletedAtCommit",
         "archiveTaskCompletedAtCommit", "trashTaskRestoreCommit", "trashProjectRestoreCommit", "calendarComposerCreateCommit",

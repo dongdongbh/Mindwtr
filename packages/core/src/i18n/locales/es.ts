@@ -3142,4 +3142,8 @@ export const esOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "No hay otros proyectos disponibles.",
     "projects.moveSectionFailed": "No se pudo mover la sección.",
     "projects.moveSectionUndoFailed": "No se pudo deshacer el movimiento de la sección.",
+    "projects.convertSectionToProject": "Convertir en proyecto",
+    "projects.convertSectionSuccess": "\"{{section}}\" ahora es un proyecto ({{count}} tareas)",
+    "projects.convertSectionFailed": "No se pudo convertir la sección.",
+    "projects.convertSectionUndoFailed": "No se pudo deshacer la conversión de la sección.",
 };

@@ -343,6 +343,7 @@ import { createProjectDeleteMethods } from './native-host-contract-project-delet
 import { createProjectDuplicateMethods } from './native-host-contract-project-duplicate';
 import { createProjectToSectionMethods } from './native-host-contract-project-to-section';
 import { createSectionMoveToProjectMethods } from './native-host-contract-section-move';
+import { createSectionToProjectMethods } from './native-host-contract-section-to-project';
 import { createProjectLifecycleMethods } from './native-host-contract-project-lifecycle';
 import { createArchivedTaskRestoreMethods } from './native-host-contract-archive-task-restore';
 import { createInboxTasksMoveMethods } from './native-host-contract-inbox-bulk-status';
@@ -2119,6 +2120,7 @@ export function createNativeHostContract(options: {
         ...createProjectDuplicateMethods({ readiness, save, t: () => translate }),
         ...createProjectToSectionMethods({ readiness, save, t: () => translate }),
         ...createSectionMoveToProjectMethods({ readiness, save, t: () => translate }),
+        ...createSectionToProjectMethods({ readiness, save, t: () => translate }),
         ...createProjectLifecycleMethods({ readiness, save, canCompleteProject }),
         ...createArchivedTaskRestoreMethods({ readiness, save }),
         ...createArchivedTasksRestoreMethods({ readiness, save }),

@@ -3005,4 +3005,8 @@ export const deOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Keine anderen Projekte verfügbar.",
     "projects.moveSectionFailed": "Abschnitt konnte nicht verschoben werden.",
     "projects.moveSectionUndoFailed": "Verschieben des Abschnitts konnte nicht rückgängig gemacht werden.",
+    "projects.convertSectionToProject": "In Projekt umwandeln",
+    "projects.convertSectionSuccess": "„{{section}}“ ist jetzt ein Projekt ({{count}} Aufgaben)",
+    "projects.convertSectionFailed": "Abschnitt konnte nicht umgewandelt werden.",
+    "projects.convertSectionUndoFailed": "Umwandlung des Abschnitts konnte nicht rückgängig gemacht werden.",
 };

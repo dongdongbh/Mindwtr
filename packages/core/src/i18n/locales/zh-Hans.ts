@@ -3148,4 +3148,8 @@ export const zhHans: Record<string, string> = {
     "projects.moveSectionNoDestinations": "没有其他可用项目。",
     "projects.moveSectionFailed": "无法移动分区。",
     "projects.moveSectionUndoFailed": "无法撤销移动分区。",
+    "projects.convertSectionToProject": "转换为项目",
+    "projects.convertSectionSuccess": "已将“{{section}}”转为项目（{{count}} 个任务）",
+    "projects.convertSectionFailed": "无法转换分区。",
+    "projects.convertSectionUndoFailed": "无法撤销分区转换。",
 };

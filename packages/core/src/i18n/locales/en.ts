@@ -3220,4 +3220,8 @@ export const en: Record<string, string> = {
     "projects.moveSectionNoDestinations": "No other projects available.",
     "projects.moveSectionFailed": "Could not move section.",
     "projects.moveSectionUndoFailed": "Could not undo moving section.",
+    "projects.convertSectionToProject": "Convert to project",
+    "projects.convertSectionSuccess": "Made \"{{section}}\" a project ({{count}} tasks)",
+    "projects.convertSectionFailed": "Could not convert section.",
+    "projects.convertSectionUndoFailed": "Could not undo converting section.",
 };

@@ -5537,6 +5537,24 @@ globalThis.MindwtrHost = {
     sectionMoveToProjectUndoCommit(json: string): string {
         return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedSectionMoveToProjectUndo(editorJson(json) as Parameters<typeof contract.commitPreparedSectionMoveToProjectUndo>[0])); });
     },
+    sectionToProjectPrepare(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); requireSaved(); return unwrap(contract.prepareSectionToProject(completionJson(json, 4_096) as Parameters<typeof contract.prepareSectionToProject>[0])); });
+    },
+    sectionToProjectValidate(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(contract.validatePreparedSectionToProject(editorJson(json) as Parameters<typeof contract.validatePreparedSectionToProject>[0])); });
+    },
+    sectionToProjectCommit(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedSectionToProject(editorJson(json) as Parameters<typeof contract.commitPreparedSectionToProject>[0])); });
+    },
+    sectionToProjectUndoPrepare(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); requireSaved(); return unwrap(contract.prepareSectionToProjectUndo(editorJson(json) as Parameters<typeof contract.prepareSectionToProjectUndo>[0])); });
+    },
+    sectionToProjectUndoValidate(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(contract.validatePreparedSectionToProjectUndo(editorJson(json) as Parameters<typeof contract.validatePreparedSectionToProjectUndo>[0])); });
+    },
+    sectionToProjectUndoCommit(json: string): string {
+        return submit(async () => { if (globalThis.__mindwtrHostPlatform !== 'ios') throw new Error('INVALID_INPUT: Conversion requires iOS'); return unwrap(await contract.commitPreparedSectionToProjectUndo(editorJson(json) as Parameters<typeof contract.commitPreparedSectionToProjectUndo>[0])); });
+    },
     taskDeletePrepare(json: string): string {
         return submit(async () => { requireSaved(); return unwrap(contract.prepareTaskDelete(editorJson(json) as Parameters<typeof contract.prepareTaskDelete>[0])); });
     },

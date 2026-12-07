@@ -3456,4 +3456,8 @@ export const daOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Ingen andre projekter tilgængelige.",
     "projects.moveSectionFailed": "Kunne ikke flytte sektionen.",
     "projects.moveSectionUndoFailed": "Kunne ikke fortryde flytning af sektionen.",
+    "projects.convertSectionToProject": "Konverter til projekt",
+    "projects.convertSectionSuccess": "\"{{section}}\" er nu et projekt ({{count}} opgaver)",
+    "projects.convertSectionFailed": "Kunne ikke konvertere sektionen.",
+    "projects.convertSectionUndoFailed": "Kunne ikke fortryde konverteringen af sektionen.",
 };

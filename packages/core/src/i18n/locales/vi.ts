@@ -2748,4 +2748,8 @@ export const viOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Không có dự án nào khác.",
     "projects.moveSectionFailed": "Không thể chuyển phần.",
     "projects.moveSectionUndoFailed": "Không thể hoàn tác việc chuyển phần.",
+    "projects.convertSectionToProject": "Chuyển thành dự án",
+    "projects.convertSectionSuccess": "\"{{section}}\" giờ là một dự án ({{count}} công việc)",
+    "projects.convertSectionFailed": "Không thể chuyển phần.",
+    "projects.convertSectionUndoFailed": "Không thể hoàn tác việc chuyển phần.",
 };

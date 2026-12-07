@@ -43890,6 +43890,61 @@ extension CoreHostTests {
         await reopened.close()
     }
 
+    func testSectionToProjectRejectsBadRequestsRetriesFailedCommitAndUndoes() async throws {
+        _ = try await seedProjectToSectionSource()
+        let sqlite = try SQLiteBridge(url: database)
+        let at = "2026-01-01T12:00:00.000Z"
+        _ = try sqlite.execute("INSERT INTO sections (id, projectId, title, orderNum, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["conversion-section", "conversion-source", "Section made project", 0, at, at, 1]))
+        _ = try sqlite.execute("UPDATE tasks SET sectionId = ? WHERE projectId = ?", parametersJSON: json(["conversion-section", "conversion-source"]))
+        sqlite.close()
+        let faults = HostIOFaults()
+        let core = host(faults)
+        _ = try await core.start()
+        var journalWrites = 0
+        faults.journalWrite = { journalWrites += 1 }
+        let detail = try object(await core.call("projectDetail", argumentsJSON: json(["conversion-source", 0, 50, ""])))
+        let requestID = UUID().uuidString.lowercased()
+        let request: [String: Any] = ["requestId": requestID, "projectId": "conversion-source",
+                                      "projectRevision": try XCTUnwrap(detail["projectRevision"] as? String), "sectionId": "conversion-section"]
+        for bad in [request.merging(["extra": true]) { _, new in new }, request.merging(["requestId": requestID.uppercased()]) { _, new in new },
+                    request.merging(["sectionId": ""]) { _, new in new }] {
+            await expectFailure("INVALID_INPUT") { _ = try await core.call("sectionToProjectWrite", argumentsJSON: json([json(bad)])) }
+        }
+        await expectFailure("STALE_REVISION") {
+            _ = try await core.call("sectionToProjectWrite", argumentsJSON: json([json(request.merging(["projectRevision": "stale"]) { _, new in new })]))
+        }
+        XCTAssertEqual(journalWrites, 0)
+        faults.beforeSQL = { if $0 == "COMMIT" { throw HostFailure("Injected section conversion COMMIT failure") } }
+        await expectFailure("SAVE_FAILED") { _ = try await core.call("sectionToProjectWrite", argumentsJSON: json([json(request)])) }
+        XCTAssertTrue(try projectRows(requestID).isEmpty)
+        faults.beforeSQL = nil
+        let resultPending = try await core.retryPending()
+        let result = try object(XCTUnwrap(resultPending))
+        XCTAssertEqual(Set(result.keys), ["projectId", "sectionId", "sourceProjectId", "message", "undoLabel"])
+        XCTAssertEqual(result["projectId"] as? String, requestID)
+        XCTAssertEqual(result["sourceProjectId"] as? String, "conversion-source")
+        XCTAssertEqual(try XCTUnwrap(projectRows(requestID).first)["title"] as? String, "Section made project")
+        XCTAssertNotNil(try XCTUnwrap(projectSectionRows("conversion-section").first)["deletedAt"] as? String)
+        XCTAssertEqual(try storedTask("conversion-task-a")["projectId"] as? String, requestID)
+        XCTAssertTrue(try storedTask("conversion-task-b")["sectionId"] is NSNull)
+        await expectFailure("STALE_REVISION") {
+            _ = try await core.call("sectionToProjectRetryOutcome", argumentsJSON: json([json(request)]))
+        }
+        await expectFailure("INVALID_INPUT") {
+            _ = try await core.call("projectToSectionUndoWrite", argumentsJSON: json([json(["requestId": UUID().uuidString.lowercased(), "convertRequestId": requestID])]))
+        }
+        let undo = try json([json(["requestId": UUID().uuidString.lowercased(), "convertRequestId": requestID])])
+        let restored = try object(await core.call("sectionToProjectUndoWrite", argumentsJSON: undo))
+        XCTAssertEqual(restored["id"] as? String, "conversion-source")
+        XCTAssertEqual(restored["sectionId"] as? String, "conversion-section")
+        XCTAssertTrue(try XCTUnwrap(projectSectionRows("conversion-section").first)["deletedAt"] is NSNull)
+        XCTAssertEqual(try storedTask("conversion-task-a")["projectId"] as? String, "conversion-source")
+        XCTAssertEqual(try storedTask("conversion-task-b")["sectionId"] as? String, "conversion-section")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        await core.close()
+    }
+
     func testEditDraftDisplayValuesOnlyWhenAsked() async throws {
         let writer = host()
         _ = try await writer.start()

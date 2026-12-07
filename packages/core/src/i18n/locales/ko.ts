@@ -2882,4 +2882,8 @@ export const koOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "다른 프로젝트가 없습니다.",
     "projects.moveSectionFailed": "섹션을 이동할 수 없습니다.",
     "projects.moveSectionUndoFailed": "섹션 이동을 실행 취소할 수 없습니다.",
+    "projects.convertSectionToProject": "프로젝트로 전환",
+    "projects.convertSectionSuccess": "\"{{section}}\"을(를) 프로젝트로 만들었습니다 (작업 {{count}}개)",
+    "projects.convertSectionFailed": "섹션을 전환할 수 없습니다.",
+    "projects.convertSectionUndoFailed": "섹션 전환을 취소할 수 없습니다.",
 };

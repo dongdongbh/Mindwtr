@@ -2572,4 +2572,8 @@ export const frOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Aucun autre projet disponible.",
     "projects.moveSectionFailed": "Impossible de déplacer la section.",
     "projects.moveSectionUndoFailed": "Impossible d’annuler le déplacement de la section.",
+    "projects.convertSectionToProject": "Convertir en projet",
+    "projects.convertSectionSuccess": "« {{section}} » est devenu un projet ({{count}} tâches)",
+    "projects.convertSectionFailed": "Impossible de convertir la section.",
+    "projects.convertSectionUndoFailed": "Impossible d’annuler la conversion de la section.",
 };

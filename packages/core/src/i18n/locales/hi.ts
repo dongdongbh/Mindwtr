@@ -1871,4 +1871,8 @@ export const hiOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "कोई अन्य प्रोजेक्ट उपलब्ध नहीं है।",
     "projects.moveSectionFailed": "अनुभाग को ले जाया नहीं जा सका।",
     "projects.moveSectionUndoFailed": "अनुभाग ले जाना पूर्ववत नहीं किया जा सका।",
+    "projects.convertSectionToProject": "प्रोजेक्ट में बदलें",
+    "projects.convertSectionSuccess": "\"{{section}}\" अब एक प्रोजेक्ट है ({{count}} कार्य)",
+    "projects.convertSectionFailed": "सेक्शन को बदला नहीं जा सका।",
+    "projects.convertSectionUndoFailed": "सेक्शन बदलना पूर्ववत नहीं किया जा सका।",
 };

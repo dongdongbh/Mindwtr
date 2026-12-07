@@ -1,6 +1,8 @@
 import { useCallback, useRef } from 'react';
-import { tFallback, useTaskStore, type Project, type Section } from '@mindwtr/core';
+import { flushPendingSave, formatI18nTemplate, prepareSectionToProject, tFallback, useTaskStore, type Project, type Section, type SectionToProjectReceipt } from '@mindwtr/core';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
+import { showUndoToast } from '../../../lib/undo-registry';
+import { useUiStore } from '../../../store/ui-store';
 
 type UseProjectSectionActionsParams = {
     t: (key: string) => string;
@@ -65,6 +67,47 @@ export function useProjectSectionActions({
         }
     }, [deleteSection, isReadOnly, requestConfirmation, t]);
 
+    const handleConvertSectionToProject = useCallback(async (section: Section) => {
+        if (isReadOnly()) return;
+        const failed = (message: string, retry?: () => void) => useUiStore.getState().showToast(
+            message,
+            'error',
+            5000,
+            retry ? { label: tFallback(t, 'common.retry', 'Retry'), onClick: retry } : undefined,
+        );
+        const convertFailed = tFallback(t, 'projects.convertSectionFailed', 'Could not convert section.');
+        const undoFailed = tFallback(t, 'projects.convertSectionUndoFailed', 'Could not undo converting section.');
+        const prepared = prepareSectionToProject(useTaskStore.getState(), section.id);
+        if (!prepared.ok) {
+            failed(convertFailed);
+            return;
+        }
+        const converted = await useTaskStore.getState().convertSectionToProject(prepared.command);
+        if (!converted.success) {
+            failed(convertFailed);
+            return;
+        }
+        const undo = async (receipt: SectionToProjectReceipt) => {
+            const retry = () => { void undo(receipt); };
+            try {
+                await flushPendingSave();
+            } catch {
+                failed(undoFailed, retry);
+                return;
+            }
+            const outcome = await useTaskStore.getState().undoSectionToProject(receipt);
+            if (!outcome.success) failed(undoFailed, outcome.reason === 'save-failed' ? retry : undefined);
+        };
+        showUndoToast(
+            formatI18nTemplate(tFallback(t, 'projects.convertSectionSuccess', 'Made "{{section}}" a project ({{count}} tasks)'), {
+                section: converted.receipt.preview.sectionTitle,
+                count: converted.receipt.tasks.length,
+            }),
+            () => { void undo(converted.receipt); },
+            t,
+        );
+    }, [isReadOnly, t]);
+
     const handleToggleSection = useCallback((section: Section) => {
         if (isReadOnly()) return;
         updateSection(section.id, { isCollapsed: !section.isCollapsed });
@@ -78,6 +121,7 @@ export function useProjectSectionActions({
         handleAddSection,
         handleRenameSection,
         handleDeleteSection,
+        handleConvertSectionToProject,
         handleToggleSection,
         handleToggleSectionNotes,
     };

@@ -6,6 +6,7 @@ import { resolveI18nText, type I18nTemplateValues, type TranslateFn } from './i1
 import { revisionOf } from './native-request-receipts';
 import { createProjectToSectionPreviewer, getProjectToSectionEligibility, planProjectToSection, type ProjectToSectionReceipt } from './project-to-section';
 import { createSectionMoveToProjectPreviewer, getSectionMoveToProjectEligibility, planSectionMoveToProject, type PreparedSectionMoveToProject, type SectionMoveToProjectReceipt } from './section-move-to-project';
+import { planSectionToProject, type PreparedSectionToProject, type SectionToProjectReceipt } from './section-to-project';
 import { projectDuplicateId } from './native-host-contract-project-duplicate';
 import { useTaskStore } from './store';
 import { PROJECT_TASK_SORT_OPTIONS } from './task-list-sort-options';
@@ -50,6 +51,8 @@ export type NativeProjectEdit = { requestId: string; projectId: string } & (
     | { kind: 'toSectionUndo'; convertRequestId: string }
     | { kind: 'sectionMoveToProject'; sectionId: string; destinationProjectId: string; expected: string }
     | { kind: 'sectionMoveToProjectUndo'; sectionId: string; moveRequestId: string }
+    | { kind: 'sectionToProject'; sectionId: string }
+    | { kind: 'sectionToProjectUndo'; sectionId: string; convertRequestId: string }
 
     | { kind: 'sort'; sortBy: string }
 
@@ -118,6 +121,9 @@ const valid = (input: unknown): input is NativeProjectEdit => {
             && UUID.test(edit.convertRequestId) && edit.convertRequestId !== edit.requestId;
         case 'sectionMoveToProject': return keys(edit, ['sectionId', 'destinationProjectId', 'expected'])
             && id(edit.sectionId) && id(edit.destinationProjectId) && text(edit.expected, 200);
+        case 'sectionToProject': return keys(edit, ['sectionId']) && id(edit.sectionId) && UUID.test(edit.requestId as string);
+        case 'sectionToProjectUndo': return keys(edit, ['sectionId', 'convertRequestId']) && id(edit.sectionId)
+            && typeof edit.convertRequestId === 'string' && UUID.test(edit.convertRequestId) && edit.convertRequestId !== edit.requestId;
         case 'sectionMoveToProjectUndo': return keys(edit, ['sectionId', 'moveRequestId']) && id(edit.sectionId)
             && typeof edit.moveRequestId === 'string' && UUID.test(edit.moveRequestId) && edit.moveRequestId !== edit.requestId;
         default: return false;
@@ -161,6 +167,8 @@ export function createProjectEditMethods(deps: {
     const conversions = new Map<string, ProjectToSectionReceipt>();
     const sectionMoves = new Map<string, SectionMoveToProjectReceipt>();
     const sectionMovePlans = new Map<string, PreparedSectionMoveToProject>();
+    const sectionConversions = new Map<string, SectionToProjectReceipt>();
+    const sectionConversionPlans = new Map<string, PreparedSectionToProject>();
 
     const sectionMoveToken = (projectId: string, sectionId: string, destinationId: string): string => {
         const state = useTaskStore.getState();
@@ -470,6 +478,54 @@ export function createProjectEditMethods(deps: {
                     const result = await useTaskStore.getState().undoMoveSectionToProject(receipt);
                     if (!result.success) return fail(result.reason === 'save-failed' ? 'SAVE_FAILED' : 'STALE_REVISION', word('projects.moveSectionUndoFailed'));
                     sectionMoves.delete(edit.moveRequestId);
+                    return { ok: true, value: { sourceProjectId: result.sourceProjectId, sectionId: result.sectionId } };
+                } } };
+            }
+            case 'sectionToProject': {
+                const convertedReply = (receipt: SectionToProjectReceipt) => ({
+                    projectId: receipt.projectId,
+                    sectionId: receipt.sectionId,
+                    title: word('common.done'),
+                    message: word('projects.convertSectionSuccess', { section: receipt.preview.sectionTitle, count: receipt.tasks.length }),
+                    undoLabel: word('common.undo'),
+                });
+                const state = useTaskStore.getState();
+                if (state._allProjects.some((row) => row.id === edit.requestId)) {
+                    const receipt = sectionConversions.get(edit.requestId);
+                    return { ok: true, value: { outcome: 'unchanged', ...(receipt ? { reply: convertedReply(receipt) } : {}) } };
+                }
+                const cached = sectionConversionPlans.get(edit.requestId);
+                const section = state._allSections.find((row) => row.id === edit.sectionId && !row.deletedAt);
+                if (!cached && section?.projectId !== edit.projectId) return { ok: true, value: { conflict: word('projects.convertSectionFailed') } };
+                return { ok: true, value: { run: async () => {
+                    const current = useTaskStore.getState();
+                    const device = ensureDeviceId(current.settings);
+                    const planned = cached ? { ok: true as const, command: cached } : planSectionToProject(current, edit.sectionId, edit.requestId,
+                        new Date().toISOString(), current.settings.deviceId ?? null, device.updated ? device.deviceId : null);
+                    if (!planned.ok) return fail('STALE_REVISION', word('projects.convertSectionFailed'));
+                    remember(sectionConversionPlans, edit.requestId, planned.command);
+                    const result = await current.convertSectionToProject(planned.command);
+                    if (!result.success) {
+                        if (result.reason !== 'save-failed') sectionConversionPlans.delete(edit.requestId);
+                        return fail(result.reason === 'save-failed' ? 'SAVE_FAILED' : 'STALE_REVISION', word('projects.convertSectionFailed'));
+                    }
+                    remember(sectionConversions, edit.requestId, result.receipt);
+                    return { ok: true, value: convertedReply(result.receipt) };
+                } } };
+            }
+            case 'sectionToProjectUndo': {
+                const section = useTaskStore.getState()._allSections.find((row) => row.id === edit.sectionId && !row.deletedAt);
+                if (section && section.projectId === edit.projectId) {
+                    return { ok: true, value: { outcome: 'unchanged', reply: { sourceProjectId: edit.projectId, sectionId: edit.sectionId } } };
+                }
+                const receipt = sectionConversions.get(edit.convertRequestId);
+                if (!receipt || receipt.sectionId !== edit.sectionId || receipt.sourceProjectId !== edit.projectId) {
+                    return { ok: true, value: { conflict: word('projects.convertSectionUndoFailed') } };
+                }
+                return { ok: true, value: { run: async () => {
+                    const result = await useTaskStore.getState().undoSectionToProject(receipt);
+                    if (!result.success) return fail(result.reason === 'save-failed' ? 'SAVE_FAILED' : 'STALE_REVISION', word('projects.convertSectionUndoFailed'));
+                    sectionConversions.delete(edit.convertRequestId);
                     return { ok: true, value: { sourceProjectId: result.sourceProjectId, sectionId: result.sectionId } };
                 } } };
             }

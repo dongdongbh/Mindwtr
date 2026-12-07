@@ -1902,4 +1902,8 @@ export const arOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "لا توجد مشاريع أخرى متاحة.",
     "projects.moveSectionFailed": "تعذر نقل القسم.",
     "projects.moveSectionUndoFailed": "تعذر التراجع عن نقل القسم.",
+    "projects.convertSectionToProject": "تحويل إلى مشروع",
+    "projects.convertSectionSuccess": "أصبح \"{{section}}\" مشروعًا ({{count}} مهام)",
+    "projects.convertSectionFailed": "تعذر تحويل القسم.",
+    "projects.convertSectionUndoFailed": "تعذر التراجع عن تحويل القسم.",
 };

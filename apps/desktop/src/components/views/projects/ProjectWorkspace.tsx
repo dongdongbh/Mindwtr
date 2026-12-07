@@ -587,6 +587,7 @@ export function ProjectWorkspace({
         handleAddSection,
         handleRenameSection,
         handleDeleteSection,
+        handleConvertSectionToProject,
         handleToggleSection,
         handleToggleSectionNotes,
     } = useProjectSectionActions({
@@ -1341,6 +1342,7 @@ export function ProjectWorkspace({
                         notesLabel={t('projects.sectionNotes')}
                         editLabel={t('common.edit')}
                         moveToProjectLabel={tFallback(t, 'projects.moveSectionToProject', 'Move to project…')}
+                        convertToProjectLabel={tFallback(t, 'projects.convertSectionToProject', 'Convert to project')}
                         deleteLabel={t('common.delete')}
                         canMoveBack={sectionTaskGroups.sections.length > 1 && canMoveBack}
                         canMoveForward={sectionTaskGroups.sections.length > 1 && canMoveForward}
@@ -1355,6 +1357,7 @@ export function ProjectWorkspace({
                             if (!getMutableSelectedProject()) return;
                             setMovingSection(group.section);
                         }}
+                        onConvertToProject={() => { void handleConvertSectionToProject(group.section); }}
                         onDelete={() => handleDeleteSection(group.section)}
                         flow={isPerSectionProject ? {
                             label: resolveText('projects.sequenceMode', 'Flow Mode'),

@@ -870,6 +870,22 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         }) { put("sectionId", sectionId).put("destinationProjectId", destination).put("expected", expected) } ?: return
     }
 
+    fun convertSectionToProject(sectionId: String) {
+        val id = projectId ?: return
+        closeSectionMove()
+        closeSections()
+        var convertId = ""
+        val failed = { message: String -> shell.showToast(t("common.notice"), message, "error") }
+        convertId = edit(id, "sectionToProject", refused = failed, answer = { reply ->
+            val done = reply.optJSONObject("reply") ?: return@edit
+            shell.showToast(done.getString("title"), done.getString("message"), "success", done.getString("undoLabel")) {
+                edit(id, "sectionToProjectUndo", refused = failed) {
+                    put("sectionId", sectionId).put("convertRequestId", convertId)
+                }
+            }
+        }) { put("sectionId", sectionId) } ?: return
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val writes = WriteQueue<FailedAction> { action, done -> start(action, done) }
     private var pumping = false
@@ -2066,7 +2082,7 @@ private fun SectionManager(model: InboxViewModel, options: JSONObject) = with(mo
                                 }
                             }
                             if (canManage) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                                     if (!section.isNull("sequential")) {
                                         val sequential = section.getBoolean("sequential")
                                         val shown = t(if (sequential) "projects.sequential" else "projects.parallel")
@@ -2076,6 +2092,7 @@ private fun SectionManager(model: InboxViewModel, options: JSONObject) = with(mo
                                     }
                                     SmallButton(t("common.edit"), idle, "project-section-edit-$id") { sectionDraft = SectionDraft(id, name) }
                                     SmallButton(t("projects.moveSectionToProject"), idle, "project-section-move-project-$id") { startSectionMove(id) }
+                                    SmallButton(t("projects.convertSectionToProject"), idle, "project-section-convert-project-$id") { convertSectionToProject(id) }
                                     SmallButton(t("common.delete"), idle, "project-section-delete-$id", color = c.danger) { sectionDelete = section }
                                 }
                             }

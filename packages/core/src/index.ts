@@ -66,6 +66,7 @@ export { nameNotifyListener } from './store-notify-profiler';
 export * from './store-types';
 export * from './project-to-section';
 export * from './section-move-to-project';
+export * from './section-to-project';
 export * from './area-rename';
 export * from './store-helpers';
 export * from './sync';

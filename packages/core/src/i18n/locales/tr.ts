@@ -1917,4 +1917,8 @@ export const trOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Kullanılabilir başka proje yok.",
     "projects.moveSectionFailed": "Bölüm taşınamadı.",
     "projects.moveSectionUndoFailed": "Bölüm taşıma işlemi geri alınamadı.",
+    "projects.convertSectionToProject": "Projeye dönüştür",
+    "projects.convertSectionSuccess": "\"{{section}}\" artık bir proje ({{count}} görev)",
+    "projects.convertSectionFailed": "Bölüm dönüştürülemedi.",
+    "projects.convertSectionUndoFailed": "Bölüm dönüştürme geri alınamadı.",
 };

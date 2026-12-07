@@ -1966,4 +1966,8 @@ export const ptOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Nenhum outro projeto disponível.",
     "projects.moveSectionFailed": "Não foi possível mover a seção.",
     "projects.moveSectionUndoFailed": "Não foi possível desfazer a movimentação da seção.",
+    "projects.convertSectionToProject": "Converter em projeto",
+    "projects.convertSectionSuccess": "\"{{section}}\" agora é um projeto ({{count}} tarefas)",
+    "projects.convertSectionFailed": "Não foi possível converter a seção.",
+    "projects.convertSectionUndoFailed": "Não foi possível desfazer a conversão da seção.",
 };

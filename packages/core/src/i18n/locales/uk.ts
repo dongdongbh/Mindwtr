@@ -3138,4 +3138,8 @@ export const ukOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Немає інших доступних проєктів.",
     "projects.moveSectionFailed": "Не вдалося перемістити розділ.",
     "projects.moveSectionUndoFailed": "Не вдалося скасувати переміщення розділу.",
+    "projects.convertSectionToProject": "Перетворити на проєкт",
+    "projects.convertSectionSuccess": "«{{section}}» тепер проєкт ({{count}} завдань)",
+    "projects.convertSectionFailed": "Не вдалося перетворити розділ.",
+    "projects.convertSectionUndoFailed": "Не вдалося скасувати перетворення розділу.",
 };

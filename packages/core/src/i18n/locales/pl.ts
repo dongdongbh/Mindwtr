@@ -1896,4 +1896,8 @@ export const plOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Brak innych dostępnych projektów.",
     "projects.moveSectionFailed": "Nie udało się przenieść sekcji.",
     "projects.moveSectionUndoFailed": "Nie udało się cofnąć przeniesienia sekcji.",
+    "projects.convertSectionToProject": "Zamień w projekt",
+    "projects.convertSectionSuccess": "„{{section}}” jest teraz projektem ({{count}} zadań)",
+    "projects.convertSectionFailed": "Nie można zamienić sekcji.",
+    "projects.convertSectionUndoFailed": "Nie można cofnąć zamiany sekcji.",
 };

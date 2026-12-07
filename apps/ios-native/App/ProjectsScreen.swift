@@ -1282,7 +1282,7 @@ struct ProjectDetailScreen: View {
                                         .accessibilityIdentifier("project-section-down-" + row.text("id"))
                                         Spacer(minLength: 0)
                                     }
-                                    HStack(spacing: 12) {
+                                    AppChipFlow {
                                         Button { Task { await model.beginProjectSectionRename(row.text("id")) } } label: {
                                             Text(model.label("common.edit")).rnFont(14, .semibold)
                                                 .foregroundStyle(palette.tint)
@@ -1299,6 +1299,14 @@ struct ProjectDetailScreen: View {
                                         .buttonStyle(.plain).disabled(!model.projectSectionEditEnabled(row.text("id")))
                                         .accessibilityLabel(model.label("projects.moveSectionToProject") + " " + row.text("title"))
                                         .accessibilityIdentifier("project-section-move-project-" + row.text("id"))
+                                        Button { Task { await model.convertProjectSectionToProject(row.text("id")) } } label: {
+                                            Text(model.label("projects.convertSectionToProject")).rnFont(14, .semibold)
+                                                .foregroundStyle(palette.tint)
+                                                .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(.plain).disabled(!model.projectSectionEditEnabled(row.text("id")))
+                                        .accessibilityLabel(model.label("projects.convertSectionToProject") + " " + row.text("title"))
+                                        .accessibilityIdentifier("project-section-convert-project-" + row.text("id"))
                                         Button {
                                             Task {
                                                 if await model.beginProjectSectionDelete(row.text("id")),
@@ -1314,7 +1322,6 @@ struct ProjectDetailScreen: View {
                                         .buttonStyle(.plain).disabled(!model.projectSectionDeleteEnabled(row.text("id")))
                                         .accessibilityLabel(model.label("common.delete") + " " + row.text("title"))
                                         .accessibilityIdentifier("project-section-delete-" + row.text("id"))
-                                        Spacer(minLength: 0)
                                     }
                                 }
                             }

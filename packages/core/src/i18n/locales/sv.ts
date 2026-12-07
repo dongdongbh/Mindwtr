@@ -3178,4 +3178,8 @@ export const svOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Inga andra projekt tillgängliga.",
     "projects.moveSectionFailed": "Kunde inte flytta sektionen.",
     "projects.moveSectionUndoFailed": "Kunde inte ångra flytt av sektionen.",
+    "projects.convertSectionToProject": "Gör om till projekt",
+    "projects.convertSectionSuccess": "\"{{section}}\" är nu ett projekt ({{count}} uppgifter)",
+    "projects.convertSectionFailed": "Det gick inte att göra om avsnittet.",
+    "projects.convertSectionUndoFailed": "Det gick inte att ångra omvandlingen av avsnittet.",
 };

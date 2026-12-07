@@ -3179,4 +3179,8 @@ export const faOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "پروژه دیگری در دسترس نیست.",
     "projects.moveSectionFailed": "انتقال بخش ناموفق بود.",
     "projects.moveSectionUndoFailed": "بازگرداندن انتقال بخش ناموفق بود.",
+    "projects.convertSectionToProject": "تبدیل به پروژه",
+    "projects.convertSectionSuccess": "«{{section}}» به پروژه تبدیل شد ({{count}} کار)",
+    "projects.convertSectionFailed": "تبدیل بخش ممکن نشد.",
+    "projects.convertSectionUndoFailed": "لغو تبدیل بخش ممکن نشد.",
 };

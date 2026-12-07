@@ -1871,4 +1871,8 @@ export const ruOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Нет других доступных проектов.",
     "projects.moveSectionFailed": "Не удалось переместить раздел.",
     "projects.moveSectionUndoFailed": "Не удалось отменить перемещение раздела.",
+    "projects.convertSectionToProject": "Превратить в проект",
+    "projects.convertSectionSuccess": "«{{section}}» теперь проект ({{count}} задач)",
+    "projects.convertSectionFailed": "Не удалось превратить раздел.",
+    "projects.convertSectionUndoFailed": "Не удалось отменить превращение раздела.",
 };

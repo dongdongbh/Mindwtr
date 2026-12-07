@@ -4126,7 +4126,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var projectAreaPending: Bool { projectAreaRequest != nil }
     var projectSectionPending: Bool {
         projectSectionRequest != nil || projectSectionRenameRequest != nil || projectSectionDeleteRequest != nil
-            || projectSectionOrderRequest != nil || projectFlowRequest != nil
+            || projectSectionOrderRequest != nil || projectFlowRequest != nil || sectionConvertRequest != nil
     }
     var projectSectionRows: [CoreObject] { projectSectionOptions.objects("sections") }
     func projectSectionSequential(_ id: String) -> Bool {
@@ -8465,7 +8465,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 calendarComposerRecoveredResult = recovery.object("result")
             } else if recovery.text("method") == "mindSweepCommit" {
                 mindSweepRecoveredResult = recovery.object("result")
-            } else if ["projectToSectionCommit", "projectToSectionUndoCommit", "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "projectCreateCommit", "projectFocusCommit", "projectMoveCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "areaCreateCommit", "areaColorCommit", "areaOrderCommit", "areaRenameCommit",
+            } else if ["projectToSectionCommit", "projectToSectionUndoCommit", "sectionMoveToProjectCommit", "sectionMoveToProjectUndoCommit", "sectionToProjectCommit", "sectionToProjectUndoCommit", "projectCreateCommit", "projectFocusCommit", "projectMoveCommit", "projectRenameCommit", "projectFlowCommit", "projectTaskSortCommit", "projectStatusCommit", "projectDateCommit", "projectAreaCommit", "projectTagsWriteCommit", "projectAttachmentWriteCommit", "projectFileRemoveWriteCommit", "projectSectionCreateCommit", "projectSectionRenameCommit", "projectSectionDeleteCommit", "projectSectionOrderCommit", "projectTaskOrderCommit", "projectNotesWriteCommit", "areaCreateCommit", "areaColorCommit", "areaOrderCommit", "areaRenameCommit",
                        "areaDeleteCommit"].contains(recovery.text("method")) {
 
 
@@ -37514,6 +37514,54 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                               "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
     }
 
+    private var sectionConvertRequest: String?
+
+    func convertProjectSectionToProject(_ sectionID: String) async {
+        guard projectSectionEditEnabled(sectionID), sectionConvertRequest == nil, selectedSurface == .project else { return }
+        let id = projectHeader.text("id")
+        let revision = projectDetail.text("projectRevision")
+        guard !id.isEmpty, !revision.isEmpty, projectDetail.text("projectId") == id else { return }
+        busy = true
+        projectSectionError = nil
+        defer { finishOperation() }
+        do {
+            let request = try json(["requestId": UUID().uuidString.lowercased(), "projectId": id,
+                                    "projectRevision": revision, "sectionId": sectionID])
+            sectionConvertRequest = request
+            let result = try await query("sectionToProjectWrite", [request])
+            try await acknowledgeSectionConvert(result)
+        } catch {
+            await handleSectionConvertError(error)
+        }
+    }
+
+    private func handleSectionConvertError(_ failure: Error) async {
+        if isDefiniteRejection(failure) { sectionConvertRequest = nil }
+        retryNeeded = sectionConvertRequest != nil
+        projectSectionError = failure.localizedDescription
+        guard sectionConvertRequest == nil, projectSectionsPresented else { return }
+        do { try await refreshProjectSectionsAfterWrite() } catch { projectSectionReadError = error.localizedDescription }
+    }
+
+    private func acknowledgeSectionConvert(_ result: CoreObject) async throws {
+        guard let request = sectionConvertRequest else { throw CocoaError(.coderReadCorrupt) }
+        let decoded = try decode(request)
+        guard Set(result.keys) == Set(["projectId", "sectionId", "sourceProjectId", "message", "undoLabel"]),
+              result.text("projectId") == decoded.text("requestId"),
+              result.text("sectionId") == decoded.text("sectionId"),
+              result.text("sourceProjectId") == decoded.text("projectId"),
+              !result.text("message").isEmpty, !result.text("undoLabel").isEmpty else { throw CocoaError(.coderReadCorrupt) }
+        sectionConvertRequest = nil
+        retryNeeded = false
+        error = nil
+        projectSectionError = nil
+        projectSectionsPresented = false
+        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        showTaskActionNotice(["message": result.text("message"), "undoLabel": result.text("undoLabel"),
+                              "undoEnabled": true, "operation": "sectionToProject",
+                              "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
+    }
+
     func duplicateProject(expectedID: String, expectedRevision: String) async {
         guard projectDuplicateOpenEnabled else { return }
         let sourceID = projectHeader.text("id")
@@ -41243,6 +41291,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case "promote": return "taskPromoteUndoWrite"
         case "projectToSection": return "projectToSectionUndoWrite"
         case "sectionMoveToProject": return "sectionMoveToProjectUndoWrite"
+        case "sectionToProject": return "sectionToProjectUndoWrite"
         default: return "taskCancellationUndo"
         }
     }
@@ -41338,7 +41387,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let proofField = ["delete", "archiveBulkDelete", "doneBulkDelete", "referenceBulkDelete", "inboxBulkDelete", "statusListBulkDelete"].contains(taskActionNotice.text("operation")) ? "deleteRequestId"
                 : taskActionNotice.text("operation") == "completion" ? "completionRequestId"
                 : taskActionNotice.text("operation") == "promote" ? "promoteRequestId"
-                : taskActionNotice.text("operation") == "projectToSection" ? "convertRequestId"
+                : ["projectToSection", "sectionToProject"].contains(taskActionNotice.text("operation")) ? "convertRequestId"
                 : taskActionNotice.text("operation") == "sectionMoveToProject" ? "moveRequestId" : "cancelRequestId"
             var fields: CoreObject = ["requestId": UUID().uuidString.lowercased(),
                                      proofField: taskActionNotice.text("requestId")]
@@ -46446,6 +46495,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     else { result = try await query("sectionMoveToProjectRetryOutcome", [request]) }
                     try await acknowledgeSectionMove(result)
                 } catch { await handleSectionMoveError(error) }
+                return
+            }
+            if let request = sectionConvertRequest {
+                do {
+                    let result: CoreObject
+                    if let acknowledgment { result = try decode(acknowledgment) }
+                    else { result = try await query("sectionToProjectRetryOutcome", [request]) }
+                    try await acknowledgeSectionConvert(result)
+                } catch { await handleSectionConvertError(error) }
                 return
             }
             if let request = projectLifecycleRequest {

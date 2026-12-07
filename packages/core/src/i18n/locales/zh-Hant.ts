@@ -3148,4 +3148,8 @@ export const zhHant: Record<string, string> = {
     "projects.moveSectionNoDestinations": "沒有其他可用專案。",
     "projects.moveSectionFailed": "無法移動分區。",
     "projects.moveSectionUndoFailed": "無法復原移動分區。",
+    "projects.convertSectionToProject": "轉換為專案",
+    "projects.convertSectionSuccess": "已將「{{section}}」轉為專案（{{count}} 個任務）",
+    "projects.convertSectionFailed": "無法轉換區段。",
+    "projects.convertSectionUndoFailed": "無法復原區段轉換。",
 };

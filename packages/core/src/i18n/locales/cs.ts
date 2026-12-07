@@ -2682,4 +2682,8 @@ export const csOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Žádné další projekty nejsou k dispozici.",
     "projects.moveSectionFailed": "Sekci se nepodařilo přesunout.",
     "projects.moveSectionUndoFailed": "Přesun sekce se nepodařilo vrátit zpět.",
+    "projects.convertSectionToProject": "Převést na projekt",
+    "projects.convertSectionSuccess": "Z „{{section}}“ je projekt ({{count}} úkolů)",
+    "projects.convertSectionFailed": "Sekci nelze převést.",
+    "projects.convertSectionUndoFailed": "Převod sekce nelze vrátit.",
 };

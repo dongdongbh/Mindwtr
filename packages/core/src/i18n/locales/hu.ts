@@ -3142,4 +3142,8 @@ export const huOverrides: Record<string, string> = {
     "projects.moveSectionNoDestinations": "Nincs más elérhető projekt.",
     "projects.moveSectionFailed": "Nem sikerült áthelyezni a szakaszt.",
     "projects.moveSectionUndoFailed": "Nem sikerült visszavonni a szakasz áthelyezését.",
+    "projects.convertSectionToProject": "Átalakítás projektté",
+    "projects.convertSectionSuccess": "„{{section}}” most projekt ({{count}} feladat)",
+    "projects.convertSectionFailed": "A szakasz nem alakítható át.",
+    "projects.convertSectionUndoFailed": "A szakasz átalakítása nem vonható vissza.",
 };

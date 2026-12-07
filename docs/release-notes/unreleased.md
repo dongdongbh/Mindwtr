@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Projects: a section's menu now has Convert to project. It makes a new project from the section. The section name becomes the project name, the section notes become the project notes, and the tasks move into the new project in the same order with all their details. The new project goes in the same Area and gets the same status as the old project, so a section from a Someday project stays Someday. The section is removed from the old project, and nothing else there changes. Undo puts everything back. This works on desktop, Android and iOS. (#1288)
+
 - Areas: Settings › Manage › Areas is now the one place to manage Areas on desktop, iOS and Android. You can add, rename, recolor (including no color), reorder, sort A–Z or by color, and delete Areas there; renaming an Area to another Area's name merges them. On iOS and Android, each Area row has a … menu with Move up, Move down and Color: None. The project page no longer opens a separate Area manager (desktop and iOS); you still pick or add a project's Area there.
 
 - Cloud: `GET /v1/tasks` now lists tasks in status order (Inbox, Next, Waiting, Someday, Reference, Done, Archived), then by due date and creation time, before it splits them into pages. Before, tasks came back in storage order. (#1290)
