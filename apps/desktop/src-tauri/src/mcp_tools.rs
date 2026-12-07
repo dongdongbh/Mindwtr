@@ -32,6 +32,7 @@ const TASK_FIELDS: &[&str] = &[
     "repeatReminderMinutes",
     "dueReminderLeadMinutes",
     "startReminderLeadMinutes",
+    "viewSectionIds",
     "reviewAt",
     "cancelledAt",
     "order",
@@ -126,6 +127,9 @@ fn field_schema(field: &str, project: bool) -> Value {
         "contexts" | "tags" => {
             json!({"type":"array", "items":{"type":"string", "minLength":1, "maxLength":500}})
         }
+        "viewSectionIds" => {
+            json!({"type":"object", "additionalProperties":{"type":"string", "minLength":1}})
+        }
         "isSequential"
         | "isFocusedToday"
         | "includeDeleted"
@@ -147,6 +151,7 @@ fn field_schema(field: &str, project: bool) -> Value {
                 "rule":{"enum":["daily","weekly","monthly","yearly"]},
                 "seriesId":{"type":"string","minLength":1,"maxLength":500},
                 "strategy":{"enum":["strict","fluid"]},
+                "preserveChecklistOnRepeat":{"type":"boolean"},
                 "byDay":{"type":"array","items":{"type":"string","pattern":"^(?:[1-4]|-1)?(?:MO|TU|WE|TH|FR|SA|SU)$"}},
                 "byMonthDay":{"type":"array","maxItems":31,"items":{"anyOf":[{"type":"integer","minimum":1,"maximum":31},{"const":-1}]}},
                 "weekStart":{"enum":["MO","TU","WE","TH","FR","SA","SU"]},
@@ -679,7 +684,7 @@ mod tests {
         let object = &recurrence["anyOf"][1];
         assert_eq!(object["required"], json!(["rule"]));
         assert_eq!(object["additionalProperties"], false);
-        assert_eq!(object["properties"].as_object().unwrap().len(), 14);
+        assert_eq!(object["properties"].as_object().unwrap().len(), 15);
         assert_eq!(
             object["properties"]["rule"]["enum"],
             json!(["daily", "weekly", "monthly", "yearly"])
@@ -799,5 +804,56 @@ mod tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn mcp_tools_expose_view_section_ids_and_preserve_checklist_on_repeat() {
+        let all_tools = tools();
+        for tool_name in ["mindwtr_add_task", "mindwtr_update_task"] {
+            let tool = all_tools
+                .iter()
+                .find(|entry| entry["name"].as_str() == Some(tool_name))
+                .unwrap();
+            let props = &tool["inputSchema"]["properties"];
+            assert!(props.get("viewSectionIds").is_some(), "{tool_name}");
+            let recurrence_schema = if tool_name == "mindwtr_update_task" {
+                &props["recurrence"]["anyOf"][0]
+            } else {
+                &props["recurrence"]
+            };
+            assert_eq!(
+                recurrence_schema["anyOf"][1]["properties"]["preserveChecklistOnRepeat"]["type"],
+                json!("boolean")
+            );
+        }
+        assert!(operation(
+            "mindwtr_add_task",
+            json!({
+                "title": "Routine",
+                "viewSectionIds": {"someday": "sec-1"},
+                "recurrence": {"rule": "weekly", "preserveChecklistOnRepeat": true}
+            })
+            .as_object()
+            .unwrap()
+        )
+        .is_ok());
+        assert!(operation(
+            "mindwtr_update_task",
+            json!({
+                "id": "task-1",
+                "viewSectionIds": {"someday": "sec-2"},
+                "recurrence": {"rule": "daily", "preserveChecklistOnRepeat": false}
+            })
+            .as_object()
+            .unwrap()
+        )
+        .is_ok());
+        assert!(operation(
+            "mindwtr_add_task",
+            json!({"title": "Bad", "viewSectionIds": {"someday": "   "}})
+                .as_object()
+                .unwrap()
+        )
+        .is_err());
     }
 }
