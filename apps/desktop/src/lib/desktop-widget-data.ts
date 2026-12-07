@@ -82,13 +82,17 @@ const resolveDesktopWidgetPalette = (themeMode: string | undefined, systemIsDark
     return isDark ? DARK_PALETTE : LIGHT_PALETTE;
 };
 
+const loadDesktopWidgetTranslations = (language: Language): Record<string, string> => {
+    void loadTranslations(language);
+    return getTranslationsSync(language);
+};
+
 export function buildLockedDesktopWidgetPayload(
     data: AppData,
     language: Language,
     systemIsDark: boolean,
 ): DesktopWidgetPayload {
-    void loadTranslations(language);
-    const tr = getTranslationsSync(language);
+    const tr = loadDesktopWidgetTranslations(language);
     const themeMode = typeof data.settings?.theme === 'string' ? data.settings.theme : 'system';
     const palette = resolveDesktopWidgetPalette(themeMode, systemIsDark);
     return {
@@ -104,8 +108,7 @@ export function buildLockedDesktopWidgetPayload(
 }
 
 export function buildDesktopWidgetPayload(data: AppData, language: Language, systemIsDark: boolean): DesktopWidgetPayload {
-    void loadTranslations(language);
-    const tr = getTranslationsSync(language);
+    const tr = loadDesktopWidgetTranslations(language);
     const tasks = data.tasks || [];
     const projects = data.projects || [];
     const projectById = new Map(projects.map((project) => [project.id, project]));

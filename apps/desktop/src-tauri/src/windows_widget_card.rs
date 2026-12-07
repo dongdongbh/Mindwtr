@@ -1,11 +1,17 @@
+#[cfg(any(target_os = "windows", test))]
 use crate::QUICK_CAPTURE_URL;
+#[cfg(any(target_os = "windows", test))]
 use serde::Deserialize;
 use serde_json::json;
 
+#[cfg(any(target_os = "windows", test))]
 pub(crate) const WIDGETS_BOARD_CARD_TEMPLATE: &str = include_str!("windows_widget_card.json");
+#[cfg(any(target_os = "windows", test))]
 const OPEN_TASK_VERB: &str = "openTask";
+#[cfg(any(target_os = "windows", test))]
 const QUICK_CAPTURE_VERB: &str = "quickCapture";
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WidgetsBoardSize {
     Small,
@@ -13,6 +19,7 @@ pub(crate) enum WidgetsBoardSize {
     Large,
 }
 
+#[cfg(any(target_os = "windows", test))]
 impl WidgetsBoardSize {
     #[cfg(target_os = "windows")]
     pub(crate) fn label(self) -> &'static str {
@@ -32,6 +39,7 @@ impl WidgetsBoardSize {
     }
 }
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DesktopWidgetPayload {
@@ -42,6 +50,7 @@ struct DesktopWidgetPayload {
     capture_label: String,
 }
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DesktopWidgetTaskItem {
@@ -49,6 +58,7 @@ struct DesktopWidgetTaskItem {
     title: String,
 }
 
+#[cfg(any(target_os = "windows", test))]
 impl DesktopWidgetPayload {
     fn before_first_save() -> Self {
         Self {
@@ -91,6 +101,7 @@ pub(crate) fn effective_widget_payload_json(payload_json: &str, app_lock_active:
     }
 }
 
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn widgets_board_card_data(
     payload_json: Option<&str>,
     size: WidgetsBoardSize,
@@ -98,6 +109,7 @@ pub(crate) fn widgets_board_card_data(
     widgets_board_card_data_for_lock_state(payload_json, size, false)
 }
 
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn widgets_board_card_data_for_lock_state(
     payload_json: Option<&str>,
     size: WidgetsBoardSize,
@@ -129,12 +141,14 @@ pub(crate) fn widgets_board_card_data_for_lock_state(
     .to_string()
 }
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WidgetsBoardAction {
     OpenTask,
     QuickCapture,
 }
 
+#[cfg(any(target_os = "windows", test))]
 impl WidgetsBoardAction {
     #[cfg(target_os = "windows")]
     pub(crate) fn label(self) -> &'static str {
@@ -145,12 +159,14 @@ impl WidgetsBoardAction {
     }
 }
 
+#[cfg(any(target_os = "windows", test))]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct OpenTaskActionData {
     task_id: String,
 }
 
+#[cfg(any(target_os = "windows", test))]
 fn encode_link_component(value: &str) -> String {
     value
         .bytes()
@@ -172,6 +188,7 @@ fn encode_link_component(value: &str) -> String {
         .collect()
 }
 
+#[cfg(any(target_os = "windows", test))]
 pub(crate) fn widgets_board_action_link(
     verb: &str,
     data_json: &str,

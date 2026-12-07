@@ -76,7 +76,6 @@ mod window_state;
 mod windows_widget;
 #[cfg(target_os = "windows")]
 mod windows_widget_bindings;
-#[cfg(any(target_os = "windows", test))]
 mod windows_widget_card;
 #[cfg(target_os = "windows")]
 mod windows_widget_provider;
