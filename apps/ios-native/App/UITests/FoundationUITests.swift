@@ -19110,6 +19110,8 @@ final class FoundationUITests: XCTestCase {
                 selectAll.tap()
                 input.typeText(XCUIKeyboardKey.delete.rawValue)
             } else {
+                input.typeKey("a", modifierFlags: .command)
+                input.typeText(XCUIKeyboardKey.delete.rawValue)
                 deleteTextFromEitherEnd(input)
             }
         }
