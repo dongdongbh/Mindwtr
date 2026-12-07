@@ -441,4 +441,15 @@ describe('runContextAutomation', () => {
         expect(value(result)).toEqual(first);
         expect(wrote).toBe(false);
     });
+
+    it('suppresses context automation notifications when mobile App Lock is enabled', async () => {
+        const host = await openScreenHost({
+            data: { tasks, settings: { security: { mobileAppLockEnabled: true } } },
+            record: {},
+            log: [],
+        });
+        expect(value(host.runContextAutomation({ action: 'activate', context: '@home' }))).toEqual({
+            notification: null,
+        });
+    });
 });

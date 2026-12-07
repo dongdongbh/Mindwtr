@@ -255,7 +255,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
 
     private fun opened(entry: EntryQueue.Entry, reply: JSONObject, view: JSONObject?) {
 
-        if (blocked && reply.optJSONObject("contextAutomation") == null) {
+        if (!ready || locked || (workOpen && reply.optJSONObject("contextAutomation") == null)) {
             lifecycle.deferred(entry)
             return
         }

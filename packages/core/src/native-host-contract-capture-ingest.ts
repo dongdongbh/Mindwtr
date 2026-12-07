@@ -180,6 +180,9 @@ export function createCaptureIngestMethods(deps: CaptureIngestDeps) {
             const payload = parseContextAutomationHeadlessTaskData(input);
             if (!payload || throttle.wasRecentlyHandled(payload)) return { ok: true, value: { notification: null } };
             const state = useTaskStore.getState();
+            if (state.settings.security?.mobileAppLockEnabled === true) {
+                return { ok: true, value: { notification: null } };
+            }
             const t = deps.t();
             const notification = buildContextAutomationNotification(payload, {
                 tasks: state.tasks,
