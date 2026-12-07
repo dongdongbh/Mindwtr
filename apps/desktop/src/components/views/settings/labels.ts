@@ -39,6 +39,7 @@ export const SETTINGS_LABEL_KEYS = [
     'sidebarViews',
     'sidebarViewsDesc',
     'navAgenda',
+    'navNext',
     'navSomeday',
     'navWaiting',
     'navReference',
@@ -803,6 +804,7 @@ export const labelKeyOverrides: Partial<Record<keyof SettingsLabels, string>> = 
 
 
     navAgenda: 'nav.agenda',
+    navNext: 'nav.next',
     navSomeday: 'nav.someday',
     navWaiting: 'nav.waiting',
     navReference: 'nav.reference',

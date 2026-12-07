@@ -336,6 +336,19 @@ describe('SettingsMainPage', () => {
         expect(second.getByRole('button', { name: 'History' })).toHaveAttribute('aria-pressed', 'true');
     });
 
+    it('offers Next Actions as a sidebar view that starts off (#1131)', () => {
+        useUiStore.setState({ hiddenSidebarViews: [], shownOptInSidebarViews: [] });
+        const { getByRole } = render(<SettingsMainPage {...baseProps} />);
+
+        fireEvent.click(getByRole('button', { name: /Sidebar views/ }));
+        expect(getByRole('button', { name: 'Next Actions' })).toHaveAttribute('aria-pressed', 'false');
+
+        fireEvent.click(getByRole('button', { name: 'Next Actions' }));
+        expect(useUiStore.getState().shownOptInSidebarViews).toEqual(['next']);
+        expect(useUiStore.getState().hiddenSidebarViews).toEqual([]);
+        expect(getByRole('button', { name: 'Next Actions' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('records and displays a custom global quick add shortcut', () => {
         const onGlobalQuickAddShortcutChange = vi.fn();
         const { getByRole, rerender } = render(

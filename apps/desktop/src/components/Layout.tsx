@@ -1,4 +1,4 @@
-import { isSidebarViewHidden } from '../lib/sidebar-views';
+import { isSidebarRowHidden } from '../lib/sidebar-views';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
     Calendar,
@@ -145,6 +145,7 @@ const TASK_DRAG_IDLE_MS = 1_000;
 
 const NAV_DROP_STATUSES: Record<string, TaskStatus> = {
     inbox: 'inbox',
+    next: 'next',
     someday: 'someday',
     waiting: 'waiting',
     reference: 'reference',
@@ -212,6 +213,7 @@ export function Layout({
     const calendarDragNavTimeoutRef = useRef<number | null>(null);
     const isFocusMode = useUiStore((state) => state.isFocusMode);
     const hiddenSidebarViews = useUiStore((state) => state.hiddenSidebarViews);
+    const shownOptInSidebarViews = useUiStore((state) => state.shownOptInSidebarViews);
     const showToast = useUiStore((state) => state.showToast);
     const isObsidianEnabled = useObsidianStore((state) => state.config.enabled);
 
@@ -409,6 +411,7 @@ export function Layout({
             label: tFallback(t, 'nav.sectionLists', 'Lists'),
             items: [
                 { id: 'projects', labelKey: 'nav.projects', icon: Folder, tone: 'primary' },
+                { id: 'next', labelKey: 'nav.next', icon: TASK_STATUS_ICONS.next },
                 { id: 'someday', labelKey: 'nav.someday', icon: TASK_STATUS_ICONS.someday },
                 { id: 'waiting', labelKey: 'nav.waiting', icon: TASK_STATUS_ICONS.waiting },
             ],
@@ -448,9 +451,9 @@ export function Layout({
     ] satisfies NavSection[])
         .map((section) => ({
             ...section,
-            items: section.items.filter((item) => !isSidebarViewHidden(item.id, hiddenSidebarViews)),
+            items: section.items.filter((item) => !isSidebarRowHidden(item.id, hiddenSidebarViews, shownOptInSidebarViews)),
         }))
-        .filter((section) => section.items.length > 0), [hiddenSidebarViews, inboxCount, isObsidianEnabled, isTimelineEnabled, t]);
+        .filter((section) => section.items.length > 0), [hiddenSidebarViews, inboxCount, isObsidianEnabled, isTimelineEnabled, shownOptInSidebarViews, t]);
 
     const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => loadCollapsedSections());
 

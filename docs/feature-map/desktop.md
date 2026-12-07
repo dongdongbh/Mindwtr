@@ -21,7 +21,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: Vim and Standard: `g` then `f` Focus, `i` Inbox, `n` Next Actions, `p` Projects, `c` Contexts, `r` Review, `w` Waiting For, `s` Someday/Maybe, `e` Reference, `l` Calendar, `b` Board View, `t` Timeline, `d` Done, `a` Archived, `T` Trash. Emacs: `Alt+I`, `Alt+N`, `Alt+A` (Focus), `Alt+P`, `Alt+C`, `Alt+R`, `Alt+W`, `Alt+S`, `Alt+E`, `Alt+L`, `Alt+B`, `Alt+T`, `Alt+D`, `Alt+Shift+A`, `Alt+Shift+T`. All styles: `Ctrl+B` or `Ctrl+\` toggles the sidebar (`Cmd` on macOS). `Ctrl+Shift+\` toggles focus mode. `F11` toggles full screen (native app only).
 - Code: `apps/desktop/src/components/Layout.tsx`, `apps/desktop/src/App.tsx`, `apps/desktop/src/contexts/keybinding-context.tsx`
 - Checks: `e2e/app.spec.ts`, `e2e/navigation-submenus.spec.ts`, `e2e/keyboard-ui-compat.spec.ts`, `apps/desktop/src/components/Layout.test.tsx`, `apps/desktop/src/App.navigation-layout.test.tsx`
-- Notes: Next Actions has no sidebar item; reach it with `gn`, `Alt+N`, or `/?view=next`. Obsidian appears only after a vault is set up, and Timeline only after the Timeline feature is on. Settings › General › Look & Feel › Sidebar views can hide items. Sidebar group headings use 0.875rem semibold text in the theme’s foreground color and the same styling for saved searches.
+- Notes: Next Actions has a Lists item (after Projects) that is off by default; turn it on in Settings › General › Look & Feel › Sidebar views. It takes dropped tasks like Someday/Maybe. Without it, reach Next Actions with `gn`, `Alt+N`, or `/?view=next`. Obsidian appears only after a vault is set up, and Timeline only after the Timeline feature is on. Settings › General › Look & Feel › Sidebar views can hide items. Sidebar group headings use 0.875rem semibold text in the theme’s foreground color and the same styling for saved searches.
 
 ## Focus
 
@@ -92,6 +92,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Next Actions
 
+- Reach: `gn`, `Alt+N`, `/?view=next`, or Sidebar › Lists › Next Actions once it is turned on in Settings › General › Look & Feel › Sidebar views.
+- Code: `apps/desktop/src/lib/sidebar-views.ts`, `apps/desktop/src/store/ui-store.ts`, `apps/desktop/src/components/Layout.tsx`
+- Data: the sidebar item's on state is kept on this device in its own list of opt-in sidebar views, apart from the hidden-views list, so a stored hidden list never turns it on.
+- Checks: `apps/desktop/src/components/Layout.test.tsx`, `apps/desktop/src/store/ui-store.test.ts`, `apps/desktop/src/components/views/settings/SettingsMainPage.test.tsx`
 - Notes: The full Next Actions inventory has no task-count warning. Today’s Focus remains a separate shortlist.
 
 - Reach: No sidebar item. Use `gn` (Vim, Standard), `Alt+N` (Emacs), or `/?view=next`.

@@ -60,6 +60,7 @@ type Labels = {
     sidebarViews: string;
     sidebarViewsDesc: string;
     navAgenda: string;
+    navNext: string;
     navSomeday: string;
     navWaiting: string;
     navReference: string;
@@ -235,6 +236,8 @@ export function SettingsMainPage({
     const [regionalFormatsOpen, setRegionalFormatsOpen] = useState(false);
     const hiddenSidebarViews = useUiStore((state) => state.hiddenSidebarViews);
     const setSidebarViewHidden = useUiStore((state) => state.setSidebarViewHidden);
+    const shownOptInSidebarViews = useUiStore((state) => state.shownOptInSidebarViews);
+    const setOptInSidebarViewShown = useUiStore((state) => state.setOptInSidebarViewShown);
     const timelineEnabled = useTaskStore((state) => resolveFeatureFlags(state.settings).timeline);
     const sidebarViewLabels: Record<HideableSidebarViewId, string> = {
         agenda: t.navAgenda,
@@ -252,12 +255,24 @@ export function SettingsMainPage({
     };
 
 
-    const sidebarViewOptions = HIDEABLE_SIDEBAR_VIEW_IDS
+    const hideableSidebarViewOptions = HIDEABLE_SIDEBAR_VIEW_IDS
         .filter((id) => (id !== 'timeline' || timelineEnabled) && id !== 'archived')
-        .map((id) => ({
-            ids: (id === 'done' ? ['done', 'archived'] : [id]) as HideableSidebarViewId[],
-            label: sidebarViewLabels[id],
-        }));
+        .map((id) => {
+            const ids = (id === 'done' ? ['done', 'archived'] : [id]) as HideableSidebarViewId[];
+            const visible = !ids.every((hiddenId) => hiddenSidebarViews.includes(hiddenId));
+            return {
+                key: ids.join('+'),
+                label: sidebarViewLabels[id],
+                visible,
+                toggle: () => ids.forEach((hiddenId) => setSidebarViewHidden(hiddenId, visible)),
+            };
+        });
+    const nextActionsShown = shownOptInSidebarViews.includes('next');
+    const sidebarViewOptions = [
+        hideableSidebarViewOptions[0],
+        { key: 'next', label: t.navNext, visible: nextActionsShown, toggle: () => setOptInSidebarViewShown('next', !nextActionsShown) },
+        ...hideableSidebarViewOptions.slice(1),
+    ];
 
     return (
         <div className="space-y-5">
@@ -344,14 +359,13 @@ export function SettingsMainPage({
                     </button>
                     {sidebarViewsOpen && (
                         <div className="flex flex-wrap gap-2">
-                            {sidebarViewOptions.map((view) => {
-                                const visible = !view.ids.every((id) => hiddenSidebarViews.includes(id));
+                            {sidebarViewOptions.map(({ key, label, visible, toggle }) => {
                                 return (
                                     <button
-                                        key={view.ids.join('+')}
+                                        key={key}
                                         type="button"
                                         aria-pressed={visible}
-                                        onClick={() => view.ids.forEach((id) => setSidebarViewHidden(id, visible))}
+                                        onClick={toggle}
                                         className={cn(
                                             'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors',
                                             'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
@@ -361,7 +375,7 @@ export function SettingsMainPage({
                                         )}
                                     >
                                         {visible && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                                        <span className="truncate">{view.label}</span>
+                                        <span className="truncate">{label}</span>
                                     </button>
                                 );
                             })}

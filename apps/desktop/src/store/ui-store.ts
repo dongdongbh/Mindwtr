@@ -1,7 +1,14 @@
 import { createWithEqualityFn } from 'zustand/traditional';
 import { DONE_TASK_LIST_SORT_OPTIONS, useTaskStore, type FilterCriteria, type Task, type TaskSortBy } from '@mindwtr/core';
 import { DONE_AXES, FOCUS_AXES, REFERENCE_AXES, SOMEDAY_AXES, sanitizeAxis, type DoneGroupBy, type NextGroupBy, type ReferenceGroupBy, type SomedayGroupBy } from '../components/views/list/next-grouping';
-import { HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeHiddenSidebarViews, type HideableSidebarViewId } from '../lib/sidebar-views';
+import {
+    HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY,
+    SHOWN_OPT_IN_SIDEBAR_VIEWS_STORAGE_KEY,
+    sanitizeHiddenSidebarViews,
+    sanitizeShownOptInSidebarViews,
+    type HideableSidebarViewId,
+    type OptInSidebarViewId,
+} from '../lib/sidebar-views';
 import { getWorkspaceCache } from '../lib/workspace-cache';
 
 type ToastPauseReason = 'pointer' | 'focus';
@@ -156,26 +163,32 @@ function pruneProjectLayouts(layouts: Record<string, ProjectLayout>): Record<str
     return pruned;
 }
 
-function readStoredHiddenSidebarViews(): HideableSidebarViewId[] {
+function readStoredSidebarViews<T extends string>(storageKey: string, sanitize: (value: unknown) => T[]): T[] {
     const storage = getPersistentStorage();
     if (!storage) return [];
     try {
-        const raw = storage.getItem(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY);
+        const raw = storage.getItem(storageKey);
         if (!raw) return [];
-        return sanitizeHiddenSidebarViews(JSON.parse(raw));
+        return sanitize(JSON.parse(raw));
     } catch {
         return [];
     }
 }
 
-function saveStoredHiddenSidebarViews(views: HideableSidebarViewId[]) {
+function saveStoredSidebarViews(storageKey: string, views: readonly string[]) {
     const storage = getPersistentStorage();
     if (!storage) return;
     try {
-        storage.setItem(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, JSON.stringify(views));
+        storage.setItem(storageKey, JSON.stringify(views));
     } catch {
 
     }
+}
+
+function toggledSidebarViews<T extends string>(views: readonly T[], viewId: T, included: boolean): T[] {
+    const next = views.filter((id) => id !== viewId);
+    if (included) next.push(viewId);
+    return next;
 }
 
 function saveStoredProjectLayouts(layouts: Record<string, ProjectLayout>) {
@@ -245,6 +258,8 @@ interface UiState {
     setProjectLayout: (projectId: string, layout: ProjectLayout) => void;
     hiddenSidebarViews: HideableSidebarViewId[];
     setSidebarViewHidden: (viewId: HideableSidebarViewId, hidden: boolean) => void;
+    shownOptInSidebarViews: OptInSidebarViewId[];
+    setOptInSidebarViewShown: (viewId: OptInSidebarViewId, shown: boolean) => void;
 }
 
 export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
@@ -362,13 +377,19 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
             saveStoredProjectLayouts(projectLayouts);
             return { projectLayouts };
         }),
-    hiddenSidebarViews: readStoredHiddenSidebarViews(),
+    hiddenSidebarViews: readStoredSidebarViews(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeHiddenSidebarViews),
     setSidebarViewHidden: (viewId, hidden) =>
         set((state) => {
-            const next = state.hiddenSidebarViews.filter((id) => id !== viewId);
-            if (hidden) next.push(viewId);
-            saveStoredHiddenSidebarViews(next);
+            const next = toggledSidebarViews(state.hiddenSidebarViews, viewId, hidden);
+            saveStoredSidebarViews(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, next);
             return { hiddenSidebarViews: next };
+        }),
+    shownOptInSidebarViews: readStoredSidebarViews(SHOWN_OPT_IN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeShownOptInSidebarViews),
+    setOptInSidebarViewShown: (viewId, shown) =>
+        set((state) => {
+            const next = toggledSidebarViews(state.shownOptInSidebarViews, viewId, shown);
+            saveStoredSidebarViews(SHOWN_OPT_IN_SIDEBAR_VIEWS_STORAGE_KEY, next);
+            return { shownOptInSidebarViews: next };
         }),
 }));
 

@@ -1464,4 +1464,19 @@ describe('Sidebar hidden views (#1115)', () => {
         expect(ids).not.toContain('trash');
         expect(container.querySelector('#sidebar-section-lists')).not.toBeNull();
     });
+
+    it('shows Next Actions under Lists only after it is turned on (#1131)', () => {
+        act(() => { useUiStore.getState().setSidebarViewHidden('someday', true); });
+        const sidebarIds = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-sidebar-item]'))
+            .map((el) => el.getAttribute('data-view'));
+        const hidden = renderLayout();
+        expect(sidebarIds(hidden.container)).not.toContain('next');
+        hidden.unmount();
+
+        act(() => { useUiStore.getState().setOptInSidebarViewShown('next', true); });
+        const { container } = renderLayout();
+        const listIds = Array.from(container.querySelectorAll('#sidebar-section-lists [data-sidebar-item]'))
+            .map((el) => el.getAttribute('data-view'));
+        expect(listIds).toEqual(['projects', 'next', 'waiting']);
+    });
 });

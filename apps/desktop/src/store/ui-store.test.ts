@@ -260,4 +260,21 @@ describe('useUiStore hidden sidebar views', () => {
         useUiStore.getState().setSidebarViewHidden('someday', false);
         expect(useUiStore.getState().hiddenSidebarViews).toEqual(['board']);
     });
+
+    it('keeps Next Actions off until it is turned on, even with a stored hidden list (#1131)', async () => {
+        window.localStorage.clear();
+        vi.resetModules();
+        window.localStorage.setItem('mindwtr:sidebar:hiddenViews:v1', JSON.stringify(['someday']));
+        const { useUiStore } = await import('./ui-store');
+
+        expect(useUiStore.getState().shownOptInSidebarViews).toEqual([]);
+
+        useUiStore.getState().setOptInSidebarViewShown('next', true);
+        expect(JSON.parse(window.localStorage.getItem('mindwtr:sidebar:shownOptInViews:v1')!)).toEqual(['next']);
+        expect(useUiStore.getState().hiddenSidebarViews).toEqual(['someday']);
+
+        vi.resetModules();
+        const reloaded = await import('./ui-store');
+        expect(reloaded.useUiStore.getState().shownOptInSidebarViews).toEqual(['next']);
+    });
 });

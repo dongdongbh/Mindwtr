@@ -17,6 +17,7 @@ describe('desktop session restore', () => {
         expect(resolveDesktopStartupView('agenda', 'projects', ['agenda'])).toBe('agenda');
         expect(resolveDesktopStartupView(null, 'history', ['done', 'archived'])).toBe('inbox');
         expect(resolveDesktopStartupView(null, 'history', ['done'])).toBe('history');
+        expect(resolveDesktopStartupView(null, 'next', [])).toBe('next');
     });
 
     it('round-trips a restorable view within the window', () => {
