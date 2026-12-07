@@ -186,7 +186,7 @@ describe('planAppDataTaskUpdate', () => {
         expect(second.data.tasks).toHaveLength(2);
     });
 
-    it('reactivates archived parent projects, retains taxonomy, and detects unchanged updates', () => {
+    it('reactivates archived projects, retains taxonomy, and detects unchanged updates', () => {
         const archivedProject = makeProject({
             id: 'proj-arch',
             status: 'archived',

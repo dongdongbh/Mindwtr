@@ -466,8 +466,6 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         return null;
     };
 
-    const isActionableSuggestion = isActionableReviewSuggestion;
-
     const toggleSuggestion = (id: string) => {
         setAiSelectedIds((prev) => {
             const next = new Set(prev);
@@ -523,7 +521,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
     const applyAiSuggestions = async () => {
         const selectedSuggestions = aiSuggestions
             .filter((suggestion) => aiSelectedIds.has(suggestion.id))
-            .filter(isActionableSuggestion);
+            .filter(isActionableReviewSuggestion);
 
         const taskUpdates = selectedSuggestions
             .filter((suggestion) => !getSuggestionProjectId(suggestion.id))
@@ -1062,7 +1060,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
                         {aiSuggestions.length > 0 && (
                             <div className="space-y-3">
                                 {aiSuggestions.map((suggestion) => {
-                                    const actionable = isActionableSuggestion(suggestion);
+                                    const actionable = isActionableReviewSuggestion(suggestion);
                                     const suggestionTitle = staleItemTitleMap[suggestion.id] || suggestion.id;
                                     const actionLabel = t(`review.aiAction.${suggestion.action}`);
                                     return (
