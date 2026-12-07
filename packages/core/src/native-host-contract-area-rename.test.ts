@@ -162,7 +162,7 @@ describe('prepared native Area rename', () => {
         expect(prepared.result.areaId).toBe(destination.id);
         expect(prepared.effect.areas).toHaveLength(2);
         expect(prepared.effect.projects.map(({ after }) => [after.id, after.color, after.areaTitle]))
-            .toEqual([['deleted', '#ef4444', 'Home'], ['stale', '#22c55e', 'Home']]);
+            .toEqual([['deleted', '#ef4444', 'Home'], ['stale', '#ef4444', 'Home']]);
         expect(prepared.effect.tasks[0].after).toMatchObject({ areaId: destination.id, deletedAt: NOW });
         expect(methods.validatePreparedAreaRename({ request: { ...input, manageColor: undefined }, prepared }))
             .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });

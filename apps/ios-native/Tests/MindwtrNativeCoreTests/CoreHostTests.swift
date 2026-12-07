@@ -18673,7 +18673,7 @@ final class CoreHostTests: XCTestCase {
         for (id, prior) in destinationProjects {
             let saved = try XCTUnwrap(projectRows(id).first)
             XCTAssertEqual(saved["areaTitle"] as? String, "M\u{FEFF}ERGE e\u{301}")
-            XCTAssertEqual(saved["color"] as? String, prior["color"] as? String)
+            XCTAssertEqual(saved["color"] as? String, "#3b82f6")
             XCTAssertEqual(saved["deletedAt"] as? String, prior["deletedAt"] as? String)
             XCTAssertEqual(saved["rev"] as? Int, (prior["rev"] as? Int ?? 0) + 1)
         }

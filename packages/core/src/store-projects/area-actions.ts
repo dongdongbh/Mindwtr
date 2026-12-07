@@ -470,8 +470,18 @@ export const createAreaActions = ({
                 input.deviceIdBefore ?? input.deviceIdToInitialize!, input.updateAt, request.manageColor, input.version ?? 1);
             if (!replanned || !taskEditValuesEqual(replanned.effect, effect)
                 || !taskEditValuesEqual(replanned.result, input.result)) return memory;
-            const settings = input.deviceIdToInitialize
+            const baseSettings = input.deviceIdToInitialize
                 ? { ...state.settings, deviceId: input.deviceIdToInitialize } : state.settings;
+            const settings = planned.merged && baseSettings.gtd?.defaultAreaId === request.areaId
+                ? {
+                    ...baseSettings,
+                    gtd: { ...baseSettings.gtd, defaultAreaId: planned.result.areaId },
+                    syncPreferencesUpdatedAt: {
+                        ...baseSettings.syncPreferencesUpdatedAt,
+                        gtd: input.updateAt,
+                    },
+                }
+                : baseSettings;
             if (planned.merged) clearDerivedCache();
             result = { success: true, id: request.areaId, outcome: 'applied' };
             return persistPreparedArea(memory, durable, { ...durable, areas: planned.areas,
@@ -540,24 +550,37 @@ export const createAreaActions = ({
                     invalidName = true;
                     return state;
                 }
+                const now = new Date().toISOString();
                 const planned = planAreaRename({ areas: allAreas, projects: state._allProjects,
-                    tasks: state._allTasks }, id, updates, deviceState.deviceId, new Date().toISOString());
+                    tasks: state._allTasks }, id, updates, deviceState.deviceId, now);
                 if (!planned) return state;
                 repairedDestinationProjects = planned.repairedDestinationProjects;
                 if (planned.merged) {
+                    const remapDefaultArea = deviceState.settings.gtd?.defaultAreaId === id;
+                    const nextSettings = remapDefaultArea
+                        ? {
+                            ...deviceState.settings,
+                            gtd: { ...deviceState.settings.gtd, defaultAreaId: planned.result.areaId },
+                            syncPreferencesUpdatedAt: {
+                                ...deviceState.settings.syncPreferencesUpdatedAt,
+                                gtd: now,
+                            },
+                        }
+                        : deviceState.settings;
+                    const settingsChanged = deviceState.updated || remapDefaultArea;
                     clearDerivedCache();
                     persist(set, debouncedSave, state, {
                         tasks: planned.tasks,
                         areas: planned.areas,
                         projects: planned.projects,
-                        ...(deviceState.updated ? { settings: deviceState.settings } : {}),
+                        ...(settingsChanged ? { settings: nextSettings } : {}),
                     });
                     return {
                         _allAreas: planned.areas,
                         _allProjects: planned.projects,
                         _allTasks: planned.tasks,
                         lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt, changeAt),
-                        ...(deviceState.updated ? { settings: deviceState.settings } : {}),
+                        ...(settingsChanged ? { settings: nextSettings } : {}),
                     };
                 }
                 persist(set, debouncedSave, state, { areas: planned.areas,

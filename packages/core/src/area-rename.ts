@@ -39,15 +39,29 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
             rev: nextRevision(source.rev), revBy: deviceId };
         const survivingArea: Area = { ...destination, ...updates, name, updatedAt: now,
             rev: nextRevision(destination.rev), revBy: deviceId };
+        const repaintColor = Object.prototype.hasOwnProperty.call(updates, 'color');
+        const targetColor = survivingArea.color ?? DEFAULT_PROJECT_COLOR;
         let projectsChanged = false;
         let repairedDestinationProjects = 0;
         const projects = rows.projects.map((project) => {
+            if (project.purgedAt) return project;
             if (project.areaId === destination.id) {
-                if (project.areaTitle === survivingArea.name) return project;
+                const wantsColor = repaintColor
+                    && version !== 1
+                    && project.colorOverride == null
+                    && project.color !== targetColor;
+                const wantsTitle = project.areaTitle !== survivingArea.name;
+                if (!wantsColor && !wantsTitle) return project;
                 projectsChanged = true;
                 repairedDestinationProjects += 1;
-                return { ...project, areaTitle: survivingArea.name, updatedAt: now,
-                    rev: nextRevision(project.rev), revBy: deviceId };
+                return {
+                    ...project,
+                    ...(wantsColor ? { color: targetColor } : {}),
+                    ...(wantsTitle ? { areaTitle: survivingArea.name } : {}),
+                    updatedAt: now,
+                    rev: nextRevision(project.rev),
+                    revBy: deviceId,
+                };
             }
             if (project.areaId !== areaId) return project;
             projectsChanged = true;
@@ -57,7 +71,7 @@ export function planAreaRename(rows: AreaRenameRows, areaId: string, updates: Pa
                 rev: nextRevision(project.rev), revBy: deviceId };
         });
         const tasks = rows.tasks.map((task) => {
-            if (task.areaId !== areaId) return task;
+            if (task.purgedAt || task.areaId !== areaId) return task;
             return { ...task, areaId: task.projectId ? undefined : destination.id, updatedAt: now,
                 rev: nextRevision(task.rev), revBy: deviceId };
         });

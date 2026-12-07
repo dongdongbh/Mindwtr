@@ -439,4 +439,60 @@ describe('area actions', () => {
         expect(rows.get(unrelated.id)).toEqual(before.get(unrelated.id));
     });
 
+    it('repaints destination projects, remaps defaultAreaId, and leaves purged tombstones untouched on Area merge', async () => {
+        const { addArea, addProject, updateArea, updateSettings } = useTaskStore.getState();
+        const work = await addArea('Work', { color: '#3b82f6' });
+        const home = await addArea('Home', { color: '#22c55e' });
+        if (!work || !home) throw new Error('Area setup failed');
+        const destDefault = await addProject('Home default', '#22c55e', { areaId: home.id });
+        const destCustom = await addProject('Home custom', '#a855f7', { areaId: home.id, colorOverride: '#a855f7' });
+        if (!destDefault || !destCustom) throw new Error('Project setup failed');
+        await updateSettings({ gtd: { defaultAreaId: work.id } });
+        const purgedProject = {
+            id: 'purged-proj',
+            title: '(deleted)',
+            status: 'active' as const,
+            color: '#6B7280',
+            order: 0,
+            tagIds: [],
+            areaId: work.id,
+            createdAt: BASE_NOW,
+            updatedAt: BASE_NOW,
+            deletedAt: BASE_NOW,
+            purgedAt: BASE_NOW,
+            rev: 2,
+            revBy: 'dev-1',
+        };
+        const purgedTask = {
+            id: 'purged-task',
+            title: '(deleted)',
+            status: 'inbox' as const,
+            tags: [],
+            contexts: [],
+            areaId: work.id,
+            createdAt: BASE_NOW,
+            updatedAt: BASE_NOW,
+            deletedAt: BASE_NOW,
+            purgedAt: BASE_NOW,
+            rev: 2,
+            revBy: 'dev-1',
+        };
+        useTaskStore.setState((state) => ({
+            _allProjects: [...state._allProjects, purgedProject],
+            _allTasks: [...state._allTasks, purgedTask],
+        }));
+
+        vi.setSystemTime(new Date('2026-04-01T12:15:00.000Z'));
+        expect(await updateArea(work.id, { name: 'Home', color: '#ef4444' })).toEqual({ success: true });
+        await flushPendingSave();
+
+        const state = useTaskStore.getState();
+        expect(state.projects.find((p) => p.id === destDefault.id)?.color).toBe('#ef4444');
+        expect(state.projects.find((p) => p.id === destCustom.id)?.color).toBe('#a855f7');
+        expect(state.settings.gtd?.defaultAreaId).toBe(home.id);
+        expect(state.settings.syncPreferencesUpdatedAt?.gtd).toBe('2026-04-01T12:15:00.000Z');
+        expect(state._allProjects.find((p) => p.id === purgedProject.id)).toEqual(purgedProject);
+        expect(state._allTasks.find((t) => t.id === purgedTask.id)).toEqual(purgedTask);
+    });
+
 });
