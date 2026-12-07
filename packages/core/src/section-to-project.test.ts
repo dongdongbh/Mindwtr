@@ -215,4 +215,43 @@ describe('section to project (#1288)', () => {
         const second = mergeAppDataWithStats(first.data, first.data);
         expect(second.data).toEqual(first.data);
     });
+
+    it('drops soft-deleted source areaId and skips purged task tombstones during convert and undo', async () => {
+        seed({
+            areas: [{ ...area, deletedAt: now }],
+            projects: [
+                project('p-src', 'Home', { areaId: 'area-1', order: 0 }),
+                project('p-unassigned', 'Loose', { order: 2 }),
+            ],
+            sections: [section('s-conv', 'p-src', 'Kitchen', 0)],
+            tasks: [
+                task('t-live', 'Measure', { projectId: 'p-src', sectionId: 's-conv', order: 0, orderNum: 0 }),
+                task('t-del', 'Trashed', { projectId: 'p-src', sectionId: 's-conv', deletedAt: now }),
+                task('t-purged', 'Purged', { projectId: 'p-src', sectionId: 's-conv', deletedAt: now, purgedAt: now, rev: 5 }),
+            ],
+        });
+
+        const prepared = prepareSectionToProject(useTaskStore.getState(), 's-conv');
+        expect(prepared.ok).toBe(true);
+        if (!prepared.ok) return;
+        expect(prepared.command.project.areaId).toBeUndefined();
+        expect(prepared.command.detachedTasks.map((entry) => entry.before.id)).toEqual(['t-del']);
+        expect(replanSectionToProject(prepared.command)).toEqual(prepared);
+
+        const converted = await useTaskStore.getState().convertSectionToProject(prepared.command);
+        expect(converted.success).toBe(true);
+        if (!converted.success) return;
+
+        const afterConvert = useTaskStore.getState();
+        expect(afterConvert._allProjects.find((row) => row.id === converted.projectId)?.areaId).toBeUndefined();
+        expect(afterConvert._allTasks.find((row) => row.id === 't-purged')).toMatchObject({
+            sectionId: 's-conv',
+            purgedAt: now,
+            rev: 5,
+        });
+
+        const undone = await useTaskStore.getState().undoSectionToProject(converted.receipt);
+        expect(undone).toEqual({ success: true, sectionId: 's-conv', sourceProjectId: 'p-src' });
+        expect(useTaskStore.getState()._allTasks.find((row) => row.id === 't-purged')?.rev).toBe(5);
+    });
 });

@@ -241,4 +241,45 @@ describe('section move to project (#1632)', () => {
         expect(secondMerge.stats.sections.conflicts).toBe(0);
         expect(secondMerge.data).toEqual(firstMerge.data);
     });
+
+    it('leaves purged task tombstones untouched during section move and undo', async () => {
+        const src = baseProject('p-src', 'Source');
+        const dst = baseProject('p-dst', 'Destination');
+        const sec = baseSection('s-1', 'p-src', 'Build', 0);
+        const live = baseTask('t-live', 'Ship', { projectId: 'p-src', sectionId: 's-1', order: 0, orderNum: 0 });
+        const deleted = baseTask('t-del', 'Trashed', { projectId: 'p-src', sectionId: 's-1', deletedAt: now });
+        const purged = baseTask('t-purged', 'Purged', { projectId: 'p-src', sectionId: 's-1', deletedAt: now, purgedAt: now, rev: 7 });
+
+        seed({ projects: [src, dst], sections: [sec], tasks: [live, deleted, purged] });
+        const prepared = prepareSectionMoveToProject(useTaskStore.getState(), 's-1', 'p-dst');
+        expect(prepared.ok).toBe(true);
+        if (!prepared.ok) return;
+        expect(prepared.command.detachedTasks.map((entry) => entry.before.id)).toEqual(['t-del']);
+
+        const moved = await useTaskStore.getState().moveSectionToProject(prepared.command);
+        expect(moved.success).toBe(true);
+        if (!moved.success) return;
+        expect(useTaskStore.getState()._allTasks.find((row) => row.id === 't-purged')).toMatchObject({
+            sectionId: 's-1',
+            purgedAt: now,
+            rev: 7,
+        });
+
+        const undone = await useTaskStore.getState().undoMoveSectionToProject(moved.receipt);
+        expect(undone).toEqual({ success: true, sectionId: 's-1', sourceProjectId: 'p-src' });
+        expect(useTaskStore.getState()._allTasks.find((row) => row.id === 't-purged')?.rev).toBe(7);
+
+        const purgedAfterDetached = await useTaskStore.getState().moveSectionToProject(
+            (prepareSectionMoveToProject(useTaskStore.getState(), 's-1', 'p-dst') as { ok: true; command: ReturnType<typeof prepareSectionMoveToProject> extends { ok: true; command: infer C } ? C : never }).command,
+        );
+        expect(purgedAfterDetached.success).toBe(true);
+        if (!purgedAfterDetached.success) return;
+        useTaskStore.setState((state) => ({
+            _allTasks: state._allTasks.map((row) => (row.id === 't-del' ? { ...row, purgedAt: now } : row)),
+        }));
+        expect(await useTaskStore.getState().undoMoveSectionToProject(purgedAfterDetached.receipt)).toMatchObject({
+            success: false,
+            reason: 'conflict',
+        });
+    });
 });

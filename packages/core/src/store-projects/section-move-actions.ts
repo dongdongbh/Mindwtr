@@ -44,7 +44,7 @@ const hasMovedFootprint = (
     const movedIds = new Set(command.tasks.map(({ before }) => before.id));
     if (!section || !sameSectionMoveToProjectValue(section, command.section.after)
         || !one(state._allProjects, command.destinationProjectId)
-        || state._allTasks.some((task) => task.sectionId === command.sectionId && !movedIds.has(task.id))) {
+        || state._allTasks.some((task) => task.sectionId === command.sectionId && !task.purgedAt && !movedIds.has(task.id))) {
         return false;
     }
     const liveMatch = command.tasks.every(({ after }) => {
@@ -54,7 +54,7 @@ const hasMovedFootprint = (
     if (!liveMatch) return false;
     return command.detachedTasks.every(({ after }) => {
         const task = one(state._allTasks, after.id);
-        return task && Boolean(task.deletedAt || task.purgedAt) && task.sectionId === undefined;
+        return task && Boolean(task.deletedAt) && !task.purgedAt && task.sectionId === undefined;
     });
 };
 
@@ -82,7 +82,7 @@ const hasUndoneFootprint = (
         ...receipt.tasks.map(({ before }) => before.id),
         ...receipt.detachedTasks.map(({ before }) => before.id),
     ]);
-    if (state._allTasks.some((task) => task.sectionId === receipt.sectionId && !expectedIds.has(task.id))) {
+    if (state._allTasks.some((task) => task.sectionId === receipt.sectionId && !task.purgedAt && !expectedIds.has(task.id))) {
         return false;
     }
     const liveMatch = receipt.tasks.every(({ before, after }) => {
@@ -94,7 +94,7 @@ const hasUndoneFootprint = (
     if (!liveMatch) return false;
     return receipt.detachedTasks.every(({ before, after }) => {
         const task = one(state._allTasks, before.id);
-        return task && Boolean(task.deletedAt || task.purgedAt)
+        return task && Boolean(task.deletedAt) && !task.purgedAt
             && (task.rev ?? 0) >= nextRevision(after.rev)
             && task.sectionId === before.sectionId;
     });
@@ -197,14 +197,14 @@ export const createSectionMoveActions = ({
             if (!isEditableProject(source) || !isEditableProject(destination) || !section
                 || movedIds.size !== receipt.tasks.length
                 || !sameSectionMoveToProjectValue(section, receipt.section.after)
-                || state._allTasks.some((task) => task.sectionId === receipt.sectionId && !movedIds.has(task.id))
+                || state._allTasks.some((task) => task.sectionId === receipt.sectionId && !task.purgedAt && !movedIds.has(task.id))
                 || receipt.tasks.some(({ after }) => {
                     const current = one(state._allTasks, after.id);
                     return !current || current.deletedAt || current.purgedAt || !sameAssignment(current, after);
                 })
                 || receipt.detachedTasks.some(({ after }) => {
                     const current = one(state._allTasks, after.id);
-                    return !current || (!current.deletedAt && !current.purgedAt) || current.sectionId !== undefined;
+                    return !current || !current.deletedAt || Boolean(current.purgedAt) || current.sectionId !== undefined;
                 })) {
                 return state;
             }

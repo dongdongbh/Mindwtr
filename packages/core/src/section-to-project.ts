@@ -94,18 +94,20 @@ export const planSectionToProject = (
     }
     const section = oneById(state._allSections, sectionId)!;
     const source = oneById(state._allProjects, section.projectId)!;
-    const areaProjects = state._allProjects.filter((project) => (project.areaId ?? undefined) === (source.areaId ?? undefined));
-    const area = source.areaId ? oneById(state._allAreas, source.areaId) ?? null : null;
+    const rawArea = source.areaId ? oneById(state._allAreas, source.areaId) ?? null : null;
+    const area = rawArea && !rawArea.deletedAt ? rawArea : null;
+    const areaId = area ? area.id : undefined;
+    const areaProjects = state._allProjects.filter((project) => project.id === source.id || (project.areaId ?? undefined) === areaId);
     const project = buildNewProject({
         id: projectId,
         title: section.title,
         initialProps: {
-            areaId: source.areaId,
+            areaId,
             status: source.status,
             supportNotes: section.description,
             isSequential: sectionToProjectFlow(source, section),
         },
-        existingProjects: areaProjects,
+        existingProjects: areaProjects.filter((project) => (project.areaId ?? undefined) === areaId),
         existingAreas: area ? [area] : [],
         settings: {},
         deviceId,
@@ -129,7 +131,7 @@ export const planSectionToProject = (
             },
         }));
     const detachedTasks: RowChange<Task>[] = sectionTasks
-        .filter((task) => Boolean(task.deletedAt || task.purgedAt))
+        .filter((task) => Boolean(task.deletedAt) && !task.purgedAt)
         .map((before) => ({
             before,
             after: { ...before, sectionId: undefined, updatedAt: preparedAt, rev: nextRevision(before.rev), revBy: deviceId },

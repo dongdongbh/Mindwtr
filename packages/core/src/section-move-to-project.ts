@@ -163,7 +163,7 @@ export const planSectionMoveToProject = (
     const sectionTasks = state._allTasks.filter((task) => task.sectionId === section.id);
     const liveTasks = sectionTasks.filter((task) => !task.deletedAt && !task.purgedAt)
         .sort(compareTasksByProjectOrder);
-    const deletedSectionTasks = sectionTasks.filter((task) => Boolean(task.deletedAt || task.purgedAt));
+    const deletedSectionTasks = sectionTasks.filter((task) => Boolean(task.deletedAt) && !task.purgedAt);
     const reserveOrder = createProjectOrderReserver(state._allTasks);
     const nextSectionOrder = projectSectionOrderMax(state._allSections, destination.id) + 1;
     const movedSection: Section = {

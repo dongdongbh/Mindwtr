@@ -40,14 +40,14 @@ const sameAssignment = (left: Task, right: Task): boolean => same(taskAssignment
 const isGone = (task: Task): boolean => Boolean(task.deletedAt || task.purgedAt);
 
 const tasksStillConverted = (state: Rows, command: PreparedSectionToProject): boolean =>
-    !state._allTasks.some((task) => task.sectionId === command.sectionId)
+    !state._allTasks.some((task) => task.sectionId === command.sectionId && !task.purgedAt)
     && command.tasks.every(({ after }) => {
         const task = one(state._allTasks, after.id);
         return task && !isGone(task) && sameAssignment(task, after);
     })
     && command.detachedTasks.every(({ after }) => {
         const task = one(state._allTasks, after.id);
-        return task && isGone(task) && task.sectionId === undefined;
+        return task && Boolean(task.deletedAt) && !task.purgedAt && task.sectionId === undefined;
     });
 
 const hasConvertedFootprint = (state: Rows, command: PreparedSectionToProject): boolean => {
@@ -70,7 +70,7 @@ const hasUndoneFootprint = (state: Rows, receipt: PreparedSectionToProject): boo
         return task && !isGone(task) && (task.rev ?? 0) >= nextRevision(after.rev) && sameAssignment(task, before);
     }) && receipt.detachedTasks.every(({ before, after }) => {
         const task = one(state._allTasks, before.id);
-        return task && isGone(task) && (task.rev ?? 0) >= nextRevision(after.rev) && task.sectionId === before.sectionId;
+        return task && Boolean(task.deletedAt) && !task.purgedAt && (task.rev ?? 0) >= nextRevision(after.rev) && task.sectionId === before.sectionId;
     });
 };
 
