@@ -9,7 +9,6 @@ import {
   type Person as CorePerson,
   type Project as CoreProject,
   type Section as CoreSection,
-  type RelativeStartOffset,
   type AppSettings,
 } from '@mindwtr/core';
 
@@ -18,22 +17,7 @@ import { ValidationError } from './errors.js';
 import { filterUndefined } from './filter-undefined.js';
 import {
   MAX_AREA_NAME_LENGTH,
-  MAX_TASK_QUICK_ADD_LENGTH,
   MAX_TASK_TITLE_LENGTH,
-  normalizeNullableTaskRecurrence,
-  normalizeNullableTaskRelativeStartOffset,
-  normalizeNullableTaskRepeatReminderMinutes,
-  normalizeNullableTaskDueReminderLeadMinutes,
-  normalizeNullableTaskStartReminderLeadMinutes,
-  normalizeNullableTaskTimeSpentMinutes,
-  normalizeNullableTaskTokens,
-  normalizeOptionalTaskRecurrence,
-  normalizeOptionalTaskRelativeStartOffset,
-  normalizeOptionalTaskRepeatReminderMinutes,
-  normalizeOptionalTaskDueReminderLeadMinutes,
-  normalizeOptionalTaskStartReminderLeadMinutes,
-  normalizeOptionalTaskTimeSpentMinutes,
-  normalizeOptionalTaskTokens,
 } from './input-validation.js';
 import {
   getTask,
@@ -63,7 +47,7 @@ import {
 } from './queries.js';
 import { applyLinkAttachmentsWithResult, buildLinkAttachments, type LinkAttachmentInput } from './link-attachments.js';
 import { closeCoreAdapter, runCoreService, type AreaWriteResult } from './core-adapter.js';
-import { pickDefinedTaskFields, TASK_CREATE_FIELD_NAMES, TASK_PATCH_FIELD_NAMES } from './task-write-fields.js';
+import { normalizeMcpAddTaskInput, normalizeMcpUpdateTaskPatch } from './task-domain.js';
 
 import { listViewSectionsFromSettings, logViewSectionWrite, normalizeViewSectionIds, type ListViewSectionsInput, type ViewSectionEntry } from './view-sections.js';
 
@@ -183,84 +167,6 @@ const parseProjectStatus = (value: string | undefined): CoreProject['status'] | 
     throw new ValidationError(`Invalid project status: ${value}`);
   }
   return value as CoreProject['status'];
-};
-
-const validateAddTaskInput = (input: AddTaskInput): AddTaskInput => {
-  const hasTitle = typeof input.title === 'string' && input.title.trim().length > 0;
-  const hasQuickAdd = typeof input.quickAdd === 'string' && input.quickAdd.trim().length > 0;
-  if (!hasTitle && !hasQuickAdd) {
-    throw new ValidationError('Either title or quickAdd is required');
-  }
-  if (hasTitle && hasQuickAdd) {
-    throw new ValidationError('Provide either title or quickAdd, not both');
-  }
-  if (hasTitle && input.title!.trim().length > MAX_TASK_TITLE_LENGTH) {
-    throw new ValidationError(`Task title too long (max ${MAX_TASK_TITLE_LENGTH} characters)`);
-  }
-  if (hasQuickAdd && input.quickAdd!.trim().length > MAX_TASK_QUICK_ADD_LENGTH) {
-    throw new ValidationError(`Quick-add input too long (max ${MAX_TASK_QUICK_ADD_LENGTH} characters)`);
-  }
-  return {
-    ...input,
-    contexts: normalizeOptionalTaskTokens('contexts', input.contexts),
-    tags: normalizeOptionalTaskTokens('tags', input.tags),
-    relativeStartOffset: normalizeOptionalTaskRelativeStartOffset(input.relativeStartOffset),
-    timeSpentMinutes: normalizeOptionalTaskTimeSpentMinutes(input.timeSpentMinutes),
-    repeatReminderMinutes: normalizeOptionalTaskRepeatReminderMinutes(input.repeatReminderMinutes),
-    dueReminderLeadMinutes: normalizeOptionalTaskDueReminderLeadMinutes(input.dueReminderLeadMinutes),
-    startReminderLeadMinutes: normalizeOptionalTaskStartReminderLeadMinutes(input.startReminderLeadMinutes),
-  };
-};
-
-
-const generatedCreateTaskProps = (input: AddTaskInput): Partial<Task> => (
-  { ...pickDefinedTaskFields(TASK_CREATE_FIELD_NAMES, input), viewSectionIds: normalizeViewSectionIds(input.viewSectionIds) }
-);
-
-const buildTaskUpdates = (input: UpdateTaskInput): Partial<Task> => {
-  const updates: Partial<Task> = {};
-  if (input.title !== undefined) updates.title = input.title;
-  if (input.status !== undefined) updates.status = parseInputStatus(input.status);
-  if (input.projectId !== undefined) updates.projectId = input.projectId ?? undefined;
-  if (input.sectionId !== undefined) updates.sectionId = input.sectionId ?? undefined;
-  if (input.dueDate !== undefined) updates.dueDate = input.dueDate ?? undefined;
-  if (input.startTime !== undefined) updates.startTime = input.startTime ?? undefined;
-  if (input.recurrence !== undefined) {
-    updates.recurrence = normalizeNullableTaskRecurrence(input.recurrence) ?? undefined;
-  }
-  if (input.contexts !== undefined) updates.contexts = normalizeNullableTaskTokens('contexts', input.contexts) ?? [];
-  if (input.tags !== undefined) updates.tags = normalizeNullableTaskTokens('tags', input.tags) ?? [];
-  if (input.description !== undefined) updates.description = input.description ?? undefined;
-  if (input.priority !== undefined) updates.priority = input.priority ?? undefined;
-  if (input.energyLevel !== undefined) updates.energyLevel = input.energyLevel ?? undefined;
-  if (input.assignedTo !== undefined) updates.assignedTo = input.assignedTo ?? undefined;
-  if (input.timeEstimate !== undefined) updates.timeEstimate = input.timeEstimate ?? undefined;
-
-
-  for (const name of TASK_PATCH_FIELD_NAMES) {
-    const value = input[name as keyof UpdateTaskInput];
-    if (value === undefined) continue;
-    if (name === 'viewSectionIds') {
-      updates.viewSectionIds = normalizeViewSectionIds(value, true);
-    } else if (name === 'relativeStartOffset') {
-      updates.relativeStartOffset = normalizeNullableTaskRelativeStartOffset(value as RelativeStartOffset | null) ?? undefined;
-    } else if (name === 'timeSpentMinutes') {
-      updates.timeSpentMinutes = normalizeNullableTaskTimeSpentMinutes(value as number | null) ?? undefined;
-    } else if (name === 'dueReminderLeadMinutes') {
-      updates.dueReminderLeadMinutes = normalizeNullableTaskDueReminderLeadMinutes(value as number | null) ?? 0;
-    } else if (name === 'startReminderLeadMinutes') {
-      updates.startReminderLeadMinutes = normalizeNullableTaskStartReminderLeadMinutes(value as number | null) ?? 0;
-    } else if (name === 'repeatReminderMinutes') {
-      updates.repeatReminderMinutes = normalizeNullableTaskRepeatReminderMinutes(value as number | null) ?? undefined;
-    } else if (typeof value === 'boolean') {
-
-
-      (updates as Record<string, unknown>)[name] = value;
-    } else {
-      (updates as Record<string, unknown>)[name] = value ?? undefined;
-    }
-  }
-  return updates;
 };
 
 export type AddProjectInput = {
@@ -464,15 +370,16 @@ export const createService = (
     getSection: async (input) => withDb((db) => deps.getSection(db, input)),
     getPerson: async (input) => withDb((db) => deps.getPerson(db, input)),
     addTask: async (input) => {
-      const normalizedInput = validateAddTaskInput(input);
-      const recurrence = normalizeOptionalTaskRecurrence(normalizedInput.recurrence);
-      const generatedProps = generatedCreateTaskProps(normalizedInput);
+      const normalized = normalizeMcpAddTaskInput(input, {
+        attachmentsMode: 'build',
+        parseStatus: parseInputStatus,
+      });
       const created = await runCoreWriteWithRetries(options, deps, async (core) => {
-        if (normalizedInput.quickAdd) {
+        if (normalized.quickAdd) {
           const snapshot = await core.getQuickAddSnapshot();
           const { projects, areas, tasks, people, settings } = snapshot;
           const quick = deps.parseQuickAdd(
-            normalizedInput.quickAdd,
+            normalized.quickAdd,
             projects as CoreProject[],
             undefined,
             areas as CoreArea[],
@@ -482,27 +389,11 @@ export const createService = (
           const capture = await executeCaptureTransaction({
             parsed: {
               ...quick,
-              title: normalizedInput.title ?? quick.title,
+              title: normalized.title ?? quick.title,
             },
-            rawInput: normalizedInput.quickAdd,
+            rawInput: normalized.quickAdd,
             projects,
-            extraProps: filterUndefined({
-              status: parseInputStatus(normalizedInput.status),
-              projectId: normalizedInput.projectId,
-              sectionId: normalizedInput.sectionId,
-              dueDate: normalizedInput.dueDate,
-              startTime: normalizedInput.startTime,
-              recurrence,
-              contexts: normalizedInput.contexts,
-              tags: normalizedInput.tags,
-              description: normalizedInput.description,
-              priority: normalizedInput.priority,
-              energyLevel: normalizedInput.energyLevel,
-              assignedTo: normalizedInput.assignedTo,
-              timeEstimate: normalizedInput.timeEstimate,
-              attachments: buildLinkAttachments(normalizedInput.attachments),
-              ...generatedProps,
-            }),
+            extraProps: normalized.props as Partial<Task>,
           }, {
             addProject: (title, color, initialProps) => core.addProject({
               title,
@@ -523,33 +414,19 @@ export const createService = (
           if (!createdTask) throw new Error('Capture completed without creating a task');
           return createdTask;
         }
-        const status = parseInputStatus(normalizedInput.status);
         return core.addTask({
-          title: normalizedInput.title ?? '',
-          props: filterUndefined({
-            status,
-            projectId: normalizedInput.projectId,
-            sectionId: normalizedInput.sectionId,
-            dueDate: normalizedInput.dueDate,
-            startTime: normalizedInput.startTime,
-            recurrence,
-            contexts: normalizedInput.contexts,
-            tags: normalizedInput.tags,
-            description: normalizedInput.description,
-            priority: normalizedInput.priority,
-            energyLevel: normalizedInput.energyLevel,
-            assignedTo: normalizedInput.assignedTo,
-            timeEstimate: normalizedInput.timeEstimate,
-            attachments: buildLinkAttachments(normalizedInput.attachments),
-            ...generatedProps,
-          }),
+          title: normalized.title ?? '',
+          props: normalized.props as Partial<Task>,
         });
       });
       logViewSectionWrite(logInfo, 'task', 'create', input.viewSectionIds);
       return created;
     },
     updateTask: async (input) => {
-      const updates = buildTaskUpdates(input);
+      const updates = normalizeMcpUpdateTaskPatch(input, {
+        nullMode: 'undefined',
+        parseStatus: parseInputStatus,
+      }) as Partial<Task>;
       let preservedNetworkLinkCount = 0;
       const updated = await runCoreWriteWithRetries(options, deps, async (core) => {
         if (input.attachments !== undefined) {

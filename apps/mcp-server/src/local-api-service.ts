@@ -1,27 +1,27 @@
-import { filterTasksBySearch, PRIORITY_RANK, safeParseDate, TASK_STATUS_VALUES, taskMatchesQuery, TIME_ESTIMATE_OPTIONS } from '@mindwtr/core';
+import { TASK_STATUS_VALUES, TIME_ESTIMATE_OPTIONS } from '@mindwtr/core';
 import * as z from 'zod';
 
 import { MindwtrToolError, NotFoundError, ValidationError, type MindwtrToolErrorCode } from './errors.js';
 import {
   isoDateLikeSchema,
-  MAX_TASK_LIST_LIMIT,
   MAX_TASK_TITLE_LENGTH,
   MAX_AREA_NAME_LENGTH,
   MAX_TASK_TOKEN_LENGTH,
-  normalizeNullableTaskRecurrence,
-  normalizeNullableTaskRelativeStartOffset,
-  normalizeNullableTaskRepeatReminderMinutes,
-  normalizeNullableTaskDueReminderLeadMinutes,
-  normalizeNullableTaskStartReminderLeadMinutes,
-  normalizeNullableTaskTimeSpentMinutes,
   taskRecurrenceInputSchema,
 } from './input-validation.js';
-import { buildLinkAttachments, linkAttachmentsCreateSchema, normalizeLinkAttachmentInputs } from './link-attachments.js';
+import { linkAttachmentsCreateSchema } from './link-attachments.js';
 import type { AddTaskInput, Area, GetTaskInput, ListTasksInput, Person, Project, Section, Task, TaskStatus, UpdateTaskInput } from './queries.js';
 import type { MindwtrService } from './service.js';
+import {
+  evaluateMcpTaskListQuery,
+  normalizeMcpAddTaskInput,
+  normalizeMcpProjectRow,
+  normalizeMcpUpdateTaskPatch,
+  sortMcpAreas,
+} from './task-domain.js';
 import { buildTaskCreateFieldsShape, buildTaskUpdateFieldsShape } from './task-field-schemas.js';
 
-import { logViewSectionWrite, normalizeViewSectionIds } from './view-sections.js';
+import { logViewSectionWrite } from './view-sections.js';
 
 export type LocalApiServiceOptions = {
   url: string;
@@ -167,32 +167,6 @@ const assertProjectInputsSupported = (input: unknown): void => {
     throw new ValidationError('Desktop Local API project writes support only title, color, colorOverride, status, areaId, and isSequential. Other project fields are unsupported.');
   }
 };
-const normalizeTaskProps = (input: Record<string, unknown>, creating: boolean): Record<string, unknown> => {
-  const props: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(input)) {
-    if (value === undefined || name === 'id' || name === 'idempotencyKey' || name === 'expectedVersion' || (creating && name === 'title')) continue;
-
-    if (name === 'tags' || name === 'contexts') props[name] = value ?? [];
-    else if (name === 'viewSectionIds') props[name] = normalizeViewSectionIds(value, !creating);
-    else if (name === 'recurrence') props[name] = normalizeNullableTaskRecurrence(value as Parameters<typeof normalizeNullableTaskRecurrence>[0]);
-    else if (name === 'relativeStartOffset') props[name] = normalizeNullableTaskRelativeStartOffset(value as Parameters<typeof normalizeNullableTaskRelativeStartOffset>[0]);
-    else if (name === 'timeSpentMinutes') props[name] = normalizeNullableTaskTimeSpentMinutes(value as number | null);
-    else if (name === 'dueReminderLeadMinutes') props[name] = normalizeNullableTaskDueReminderLeadMinutes(value as number | null) ?? 0;
-    else if (name === 'startReminderLeadMinutes') props[name] = normalizeNullableTaskStartReminderLeadMinutes(value as number | null) ?? 0;
-    else if (name === 'repeatReminderMinutes') props[name] = normalizeNullableTaskRepeatReminderMinutes(value as number | null);
-    else if (name === 'attachments') {
-      try {
-        const attachments = linkAttachmentsCreateSchema.parse(value);
-        props[name] = input.idempotencyKey === undefined ? buildLinkAttachments(attachments) : normalizeLinkAttachmentInputs(attachments);
-      } catch {
-        throw new ValidationError('Invalid task link attachments for the desktop Local API.');
-      }
-    }
-    else props[name] = value;
-  }
-  return props;
-};
-
 const malformedResponse = (): never => { throw new Error('Desktop Local API returned an invalid response.'); };
 const validateEntity = <T extends Task | Project | Area | Section | Person>(value: unknown, kind: 'task' | 'project' | 'area' | 'section' | 'person', expectedId?: string): T => {
   const record = asRecord(value);
@@ -209,26 +183,6 @@ const validateEntity = <T extends Task | Project | Area | Section | Person>(valu
     if (record[name] !== undefined && record[name] !== null && typeof record[name] !== 'string') return malformedResponse();
   }
   return record as T;
-};
-const localDateKey = (value: string | undefined | null): string => {
-  const parsed = safeParseDate(value);
-  if (!parsed) return '';
-  const year = String(parsed.getFullYear()).padStart(4, '0');
-  const month = String(parsed.getMonth() + 1).padStart(2, '0');
-  const day = String(parsed.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-const sortTasks = (tasks: Task[], input: ListTasksInput): Task[] => {
-  const sortBy = input.sortBy ?? 'updatedAt';
-  const direction = input.sortOrder === 'asc' ? 1 : -1;
-  const sortValue = (task: Task): string | number => (
-    sortBy === 'priority' ? (task.priority ? PRIORITY_RANK[task.priority] ?? 0 : 0) : task[sortBy] ?? ''
-  );
-  return [...tasks].sort((left, right) => {
-    const a = sortValue(left);
-    const b = sortValue(right);
-    return a < b ? -direction : a > b ? direction : left.id.localeCompare(right.id);
-  });
 };
 const unsupported = (label: string): never => { throw new ValidationError(`Desktop Local API does not support ${label}.`); };
 
@@ -377,20 +331,11 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       if (input.status && input.status !== 'all') query.set('status', input.status);
       if (input.isFocusedToday !== undefined) query.set('isFocusedToday', input.isFocusedToday ? '1' : '0');
       const tasks = await entities<Task>(`/tasks?${query}`, 'tasks', 'task');
-      const from = localDateKey(input.dueDateFrom);
-      const to = localDateKey(input.dueDateTo);
-      const filtered = tasks.filter((task) => {
-        if (!taskMatchesQuery(task, { status: input.status, projectId: input.projectId, includeDeleted: input.includeDeleted, includeArchived: true, isFocusedToday: input.isFocusedToday })) return false;
-        const due = localDateKey(task.dueDate);
-        return (!from || Boolean(due && due >= from)) && (!to || Boolean(due && due <= to));
-      });
-      const searched = input.search ? filterTasksBySearch(filtered, await entities<Project>('/projects', 'projects', 'project'), input.search) : filtered;
-      const limit = Number.isFinite(input.limit) ? Math.max(1, Math.min(MAX_TASK_LIST_LIMIT, input.limit as number)) : 200;
-      const offset = Number.isFinite(input.offset) ? Math.max(0, input.offset as number) : 0;
-      return sortTasks(searched, input).slice(offset, offset + limit);
+      const projects = input.search ? await entities<Project>('/projects', 'projects', 'project') : [];
+      return evaluateMcpTaskListQuery({ tasks, projects }, input, { dueDateCalendar: 'local' });
     },
-    listProjects: async () => (await entities<Project>('/projects', 'projects', 'project')).filter((project) => !project.deletedAt).map((project) => ({ ...project, orderNum: project.orderNum ?? project.order })),
-    listAreas: async () => (await entities<Area>('/areas', 'areas', 'area')).filter((area) => !area.deletedAt).sort((left, right) => ((left.order ?? 0) - (right.order ?? 0)) || right.updatedAt.localeCompare(left.updatedAt)),
+    listProjects: async () => (await entities<Project>('/projects', 'projects', 'project')).filter((project) => !project.deletedAt).map(normalizeMcpProjectRow),
+    listAreas: async () => sortMcpAreas(await entities<Area>('/areas', 'areas', 'area')),
     getTask: async (input) => {
       parseInput(getEntitySchema, input, 'task');
       const task = await entity<LocalApiTask>('GET', entityPath('tasks', input.id), 'task', undefined, input.id);
@@ -401,13 +346,16 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       parseInput(getEntitySchema, input, 'project');
       const project = await entity<Project>('GET', entityPath('projects', input.id), 'project', undefined, input.id);
       if (!input.includeDeleted && project.deletedAt) throw new NotFoundError('Project not found.');
-      return { ...project, orderNum: project.orderNum ?? project.order };
+      return normalizeMcpProjectRow(project);
     },
     addTask: async (input) => {
       assertTaskInputsSupported(input, true);
       const parsed = parseInput(createTaskSchema, input, 'task creation');
       const idempotencyKey = parsed.idempotencyKey;
-      const task = await entity<LocalApiTask>('POST', idempotencyKey === undefined ? '/tasks' : '/v1/tasks', 'task', { title: parsed.title, props: normalizeTaskProps(parsed, true) }, undefined,
+      const normalized = normalizeMcpAddTaskInput(parsed as AddTaskInput, {
+        attachmentsMode: idempotencyKey === undefined ? 'build' : 'inputs',
+      });
+      const task = await entity<LocalApiTask>('POST', idempotencyKey === undefined ? '/tasks' : '/v1/tasks', 'task', { title: normalized.title, props: normalized.props }, undefined,
         idempotencyKey === undefined ? {} : { headers: { 'Idempotency-Key': idempotencyKey }, requireVersion: true });
       logViewSectionWrite(options.logInfo, 'task', 'create', input.viewSectionIds);
       return task;
@@ -417,7 +365,8 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       const parsed = parseInput(patchTaskSchema, input, 'task update');
       const expectedVersion = parsed.expectedVersion;
       const path = entityPath('tasks', input.id);
-      const task = await entity<LocalApiTask>('PATCH', expectedVersion === undefined ? path : `/v1${path}`, 'task', normalizeTaskProps(parsed, false), input.id,
+      const patch = normalizeMcpUpdateTaskPatch(parsed as UpdateTaskInput, { nullMode: 'preserve-null' });
+      const task = await entity<LocalApiTask>('PATCH', expectedVersion === undefined ? path : `/v1${path}`, 'task', patch, input.id,
         expectedVersion === undefined ? {} : { headers: { 'If-Match': `"${expectedVersion}"` }, requireVersion: true });
       logViewSectionWrite(options.logInfo, 'task', 'update', input.viewSectionIds);
       return task;

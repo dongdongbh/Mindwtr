@@ -1,39 +1,14 @@
 import {
-  buildTaskFocusEligibilityContext,
   CloudHttpError,
   cloudGetJson,
   cloudGetJsonWithMetadata,
   cloudRequestJson,
-  filterTasksBySearch,
-  getTaskFocusEligibility,
   normalizeCloudUrl,
-  PRIORITY_RANK,
-  taskMatchesQuery,
   type AppData,
-  type RelativeStartOffset,
 } from '@mindwtr/core';
 
 import { NotFoundError, ValidationError } from './errors.js';
 import { filterUndefined } from './filter-undefined.js';
-import {
-  MAX_TASK_LIST_LIMIT,
-  MAX_TASK_QUICK_ADD_LENGTH,
-  MAX_TASK_TITLE_LENGTH,
-  normalizeNullableTaskRecurrence,
-  normalizeNullableTaskRelativeStartOffset,
-  normalizeNullableTaskRepeatReminderMinutes,
-  normalizeNullableTaskDueReminderLeadMinutes,
-  normalizeNullableTaskStartReminderLeadMinutes,
-  normalizeNullableTaskTimeSpentMinutes,
-  normalizeNullableTaskTokens,
-  normalizeOptionalTaskRecurrence,
-  normalizeOptionalTaskRelativeStartOffset,
-  normalizeOptionalTaskRepeatReminderMinutes,
-  normalizeOptionalTaskDueReminderLeadMinutes,
-  normalizeOptionalTaskStartReminderLeadMinutes,
-  normalizeOptionalTaskTimeSpentMinutes,
-  normalizeOptionalTaskTokens,
-} from './input-validation.js';
 import type {
   AddAreaInput,
   AddPersonInput,
@@ -55,7 +30,6 @@ import type {
   GetTaskInput,
   ListPeopleInput,
   ListSectionsInput,
-  ListTasksInput,
   Person,
   Project,
   Section,
@@ -63,9 +37,14 @@ import type {
   TaskRow,
   UpdateTaskInput,
 } from './queries.js';
-import { pickDefinedTaskFields, TASK_CREATE_FIELD_NAMES, TASK_PATCH_FIELD_NAMES } from './task-write-fields.js';
 import { applyLinkAttachmentsWithResult, buildLinkAttachments } from './link-attachments.js';
-
+import {
+  evaluateMcpTaskListQuery,
+  normalizeMcpAddTaskInput,
+  normalizeMcpProjectRow,
+  normalizeMcpUpdateTaskPatch,
+  sortMcpAreas,
+} from './task-domain.js';
 import { listViewSectionsFromSettings, logViewSectionWrite, normalizeViewSectionIds } from './view-sections.js';
 
 export type CloudServiceOptions = {
@@ -106,44 +85,7 @@ const normalizeCloudData = (data: AppData | null): CloudData => ({
   settings: data?.settings && typeof data.settings === 'object' ? data.settings : {},
 });
 
-const normalizeLimit = (value: number | undefined): number => (
-  Number.isFinite(value) ? Math.max(1, Math.min(MAX_TASK_LIST_LIMIT, value as number)) : 200
-);
-
-const normalizeOffset = (value: number | undefined): number => (
-  Number.isFinite(value) ? Math.max(0, value as number) : 0
-);
-
-
-const dateKey = (value: string | undefined | null): string => {
-  if (typeof value !== 'string' || value.length < 10) return '';
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : value.slice(0, 10);
-};
-
-const taskSortValue = (task: Task, sortBy: NonNullable<ListTasksInput['sortBy']>): string | number => {
-  if (sortBy === 'priority') return task.priority ? PRIORITY_RANK[task.priority] ?? 0 : 0;
-  const value = task[sortBy];
-  return typeof value === 'string' ? value : '';
-};
-
-const sortTasks = (tasks: Task[], input: ListTasksInput): Task[] => {
-  const sortBy = input.sortBy ?? 'updatedAt';
-  const direction = input.sortOrder === 'asc' ? 1 : -1;
-  return [...tasks].sort((left, right) => {
-    const leftValue = taskSortValue(left, sortBy);
-    const rightValue = taskSortValue(right, sortBy);
-    if (leftValue < rightValue) return -1 * direction;
-    if (leftValue > rightValue) return direction;
-    return left.id.localeCompare(right.id);
-  });
-};
-
-const mapProject = (project: AppData['projects'][number]): Project => ({
-  ...project,
-  orderNum: (project as Project).orderNum ?? project.order,
-});
-
+const mapProject = normalizeMcpProjectRow;
 const mapArea = (area: AppData['areas'][number]): Area => area;
 const mapSection = (section: AppData['sections'][number]): Section => section;
 const mapPerson = (person: CloudData['people'][number]): Person => person;
@@ -305,35 +247,11 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
   return {
     listTasks: async (input) => {
       const data = await readData();
-      const dueDateFrom = dateKey(input.dueDateFrom);
-      const dueDateTo = dateKey(input.dueDateTo);
-
-
-      const filtered = data.tasks.filter((task) => {
-        if (!taskMatchesQuery(task, {
-          status: input.status,
-          projectId: input.projectId,
-          includeDeleted: input.includeDeleted,
-          includeArchived: true,
-          isFocusedToday: input.isFocusedToday,
-        })) return false;
-        const due = dateKey(task.dueDate);
-        if (dueDateFrom && (!due || due < dueDateFrom)) return false;
-        if (dueDateTo && (!due || due > dueDateTo)) return false;
-        return true;
-      });
-
-
-      const searched = input.search ? filterTasksBySearch(filtered, data.projects, input.search) : filtered;
-
-
-      const viewed = input.view ? (() => {
-        const context = buildTaskFocusEligibilityContext({ tasks: data.tasks, projects: data.projects, sections: data.sections });
-        const wanted = input.view === 'blocked' ? 'sequential' : input.view === 'deferred' ? 'deferred' : 'eligible';
-        return searched.filter((task) => getTaskFocusEligibility(task, { tasks: data.tasks, ...context }).reason === wanted);
-      })() : searched;
-      const offset = normalizeOffset(input.offset);
-      return sortTasks(viewed, input).slice(offset, offset + normalizeLimit(input.limit)).map(mapTask);
+      return evaluateMcpTaskListQuery({
+        tasks: data.tasks,
+        projects: data.projects,
+        sections: data.sections,
+      }, input).map(mapTask);
     },
     listProjects: async () => {
       const data = await readData();
@@ -351,13 +269,7 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
         ))
         .map(mapSection);
     },
-    listAreas: async () => {
-      const data = await readData();
-      return data.areas
-        .filter(isLive)
-        .sort((left, right) => ((left.order ?? 0) - (right.order ?? 0)) || right.updatedAt.localeCompare(left.updatedAt))
-        .map(mapArea);
-    },
+    listAreas: async () => sortMcpAreas((await readData()).areas).map(mapArea),
     listPeople: async (input: ListPeopleInput = {}) => {
       const data = await readData();
       return data.people
@@ -370,86 +282,14 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     getSection: findSection,
     getPerson: findPerson,
     addTask: async (input: AddTaskInput) => {
-      const hasTitle = typeof input.title === 'string' && input.title.trim().length > 0;
-      const hasQuickAdd = typeof input.quickAdd === 'string' && input.quickAdd.trim().length > 0;
-      if (!hasTitle && !hasQuickAdd) throw new ValidationError('Either title or quickAdd is required');
-      if (hasTitle && hasQuickAdd) throw new ValidationError('Provide either title or quickAdd, not both');
-      if (hasTitle && input.title!.trim().length > MAX_TASK_TITLE_LENGTH) {
-        throw new ValidationError(`Task title too long (max ${MAX_TASK_TITLE_LENGTH} characters)`);
-      }
-      if (hasQuickAdd && input.quickAdd!.trim().length > MAX_TASK_QUICK_ADD_LENGTH) {
-        throw new ValidationError(`Quick-add input too long (max ${MAX_TASK_QUICK_ADD_LENGTH} characters)`);
-      }
-      const props = filterUndefined({
-
-
-        ...pickDefinedTaskFields(TASK_CREATE_FIELD_NAMES, input),
-        viewSectionIds: normalizeViewSectionIds(input.viewSectionIds),
-        status: input.status,
-        projectId: input.projectId,
-        sectionId: input.sectionId,
-        dueDate: input.dueDate,
-        startTime: input.startTime,
-        recurrence: normalizeOptionalTaskRecurrence(input.recurrence),
-        contexts: normalizeOptionalTaskTokens('contexts', input.contexts),
-        tags: normalizeOptionalTaskTokens('tags', input.tags),
-        description: input.description,
-        priority: input.priority,
-        energyLevel: input.energyLevel,
-        assignedTo: input.assignedTo,
-        timeEstimate: input.timeEstimate,
-        relativeStartOffset: normalizeOptionalTaskRelativeStartOffset(input.relativeStartOffset),
-        timeSpentMinutes: normalizeOptionalTaskTimeSpentMinutes(input.timeSpentMinutes),
-        repeatReminderMinutes: normalizeOptionalTaskRepeatReminderMinutes(input.repeatReminderMinutes),
-        dueReminderLeadMinutes: normalizeOptionalTaskDueReminderLeadMinutes(input.dueReminderLeadMinutes),
-        startReminderLeadMinutes: normalizeOptionalTaskStartReminderLeadMinutes(input.startReminderLeadMinutes),
-        attachments: buildLinkAttachments(input.attachments),
-      });
-      const body = hasQuickAdd ? { input: input.quickAdd, props } : { title: input.title, props };
+      const normalized = normalizeMcpAddTaskInput(input, { attachmentsMode: 'build' });
+      const body = normalized.quickAdd ? { input: normalized.quickAdd, props: normalized.props } : { title: normalized.title, props: normalized.props };
       const result = await request<{ task: AppData['tasks'][number] }>('POST', '/tasks', body);
       logViewSectionWrite(options.logInfo, 'task', 'create', input.viewSectionIds);
       return mapTask(result.task);
     },
     updateTask: async (input: UpdateTaskInput) => {
-
-      const patch: Record<string, unknown> = {};
-      if (input.title !== undefined) patch.title = input.title;
-      if (input.status !== undefined) patch.status = input.status;
-      if (input.projectId !== undefined) patch.projectId = input.projectId;
-      if (input.sectionId !== undefined) patch.sectionId = input.sectionId;
-      if (input.dueDate !== undefined) patch.dueDate = input.dueDate;
-      if (input.startTime !== undefined) patch.startTime = input.startTime;
-      if (input.recurrence !== undefined) {
-        patch.recurrence = normalizeNullableTaskRecurrence(input.recurrence);
-      }
-      if (input.contexts !== undefined) patch.contexts = normalizeNullableTaskTokens('contexts', input.contexts) ?? [];
-      if (input.tags !== undefined) patch.tags = normalizeNullableTaskTokens('tags', input.tags) ?? [];
-      if (input.description !== undefined) patch.description = input.description;
-      if (input.priority !== undefined) patch.priority = input.priority;
-      if (input.energyLevel !== undefined) patch.energyLevel = input.energyLevel;
-      if (input.assignedTo !== undefined) patch.assignedTo = input.assignedTo;
-      if (input.timeEstimate !== undefined) patch.timeEstimate = input.timeEstimate;
-
-
-      for (const name of TASK_PATCH_FIELD_NAMES) {
-        const value = (input as Record<string, unknown>)[name];
-        if (value === undefined) continue;
-        if (name === 'viewSectionIds') {
-          patch.viewSectionIds = normalizeViewSectionIds(value, true);
-        } else if (name === 'relativeStartOffset') {
-          patch.relativeStartOffset = normalizeNullableTaskRelativeStartOffset(value as RelativeStartOffset | null);
-        } else if (name === 'timeSpentMinutes') {
-          patch.timeSpentMinutes = normalizeNullableTaskTimeSpentMinutes(value as number | null);
-        } else if (name === 'dueReminderLeadMinutes') {
-          patch.dueReminderLeadMinutes = normalizeNullableTaskDueReminderLeadMinutes(value as number | null) ?? 0;
-        } else if (name === 'startReminderLeadMinutes') {
-          patch.startReminderLeadMinutes = normalizeNullableTaskStartReminderLeadMinutes(value as number | null) ?? 0;
-        } else if (name === 'repeatReminderMinutes') {
-          patch.repeatReminderMinutes = normalizeNullableTaskRepeatReminderMinutes(value as number | null);
-        } else {
-          patch[name] = value;
-        }
-      }
+      const patch = normalizeMcpUpdateTaskPatch(input, { nullMode: 'preserve-null' });
       if (input.attachments !== undefined) {
         const task = await conditionalAttachmentPatch<AppData['tasks'][number]>(
           `/tasks/${encodeURIComponent(input.id)}`,

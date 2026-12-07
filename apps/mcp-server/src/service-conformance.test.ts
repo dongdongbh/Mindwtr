@@ -9,6 +9,7 @@ import { join } from 'path';
 import type { AppData } from '@mindwtr/core';
 
 import { createCloudService } from './cloud-service.js';
+import { createLocalApiService } from './local-api-service.js';
 import type { ListTasksInput, Task } from './queries.js';
 import { createService, type MindwtrService } from './service.js';
 
@@ -109,9 +110,35 @@ const sharedCases: ConformanceCase[] = [
   },
 ];
 
-describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
+const createLocalApiFixtureService = (data: AppData): MindwtrService => createLocalApiService({
+  url: 'http://127.0.0.1:43123',
+  token: 'conformance-local-api-token',
+  fetcher: async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET';
+    if (method === 'GET' && url.pathname === '/tasks') {
+      return new Response(JSON.stringify({ tasks: data.tasks }), { status: 200 });
+    }
+    if (method === 'GET' && url.pathname === '/projects') {
+      return new Response(JSON.stringify({ projects: data.projects }), { status: 200 });
+    }
+    if (method === 'GET' && url.pathname === '/areas') {
+      return new Response(JSON.stringify({ areas: data.areas }), { status: 200 });
+    }
+    if (method === 'PATCH' && url.pathname.startsWith('/tasks/')) {
+      return new Response(JSON.stringify({ error: 'Task not found' }), { status: 404 });
+    }
+    if (method === 'POST' && url.pathname === '/tasks') {
+      return new Response(JSON.stringify({ error: 'Area not found' }), { status: 400 });
+    }
+    return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
+  },
+});
+
+describe('MindwtrService conformance: local SQLite vs cloud REST vs desktop Local API', () => {
   let local: MindwtrService;
   let cloud: MindwtrService;
+  let localApi: MindwtrService;
   let tempDir = '';
 
   beforeAll(async () => {
@@ -123,6 +150,7 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
       token: 'conformance-test-token',
       fetcher: async () => new Response(JSON.stringify(fixtureData), { status: 200 }),
     });
+    localApi = createLocalApiFixtureService(fixtureData);
   });
 
   afterAll(async () => {
@@ -137,6 +165,9 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
     test(`cloud: ${name}`, async () => {
       expect((await cloud.listTasks(input)).map((task) => task.id)).toEqual(expected);
     });
+    test(`localApi: ${name}`, async () => {
+      expect((await localApi.listTasks(input)).map((task) => task.id)).toEqual(expected);
+    });
   }
 
   test('regression guard: priority desc must not fall back to lexicographic order on the raw TEXT column', async () => {
@@ -149,7 +180,7 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
   });
 
 
-  describe('search matches mid-word on both adapters', () => {
+  describe('search matches mid-word on all adapters', () => {
 
     test('local matches mid-word', async () => {
       const ids = (await local.listTasks({ search: 'port' })).map((task) => task.id);
@@ -160,6 +191,11 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
       const ids = (await cloud.listTasks({ search: 'port' })).map((task) => task.id);
       expect(ids).toContain('t-report');
     });
+
+    test('localApi matches mid-word', async () => {
+      const ids = (await localApi.listTasks({ search: 'port' })).map((task) => task.id);
+      expect(ids).toContain('t-report');
+    });
   });
 
 
@@ -167,6 +203,7 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
     let viewTempDir = '';
     let viewLocal: MindwtrService;
     let viewCloud: MindwtrService;
+    let viewLocalApi: MindwtrService;
 
     const viewFixtureProjects = [{
       id: 'proj-seq', title: 'Sequential Project', status: 'active' as const, color: '#000000',
@@ -231,6 +268,7 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
         token: 'conformance-test-token',
         fetcher: async () => new Response(JSON.stringify(viewFixtureData), { status: 200 }),
       });
+      viewLocalApi = createLocalApiFixtureService(viewFixtureData);
     });
 
     afterAll(async () => {
@@ -245,11 +283,16 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
       test(`cloud: ${name}`, async () => {
         expect((await viewCloud.listTasks(input)).map((task) => task.id)).toEqual(expected);
       });
+      if (!input.view && !input.dueDateFrom && !input.dueDateTo) {
+        test(`localApi: ${name}`, async () => {
+          expect((await viewLocalApi.listTasks(input)).map((task) => task.id)).toEqual(expected);
+        });
+      }
     }
   });
 
 
-  describe('not-found errors share the same code across both real adapters (core-adapter error taxonomy)', () => {
+  describe('not-found errors share the same code across all real adapters (core-adapter error taxonomy)', () => {
     test('local: updating a missing task yields code not_found', async () => {
       await expect(local.updateTask({ id: 'does-not-exist', title: 'x' }))
         .rejects.toMatchObject({ code: 'not_found' });
@@ -264,10 +307,15 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
       await expect(notFoundCloud.updateTask({ id: 'does-not-exist', title: 'x' }))
         .rejects.toMatchObject({ code: 'not_found' });
     });
+
+    test('localApi: updating a missing task yields code not_found', async () => {
+      await expect(localApi.updateTask({ id: 'does-not-exist', title: 'x' }))
+        .rejects.toMatchObject({ code: 'not_found' });
+    });
   });
 
 
-  describe('a bogus areaId reference on addTask is validation_error on both adapters (not not_found)', () => {
+  describe('a bogus areaId reference on addTask is validation_error on all adapters (not not_found)', () => {
     test('local: addTask with a nonexistent areaId yields code validation_error', async () => {
       await expect(local.addTask({ title: 'Task', areaId: 'does-not-exist' }))
         .rejects.toMatchObject({ code: 'validation_error' });
@@ -280,6 +328,11 @@ describe('MindwtrService conformance: local SQLite vs cloud REST', () => {
         fetcher: async () => new Response(JSON.stringify({ error: 'Area not found' }), { status: 400 }),
       });
       await expect(invalidAreaCloud.addTask({ title: 'Task', areaId: 'does-not-exist' }))
+        .rejects.toMatchObject({ code: 'validation_error' });
+    });
+
+    test('localApi: addTask with a nonexistent areaId yields code validation_error', async () => {
+      await expect(localApi.addTask({ title: 'Task', areaId: 'does-not-exist' }))
         .rejects.toMatchObject({ code: 'validation_error' });
     });
   });
