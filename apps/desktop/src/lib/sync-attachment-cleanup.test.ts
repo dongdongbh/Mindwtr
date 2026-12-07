@@ -92,6 +92,28 @@ describe('desktop attachment cleanup freshness', () => {
         );
     });
 
+    it('keeps fresh in-flight attachment write temp files under one hour old', async () => {
+        const deps = buildDeps();
+        const freshStamp = (Date.now() - 5 * 60 * 1000).toString(36);
+        const freshName = `.mindwtr-attachment-write-${freshStamp}-012345abcdef.tmp`;
+        const touchedStaleName = '.mindwtr-attachment-write-m7v0x9k2-abcdef012345.tmp';
+        const staleName = '.mindwtr-attachment-write-m7v0x9k2-012345abcdef.tmp';
+        fsMocks.readDir.mockResolvedValue([
+            { isFile: true, name: freshName },
+            { isFile: true, name: touchedStaleName },
+            { isFile: true, name: staleName },
+        ]);
+        fsMocks.stat.mockImplementation(async (path: string) => ({
+            size: 128,
+            mtime: new Date(path.endsWith(staleName) ? Date.now() - 2 * 60 * 60 * 1000 : Date.now() - 5 * 60 * 1000),
+        }));
+
+        await cleanupAttachmentTempFiles(deps);
+
+        expect(fsMocks.remove).toHaveBeenCalledTimes(1);
+        expect(fsMocks.remove).toHaveBeenCalledWith(`/new-profile/attachments/${staleName}`);
+    });
+
     it('removes stale stranded scratch files by exact name, age and ownership only', async () => {
         const deps = buildDeps();
         const old = Date.now() - 3 * 24 * 60 * 60 * 1000;

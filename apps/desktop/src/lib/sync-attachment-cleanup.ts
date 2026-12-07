@@ -5,6 +5,7 @@ import {
     cloudDeleteFile,
     collectReferencedAttachmentFileNames,
     getErrorStatus,
+    isStaleAttachmentWriteTempFile,
     isStaleStrandedAttachmentScratchFile,
     isStaleStrandedAttachmentScratchName,
     isSyncRemoteMutationFenceError,
@@ -124,6 +125,8 @@ export const cleanupAttachmentTempFiles = async (
             const path = `${attachmentsDir}/${name}`;
             try {
                 if (isTempAttachmentFile(name)) {
+                    const info = await stat(path);
+                    if (!isStaleAttachmentWriteTempFile(name, info?.mtime?.getTime(), nowMs)) continue;
                     await remove(path);
                 } else if (
                     referencedNames !== null

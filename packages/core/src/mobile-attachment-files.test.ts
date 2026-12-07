@@ -242,6 +242,22 @@ describe('mobile attachment files: storage home and safe writes', () => {
 
     expect([...memory.files.keys()].sort()).toEqual([`${MANAGED}4b28a96e.tmp`, `${MANAGED}other.txt`]);
   });
+
+  it('keeps fresh in-flight attachment write temp files until they are at least one hour old', async () => {
+    const { files, memory } = setup();
+    const freshStamp = (Date.now() - 5 * 60 * 1000).toString(36);
+    const freshUri = `${MANAGED}.mindwtr-attachment-write-${freshStamp}-012345abcdef.tmp`;
+    const staleUri = `${MANAGED}.mindwtr-attachment-write-m7v0x9k2-012345abcdef.tmp`;
+    const recentlyTouchedStaleNameUri = `${MANAGED}.mindwtr-attachment-write-m7v0x9k2-abcdef012345.tmp`;
+    memory.put(freshUri, bytes(1));
+    memory.put(staleUri, bytes(2));
+    memory.put(recentlyTouchedStaleNameUri, bytes(3));
+    memory.files.get(recentlyTouchedStaleNameUri)!.mtimeMs = Date.now() - 5 * 60 * 1000;
+
+    await files.cleanupAttachmentTempFiles();
+
+    expect([...memory.files.keys()].sort()).toEqual([freshUri, recentlyTouchedStaleNameUri].sort());
+  });
 });
 
 describe('mobile attachment files: stranded scratch sweep', () => {
