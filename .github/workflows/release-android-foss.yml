@@ -22,6 +22,14 @@ on:
         description: 'Release tag (e.g., v0.2.3)'
         required: false
         type: string
+      android_client:
+        description: 'Android client to build: native (Kotlin, Gradle) or rn (React Native, <= 1.3.9 only)'
+        required: false
+        type: choice
+        options:
+          - native
+          - rn
+        default: 'native'
 
 permissions:
   contents: read
@@ -87,6 +95,16 @@ jobs:
           INPUT_TAG="${{ inputs.tag || github.event.inputs.tag }}"
           GITHUB_EVENT_INPUTS_TAG="${{ github.event.inputs.tag }}"
           scripts/ci/resolve-release-version.sh "$INPUT_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a React Native Android FOSS release at 1.4.0 or higher
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$(bash scripts/ci/rn-release-allowed.sh "$VERSION")" != true ]; then
+            echo "Android FOSS ${VERSION} cannot build the React Native client; 1.4.0 and later ship native apps only." >&2
+            exit 1
+          fi
 
       - name: Apply resolved Android versionCode
         if: ${{ inputs.version_code != '' }}

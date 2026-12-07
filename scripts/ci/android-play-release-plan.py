@@ -16,13 +16,36 @@ STABLE_TRACKS = ("production",)
 ROLLOUT_MODES = {"staged", "immediate"}
 
 
+VALID_ANDROID_CLIENTS = {"rn", "native"}
+
+
+def _parse_release_base(version: str, context: str) -> tuple[int, int, int]:
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?", version)
+    if match is None:
+        raise ValueError(f"{context} requires a semantic release version")
+    return tuple(int(part) for part in match.groups())
+
+
+def validate_client_version(version: str, android_client: str | None) -> None:
+    if android_client is None or not android_client.strip():
+        return
+    client = android_client.strip().lower()
+    if client not in VALID_ANDROID_CLIENTS:
+        raise ValueError(f"Invalid Android client: {android_client!r}")
+    if not version:
+        return
+    base = _parse_release_base(version, "Android release plan")
+    if client == "native":
+        if base < (1, 4, 0):
+            raise ValueError("Native Android releases start at 1.4.0")
+    elif base >= (1, 4, 0):
+        raise ValueError("React Native Android releases end at 1.3.9")
+
+
 def validate_testing_version(version: str, native_release_candidate: bool, tracks: Sequence[str]) -> None:
     if not version or not any(track != "production" and track != "none" for track in tracks):
         return
-    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?", version)
-    if match is None:
-        raise ValueError("Testing publication requires a semantic release version")
-    base = tuple(int(part) for part in match.groups())
+    base = _parse_release_base(version, "Testing publication")
     if native_release_candidate:
         if base < (1, 4, 0):
             raise ValueError("Native testing releases start at 1.4.0")
@@ -59,8 +82,10 @@ def resolve_tracks(
     stable_production_tag: bool,
     version: str = "",
     native_release_candidate: bool = False,
+    android_client: str | None = None,
 ) -> list[str]:
 
+    validate_client_version(version, android_client)
     if internal_test_release:
         validate_testing_version(version, native_release_candidate, ["internal"])
         return ["internal"]
@@ -139,6 +164,7 @@ def build_plan(
     listing_assets_file: str | None = None,
     listings_file: str | None = None,
     native_release_candidate: bool = False,
+    android_client: str | None = None,
 ) -> dict[str, Any]:
 
     normalized_rollout_mode, rollout_fraction = resolve_rollout(
@@ -146,6 +172,7 @@ def build_plan(
         rollout_percentage,
     )
 
+    validate_client_version(version, android_client)
     unique_tracks = list(dict.fromkeys(tracks))
     validate_testing_version(version, native_release_candidate, unique_tracks)
     if not unique_tracks:
@@ -222,6 +249,7 @@ def _resolve_command(args: argparse.Namespace) -> int:
         stable_production_tag=args.stable_production_tag,
         version=args.version,
         native_release_candidate=args.native_release_candidate,
+        android_client=args.android_client,
     )
     rendered = ",".join(tracks) if tracks else "none"
     output = Path(args.github_output)
@@ -254,6 +282,7 @@ def _plan_command(args: argparse.Namespace) -> int:
         listing_assets_file=args.listing_assets_file,
         listings_file=args.listings_file,
         native_release_candidate=args.native_release_candidate,
+        android_client=args.android_client,
     )
     Path(args.output).write_text(
         json.dumps(plan, ensure_ascii=False, indent=2) + "\n",
@@ -272,6 +301,7 @@ def _parser() -> argparse.ArgumentParser:
     resolve.add_argument("--stable-production-tag", type=_parse_bool, default=False)
     resolve.add_argument("--version", default="")
     resolve.add_argument("--native-release-candidate", type=_parse_bool, default=False)
+    resolve.add_argument("--android-client")
     resolve.add_argument("--rollout-mode", default="staged")
     resolve.add_argument("--rollout-percentage", type=float, default=5)
     resolve.add_argument("--github-output", required=True)
@@ -292,6 +322,7 @@ def _parser() -> argparse.ArgumentParser:
     plan.add_argument("--listing-assets-file")
     plan.add_argument("--listings-file")
     plan.add_argument("--native-release-candidate", action="store_true")
+    plan.add_argument("--android-client")
     plan.set_defaults(handler=_plan_command)
     return parser
 

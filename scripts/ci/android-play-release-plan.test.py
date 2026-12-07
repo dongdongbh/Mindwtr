@@ -250,6 +250,74 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
                                           tracks=["internal", "beta"], stable_production=False,
                                           native_release_candidate=native)
 
+    def test_android_client_cutover_blocks_rn_140_across_production_none_and_testing(self) -> None:
+        for version, tracks in [
+            ("1.4.0", "production"),
+            ("1.4.0", "none"),
+            ("1.4.0-rc.1", "internal,beta"),
+            ("1.4.1", "production"),
+        ]:
+            with self.subTest(client="rn", version=version, tracks=tracks):
+                with self.assertRaises(ValueError):
+                    MODULE.resolve_tracks(
+                        tracks,
+                        internal_test_release=False,
+                        stable_production_tag=tracks == "production",
+                        version=version,
+                        android_client="rn",
+                    )
+
+        with self.assertRaises(ValueError):
+            MODULE.build_plan(
+                package="tech.dongdongbh.mindwtr",
+                artifact_path="mindwtr-1.4.0.aab",
+                expected_version_code=200,
+                version="1.4.0",
+                tracks=["production"],
+                stable_production=True,
+                android_client="rn",
+            )
+
+        with self.assertRaises(ValueError):
+            MODULE.resolve_tracks(
+                "production",
+                internal_test_release=False,
+                stable_production_tag=True,
+                version="1.3.9",
+                android_client="native",
+            )
+
+        self.assertEqual(
+            MODULE.resolve_tracks(
+                "production",
+                internal_test_release=False,
+                stable_production_tag=True,
+                version="1.4.0",
+                android_client="native",
+            ),
+            ["production"],
+        )
+        self.assertEqual(
+            MODULE.resolve_tracks(
+                "none",
+                internal_test_release=False,
+                stable_production_tag=False,
+                version="1.4.0-rc.1",
+                android_client="native",
+            ),
+            [],
+        )
+        native_stable = MODULE.build_plan(
+            package="tech.dongdongbh.mindwtr",
+            artifact_path="mindwtr-1.4.0.aab",
+            expected_version_code=200,
+            version="1.4.0",
+            tracks=["production"],
+            stable_production=True,
+            android_client="native",
+        )
+        self.assertEqual(native_stable["tracks"][0]["track"], "production")
+
 
 if __name__ == "__main__":
     unittest.main()
