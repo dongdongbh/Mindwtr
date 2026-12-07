@@ -17,6 +17,7 @@ import {
     stopDesktopWidgetSync,
     triggerDesktopWidgetPayloadWrite,
 } from './desktop-widget-sync';
+import { resetAppLockStoreForTests, useAppLockStore } from './app-lock';
 
 const makeTask = (overrides: Partial<Task> = {}): Task => ({
     id: 'task-1',
@@ -45,11 +46,13 @@ describe('desktop-widget-sync', () => {
         tauriRuntimeAvailable = false;
         setUserAgent('linux');
         stopDesktopWidgetSync();
+        resetAppLockStoreForTests();
         useTaskStore.setState((state) => ({ ...state, tasks: [], _allTasks: [], lastDataChangeAt: 0 }));
     });
 
     afterEach(() => {
         stopDesktopWidgetSync();
+        resetAppLockStoreForTests();
     });
 
     it('writes through the macOS widget command on macOS inside Tauri', () => {
@@ -129,5 +132,33 @@ describe('desktop-widget-sync', () => {
 
         invokeNativeOr.mockImplementation(async (fallback: unknown) => fallback);
         vi.useRealTimers();
+    });
+
+    it('redacts widget payload whenever App Lock is enabled or locked and reacts immediately to lock changes', async () => {
+        tauriRuntimeAvailable = true;
+        setUserAgent('windows');
+        const secretTask = makeTask({ title: 'Confidential merger brief', isFocusedToday: true });
+        useTaskStore.setState((state) => ({
+            ...state,
+            tasks: [secretTask],
+            _allTasks: [secretTask],
+            lastDataChangeAt: 1,
+        }));
+
+        startDesktopWidgetSync();
+        await Promise.resolve();
+        expect(invokeNativeOr).toHaveBeenCalledTimes(1);
+        const initialPayload = JSON.parse((invokeNativeOr.mock.calls[0] as [unknown, string, { payloadJson: string }])[2].payloadJson);
+        expect(initialPayload.items.map((item: { title: string }) => item.title)).toContain('Confidential merger brief');
+
+        invokeNativeOr.mockClear();
+        useAppLockStore.setState({ enabled: true, locked: false });
+        await Promise.resolve();
+        expect(invokeNativeOr).toHaveBeenCalledTimes(1);
+        const lockedPayload = JSON.parse((invokeNativeOr.mock.calls[0] as [unknown, string, { payloadJson: string }])[2].payloadJson);
+        expect(lockedPayload.items).toEqual([]);
+        expect(lockedPayload.focusedCount).toBe(0);
+        expect(lockedPayload.subtitle).toBe('');
+        expect(JSON.stringify(lockedPayload)).not.toContain('Confidential merger brief');
     });
 });

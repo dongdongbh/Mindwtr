@@ -24,6 +24,10 @@ where
 pub(crate) fn serve_widgets_board_provider() {
     let host = crate::windows_widget_provider::WidgetsBoardProviderHost {
         payload_path: windows_widget_payload_path(),
+        is_app_lock_enabled: || {
+            crate::read_config_toml(&crate::get_device_config_path_for_startup()).app_lock_enabled
+                == Some(true)
+        },
         record_release_check: |message| {
             crate::logging::append_native_log_line_to_dir(
                 &crate::storage::device_dirs_for_startup().1.join("logs"),
@@ -32,6 +36,47 @@ pub(crate) fn serve_widgets_board_provider() {
         },
     };
     let _ = crate::windows_widget_provider::serve_widgets_board_provider(host);
+}
+
+#[cfg(target_os = "windows")]
+fn publish_windows_widget_payload(
+    app: &tauri::AppHandle,
+    payload_json: &str,
+) -> Result<bool, String> {
+    if !crate::install::is_windows_store_install() {
+        return Ok(false);
+    }
+    crate::config::write_atomic_text(&windows_widget_payload_path(), payload_json, false)?;
+    match crate::windows_widget_provider::update_pinned_widgets(payload_json) {
+        Ok(0) => {}
+        Ok(widgets) => {
+            if !APP_DELIVERY_RECORDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                let diagnostic = format!(
+                    "Windows Widgets Board card delivered \
+                     extra.releaseCheck=v1.4.0/windows-widgets-board source=app widgets={widgets}"
+                );
+                crate::append_native_log_line(app, &diagnostic);
+            }
+        }
+        Err(error) => {
+            if !UPDATE_FAILURE_RECORDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::warn!("Windows Widgets Board update failed: {error}");
+            }
+        }
+    }
+    Ok(true)
+}
+
+pub(crate) fn redact_windows_widget_for_app_lock(app: &tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        let payload = crate::windows_widget_card::locked_desktop_widget_payload_json();
+        let _ = publish_windows_widget_payload(app, &payload);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -46,34 +91,17 @@ pub(crate) fn write_windows_widget_payload(
     app: tauri::AppHandle,
     payload_json: String,
 ) -> Result<bool, String> {
+    let effective = crate::windows_widget_card::effective_widget_payload_json(
+        &payload_json,
+        crate::app_lock::is_enabled() || crate::app_lock::is_locked(),
+    );
     #[cfg(target_os = "windows")]
     {
-        if !crate::install::is_windows_store_install() {
-            return Ok(false);
-        }
-        crate::config::write_atomic_text(&windows_widget_payload_path(), &payload_json, false)?;
-        match crate::windows_widget_provider::update_pinned_widgets(&payload_json) {
-            Ok(0) => {}
-            Ok(widgets) => {
-                if !APP_DELIVERY_RECORDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    let diagnostic = format!(
-                        "Windows Widgets Board card delivered \
-                         extra.releaseCheck=v1.4.0/windows-widgets-board source=app widgets={widgets}"
-                    );
-                    crate::append_native_log_line(&app, &diagnostic);
-                }
-            }
-            Err(error) => {
-                if !UPDATE_FAILURE_RECORDED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    log::warn!("Windows Widgets Board update failed: {error}");
-                }
-            }
-        }
-        Ok(true)
+        publish_windows_widget_payload(&app, &effective)
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (app, payload_json);
+        let _ = (app, effective);
         Ok(false)
     }
 }

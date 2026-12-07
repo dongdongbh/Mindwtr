@@ -3,7 +3,7 @@ use crate::windows_widget_bindings::{
     WidgetContextChangedArgs, WidgetManager, WidgetSize, WidgetUpdateRequestOptions,
 };
 use crate::windows_widget_card::{
-    widgets_board_action_link, widgets_board_card_data, WidgetsBoardSize,
+    widgets_board_action_link, widgets_board_card_data_for_lock_state, WidgetsBoardSize,
     WIDGETS_BOARD_CARD_TEMPLATE,
 };
 use std::path::PathBuf;
@@ -22,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY
 
 pub(crate) struct WidgetsBoardProviderHost {
     pub(crate) payload_path: PathBuf,
+    pub(crate) is_app_lock_enabled: fn() -> bool,
     pub(crate) record_release_check: fn(&str),
 }
 
@@ -42,14 +43,20 @@ fn deliver_card(
     widget_id: &HSTRING,
     size: WidgetsBoardSize,
     payload_json: Option<&str>,
+    app_lock_active: bool,
 ) -> Result<()> {
     let options = WidgetUpdateRequestOptions::CreateInstance(widget_id)?;
     options.SetTemplate(&HSTRING::from(WIDGETS_BOARD_CARD_TEMPLATE))?;
-    options.SetData(&HSTRING::from(widgets_board_card_data(payload_json, size)))?;
+    options.SetData(&HSTRING::from(widgets_board_card_data_for_lock_state(
+        payload_json,
+        size,
+        app_lock_active,
+    )))?;
     WidgetManager::GetDefault()?.UpdateWidget(&options)
 }
 
 pub(crate) fn update_pinned_widgets(payload_json: &str) -> Result<usize> {
+    let app_lock_active = crate::app_lock::is_enabled() || crate::app_lock::is_locked();
     let infos = WidgetManager::GetDefault()?.GetWidgetInfos()?;
     let mut delivered = 0;
     for info in infos.iter().flatten() {
@@ -58,6 +65,7 @@ pub(crate) fn update_pinned_widgets(payload_json: &str) -> Result<usize> {
             &context.Id()?,
             board_size(context.Size()?),
             Some(payload_json),
+            app_lock_active,
         )?;
         delivered += 1;
     }
@@ -78,10 +86,22 @@ fn record_once(flag: &AtomicBool, message: &str) {
 
 fn deliver_from_saved_payload(context: &WidgetContext) -> Result<WidgetsBoardSize> {
     let size = board_size(context.Size()?);
-    let payload_json = PROVIDER_HOST
+    let app_lock_active = PROVIDER_HOST
         .get()
-        .and_then(|host| std::fs::read_to_string(&host.payload_path).ok());
-    deliver_card(&context.Id()?, size, payload_json.as_deref())?;
+        .is_some_and(|host| (host.is_app_lock_enabled)());
+    let payload_json = if app_lock_active {
+        None
+    } else {
+        PROVIDER_HOST
+            .get()
+            .and_then(|host| std::fs::read_to_string(&host.payload_path).ok())
+    };
+    deliver_card(
+        &context.Id()?,
+        size,
+        payload_json.as_deref(),
+        app_lock_active,
+    )?;
     let size_label = size.label();
     let diagnostic = format!(
         "Windows Widgets Board card delivered \

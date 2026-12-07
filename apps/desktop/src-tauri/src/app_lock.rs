@@ -211,6 +211,8 @@ fn engage(app: &tauri::AppHandle) -> bool {
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(NEUTRAL_TRAY_TOOLTIP));
     }
+    crate::windows_widget::redact_windows_widget_for_app_lock(app);
+    crate::macos_widget::redact_macos_widget_for_app_lock();
     true
 }
 
@@ -375,6 +377,9 @@ pub(crate) async fn set_app_lock_enabled(
     .map_err(|error| error.to_string())??;
     if !enabled {
         LOCKED.store(false, Ordering::SeqCst);
+    } else {
+        crate::windows_widget::redact_windows_widget_for_app_lock(&app);
+        crate::macos_widget::redact_macos_widget_for_app_lock();
     }
     Ok(AppLockOutcome::Success)
 }

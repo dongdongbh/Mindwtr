@@ -2,7 +2,8 @@
 
 
 import { type AppData, type Language, getSystemDefaultLanguage, loadStoredLanguageSync, useTaskStore } from '@mindwtr/core';
-import { buildDesktopWidgetPayload } from './desktop-widget-data';
+import { buildDesktopWidgetPayload, buildLockedDesktopWidgetPayload } from './desktop-widget-data';
+import { useAppLockStore } from './app-lock';
 import { logError, logWarn } from './app-log';
 import { isMacRuntime, isTauriRuntime, isWindowsRuntime } from './runtime';
 import { invokeNativeOr } from './tauri-invoke';
@@ -32,11 +33,20 @@ const getSystemIsDark = (): boolean => {
 };
 
 
+const shouldRedactDesktopWidget = (): boolean => {
+    const { enabled, locked } = useAppLockStore.getState();
+    return enabled || locked;
+};
+
 export async function triggerDesktopWidgetPayloadWrite(data: AppData): Promise<void> {
     const command = desktopWidgetPayloadCommand();
     if (!command) return;
     try {
-        const payload = buildDesktopWidgetPayload(data, getCurrentLanguage(), getSystemIsDark());
+        const language = getCurrentLanguage();
+        const systemIsDark = getSystemIsDark();
+        const payload = shouldRedactDesktopWidget()
+            ? buildLockedDesktopWidgetPayload(data, language, systemIsDark)
+            : buildDesktopWidgetPayload(data, language, systemIsDark);
         const hosted = await invokeNativeOr<boolean | undefined>(undefined, command, {
             payloadJson: JSON.stringify(payload),
         });
@@ -69,6 +79,7 @@ export async function triggerDesktopWidgetSyncFromStore(): Promise<void> {
 }
 
 let unsubscribeStore: (() => void) | null = null;
+let unsubscribeAppLock: (() => void) | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 
@@ -87,6 +98,15 @@ export function startDesktopWidgetSync(): () => void {
         }, DESKTOP_WIDGET_SYNC_DEBOUNCE_MS);
     });
 
+    unsubscribeAppLock = useAppLockStore.subscribe((state, prevState) => {
+        if (state.enabled === prevState.enabled && state.locked === prevState.locked) return;
+        if (debounceTimer) {
+            clearTimeout(debounceTimer);
+            debounceTimer = null;
+        }
+        void triggerDesktopWidgetSyncFromStore();
+    });
+
     return stopDesktopWidgetSync;
 }
 
@@ -97,4 +117,6 @@ export function stopDesktopWidgetSync(): void {
     }
     unsubscribeStore?.();
     unsubscribeStore = null;
+    unsubscribeAppLock?.();
+    unsubscribeAppLock = null;
 }

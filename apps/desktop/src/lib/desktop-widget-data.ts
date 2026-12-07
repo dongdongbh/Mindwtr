@@ -82,6 +82,27 @@ const resolveDesktopWidgetPalette = (themeMode: string | undefined, systemIsDark
     return isDark ? DARK_PALETTE : LIGHT_PALETTE;
 };
 
+export function buildLockedDesktopWidgetPayload(
+    data: AppData,
+    language: Language,
+    systemIsDark: boolean,
+): DesktopWidgetPayload {
+    void loadTranslations(language);
+    const tr = getTranslationsSync(language);
+    const themeMode = typeof data.settings?.theme === 'string' ? data.settings.theme : 'system';
+    const palette = resolveDesktopWidgetPalette(themeMode, systemIsDark);
+    return {
+        headerTitle: 'Mindwtr',
+        subtitle: '',
+        focusedCount: 0,
+        items: [],
+        emptyMessage: 'Unlock Mindwtr to view your focus list.',
+        captureLabel: tr['widget.capture'] ?? 'Quick capture',
+        themeMode,
+        palette,
+    };
+}
+
 export function buildDesktopWidgetPayload(data: AppData, language: Language, systemIsDark: boolean): DesktopWidgetPayload {
     void loadTranslations(language);
     const tr = getTranslationsSync(language);

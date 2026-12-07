@@ -83,35 +83,52 @@ fn macos_widget_container_dir() -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
-#[tauri::command(async)]
-pub(crate) fn write_macos_widget_payload(payload_json: String) -> Result<(), String> {
+#[cfg(target_os = "macos")]
+fn publish_macos_widget_payload(payload_json: &str) {
+    let Some(dir) = macos_widget_container_dir() else {
+        log::warn!("macOS widget: App Group container unavailable; skipping payload write");
+        return;
+    };
+    if let Err(error) = fs::create_dir_all(&dir) {
+        log::warn!("macOS widget: failed to create container dir: {error}");
+        return;
+    }
+    let final_path = dir.join(MACOS_WIDGET_PAYLOAD_FILE_NAME);
+    let tmp_path = dir.join(format!("{MACOS_WIDGET_PAYLOAD_FILE_NAME}.tmp"));
+    if let Err(error) = fs::write(&tmp_path, payload_json.as_bytes()) {
+        log::warn!("macOS widget: failed to write payload: {error}");
+        return;
+    }
+
+    if let Err(error) = fs::rename(&tmp_path, &final_path) {
+        log::warn!("macOS widget: failed to publish payload: {error}");
+        return;
+    }
+    unsafe { mindwtr_reload_widgets() };
+}
+
+pub(crate) fn redact_macos_widget_for_app_lock() {
     #[cfg(target_os = "macos")]
     {
-        let Some(dir) = macos_widget_container_dir() else {
-            log::warn!("macOS widget: App Group container unavailable; skipping payload write");
-            return Ok(());
-        };
-        if let Err(error) = fs::create_dir_all(&dir) {
-            log::warn!("macOS widget: failed to create container dir: {error}");
-            return Ok(());
-        }
-        let final_path = dir.join(MACOS_WIDGET_PAYLOAD_FILE_NAME);
-        let tmp_path = dir.join(format!("{MACOS_WIDGET_PAYLOAD_FILE_NAME}.tmp"));
-        if let Err(error) = fs::write(&tmp_path, payload_json.as_bytes()) {
-            log::warn!("macOS widget: failed to write payload: {error}");
-            return Ok(());
-        }
+        let payload = crate::windows_widget_card::locked_desktop_widget_payload_json();
+        publish_macos_widget_payload(&payload);
+    }
+}
 
-        if let Err(error) = fs::rename(&tmp_path, &final_path) {
-            log::warn!("macOS widget: failed to publish payload: {error}");
-            return Ok(());
-        }
-        unsafe { mindwtr_reload_widgets() };
+#[tauri::command(async)]
+pub(crate) fn write_macos_widget_payload(payload_json: String) -> Result<(), String> {
+    let effective = crate::windows_widget_card::effective_widget_payload_json(
+        &payload_json,
+        crate::app_lock::is_enabled() || crate::app_lock::is_locked(),
+    );
+    #[cfg(target_os = "macos")]
+    {
+        publish_macos_widget_payload(&effective);
         Ok(())
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = payload_json;
+        let _ = effective;
         Ok(())
     }
 }

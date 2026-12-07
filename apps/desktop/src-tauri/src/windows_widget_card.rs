@@ -61,11 +61,55 @@ impl DesktopWidgetPayload {
     }
 }
 
+pub(crate) fn locked_desktop_widget_payload_json() -> String {
+    json!({
+        "headerTitle": "Mindwtr",
+        "subtitle": "",
+        "focusedCount": 0,
+        "items": [],
+        "emptyMessage": "Unlock Mindwtr to view your focus list.",
+        "captureLabel": "Quick capture",
+        "themeMode": "system",
+        "palette": {
+            "background": "#F8FAFC",
+            "card": "#FFFFFF",
+            "border": "#CBD5E1",
+            "text": "#0F172A",
+            "mutedText": "#475569",
+            "accent": "#2563EB",
+            "onAccent": "#FFFFFF"
+        }
+    })
+    .to_string()
+}
+
+pub(crate) fn effective_widget_payload_json(payload_json: &str, app_lock_active: bool) -> String {
+    if app_lock_active {
+        locked_desktop_widget_payload_json()
+    } else {
+        payload_json.to_string()
+    }
+}
+
 pub(crate) fn widgets_board_card_data(
     payload_json: Option<&str>,
     size: WidgetsBoardSize,
 ) -> String {
-    let payload = payload_json
+    widgets_board_card_data_for_lock_state(payload_json, size, false)
+}
+
+pub(crate) fn widgets_board_card_data_for_lock_state(
+    payload_json: Option<&str>,
+    size: WidgetsBoardSize,
+    app_lock_active: bool,
+) -> String {
+    let locked_payload = app_lock_active.then(locked_desktop_widget_payload_json);
+    let effective_json = if app_lock_active {
+        locked_payload.as_deref()
+    } else {
+        payload_json
+    };
+    let payload = effective_json
         .and_then(|json| serde_json::from_str::<DesktopWidgetPayload>(json).ok())
         .unwrap_or_else(DesktopWidgetPayload::before_first_save);
     let items: Vec<_> = payload
@@ -295,5 +339,32 @@ mod tests {
                 "{data}"
             );
         }
+    }
+
+    #[test]
+    fn app_lock_redacts_desktop_widget_payload_and_board_card_data() {
+        let secret = json!({
+            "headerTitle": "Today",
+            "subtitle": "Inbox: 2",
+            "focusedCount": 1,
+            "items": [{"id": "task-1", "title": "Confidential brief", "statusLabel": "Next"}],
+            "emptyMessage": "All clear",
+            "captureLabel": "Quick capture"
+        })
+        .to_string();
+        let redacted_json = effective_widget_payload_json(&secret, true);
+        let redacted: serde_json::Value = serde_json::from_str(&redacted_json).unwrap();
+        assert_eq!(redacted["items"], json!([]));
+        assert_eq!(redacted["focusedCount"], json!(0));
+        assert_eq!(redacted["subtitle"], json!(""));
+        assert!(!redacted_json.contains("Confidential brief"));
+        assert_eq!(effective_widget_payload_json(&secret, false), secret);
+
+        let card_json =
+            widgets_board_card_data_for_lock_state(Some(&secret), WidgetsBoardSize::Large, true);
+        let card: serde_json::Value = serde_json::from_str(&card_json).unwrap();
+        assert_eq!(card["items"], json!([]));
+        assert_eq!(card["showEmptyMessage"], json!(true));
+        assert!(!card_json.contains("Confidential brief"));
     }
 }
