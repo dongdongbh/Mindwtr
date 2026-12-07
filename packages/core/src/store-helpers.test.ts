@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+    applyProjectLifecycleTransition,
     buildEntityMap,
     clearDeletedTaskProjectArchiveMetadata,
     computeProjectDerivedState,
@@ -553,6 +554,72 @@ describe('project archive restore helpers', () => {
         });
 
         expect(restoreTaskFromProjectArchive(task, '2026-01-06T00:00:00.000Z', 'device-b')).toBe(task);
+    });
+
+    it('retires stale projectArchivedAt and non-archived archivedAt when reactivating a project with edited tasks', () => {
+        const archivedAt = '2026-01-05T00:00:00.000Z';
+        const editedAt = '2026-01-05T12:00:00.000Z';
+        const restoredAt = '2026-01-06T00:00:00.000Z';
+        const project: Project = {
+            id: 'project-1',
+            title: 'Archived project',
+            status: 'archived',
+            color: '#3b82f6',
+            order: 0,
+            tagIds: [],
+            archivedAt,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: archivedAt,
+        };
+        const untouchedTask = createTask('untouched-task', 'project-1', 0, {
+            status: 'done',
+            completedAt: archivedAt,
+            archivedAt,
+            statusBeforeProjectArchive: 'next',
+            completedAtBeforeProjectArchive: null,
+            isFocusedTodayBeforeProjectArchive: false,
+            projectArchivedAt: archivedAt,
+            updatedAt: archivedAt,
+            rev: 2,
+        });
+        const editedDoneTask = createTask('edited-done-task', 'project-1', 1, {
+            status: 'done',
+            completedAt: editedAt,
+            archivedAt,
+            statusBeforeProjectArchive: 'waiting',
+            completedAtBeforeProjectArchive: null,
+            isFocusedTodayBeforeProjectArchive: true,
+            projectArchivedAt: archivedAt,
+            updatedAt: editedAt,
+            rev: 4,
+        });
+
+        const transition = applyProjectLifecycleTransition(
+            project,
+            { status: 'active' },
+            [untouchedTask, editedDoneTask],
+            [],
+            restoredAt,
+            'device-b',
+        );
+
+        const nextUntouched = transition.tasks.find((task) => task.id === 'untouched-task')!;
+        expect(nextUntouched.status).toBe('next');
+        expect(nextUntouched.archivedAt).toBeUndefined();
+        expect(nextUntouched.projectArchivedAt).toBeUndefined();
+        expect(nextUntouched.rev).toBe(3);
+
+        const nextEdited = transition.tasks.find((task) => task.id === 'edited-done-task')!;
+        expect(nextEdited.status).toBe('done');
+        expect(nextEdited.completedAt).toBe(editedAt);
+        expect(nextEdited.archivedAt).toBeUndefined();
+        expect(nextEdited.projectArchivedAt).toBeUndefined();
+        expect(nextEdited.statusBeforeProjectArchive).toBeUndefined();
+        expect(nextEdited.completedAtBeforeProjectArchive).toBeUndefined();
+        expect(nextEdited.isFocusedTodayBeforeProjectArchive).toBeUndefined();
+        expect(nextEdited.updatedAt).toBe(restoredAt);
+        expect(nextEdited.rev).toBe(5);
+        expect(nextEdited.revBy).toBe('device-b');
     });
 
     it('restores only sections hidden by project archive', () => {
