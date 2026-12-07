@@ -241,6 +241,28 @@ function validateProjectPropValues(value: Record<string, unknown>): string | nul
     return 'Invalid project taskSortBy';
 }
 
+function validateAreaPropValues(value: Record<string, unknown>): string | null {
+    if (hasOwnField(value, 'name') && typeof value.name !== 'string') {
+        return 'Invalid area name';
+    }
+    if (hasOwnField(value, 'color') && value.color !== undefined && value.color !== null) {
+        if (typeof value.color !== 'string' || value.color.trim().length > 64) {
+            return 'Invalid area color';
+        }
+    }
+    if (hasOwnField(value, 'icon') && value.icon !== undefined && value.icon !== null) {
+        if (typeof value.icon !== 'string' || value.icon.trim().length > 64) {
+            return 'Invalid area icon';
+        }
+    }
+    if (hasOwnField(value, 'order') && value.order !== undefined) {
+        if (typeof value.order !== 'number' || !Number.isFinite(value.order)) {
+            return 'Invalid area order';
+        }
+    }
+    return null;
+}
+
 function isValidIsoTimestamp(value: unknown): boolean {
     if (typeof value !== 'string' || value.trim().length === 0) return false;
     const parsed = Date.parse(value);
@@ -566,6 +588,7 @@ const ENTITY_PROPS_CONFIG: Record<EntityPropsKind, EntityPropsConfigEntry> = {
             create: CLOUD_AREA_CREATION_ALLOWED_PROP_KEYS as ReadonlySet<string>,
             patch: CLOUD_AREA_PATCH_ALLOWED_PROP_KEYS as ReadonlySet<string>,
         },
+        validateValues: validateAreaPropValues,
     },
 };
 

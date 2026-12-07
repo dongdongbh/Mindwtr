@@ -4311,6 +4311,79 @@ describe('cloud server api', () => {
         expect((await areasList.json()).total).toBe(1);
     });
 
+    test('validates /v1/areas inputs, reuses live duplicates, rejects rename collisions, normalizes nulls, and repaints child projects', async () => {
+        const headers = { ...authHeaders, 'content-type': 'application/json' };
+        const invalidColor = await fetch(`${baseUrl}/v1/areas`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ name: 'Health', props: { color: 123 } }),
+        });
+        expect(invalidColor.status).toBe(400);
+
+        const created = await fetch(`${baseUrl}/v1/areas`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ name: 'Health', props: { color: '#22c55e', icon: null } }),
+        });
+        expect(created.status).toBe(201);
+        const healthArea = (await created.json()).area;
+        expect(healthArea.color).toBe('#22c55e');
+        expect(healthArea.icon).toBeUndefined();
+
+        const duplicate = await fetch(`${baseUrl}/v1/areas`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ name: '  health  ', props: { color: '#ef4444' } }),
+        });
+        expect(duplicate.status).toBe(200);
+        const reused = (await duplicate.json()).area;
+        expect(reused.id).toBe(healthArea.id);
+        expect(reused.color).toBe('#22c55e');
+
+        const second = await fetch(`${baseUrl}/v1/areas`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ name: 'Home' }),
+        });
+        expect(second.status).toBe(201);
+        const homeArea = (await second.json()).area;
+
+        const collision = await fetch(`${baseUrl}/v1/areas/${encodeURIComponent(homeArea.id)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ name: 'HEALTH' }),
+        });
+        expect(collision.status).toBe(409);
+
+        const inheritedProjectRes = await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Run 5k', props: { areaId: healthArea.id } }),
+        });
+        const inheritedProject = (await inheritedProjectRes.json()).project;
+        const overriddenProjectRes = await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ title: 'Gym', props: { areaId: healthArea.id, colorOverride: '#a855f7' } }),
+        });
+        const overriddenProject = (await overriddenProjectRes.json()).project;
+
+        const recolor = await fetch(`${baseUrl}/v1/areas/${encodeURIComponent(healthArea.id)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ color: '#ef4444', icon: null }),
+        });
+        expect(recolor.status).toBe(200);
+        const recoloredArea = (await recolor.json()).area;
+        expect(recoloredArea.color).toBe('#ef4444');
+        expect(recoloredArea.icon).toBeUndefined();
+
+        const inheritedAfter = (await (await fetch(`${baseUrl}/v1/projects/${encodeURIComponent(inheritedProject.id)}`, { headers: authHeaders })).json()).project;
+        const overriddenAfter = (await (await fetch(`${baseUrl}/v1/projects/${encodeURIComponent(overriddenProject.id)}`, { headers: authHeaders })).json()).project;
+        expect(inheritedAfter.color).toBe('#ef4444');
+        expect(overriddenAfter.color).toBe('#a855f7');
+    });
+
     test('persists Project color override intent and null reset while rejecting invalid colors', async () => {
         const headers = { ...authHeaders, 'content-type': 'application/json' };
         const create = await fetch(`${baseUrl}/v1/projects`, { method: 'POST', headers,

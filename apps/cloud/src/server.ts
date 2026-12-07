@@ -32,6 +32,7 @@ import {
     buildQuickAddParseOptions,
     parseQuickAdd,
     parseSyncDocument,
+    planAreaColorChange,
     planSectionMoveToProject,
     repairMergedSyncReferences,
     resolveCaptureStatusForStart,
@@ -1137,12 +1138,22 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 return errorResponse(`Area name too long (max ${MAX_AREA_NAME_LENGTH} characters)`, 400);
             }
             const props = validatedProps.props as Record<string, unknown>;
+            const existingLive = data.areas.find(
+                (area) => !area.deletedAt && area.name.trim().toLowerCase() === name.toLowerCase(),
+            );
+            if (existingLive) {
+                return jsonResponse({ area: existingLive }, { status: 200 });
+            }
             const rawOrder = props.order;
-            const { order: _order, ...restProps } = props;
+            const { order: _order, color: rawColor, icon: rawIcon, ...restProps } = props;
+            const color = typeof rawColor === 'string' && rawColor.trim() ? rawColor.trim() : undefined;
+            const icon = typeof rawIcon === 'string' && rawIcon.trim() ? rawIcon.trim() : undefined;
             return {
                 id: generateUUID(),
                 name,
                 ...restProps,
+                ...(color !== undefined ? { color } : {}),
+                ...(icon !== undefined ? { icon } : {}),
                 order: typeof rawOrder === 'number' && Number.isFinite(rawOrder) ? rawOrder : nextOrder(data.areas),
                 createdAt: nowIso,
                 updatedAt: nowIso,
@@ -1150,18 +1161,53 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 revBy: CLOUD_API_REV_BY,
             };
         },
-        patchEntity: (bodyRecord, existing: Area, _data, nowIso): Area | Response => {
+        patchEntity: (bodyRecord, existing: Area, data, nowIso): Area | Response => {
             const validatedPatch = validateEntityProps('area', 'patch', bodyRecord);
             if (!validatedPatch.ok) return errorResponse(validatedPatch.error, 400);
-            const updates = validatedPatch.props;
+            const updates = validatedPatch.props as Record<string, unknown>;
             if (typeof updates.name === 'string' && !updates.name.trim()) return errorResponse('Missing area name');
-            if (typeof updates.name === 'string' && updates.name.length > MAX_AREA_NAME_LENGTH) {
+            if (typeof updates.name === 'string' && updates.name.trim().length > MAX_AREA_NAME_LENGTH) {
                 return errorResponse(`Area name too long (max ${MAX_AREA_NAME_LENGTH} characters)`, 400);
+            }
+            const nextName = typeof updates.name === 'string' ? updates.name.trim() : existing.name;
+            if (typeof updates.name === 'string') {
+                const collision = data.areas.find(
+                    (area) => area.id !== existing.id
+                        && !area.deletedAt
+                        && area.name.trim().toLowerCase() === nextName.toLowerCase(),
+                );
+                if (collision) {
+                    return errorResponse('Area name already exists', 409);
+                }
+            }
+            const hasColor = Object.prototype.hasOwnProperty.call(updates, 'color');
+            const hasIcon = Object.prototype.hasOwnProperty.call(updates, 'icon');
+            const nextColor = hasColor
+                ? (typeof updates.color === 'string' && updates.color.trim() ? updates.color.trim() : undefined)
+                : existing.color;
+            const nextIcon = hasIcon
+                ? (typeof updates.icon === 'string' && updates.icon.trim() ? updates.icon.trim() : undefined)
+                : existing.icon;
+            const colorChanged = hasColor && nextColor !== existing.color;
+            if (colorChanged) {
+                const planned = planAreaColorChange(
+                    { ...existing, name: nextName },
+                    data.projects,
+                    nextColor,
+                    CLOUD_API_REV_BY,
+                    nowIso,
+                    2,
+                );
+                if (planned.projectsChanged) {
+                    data.projects = planned.projects;
+                }
             }
             return {
                 ...existing,
-                ...updates,
-                name: typeof updates.name === 'string' ? updates.name.trim() : existing.name,
+                ...(updates as Partial<Area>),
+                name: nextName,
+                color: nextColor,
+                icon: nextIcon,
                 updatedAt: nowIso,
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
