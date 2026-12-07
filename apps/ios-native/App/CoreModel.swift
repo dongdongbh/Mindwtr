@@ -11860,6 +11860,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try validateForegroundSyncReply(result)
         } catch is CancellationError {
             return await finishBackgroundSync(run, .failed, "cancelled")
+        } catch let refusal as CoreHostRejection {
+            await logSyncEndedWithoutRestart(owner.reason.command, refused: refusal)
+            return await finishBackgroundSync(run, .failed, "busy")
         } catch {
             requireSettingsSyncRestart(owner.host)
             return await finishBackgroundSync(run, .failed, "unconfirmed")
@@ -14858,6 +14861,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func runSettingsSyncDirectory(_ owner: SettingsSyncDirectoryOwner, command: String, extra: CoreObject, bookmark: Data?) async {
         var accepted = false
+        let tracksLongCommand = command == "syncNow"
+        if tracksLongCommand { settingsSyncLongCommand = command }
+        defer {
+            if tracksLongCommand && settingsSyncLongCommand == command { settingsSyncLongCommand = nil }
+        }
         do {
             guard settingsSyncDirectoryCurrent(owner), settingsSyncOpeningRevision == owner.revision else { throw CancellationError() }
             var input = extra
@@ -14866,6 +14874,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if command != "continueSyncWithoutFiles" { settingsSyncMissingFilesRoute = (true, bookmark) }
             accepted = true
             let raw = try await owner.host.foregroundDirectorySyncSettings(command: command, requestJSON: try json(input), pickedBookmark: bookmark)
+            if settingsSyncDetached == owner.session {
+                let result = try decode(raw)
+                guard result["ok"] is Bool else { throw CocoaError(.coderReadCorrupt) }
+                let failure = await detachedSyncFailure(result, encryption: false, host: owner.host)
+                await finishDetachedSyncSettings(owner.host, operation: command, failure: (failure?.isEmpty == false) ? failure : nil)
+                finishSettingsSyncDirectory(owner)
+                return
+            }
             guard settingsSyncDirectoryCurrent(owner) else { throw CancellationError() }
             let result = try decode(raw)
             guard result["ok"] is Bool else { throw CocoaError(.coderReadCorrupt) }
@@ -14875,6 +14891,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await readSettingsSyncModel(resetDraft: succeeded || command == "selectSyncBackend")
             }
             guard settingsSyncDirectoryCurrent(owner) else { throw CancellationError() }
+        } catch is CancellationError {
+            if settingsSyncDetached == owner.session {
+                await finishDetachedSyncSettings(owner.host, operation: command, failure: nil)
+            }
+        } catch let refusal as CoreHostRejection {
+            settingsSyncError = label("settings.syncBusyTryAgain")
+            settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: label("settings.syncBusyTryAgain"), durationMs: 4200)
+            await logSyncEndedWithoutRestart(command, refused: refusal)
+            if settingsSyncDetached == owner.session {
+                await finishDetachedSyncSettings(owner.host, operation: command, failure: label("settings.syncBusyTryAgain"))
+            }
         } catch {
             if accepted {
                 requireSettingsSyncRestart(owner.host)

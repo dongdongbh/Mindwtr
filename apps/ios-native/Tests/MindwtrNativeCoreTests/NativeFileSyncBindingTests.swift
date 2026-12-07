@@ -958,4 +958,16 @@ final class NativeFileSyncBindingTests: XCTestCase {
             .write(to: root.appendingPathComponent("cancel-cleanup-result.json"))
     }
 
+    func testDirectorySyncSettingsThrowsCoreHostRejectionWhenSaveDraftsAreBusy() async throws {
+        let host = host(); _ = try await host.start()
+        let drafts = EditorDraftStore(databaseURL: root.appendingPathComponent("core.sqlite"))
+        try drafts.checkpoint(EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: "busy-task", generation: 1, payloadJSON: "{}"))
+        do {
+            _ = try await host.foregroundDirectorySyncSettings(command: "syncSettings", requestJSON: "{}", pickedBookmark: nil)
+            XCTFail("Expected busy directory sync settings to throw CoreHostRejection")
+        } catch let rejection as CoreHostRejection {
+            XCTAssertTrue(rejection.localizedDescription.hasPrefix("NOT_READY: Sync is busy (editor-drafts)"), rejection.localizedDescription)
+        }
+    }
+
 }

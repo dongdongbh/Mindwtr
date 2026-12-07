@@ -30432,14 +30432,14 @@ private final class Engine: @unchecked Sendable {
               requestJSON.utf8.count <= 128 * 1024, try NativeJSON.hasUniqueObjectKeys(requestJSON),
               let input = try NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
               Self.validMissingFilesAnswer(command, input, pickedBookmark: pickedBookmark, directory: true),
-              started, !closed, lockFD >= 0, !recoveryActivationPending, !invoking,
-              !fileSyncCloseFailed, fileSyncTurn == nil, foregroundCleanupCancellation == nil, !foregroundCleanupActive,
-              pending == nil, projectFileAddTurn == nil, projectDownloadTurn == nil, retainedOrdinaryTurn == nil,
-              providerCopy == nil, ordinaryMutationDepth == 0,
-              try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
-              try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000) == nil,
-              try mixedSaveFileBinding(NativeAttachmentDraftStore(databaseURL: databaseURL).url, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
-              let runtime = context else { throw Self.foregroundSyncFailure }
+              started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
+        if let reason = try foregroundSyncBusyReason() {
+            throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
+        }
+        if fileSyncTurn != nil {
+            throw CoreHostRejection(message: "NOT_READY: Sync is busy (file-sync)")
+        }
+        guard !fileSyncCloseFailed, let runtime = context else { throw Self.foregroundSyncFailure }
         try cancellation.check()
         let storage = try requireDeviceStorageAdmission(), generation = attachmentGeneration
         let names = ["@mindwtr_sync_backend", "@mindwtr_sync_path", "@mindwtr_sync_path_bookmark"]
@@ -30538,6 +30538,7 @@ private final class Engine: @unchecked Sendable {
         } catch {
             do { try closeCycle() } catch { fileSyncCloseFailed = true }
             if error is CancellationError, !fileSyncCloseFailed, NativeSyncTurnCancellation.commands.contains(command) { throw CancellationError() }
+            if !fileSyncCloseFailed, error is CoreHostRejection { throw error }
             throw Self.foregroundSyncFailure
         }
     }
