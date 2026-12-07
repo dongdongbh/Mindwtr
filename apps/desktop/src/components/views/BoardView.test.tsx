@@ -683,5 +683,26 @@ describe('BoardView', () => {
 
             expect(getByRole('button', { name: 'Show Completed column (1 tasks)' })).toBeInTheDocument();
         });
+
+        it('preserves folded column count badge and renders boardOrder-sorted cards once unfolded', () => {
+            setBoardStoreState({
+                tasks: [
+                    { ...makeTask('done-b', 'Second done', 'done'), boardOrder: 2 },
+                    { ...makeTask('done-a', 'First done', 'done'), boardOrder: 0 },
+                    { ...makeTask('done-c', 'Unordered done', 'done') },
+                ],
+            });
+
+            const { getByRole, queryByText } = renderWithProviders();
+
+            const strip = getByRole('button', { name: 'Show Completed column (3 tasks)' });
+            expect(within(strip).getByText('3')).toBeInTheDocument();
+            expect(queryByText('First done')).not.toBeInTheDocument();
+
+            fireEvent.click(strip);
+            const column = getByRole('list', { name: /completed tasks list/i });
+            expect(getRenderedTaskTitles(column, ['First done', 'Second done', 'Unordered done']))
+                .toEqual(['First done', 'Second done', 'Unordered done']);
+        });
     });
 });

@@ -1,30 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { Project, Section, Task } from '@mindwtr/core';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useTaskStore, type Project, type Section, type Task } from '@mindwtr/core';
 import { MoveSectionToProjectDialog } from './MoveSectionToProjectDialog';
-
-const mocks = vi.hoisted(() => ({
-    move: vi.fn(),
-    rows: {
-        _allProjects: [] as Project[],
-        _allSections: [] as Section[],
-        _allTasks: [] as Task[],
-        settings: { deviceId: 'dev-a' },
-    },
-}));
-
-vi.mock('@mindwtr/core', async () => {
-    const actual = await vi.importActual<typeof import('@mindwtr/core')>('@mindwtr/core');
-    return {
-        ...actual,
-        useTaskStore: {
-            getState: () => ({
-                moveSectionToProject: mocks.move,
-                ...mocks.rows,
-            }),
-        },
-    };
-});
 
 const now = '2026-12-04T12:00:00.000Z';
 const source: Project = { id: 'p-src', title: 'Source', status: 'active', color: '#3b82f6', order: 0, tagIds: [], createdAt: now, updatedAt: now };
@@ -35,19 +12,25 @@ const task: Task = { id: 't-1', title: 'Ship', status: 'next', tags: [], context
 const t = (key: string) => key;
 
 describe('MoveSectionToProjectDialog', () => {
+    const moveMock = vi.fn();
+
     beforeEach(() => {
-        mocks.move.mockReset();
-        mocks.rows = {
+        moveMock.mockReset();
+        useTaskStore.setState({
+            moveSectionToProject: moveMock as unknown as ReturnType<typeof useTaskStore.getState>['moveSectionToProject'],
+            projects: [source, destination, archived],
+            sections: [section],
+            tasks: [task],
             _allProjects: [source, destination, archived],
             _allSections: [section],
             _allTasks: [task],
             settings: { deviceId: 'dev-a' },
-        };
+        });
     });
 
     it('lists only eligible destination projects, previews move, and calls moveSectionToProject', async () => {
         const onSuccess = vi.fn();
-        mocks.move.mockResolvedValue({ success: true, receipt: {}, sectionId: 's-1', sourceProjectId: 'p-src', destinationProjectId: 'p-dst' });
+        moveMock.mockResolvedValue({ success: true, receipt: {}, sectionId: 's-1', sourceProjectId: 'p-src', destinationProjectId: 'p-dst' });
 
         render(
             <MoveSectionToProjectDialog
@@ -69,11 +52,39 @@ describe('MoveSectionToProjectDialog', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Move to project…' }));
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-        expect(mocks.move).toHaveBeenCalledTimes(1);
+        expect(moveMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates the move preview reactively when store tasks change while open', () => {
+        render(
+            <MoveSectionToProjectDialog
+                section={section}
+                projects={[source, destination, archived]}
+                onCancel={vi.fn()}
+                onSuccess={vi.fn()}
+                t={t}
+            />,
+        );
+
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p-dst' } });
+        expect(screen.getByText('Move "Phase 2" (1 tasks) to Destination.')).toBeInTheDocument();
+
+        const extraTask: Task = { ...task, id: 't-2', title: 'Verify' };
+        act(() => {
+            useTaskStore.setState({
+                tasks: [task, extraTask],
+                _allTasks: [task, extraTask],
+            });
+        });
+
+        expect(screen.getByText('Move "Phase 2" (2 tasks) to Destination.')).toBeInTheDocument();
     });
 
     it('shows empty state when no other editable projects exist', () => {
-        mocks.rows._allProjects = [source, archived];
+        useTaskStore.setState({
+            projects: [source, archived],
+            _allProjects: [source, archived],
+        });
         render(
             <MoveSectionToProjectDialog
                 section={section}

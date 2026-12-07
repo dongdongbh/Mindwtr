@@ -27,7 +27,9 @@ export function MoveSectionToProjectDialog({ section, projects, onCancel, onSucc
     const [retryOnly, setRetryOnly] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const { _allProjects, _allSections, _allTasks } = useTaskStore.getState();
+    const _allProjects = useTaskStore((state) => state._allProjects);
+    const _allSections = useTaskStore((state) => state._allSections);
+    const _allTasks = useTaskStore((state) => state._allTasks);
     const previewDestination = useMemo(
         () => createSectionMoveToProjectPreviewer({ _allProjects, _allSections, _allTasks }, section.id),
         [_allProjects, _allSections, _allTasks, section.id],

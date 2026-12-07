@@ -97,6 +97,7 @@ function DroppableColumn({
     id,
     label,
     tasks,
+    taskCount,
     emptyState,
     onQuickAdd,
     dragLabel,
@@ -109,6 +110,7 @@ function DroppableColumn({
     id: TaskStatus;
     label: string;
     tasks: Task[];
+    taskCount: number;
     emptyState: { title: string; body: string; action: string };
     onQuickAdd: (status: TaskStatus) => void;
     dragLabel: string;
@@ -134,7 +136,7 @@ function DroppableColumn({
             {folded ? (
                 <>
                     <ChevronsLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{tasks.length}</span>
+                    <span className="text-[11px] font-medium bg-muted/60 px-1.5 py-0.5 rounded-full">{taskCount}</span>
                     <span className="text-sm font-semibold text-foreground [writing-mode:vertical-rl] whitespace-nowrap">{label}</span>
                 </>
             ) : (
@@ -160,7 +162,7 @@ function DroppableColumn({
                 {folded ? null : (
                     <h3 className="font-semibold flex flex-1 items-center justify-between text-sm">
                         {label}
-                        <span className="text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{tasks.length}</span>
+                        <span className="text-[11px] font-medium bg-muted/60 px-2 py-0.5 rounded-full text-muted-foreground">{taskCount}</span>
                     </h3>
                 )}
                 {toggleButton}
@@ -456,41 +458,81 @@ export function BoardView() {
         [projectOrderMap],
     );
 
-    const getColumnTasks = React.useCallback((status: TaskStatus) => {
-        let list = filteredTasks.filter((task) => task.status === status);
-        if (status === 'next') {
-            list = list.filter((task) => (
-                !computeSequential || !isTaskSequenceBlocked(task, sequencing, sequentialProjectFirstTasks)
-            ));
-            if (sortBy === 'default') {
-                list = sortByProjectOrder(list);
+    const foldedColumnSet = React.useMemo(
+        () => new Set<TaskStatus>(foldedColumns),
+        [foldedColumns],
+    );
+
+    const { columnTasksByStatus, columnCountsByStatus, totalVisibleCount } = React.useMemo(() => {
+        const buckets: Record<TaskStatus, Task[]> = {
+            inbox: [],
+            next: [],
+            waiting: [],
+            someday: [],
+            reference: [],
+            done: [],
+            archived: [],
+        };
+        const counts: Record<TaskStatus, number> = {
+            inbox: 0,
+            next: 0,
+            waiting: 0,
+            someday: 0,
+            reference: 0,
+            done: 0,
+            archived: 0,
+        };
+        for (const task of filteredTasks) {
+            if (!COLUMN_STATUSES.includes(task.status)) continue;
+            if (
+                task.status === 'next'
+                && computeSequential
+                && isTaskSequenceBlocked(task, sequencing, sequentialProjectFirstTasks)
+            ) {
+                continue;
+            }
+            counts[task.status] += 1;
+            if (!foldedColumnSet.has(task.status)) {
+                buckets[task.status].push(task);
             }
         }
-        return sortBy === 'default' ? sortTasksByBoardOrder(list) : list;
-    }, [computeSequential, filteredTasks, sequencing, sequentialProjectFirstTasks, sortBy, sortByProjectOrder]);
+        for (const status of COLUMN_STATUSES) {
+            if (foldedColumnSet.has(status) || buckets[status].length <= 1) continue;
+            if (sortBy === 'default') {
+                const ordered = status === 'next' ? sortByProjectOrder(buckets[status]) : buckets[status];
+                buckets[status] = sortTasksByBoardOrder(ordered);
+            }
+        }
+        const total = COLUMN_STATUSES.reduce((sum, status) => sum + counts[status], 0);
+        return {
+            columnTasksByStatus: buckets,
+            columnCountsByStatus: counts,
+            totalVisibleCount: total,
+        };
+    }, [computeSequential, filteredTasks, foldedColumnSet, sequencing, sequentialProjectFirstTasks, sortBy, sortByProjectOrder]);
+
+    const getColumnTasks = React.useCallback(
+        (status: TaskStatus) => columnTasksByStatus[status] ?? [],
+        [columnTasksByStatus],
+    );
 
     const columnIdSet = React.useMemo(
         () => new Set<string>(getColumns(t).map((column) => column.id)),
         [t]
     );
 
-
-    const visibleTasks = React.useMemo(
-        () => COLUMN_STATUSES.flatMap((status) => getColumnTasks(status)),
-        [getColumnTasks],
-    );
     React.useEffect(() => {
         if (!computeSequential || sequentialPhase.current !== 'fired') return;
         sequentialPhase.current = 'committed';
         recordRendererActivity(sequentialActivity.current, 'committed', {
-            filteredCount: filteredTasks.length, visibleCount: visibleTasks.length,
+            filteredCount: filteredTasks.length, visibleCount: totalVisibleCount,
             sequentialProjectCount: sequencing.sequentialProjectIds.size + sequencing.sequentialSectionKeys.size,
             sequentialResultCount: sequentialProjectFirstTasks.size,
         });
-    }, [computeSequential, filteredTasks, visibleTasks, sequencing, sequentialProjectFirstTasks]);
+    }, [computeSequential, filteredTasks, totalVisibleCount, sequencing, sequentialProjectFirstTasks]);
     const openColumnTasks = React.useMemo(
-        () => COLUMN_STATUSES.filter((status) => !foldedColumns.includes(status)).flatMap((status) => getColumnTasks(status)),
-        [foldedColumns, getColumnTasks],
+        () => COLUMN_STATUSES.filter((status) => !foldedColumnSet.has(status)).flatMap((status) => columnTasksByStatus[status]),
+        [foldedColumnSet, columnTasksByStatus],
     );
     const [selectedTaskIndex, setSelectedTaskIndex] = React.useState(0);
     useTaskListScope({
@@ -708,22 +750,24 @@ export function BoardView() {
                             sensors={sensors}
                         >
                             {COLUMNS.map((col) => {
-                                const columnTasks = getColumnTasks(col.id);
+                                const columnTasks = columnTasksByStatus[col.id];
+                                const columnCount = columnCountsByStatus[col.id];
                                 return (
                                     <DroppableColumn
                                         key={col.id}
                                         id={col.id}
                                         label={col.label}
                                         tasks={columnTasks}
+                                        taskCount={columnCount}
                                         emptyState={getEmptyState(col.id)}
                                         onQuickAdd={openQuickAdd}
                                         dragLabel={tFallback(t, 'board.dragTask', 'Drag task')}
                                         compact={isDense}
-                                        folded={foldedColumns.includes(col.id)}
+                                        folded={foldedColumnSet.has(col.id)}
                                         onToggleFold={toggleColumnFold}
                                         showColumnLabel={formatI18nTemplate(
                                             tFallback(t, 'board.showColumn', 'Show {column} column ({count} tasks)'),
-                                            { column: col.label, count: columnTasks.length },
+                                            { column: col.label, count: columnCount },
                                         )}
                                         hideColumnLabel={formatI18nTemplate(
                                             tFallback(t, 'board.hideColumn', 'Hide {column} column'),

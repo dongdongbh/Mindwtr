@@ -459,7 +459,16 @@ export function matchesGlobalQuickAddShortcut(
         return false;
     }
     const expectedCode = shortcutKeyToEventCode(parsed.key);
-    if (!expectedCode || event.code !== expectedCode) {
+    if (!expectedCode) {
+        return false;
+    }
+    if (/^[A-Z]$/.test(parsed.key)) {
+        const eventLetter = singleAsciiLetter(event.key);
+        const matchesLetter = eventLetter ? eventLetter === parsed.key : event.code === expectedCode;
+        if (!matchesLetter) {
+            return false;
+        }
+    } else if (event.code !== expectedCode) {
         return false;
     }
     if (event.altKey !== parsed.alt || event.shiftKey !== parsed.shift) {

@@ -74,6 +74,36 @@ describe('global quick add shortcut', () => {
         ).toBe(false);
     });
 
+    it('matches layout-produced ASCII letters on non-QWERTY layouts and falls back to physical code for non-Latin or Option keys', () => {
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyQ', key: 'A', ctrlKey: true, shiftKey: true }),
+                GLOBAL_QUICK_ADD_SHORTCUT_LEGACY
+            )
+        ).toBe(true);
+
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyA', key: 'Q', ctrlKey: true, shiftKey: true }),
+                GLOBAL_QUICK_ADD_SHORTCUT_LEGACY
+            )
+        ).toBe(false);
+
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyA', key: 'å', ctrlKey: true, altKey: true }),
+                'Control+Alt+A'
+            )
+        ).toBe(true);
+
+        expect(
+            matchesGlobalQuickAddShortcut(
+                new KeyboardEvent('keydown', { code: 'KeyM', key: 'ь', ctrlKey: true, altKey: true }),
+                GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT
+            )
+        ).toBe(true);
+    });
+
     it('uses platform-aware defaults and labels for options', () => {
         const macLabels = getGlobalQuickAddShortcutOptions(translateEnglish, { isMac: true }).map((option) => option.label);
         const nonMacLabels = getGlobalQuickAddShortcutOptions(translateEnglish, { isMac: false }).map((option) => option.label);
