@@ -126,5 +126,10 @@ describe('task-domain', () => {
       dueReminderLeadMinutes: 0,
       recurrence: undefined,
     });
+
+    expect(() => normalizeMcpAddTaskInput({
+      title: 'Bad links',
+      attachments: [{ title: 'Bad', uri: '' }],
+    }, { attachmentsMode: 'inputs' })).toThrow('Invalid task link attachments.');
   });
 });

@@ -183,9 +183,8 @@ export function normalizeMcpProjectRow(project: CoreProject): Project {
 }
 
 export type NormalizeMcpAddTaskOptions = {
-  attachmentsMode?: 'build' | 'inputs' | 'none';
+  attachmentsMode?: 'build' | 'inputs';
   parseStatus?: (value: string | undefined) => TaskStatus | undefined;
-  preserveZeroLeadMinutes?: boolean;
 };
 
 export function normalizeMcpAddTaskInput(
@@ -204,10 +203,14 @@ export function normalizeMcpAddTaskInput(
   }
   const attachmentsMode = options.attachmentsMode ?? 'build';
   let attachments: unknown = undefined;
-  if (attachmentsMode !== 'none' && input.attachments !== undefined) {
+  if (input.attachments !== undefined) {
     if (attachmentsMode === 'inputs') {
-      const parsed = linkAttachmentsCreateSchema.parse(input.attachments);
-      attachments = normalizeLinkAttachmentInputs(parsed);
+      try {
+        const parsed = linkAttachmentsCreateSchema.parse(input.attachments);
+        attachments = normalizeLinkAttachmentInputs(parsed);
+      } catch {
+        throw new ValidationError('Invalid task link attachments.');
+      }
     } else {
       attachments = buildLinkAttachments(input.attachments);
     }
@@ -267,8 +270,7 @@ export function normalizeMcpUpdateTaskPatch(
   if (input.dueDate !== undefined) patch.dueDate = nullableValue(input.dueDate);
   if (input.startTime !== undefined) patch.startTime = nullableValue(input.startTime);
   if (input.recurrence !== undefined) {
-    const normalizedRecurrence = normalizeNullableTaskRecurrence(input.recurrence);
-    patch.recurrence = preserveNull ? normalizedRecurrence : (normalizedRecurrence ?? undefined);
+    patch.recurrence = nullableValue(normalizeNullableTaskRecurrence(input.recurrence));
   }
   if (input.contexts !== undefined) patch.contexts = normalizeNullableTaskTokens('contexts', input.contexts) ?? [];
   if (input.tags !== undefined) patch.tags = normalizeNullableTaskTokens('tags', input.tags) ?? [];
@@ -284,22 +286,19 @@ export function normalizeMcpUpdateTaskPatch(
     if (name === 'viewSectionIds') {
       patch.viewSectionIds = normalizeViewSectionIds(value, true);
     } else if (name === 'relativeStartOffset') {
-      const normalized = normalizeNullableTaskRelativeStartOffset(value as RelativeStartOffset | null);
-      patch.relativeStartOffset = preserveNull ? normalized : (normalized ?? undefined);
+      patch.relativeStartOffset = nullableValue(normalizeNullableTaskRelativeStartOffset(value as RelativeStartOffset | null));
     } else if (name === 'timeSpentMinutes') {
-      const normalized = normalizeNullableTaskTimeSpentMinutes(value as number | null);
-      patch.timeSpentMinutes = preserveNull ? normalized : (normalized ?? undefined);
+      patch.timeSpentMinutes = nullableValue(normalizeNullableTaskTimeSpentMinutes(value as number | null));
     } else if (name === 'dueReminderLeadMinutes') {
       patch.dueReminderLeadMinutes = normalizeNullableTaskDueReminderLeadMinutes(value as number | null) ?? 0;
     } else if (name === 'startReminderLeadMinutes') {
       patch.startReminderLeadMinutes = normalizeNullableTaskStartReminderLeadMinutes(value as number | null) ?? 0;
     } else if (name === 'repeatReminderMinutes') {
-      const normalized = normalizeNullableTaskRepeatReminderMinutes(value as number | null);
-      patch.repeatReminderMinutes = preserveNull ? normalized : (normalized ?? undefined);
+      patch.repeatReminderMinutes = nullableValue(normalizeNullableTaskRepeatReminderMinutes(value as number | null));
     } else if (typeof value === 'boolean') {
       patch[name] = value;
     } else {
-      patch[name] = preserveNull ? value : (value ?? undefined);
+      patch[name] = nullableValue(value);
     }
   }
   return patch;

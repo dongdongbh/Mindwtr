@@ -85,7 +85,6 @@ const normalizeCloudData = (data: AppData | null): CloudData => ({
   settings: data?.settings && typeof data.settings === 'object' ? data.settings : {},
 });
 
-const mapProject = normalizeMcpProjectRow;
 const mapArea = (area: AppData['areas'][number]): Area => area;
 const mapSection = (section: AppData['sections'][number]): Section => section;
 const mapPerson = (person: CloudData['people'][number]): Person => person;
@@ -227,7 +226,7 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     const data = await readData();
     const project = data.projects.find((item) => item.id === input.id && (input.includeDeleted || isLive(item)));
     if (!project) throw new NotFoundError(`Project not found: ${input.id}`);
-    return mapProject(project);
+    return normalizeMcpProjectRow(project);
   };
 
   const findSection = async (input: GetSectionInput): Promise<Section> => {
@@ -255,7 +254,7 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     },
     listProjects: async () => {
       const data = await readData();
-      return data.projects.filter(isLive).map(mapProject);
+      return data.projects.filter(isLive).map(normalizeMcpProjectRow);
     },
     listViewSections: async (input = {}) => listViewSectionsFromSettings((await readData()).settings, input),
     listSections: async (input: ListSectionsInput = {}) => {
@@ -334,7 +333,7 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
         }),
       });
       logViewSectionWrite(options.logInfo, 'project', 'create', input.viewSectionIds);
-      return mapProject(result.project);
+      return normalizeMcpProjectRow(result.project);
     },
     updateProject: async (input: UpdateProjectInput) => {
       const patch: Record<string, unknown> = {};
@@ -360,13 +359,13 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
           input.attachments,
         );
         logViewSectionWrite(options.logInfo, 'project', 'update', input.viewSectionIds);
-        return mapProject(project);
+        return normalizeMcpProjectRow(project);
       }
       const result = await request<{ project: AppData['projects'][number] }>('PATCH', `/projects/${encodeURIComponent(input.id)}`, patch);
       logViewSectionWrite(options.logInfo, 'project', 'update', input.viewSectionIds);
-      return mapProject(result.project);
+      return normalizeMcpProjectRow(result.project);
     },
-    deleteProject: async (id: string) => mapProject(await deleteEntity('/projects', id, (data) => data.projects, 'Project')),
+    deleteProject: async (id: string) => normalizeMcpProjectRow(await deleteEntity('/projects', id, (data) => data.projects, 'Project')),
     addSection: async (input: AddSectionInput) => {
       const result = await request<{ section: AppData['sections'][number] }>('POST', '/sections', {
         title: input.title,
