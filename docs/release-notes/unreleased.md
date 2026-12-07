@@ -6,6 +6,8 @@ Changes collected since the latest stable release.
 
 - Projects: a section's menu now has Convert to project. It makes a new project from the section. The section name becomes the project name, the section notes become the project notes, and the tasks move into the new project in the same order with all their details. The new project goes in the same Area and gets the same status as the old project, so a section from a Someday project stays Someday. The section is removed from the old project, and nothing else there changes. Undo puts everything back. This works on desktop, Android and iOS. (#1288)
 
+- Projects: a section's menu now has Move to project. It moves the section and all its non-deleted tasks into another active project in the same order, keeps the section notes, and offers Undo. This works on desktop, Android and iOS. (#1632)
+
 - Areas: Settings › Manage › Areas is now the one place to manage Areas on desktop, iOS and Android. You can add, rename, recolor (including no color), reorder, sort A–Z or by color, and delete Areas there; renaming an Area to another Area's name merges them. On iOS and Android, each Area row has a … menu with Move up, Move down and Color: None. The project page no longer opens a separate Area manager (desktop and iOS); you still pick or add a project's Area there.
 
 - Cloud: `GET /v1/tasks` now lists tasks in status order (Inbox, Next, Waiting, Someday, Reference, Done, Archived), then by due date and creation time, before it splits them into pages. Before, tasks came back in storage order. (#1290)
@@ -118,6 +120,10 @@ Changes collected since the latest stable release.
 - Desktop and Android: the task editor and Process Inbox now show when a task was captured, as a small line such as "Captured 2 days ago". Hover it on desktop, or use TalkBack on Android, for the exact date and time.
 
 - Mindwtr is now fully available in Indonesian (Bahasa Indonesia).
+
+- Mobile: the native iOS and Android task editor now shows single-value fields (Status, Destination, Section, dates, Repeat, Priority, Energy, Estimate, and Person) on compact one-line rows that open a focused menu or sheet when tapped.
+
+- Mobile: in native Focus, the filter bar now places the Filters button, Details toggle, and saved filter chips in a consistent order so controls and saved views stay easy to reach. (#1302, #1574)
 
 - Desktop: the task editor reads like a form. Status, Destination, dates, Repeat, Priority, Energy, Estimate and Person are now one-line rows with the label on the left and the value on the right, in color; click a row (or press Enter) to change it, and date popovers show the calendar and quick dates at once. Notes sit right under the title on every app, and the in-row editor scrolls with the list while Save and Cancel stay in view. (#1302)
 - The daily anonymous diagnostics heartbeat on iOS and Android now includes the device model (for example iPhone13,2), so problems on specific devices such as foldables and tablets can be found. Turning off diagnostics in Settings stops it.
