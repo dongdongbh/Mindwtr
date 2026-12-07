@@ -46,4 +46,9 @@ class EditorNavigationTest {
         assertTrue(readOnly.closesOnNavigation(editsPending = false, covered = true))
         assertTrue(readOnly.copy(waitingFor = "Sam").closesOnNavigation(editsPending = true, covered = false))
     }
+
+    @Test fun anEditorCoveredByPhotoCaptureStaysOpenUntilCaptureEnds() {
+        assertFalse(opened.closesOnNavigation(editsPending = false, covered = true))
+        assertTrue(opened.closesOnNavigation(editsPending = false, covered = false))
+    }
 }

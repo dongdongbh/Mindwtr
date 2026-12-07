@@ -168,6 +168,9 @@ class AttachmentsModel(private val shell: InboxViewModel) {
     var view by mutableStateOf<AttachmentView?>(null); private set
 
     var launch by mutableStateOf<JSONObject?>(null); private set
+    var capturingPhoto by mutableStateOf(false); private set
+
+    fun markCapturingPhoto(active: Boolean) { capturingPhoto = active }
 
     private fun ownerJson(owner: AttachmentOwner): JSONObject = if (owner.kind == "task") {
         val editor = shell.editor?.takeIf { it.id == owner.id } ?: throw IllegalStateException("The editor closed")
@@ -518,6 +521,7 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { addPicked(owner, "image", it) } }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
+        markCapturingPhoto(false)
         val path = pendingCapturePath
         pendingCapturePath = null
         val file = path?.let(::File) ?: return@rememberLauncherForActivityResult
@@ -528,6 +532,7 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
             Log.i(CoreHost.TAG, "Native Android task photo capture cancelled releaseCheck=v1.4.0/android-take-photo outcome=cancelled")
         }
     }
+    DisposableEffect(editor.id) { onDispose { markCapturingPhoto(false) } }
     LaunchedEffect(editor.id, editor.attachmentsNow, downloading, model.busy) { if (!model.busy) readEditor() }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -550,8 +555,10 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
                         file = output
                         val uri = FileProvider.getUriForFile(context, attachmentAuthority(context), output)
                         pendingCapturePath = output.absolutePath
+                        markCapturingPhoto(true)
                         takePhoto.launch(uri)
                     } catch (failure: Exception) {
+                        markCapturingPhoto(false)
                         pendingCapturePath = null
                         runCatching { file?.delete() }
                         Log.w(CoreHost.TAG, "Native Android task photo capture unavailable releaseCheck=v1.4.0/android-take-photo outcome=unavailable error=${failure.javaClass.simpleName}")

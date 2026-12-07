@@ -829,7 +829,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var editorPickerOpen by mutableStateOf(false)
 
 
-    val editorClean get() = editor?.closesOnNavigation(editsPending, covered = editorPickerOpen || attachments.link != null || attachments.view != null
+    val editorClean get() = editor?.closesOnNavigation(editsPending, covered = editorPickerOpen || attachments.link != null || attachments.view != null || attachments.capturingPhoto
         || ai.working == "editor" || ai.answer != null || editorMenu.promoteTitle != null) ?: true
 
     private var inFlight: Pair<String, Long>? = null
