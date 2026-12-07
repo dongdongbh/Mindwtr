@@ -118,6 +118,50 @@ describe('MCP task write-surface derivation (TASK_SYNC_FIELD_SCHEMA -> Zod tool 
 
     for (const name of TASK_CREATE_FIELD_NAMES) expect(addSection).toContain(`${name}?`);
     for (const name of TASK_PATCH_FIELD_NAMES) expect(updateSection).toContain(`${name}?`);
+    const toolsSection = readme.slice(readme.indexOf('## Tools'));
+    expect(toolsSection).toContain('`reminderPolicy` accepts `inherit`, `send`, `skip`, `start`, or `due`');
+    expect(toolsSection).toContain('- `mindwtr_reopen_task`');
+    const addProjectLine = toolsSection.slice(toolsSection.indexOf('- `mindwtr_add_project`'), toolsSection.indexOf('- `mindwtr_update_project`'));
+    const updateProjectLine = toolsSection.slice(toolsSection.indexOf('- `mindwtr_update_project`'), toolsSection.indexOf('- `mindwtr_delete_project`'));
+    expect(addProjectLine).toContain('colorOverride?');
+    expect(updateProjectLine).toContain('colorOverride?');
+  });
+
+  test('registered MCP tools advertise colorOverride on project writes and mindwtr_reopen_task in Local API mode', async () => {
+    const sqliteServer = new McpServer({ name: 'sqlite-tools-test', version: '1' });
+    registerMindwtrTools(sqliteServer, {} as MindwtrService, true, { localApi: false });
+    const sqliteClient = new Client({ name: 'sqlite-tools-client', version: '1' });
+    const [sqliteClientTransport, sqliteServerTransport] = InMemoryTransport.createLinkedPair();
+    await sqliteServer.connect(sqliteServerTransport);
+    await sqliteClient.connect(sqliteClientTransport);
+
+    const apiServer = new McpServer({ name: 'api-tools-test', version: '1' });
+    registerMindwtrTools(apiServer, {} as MindwtrService, true, { localApi: true });
+    const apiClient = new Client({ name: 'api-tools-client', version: '1' });
+    const [apiClientTransport, apiServerTransport] = InMemoryTransport.createLinkedPair();
+    await apiServer.connect(apiServerTransport);
+    await apiClient.connect(apiClientTransport);
+
+    try {
+      const sqliteTools = (await sqliteClient.listTools()).tools;
+      const addProjectProps = sqliteTools.find((tool) => tool.name === 'mindwtr_add_project')?.inputSchema.properties as Record<string, unknown>;
+      const updateProjectProps = sqliteTools.find((tool) => tool.name === 'mindwtr_update_project')?.inputSchema.properties as Record<string, unknown>;
+      expect(addProjectProps).toHaveProperty('colorOverride');
+      expect(updateProjectProps).toHaveProperty('colorOverride');
+
+      const apiTools = (await apiClient.listTools()).tools;
+      const reopenTool = apiTools.find((tool) => tool.name === 'mindwtr_reopen_task');
+      expect(reopenTool).toBeDefined();
+      const reopenProps = reopenTool?.inputSchema.properties as Record<string, unknown>;
+      expect(reopenProps).toHaveProperty('id');
+      expect(reopenProps).toHaveProperty('status');
+      expect(reopenProps).toHaveProperty('expectedVersion');
+    } finally {
+      await sqliteClient.close();
+      await sqliteServer.close();
+      await apiClient.close();
+      await apiServer.close();
+    }
   });
 
 
