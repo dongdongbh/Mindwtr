@@ -2399,7 +2399,7 @@ for (const [list, prefix] of [['EDITOR_STATUSES', 'status'], ['EDITOR_PRIORITIES
 assert.match(editorUi, /for \(status in editor\.view\.statuses\)/);
 assert.match(editorUi, /editor\.view\.priorities\.forEach \{[\s\S]{0,300}?t\("priority\.\$it"\)/);
 assert.match(editorUi, /Chip\(custom, !locked, t\("recurrence\.custom"\), \{ openPicker\(MONTHLY_CUSTOM\) \}\)/);
-assert.match(editorUi, /MONTHLY_CUSTOM -> MonthlyCustomDialog\(model, editor, locked\) \{ picker = null \}/);
+assert.match(editorUi, /MONTHLY_CUSTOM -> MonthlyCustomDialog\(model, editor, locked\) \{ picker = pickerAfterMonthlyCustom\(pickerReturn\); pickerReturn = null \}/);
 assert.match(editorUi, /description = "\$\{t\("recurrence\.repeatEvery"\)\}, \$\{t\("recurrence\.monthUnit"\)\}", tag = "monthly-custom-interval"/);
 assert.match(editorUi, /rememberSaveable \{ mutableStateOf\(MonthlyCustom\.of\(recurrence\.getJSONObject\("monthlyCustom"\)\)\.save\(\)\) \}/);
 assert.match(editorUi, /val save = \{ editDraft\(recurrenceEdit\(state\.edit\(\)\)\); dismiss\(\) \}/);
@@ -4001,7 +4001,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     assert.match(model, /val editorClean get\(\) = editor\?\.closesOnNavigation\(editsPending, covered = editorPickerOpen \|\| attachments\.link != null \|\| attachments\.view != null \|\| attachments\.capturingPhoto\s+\|\| ai\.working == "editor" \|\| ai\.answer != null \|\| editorMenu\.promoteTitle != null\) \?: true/);
     assert.match(editorUi, /fun closesOnNavigation\(editsPending: Boolean, covered: Boolean\) = readOnly \|\| \(!dirty && !editsPending && waitingFor == null && !covered\)/);
-    assert.match(editorUi, /val pickerOpen = picker != null \|\| pickDate != null \|\| pickTime != null \|\| descriptionExpanded\s+DisposableEffect\(pickerOpen\) \{ editorPickerOpen = pickerOpen; onDispose \{ editorPickerOpen = false \} \}/);
+    assert.match(editorUi, /val pickerOpen = picker != null \|\| pickDate != null \|\| pickTime != null \|\| descriptionExpanded \|\| rowMenu != null\s+DisposableEffect\(pickerOpen\) \{ editorPickerOpen = pickerOpen; onDispose \{ editorPickerOpen = false \} \}/);
     assert.match(entryKt, /if \(reply\.menuText\("route"\) != null \|\| reply\.has\("capture"\) && !reply\.isNull\("capture"\) \|\| reply\.has\("captureModal"\) && !reply\.isNull\("captureModal"\)\) \{/);
 
     assert.match(entryKt, /if \(editor != null\) anyTime\(\{ it\.logLine\("Native Android task editor dismissed on navigation releaseCheck=v1\.3\.8\/native-editor-navigation", JSONObject\(\)\.put\("releaseCheck", "v1\.3\.8\/native-editor-navigation"\)\.put\("outcome", "closed-clean"\)\) \}, \{\}\)\s+closeEditor\(\)/);

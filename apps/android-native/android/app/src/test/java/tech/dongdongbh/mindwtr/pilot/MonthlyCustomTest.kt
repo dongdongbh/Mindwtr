@@ -53,4 +53,9 @@ class MonthlyCustomTest {
         assertEquals("The Last Weekday (Mon–Fri)", nth("-1", "WEEKDAY"))
         assertEquals(listOf("First", "Second", "Third", "Fourth", "Last"), MONTHLY_ORDINALS.map { ordinalLabel(it, t) })
     }
+
+    @Test fun closingCustomDialogReturnsToRecurrenceSheetWhenOpenedFromSheet() {
+        assertEquals("sheet:recurrence", pickerAfterMonthlyCustom("sheet:recurrence"))
+        assertEquals(null, pickerAfterMonthlyCustom(null))
+    }
 }

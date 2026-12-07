@@ -538,6 +538,8 @@ internal fun editorPage(tab: String) = if (tab == "view") 1 else 0
 internal fun editorPageTab(page: Int) = if (page == 1) "view" else "task"
 
 
+internal fun pickerAfterMonthlyCustom(returnPicker: String?): String? = returnPicker
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
@@ -553,6 +555,8 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     val context = LocalContext.current
     var help by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickerReturn by rememberSaveable(editor.id) { mutableStateOf<String?>(null) }
+    var rowMenu by rememberSaveable(editor.id) { mutableStateOf<String?>(null) }
     var destinationQuery by rememberSaveable(picker) { mutableStateOf("") }
 
     var formViewport by remember { mutableIntStateOf(0) }
@@ -566,7 +570,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 
     var descriptionExpanded by rememberSaveable(editor.id) { mutableStateOf(false) }
 
-    val pickerOpen = picker != null || pickDate != null || pickTime != null || descriptionExpanded
+    val pickerOpen = picker != null || pickDate != null || pickTime != null || descriptionExpanded || rowMenu != null
     DisposableEffect(pickerOpen) { editorPickerOpen = pickerOpen; onDispose { editorPickerOpen = false } }
 
     val leave = { if (editor.readOnly || (!editor.dirty && !editsPending)) closeEditor() else confirmLeave = true }
@@ -674,7 +678,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 EditorAIRows(model, locked)
 
                 val destination = editor.view.sections.flatMap { it.fields }.firstOrNull { it == "project" || it == "area" }
-                val field = @Composable { id: String -> EditorField(model, editor, id, locked, { picker = it }, { pickDate = it }, { pickTime = it },
+                val field = @Composable { id: String -> EditorField(model, editor, id, locked, { pickerReturn = null; picker = it }, { pickDate = it }, { pickTime = it },
                     { descriptionExpanded = true }, follow) }
                 val sectionContent = @Composable { fields: List<String> ->
                     val visible = fields.filter { id ->
@@ -691,7 +695,9 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                                 .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)) {
                                 group.forEachIndexed { index, id ->
                                     if (index > 0) HorizontalDivider(Modifier.padding(start = 12.dp), thickness = Dp.Hairline, color = c.border)
-                                    EditorRow(model, editor, id, locked, { picker = it })
+                                    EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id) { open ->
+                                        rowMenu = if (open) id else if (rowMenu == id) null else rowMenu
+                                    }
                                 }
                             }
                         } else {
@@ -764,10 +770,10 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             PickerItem(t("taskEdit.noSectionOption")) { editFields(mapOf("sectionId" to "")); picker = null }
             for (section in editor.view.projectSections) PickerItem(section.title) { editFields(mapOf("sectionId" to section.id)); picker = null }
         }
-        MONTHLY_CUSTOM -> MonthlyCustomDialog(model, editor, locked) { picker = null }
+        MONTHLY_CUSTOM -> MonthlyCustomDialog(model, editor, locked) { picker = pickerAfterMonthlyCustom(pickerReturn); pickerReturn = null }
         else -> picker?.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")?.let { sheetField ->
-            EditorFieldSheet(model, editor, sheetField, locked, { picker = it }, { pickDate = it }, { pickTime = it },
-                { descriptionExpanded = true }, follow) { picker = null }
+            EditorFieldSheet(model, editor, sheetField, locked, { pickerReturn = "sheet:$sheetField"; picker = it }, { pickDate = it }, { pickTime = it },
+                { descriptionExpanded = true }, follow) { pickerReturn = null; picker = null }
         }
     }
 
@@ -1741,7 +1747,7 @@ private fun InboxViewModel.editorRowValue(editor: TaskEditor, id: String): RowVa
 }
 
 @Composable
-private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit) = with(model) {
+private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit, menuOpen: Boolean, onMenuOpen: (Boolean) -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val label = editorRowLabel(id)
@@ -1749,7 +1755,6 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
     val open = rowOpens(id)
     val rowTag = if (id == "project" || id == "area") "destination" else id
     val stacked = rowStacks(LocalDensity.current.fontScale)
-    var menuOpen by remember(editor.id, id) { mutableStateOf(false) }
 
     val statusValue = editor.text("status")
     val priorityValue = editor.text("priority")
@@ -1768,7 +1773,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
     val trailingIcon = if (open == RowOpen.MENU) Lucide.ChevronDown else Lucide.ChevronRight
     val onRowClick = {
         when (open) {
-            RowOpen.MENU -> menuOpen = true
+            RowOpen.MENU -> onMenuOpen(true)
             RowOpen.PICKER -> openPicker(if (id == "section") "section" else "destination")
             RowOpen.SHEET -> openPicker("sheet:$id")
         }
@@ -1821,7 +1826,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
         open == RowOpen.MENU -> Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth()) {
                 rowSurface(Modifier.fillMaxWidth())
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = c.cardBg) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }, containerColor = c.cardBg) {
                     when (id) {
                         "status" -> {
                             for (status in editor.view.statuses) {
@@ -1832,7 +1837,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                     leadingIcon = { Icon(STATUS_ICONS[status] ?: Lucide.CircleDot, null, tint = statusTint, modifier = Modifier.size(16.dp)) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
                                     onClick = {
-                                        menuOpen = false
+                                        onMenuOpen(false)
                                         if (status == "waiting" && !active) openWaitingPrompt() else editFields(mapOf("status" to status))
                                     },
                                 )
@@ -1843,7 +1848,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                     text = { Text(t("task.completedAtPromptTitle"), style = rnText(14, 400), color = c.text) },
                                     leadingIcon = { Icon(Lucide.CalendarClock, null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
                                     onClick = {
-                                        menuOpen = false
+                                        onMenuOpen(false)
                                         completedAt.openEditor()
                                     },
                                 )
@@ -1853,7 +1858,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                             DropdownMenuItem(
                                 text = { Text(t("common.none"), style = rnText(14, if (priorityValue.isEmpty()) 600 else 400), color = c.secondaryText) },
                                 trailingIcon = if (priorityValue.isEmpty()) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                onClick = { menuOpen = false; editFields(mapOf("priority" to "")) },
+                                onClick = { onMenuOpen(false); editFields(mapOf("priority" to "")) },
                             )
                             editor.view.priorities.forEach {
                                 val active = priorityValue == it
@@ -1861,7 +1866,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                     text = { Text(t("priority.$it"), style = rnText(14, if (active) 600 else 400), color = c.text) },
                                     leadingIcon = { Icon(Lucide.Flag, null, tint = theme.priority(it) ?: c.text, modifier = Modifier.size(15.dp)) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                    onClick = { menuOpen = false; editFields(mapOf("priority" to it)) },
+                                    onClick = { onMenuOpen(false); editFields(mapOf("priority" to it)) },
                                 )
                             }
                         }
@@ -1870,7 +1875,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                             DropdownMenuItem(
                                 text = { Text(t("common.none"), style = rnText(14, if (currentEnergy.isEmpty()) 600 else 400), color = c.secondaryText) },
                                 trailingIcon = if (currentEnergy.isEmpty()) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                onClick = { menuOpen = false; editFields(mapOf("energyLevel" to "")) },
+                                onClick = { onMenuOpen(false); editFields(mapOf("energyLevel" to "")) },
                             )
                             editor.view.energyLevels.forEach {
                                 val active = currentEnergy == it
@@ -1878,7 +1883,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                     text = { Text(t("energyLevel.$it"), style = rnText(14, if (active) 600 else 400), color = c.text) },
                                     leadingIcon = { Icon(ENERGY_ICONS[it] ?: Lucide.BatteryMedium, null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                    onClick = { menuOpen = false; editFields(mapOf("energyLevel" to it)) },
+                                    onClick = { onMenuOpen(false); editFields(mapOf("energyLevel" to it)) },
                                 )
                             }
                         }
@@ -1891,14 +1896,14 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                 DropdownMenuItem(
                                     text = { Text(optLabel, style = rnText(14, if (active) 600 else 400), color = if (optValue.isEmpty()) c.secondaryText else c.text) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                    onClick = { menuOpen = false; editFields(mapOf("timeEstimate" to optValue)) },
+                                    onClick = { onMenuOpen(false); editFields(mapOf("timeEstimate" to optValue)) },
                                 )
                             }
                             val customLabel = estimate.getString("customLabel")
                             DropdownMenuItem(
                                 text = { Text(customLabel, style = rnText(14, if (customSelected) 600 else 400), color = c.text) },
                                 trailingIcon = if (customSelected) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
-                                onClick = { menuOpen = false; editFields(mapOf("timeEstimate" to estimate.getString("customValue"))) },
+                                onClick = { onMenuOpen(false); editFields(mapOf("timeEstimate" to estimate.getString("customValue"))) },
                             )
                         }
                     }
