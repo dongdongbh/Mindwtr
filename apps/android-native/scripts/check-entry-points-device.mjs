@@ -174,16 +174,16 @@ try {
         .filter((entry) => /flags=0x[0-9a-f]+ \[[^\]]*Man/.test(entry))
         .map((entry) => ({ label: /shortLabel=[^\n]*\[(\w+)\]/.exec(entry)?.[1], activity: /activity=ComponentInfo\{([^}]+)\}/.exec(entry)?.[1] }));
     let shortcuts = [];
-    for (let attempt = 0; attempt < 20 && shortcuts.length < 4; attempt += 1) {
+    for (let attempt = 0; attempt < 20 && shortcuts.length < 5; attempt += 1) {
         shortcuts = manifestShortcuts(PKG);
-        if (shortcuts.length < 4) await sleep(1000);
+        if (shortcuts.length < 5) await sleep(1000);
     }
     const labels = shortcuts.map((entry) => entry.label).sort();
-    check(JSON.stringify(labels) === JSON.stringify(['shortcut_add_task_details_short', 'shortcut_add_task_short', 'shortcut_open_calendar_short', 'shortcut_open_focus_short'])
+    check(JSON.stringify(labels) === JSON.stringify(['shortcut_add_task_details_short', 'shortcut_add_task_short', 'shortcut_open_calendar_short', 'shortcut_open_focus_short', 'shortcut_open_search_short'])
         && shortcuts.every((entry) => entry.activity === `${PKG}/${PKG}.MainActivity`), `(a) RN's launcher shortcuts on RN's component name: ${JSON.stringify(shortcuts)}`);
     if (sh('pm list packages tech.dongdongbh.mindwtr.dev').split('\n').includes('package:tech.dongdongbh.mindwtr.dev')) {
         const rn = manifestShortcuts('tech.dongdongbh.mindwtr.dev').map((entry) => entry.label).sort();
-        check(JSON.stringify(rn) === JSON.stringify(labels), `(a) the same shortcuts as the phone's RN development app: ${JSON.stringify(rn)}`);
+        check(rn.every((label) => labels.includes(label)), `(a) every shortcut of the phone's RN development app: ${JSON.stringify(rn)}`);
     }
 
 
@@ -218,6 +218,10 @@ try {
     nodes = await link(`/global-search?q=${titles.shared}`, (current) => Boolean(tagged(current, 'global-search')) && field(current)?.text === titles.shared, 'the search with its query');
     await back('the tabs after the search');
     check(true, '(c) global-search opens RN\'s search with the link\'s query');
+    await link('/global-search', (current) => Boolean(tagged(current, 'global-search')) && field(current)?.text !== titles.shared, 'the empty search');
+    await waitFor('the keyboard on the empty search', () => /mInputShown=true/.test(sh('dumpsys input_method')), 10_000);
+    await back('the tabs after the empty search');
+    check(true, '(c) the Search launcher shortcut opens an empty search with the keyboard up');
     await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && hasText(current, titles.shared), 'the shared task in the editor');
     nodes = await screen();
     await tapExpecting(withDescription(nodes, en['common.close']) ?? fail('no Close in the editor'), onTabs(en['tab.next']), 'Focus under the editor');

@@ -44,9 +44,13 @@ describe('android-app-shortcuts', () => {
       expect(detailedCapture).toContain('android:data="mindwtr:///capture-quick?mode=text&amp;entry=details"');
       expect(detailedCapture).toContain('@string/shortcut_add_task_details_short');
       expect(detailedCapture).toContain('@string/shortcut_add_task_details_long');
-      expect(shortcuts.filter((shortcut) => shortcut.includes('android:enabled="true"'))).toHaveLength(4);
+      expect(shortcuts.filter((shortcut) => shortcut.includes('android:enabled="true"'))).toHaveLength(5);
       expect(xml).toContain('android:shortcutId="open_focus"');
       expect(xml).toContain('android:shortcutId="open_calendar"');
+      const search = shortcuts.find((shortcut) => shortcut.includes('android:shortcutId="open_search"'));
+      expect(search).toContain('android:data="mindwtr:///global-search"');
+      expect(xml.indexOf('android:shortcutId="open_search"')).toBeLessThan(xml.indexOf('android:shortcutId="open_calendar"'));
+      expect(SHORTCUTS_STRINGS_XML).toContain('<string name="shortcut_open_search_short" translatable="false">Search</string>');
       expect(SHORTCUTS_STRINGS_XML).toContain('>Capture</string>');
       expect(SHORTCUTS_STRINGS_XML).toContain('>Quick capture to Inbox</string>');
       expect(SHORTCUTS_STRINGS_XML).toContain('>Add task…</string>');

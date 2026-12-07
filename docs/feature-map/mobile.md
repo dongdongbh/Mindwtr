@@ -451,8 +451,8 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 
 ## Android launcher shortcuts and Quick Settings tile
 
-- Reach: Long press the app icon: Capture, Add task…, Focus, Calendar. Quick Settings › Capture tile. Assistant app actions use `open-feature`.
-- Shortcuts: Add task… opens `mindwtr:///capture-quick?mode=text&entry=details`. Capture opens a floating capture dialog without the main app.
+- Reach: Long press the app icon: Capture, Add task…, Focus, Search, Calendar. Quick Settings › Capture tile. Assistant app actions use `open-feature`.
+- Shortcuts: Add task… opens `mindwtr:///capture-quick?mode=text&entry=details`. Search opens `mindwtr:///global-search` with an empty field and the keyboard up. Capture opens a floating capture dialog without the main app.
 - Code: `apps/mobile/plugins/android-app-shortcuts.js`, `apps/mobile/plugins/android-quick-settings-tile.js`, `apps/mobile/modules/android-widget/android/src/main/java/tech/dongdongbh/mindwtr/androidwidget/QuickCaptureActivity.kt`
 - Checks: `apps/mobile/tests/native-intent.test.ts`
 

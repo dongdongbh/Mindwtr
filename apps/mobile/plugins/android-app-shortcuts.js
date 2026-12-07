@@ -154,6 +154,16 @@ const buildShortcutsXml = (packageName) => `<?xml version="1.0" encoding="utf-8"
   <shortcut
     android:enabled="true"
     android:icon="@mipmap/ic_launcher"
+    android:shortcutId="open_search"
+    android:shortcutLongLabel="@string/shortcut_open_search_long"
+    android:shortcutShortLabel="@string/shortcut_open_search_short">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:data="mindwtr:///global-search" />
+  </shortcut>
+  <shortcut
+    android:enabled="true"
+    android:icon="@mipmap/ic_launcher"
     android:shortcutId="open_calendar"
     android:shortcutLongLabel="@string/shortcut_open_calendar_long"
     android:shortcutShortLabel="@string/shortcut_open_calendar_short">
@@ -172,6 +182,8 @@ const SHORTCUTS_STRINGS_XML = `<?xml version="1.0" encoding="utf-8"?>
   <string name="shortcut_add_task_details_short" translatable="false">Add task…</string>
   <string name="shortcut_open_focus_long" translatable="false">Open Focus view</string>
   <string name="shortcut_open_focus_short" translatable="false">Focus</string>
+  <string name="shortcut_open_search_long" translatable="false">Search tasks</string>
+  <string name="shortcut_open_search_short" translatable="false">Search</string>
   <string name="shortcut_open_calendar_long" translatable="false">Open Calendar view</string>
   <string name="shortcut_open_calendar_short" translatable="false">Calendar</string>
 
