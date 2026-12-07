@@ -58,7 +58,16 @@ fn capture_quick_add_focus_snapshot(window: &tauri::WebviewWindow) -> QuickAddFo
     }
 }
 
+fn should_capture_quick_add_focus(is_visible: bool, is_focused: bool) -> bool {
+    !(is_visible && is_focused)
+}
+
 fn remember_quick_add_focus(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+    let is_visible = window.is_visible().unwrap_or(false);
+    let is_focused = window.is_focused().unwrap_or(false);
+    if !should_capture_quick_add_focus(is_visible, is_focused) {
+        return;
+    }
     let snapshot = capture_quick_add_focus_snapshot(window);
     let state = app.state::<QuickAddFocusState>();
     if let Ok(mut guard) = state.0.lock() {
@@ -446,6 +455,10 @@ fn normalize_global_quick_add_shortcut(shortcut: Option<&str>) -> Result<Option<
     Ok(Some(trimmed.to_string()))
 }
 
+fn should_trigger_global_quick_add(state: tauri_plugin_global_shortcut::ShortcutState) -> bool {
+    state == tauri_plugin_global_shortcut::ShortcutState::Pressed
+}
+
 pub(crate) fn apply_global_quick_add_shortcut(
     app: &tauri::AppHandle,
     state: &tauri::State<'_, GlobalQuickAddShortcutState>,
@@ -462,8 +475,10 @@ pub(crate) fn apply_global_quick_add_shortcut(
         normalized,
         |next_shortcut| {
             app.global_shortcut()
-                .on_shortcut(next_shortcut, move |app, _shortcut, _event| {
-                    show_quick_add_window(app);
+                .on_shortcut(next_shortcut, move |app, _shortcut, event| {
+                    if should_trigger_global_quick_add(event.state()) {
+                        show_quick_add_window(app);
+                    }
                 })
                 .map_err(|error| format!("Failed to register global quick add shortcut: {error}"))
         },
@@ -1370,5 +1385,18 @@ mod tests {
         assert!(normalize_global_quick_add_shortcut(Some("A")).is_err());
         assert!(normalize_global_quick_add_shortcut(Some("Shift+A")).is_err());
         assert!(normalize_global_quick_add_shortcut(Some("bad-value")).is_err());
+    }
+
+    #[test]
+    fn global_quick_add_triggers_only_on_press_and_preserves_focus_while_open() {
+        assert!(should_trigger_global_quick_add(
+            tauri_plugin_global_shortcut::ShortcutState::Pressed
+        ));
+        assert!(!should_trigger_global_quick_add(
+            tauri_plugin_global_shortcut::ShortcutState::Released
+        ));
+        assert!(should_capture_quick_add_focus(false, false));
+        assert!(should_capture_quick_add_focus(true, false));
+        assert!(!should_capture_quick_add_focus(true, true));
     }
 }
