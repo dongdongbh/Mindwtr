@@ -30970,6 +30970,32 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testTask190ReferenceDestinationSearchAfterScrollingToTheEndShowsResults() {
+        continueAfterFailure = false
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task190Seed())]
+        app.launch(); task186Open(app); task186Filter(app, "Task190 action"); referenceGroup(app, "none")
+        task190Open(app, "cancel")
+        let scroll = app.scrollViews["reference-destination-scroll"], more = scroll.buttons["reference-destination-more"]
+        let input = app.textFields["reference-destination-search"], first = app.buttons["reference-destination-choice-0"]
+        let query = "does-not-match190"
+        for round in 1...3 {
+            revealPagedElement(app, more, in: scroll, outerEdge: true); boardEnabled(more); more.tap()
+            _ = task190Choice(app, label: "Task190 Choice 120")
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            input.typeText(query)
+            XCTAssertTrue(first.waitForExistence(timeout: 5), "Round \(round): the search result row is in the list, not scrolled out of view")
+            let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                first.exists && scroll.frame.contains(first.frame)
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 5), .completed, "Round \(round): the search result row is visible")
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: query.count))
+            boardEnabled(first, timeout: 10)
+        }
+        boardTap(app, "reference-destination-cancel")
+        app.terminate()
+    }
+
     func testTask190ReferenceDestinationFailedSaveKeepsExactChoiceAndQuery() {
         continueAfterFailure = false
         let app = task190FailureApp(failures: 3), fixture = app.launchArguments[1]
