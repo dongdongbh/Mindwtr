@@ -204,7 +204,7 @@ export function getAIClarifyDialog(response: ClarifyResponse, t: Translate): { t
 
 export function getTaskClarifySuggestionEdit(
     draftContexts: string | undefined,
-    suggested: Pick<ClarifySuggestion, 'title' | 'context' | 'timeEstimate'>,
+    suggested: Partial<Pick<ClarifySuggestion, 'title' | 'context' | 'timeEstimate'>>,
     options?: { timeEstimatesEnabled?: boolean },
 ): { title?: string; patch: Partial<Pick<TaskDraft, 'timeEstimate' | 'contexts'>> } {
     const patch: Partial<Pick<TaskDraft, 'timeEstimate' | 'contexts'>> = {};

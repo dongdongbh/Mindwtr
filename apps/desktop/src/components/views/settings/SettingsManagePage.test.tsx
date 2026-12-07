@@ -323,7 +323,7 @@ describe('Manage saved contexts and tags', () => {
     });
 
     it('exposes aria-expanded, reverts Area name on Escape, and confirms colliding Area merges', async () => {
-        const updateArea = vi.fn(async () => undefined);
+        const updateArea = vi.fn(async () => ({ success: true as const }));
         const requestConfirmation = vi.fn<() => Promise<boolean>>()
             .mockResolvedValueOnce(false)
             .mockResolvedValueOnce(true);
@@ -371,7 +371,7 @@ describe('Manage saved contexts and tags', () => {
     });
 
     it('commits Enter once without resetting colliding Area rename before confirmation resolves', async () => {
-        const updateArea = vi.fn(async () => undefined);
+        const updateArea = vi.fn(async () => ({ success: true as const }));
         let resolveConfirm!: (value: boolean) => void;
         const requestConfirmation = vi.fn<() => Promise<boolean>>().mockImplementation(
             () => new Promise<boolean>((resolve) => {

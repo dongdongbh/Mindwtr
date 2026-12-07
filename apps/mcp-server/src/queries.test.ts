@@ -588,14 +588,14 @@ describe('mcp queries', () => {
     test('listAreas omits orderNum from SELECT and ORDER BY on legacy schemas without orderNum', () => {
         const now = '2026-02-01T00:00:00.000Z';
         const calls: Array<{ sql: string; params: unknown[] }> = [];
-        const db = {
+        const db: DbClient = {
             prepare: (sql: string) => ({
-                all: (...params: unknown[]) => {
+                all: <T,>(...params: unknown[]): T[] => {
                     calls.push({ sql, params });
                     if (sql.startsWith('PRAGMA table_info(areas)')) {
-                        return [{ name: 'id' }, { name: 'name' }, { name: 'createdAt' }, { name: 'updatedAt' }, { name: 'deletedAt' }];
+                        return [{ name: 'id' }, { name: 'name' }, { name: 'createdAt' }, { name: 'updatedAt' }, { name: 'deletedAt' }] as unknown as T[];
                     }
-                    return [{ id: 'a1', name: 'Work', createdAt: now, updatedAt: now, deletedAt: null }];
+                    return [{ id: 'a1', name: 'Work', createdAt: now, updatedAt: now, deletedAt: null }] as unknown as T[];
                 },
                 get: () => undefined,
                 run: () => ({ changes: 0 }),

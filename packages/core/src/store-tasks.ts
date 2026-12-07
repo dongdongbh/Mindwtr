@@ -2466,16 +2466,17 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
         const prepareMs = Date.now() - updateStartedAt;
         let failureError: string | null = null;
         let updateFieldCount = 0;
-        let focusOutcome: 'unchanged' | 'focused' | 'queued' = 'unchanged';
         let snapshot: AppData | null = null;
         let completedRecurrenceRows: Array<{ before: Task; after: Task }> = [];
         let createdRecurringTasks: Task[] = [];
         const incrementalPersistence: {
             task?: Task;
+            focusOutcome: 'unchanged' | 'focused' | 'queued';
             hasRecurringFollowUp: boolean;
             settingsChanged: boolean;
             reactivatedProjectIds: string[];
         } = {
+            focusOutcome: 'unchanged',
             hasRecurringFollowUp: false,
             settingsChanged: false,
             reactivatedProjectIds: [],
@@ -2517,7 +2518,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 }
                 const { updatedTask, recurringFollowUpTask } = planned;
                 updateFieldCount = Object.keys(planned.preparedUpdates).length;
-                focusOutcome = planned.focusOutcome;
+                incrementalPersistence.focusOutcome = planned.focusOutcome;
                 if (recurringFollowUpTask) {
                     completedRecurrenceRows = [{ before: oldTask, after: updatedTask }];
                     createdRecurringTasks = [recurringFollowUpTask];
@@ -2618,7 +2619,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             }
             logTaskProjectReactivationSaved(incrementalPersistence.reactivatedProjectIds.length);
         }
-        if (focusOutcome === 'queued' && incrementalPersistence.task?.isFocusedToday
+        if (incrementalPersistence.focusOutcome === 'queued' && incrementalPersistence.task?.isFocusedToday
             && isTaskFutureFocusCandidate(incrementalPersistence.task)) {
             logInfo('Scheduled Focus queued', {
                 scope: 'store',
@@ -2626,7 +2627,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 context: { releaseCheck: 'v1.3.3/scheduled-focus-queue', operation: 'update' },
             });
         }
-        if (focusOutcome === 'focused' && isTaskFutureFocusCandidate(existingTask, focusNow)) {
+        if (incrementalPersistence.focusOutcome === 'focused' && isTaskFutureFocusCandidate(existingTask, focusNow)) {
             logInfo('Queued Focus activated', {
                 scope: 'store', category: 'storage',
                 context: { releaseCheck: 'v1.3.3/editor-focus-star' },

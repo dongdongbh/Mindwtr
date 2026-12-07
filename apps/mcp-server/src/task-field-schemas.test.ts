@@ -146,16 +146,16 @@ describe('MCP task write-surface derivation (TASK_SYNC_FIELD_SCHEMA -> Zod tool 
       const sqliteTools = (await sqliteClient.listTools()).tools;
       const addProjectProps = sqliteTools.find((tool) => tool.name === 'mindwtr_add_project')?.inputSchema.properties as Record<string, unknown>;
       const updateProjectProps = sqliteTools.find((tool) => tool.name === 'mindwtr_update_project')?.inputSchema.properties as Record<string, unknown>;
-      expect(addProjectProps).toHaveProperty('colorOverride');
-      expect(updateProjectProps).toHaveProperty('colorOverride');
+      expect('colorOverride' in addProjectProps).toBe(true);
+      expect('colorOverride' in updateProjectProps).toBe(true);
 
       const apiTools = (await apiClient.listTools()).tools;
       const reopenTool = apiTools.find((tool) => tool.name === 'mindwtr_reopen_task');
-      expect(reopenTool).toBeDefined();
+      expect(reopenTool !== undefined).toBe(true);
       const reopenProps = reopenTool?.inputSchema.properties as Record<string, unknown>;
-      expect(reopenProps).toHaveProperty('id');
-      expect(reopenProps).toHaveProperty('status');
-      expect(reopenProps).toHaveProperty('expectedVersion');
+      expect('id' in reopenProps).toBe(true);
+      expect('status' in reopenProps).toBe(true);
+      expect('expectedVersion' in reopenProps).toBe(true);
     } finally {
       await sqliteClient.close();
       await sqliteServer.close();
