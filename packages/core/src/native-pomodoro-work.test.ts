@@ -73,6 +73,16 @@ describe('native partial Pomodoro work', () => {
         expect(prepareNativePomodoroTransition({ request: request('reconcile', 1200), session, target: null, deviceId: 'device' })).toBeNull();
         expect(validatePreparedNativePomodoroTransition(plan)).toEqual(plan);
     });
+    it('caps late task cancellation at cancelledAt without over-crediting elapsed work', () => {
+        const plan = prepareNativePomodoroTransition({ request: request('reconcile', 1000), session: initial(),
+            target: task('a', 4, { status: 'archived', cancelledAt: new Date(AT + 91_000).toISOString() }), deviceId: 'device' })!;
+        expect(plan.taskPatch?.timeSpentMinutes).toBe(5);
+        const session = read(plan.sessionAfter);
+        expect(session.state?.session).toMatchObject({ workSecondsByTaskId: { a: 31 },
+            timerState: { remainingSeconds: 1409, isRunning: false, completedFocusSessions: 0 } });
+        expect(session.state?.session.selectedTaskId).toBeUndefined();
+        expect(validatePreparedNativePomodoroTransition(plan)).toEqual(plan);
+    });
     it.each(['reference', 'missing'] as const)('keeps the timer running when the linked task is %s and unlinks it only on selectTask', (kind) => {
         const target = kind === 'missing' ? { id: 'a', row: null } : task('a', 4, { status: 'reference' });
         expect(prepareNativePomodoroTransition({ request: request('reconcile', 91), session: initial(), target, deviceId: 'device' })).toBeNull();

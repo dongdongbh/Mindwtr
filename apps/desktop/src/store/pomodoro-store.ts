@@ -2,28 +2,28 @@ import { createWithEqualityFn } from 'zustand/traditional';
 import { armPomodoroCompletionSound } from '../lib/pomodoro-alert';
 import {
     addTimeSpentMinutes,
-    accumulatePomodoroWork,
     settlePomodoroWork,
     applyPomodoroCredit,
     acknowledgePomodoroCredits,
     isTaskActionable,
-    advancePomodoroState,
     createPomodoroState,
     DEFAULT_POMODORO_DURATIONS,
     flushPendingSave,
     logInfo,
     logWarn,
-    recordPomodoroFocusSessions,
+    reconcilePomodoroSessionWithTask,
+    resolvePomodoroSession,
     resetPomodoroState,
     runStoreCommand,
-    sanitizePomodoroDurations,
     sanitizePomodoroSessionHistory,
     useTaskStore,
     type PomodoroAutoStartOptions,
     type PomodoroDurations,
     type PomodoroEvent,
+    type PomodoroLinkedTaskState,
     type PomodoroSessionHistory,
     type PomodoroState,
+    type StoredPomodoroSession,
 } from '@mindwtr/core';
 import { getWorkspaceCache } from '../lib/workspace-cache';
 
@@ -76,115 +76,122 @@ const createInitialSnapshot = (nowMs = Date.now()): PomodoroSnapshot => ({
     sessionHistory: sanitizePomodoroSessionHistory(),
 });
 
+const toStoredPomodoroSession = (snapshot: PomodoroSnapshot): StoredPomodoroSession => ({
+    durations: snapshot.durations,
+    timerState: snapshot.timerState,
+    selectedTaskId: snapshot.selectedTaskId,
+    phaseEndsAt: snapshot.timerState.isRunning
+        ? new Date(snapshot.updatedAtMs + snapshot.timerState.remainingSeconds * 1000).toISOString()
+        : undefined,
+    sessionHistory: snapshot.sessionHistory,
+    workSecondsByTaskId: snapshot.workSecondsByTaskId,
+});
+
+const sameDurations = (left: PomodoroDurations, right: PomodoroDurations): boolean => (
+    left.focusMinutes === right.focusMinutes && left.breakMinutes === right.breakMinutes
+);
+
+const sameSessionHistory = (left: PomodoroSessionHistory, right: PomodoroSessionHistory): boolean => (
+    left.totalCompletedFocusSessions === right.totalCompletedFocusSessions
+    && left.completedTodayFocusSessions === right.completedTodayFocusSessions
+    && left.todayDayKey === right.todayDayKey
+);
+
+const mergeResolvedSnapshot = (
+    source: PomodoroSnapshot,
+    resolved: ReturnType<typeof resolvePomodoroSession>,
+    updatedAtMs: number,
+    preserveLastEvent: boolean,
+): PomodoroSnapshot => ({
+    ...source,
+    durations: sameDurations(source.durations, resolved.durations) ? source.durations : resolved.durations,
+    timerState: resolved.timerState,
+    selectedTaskId: resolved.selectedTaskId,
+    sessionHistory: sameSessionHistory(source.sessionHistory, resolved.sessionHistory)
+        ? source.sessionHistory
+        : resolved.sessionHistory,
+    workSecondsByTaskId: resolved.workSecondsByTaskId,
+    lastEvent: preserveLastEvent ? (resolved.lastEvent ?? source.lastEvent) : resolved.lastEvent,
+    updatedAtMs,
+});
+
 export const reconcilePomodoroSnapshot = (
     snapshot: PomodoroSnapshot,
     nowMs: number,
     autoStartOptions: PomodoroAutoStartOptions
 ): PomodoroSnapshot => {
     if (!snapshot.timerState.isRunning) {
-        return { ...snapshot, workSecondsByTaskId: accumulatePomodoroWork(snapshot, snapshot.timerState), updatedAtMs: nowMs };
+        const resolved = resolvePomodoroSession(toStoredPomodoroSession(snapshot), nowMs, autoStartOptions);
+        return mergeResolvedSnapshot(snapshot, resolved, nowMs, true);
     }
     const elapsedSeconds = Math.floor((nowMs - snapshot.updatedAtMs) / 1000);
     if (elapsedSeconds <= 0) return snapshot;
-    const advanced = advancePomodoroState(snapshot.timerState, snapshot.durations, elapsedSeconds, autoStartOptions);
-    const completedSessionDelta = advanced.state.completedFocusSessions - snapshot.timerState.completedFocusSessions;
-    const sessionHistory = completedSessionDelta > 0
-        ? recordPomodoroFocusSessions(snapshot.sessionHistory, snapshot.selectedTaskId, completedSessionDelta)
-        : snapshot.sessionHistory;
-    const updatedAtMs = snapshot.updatedAtMs + elapsedSeconds * 1000;
-    return {
-        ...snapshot,
-        timerState: {
-            ...advanced.state,
-            completedFocusSessions: Math.max(
-                advanced.state.completedFocusSessions,
-                sessionHistory.totalCompletedFocusSessions
-            ),
-        },
-        sessionHistory,
-        workSecondsByTaskId: accumulatePomodoroWork(snapshot, advanced.state),
-        lastEvent: advanced.lastEvent ?? snapshot.lastEvent,
-        updatedAtMs,
-    };
+    const resolved = resolvePomodoroSession(toStoredPomodoroSession(snapshot), nowMs, autoStartOptions);
+    return mergeResolvedSnapshot(snapshot, resolved, snapshot.updatedAtMs + elapsedSeconds * 1000, true);
 };
 
 const reconcileLinkedTask = (snapshot: PomodoroSnapshot, nowMs: number, options: PomodoroAutoStartOptions, checkpoint = snapshot): PomodoroSnapshot => {
     const state = useTaskStore.getState();
     const task = snapshot.selectedTaskId ? state._tasksById.get(snapshot.selectedTaskId) : undefined;
-    const detached = Boolean(snapshot.selectedTaskId && !state.isLoading && (!task || task.deletedAt || !isTaskActionable(task)));
+    const linkedTask: PomodoroLinkedTaskState | null = !snapshot.selectedTaskId || state.isLoading
+        ? null
+        : task
+            ? {
+                exists: true,
+                status: task.status,
+                deletedAt: task.deletedAt,
+                completedAt: task.completedAt,
+                cancelledAt: task.cancelledAt,
+            }
+            : { exists: false };
+    const detached = Boolean(linkedTask && (!linkedTask.exists || Boolean(linkedTask.deletedAt) || !linkedTask.status || !isTaskActionable(linkedTask.status)));
     const stoppedAt = detached && task ? Date.parse(task.completedAt ?? task.cancelledAt ?? task.deletedAt ?? '') : NaN;
     const source = detached && Number.isFinite(stoppedAt)
         && checkpoint.selectedTaskId === snapshot.selectedTaskId
         && checkpoint.timerState.isRunning && stoppedAt >= checkpoint.updatedAtMs
         ? { ...checkpoint, pendingCredits: snapshot.pendingCredits }
         : snapshot;
-    const resolvedAt = Number.isFinite(stoppedAt) ? Math.max(source.updatedAtMs, Math.min(nowMs, stoppedAt)) : nowMs;
-    const resolved = reconcilePomodoroSnapshot(source, resolvedAt, options);
-    return detached ? {
-        ...resolved,
-        selectedTaskId: undefined,
-        timerState: resolved.timerState.phase === 'focus' ? { ...resolved.timerState, isRunning: false } : resolved.timerState,
-        updatedAtMs: nowMs,
-    } : resolved;
-};
-
-const sanitizeStoredPomodoroState = (
-    value: unknown,
-    durations: PomodoroDurations
-): PomodoroState => {
-    const record = isRecord(value) ? value : {};
-    const phase = record.phase === 'break' ? 'break' : 'focus';
-    const baseState = createPomodoroState(
-        durations,
-        phase,
-        typeof record.completedFocusSessions === 'number' ? record.completedFocusSessions : 0
-    );
-    const remainingSeconds = typeof record.remainingSeconds === 'number' && Number.isFinite(record.remainingSeconds)
-        ? Math.max(0, Math.min(baseState.remainingSeconds, Math.floor(record.remainingSeconds)))
-        : baseState.remainingSeconds;
-
-    return {
-        ...baseState,
-        remainingSeconds,
-        isRunning: record.isRunning === true,
-    };
+    if (!detached && source.timerState.isRunning && Math.floor((nowMs - source.updatedAtMs) / 1000) <= 0) {
+        return source;
+    }
+    const reconciled = reconcilePomodoroSessionWithTask({
+        session: toStoredPomodoroSession(source),
+        nowMs,
+        autoStartOptions: options,
+        linkedTask,
+        checkpointStartedAtMs: source.updatedAtMs,
+    });
+    const nextUpdatedAtMs = reconciled.detachedLinkedTask || !source.timerState.isRunning
+        ? nowMs
+        : source.updatedAtMs + Math.floor((nowMs - source.updatedAtMs) / 1000) * 1000;
+    return mergeResolvedSnapshot(source, reconciled, nextUpdatedAtMs, true);
 };
 
 const parseStoredPomodoroSnapshot = (value: unknown, nowMs: number): PomodoroSnapshot => {
     if (!isRecord(value)) return createInitialSnapshot(nowMs);
-
-    const durations = sanitizePomodoroDurations(isRecord(value.durations) ? value.durations : undefined);
-    const sanitizedTimerState = sanitizeStoredPomodoroState(value.timerState, durations);
-    const sessionHistory = sanitizePomodoroSessionHistory(
-        isRecord(value.sessionHistory) ? value.sessionHistory : undefined,
-        sanitizedTimerState.completedFocusSessions
-    );
-    const timerState = {
-        ...sanitizedTimerState,
-        completedFocusSessions: Math.max(
-            sanitizedTimerState.completedFocusSessions,
-            sessionHistory.totalCompletedFocusSessions
-        ),
-    };
     const updatedAtMs = typeof value.updatedAtMs === 'number' && Number.isFinite(value.updatedAtMs)
         ? value.updatedAtMs
         : nowMs;
-    const selectedTaskId = typeof value.selectedTaskId === 'string' && value.selectedTaskId.trim().length > 0
-        ? value.selectedTaskId
-        : undefined;
+    const rawTimerState = isRecord(value.timerState) ? value.timerState as Partial<PomodoroState> : undefined;
+    const resolved = resolvePomodoroSession({
+        durations: isRecord(value.durations) ? value.durations as Partial<PomodoroDurations> : undefined,
+        timerState: rawTimerState ? { ...rawTimerState, isRunning: false } : undefined,
+        selectedTaskId: typeof value.selectedTaskId === 'string' ? value.selectedTaskId : undefined,
+        sessionHistory: isRecord(value.sessionHistory) ? value.sessionHistory as Partial<PomodoroSessionHistory> : undefined,
+        workSecondsByTaskId: isRecord(value.workSecondsByTaskId) ? value.workSecondsByTaskId as Record<string, number> : undefined,
+    }, updatedAtMs);
     const pendingCredits = readCredits(value.pendingCredits);
-
     return {
-        durations,
-        timerState,
-        selectedTaskId,
+        durations: resolved.durations,
+        timerState: {
+            ...resolved.timerState,
+            isRunning: rawTimerState?.isRunning === true,
+        },
+        selectedTaskId: resolved.selectedTaskId,
         lastEvent: null,
         updatedAtMs,
-        sessionHistory,
-        workSecondsByTaskId: accumulatePomodoroWork({
-            durations, timerState, selectedTaskId,
-            workSecondsByTaskId: isRecord(value.workSecondsByTaskId) ? value.workSecondsByTaskId as Record<string, number> : undefined,
-        }, timerState),
+        sessionHistory: resolved.sessionHistory,
+        workSecondsByTaskId: resolved.workSecondsByTaskId,
         ...(pendingCredits.length > 0 ? { pendingCredits } : {}),
     };
 };

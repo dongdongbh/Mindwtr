@@ -1,6 +1,15 @@
 import { strToU8 } from 'fflate';
 import { createPomodoroState, resetPomodoroState, type PomodoroDurations, type PomodoroSessionHistory, type PomodoroState } from './pomodoro';
-import { pausePomodoroSession, resolvePomodoroSession, serializePomodoroSession, startPomodoroSession, type ResolvedPomodoroSession, type StoredPomodoroSession } from './pomodoro-session';
+import {
+    pausePomodoroSession,
+    reconcilePomodoroSessionWithTask,
+    resolvePomodoroSession,
+    serializePomodoroSession,
+    startPomodoroSession,
+    type ResolvedPomodoroSession,
+    type StoredPomodoroSession,
+} from './pomodoro-session';
+import type { TaskStatus } from './types';
 import { TASK_SQLITE_COLUMNS } from './task-sync-schema';
 import { addTimeSpentMinutes, normalizeTimeSpentMinutes, TIME_SPENT_MAX_MINUTES } from './time-spent';
 import { nextRevision } from './sync-revision';
@@ -352,19 +361,32 @@ function prepareTransition(input: NativePomodoroTransitionInput, legacyAccountin
         credits = settled.credits;
         return { ...session, workSecondsByTaskId: settled.workSecondsByTaskId };
     };
-    const resolve = (session: StoredPomodoroSession, before: NativePomodoroTaskBefore | null) => {
+    const resolve = (session: StoredPomodoroSession, before: NativePomodoroTaskBefore | null): ResolvedPomodoroSession => {
+        const autoStart = request.action === 'initialize' ? {} : request.autoStart;
+        if (legacyAccounting) {
+            return resolvePomodoroSession(session, request.observedAtMs, autoStart, request.localDayKey);
+        }
         const row = before?.row ?? null;
-        const status = row ? cell(row, 'status') : null;
-        const completedAt = row ? cell(row, 'completedAt') : null;
-        const stopped = !legacyAccounting && row !== null && (Boolean(cell(row, 'deletedAt')) || status === 'done' || status === 'archived');
-        const completedAtMs = typeof completedAt === 'string' ? Date.parse(completedAt) : NaN;
-        const deadlineMs = session.phaseEndsAt ? Date.parse(session.phaseEndsAt) : NaN;
-        const checkpointMs = Number.isFinite(deadlineMs) ? deadlineMs - (session.timerState?.remainingSeconds ?? 0) * 1000 : request.observedAtMs;
-        const observedAtMs = stopped && Number.isFinite(completedAtMs)
-            ? Math.max(checkpointMs, Math.min(request.observedAtMs, completedAtMs)) : request.observedAtMs;
-        const resolved = resolvePomodoroSession(session, observedAtMs, request.action === 'initialize' ? {} : request.autoStart, request.localDayKey);
-        return stopped ? { ...resolved, selectedTaskId: undefined, timerState: { ...resolved.timerState, isRunning: false },
-            phaseEndsAt: undefined, lastEvent: null } : resolved;
+        const rawStatus = row ? cell(row, 'status') : null;
+        const linkedTask = before
+            ? (row
+                ? {
+                    exists: true,
+                    status: typeof rawStatus === 'string' ? rawStatus as TaskStatus : undefined,
+                    deletedAt: typeof cell(row, 'deletedAt') === 'string' ? cell(row, 'deletedAt') as string : null,
+                    completedAt: typeof cell(row, 'completedAt') === 'string' ? cell(row, 'completedAt') as string : null,
+                    cancelledAt: typeof cell(row, 'cancelledAt') === 'string' ? cell(row, 'cancelledAt') as string : null,
+                }
+                : { exists: false })
+            : null;
+        return reconcilePomodoroSessionWithTask({
+            session,
+            nowMs: request.observedAtMs,
+            autoStartOptions: autoStart,
+            historyDayKey: request.localDayKey,
+            linkedTask,
+            detachPolicy: 'finished-or-deleted',
+        });
     };
     if (request.action === 'initialize') {
         if (input.session.raw !== null || input.session.state !== null || input.target !== null || input.deviceId !== null) invalid();

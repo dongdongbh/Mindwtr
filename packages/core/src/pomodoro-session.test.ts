@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolvePomodoroSession, startPomodoroSession, pausePomodoroSession, serializePomodoroSession } from './pomodoro-session';
+import {
+    pausePomodoroSession,
+    reconcilePomodoroSessionWithTask,
+    resolvePomodoroSession,
+    serializePomodoroSession,
+    startPomodoroSession,
+} from './pomodoro-session';
 import { getPomodoroLocalDayKey } from './pomodoro';
 afterEach(() => vi.useRealTimers());
 describe('shared Pomodoro frozen history day', () => {
@@ -32,5 +38,94 @@ describe('shared Pomodoro partial work', () => {
         expect(restarted.workSecondsByTaskId).toEqual({ a: 100 });
         expect(restarted.sessionHistory.totalCompletedFocusSessions).toBe(0);
         expect(resolvePomodoroSession(startPomodoroSession(restarted, at + 900_000), at + 920_000).workSecondsByTaskId).toEqual({ a: 120 });
+    });
+});
+
+describe('reconcilePomodoroSessionWithTask', () => {
+    it('clamps elapsed focus work at cancelledAt, deletedAt, or completedAt and detaches the task', () => {
+        const startAt = Date.parse('2026-11-16T12:00:00.000Z');
+        const running = startPomodoroSession(
+            resolvePomodoroSession({ durations: { focusMinutes: 25, breakMinutes: 5 }, selectedTaskId: 'a' }, startAt, {}, '2026-11-16'),
+            startAt,
+            {},
+            '2026-11-16',
+        );
+
+        const cancelled = reconcilePomodoroSessionWithTask({
+            session: running,
+            nowMs: startAt + 600_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'archived', cancelledAt: new Date(startAt + 95_000).toISOString() },
+        });
+        expect(cancelled.detachedLinkedTask).toBe(true);
+        expect(cancelled.selectedTaskId).toBeUndefined();
+        expect(cancelled.timerState.isRunning).toBe(false);
+        expect(cancelled.workSecondsByTaskId).toEqual({ a: 95 });
+        expect(cancelled.sessionHistory.todayDayKey).toBe('2026-11-16');
+
+        const deleted = reconcilePomodoroSessionWithTask({
+            session: running,
+            nowMs: startAt + 600_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'next', deletedAt: new Date(startAt + 70_000).toISOString() },
+        });
+        expect(deleted.detachedLinkedTask).toBe(true);
+        expect(deleted.workSecondsByTaskId).toEqual({ a: 70 });
+    });
+
+    it('keeps an active break phase running when a linked task detaches', () => {
+        const startAt = Date.parse('2026-11-16T12:00:00.000Z');
+        const runningBreak = startPomodoroSession(
+            resolvePomodoroSession({
+                durations: { focusMinutes: 25, breakMinutes: 5 },
+                timerState: { phase: 'break', remainingSeconds: 300, isRunning: false, completedFocusSessions: 1 },
+                selectedTaskId: 'a',
+            }, startAt, {}, '2026-11-16'),
+            startAt,
+            {},
+            '2026-11-16',
+        );
+        const reconciled = reconcilePomodoroSessionWithTask({
+            session: runningBreak,
+            nowMs: startAt + 30_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'done', completedAt: new Date(startAt + 30_000).toISOString() },
+        });
+        expect(reconciled.detachedLinkedTask).toBe(true);
+        expect(reconciled.selectedTaskId).toBeUndefined();
+        expect(reconciled.timerState.phase).toBe('break');
+        expect(reconciled.timerState.isRunning).toBe(true);
+        expect(reconciled.phaseEndsAt).toBe(runningBreak.phaseEndsAt);
+    });
+
+    it('honors non-actionable vs finished-or-deleted detach policy for reference and missing tasks', () => {
+        const startAt = Date.parse('2026-11-16T12:00:00.000Z');
+        const running = startPomodoroSession(
+            resolvePomodoroSession({ durations: { focusMinutes: 25, breakMinutes: 5 }, selectedTaskId: 'a' }, startAt, {}, '2026-11-16'),
+            startAt,
+            {},
+            '2026-11-16',
+        );
+        const desktopReference = reconcilePomodoroSessionWithTask({
+            session: running,
+            nowMs: startAt + 60_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'reference' },
+            detachPolicy: 'non-actionable',
+        });
+        expect(desktopReference.detachedLinkedTask).toBe(true);
+        expect(desktopReference.selectedTaskId).toBeUndefined();
+        expect(desktopReference.timerState.isRunning).toBe(false);
+
+        const nativeReference = reconcilePomodoroSessionWithTask({
+            session: running,
+            nowMs: startAt + 60_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'reference' },
+            detachPolicy: 'finished-or-deleted',
+        });
+        expect(nativeReference.detachedLinkedTask).toBe(false);
+        expect(nativeReference.selectedTaskId).toBe('a');
+        expect(nativeReference.timerState.isRunning).toBe(true);
     });
 });
