@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -78,7 +79,10 @@ data class SearchState(
     val submitted: String? = null,
     val scrollIndex: Int = 0,
     val scrollOffset: Int = 0,
+    val focusRequest: Int = 0,
 ) {
+    fun reopened(nextFocusRequest: Int): SearchState = copy(focusRequest = nextFocusRequest)
+
     fun request(): String = JSONObject().put("query", query).put("filters", filters ?: JSONObject.NULL).put("limit", SEARCH_LIMIT).toString()
 
     fun state(): JSONObject = JSONObject().put("query", query).put("filters", filters ?: JSONObject.NULL).put("filtersOpen", filtersOpen)
@@ -166,7 +170,13 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Lucide.Search, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
             val focus = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (state.query.isEmpty()) focus.requestFocus() }
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(state.focusRequest) {
+                if (state.query.isEmpty()) {
+                    focus.requestFocus()
+                    keyboard?.show()
+                }
+            }
             val placeholder = t("search.placeholder")
             PlainField(state.query, ::editSearch, placeholder, placeholder, rnText(16, 400), Modifier.weight(1f).heightIn(min = 40.dp).focusRequester(focus))
             if (state.query.isNotEmpty()) {

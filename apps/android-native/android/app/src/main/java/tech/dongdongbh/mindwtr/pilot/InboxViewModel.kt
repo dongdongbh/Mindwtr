@@ -2001,8 +2001,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    private var searchFocusNonce = 0
+
     fun openSearch(state: SearchState = SearchState()) {
-        keepSearch(state)
+        keepSearch(state.reopened(++searchFocusNonce))
         searchView = null
         readSearch()
     }
