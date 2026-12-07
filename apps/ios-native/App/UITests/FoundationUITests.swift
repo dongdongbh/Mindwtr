@@ -8803,7 +8803,7 @@ final class FoundationUITests: XCTestCase {
         let firstVisible = try XCTUnwrap(visible.first)
         let firstID = String(firstVisible.identifier.dropFirst("board-task-".count))
         let firstIndex = try XCTUnwrap(reordered.firstIndex(of: firstID))
-        XCTAssertGreaterThan(firstIndex, 0, "Scrolled first-visible is not the complete shown head")
+        guard firstIndex > 0 else { return XCTFail("Scrolled first-visible is not the complete shown head") }
         XCTAssertGreaterThan(visible.count, 1); XCTAssertNotEqual(firstID, "drag-page-053")
         let clippedPredecessor = app.buttons["board-task-" + reordered[firstIndex - 1]]
         let predecessorFrame = clippedPredecessor.frame
@@ -8822,20 +8822,19 @@ final class FoundationUITests: XCTestCase {
         }
         var head = app.buttons[firstVisible.identifier]
         for _ in 0..<6 {
-            let current = head.frame
-            if current.minY >= viewport.minY + 59 { break }
-            let currentIndex = try XCTUnwrap(reordered.firstIndex(of: String(head.identifier.dropFirst("board-task-".count))))
-            let pitch = app.buttons["board-task-" + reordered[currentIndex + 1]].frame.minY - current.minY
-            var shift = current.minY - viewport.minY + 6
-            if shift < 20 { shift += pitch }
-            let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.6)
+            let gap = head.frame.minY - viewport.minY
+            if gap >= 59 { break }
+            let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.4)
             try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app,
-                CGPoint(x: start.x, y: start.y - shift)), withVelocity: .slow, thenHoldForDuration: 0)
+                CGPoint(x: start.x, y: start.y + 80 - gap)), withVelocity: .slow, thenHoldForDuration: 0.3)
             head = try firstFullyVisible()
         }
         let headID = String(head.identifier.dropFirst("board-task-".count))
         let headIndex = try XCTUnwrap(reordered.firstIndex(of: headID))
-        XCTAssertGreaterThan(headIndex, 0, "The false head must not be the complete shown head")
+        XCTAssertGreaterThanOrEqual(head.frame.minY, viewport.minY + 59, "The false head sits below a clipped card")
+        guard headIndex > 0, headIndex + 2 < reordered.count else {
+            return XCTFail("The false head must not be the complete shown head and needs two cards after it")
+        }
         XCTAssertFalse(viewport.contains(app.buttons["board-task-" + reordered[headIndex - 1]].frame))
         let headFrame = try task735VisibleFrame(app, head)
         let point = CGPoint(x: headFrame.midX, y: headFrame.midY - 4)
