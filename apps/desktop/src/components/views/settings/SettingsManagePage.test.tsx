@@ -370,4 +370,51 @@ describe('Manage saved contexts and tags', () => {
         });
     });
 
+    it('commits Enter once without resetting colliding Area rename before confirmation resolves', async () => {
+        const updateArea = vi.fn(async () => undefined);
+        let resolveConfirm!: (value: boolean) => void;
+        const requestConfirmation = vi.fn<() => Promise<boolean>>().mockImplementation(
+            () => new Promise<boolean>((resolve) => {
+                resolveConfirm = resolve;
+            }),
+        );
+        const stamp = '2026-06-01T00:00:00.000Z';
+        const areas = [
+            { id: 'work', name: 'Work', order: 0, color: '#3b82f6', createdAt: stamp, updatedAt: stamp },
+            { id: 'home', name: 'Home', order: 1, color: '#22c55e', createdAt: stamp, updatedAt: stamp },
+        ];
+        useTaskStore.setState({ areas, _allAreas: areas, updateArea });
+        const view = render(
+            <SettingsManagePage
+                t={{ manage: 'Manage' }}
+                translate={translate}
+                requestConfirmation={requestConfirmation}
+            />,
+        );
+
+        fireEvent.click(view.getByRole('button', { name: /Manage Areas\s*2/ }));
+        const workInput = view.getByDisplayValue('Work') as HTMLInputElement;
+
+        workInput.focus();
+        fireEvent.change(workInput, { target: { value: 'home' } });
+        fireEvent.keyDown(workInput, { key: 'Enter' });
+
+        expect(requestConfirmation).toHaveBeenCalledTimes(1);
+        expect(workInput.value).toBe('home');
+
+        resolveConfirm(false);
+        await waitFor(() => {
+            expect(workInput.value).toBe('Work');
+        });
+        expect(updateArea).not.toHaveBeenCalled();
+
+        workInput.focus();
+        fireEvent.change(workInput, { target: { value: 'Studio' } });
+        fireEvent.keyDown(workInput, { key: 'Enter' });
+        await waitFor(() => {
+            expect(updateArea).toHaveBeenCalledTimes(1);
+            expect(updateArea).toHaveBeenCalledWith('work', { name: 'Studio' });
+        });
+    });
+
 });

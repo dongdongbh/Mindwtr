@@ -1,5 +1,5 @@
 import { logInfo } from '../../../lib/app-log';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { DndContext, type DragEndEvent, closestCenter, useSensor, useSensors, PointerSensor, KeyboardSensor } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -44,15 +44,30 @@ function SortableAreaRow({
         transition,
         opacity: isDragging ? 0.6 : 1,
     };
+    const skipBlurCommitRef = useRef(false);
+    const committingRef = useRef(false);
+    const blurWithoutCommit = (input: HTMLInputElement) => {
+        if (document.activeElement === input) {
+            skipBlurCommitRef.current = true;
+            input.blur();
+            skipBlurCommitRef.current = false;
+        }
+    };
     const commitName = (input: HTMLInputElement) => {
+        if (committingRef.current) return;
         const name = input.value.trim();
         if (!name || name === area.name) {
             input.value = area.name;
             return;
         }
-        void onUpdateName(area.id, name).then((saved) => {
-            if (!saved) input.value = area.name;
-        });
+        committingRef.current = true;
+        void onUpdateName(area.id, name)
+            .then((saved) => {
+                if (!saved) input.value = area.name;
+            })
+            .finally(() => {
+                committingRef.current = false;
+            });
     };
     const commitColor = (color: string | undefined) => {
         if (color === area.color) return;
@@ -83,20 +98,26 @@ function SortableAreaRow({
                 key={`${area.id}-${area.updatedAt}`}
                 defaultValue={area.name}
                 aria-label={translateWithFallback(translate, 'areas.namePlaceholder', 'Area name')}
-                onBlur={(e) => commitName(e.currentTarget)}
+                onBlur={(e) => {
+                    if (skipBlurCommitRef.current) {
+                        skipBlurCommitRef.current = false;
+                        return;
+                    }
+                    commitName(e.currentTarget);
+                }}
                 onKeyDown={(e) => {
                     if (isImeComposing(e)) return;
                     if (e.key === 'Escape') {
                         e.preventDefault();
                         e.stopPropagation();
                         e.currentTarget.value = area.name;
-                        e.currentTarget.blur();
+                        blurWithoutCommit(e.currentTarget);
                         return;
                     }
                     if (e.key === 'Enter') {
                         e.preventDefault();
                         commitName(e.currentTarget);
-                        e.currentTarget.blur();
+                        blurWithoutCommit(e.currentTarget);
                     }
                 }}
                 className="flex-1 bg-muted/50 border border-border rounded px-2 py-1 text-sm min-w-0"
