@@ -30392,7 +30392,7 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
-    static func movedSyncDirectoryPath(bookmark: Data, saved: String) -> String? {
+    static func resolveSavedSyncDirectoryBookmark(bookmark: Data, saved: String) -> (path: String, moved: Bool, refreshedBookmark: Data?)? {
         var stale = false
         #if os(macOS)
         let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
@@ -30400,12 +30400,27 @@ private final class Engine: @unchecked Sendable {
         let options: URL.BookmarkResolutionOptions = []
         #endif
         guard let resolved = try? URL(resolvingBookmarkData: bookmark, options: options, relativeTo: nil, bookmarkDataIsStale: &stale),
-              !stale, resolved.isFileURL, let savedURL = URL(string: saved), savedURL.isFileURL,
+              resolved.isFileURL, let savedURL = URL(string: saved), savedURL.isFileURL,
               savedURL.lastPathComponent == "data.json" else { return nil }
         let current = resolved.standardizedFileURL.appendingPathComponent("data.json", isDirectory: false).absoluteString
-        guard Data(current.utf8) != Data(saved.utf8), current.utf8.count <= 16 * 1024,
+        guard current.utf8.count <= 16 * 1024,
               resolved.standardizedFileURL.lastPathComponent == savedURL.deletingLastPathComponent().lastPathComponent else { return nil }
-        return current
+        let moved = Data(current.utf8) != Data(saved.utf8)
+        guard moved || stale else { return nil }
+        let refreshedBookmark: Data?
+        if stale {
+            guard let refreshed = try? captureSyncDirectoryBookmark(resolved), !refreshed.isEmpty else { return nil }
+            refreshedBookmark = refreshed
+        } else {
+            refreshedBookmark = nil
+        }
+        return (path: current, moved: moved, refreshedBookmark: refreshedBookmark)
+    }
+
+    static func movedSyncDirectoryPath(bookmark: Data, saved: String) -> String? {
+        guard let resolution = resolveSavedSyncDirectoryBookmark(bookmark: bookmark, saved: saved),
+              resolution.moved else { return nil }
+        return resolution.path
     }
 
     private static let storedFileDirectoryCommands: Set<String> = ["syncPull", "syncStored", "syncResume", "syncLeave", "syncChange", "runSyncEncryptionAction"]
@@ -30464,10 +30479,15 @@ private final class Engine: @unchecked Sendable {
                     var moved = false
                     if !picked, !probe, saved[0] == "file", let path = saved[1], !path.isEmpty, let encoded = saved[2],
                        let decoded = Data(base64Encoded: encoded), !decoded.isEmpty,
-                       let current = Self.movedSyncDirectoryPath(bookmark: decoded, saved: path) {
-                        try storage.set("@mindwtr_sync_path", current)
+                       let resolution = Self.resolveSavedSyncDirectoryBookmark(bookmark: decoded, saved: path) {
+                        if resolution.moved {
+                            try storage.set("@mindwtr_sync_path", resolution.path)
+                            moved = true
+                        }
+                        if let refreshed = resolution.refreshedBookmark {
+                            try storage.set("@mindwtr_sync_path_bookmark", refreshed.base64EncodedString())
+                        }
                         saved = try storage.multiGet(names).map(\.1)
-                        moved = true
                     }
                     let bytes: Data, expected: String?
                     if picked {

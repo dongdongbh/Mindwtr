@@ -715,6 +715,45 @@ final class NativeFileSyncBindingTests: XCTestCase {
         await host.close()
     }
 
+    func testRealMovedDirectoryRefreshesStaleBookmarkAndContinuesSyncing() async throws {
+        let beforeParent = container.appendingPathComponent("before-move", isDirectory: true)
+        let afterParent = container.appendingPathComponent("after-move", isDirectory: true)
+        let originalFolder = beforeParent.appendingPathComponent(selected.lastPathComponent, isDirectory: true)
+        try FileManager.default.createDirectory(at: originalFolder, withIntermediateDirectories: true)
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(originalFolder)
+        let oldPath = originalFolder.appendingPathComponent("data.json").absoluteString
+        let config = [
+            "@mindwtr_sync_backend": "file",
+            "@mindwtr_sync_path": oldPath,
+            "@mindwtr_sync_path_bookmark": bookmark.base64EncodedString(),
+        ]
+        try Data(json(config).utf8).write(to: manifest)
+        try FileManager.default.moveItem(at: beforeParent, to: afterParent)
+        let movedFolder = afterParent.appendingPathComponent(selected.lastPathComponent, isDirectory: true)
+        let host = host(); _ = try await host.start()
+        _ = try await capture(host)
+        let startup = try object(await host.foregroundSync(command: "syncStored", requestJSON: "{}"))
+        XCTAssertEqual(try json(startup), try json(["ok": true, "value": ["success": true, "skipped": false]]))
+        let stored = try readConfiguration()
+        let updatedPath = stored["@mindwtr_sync_path"]
+        XCTAssertNotEqual(updatedPath, oldPath)
+        XCTAssertEqual(updatedPath.flatMap(URL.init(string:))?.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().path,
+                       movedFolder.standardizedFileURL.resolvingSymlinksInPath().path)
+        let refreshedData = try XCTUnwrap(stored["@mindwtr_sync_path_bookmark"].flatMap { Data(base64Encoded: $0) })
+        var staleAfter = false
+        #if os(macOS)
+        let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
+        #else
+        let options: URL.BookmarkResolutionOptions = []
+        #endif
+        let resolvedAfter = try URL(resolvingBookmarkData: refreshedData, options: options, relativeTo: nil, bookmarkDataIsStale: &staleAfter)
+        XCTAssertFalse(staleAfter)
+        XCTAssertEqual(resolvedAfter.standardizedFileURL.resolvingSymlinksInPath().path,
+                       movedFolder.standardizedFileURL.resolvingSymlinksInPath().path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: movedFolder.appendingPathComponent("data.json").path))
+        await host.close()
+    }
+
     func testRNSavedBackupFileBookmarkFailsQuietlyThenSelectFolderRecovers() async throws {
         let document = selected.appendingPathComponent("data.json")
         try Data("{\"tasks\":[],\"projects\":[],\"sections\":[],\"areas\":[],\"settings\":{}}".utf8).write(to: document)
