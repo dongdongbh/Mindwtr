@@ -4,26 +4,21 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'fs';
 import { basename, join } from 'path';
 import {
     applyCapturedProject,
-    applyTaskProjectReactivationTransition,
-    applyTaskUpdates,
     applyProjectLifecycleTransition,
     areSyncPayloadsEqual,
     buildCaptureTaskProps,
     buildHttpRemoteFileFingerprint,
     buildNewProject,
     projectAreaSelection,
-    canonicalRecurringFollowUp,
     compactPurgedProjectSectionTombstone,
     compactPurgedProjectTombstone,
     filterNotDeleted,
     filterProjectsBySearch,
     generateUUID,
     getNextProjectOrder,
-    getTaskOrder,
     isTaskFutureFocusCandidate,
     keepSyncedSettingsStamps,
     mergeAppDataWithStats,
-    normalizeTaskUpdate,
     sanitizeAppDataForRemote,
     normalizeTaskLifecycleFields,
     normalizeProjectLifecycleFields,
@@ -32,12 +27,12 @@ import {
     buildQuickAddParseOptions,
     parseQuickAdd,
     parseSyncDocument,
+    planAppDataTaskUpdate,
     planAreaColorChange,
     planSectionMoveToProject,
     repairMergedSyncReferences,
     resolveCaptureStatusForStart,
     resolveTaskFocusCreation,
-    resolveTaskFocusUpdate,
     selectFocusedCount,
     suppressLegacyTaskReminders,
     type Area,
@@ -407,11 +402,6 @@ function finalizeCloudDataForWrite(
     return repaired;
 }
 
-
-const stampRecurringFollowUp = (task: Task, completedTask: Task, existingTasks: Task[]): Task => {
-    const order = getTaskOrder(completedTask) ?? getNextProjectOrder(task.projectId, existingTasks);
-    return { ...canonicalRecurringFollowUp(task), order, orderNum: order };
-};
 
 type CloudEntity = {
     id: string;
@@ -820,61 +810,56 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
             }
 
 
-            const normalizedUpdates = normalizeTaskUpdate(existing, updates, { settings: data.settings });
-            const focusedCount = selectFocusedCount([...data.tasks]);
-            const focusDecision = resolveTaskFocusUpdate(existing, { ...existing, ...normalizedUpdates }, {
-                focusedCount,
-                focusTaskLimit: normalizeFocusTaskLimit(data.settings.gtd?.focusTaskLimit),
+            const planned = planAppDataTaskUpdate({
+                data,
+                taskId: existing.id,
+                updates,
+                nowIso,
+                deviceId: CLOUD_API_REV_BY,
                 now: new Date(),
             });
-            if (focusDecision.outcome === 'refused-limit' && existing.isFocusedToday === true) {
-
-                logInfo('Cloud refused a queued Focus star on activation', {
-                    releaseCheck: 'v1.3.5/cloud-focus-queued-activation',
-                    operation: 'patch',
-                    outcome: focusDecision.outcome,
-                    count: focusedCount,
-                });
-            } else if (focusDecision.outcome !== 'unchanged') {
+            if (!planned.ok) {
+                if (planned.code === 'focus_limit_refused') {
+                    const count = planned.focusedCount ?? 0;
+                    if (existing.isFocusedToday === true) {
+                        logInfo('Cloud refused a queued Focus star on activation', {
+                            releaseCheck: 'v1.3.5/cloud-focus-queued-activation',
+                            operation: 'patch',
+                            outcome: 'refused-limit',
+                            count,
+                        });
+                    } else {
+                        logInfo('Cloud task Focus write policy applied', {
+                            releaseCheck: 'v1.3.0/cloud-focus-write-parity',
+                            operation: 'patch',
+                            outcome: 'refused-limit',
+                            count,
+                        });
+                    }
+                    return errorResponse(planned.error, 409);
+                }
+                return errorResponse(planned.error, planned.code === 'not_found' ? 404 : 400);
+            }
+            if (planned.focusOutcome !== 'unchanged') {
                 logInfo('Cloud task Focus write policy applied', {
-                    releaseCheck: focusDecision.outcome === 'queued' ? 'v1.3.3/scheduled-focus-cloud-write' : 'v1.3.0/cloud-focus-write-parity',
+                    releaseCheck: planned.focusOutcome === 'queued' ? 'v1.3.3/scheduled-focus-cloud-write' : 'v1.3.0/cloud-focus-write-parity',
                     operation: 'patch',
-                    outcome: focusDecision.outcome,
-                    count: focusedCount + (focusDecision.outcome === 'focused' ? 1 : 0),
+                    outcome: planned.focusOutcome,
+                    count: planned.focusedCount + (planned.focusOutcome === 'focused' ? 1 : 0),
                 });
             }
-            if (focusDecision.outcome === 'refused-limit') {
-                return errorResponse(focusDecision.message, 409);
-            }
-            const { updatedTask, nextRecurringTask } = applyTaskUpdates(
-                existing,
-                {
-                    ...normalizedUpdates,
-                    rev: normalizeRevision(existing.rev) + 1,
-                    revBy: CLOUD_API_REV_BY,
-                },
-                nowIso,
-            );
-            if (nextRecurringTask) data.tasks.push(stampRecurringFollowUp(nextRecurringTask, existing, data.tasks));
-            const transition = applyTaskProjectReactivationTransition(
-                [{ task: existing, updates: normalizedUpdates }],
-                data.tasks.map((task) => task.id === existing.id ? updatedTask : task),
-                data.projects,
-                data.sections,
-                nowIso,
-                CLOUD_API_REV_BY,
-            );
-            data.tasks = transition.tasks;
-            data.projects = transition.projects;
-            data.sections = transition.sections;
+            data.tasks = planned.data.tasks;
+            data.projects = planned.data.projects;
+            data.sections = planned.data.sections;
+            data.settings = planned.data.settings;
             return {
                 kind: 'entity-patch',
-                entity: updatedTask,
-                afterDurableWrite: transition.reactivatedProjectIds.length > 0
+                entity: planned.updatedTask,
+                afterDurableWrite: planned.reactivatedProjectIds.length > 0
                     ? () => logInfo('Cloud task reopened archived project', {
                         releaseCheck: 'v1.3.0/reopen-project-task',
                         outcome: 'reactivated',
-                        count: transition.reactivatedProjectIds.length,
+                        count: planned.reactivatedProjectIds.length,
                     })
                     : undefined,
             };
@@ -1555,25 +1540,32 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 const dataResult = loadAppDataOrError(ctx.filePath);
                                 if ('error' in dataResult) return dataResult.error;
                                 const data = dataResult;
-                                const idx = data.tasks.findIndex((t) => t.id === taskId && !t.deletedAt);
-                                if (idx < 0) return errorResponse('Task not found', 404);
-
                                 const nowIso = new Date().toISOString();
-                                const existing = data.tasks[idx];
-                                const { updatedTask, nextRecurringTask } = applyTaskUpdates(
-                                    existing,
-                                    {
-                                        status,
-                                        rev: normalizeRevision(existing.rev) + 1,
-                                        revBy: CLOUD_API_REV_BY,
-                                    },
+                                const planned = planAppDataTaskUpdate({
+                                    data,
+                                    taskId,
+                                    updates: { status },
                                     nowIso,
-                                );
-                                data.tasks[idx] = updatedTask;
-                                if (nextRecurringTask) data.tasks.push(stampRecurringFollowUp(nextRecurringTask, existing, data.tasks));
+                                    deviceId: CLOUD_API_REV_BY,
+                                    now: new Date(),
+                                });
+                                if (!planned.ok) {
+                                    return errorResponse(
+                                        planned.error,
+                                        planned.code === 'not_found'
+                                            ? 404
+                                            : planned.code === 'focus_limit_refused'
+                                                ? 409
+                                                : 400,
+                                    );
+                                }
+                                data.tasks = planned.data.tasks;
+                                data.projects = planned.data.projects;
+                                data.sections = planned.data.sections;
+                                data.settings = planned.data.settings;
                                 const finalized = finalizeCloudDataForWrite(data, nowIso, FINALIZE_REJECT_INVALID_REST_WRITE);
                                 if ('error' in finalized) return finalized.error;
-                                const finalizedTask = finalized.tasks.find((item) => item.id === updatedTask.id) || updatedTask;
+                                const finalizedTask = finalized.tasks.find((item) => item.id === planned.updatedTask.id) || planned.updatedTask;
                                 throwIfRequestAborted(requestAbortController.signal);
                                 writeCloudData(ctx.filePath, finalized, { assertStorageRoot });
                                 return jsonResponse({ task: finalizedTask });

@@ -1,3 +1,9 @@
+import {
+    planAppDataTaskUpdate,
+    planTaskUpdateEffects,
+    prepareTaskUpdatesForStore,
+} from './app-data-task-mutations';
+export { planTaskUpdateEffects, prepareTaskUpdatesForStore } from './app-data-task-mutations';
 import { applyPreparedCaptureData, applyPreparedCaptureLinesData } from './prepared-capture-data';
 import { nativeVoiceBasis, readNativeVoicePrepared, type NativePreparedVoiceCapture, type NativePreparedVoiceResult } from './native-voice-prepared';
 import { mapSqliteTaskRow, rawReadTaskSnapshot } from './sqlite-adapter';
@@ -14,7 +20,6 @@ import {
     collectFocusEligibilityTasks,
     resolveFocusStarAction,
     resolveRowFocusStarAction,
-    resolveTaskFocusUpdate,
     type FocusStarAction,
 } from './focus-star';
 import type { AppData, Area, Project, Section, Task, TaskStatus } from './types';
@@ -31,21 +36,17 @@ import {
     createProjectOrderReserver,
     ensureDeviceId,
     findExistingRecurringFollowUp,
-    findTaskProjectReactivationTarget,
     getNextDataChangeAt,
     getNextProjectOrder,
     getTaskOrder,
     matchesDuplicateSource,
     isTaskCountedAsFocused,
-    isRestorableProjectArchiveSection,
     nextRevision,
-    normalizeTaskUpdate,
     persist,
     replaceEntitiesInArray,
     replaceEntityInArray,
     stampNewRecurringFollowUp,
     type ProjectOrderReserver,
-    type TaskCompletionSource,
 } from './store-helpers';
 import { logInfo, logWarn } from './logger';
 import { safeParseDate } from './date';
@@ -58,7 +59,7 @@ import {
 import { beginNotifyProfile, endNotifyProfile, type NotifyProfile } from './store-notify-profiler';
 import { generateUUID as uuidv4 } from './uuid';
 import { buildNextRecurringTask, canSkipRecurringTaskOccurrence, createNextRecurringTask,
-    hasRecurrenceRule, normalizeRecurrenceForLoad, type RecurrenceProjection } from './recurrence';
+    normalizeRecurrenceForLoad, type RecurrenceProjection } from './recurrence';
 import { normalizeFocusTaskLimit } from './focus-utils';
 import { resolveProcessInboxPlan } from './process-inbox-plan';
 import { boardOrderForDuplicate, countFocusedTasksBeforeBoundary, isTaskFutureFocusCandidate, sortTasksByFocusOrder,
@@ -72,7 +73,6 @@ import { normalizeTaskForLoad } from './task-status';
 import { normalizeProjectLifecycleFields } from './project-status';
 import { clearDerivedCache } from './store-settings';
 import {
-    buildTaskContainerMovePatch,
     normalizeOptionalContainerId,
     reserveTaskContainerProjectOrder,
     resolveTaskContainerAssignment,
@@ -404,72 +404,6 @@ export const sanitizeRestoredTaskContainerReferences = (
     return resolved;
 };
 
-export const prepareTaskUpdatesForStore = ({
-    task,
-    updates,
-    allProjects,
-    allSections,
-    allAreas,
-    settings,
-    futureBoundary,
-    futureDates,
-    nowMs,
-    reserveProjectOrder,
-    projectOrderReserver,
-}: {
-    task: Task;
-    updates: Partial<Task>;
-    allProjects: AppData['projects'];
-    allSections: AppData['sections'];
-    allAreas: AppData['areas'];
-
-    settings?: AppData['settings'];
-
-    futureBoundary?: string;
-    futureDates?: FocusDateLookup;
-
-    nowMs?: number;
-    reserveProjectOrder?: boolean;
-    projectOrderReserver?: ProjectOrderReserver;
-}): { ok: true; updates: Partial<Task> } | { ok: false; error: string } => {
-    const projectReactivationTarget = findTaskProjectReactivationTarget(task, updates, allProjects);
-    const containerPatch = buildTaskContainerMovePatch({
-        task,
-        updates,
-        allProjects,
-        allSections,
-        allAreas,
-        isReactivatingProjectSection: projectReactivationTarget
-            ? (section) => section.projectId === projectReactivationTarget.id
-                && isRestorableProjectArchiveSection(section)
-            : undefined,
-        reserveProjectOrder,
-        projectOrderReserver,
-    });
-    if (!containerPatch.ok) return containerPatch;
-    const destination = { ...task, ...updates, ...containerPatch.updates };
-    if ((hasOwnField(updates, 'recurrence') || destination.projectId !== task.projectId)
-        && hasRecurrenceRule(destination.recurrence)
-        && allProjects.some(project => project.id === destination.projectId && project.repeatAfterCount)) {
-        return { ok: false, error: 'This project repeats as a whole. Turn off individual task recurrence first.' };
-    }
-
-
-    const adjustedUpdates = normalizeTaskUpdate(task, {
-        ...updates,
-        ...containerPatch.updates,
-    }, { settings, futureBoundary, futureDates, nowMs });
-
-    return {
-        ok: true,
-        updates: {
-            ...adjustedUpdates,
-            ...containerPatch.updates,
-        },
-    };
-};
-
-
 export const prepareTaskBatchUpdatesForStore = ({
     updatesList,
     state,
@@ -627,74 +561,6 @@ export const planTaskBatchUpdateEffects = ({
         deviceId,
     );
     return { ...projectReactivation, createdTasks };
-};
-
-
-export const planTaskUpdateEffects = ({
-    task,
-    preparedUpdates,
-    allTasks,
-    allProjects,
-    allSections,
-    now,
-    deviceId,
-    createId,
-    recurrenceProjection,
-    completionSource,
-}: {
-    task: Task;
-    preparedUpdates: Partial<Task>;
-    allTasks: Task[];
-    allProjects: AppData['projects'];
-    allSections: Section[];
-    now: string;
-    deviceId: string;
-    createId?: () => string;
-    recurrenceProjection?: RecurrenceProjection | null;
-    completionSource?: TaskCompletionSource;
-}): {
-    updatedTask: Task;
-    recurringFollowUpTask: Task | null;
-    recurringCandidateTask: Task | null;
-    recurringDuplicateTask: Task | null;
-    tasks: Task[];
-    projects: AppData['projects'];
-    sections: Section[];
-    reactivatedProjectIds: string[];
-} => {
-    const { updatedTask, nextRecurringTask } = applyTaskUpdates(
-        task,
-        { ...preparedUpdates, rev: nextRevision(task.rev), revBy: deviceId },
-        now,
-        createId,
-        recurrenceProjection,
-        completionSource,
-    );
-    const stampedNextRecurringTask = stampNewRecurringFollowUp(
-        nextRecurringTask && allProjects.some(project => project.id === updatedTask.projectId && project.repeatAfterCount) ? null : nextRecurringTask,
-        deviceId,
-        getTaskOrder(task),
-
-        (projectId) => getNextProjectOrder(projectId, allTasks),
-    );
-    const recurringDuplicateTask = findExistingRecurringFollowUp(allTasks, stampedNextRecurringTask, task.id);
-    const recurringFollowUpTask = recurringDuplicateTask
-        ? null
-        : stampedNextRecurringTask;
-    const updatedAllTasksBase = replaceEntityInArray(allTasks, task.id, updatedTask);
-    const updatedAllTasks = recurringFollowUpTask
-        ? [...updatedAllTasksBase, recurringFollowUpTask]
-        : updatedAllTasksBase;
-    const projectReactivation = applyTaskProjectReactivationTransition(
-        [{ task, updates: preparedUpdates }],
-        updatedAllTasks,
-        allProjects,
-        allSections,
-        now,
-        deviceId,
-    );
-    return { updatedTask, recurringFollowUpTask, recurringCandidateTask: stampedNextRecurringTask,
-        recurringDuplicateTask, ...projectReactivation };
 };
 
 
@@ -2580,15 +2446,6 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             set({ error: message });
             return actionFail(message);
         }
-        if (
-            hasOwnField(updates, 'cancelledAt')
-            && updates.cancelledAt != null
-            && normalizeCancellationTimestamp(updates.cancelledAt) === undefined
-        ) {
-            const message = 'Cancellation timestamp must be an ISO datetime with timezone';
-            set({ error: message });
-            return actionFail(message);
-        }
         const optimisticRetryProjectIds = collectOptimisticReactivationRetryProjectIds(
             [{ task: existingTask, updates }],
             currentState,
@@ -2605,29 +2462,11 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             }
             return actionOk();
         }
-        const preparedUpdates = prepareTaskUpdatesForStore({
-            task: existingTask,
-            updates,
-            allProjects: currentState._allProjects,
-            allSections: currentState._allSections,
-            allAreas: currentState._allAreas,
-            settings: currentState.settings,
-        });
-        if (!preparedUpdates.ok) {
-            set({ error: preparedUpdates.error });
-            return actionFail(preparedUpdates.error);
-        }
         const focusNow = new Date();
-        const focusDecision = resolveTaskFocusUpdate(existingTask, { ...existingTask, ...preparedUpdates.updates }, {
-            focusedCount: currentState.getFocusedCount(),
-            focusTaskLimit: normalizeFocusTaskLimit(currentState.settings.gtd?.focusTaskLimit),
-            now: focusNow,
-        });
-        if (focusDecision.outcome === 'refused-limit') {
-            set({ error: focusDecision.message });
-            return actionFail(focusDecision.message);
-        }
         const prepareMs = Date.now() - updateStartedAt;
+        let failureError: string | null = null;
+        let updateFieldCount = 0;
+        let focusOutcome: 'unchanged' | 'focused' | 'queued' = 'unchanged';
         let snapshot: AppData | null = null;
         let completedRecurrenceRows: Array<{ before: Task; after: Task }> = [];
         let createdRecurringTasks: Task[] = [];
@@ -2655,43 +2494,58 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                     return state;
                 }
                 const deviceState = ensureDeviceId(state.settings);
-                const effects = planTaskUpdateEffects({
-                    task: oldTask,
-                    completionSource: 'currentDraft',
-                    preparedUpdates: preparedUpdates.updates,
-                    allTasks: state._allTasks,
-                    allProjects: state._allProjects,
-                    allSections: state._allSections,
-                    now,
+                const planned = planAppDataTaskUpdate({
+                    data: {
+                        tasks: state._allTasks,
+                        projects: state._allProjects,
+                        sections: state._allSections,
+                        areas: state._allAreas,
+                        settings: deviceState.settings,
+                    },
+                    taskId: id,
+                    updates,
+                    nowIso: now,
                     deviceId: deviceState.deviceId,
+                    completionSource: 'currentDraft',
+                    now: focusNow,
+                    includeDeleted: true,
                 });
-                const { updatedTask, recurringFollowUpTask } = effects;
-                const settings = retainTaskTaxonomy(deviceState.settings, oldTask, updatedTask);
+                if (!planned.ok) {
+                    failureError = planned.error;
+                    setProducerMs = Date.now() - producerStartedAt;
+                    return { error: planned.error };
+                }
+                const { updatedTask, recurringFollowUpTask } = planned;
+                updateFieldCount = Object.keys(planned.preparedUpdates).length;
+                focusOutcome = planned.focusOutcome;
                 if (recurringFollowUpTask) {
                     completedRecurrenceRows = [{ before: oldTask, after: updatedTask }];
                     createdRecurringTasks = [recurringFollowUpTask];
                 }
                 incrementalPersistence.task = updatedTask;
                 incrementalPersistence.hasRecurringFollowUp = recurringFollowUpTask !== null;
-                incrementalPersistence.settingsChanged = settings !== state.settings;
-                incrementalPersistence.reactivatedProjectIds = effects.reactivatedProjectIds;
+                incrementalPersistence.settingsChanged = planned.data.settings !== state.settings;
+                incrementalPersistence.reactivatedProjectIds = planned.reactivatedProjectIds;
                 snapshot = buildSaveSnapshot(state, {
-                    tasks: effects.tasks,
-                    projects: effects.projects,
-                    sections: effects.sections,
-                    settings,
+                    tasks: planned.data.tasks,
+                    projects: planned.data.projects,
+                    sections: planned.data.sections,
+                    settings: planned.data.settings,
                 });
                 setProducerMs = Date.now() - producerStartedAt;
                 return {
-                    _allTasks: effects.tasks,
-                    _allProjects: effects.projects,
-                    _allSections: effects.sections,
+                    _allTasks: planned.data.tasks,
+                    _allProjects: planned.data.projects,
+                    _allSections: planned.data.sections,
                     lastDataChangeAt: getNextDataChangeAt(state.lastDataChangeAt, changeAt),
-                    settings,
+                    settings: planned.data.settings,
                 };
             });
         } finally {
             if (notifyProfilingEnabled) notifyProfile = endNotifyProfile();
+        }
+        if (failureError !== null) {
+            return actionFail(failureError);
         }
         const setStateMs = Date.now() - setStateStartedAt;
         logStartOnlyRecurringCompletions(completedRecurrenceRows, createdRecurringTasks);
@@ -2738,7 +2592,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                     setNotifyMs: Math.max(0, setStateMs - setProducerMs),
                     persistenceDispatchMs,
                     taskCount: currentState._allTasks.length,
-                    updateFieldCount: Object.keys(preparedUpdates.updates).length,
+                    updateFieldCount,
                     recurringFollowUp: incrementalPersistence.hasRecurringFollowUp,
                     ...(notifyProfile ? {
                         notifyListenerCount: String(notifyProfile.listenerCount),
@@ -2764,7 +2618,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
             }
             logTaskProjectReactivationSaved(incrementalPersistence.reactivatedProjectIds.length);
         }
-        if (focusDecision.outcome === 'queued' && incrementalPersistence.task?.isFocusedToday
+        if (focusOutcome === 'queued' && incrementalPersistence.task?.isFocusedToday
             && isTaskFutureFocusCandidate(incrementalPersistence.task)) {
             logInfo('Scheduled Focus queued', {
                 scope: 'store',
@@ -2772,7 +2626,7 @@ export function createTaskActions({ set, get, getStorage, debouncedSave, flushPe
                 context: { releaseCheck: 'v1.3.3/scheduled-focus-queue', operation: 'update' },
             });
         }
-        if (focusDecision.outcome === 'focused' && isTaskFutureFocusCandidate(existingTask, focusNow)) {
+        if (focusOutcome === 'focused' && isTaskFutureFocusCandidate(existingTask, focusNow)) {
             logInfo('Queued Focus activated', {
                 scope: 'store', category: 'storage',
                 context: { releaseCheck: 'v1.3.3/editor-focus-star' },

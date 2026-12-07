@@ -4133,7 +4133,7 @@ describe('cloud server api', () => {
             }),
         });
         expect(patchResponse.status).toBe(400);
-        expect((await patchResponse.json()).error).toContain('references missing or deleted project');
+        expect((await patchResponse.json()).error).toBe('Project not found');
 
         const dataResponse = await fetch(`${baseUrl}/v1/data`, { headers: authHeaders });
         expect(dataResponse.status).toBe(200);
@@ -5205,6 +5205,8 @@ describe('cloud server api', () => {
         expect(Number.isFinite(followUp?.order)).toBe(true);
         expect(followUp?.orderNum).toBe(followUp?.order);
         expect(followUp?.pushCount).toBe(0);
+        expect(followUp?.rev).toBe(1);
+        expect(followUp?.revBy).toBe('cloud');
     });
 
     test('reserves a project order for a recurring follow-up created via a status PATCH', async () => {
@@ -5248,6 +5250,80 @@ describe('cloud server api', () => {
         expect(Number.isFinite(followUp?.order)).toBe(true);
         expect(followUp?.orderNum).toBe(followUp?.order);
         expect(followUp?.pushCount).toBe(0);
+        expect(followUp?.rev).toBe(1);
+        expect(followUp?.revBy).toBe('cloud');
+    });
+
+    test('deduplicates recurring follow-ups on /complete and rejects task recurrence inside repeatAfterCount projects', async () => {
+        const repeatingProjectId = crypto.randomUUID();
+        const seedRes = await fetch(`${baseUrl}/v1/data`, {
+            method: 'PUT',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                tasks: [],
+                projects: [{
+                    id: repeatingProjectId,
+                    title: 'Repeating Whole Project',
+                    status: 'active',
+                    color: '#3b82f6',
+                    order: 0,
+                    tagIds: [],
+                    repeatAfterCount: 2,
+                    repeatAfterUnit: 'week',
+                    createdAt: '2026-08-01T00:00:00.000Z',
+                    updatedAt: '2026-08-01T00:00:00.000Z',
+                }],
+                sections: [],
+                areas: [],
+                settings: {},
+            } satisfies AppData),
+        });
+        expect(seedRes.status).toBe(200);
+
+        const plainTaskRes = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                title: 'Regular Task',
+                props: { status: 'next', dueDate: '2026-08-20', recurrence: { rule: 'daily', strategy: 'strict' } },
+            }),
+        });
+        expect(plainTaskRes.status).toBe(201);
+        const plainTaskId = (await plainTaskRes.json()).task.id as string;
+
+        const rejectedMove = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(plainTaskId)}`, {
+            method: 'PATCH',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ projectId: repeatingProjectId }),
+        });
+        expect(rejectedMove.status).toBe(400);
+
+        const firstComplete = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(plainTaskId)}/complete`, {
+            method: 'POST',
+            headers: authHeaders,
+        });
+        expect(firstComplete.status).toBe(200);
+
+        const reopen = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(plainTaskId)}`, {
+            method: 'PATCH',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ status: 'next' }),
+        });
+        expect(reopen.status).toBe(200);
+
+        const secondComplete = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(plainTaskId)}/complete`, {
+            method: 'POST',
+            headers: authHeaders,
+        });
+        expect(secondComplete.status).toBe(200);
+
+        const listRes = await fetch(`${baseUrl}/v1/tasks?limit=100`, { headers: authHeaders });
+        expect(listRes.status).toBe(200);
+        const allTasks = (await listRes.json()).tasks as Task[];
+        const followUps = allTasks.filter((task) => task.title === 'Regular Task' && task.id !== plainTaskId);
+        expect(followUps).toHaveLength(1);
+        expect(followUps[0]?.rev).toBe(1);
+        expect(followUps[0]?.revBy).toBe('cloud');
     });
 
     test('saves the store stamp shape through both recurring completion routes', async () => {

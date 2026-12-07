@@ -12,6 +12,11 @@ export { taskEditValuesEqual } from './json-value-equality';
 export * from './range-selection';
 export * from './task-metadata-filter-visibility';
 export { buildTaskMovePatch, type TaskMoveDestination } from './task-container-rules';
+export {
+    planAppDataTaskUpdate,
+    type PlanAppDataTaskUpdateInput,
+    type PlanAppDataTaskUpdateResult,
+} from './app-data-task-mutations';
 export * from './resolve-feature-flags';
 export * from './bulk-organize';
 export * from './bulk-organize-create';

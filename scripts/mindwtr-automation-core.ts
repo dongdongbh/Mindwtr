@@ -6,6 +6,7 @@ import {
     isTaskFinished,
     buildQuickAddParseOptions,
     parseQuickAdd,
+    planAppDataTaskUpdate,
     filterTasksBySearch,
     searchAll,
     setStorageAdapter,
@@ -19,7 +20,6 @@ import {
     type TaskStatus,
 } from '@mindwtr/core';
 import { markNextLoadAsDocumentReplacement } from '../packages/core/src/store-settings';
-import { planTaskUpdateEffects, prepareTaskUpdatesForStore, taskEditValuesEqual } from '../packages/core/src/store-tasks';
 import { randomUUID } from 'node:crypto';
 
 import { createMindwtrAutomationStorage } from './mindwtr-automation-storage';
@@ -222,15 +222,22 @@ export async function createMindwtrAutomationService(options: AutomationServiceO
         ensureHelperTaskVersion(task, controls);
         if (!task) throw new Error(`Task not found: ${taskId}`);
         const sanitized = sanitizeTaskPatch(patch);
-        const prepared = prepareTaskUpdatesForStore({ task, updates: sanitized,
-            allProjects: state._allProjects, allSections: state._allSections, allAreas: state._allAreas, settings: state.settings });
-        if (!prepared.ok) throw new Error(prepared.error);
-        const planned = planTaskUpdateEffects({ task, preparedUpdates: prepared.updates, allTasks: state._allTasks,
-            allProjects: state._allProjects, allSections: state._allSections,
-            now: new Date().toISOString(), deviceId: state.settings.deviceId ?? task.revBy ?? '' });
-        const content = ({ rev: _rev, revBy: _revBy, updatedAt: _updatedAt, ...value }: Task) => value;
-        if (!planned.recurringFollowUpTask && planned.reactivatedProjectIds.length === 0
-            && taskEditValuesEqual(content(task), content(planned.updatedTask))) {
+        const planned = planAppDataTaskUpdate({
+            data: {
+                tasks: state._allTasks,
+                projects: state._allProjects,
+                sections: state._allSections,
+                areas: state._allAreas,
+                settings: state.settings,
+            },
+            taskId,
+            updates: sanitized,
+            nowIso: new Date().toISOString(),
+            deviceId: state.settings.deviceId ?? task.revBy ?? '',
+            includeDeleted: true,
+        });
+        if (!planned.ok) throw new Error(planned.error);
+        if (planned.unchanged) {
             logHelperReliability('unchanged');
             return task;
         }
