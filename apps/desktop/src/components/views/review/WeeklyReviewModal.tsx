@@ -5,20 +5,22 @@ import {
     buildReviewSteps,
     createAIProvider,
     DEFAULT_AREA_COLOR,
-    filterReviewSuggestionsToKnownIds,
     formatI18nTemplate,
     formatTimeSpentLabel,
     getExternalCalendarDaySummaries,
     getUsedTaskTokens,
+    getWeeklyReviewAnalysisError,
     getWeeklyReviewBuckets,
     getWeeklyReviewRecapPage,
     getProjectAccentColor,
     einkSafeColor,
+    isActionableReviewSuggestion,
     isSandboxMode,
     isTaskInActiveProject,
     isTaskFinished,
     parseProjectNextActionInput,
     parseStoredReviewStepSession,
+    readWeeklyReviewAnalysis,
     resolveFeatureFlags,
     resolveReviewStepSession,
     safeFormatDate,
@@ -464,9 +466,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
         return null;
     };
 
-    const isActionableSuggestion = (suggestion: ReviewSuggestion) => (
-        suggestion.action === 'someday' || suggestion.action === 'archive'
-    );
+    const isActionableSuggestion = isActionableReviewSuggestion;
 
     const toggleSuggestion = (id: string) => {
         setAiSelectedIds((prev) => {
@@ -510,20 +510,11 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
             const response = await provider.analyzeReview({ items: staleItems });
 
 
-            const suggestions = filterReviewSuggestionsToKnownIds(
-                response.suggestions || [],
-                staleItems.map((item) => item.id),
-            );
+            const { suggestions, selectedIds } = readWeeklyReviewAnalysis(response, staleItems);
             setAiSuggestions(suggestions);
-            const defaultSelected = new Set(
-                suggestions
-                    .filter(isActionableSuggestion)
-                    .map((suggestion) => suggestion.id),
-            );
-            setAiSelectedIds(defaultSelected);
+            setAiSelectedIds(new Set(selectedIds));
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            setAiError(message || t('ai.errorBody'));
+            setAiError(getWeeklyReviewAnalysisError(error, t, apiKey, settings));
         } finally {
             setAiLoading(false);
         }

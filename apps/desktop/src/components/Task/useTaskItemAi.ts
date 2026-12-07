@@ -10,11 +10,18 @@ import {
     type TaskDraft,
     type TaskDraftSetter,
     type TimeEstimate,
+    TASK_COPILOT_DELAY_MS,
+    appendTaskBreakdownSteps,
+    applyTaskCopilotParts,
+    buildTaskBreakdownInput,
     createAIProvider,
-    formatTaskTokenInput,
+    formatRedactedAIFailure,
     generateUUID,
     getAIAreaCandidates,
+    getTaskBreakdownSteps,
+    getTaskClarifySuggestionEdit,
     getTaskCopilotParts,
+    getTaskCopilotText,
     keepTaskCopilotSuggestion,
     resolveSuggestedArea,
     splitTaskTokenInput,
@@ -138,8 +145,8 @@ export function useTaskItemAi({
             copilotInputRef.current = '';
             return;
         }
-        const input = [title, description].filter(Boolean).join('\n');
-        if (input.length < 4) {
+        const input = getTaskCopilotText(title, description);
+        if (!input) {
             setCopilotSuggestion(null);
             copilotInputRef.current = '';
             return;
@@ -196,7 +203,7 @@ export function useTaskItemAi({
             } catch (error) {
                 if (!cancelled && copilotMountedRef.current) {
                     setCopilotSuggestion(null);
-                    const message = error instanceof Error ? error.message : String(error);
+                    const { message } = formatRedactedAIFailure(error, aiKey, settings);
                     void logWarn('AI copilot failed', {
                         scope: 'ai',
                         extra: {
@@ -209,7 +216,7 @@ export function useTaskItemAi({
                     });
                 }
             }
-        }, 800);
+        }, TASK_COPILOT_DELAY_MS);
         return () => {
             cancelled = true;
             clearTimeout(handle);
@@ -307,23 +314,13 @@ export function useTaskItemAi({
 
     const applyCopilotParts = useCallback((parts: TaskCopilotPart[]) => {
         if (parts.length === 0) return;
-        const context = parts.find((part) => part.kind === 'context')?.value;
-        const estimate = parts.find((part) => part.kind === 'timeEstimate')?.value;
-        const tags = parts.filter((part) => part.kind === 'tag').map((part) => part.value);
-        if (context) {
-            const currentContexts = splitTaskTokenInput(editContexts);
-            setField('contexts', formatTaskTokenInput([...new Set([...currentContexts, context])]));
-            setCopilotContext(context);
-        }
-        if (tags.length) {
-            const currentTags = splitTaskTokenInput(editTags);
-            setField('tags', formatTaskTokenInput([...new Set([...currentTags, ...tags])]));
-            setCopilotTags((prev) => Array.from(new Set([...prev, ...tags])));
-        }
-        if (estimate && timeEstimatesEnabled) {
-            setField('timeEstimate', estimate as TimeEstimate);
-            setCopilotEstimate(estimate as TimeEstimate);
-        }
+        const applied = applyTaskCopilotParts({ contexts: editContexts, tags: editTags }, parts, timeEstimatesEnabled);
+        if (applied.patch.contexts !== undefined) setField('contexts', applied.patch.contexts);
+        if (applied.context) setCopilotContext(applied.context);
+        if (applied.patch.tags !== undefined) setField('tags', applied.patch.tags);
+        if (applied.tags.length) setCopilotTags((prev) => Array.from(new Set([...prev, ...applied.tags])));
+        if (applied.patch.timeEstimate !== undefined) setField('timeEstimate', applied.patch.timeEstimate);
+        if (applied.timeEstimate) setCopilotEstimate(applied.timeEstimate);
         const area = parts.find((part) => part.kind === 'area');
         if (area && area.value === visibleCopilotSuggestion?.areaId) {
             applyAreaSuggestion(area.value, copilotAreaRevision, 'copilot');
@@ -339,13 +336,10 @@ export function useTaskItemAi({
     }, [applyCopilotParts, pendingCopilotParts]);
 
     const applyAISuggestion = useCallback((suggested: { title?: string; context?: string; timeEstimate?: TimeEstimate }) => {
-        if (suggested.title) setField('title', suggested.title);
-        if (suggested.timeEstimate && timeEstimatesEnabled) setField('timeEstimate', suggested.timeEstimate);
-        if (suggested.context) {
-            const currentContexts = splitTaskTokenInput(editContexts);
-            const nextContexts = Array.from(new Set([...currentContexts, suggested.context]));
-            setField('contexts', formatTaskTokenInput(nextContexts));
-        }
+        const edit = getTaskClarifySuggestionEdit(editContexts, suggested, { timeEstimatesEnabled });
+        if (edit.title) setField('title', edit.title);
+        if (edit.patch.timeEstimate !== undefined) setField('timeEstimate', edit.patch.timeEstimate);
+        if (edit.patch.contexts !== undefined) setField('contexts', edit.patch.contexts);
         setClarifyResult(null);
     }, [editContexts, setField, timeEstimatesEnabled]);
 
@@ -371,13 +365,13 @@ export function useTaskItemAi({
             const areaRevision = areaCandidates.some((area) => area.id === response.suggestedAction?.areaId) ? destinationRevision : undefined;
             setClarifyResult({ requestKey: clarifyRequestKey, response, areaRevision });
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const { message } = formatRedactedAIFailure(error, aiKey, settings);
             setAiError(message);
             logAIFailure('clarify', message);
         } finally {
             setIsAIWorking(false);
         }
-    }, [areaCandidates, clarifyRequestKey, contextOptions, destinationRevision, editContexts, editDueDate, editReviewAt, editStartTime, getAIProvider, isAIWorking, logAIFailure, projectContext, title]);
+    }, [aiKey, areaCandidates, clarifyRequestKey, contextOptions, destinationRevision, editContexts, editDueDate, editReviewAt, editStartTime, getAIProvider, isAIWorking, logAIFailure, projectContext, settings, title]);
 
     const handleAIBreakdown = useCallback(async () => {
         if (isAIWorking) return;
@@ -389,33 +383,29 @@ export function useTaskItemAi({
         setAiError(null);
         setAiBreakdownSteps(null);
         try {
-            const response = await provider.breakDownTask({
+            const response = await provider.breakDownTask(buildTaskBreakdownInput({
                 title,
                 description: editDescription,
-                ...(projectContext ?? {}),
-            });
-            const steps = response.steps.map((step) => step.trim()).filter(Boolean).slice(0, 8);
+                projectContext,
+            }));
+            const steps = getTaskBreakdownSteps(response);
             if (steps.length === 0) return;
             setAiBreakdownSteps(steps);
         } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
+            const { message } = formatRedactedAIFailure(error, aiKey, settings);
             setAiError(message);
             logAIFailure('breakdown', message);
         } finally {
             setIsAIWorking(false);
         }
-    }, [editDescription, editTitle, getAIProvider, isAIWorking, logAIFailure, projectContext]);
+    }, [aiKey, editDescription, editTitle, getAIProvider, isAIWorking, logAIFailure, projectContext, settings]);
 
 
     const addBreakdownStepsToChecklist = useCallback(() => {
         if (!aiBreakdownSteps?.length) return;
-        const newItems = aiBreakdownSteps.map((step) => ({
-            id: generateUUID(),
-            title: step,
-            isCompleted: false,
+        void updateTaskFromLatest(taskId, (latest) => ({
+            checklist: appendTaskBreakdownSteps(latest.checklist ?? [], aiBreakdownSteps, generateUUID),
         }));
-
-        void updateTaskFromLatest(taskId, (latest) => ({ checklist: [...(latest.checklist ?? []), ...newItems] }));
         setAiBreakdownSteps(null);
     }, [aiBreakdownSteps, taskId]);
 

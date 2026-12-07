@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppData, Language } from '@mindwtr/core';
-import { createAIProvider, type AIProviderId } from '@mindwtr/core';
+import {
+    createAIProvider,
+    getCaptureModalCopilotParts,
+    getTaskCopilotText,
+    TASK_COPILOT_DELAY_MS,
+    type AIProviderId,
+} from '@mindwtr/core';
 import { buildCopilotConfig, isAIKeyRequired, loadAIKey } from '../../../lib/ai-config';
 import type { CopilotPart } from '../../Task/useTaskItemAi';
 
@@ -44,8 +50,8 @@ export function useListCopilot({ settings, language = 'en', newTaskTitle, allCon
             setCopilotSuggestion(null);
             return;
         }
-        const title = newTaskTitle.trim();
-        if (title.length < 4) {
+        const title = getTaskCopilotText(newTaskTitle, '');
+        if (!title) {
             setCopilotSuggestion(null);
             return;
         }
@@ -69,7 +75,7 @@ export function useListCopilot({ settings, language = 'en', newTaskTitle, allCon
             } catch {
                 if (!cancelled) setCopilotSuggestion(null);
             }
-        }, 800);
+        }, TASK_COPILOT_DELAY_MS);
         return () => {
             cancelled = true;
             clearTimeout(handle);
@@ -81,17 +87,14 @@ export function useListCopilot({ settings, language = 'en', newTaskTitle, allCon
     }, [aiEnabled, aiKey, allContexts, allTags, keyRequired, language, newTaskTitle, settings]);
 
 
-    const pendingCopilotParts = useMemo<CopilotPart[]>(() => {
-        if (!visibleCopilotSuggestion) return [];
-        const parts: CopilotPart[] = [];
-        if (visibleCopilotSuggestion.context && visibleCopilotSuggestion.context !== copilotContext) {
-            parts.push({ kind: 'context', value: visibleCopilotSuggestion.context });
-        }
-        for (const tag of visibleCopilotSuggestion.tags ?? []) {
-            if (!copilotTags.includes(tag)) parts.push({ kind: 'tag', value: tag });
-        }
-        return parts;
-    }, [copilotContext, copilotTags, visibleCopilotSuggestion]);
+    const pendingCopilotParts = useMemo<CopilotPart[]>(
+        () => getCaptureModalCopilotParts(
+            visibleCopilotSuggestion,
+            { context: copilotContext ?? undefined, tags: copilotTags },
+            false,
+        ),
+        [copilotContext, copilotTags, visibleCopilotSuggestion],
+    );
 
     const applyCopilotParts = useCallback((parts: CopilotPart[]) => {
         const context = parts.find((part) => part.kind === 'context')?.value;

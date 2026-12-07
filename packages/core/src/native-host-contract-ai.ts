@@ -1142,7 +1142,9 @@ export function createAIMethods(deps: AIDeps) {
                     if (apply.type === 'cancel') return choice<NativeTaskDraftEdit>(label, variant, null);
                     const edit = apply.type === 'title'
                         ? { title: apply.title, patch: {} }
-                        : getTaskClarifySuggestionEdit(draft.contexts, apply.suggestion);
+                        : getTaskClarifySuggestionEdit(draft.contexts, apply.suggestion, {
+                            timeEstimatesEnabled: resolveFeatureFlags(settings()).timeEstimates,
+                        });
                     return choice<NativeTaskDraftEdit>(label, variant, {
                         type: 'fields',
                         patch: { ...(edit.title ? { title: edit.title } : {}), ...edit.patch },
