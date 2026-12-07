@@ -42,7 +42,7 @@ const parseSyncTimestamp = (value?: string): number => {
     return Number.isFinite(parsed) ? parsed : NaN;
 };
 
-const TIE_BROKEN_SETTINGS_GROUPS: ReadonlySet<SettingsSyncGroup> = new Set(['appearance', 'language', 'gtd']);
+const TIE_BROKEN_SETTINGS_GROUPS: ReadonlySet<SettingsSyncGroup> = new Set(['appearance', 'language', 'gtd', 'savedFilters']);
 
 const isIncomingNewer = (localAt?: string, incomingAt?: string): boolean => {
     const localTime = parseSyncTimestamp(localAt);
@@ -1219,12 +1219,12 @@ export const mergeSettingsForSync = (
         const incomingAt = incomingSettings.syncPreferencesUpdatedAt?.[key];
         const localOptedOut = localSettings.syncPreferences?.[key] === false;
         const effectiveIncomingValue = localOptedOut ? localValue : incomingValue;
-        const resolve = (incomingWins: boolean): T => (mergeValues
-            ? mergeValues(localValue, effectiveIncomingValue, incomingWins, isIncomingNewer(incomingAt, localAt))
-            : (incomingWins ? effectiveIncomingValue : localValue));
         const tied = !localOptedOut && TIE_BROKEN_SETTINGS_GROUPS.has(key)
             && isValidTimestamp(localAt) && isValidTimestamp(incomingAt)
             && parseSyncTimestamp(localAt) === parseSyncTimestamp(incomingAt);
+        const resolve = (incomingWins: boolean): T => (mergeValues
+            ? mergeValues(localValue, effectiveIncomingValue, incomingWins, tied ? !incomingWins : isIncomingNewer(incomingAt, localAt))
+            : (incomingWins ? effectiveIncomingValue : localValue));
         const tiedResults = tied ? { incoming: resolve(true), local: resolve(false) } : null;
         const tieDecidesValue = tiedResults !== null && !isSameValue(tiedResults.incoming, tiedResults.local);
         const tiedIncomingWins = tieDecidesValue && chooseDeterministicWinner(localValue, incomingValue) === incomingValue;

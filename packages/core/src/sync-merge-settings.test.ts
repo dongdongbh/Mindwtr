@@ -513,11 +513,13 @@ describe('mergeSettingsForSync > savedFilters', () => {
             .toEqual(expected);
     });
 
-    it('settles on one order: the remote copy\'s, unless this device changed its filters later', () => {
+    it('settles on one order: deterministically on a stamp tie, or whichever device changed later', () => {
         const reordered = [older, newer, undated];
 
         const tie = mergeSettingsForSync(settingsWith(stored, OLDER), settingsWith(reordered, OLDER));
+        const reversedTie = mergeSettingsForSync(settingsWith(reordered, OLDER), settingsWith(stored, OLDER));
         expect(tie.savedFilters).toEqual(reordered);
+        expect(reversedTie.savedFilters).toEqual(tie.savedFilters);
         expect(mergeSettingsForSync(tie, settingsWith(reordered, OLDER)).savedFilters).toEqual(reordered);
 
         expect(mergeSettingsForSync(settingsWith(stored, NEWER), settingsWith(reordered, OLDER)).savedFilters).toEqual(stored);
