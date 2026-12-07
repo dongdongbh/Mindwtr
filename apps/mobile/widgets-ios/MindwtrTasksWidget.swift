@@ -875,6 +875,7 @@ private struct MindwtrWidgetTaskRow: View {
                     Text(detailLabel)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .privacySensitive()
                 }
 
                 Spacer(minLength: 2)
