@@ -322,4 +322,52 @@ describe('Manage saved contexts and tags', () => {
         } else expect(view.queryByText('@garden')).toBeNull();
     });
 
+    it('exposes aria-expanded, reverts Area name on Escape, and confirms colliding Area merges', async () => {
+        const updateArea = vi.fn(async () => undefined);
+        const requestConfirmation = vi.fn<() => Promise<boolean>>()
+            .mockResolvedValueOnce(false)
+            .mockResolvedValueOnce(true);
+        const stamp = '2026-06-01T00:00:00.000Z';
+        const areas = [
+            { id: 'work', name: 'Work', order: 0, color: '#3b82f6', createdAt: stamp, updatedAt: stamp },
+            { id: 'home', name: 'Home', order: 1, color: '#22c55e', createdAt: stamp, updatedAt: stamp },
+        ];
+        useTaskStore.setState({ areas, _allAreas: areas, updateArea });
+
+        const view = render(
+            <SettingsManagePage
+                t={{ manage: 'Manage' }}
+                translate={translate}
+                requestConfirmation={requestConfirmation}
+            />,
+        );
+
+        const toggle = view.getByRole('button', { name: /Manage Areas\s*2/ });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(view.getByLabelText('New Area')).toHaveAttribute('id', 'manage-new-area-name');
+
+        const workInput = view.getByDisplayValue('Work') as HTMLInputElement;
+        fireEvent.change(workInput, { target: { value: 'Draft' } });
+        fireEvent.keyDown(workInput, { key: 'Escape' });
+        expect(workInput.value).toBe('Work');
+        expect(updateArea).not.toHaveBeenCalled();
+
+        fireEvent.change(workInput, { target: { value: 'home' } });
+        fireEvent.blur(workInput);
+        await waitFor(() => {
+            expect(requestConfirmation).toHaveBeenCalledTimes(1);
+            expect(workInput.value).toBe('Work');
+        });
+        expect(updateArea).not.toHaveBeenCalled();
+
+        fireEvent.change(workInput, { target: { value: 'Home' } });
+        fireEvent.blur(workInput);
+        await waitFor(() => {
+            expect(requestConfirmation).toHaveBeenCalledTimes(2);
+            expect(updateArea).toHaveBeenCalledWith('work', { name: 'Home' });
+        });
+    });
+
 });
