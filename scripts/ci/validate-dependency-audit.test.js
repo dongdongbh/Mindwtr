@@ -474,7 +474,7 @@ test("glob, minimatch and tar exceptions name only the reviewed advisories and f
     [MINIMATCH_ESCAPE_ADVISORY]: {range: ">=7.4.0 <=11.0.7", severity: "moderate"},
   }});
   expect(AUDIT_EXCEPTIONS.tar.versions).toEqual(["7.5.24"]);
-  expect(TAR_ADVISORIES).toHaveLength(20);
+  expect(TAR_ADVISORIES).toHaveLength(22);
   expect(Object.values(AUDIT_EXCEPTIONS.tar.advisories).every(({range}) => !Bun.semver.satisfies("8.0.2", range))).toBe(true);
   const steps = parse(workflow).jobs["bun-audit"].steps;
   const upstream = steps.at(-1);

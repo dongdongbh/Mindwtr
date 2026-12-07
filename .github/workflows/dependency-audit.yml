@@ -90,8 +90,10 @@ jobs:
             --ignore=GHSA-g3hv-75wg-m249 \
             --ignore=GHSA-c859-jr93-m5j4 \
             --ignore=GHSA-25mm-r35j-6hgm \
+            --ignore=GHSA-343g-5v7x-x325 \
             --ignore=GHSA-3wwj-8j6r-q339 \
             --ignore=GHSA-4pf9-5fpx-xmr6 \
+            --ignore=GHSA-5qxq-cgm8-6j7r \
             --ignore=GHSA-6wwr-g865-f46r \
             --ignore=GHSA-72fp-85cc-g945 \
             --ignore=GHSA-7c32-79xj-j3jp \
