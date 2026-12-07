@@ -147,7 +147,8 @@ const storedAs = (task: Task, key: keyof Task, value: unknown): boolean =>
     hasOwnProperty.call(task, key) && sameShallowValue(task[key], value);
 
 export function normalizeTaskForLoad(task: Task, nowIso: string = new Date().toISOString(), temporal?: TaskLoadTemporalContext): Task {
-    const normalizedStatus = normalizeTaskStatus((task as any).status);
+    const rawTask = task as unknown as Record<string, unknown>;
+    const normalizedStatus = normalizeTaskStatus(rawTask.status);
 
     let createdAtIso = typeof task.createdAt === 'string' ? task.createdAt : nowIso;
     let createdAtMs = Date.parse(createdAtIso);
@@ -175,14 +176,14 @@ export function normalizeTaskForLoad(task: Task, nowIso: string = new Date().toI
         typeof task.textDirection === 'string' && ['auto', 'ltr', 'rtl'].includes(task.textDirection)
             ? task.textDirection
             : undefined;
-    const rawRev = (task as any).rev;
+    const rawRev = rawTask.rev;
     const rev = typeof rawRev === 'number'
         && Number.isFinite(rawRev)
         && Number.isInteger(rawRev)
         && rawRev >= 0
         ? rawRev
         : 0;
-    const rawRevBy = (task as any).revBy;
+    const rawRevBy = rawTask.revBy;
     const revBy = typeof rawRevBy === 'string' && rawRevBy.trim().length > 0
         ? rawRevBy.trim()
         : undefined;

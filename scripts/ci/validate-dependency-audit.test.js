@@ -39,12 +39,17 @@ const MINIMATCH_ESCAPE_ADVISORY = "GHSA-c859-jr93-m5j4";
 const TAR_ADVISORIES = Object.keys(AUDIT_EXCEPTIONS.tar.advisories);
 const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, GLOB_ADVISORY, GLOB_BRACE_ROOT_ADVISORY, MINIMATCH_ADVISORY, MINIMATCH_ESCAPE_ADVISORY, ...TAR_ADVISORIES];
 const profiles = {mobile: "apps/mobile", eas: "tools/eas-cli", desktop: "apps/desktop"};
-const npmLock = (profile) => JSON.parse(readFileSync(`${profiles[profile]}/package-lock.json`, "utf8"));
-const bunLock = () => {
-  const parsed = ts.parseConfigFileTextToJson("bun.lock", readFileSync("bun.lock", "utf8"));
-  expect(parsed.error).toBeUndefined();
+const bunLockText = readFileSync("bun.lock", "utf8");
+const parsedBunLock = (() => {
+  const parsed = ts.parseConfigFileTextToJson("bun.lock", bunLockText);
+  if (parsed.error) throw new Error(`Failed to parse bun.lock: ${parsed.error.messageText}`);
   return parsed.config;
-};
+})();
+const parsedNpmLocks = Object.fromEntries(
+  Object.keys(profiles).map((profile) => [profile, JSON.parse(readFileSync(`${profiles[profile]}/package-lock.json`, "utf8"))]),
+);
+const npmLock = (profile) => structuredClone(parsedNpmLocks[profile]);
+const bunLock = () => structuredClone(parsedBunLock);
 
 const REQUIRED_PULL_REQUEST_PATHS = [
   ".github/workflows/dependency-audit.yml",
@@ -71,7 +76,7 @@ const TRACKED_NPM_LOCKFILES = execFileSync(
 
 test("Bun audit exceptions stay limited to exact reviewed build-tool advisories and topology", () => {
   const workflow = readFileSync(".github/workflows/dependency-audit.yml", "utf8");
-  const lockfile = readFileSync("bun.lock", "utf8");
+  const lockfile = bunLockText;
 
   for (const advisory of BUN_ADVISORIES) {
     expect(workflow.match(new RegExp(`--ignore=${advisory}`, "g"))).toHaveLength(1);
@@ -93,8 +98,8 @@ test("Bun audit exceptions stay limited to exact reviewed build-tool advisories 
 test("mobile query parsing keeps a patched CommonJS-compatible resolution", () => {
   const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
   const mobileManifest = JSON.parse(readFileSync("apps/mobile/package.json", "utf8"));
-  const mobileLock = JSON.parse(readFileSync("apps/mobile/package-lock.json", "utf8"));
-  const bunLock = readFileSync("bun.lock", "utf8");
+  const mobileLock = parsedNpmLocks.mobile;
+  const bunLock = bunLockText;
   const compatibilityPatch = readFileSync(
     "patches/query-string@7.1.3.patch",
     "utf8",
@@ -444,6 +449,7 @@ test("shipped runtime sources never import the excepted Node build-tool chains",
   const roots = [
     "apps/desktop/src", "apps/mobile/app", "apps/mobile/lib", "apps/mobile/components", "apps/mobile/hooks",
     "apps/mobile/contexts", "apps/mobile/constants", "apps/mobile/utils", "apps/mobile/modules", "apps/mobile/shims",
+    "apps/android-native/bundle", "apps/ios-native/bundle",
     "packages/core/src", "apps/cloud/src", "apps/mcp-server/src",
   ];
   const sources = [...roots.flatMap(files), "apps/mobile/index.js", "apps/mobile/polyfills.js"];
@@ -505,7 +511,7 @@ test("glob, minimatch and tar exceptions name only the reviewed advisories and f
 });
 
 test("every locked glob and minimatch consumer in bun.lock sits inside a guarded release line", () => {
-  const lockText = readFileSync("bun.lock", "utf8");
+  const lockText = bunLockText;
   expect(unwatchedLockedVersions(lockText)).toEqual([]);
   expect(bunLockedVersions(lockText, "glob")).toEqual(["10.5.0", "13.0.0", "7.2.3"]);
   const movedLine = lockText.replace('["@expo/cli@54.0.20"', '["@expo/cli@55.0.1"');
