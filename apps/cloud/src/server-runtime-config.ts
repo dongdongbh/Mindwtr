@@ -37,6 +37,7 @@ export type CloudRuntimeConfigOverrides = Partial<Record<
     | 'maxAttachmentBytes'
     | 'anyTokenMaxNamespaces'
     | 'rateCleanupMs'
+    | 'rateMaxKeys'
     | 'requestTimeoutMs'
     | 'slowRequestMs',
     unknown
@@ -251,7 +252,7 @@ export const resolveCloudRuntimeConfig = (
             1,
         ),
         rateMaxKeys: parseInteger(
-            env.MINDWTR_CLOUD_RATE_MAX_KEYS ?? 10_000,
+            overrides.rateMaxKeys ?? env.MINDWTR_CLOUD_RATE_MAX_KEYS ?? 10_000,
             'MINDWTR_CLOUD_RATE_MAX_KEYS',
             1,
         ),

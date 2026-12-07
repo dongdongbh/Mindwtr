@@ -1222,6 +1222,7 @@ type CloudServerOptions = {
     windowMs?: number;
     maxPerWindow?: number;
     maxAttachmentPerWindow?: number;
+    rateMaxKeys?: number;
     maxBodyBytes?: number;
     maxDataBodyBytes?: number;
     maxAttachmentBytes?: number;
@@ -1250,6 +1251,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
         rateWindowMs: options.windowMs,
         rateMax: options.maxPerWindow,
         attachmentRateMax: options.maxAttachmentPerWindow,
+        rateMaxKeys: options.rateMaxKeys,
         maxBodyBytes: options.maxBodyBytes,
         maxDataBodyBytes: options.maxDataBodyBytes,
         maxAttachmentBytes: options.maxAttachmentBytes,

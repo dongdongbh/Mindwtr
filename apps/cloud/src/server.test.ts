@@ -38,6 +38,8 @@ import {
     TASK_SORT_BY_VALUES,
     useTaskStore,
     type AppData,
+    type Project,
+    type Section,
     type Task,
 } from '@mindwtr/core';
 import {
@@ -5126,7 +5128,7 @@ describe('cloud server api', () => {
 
             expect((await fetch(`${url}/v1/tasks`, { headers })).status).toBe(429);
         } finally {
-            isolated.stop(true);
+            isolated.stop();
             rmSync(isolatedDir, { recursive: true, force: true });
         }
     });
