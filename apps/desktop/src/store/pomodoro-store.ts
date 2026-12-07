@@ -9,6 +9,7 @@ import {
     createPomodoroState,
     DEFAULT_POMODORO_DURATIONS,
     flushPendingSave,
+    getPomodoroLinkedTaskDetachment,
     logInfo,
     logWarn,
     reconcilePomodoroSessionWithTask,
@@ -144,11 +145,10 @@ const reconcileLinkedTask = (snapshot: PomodoroSnapshot, nowMs: number, options:
                 cancelledAt: task.cancelledAt,
             }
             : { exists: false };
-    const detached = Boolean(linkedTask && (!linkedTask.exists || Boolean(linkedTask.deletedAt) || !linkedTask.status || !isTaskActionable(linkedTask.status)));
-    const stoppedAt = detached && task ? Date.parse(task.completedAt ?? task.cancelledAt ?? task.deletedAt ?? '') : NaN;
-    const source = detached && Number.isFinite(stoppedAt)
+    const { detached, stoppedAtMs } = getPomodoroLinkedTaskDetachment(linkedTask);
+    const source = detached && Number.isFinite(stoppedAtMs)
         && checkpoint.selectedTaskId === snapshot.selectedTaskId
-        && checkpoint.timerState.isRunning && stoppedAt >= checkpoint.updatedAtMs
+        && checkpoint.timerState.isRunning && stoppedAtMs >= checkpoint.updatedAtMs
         ? { ...checkpoint, pendingCredits: snapshot.pendingCredits }
         : snapshot;
     if (!detached && source.timerState.isRunning && Math.floor((nowMs - source.updatedAtMs) / 1000) <= 0) {
@@ -161,9 +161,11 @@ const reconcileLinkedTask = (snapshot: PomodoroSnapshot, nowMs: number, options:
         linkedTask,
         checkpointStartedAtMs: source.updatedAtMs,
     });
-    const nextUpdatedAtMs = reconciled.detachedLinkedTask || !source.timerState.isRunning
-        ? nowMs
-        : source.updatedAtMs + Math.floor((nowMs - source.updatedAtMs) / 1000) * 1000;
+    const preserveSubsecondTick = source.timerState.isRunning
+        && (!reconciled.detachedLinkedTask || reconciled.timerState.phase === 'break');
+    const nextUpdatedAtMs = preserveSubsecondTick
+        ? source.updatedAtMs + Math.floor((nowMs - source.updatedAtMs) / 1000) * 1000
+        : nowMs;
     return mergeResolvedSnapshot(source, reconciled, nextUpdatedAtMs, true);
 };
 

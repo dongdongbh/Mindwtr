@@ -71,9 +71,19 @@ describe('reconcilePomodoroSessionWithTask', () => {
         });
         expect(deleted.detachedLinkedTask).toBe(true);
         expect(deleted.workSecondsByTaskId).toEqual({ a: 70 });
+
+        const preCheckpoint = reconcilePomodoroSessionWithTask({
+            session: running,
+            nowMs: startAt + 600_000,
+            historyDayKey: '2026-11-16',
+            linkedTask: { exists: true, status: 'done', completedAt: new Date(startAt - 30_000).toISOString() },
+        });
+        expect(preCheckpoint.detachedLinkedTask).toBe(true);
+        expect(preCheckpoint.workSecondsByTaskId).toEqual({});
+        expect(preCheckpoint.timerState.remainingSeconds).toBe(1500);
     });
 
-    it('keeps an active break phase running when a linked task detaches', () => {
+    it('keeps an active break phase running without stretching remaining time when a linked task finishes earlier', () => {
         const startAt = Date.parse('2026-11-16T12:00:00.000Z');
         const runningBreak = startPomodoroSession(
             resolvePomodoroSession({
@@ -87,14 +97,15 @@ describe('reconcilePomodoroSessionWithTask', () => {
         );
         const reconciled = reconcilePomodoroSessionWithTask({
             session: runningBreak,
-            nowMs: startAt + 30_000,
+            nowMs: startAt + 60_000,
             historyDayKey: '2026-11-16',
-            linkedTask: { exists: true, status: 'done', completedAt: new Date(startAt + 30_000).toISOString() },
+            linkedTask: { exists: true, status: 'done', completedAt: new Date(startAt + 10_000).toISOString() },
         });
         expect(reconciled.detachedLinkedTask).toBe(true);
         expect(reconciled.selectedTaskId).toBeUndefined();
         expect(reconciled.timerState.phase).toBe('break');
         expect(reconciled.timerState.isRunning).toBe(true);
+        expect(reconciled.timerState.remainingSeconds).toBe(240);
         expect(reconciled.phaseEndsAt).toBe(runningBreak.phaseEndsAt);
     });
 

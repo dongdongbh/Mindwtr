@@ -251,18 +251,27 @@ export const serializePomodoroSession = (session: ResolvedPomodoroSession): Stor
   workSecondsByTaskId: session.workSecondsByTaskId,
 });
 
-const shouldDetachLinkedTask = (
-  linkedTask: PomodoroLinkedTaskState,
-  policy: PomodoroDetachPolicy,
-): boolean => {
-  if (policy === 'finished-or-deleted') {
-    return linkedTask.exists && (
+const parseStopTimestampMs = (value: string | null | undefined): number => (
+  typeof value === 'string' && value.includes('T') ? Date.parse(value) : NaN
+);
+
+export const getPomodoroLinkedTaskDetachment = (
+  linkedTask: PomodoroLinkedTaskState | null | undefined,
+  policy: PomodoroDetachPolicy = 'non-actionable',
+): { detached: boolean; stoppedAtMs: number } => {
+  if (!linkedTask) return { detached: false, stoppedAtMs: NaN };
+  const detached = policy === 'finished-or-deleted'
+    ? linkedTask.exists && (
       Boolean(linkedTask.deletedAt)
       || linkedTask.status === 'done'
       || linkedTask.status === 'archived'
-    );
-  }
-  return !linkedTask.exists || Boolean(linkedTask.deletedAt) || !linkedTask.status || !isTaskActionable(linkedTask.status);
+    )
+    : !linkedTask.exists || Boolean(linkedTask.deletedAt) || !linkedTask.status || !isTaskActionable(linkedTask.status);
+  if (!detached || !linkedTask.exists) return { detached, stoppedAtMs: NaN };
+  return {
+    detached: true,
+    stoppedAtMs: parseStopTimestampMs(linkedTask.completedAt ?? linkedTask.cancelledAt ?? linkedTask.deletedAt),
+  };
 };
 
 export const reconcilePomodoroSessionWithTask = (
@@ -272,19 +281,20 @@ export const reconcilePomodoroSessionWithTask = (
   const selectedTaskId = typeof session?.selectedTaskId === 'string' && session.selectedTaskId.trim().length > 0
     ? session.selectedTaskId
     : undefined;
-  const detachedLinkedTask = Boolean(selectedTaskId && linkedTask && shouldDetachLinkedTask(linkedTask, detachPolicy));
-  const stopTimestamp = detachedLinkedTask && linkedTask?.exists
-    ? (linkedTask.completedAt ?? linkedTask.cancelledAt ?? linkedTask.deletedAt ?? '')
-    : '';
-  const stoppedAtMs = stopTimestamp ? Date.parse(stopTimestamp) : NaN;
+  const detachment = selectedTaskId
+    ? getPomodoroLinkedTaskDetachment(linkedTask, detachPolicy)
+    : { detached: false, stoppedAtMs: NaN };
+  const detachedLinkedTask = detachment.detached;
+  const stoppedAtMs = detachment.stoppedAtMs;
   const deadlineMs = typeof session?.phaseEndsAt === 'string' ? Date.parse(session.phaseEndsAt) : NaN;
   const checkpointMs = typeof input.checkpointStartedAtMs === 'number' && Number.isFinite(input.checkpointStartedAtMs)
     ? input.checkpointStartedAtMs
     : Number.isFinite(deadlineMs)
       ? deadlineMs - (session?.timerState?.remainingSeconds ?? 0) * 1000
       : nowMs;
-  const observedAtMs = detachedLinkedTask && Number.isFinite(stoppedAtMs) && stoppedAtMs >= checkpointMs
-    ? Math.min(nowMs, stoppedAtMs)
+  const isBreakPhase = session?.timerState?.phase === 'break';
+  const observedAtMs = detachedLinkedTask && !isBreakPhase && Number.isFinite(stoppedAtMs)
+    ? Math.max(checkpointMs, Math.min(nowMs, stoppedAtMs))
     : nowMs;
   const resolved = resolvePomodoroSession(session, observedAtMs, autoStartOptions, historyDayKey);
   if (!detachedLinkedTask) {
