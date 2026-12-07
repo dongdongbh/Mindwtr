@@ -386,6 +386,17 @@ fn matches_term(term: &Term, task: &Value, data: &Value, now: PrimitiveDateTime)
         Some("location" | "where") => {
             !value.trim().is_empty() && contains(text(task, "location"), value)
         }
+        Some("date" | "dates") => {
+            if is_none_date_term(term) {
+                parse_task_date(text(task, "dueDate"), true).is_none()
+                    && parse_task_date(text(task, "startTime"), false).is_none()
+                    && parse_task_date(text(task, "reviewAt"), false).is_none()
+            } else {
+                match_date(text(task, "dueDate"), true, term, now)
+                    || match_date(text(task, "startTime"), false, term, now)
+                    || match_date(text(task, "reviewAt"), false, term, now)
+            }
+        }
         Some("due" | "start" | "review" | "created") => {
             let field = match term.field.as_deref() {
                 Some("due") => "dueDate",
@@ -509,8 +520,12 @@ fn relative_date(value: &str, now: PrimitiveDateTime) -> Option<PrimitiveDateTim
     parse_local_date(&value)
 }
 
-fn match_date(value: &str, due: bool, term: &Term, now: PrimitiveDateTime) -> bool {
-    let date = if let Ok(date) = OffsetDateTime::parse(value, &Rfc3339) {
+fn is_none_date_term(term: &Term) -> bool {
+    term.comparator.is_none() && term.value.trim().eq_ignore_ascii_case("none")
+}
+
+fn parse_task_date(value: &str, due: bool) -> Option<OffsetDateTime> {
+    if let Ok(date) = OffsetDateTime::parse(value, &Rfc3339) {
         Some(date)
     } else {
         parse_local_date(value).and_then(|date| {
@@ -520,7 +535,14 @@ fn match_date(value: &str, due: bool, term: &Term, now: PrimitiveDateTime) -> bo
                 date
             })
         })
-    };
+    }
+}
+
+fn match_date(value: &str, due: bool, term: &Term, now: PrimitiveDateTime) -> bool {
+    let date = parse_task_date(value, due);
+    if is_none_date_term(term) {
+        return date.is_none();
+    }
     let (cmp, value) = comparator(&term.value);
     let comparator = term.comparator.as_deref().or(cmp.as_deref()).unwrap_or("=");
     let target = relative_date(&value, now);
@@ -791,5 +813,50 @@ mod tests {
             let local = local_wall(instant).unwrap();
             assert_eq!(local_instant(local).unwrap(), instant);
         }
+    }
+
+    #[test]
+    fn mcp_native_search_supports_date_aliases_and_none_filters() {
+        let data = json!({
+            "tasks": [
+                {"id": "undated", "title": "Undated", "status": "next", "createdAt": "2026-10-01T10:00:00Z"},
+                {"id": "due-only", "title": "Due", "status": "next", "dueDate": "2026-10-11", "createdAt": "2026-10-02T10:00:00Z"},
+                {"id": "start-only", "title": "Start", "status": "next", "startTime": "2026-10-12T09:00:00", "createdAt": "2026-10-03T10:00:00Z"},
+                {"id": "review-only", "title": "Review", "status": "next", "reviewAt": "2026-10-13T09:00:00", "createdAt": "2026-10-04T10:00:00Z"},
+                {"id": "bad-dates", "title": "Bad", "status": "next", "dueDate": "not-a-date", "createdAt": ""}
+            ],
+            "projects": []
+        });
+        let ids_for = |query: &str| {
+            let input = json!({"search": query});
+            let mut ids: Vec<String> = query_tasks(&data, input.as_object().unwrap())
+                .unwrap()
+                .into_iter()
+                .map(|task| text(&task, "id").to_string())
+                .collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(ids_for("date:none"), vec!["bad-dates", "undated"]);
+        assert_eq!(
+            ids_for("-date:none"),
+            vec!["due-only", "review-only", "start-only"]
+        );
+        assert_eq!(ids_for("dates:2026-10-12"), vec!["start-only"]);
+        assert_eq!(ids_for("date:2026-10-11"), vec!["due-only"]);
+        assert_eq!(ids_for("date:2026-10-13"), vec!["review-only"]);
+        assert_eq!(
+            ids_for("due:none"),
+            vec!["bad-dates", "review-only", "start-only", "undated"]
+        );
+        assert_eq!(
+            ids_for("start:none"),
+            vec!["bad-dates", "due-only", "review-only", "undated"]
+        );
+        assert_eq!(
+            ids_for("review:none"),
+            vec!["bad-dates", "due-only", "start-only", "undated"]
+        );
+        assert_eq!(ids_for("created:none"), vec!["bad-dates"]);
     }
 }
