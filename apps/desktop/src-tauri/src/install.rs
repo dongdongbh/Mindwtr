@@ -141,7 +141,6 @@ pub(crate) fn configure_store_attachment_access(app: &tauri::AppHandle) {
         let diagnostic = format!(
             "Store attachment directory registration extra.releaseCheck=v1.3.10/store-attachment-access outcome={outcome}"
         );
-        log::info!("{diagnostic}");
         append_native_log_line(app, &diagnostic);
     }
 }

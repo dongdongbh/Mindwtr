@@ -2150,7 +2150,6 @@ pub(crate) fn set_keyring_secret(
             let diagnostic = format!(
                 "Snap encrypted credential write verified extra.releaseCheck=v1.3.10/snap-secret-portal"
             );
-            log::info!("{diagnostic}");
             crate::logging::append_native_log_line(app, &diagnostic);
         }
         return Ok(());

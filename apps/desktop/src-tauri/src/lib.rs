@@ -951,7 +951,6 @@ fn record_quick_capture_link_opened(app: &tauri::AppHandle, launch: &str) {
         "Quick capture link opened Quick Add \
          extra.releaseCheck=v1.4.0/windows-widgets-board source=link launch={launch}"
     );
-    log::info!("{diagnostic}");
     append_native_log_line(app, &diagnostic);
 }
 
@@ -1760,6 +1759,17 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            let diagnostics_enabled = diagnostics_enabled();
+            let plugin_logger = if cfg!(debug_assertions) || diagnostics_enabled {
+                let (plugin, _, logger) = tauri_plugin_log::Builder::default()
+                    .level(log::LevelFilter::Info)
+                    .split(app.handle())?;
+                app.handle().plugin(plugin)?;
+                Some(logger)
+            } else {
+                None
+            };
+            crate::logging::install_release_check_forwarder(app.handle(), plugin_logger);
 
 
             #[cfg(target_os = "linux")]
@@ -1772,7 +1782,6 @@ pub fn run() {
                 let diagnostic = format!(
                     "Linux task link handler left to the package extra.releaseCheck=v1.3.8/linux-link-registration-opt-out outcome=skipped"
                 );
-                log::info!("{diagnostic}");
                 append_native_log_line(app.handle(), &diagnostic);
             }
             #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -1795,7 +1804,6 @@ pub fn run() {
                     let diagnostic = format!(
                         "Linux task link handler checked extra.releaseCheck=v1.3.7/linux-task-link-launcher outcome={outcome}"
                     );
-                    log::info!("{diagnostic}");
 
 
                     append_native_log_line(app.handle(), &diagnostic);
@@ -1967,7 +1975,6 @@ pub fn run() {
                 }
             }
 
-            let diagnostics_enabled = diagnostics_enabled();
             let is_flatpak_install = cfg!(target_os = "linux") && is_flatpak();
             if let Some(window) = app.get_webview_window("main") {
                 enable_desktop_spellcheck(&window);
@@ -2110,13 +2117,6 @@ pub fn run() {
                 start_configured_local_api_server(&handle, &local_api_state);
             }
 
-            if cfg!(debug_assertions) || diagnostics_enabled {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
-            }
             #[cfg(target_os = "linux")]
             ui::start_portal_theme_watcher(app.handle().clone());
             #[cfg(target_os = "macos")]

@@ -1018,15 +1018,11 @@ fn persist_data_snapshot(
         let line = format!(
             "SQLite save kept live rows the snapshot omitted extra.releaseCheck=v1.3.3/desktop-kept-omitted-live-rows table={table} count={count}"
         );
-        log::info!("{line}");
         crate::logging::append_native_log_line(app, &line);
     }
     static REPORTED_APPEND_SNAPSHOT: std::sync::atomic::AtomicBool =
         std::sync::atomic::AtomicBool::new(false);
     if retained > 0 && !REPORTED_APPEND_SNAPSHOT.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        log::info!(
-            "SQLite capture snapshot retained unchanged tasks extra.releaseCheck=v1.3.0/sqlite-snapshot-append count={retained}"
-        );
         crate::logging::append_native_log_line(app, &format!(
             "SQLite capture snapshot retained unchanged tasks extra.releaseCheck=v1.3.0/sqlite-snapshot-append count={retained}"
         ));
@@ -1038,9 +1034,6 @@ fn persist_data_snapshot(
             .get("tasks")
             .and_then(Value::as_array)
             .map_or(0, Vec::len);
-        log::info!(
-            "SQLite snapshot committed with cached inserts extra.releaseCheck=v1.3.0/sqlite-snapshot-statements count={count}"
-        );
 
         crate::logging::append_native_log_line(app, &format!(
             "SQLite snapshot committed with cached inserts extra.releaseCheck=v1.3.0/sqlite-snapshot-statements count={count}"

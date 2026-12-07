@@ -794,7 +794,6 @@ fn stop_audio_recording_blocking(
             "Snap microphone capture saved extra.releaseCheck=v1.3.10/snap-microphone-capture \
              total={sample_count} count={nonzero_samples}"
         );
-        log::info!("{line}");
         crate::logging::append_native_log_line(&app, &line);
     }
 

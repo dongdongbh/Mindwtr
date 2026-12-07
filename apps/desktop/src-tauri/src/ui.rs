@@ -605,10 +605,6 @@ pub(crate) fn set_global_quick_add_shortcut(
         };
         let os = std::env::consts::OS;
         log::info!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}");
-        crate::logging::append_native_log_line(
-            &app,
-            &format!("Custom global quick add shortcut applied extra.releaseCheck=v1.4.0/global-shortcut-custom outcome={outcome} os={os} modifiers={modifiers} class={class}"),
-        );
     }
     match applied {
         Ok(applied) => Ok(GlobalQuickAddShortcutApplyResult {
@@ -624,10 +620,6 @@ pub(crate) fn set_global_quick_add_shortcut(
                 .unwrap_or_else(|| GLOBAL_QUICK_ADD_SHORTCUT_DISABLED.to_string());
             let kept_kind = kept_shortcut_kind(&kept);
             log::warn!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}");
-            crate::logging::append_native_log_line(
-                &app,
-                &format!("Global quick add shortcut kept the previous one extra.releaseCheck=v1.4.0/global-shortcut-keep-previous kept={kept_kind}"),
-            );
             Ok(GlobalQuickAddShortcutApplyResult {
                 shortcut: kept,
                 warning: Some(
@@ -864,7 +856,6 @@ fn log_quick_add_focus(app: &tauri::AppHandle, backend: &str, outcome: &str) {
     let message = format!(
         "Quick add focus extra.releaseCheck=v1.3.5/linux-quick-add-focus backend={backend} outcome={outcome}"
     );
-    log::info!("{message}");
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         crate::logging::append_native_log_line(&app, &message);
@@ -1027,7 +1018,6 @@ fn show_quick_add_window_for_source(app: &tauri::AppHandle, source: QuickAddRequ
     if crate::app_lock::is_locked() {
         let diagnostic = "App lock refused Quick Add \
              extra.releaseCheck=v1.4.0/app-lock-guard target=quick-add";
-        log::info!("{diagnostic}");
         crate::logging::append_native_log_line(app, diagnostic);
         show_main(app);
         return;

@@ -215,7 +215,6 @@ fn engage(app: &tauri::AppHandle) -> bool {
 }
 
 fn log_lock_line(app: &tauri::AppHandle, message: String) {
-    log::info!("{message}");
     crate::logging::append_native_log_line(app, &message);
 }
 

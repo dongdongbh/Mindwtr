@@ -60,7 +60,6 @@ pub(crate) fn write_windows_widget_payload(
                         "Windows Widgets Board card delivered \
                          extra.releaseCheck=v1.4.0/windows-widgets-board source=app widgets={widgets}"
                     );
-                    log::info!("{diagnostic}");
                     crate::append_native_log_line(&app, &diagnostic);
                 }
             }

@@ -270,7 +270,6 @@ pub(crate) fn log_workspace_opened(app: &tauri::AppHandle) {
     let diagnostic = format!(
         "Workspace opened extra.releaseCheck=v1.3.8/desktop-workspaces workspace={workspace} count={count} outcome={outcome}"
     );
-    log::info!("{diagnostic}");
     crate::logging::append_native_log_line(app, &diagnostic);
 }
 
@@ -414,7 +413,6 @@ pub(crate) fn create_workspace(
 ) -> Result<WorkspaceInfo, String> {
     let entry = mutate_registry(&app, |registry| add_workspace(registry, &name, color))?;
     let diagnostic = format!("Workspace created extra.releaseCheck=v1.3.8/desktop-workspaces");
-    log::info!("{diagnostic}");
     crate::logging::append_native_log_line(&app, &diagnostic);
     Ok(workspace_info(&app, &entry))
 }
@@ -452,7 +450,6 @@ pub(crate) fn delete_workspace(app: tauri::AppHandle, id: String) -> Result<(), 
     let outcome = if failed { "files-left" } else { "removed" };
     let diagnostic =
         format!("Workspace deleted extra.releaseCheck=v1.3.8/desktop-workspaces outcome={outcome}");
-    log::info!("{diagnostic}");
     crate::logging::append_native_log_line(&app, &diagnostic);
     if failed {
         return Err("The workspace was removed, but some of its files could not be deleted".into());
@@ -474,7 +471,6 @@ pub(crate) fn switch_workspace(app: tauri::AppHandle, id: String) -> Result<(), 
     let diagnostic = format!(
         "Workspace switch requested extra.releaseCheck=v1.3.8/desktop-workspaces workspace={workspace}"
     );
-    log::info!("{diagnostic}");
     crate::logging::append_native_log_line(&app, &diagnostic);
     RELAUNCH.store(true, Ordering::SeqCst);
     app.exit(0);
