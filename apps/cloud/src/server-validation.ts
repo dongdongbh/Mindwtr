@@ -242,7 +242,7 @@ function validateProjectPropValues(value: Record<string, unknown>): string | nul
 }
 
 function validateAreaPropValues(value: Record<string, unknown>): string | null {
-    if (hasOwnField(value, 'name') && typeof value.name !== 'string') {
+    if (hasOwnField(value, 'name') && value.name !== undefined && typeof value.name !== 'string') {
         return 'Invalid area name';
     }
     if (hasOwnField(value, 'color') && value.color !== undefined && value.color !== null) {
