@@ -11048,7 +11048,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         watchLifecycleLease?.invalidate()
         widgetCompletionLease?.invalidate()
         shortcutCaptureLease?.invalidate()
-        if appLock.enabled != false { withdrawShortcutsSnapshot(); siriReminders.revoke() }
+        if appLock.enabled != false {
+            if let publisher = widgetFamilyPublisher {
+                try? publisher.invalidate { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
+            }
+            widgetFamilyLastObservation = nil
+            widgetFamilyPublishedHost = nil
+            widgetFamilyPublisher = nil
+            widgetFamilyForceSnapshot = true
+            withdrawShortcutsSnapshot()
+            siriReminders.revoke()
+        }
         guard workspaceAdmissionsOpen else { return }
         searchPublicationGeneration &+= 1
         searchDeadlineTask?.cancel(); searchDeadlineTask = nil
@@ -11121,7 +11131,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var productionWidgetFamilyEligible: Bool {
         workspaceAdmissionsOpen && productionWidgetFamilySelection != nil && host?.workspaceMode == .personal
-            && widgetFamilySystemColorScheme != nil && !appLockConcealed && !appLockActive
+            && widgetFamilySystemColorScheme != nil && appLock.enabled == false && !appLockConcealed && !appLockActive
             && !appLockRecoveryPending && !appLockAwaitingRefresh
     }
 
@@ -11139,7 +11149,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var watchEligible: Bool {
         workspaceAdmissionsOpen && NativeWatchSelection.admits(trustedSearchSelection, bundleIdentifier: Bundle.main.bundleIdentifier)
             && host?.workspaceMode == .personal
-            && !appLockConcealed && !appLockActive && !appLockRecoveryPending
+            && appLock.enabled == false && !appLockConcealed && !appLockActive && !appLockRecoveryPending
             && MindwtrWatchConnectivityReceiver.shared.isAvailable
     }
 

@@ -138,12 +138,14 @@ private struct MindwtrCompactWidgetView: View {
                     .foregroundColor(hexColor(palette.text))
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .privacySensitive()
                 if let contextsLabel = item.contextsLabel {
                     Text(contextsLabel)
                         .font(.system(size: metrics.dateSize, weight: .medium))
                         .foregroundColor(hexColor(palette.mutedText))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .privacySensitive()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

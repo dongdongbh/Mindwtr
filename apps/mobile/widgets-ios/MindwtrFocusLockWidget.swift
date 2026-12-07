@@ -57,6 +57,7 @@ private struct MindwtrFocusLockView: View {
         switch widgetFamily {
         case .accessoryInline:
             Text(focusedTitle ?? entry.payload.emptyMessage)
+                .privacySensitive()
 
         case .accessoryCircular:
 
@@ -84,11 +85,13 @@ private struct MindwtrFocusLockView: View {
                         Text(item.title)
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
+                            .privacySensitive()
                     }
                 } else {
                     Text(focusedTitle ?? entry.payload.emptyMessage)
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(2)
+                        .privacySensitive()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

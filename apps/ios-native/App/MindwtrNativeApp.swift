@@ -1228,7 +1228,7 @@ final class AppLockController: ObservableObject {
     func concealSnapshot() {
         guard enabled != false, !deviceUnavailable, privacyCovers.isEmpty else { return }
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-            for window in scene.windows where window.isKeyWindow {
+            for window in scene.windows where !window.isHidden && window.alpha > 0 {
                 let cover = UIView(frame: window.bounds)
                 cover.backgroundColor = .systemBackground
                 cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
