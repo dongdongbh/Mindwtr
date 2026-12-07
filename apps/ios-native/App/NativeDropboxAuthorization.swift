@@ -140,6 +140,14 @@ final class NativeDropboxAuthorization {
     }
     func settle(_ requestID: String) { snapshot.settle(requestID) }
 
+    static func callbackURLScheme(for configuration: NativeDropboxConfiguration) throws -> String {
+        guard let scheme = URLComponents(string: configuration.redirectURI)?.scheme?.lowercased(),
+              !scheme.isEmpty else {
+            throw Failure.unavailable
+        }
+        return scheme
+    }
+
     private func authorize(_ requestID: String) async throws -> NativeDropboxAuthorizationGrant {
         guard UUID(uuidString: requestID)?.uuidString.lowercased() == requestID,
               !retired, snapshot.isCurrent, applicationActive, admission(requestID), !Task.isCancelled else { throw Failure.cancelled }
@@ -160,7 +168,8 @@ final class NativeDropboxAuthorization {
                 guard pending.browser == nil else { return }
                 do {
                     let url = try Self.authorizationURL(configuration: configuration, state: pending.state, verifier: pending.verifier)
-                    let browser = try browserFactory(url, "mindwtr-native-dev") { [weak self, weak pending] url, error in
+                    let callbackScheme = try Self.callbackURLScheme(for: configuration)
+                    let browser = try browserFactory(url, callbackScheme) { [weak self, weak pending] url, error in
                         Task { @MainActor in
                             guard let self, let pending, self.pending === pending else { return }
                             self.completed(url: url, failed: error != nil, pending: pending)
@@ -298,12 +307,15 @@ extension NativeDropboxAuthorization {
         }
         final class Fixture {
             var url: URL?
+            var scheme: String?
             var callback: (@Sendable (URL?, Error?) -> Void)?
             var browser: Browser?
             var admission = true
             var delivered = false
         }
         do {
+            let releaseConfig = try NativeDropboxConfiguration(clientID: "SyntheticDropboxClient", redirectURI: "mindwtr://redirect")
+            guard try callbackURLScheme(for: releaseConfig) == "mindwtr" else { return false }
             let config = try NativeDropboxConfiguration(clientID: "SyntheticDropboxClient", redirectURI: "mindwtr-native-dev://redirect")
             let state = String(repeating: "s", count: 43)
             let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
@@ -326,8 +338,8 @@ extension NativeDropboxAuthorization {
                 if (try? callbackCode(URL(string: invalid)!, configuration: config, state: state)) != nil { return false }
             }
             let fixture = Fixture()
-            let owner = NativeDropboxAuthorization(configuration: config, admission: { _ in fixture.admission }, browserFactory: { url, _, callback in
-                fixture.url = url; fixture.callback = callback
+            let owner = NativeDropboxAuthorization(configuration: config, admission: { _ in fixture.admission }, browserFactory: { url, scheme, callback in
+                fixture.url = url; fixture.scheme = scheme; fixture.callback = callback
                 let browser = Browser(); fixture.browser = browser; return browser
             })
             owner.update(current: true, active: true)
@@ -338,6 +350,7 @@ extension NativeDropboxAuthorization {
             }
             for _ in 0..<20 where fixture.callback == nil { await Task.yield() }
             guard let firstURL = fixture.url, let callback = fixture.callback,
+                  fixture.scheme == "mindwtr-native-dev",
                   let generated = URLComponents(url: firstURL, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "state" })?.value,
                   generated.utf8.count == 43 else { first.cancel(); return false }
             owner.update(current: true, active: false)
