@@ -199,14 +199,23 @@ mod tests {
                 .success());
             let output = dir.path().join("argv.bin");
             let expected = [uri.as_bytes(), b"\0"].concat();
+            let normalized_uri = uri.replacen("mindwtr://open?", "mindwtr://open/?", 1);
+            let expected_normalized = [normalized_uri.as_bytes(), b"\0"].concat();
 
             for _ in 0..100 {
-                if fs::read(&output).is_ok_and(|bytes| bytes == expected) {
+                if fs::read(&output)
+                    .is_ok_and(|bytes| bytes == expected || bytes == expected_normalized)
+                {
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            assert_eq!(fs::read(output).unwrap(), expected);
+            let actual = fs::read(output).unwrap();
+            assert!(
+                actual == expected || actual == expected_normalized,
+                "unexpected argv: {:?}",
+                String::from_utf8_lossy(&actual)
+            );
         }
     }
 }

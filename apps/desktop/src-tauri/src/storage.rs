@@ -4943,25 +4943,35 @@ fn read_task_mutation_data(
                 let per_section_flow = !is_sequential
                     && project.get("perSectionFlow").and_then(Value::as_bool) == Some(true);
                 if is_sequential || per_section_flow {
-                    stats.statements += 1;
-                    let mut section_stmt = conn
-                        .prepare(
-                            "SELECT * FROM sections
-                             WHERE projectId = ?1
-                               AND (deletedAt IS NULL OR trim(deletedAt) = '')",
-                        )
-                        .map_err(|e| e.to_string())?;
-                    let section_rows = section_stmt
-                        .query_map([project_id], row_to_section_value)
-                        .map_err(|e| e.to_string())?;
-                    for row in section_rows {
-                        stats.rows += 1;
-                        push_unique_entity(&mut sections, row.map_err(|e| e.to_string())?);
-                    }
-
                     let section_scoped = per_section_flow
                         || project.get("sequentialScope").and_then(Value::as_str)
                             == Some("section");
+
+                    if section_scoped && scope.task_id.is_none() {
+                        if let Some(section_id) = focus_section_id {
+                            if !sections.iter().any(|section| {
+                                section.get("id").and_then(Value::as_str) == Some(section_id)
+                            }) {
+                                load_scoped_section(conn, section_id, &mut sections, &mut stats)?;
+                            }
+                        }
+                    } else {
+                        stats.statements += 1;
+                        let mut section_stmt = conn
+                            .prepare(
+                                "SELECT * FROM sections
+                                 WHERE projectId = ?1
+                                   AND (deletedAt IS NULL OR trim(deletedAt) = '')",
+                            )
+                            .map_err(|e| e.to_string())?;
+                        let section_rows = section_stmt
+                            .query_map([project_id], row_to_section_value)
+                            .map_err(|e| e.to_string())?;
+                        for row in section_rows {
+                            stats.rows += 1;
+                            push_unique_entity(&mut sections, row.map_err(|e| e.to_string())?);
+                        }
+                    }
 
                     if section_scoped && scope.task_id.is_none() {
                         if let Some(section_id) = focus_section_id {
@@ -6457,8 +6467,7 @@ mod tests {
             .iter()
             .filter_map(|row| row["id"].as_str())
             .collect();
-        assert!(section_ids.contains(&"s-seq"));
-        assert!(section_ids.contains(&"s-par"));
+        assert_eq!(section_ids, vec!["s-seq"]);
         let task_ids: Vec<&str> = data["tasks"]
             .as_array()
             .unwrap()
@@ -6466,6 +6475,25 @@ mod tests {
             .filter_map(|row| row["id"].as_str())
             .collect();
         assert!(task_ids.contains(&"t-first"));
+
+        let update_scope = TaskMutationReadScope {
+            task_id: Some("t-first".to_string()),
+            project_id: None,
+            section_id: None,
+            area_id: None,
+            include_target_containers: true,
+            include_focus_context: true,
+        };
+        let (update_data, _) =
+            read_task_mutation_data(&conn, &update_scope, OffsetDateTime::now_utc()).unwrap();
+        let update_section_ids: Vec<&str> = update_data["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        assert!(update_section_ids.contains(&"s-seq"));
+        assert!(update_section_ids.contains(&"s-par"));
     }
 
     #[test]
