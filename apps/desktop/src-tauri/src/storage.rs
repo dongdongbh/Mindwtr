@@ -4931,15 +4931,37 @@ fn read_task_mutation_data(
                         .and_then(Value::as_str)
                 })
             })
-            .or(current_project_id);
-        if let Some(project_id) = focus_project_id {
+            .or(current_project_id)
+            .map(str::to_string);
+        if let Some(project_id) = focus_project_id.as_deref() {
             if let Some(project) = projects
                 .iter()
                 .find(|project| project.get("id").and_then(Value::as_str) == Some(project_id))
             {
-                if project.get("isSequential").and_then(Value::as_bool) == Some(true) {
-                    let section_scoped =
-                        project.get("sequentialScope").and_then(Value::as_str) == Some("section");
+                let is_sequential =
+                    project.get("isSequential").and_then(Value::as_bool) == Some(true);
+                let per_section_flow = !is_sequential
+                    && project.get("perSectionFlow").and_then(Value::as_bool) == Some(true);
+                if is_sequential || per_section_flow {
+                    stats.statements += 1;
+                    let mut section_stmt = conn
+                        .prepare(
+                            "SELECT * FROM sections
+                             WHERE projectId = ?1
+                               AND (deletedAt IS NULL OR trim(deletedAt) = '')",
+                        )
+                        .map_err(|e| e.to_string())?;
+                    let section_rows = section_stmt
+                        .query_map([project_id], row_to_section_value)
+                        .map_err(|e| e.to_string())?;
+                    for row in section_rows {
+                        stats.rows += 1;
+                        push_unique_entity(&mut sections, row.map_err(|e| e.to_string())?);
+                    }
+
+                    let section_scoped = per_section_flow
+                        || project.get("sequentialScope").and_then(Value::as_str)
+                            == Some("section");
 
                     if section_scoped && scope.task_id.is_none() {
                         if let Some(section_id) = focus_section_id {
@@ -4949,7 +4971,7 @@ fn read_task_mutation_data(
                                  WHERE projectId = ?1 AND sectionId = ?2
                                    AND (deletedAt IS NULL OR trim(deletedAt) = '')
                                    AND status IN ('inbox', 'next', 'waiting', 'someday')
-                                   AND (isFocusedToday = 1 OR status = 'next' OR reviewAt IS NOT NULL)",
+                                   AND (isFocusedToday = 1 OR status IN ('next', 'waiting') OR reviewAt IS NOT NULL)",
                                 params![project_id, section_id],
                                 &mut tasks,
                                 &mut stats,
@@ -4961,7 +4983,7 @@ fn read_task_mutation_data(
                                  WHERE projectId = ?1 AND sectionId IS NULL
                                    AND (deletedAt IS NULL OR trim(deletedAt) = '')
                                    AND status IN ('inbox', 'next', 'waiting', 'someday')
-                                   AND (isFocusedToday = 1 OR status = 'next' OR reviewAt IS NOT NULL)",
+                                   AND (isFocusedToday = 1 OR status IN ('next', 'waiting') OR reviewAt IS NOT NULL)",
                                 [project_id],
                                 &mut tasks,
                                 &mut stats,
@@ -4974,7 +4996,7 @@ fn read_task_mutation_data(
                              WHERE projectId = ?1
                                AND (deletedAt IS NULL OR trim(deletedAt) = '')
                                AND status IN ('inbox', 'next', 'waiting', 'someday')
-                               AND (isFocusedToday = 1 OR status = 'next' OR reviewAt IS NOT NULL)",
+                               AND (isFocusedToday = 1 OR status IN ('next', 'waiting') OR reviewAt IS NOT NULL)",
                             [project_id],
                             &mut tasks,
                             &mut stats,
@@ -6362,6 +6384,89 @@ fn parse_json_relaxed(raw: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_task_mutation_data_preloads_per_section_flow_sections_and_waiting_siblings() {
+        let temporary = tempfile::tempdir().unwrap();
+        let database = temporary.path().join(DB_FILE_NAME);
+        let conn = open_sqlite_path(&database).unwrap();
+        let snapshot = serde_json::json!({
+            "tasks": [
+                {
+                    "id": "t-first",
+                    "title": "First",
+                    "status": "waiting",
+                    "projectId": "p-flow",
+                    "sectionId": "s-seq",
+                    "orderNum": 1,
+                    "createdAt": "2026-12-07T00:00:00.000Z",
+                    "updatedAt": "2026-12-07T00:00:00.000Z"
+                }
+            ],
+            "projects": [
+                {
+                    "id": "p-flow",
+                    "title": "Trip",
+                    "status": "active",
+                    "color": "#3b82f6",
+                    "order": 0,
+                    "tagIds": [],
+                    "isSequential": false,
+                    "perSectionFlow": true,
+                    "createdAt": "2026-12-07T00:00:00.000Z",
+                    "updatedAt": "2026-12-07T00:00:00.000Z"
+                }
+            ],
+            "sections": [
+                {
+                    "id": "s-seq",
+                    "projectId": "p-flow",
+                    "title": "Book",
+                    "order": 0,
+                    "isSequential": true,
+                    "createdAt": "2026-12-07T00:00:00.000Z",
+                    "updatedAt": "2026-12-07T00:00:00.000Z"
+                },
+                {
+                    "id": "s-par",
+                    "projectId": "p-flow",
+                    "title": "Prep",
+                    "order": 1,
+                    "isSequential": false,
+                    "createdAt": "2026-12-07T00:00:00.000Z",
+                    "updatedAt": "2026-12-07T00:00:00.000Z"
+                }
+            ],
+            "areas": [],
+            "people": [],
+            "settings": {}
+        });
+        replace_data_in_transaction(&conn, snapshot).unwrap();
+        let scope = TaskMutationReadScope {
+            task_id: None,
+            project_id: Some("p-flow".to_string()),
+            section_id: Some("s-seq".to_string()),
+            area_id: None,
+            include_target_containers: false,
+            include_focus_context: true,
+        };
+        let (data, _) = read_task_mutation_data(&conn, &scope, OffsetDateTime::now_utc()).unwrap();
+        let section_ids: Vec<&str> = data["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        assert!(section_ids.contains(&"s-seq"));
+        assert!(section_ids.contains(&"s-par"));
+        let task_ids: Vec<&str> = data["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        assert!(task_ids.contains(&"t-first"));
+    }
 
     #[test]
     fn project_task_sort_by_round_trips_all_supported_modes() {

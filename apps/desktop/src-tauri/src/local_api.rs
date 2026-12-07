@@ -5291,6 +5291,82 @@ fn local_api_focus_order(task: &Map<String, Value>, has_order: bool) -> f64 {
         .unwrap_or(f64::INFINITY)
 }
 
+fn local_api_section_order_ranks(
+    data: &Value,
+    project_id: &str,
+) -> std::collections::HashMap<String, usize> {
+    let mut sections: Vec<(f64, String, String)> = array_items(data, "sections")
+        .into_iter()
+        .filter(|section| {
+            section.get("projectId").and_then(Value::as_str) == Some(project_id)
+                && !has_string_field(section, "deletedAt")
+        })
+        .filter_map(|section| {
+            let id = section.get("id").and_then(Value::as_str)?.to_string();
+            let order = section
+                .get("order")
+                .and_then(Value::as_f64)
+                .filter(|value| value.is_finite())
+                .unwrap_or(0.0);
+            let title = section
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_lowercase();
+            Some((order, title, id))
+        })
+        .collect();
+    sections.sort_by(|left, right| {
+        left.0
+            .total_cmp(&right.0)
+            .then_with(|| left.1.cmp(&right.1))
+            .then_with(|| left.2.cmp(&right.2))
+    });
+    sections
+        .into_iter()
+        .enumerate()
+        .map(|(index, (_, _, id))| (id, index))
+        .collect()
+}
+
+fn local_api_manual_hierarchy_cmp(
+    left: &Map<String, Value>,
+    right: &Map<String, Value>,
+    has_order: bool,
+    section_ranks: Option<&std::collections::HashMap<String, usize>>,
+) -> std::cmp::Ordering {
+    if let Some(ranks) = section_ranks {
+        let left_rank = left
+            .get("sectionId")
+            .and_then(Value::as_str)
+            .and_then(|id| ranks.get(id).copied())
+            .unwrap_or(usize::MAX);
+        let right_rank = right
+            .get("sectionId")
+            .and_then(Value::as_str)
+            .and_then(|id| ranks.get(id).copied())
+            .unwrap_or(usize::MAX);
+        let section_cmp = left_rank.cmp(&right_rank);
+        if section_cmp != std::cmp::Ordering::Equal {
+            return section_cmp;
+        }
+    }
+    let order_cmp =
+        local_api_focus_order(left, has_order).total_cmp(&local_api_focus_order(right, has_order));
+    if order_cmp != std::cmp::Ordering::Equal {
+        return order_cmp;
+    }
+    let created_cmp =
+        local_api_focus_order(left, false).total_cmp(&local_api_focus_order(right, false));
+    if created_cmp != std::cmp::Ordering::Equal {
+        return created_cmp;
+    }
+    left.get("id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .cmp(right.get("id").and_then(Value::as_str).unwrap_or_default())
+}
+
 fn local_api_focus_candidate_is_sequential_first(
     candidate: &Map<String, Value>,
     data: &Value,
@@ -5324,6 +5400,7 @@ fn local_api_focus_candidate_is_sequential_first(
     }
     let section_scoped = in_sequential_section
         || project.get("sequentialScope").and_then(Value::as_str) == Some("section");
+    let section_ranks = (!section_scoped).then(|| local_api_section_order_ranks(data, project_id));
     let mut candidates = array_items(data, "tasks")
         .into_iter()
         .filter_map(|task| {
@@ -5338,7 +5415,10 @@ fn local_api_focus_candidate_is_sequential_first(
                     Some("inbox" | "next" | "waiting" | "someday")
                 )
                 || !(task.get("isFocusedToday").and_then(Value::as_bool) == Some(true)
-                    || task.get("status").and_then(Value::as_str) == Some("next")
+                    || matches!(
+                        task.get("status").and_then(Value::as_str),
+                        Some("next" | "waiting")
+                    )
                     || local_api_review_is_due(&task, now, local_wall))
             {
                 return None;
@@ -5353,22 +5433,36 @@ fn local_api_focus_candidate_is_sequential_first(
             .or_else(|| task.get("orderNum").and_then(Value::as_f64))
             .is_some_and(|value| value.is_finite())
     });
-    let mut best_id = None;
+    let mut best_schedule_task: Option<&Map<String, Value>> = None;
     let mut best_schedule = (u8::MAX, PrimitiveDateTime::MAX);
-    let mut best_order = f64::INFINITY;
+    let mut best_manual_task: Option<&Map<String, Value>> = None;
     for task in &candidates {
         let schedule = local_api_focus_schedule_key(task, now, local_wall);
-        let order = local_api_focus_order(task, has_order);
-        if best_id.is_none()
-            || schedule < best_schedule
-            || (schedule == best_schedule && order < best_order)
-        {
-            best_id = task.get("id").and_then(Value::as_str);
+        let schedule_is_better = best_schedule_task.is_none_or(|best| {
+            schedule < best_schedule
+                || (schedule == best_schedule
+                    && local_api_manual_hierarchy_cmp(
+                        task,
+                        best,
+                        has_order,
+                        section_ranks.as_ref(),
+                    ) == std::cmp::Ordering::Less)
+        });
+        if schedule_is_better {
+            best_schedule_task = Some(task);
             best_schedule = schedule;
-            best_order = order;
+        }
+        let manual_is_better = best_manual_task.is_none_or(|best| {
+            local_api_manual_hierarchy_cmp(task, best, has_order, section_ranks.as_ref())
+                == std::cmp::Ordering::Less
+        });
+        if manual_is_better {
+            best_manual_task = Some(task);
         }
     }
-    best_id == candidate.get("id").and_then(Value::as_str)
+    let candidate_id = candidate.get("id").and_then(Value::as_str);
+    best_schedule_task.and_then(|task| task.get("id").and_then(Value::as_str)) == candidate_id
+        || best_manual_task.and_then(|task| task.get("id").and_then(Value::as_str)) == candidate_id
 }
 
 fn normalize_created_task_focus(
@@ -8171,6 +8265,44 @@ mod tests {
             true,
             "a Parallel section never holds a task back"
         );
+    }
+
+    #[test]
+    fn local_api_sequential_focus_keeps_manual_head_eligible_and_respects_waiting_chain() {
+        let now = "2026-10-21T10:00:00Z";
+        let local_wall =
+            |instant: OffsetDateTime| Some(PrimitiveDateTime::new(instant.date(), instant.time()));
+        let data = json!({
+            "tasks": [
+                {"id": "step-1", "status": "next", "projectId": "p-seq", "orderNum": 1},
+                {"id": "step-2", "status": "next", "projectId": "p-seq", "orderNum": 2, "dueDate": "2026-10-21"},
+                {"id": "wait-1", "status": "waiting", "projectId": "p-wait", "orderNum": 1}
+            ],
+            "projects": [
+                {"id": "p-seq", "status": "active", "isSequential": true},
+                {"id": "p-wait", "status": "active", "isSequential": true}
+            ],
+            "sections": []
+        });
+        let mut head = json!({
+            "id": "step-1", "status": "next", "projectId": "p-seq",
+            "orderNum": 1, "isFocusedToday": true, "focusOrder": 1
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        normalize_created_task_focus(&mut head, &data, now, &local_wall);
+        assert_eq!(head["isFocusedToday"], true);
+
+        let mut after_wait = json!({
+            "id": "step-after-wait", "status": "next", "projectId": "p-wait",
+            "orderNum": 2, "isFocusedToday": true, "focusOrder": 1
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        normalize_created_task_focus(&mut after_wait, &data, now, &local_wall);
+        assert_eq!(after_wait["isFocusedToday"], false);
     }
 
     #[test]
