@@ -7832,6 +7832,29 @@ final class FoundationUITests: XCTestCase {
         processInboxUndoPublicDecisions(largest: false)
     }
 
+    func testProcessInboxModeSwitchShowsOnlyWhereItChangesTheStep() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(),
+            "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch()
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        boardTap(app, "capture-open")
+        app.textViews["capture-input"].typeText("Mode switch item")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.textViews["capture-input"].waitForNonExistence(timeout: 15))
+        boardTap(app, "inbox-process-primary")
+        boardEnabled(app.buttons["process-inbox-mode"], timeout: 30)
+        let scroll = app.scrollViews["process-inbox-scroll"]
+        revealPagedElement(app, app.buttons["process-inbox-choice-someday"], in: scroll)
+        boardTap(app, "process-inbox-choice-someday")
+        revealPagedElement(app, app.buttons["process-inbox-back"], in: scroll)
+        boardEnabled(app.buttons["process-inbox-back"])
+        XCTAssertFalse(app.buttons["process-inbox-mode"].exists)
+        boardTap(app, "process-inbox-back")
+        boardEnabled(app.buttons["process-inbox-mode"])
+    }
+
     func testProcessInboxUndoLargestPublicDecisionsAndColdRead() {
         processInboxUndoPublicDecisions(largest: true)
     }

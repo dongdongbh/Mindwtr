@@ -726,6 +726,8 @@ const processUi = source('ProcessInbox.kt');
 
 assert.match(processUi, /val scroll = rememberScrollState\(\)[\s\S]{0,300}LaunchedEffect\(flow\.taskId, flow\.step\) \{\s+when \(stepScroll\(shownTask, shownStep, flow\.taskId, flow\.step\)\) \{\s+StepScroll\.Animate -> scroll\.animateScrollTo\(0\)\s+StepScroll\.Jump -> scroll\.scrollTo\(0\)/);
 assert.match(processUi, /var shownTask by rememberSaveable \{ mutableStateOf<String\?>\(null\) \}/);
+assert.match(processUi, /val modeLabel = view\.text\("modeToggleLabel"\)\s+if \(modeLabel == null\) Spacer\(Modifier\.size\(44\.dp\)\)\s+else Box\(/,
+    'Process Inbox shows the Quick/Guided switch only when core labels it, so the filing steps have none (#1206)');
 
 assert.match(activity, /LaunchedEffect\(c\.bg, theme\.isDark\) \{ window\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);
 assert.match(source('AppLock.kt'), /LaunchedEffect\(c\.bg, theme\.isDark\) \{ activity\?\.window\?\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);

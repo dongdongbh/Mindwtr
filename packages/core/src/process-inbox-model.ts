@@ -147,6 +147,10 @@ export function resolveProcessInboxStep(
     return 'file';
 }
 
+export function isProcessInboxModeStep(step: ProcessInboxStep): boolean {
+    return step === 'decisions' || step === 'actionable' || step === 'twoMinute' || step === 'execution';
+}
+
 export function isProcessInboxTerminalStep(step: ProcessInboxStep): boolean {
     return step === 'someday' || step === 'later' || step === 'incubate' || step === 'waiting' || step === 'file';
 }
@@ -1469,7 +1473,7 @@ export type ProcessInboxStepView = {
     step: ProcessInboxStep;
     entryStep: ProcessInboxStep;
     mode: ProcessInboxMode;
-    modeToggleLabel: string;
+    modeToggleLabel: string | null;
     back: string | null;
     skip: string;
     question: string | null;
@@ -1942,7 +1946,9 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
         step,
         entryStep,
         mode,
-        modeToggleLabel: mode === 'quick' ? tf('process.modeGuided', 'Guided') : tf('process.modeQuick', 'Quick'),
+        modeToggleLabel: !isProcessInboxModeStep(step)
+            ? null
+            : mode === 'quick' ? tf('process.modeGuided', 'Guided') : tf('process.modeQuick', 'Quick'),
         back: step !== entryStep ? `‹ ${tf('common.back', 'Back')}` : null,
         skip: tf('inbox.skip', 'Skip'),
         question,

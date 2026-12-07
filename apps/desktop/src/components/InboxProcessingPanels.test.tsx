@@ -295,6 +295,11 @@ describe('InboxProcessingQuickPanel draft editing', () => {
         cleanup();
     });
 
+    it('keeps the Quick/Guided switch on the one-page quick panel (#1206)', () => {
+        const { getByRole } = render(<QuickPanelHarness />);
+        expect(getByRole('button', { name: 'process.modeGuided' })).toBeInTheDocument();
+    });
+
     it('writes title edits through the draft', () => {
         const { getByLabelText } = render(<QuickPanelHarness />);
         const title = getByLabelText('taskEdit.titleLabel') as HTMLInputElement;
@@ -393,6 +398,18 @@ describe('InboxProcessingQuickPanel draft editing', () => {
 describe('InboxProcessingWizard draft editing', () => {
     afterEach(() => {
         cleanup();
+    });
+
+    it.each(['refine', 'actionable', 'twomin', 'decide'] as ProcessingStep[])('offers the Quick/Guided switch on the %s step (#1206)', (processingStep) => {
+        const { getByRole } = render(<WizardHarness processingStep={processingStep} />);
+        expect(getByRole('button', { name: 'process.modeQuick' })).toBeInTheDocument();
+        expect(getByRole('button', { name: 'process.modeGuided' })).toBeInTheDocument();
+    });
+
+    it.each(['projectcheck', 'context', 'reference', 'someday', 'project', 'delegate'] as ProcessingStep[])('hides the Quick/Guided switch on the %s filing step, where it changes nothing (#1206)', (processingStep) => {
+        const { queryByRole } = render(<WizardHarness processingStep={processingStep} />);
+        expect(queryByRole('button', { name: 'process.modeQuick' })).toBeNull();
+        expect(queryByRole('button', { name: 'process.modeGuided' })).toBeNull();
     });
 
     it.each([{ suggestedContexts: [] }, { suggestedContexts: ['@home'] }])('keeps the Contexts heading above its input with suggestions $suggestedContexts', ({ suggestedContexts }) => {

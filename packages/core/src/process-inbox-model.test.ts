@@ -29,6 +29,7 @@ import {
     formatProcessInboxScheduleValue,
     getProcessInboxStepPrompt,
     INITIAL_PROCESS_INBOX_ANSWERS,
+    isProcessInboxModeStep,
     resolveProcessInboxStep,
     type ProcessInboxAnswers,
 } from './process-inbox-model';
@@ -123,6 +124,45 @@ describe('Process Inbox steps', () => {
         expect(resolveProcessInboxStep(answers({ actionability: 'actionable', twoMinute: 'no', execution: 'defer' }), 'guided', base)).toBe('oneAction');
         expect(resolveProcessInboxStep(answers({ actionability: 'actionable', twoMinute: 'no', execution: 'delegate' }), 'quick', base)).toBe('waiting');
         expect(resolveProcessInboxStep(answers({ actionability: 'incubate' }), 'quick', base)).toBe('incubate');
+    });
+
+    it('names a mode step exactly when Quick and Guided would show different steps (#1206)', () => {
+        const plans = [plan({}), plan({ twoMinuteFirst: true }), plan({ twoMinuteEnabled: false }), plan({}, ['project'])];
+        let checked = 0;
+        for (const current of plans) {
+            for (const actionability of [null, 'actionable', 'later', 'incubate', 'trash', 'someday', 'reference'] as const) {
+                for (const twoMinute of [null, 'yes', 'no'] as const) {
+                    for (const execution of [null, 'defer', 'delegate'] as const) {
+                        for (const oneActionAnswered of [false, true]) {
+                            const given = answers({ actionability, twoMinute, execution, oneActionAnswered });
+                            const quick = resolveProcessInboxStep(given, 'quick', current);
+                            const guided = resolveProcessInboxStep(given, 'guided', current);
+                            expect(isProcessInboxModeStep(quick)).toBe(quick !== guided);
+                            expect(isProcessInboxModeStep(guided)).toBe(quick !== guided);
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        expect(checked).toBe(4 * 7 * 3 * 3 * 2);
+    });
+
+    it('offers the Quick/Guided switch only on the steps it changes (#1206)', () => {
+        const task = { id: 'inbox', title: 'Inbox', status: 'inbox' } as Task;
+        const view = (mode: 'quick' | 'guided', given: Partial<ProcessInboxAnswers>) => buildProcessInboxStepView({
+            task, draft: createProcessInboxDraft(task), answers: answers(given), mode,
+            plan: resolveProcessInboxPlan({ gtd: { taskEditor: { hidden: [] } } } as never),
+            settings: undefined, tasks: [task], projects: [], areas: [], people: [], similarityIndex: null,
+            t: (key) => key, formatDate: () => '', language: 'en', now: new Date(2026, 8, 23),
+        });
+        expect(view('quick', {})).toMatchObject({ step: 'decisions', modeToggleLabel: 'Guided' });
+        expect(view('guided', { actionability: 'actionable' })).toMatchObject({ step: 'twoMinute', modeToggleLabel: 'Quick' });
+        expect(view('quick', { actionability: 'someday' })).toMatchObject({ step: 'someday', modeToggleLabel: null });
+        expect(view('guided', { actionability: 'later' })).toMatchObject({ step: 'later', modeToggleLabel: null });
+        expect(view('quick', { actionability: 'actionable', twoMinute: 'no', execution: 'delegate' })).toMatchObject({ step: 'waiting', modeToggleLabel: null });
+        expect(view('guided', { actionability: 'actionable', twoMinute: 'no', execution: 'defer' })).toMatchObject({ step: 'oneAction', modeToggleLabel: null });
+        expect(view('quick', { actionability: 'actionable', twoMinute: 'no', execution: 'defer', oneActionAnswered: true })).toMatchObject({ step: 'file', modeToggleLabel: null });
     });
 
     it('opens the file step for quick "I\'ll do it" instead of filing to Next at once (#1445)', () => {

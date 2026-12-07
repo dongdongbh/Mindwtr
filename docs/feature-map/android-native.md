@@ -74,7 +74,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 - During Inbox project conversion, Project name and Next action are separately editable. Back restores the task title from before conversion.
 - In task editing (via the inline 48 dp list icon inside the Contexts or Tags input) and Inbox processing (via Browse beside the input), open Browse to search or toggle multiple saved and in-use values. An empty search shows the full list. As in RN, each row shows the value with a check at the end, a selected row is tinted, and No matches is announced.
-- Reach: Inbox › Process Inbox (N). The header switches between Guided and Quick and has Skip and Close.
+- Reach: Inbox › Process Inbox (N). The header switches between Guided and Quick and has Skip and Close. The Quick/Guided switch shows only on the decision steps, where it changes the step; the filing steps (Someday, Start later, Incubate, Waiting, one-action and File) have none.
 - Selectors: `process-inbox`, `process-title`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ProcessInbox.kt`
 - Checks: `apps/android-native/scripts/check-process-inbox-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxHeaderTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProcessInboxScrollTest.kt`

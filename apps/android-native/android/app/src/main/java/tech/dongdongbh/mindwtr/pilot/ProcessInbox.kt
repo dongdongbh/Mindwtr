@@ -256,9 +256,10 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
             Icon(Lucide.Pencil, null, tint = c.tint, modifier = Modifier.size(20.dp))
         }
         val quick = view.getString("mode") == "quick"
-        val modeLabel = view.getString("modeToggleLabel")
-        Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { switchProcessingMode(if (quick) "guided" else "quick") }
-            .semantics { contentDescription = modeLabel }, contentAlignment = Alignment.Center) {
+        val modeLabel = view.text("modeToggleLabel")
+        if (modeLabel == null) Spacer(Modifier.size(44.dp))
+        else Box(Modifier.size(44.dp).clickable(enabled = !locked, role = Role.Button) { switchProcessingMode(if (quick) "guided" else "quick") }
+            .semantics { contentDescription = modeLabel }.testTag("process-inbox-mode"), contentAlignment = Alignment.Center) {
             Icon(if (quick) Lucide.LayoutList else Lucide.Layers, null, tint = c.tint, modifier = Modifier.size(20.dp))
         }
         val skip = view.getString("skip")

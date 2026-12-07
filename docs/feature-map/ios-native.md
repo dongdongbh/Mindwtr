@@ -111,7 +111,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - During Inbox project conversion, Project name and Next action are separately editable. Back restores the task title from before conversion.
 - In task editing (via the inline list icon inside the Contexts or Tags input) and Inbox processing (via Browse beside the input), open Browse to search or toggle multiple saved and in-use values. An empty search shows the full list. As in RN, each row shows the value with a check at the end, a selected row is tinted, and No matches is announced. Selectors: `<field id>-browse`, `<field id>-browse-search`, `<field id>-browse-option-<token>`, `<field id>-browse-no-matches`.
-- Reach: Inbox › Process Inbox (N). The sheet walks one item at a time.
+- Reach: Inbox › Process Inbox (N). The sheet walks one item at a time. The Quick/Guided switch shows only on the decision steps, where it changes the step; the filing steps (Someday, Start later, Incubate, Waiting, one-action and File) have none.
 - Selectors: `process-inbox-sheet`, `process-inbox-title`, `process-inbox-next-action`, `process-inbox-skip`, `process-inbox-delegate-who`, `process-inbox-project-search`, `process-inbox-deferred-projects`, `process-inbox-close`, `process-inbox-toast`
 - Code: `apps/ios-native/App/ProcessInboxSheet.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testProcessInbox…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeProcessInboxUndoHostTests.swift`

@@ -1255,6 +1255,7 @@
     "isPerformancePlatform",
     "isPerformanceRoute",
     "isPlaintextSyncArtifact",
+    "isProcessInboxModeStep",
     "isProcessInboxReturningTask",
     "isProcessInboxTerminalStep",
     "isProjectCancelled",

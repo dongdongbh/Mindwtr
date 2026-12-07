@@ -22,6 +22,7 @@ Changes collected since the latest stable release.
 - iOS: Sync now or pull to sync while the phone is offline (for example in airplane mode) now says "No internet connection. Sync skipped." Before, it said the sync server could not be reached.
 - iOS: pull to sync while offline now shows "No internet connection. Sync skipped." at the bottom of the screen, as the Android app does. Before, nothing happened.
 - Sync: choosing a sync method again (for example Off, then Dropbox) adds a line for it to Sync history, even when that sync found no changes.
+- Process Inbox: the Quick/Guided switch now shows only on the decision steps, where it changes what you see. Before, it stayed on the later filing steps, where it seemed to do nothing (desktop, iOS and Android). (#1206)
 - iOS: the "System date format configured" Diagnostics line is written only when the date format changes, not on every refresh.
 - iOS: an encryption passphrase that you paste or type quickly in Settings › Sync now keeps every character. Before, some characters could be lost, so Enable stayed off or the two fields did not match.
 - iOS: opening and closing Settings › Sync no longer adds a line to the Diagnostics log each time, so a shared log keeps more of the sync work.

@@ -7,7 +7,7 @@ const SomedayIcon = TASK_STATUS_ICONS.someday;
 const ReferenceIcon = TASK_STATUS_ICONS.reference;
 const NextIcon = TASK_STATUS_ICONS.next;
 import { getProjectAccentColor, DEFAULT_PROJECT_COLOR, filterProjectsBySelectedArea, formatTaskTokenInput, formatTimeEstimateLabel, safeFormatDate, safeParseDate, setTaskViewSectionId, tFallback, type AppData, type Area, type Project, type Task, type TaskDraft, type TaskDraftSetter, type TaskPriority, type TimeEstimate,
-    numericTextCollator,
+    numericTextCollator, isProcessInboxModeStep, type ProcessInboxStep,
 } from '@mindwtr/core';
 
 import { cn } from '../lib/utils';
@@ -44,6 +44,19 @@ import { InboxSimilarTasks } from './InboxSimilarTasks';
 import { InboxProcessingLinks, type InboxProcessingLinksProps } from './InboxProcessingLinks';
 
 export type ProcessingStep = 'refine' | 'actionable' | 'projectcheck' | 'twomin' | 'decide' | 'context' | 'reference' | 'someday' | 'project' | 'delegate';
+
+const CORE_PROCESS_INBOX_STEP: Record<ProcessingStep, ProcessInboxStep> = {
+    refine: 'actionable',
+    actionable: 'actionable',
+    projectcheck: 'oneAction',
+    twomin: 'twoMinute',
+    decide: 'execution',
+    context: 'file',
+    reference: 'file',
+    someday: 'someday',
+    project: 'file',
+    delegate: 'waiting',
+};
 
 export type InboxProcessingWizardProps = {
     t: (key: string) => string;
@@ -452,32 +465,34 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                     </span>
                 </div>
                 <div className="flex items-center gap-3">
-                    <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
-                        <button
-                            type="button"
-                            onClick={() => onModeChange('guided')}
-                            className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
-                                processingMode === 'guided'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            )}
-                        >
-                            {t('process.modeGuided')}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onModeChange('quick')}
-                            className={cn(
-                                'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
-                                processingMode === 'quick'
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'text-muted-foreground hover:text-foreground'
-                            )}
-                        >
-                            {t('process.modeQuick')}
-                        </button>
-                    </div>
+                    {isProcessInboxModeStep(CORE_PROCESS_INBOX_STEP[processingStep]) && (
+                        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+                            <button
+                                type="button"
+                                onClick={() => onModeChange('guided')}
+                                className={cn(
+                                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                    processingMode === 'guided'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                )}
+                            >
+                                {t('process.modeGuided')}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => onModeChange('quick')}
+                                className={cn(
+                                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors',
+                                    processingMode === 'quick'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                )}
+                            >
+                                {t('process.modeQuick')}
+                            </button>
+                        </div>
+                    )}
                     <button
                         type="button"
                         onClick={handleSkip}

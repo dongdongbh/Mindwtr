@@ -197,6 +197,8 @@ try {
             (current) => Boolean(at + 1 < path.length ? withDescription(current, filing.picked[at + 1]) : contextField(current)), `the step after "${label}"`);
     }
 
+    check(!withDescription(nodes, en['process.modeQuick']) && !withDescription(nodes, en['process.modeGuided']), '(e) the file step has no Quick/Guided switch, as it changes nothing there (#1206)');
+
     const plusNode = (current) => {
         const field = contextField(current);
         return field && current.find((node) => node['content-desc'] === contexts.add && box(node)[1] < box(field)[3] && box(node)[3] > box(field)[1]);
