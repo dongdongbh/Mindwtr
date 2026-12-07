@@ -360,6 +360,8 @@ const getSortedSyncProperties = (value: object, orders: SyncPropertyOrder[]): st
 };
 
 
+const ORDER_SIGNIFICANT_ID_ARRAY_KEYS = new Set(['savedFilters', 'checklist']);
+
 const sortIdKeyed = (items: unknown[]): unknown[] => {
     if (items.length > 1 && items.every(isIdKeyed)) {
         items.sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
@@ -367,15 +369,22 @@ const sortIdKeyed = (items: unknown[]): unknown[] => {
     return items;
 };
 
-const normalizeForSyncComparison = (value: unknown, orders: SyncPropertyOrder[] = []): unknown => {
+const normalizeForSyncComparison = (
+    value: unknown,
+    orders: SyncPropertyOrder[] = [],
+    parentKey?: string,
+): unknown => {
     if (Array.isArray(value)) {
-        return sortIdKeyed(value.map((item) => normalizeForSyncComparison(item, orders)));
+        const mapped = value.map((item) => normalizeForSyncComparison(item, orders));
+        return parentKey && ORDER_SIGNIFICANT_ID_ARRAY_KEYS.has(parentKey)
+            ? mapped
+            : sortIdKeyed(mapped);
     }
     if (value && typeof value === 'object') {
         const record = value as Record<string, unknown>;
         const normalized: Record<string, unknown> = {};
         for (const key of getSortedSyncProperties(record, orders)) {
-            normalized[key] = normalizeForSyncComparison(record[key], orders);
+            normalized[key] = normalizeForSyncComparison(record[key], orders, key);
         }
         return normalized;
     }
@@ -396,9 +405,12 @@ export function* toStableSyncJsonPass(value: unknown): CooperativePass<string> {
     const normalized: Record<string, unknown> = {};
     for (const key of getSortedSyncProperties(record, orders)) {
         const field = record[key];
-        normalized[key] = Array.isArray(field)
-            ? sortIdKeyed(yield* mapPass(field, (item) => normalizeForSyncComparison(item, orders)))
-            : normalizeForSyncComparison(field, orders);
+        if (Array.isArray(field)) {
+            const mapped = yield* mapPass(field, (item) => normalizeForSyncComparison(item, orders));
+            normalized[key] = ORDER_SIGNIFICANT_ID_ARRAY_KEYS.has(key) ? mapped : sortIdKeyed(mapped);
+        } else {
+            normalized[key] = normalizeForSyncComparison(field, orders, key);
+        }
         yield;
     }
     return JSON.stringify(normalized);

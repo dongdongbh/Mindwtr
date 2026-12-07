@@ -1188,6 +1188,27 @@ describe('sync comparison ignores the order of id-keyed lists (#1136)', () => {
             { ...doc([]), settings: { contexts: ['b', 'a'] } as AppData['settings'] },
         )).toBe(false);
     });
+
+    it('preserves array order for savedFilters and task checklist items', () => {
+        const filterA = {
+            id: 'f1',
+            name: 'First',
+            view: 'focus' as const,
+            criteria: { contexts: [], tags: [], projects: [], priorities: [], energyLevels: [], timeEstimates: [] },
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+        };
+        const filterB = { ...filterA, id: 'f2', name: 'Second' };
+        const filtersLeft: AppData = { ...doc([]), settings: { savedFilters: [filterA, filterB] } };
+        const filtersRight: AppData = { ...doc([]), settings: { savedFilters: [filterB, filterA] } };
+        expect(areSyncPayloadsEqual(filtersLeft, filtersRight)).toBe(false);
+
+        const itemA = { id: 'c1', title: 'Step 1', isCompleted: false };
+        const itemB = { id: 'c2', title: 'Step 2', isCompleted: false };
+        const taskLeft = doc([{ ...task('t1', []), checklist: [itemA, itemB] } as unknown as ReturnType<typeof task>]);
+        const taskRight = doc([{ ...task('t1', []), checklist: [itemB, itemA] } as unknown as ReturnType<typeof task>]);
+        expect(areSyncPayloadsEqual(taskLeft, taskRight)).toBe(false);
+    });
 });
 
 
