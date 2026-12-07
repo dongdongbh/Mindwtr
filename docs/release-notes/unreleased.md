@@ -121,8 +121,6 @@ Changes collected since the latest stable release.
 
 - Mindwtr is now fully available in Indonesian (Bahasa Indonesia).
 
-- Mobile: the native iOS and Android task editor now shows single-value fields (Status, Destination, Section, dates, Repeat, Priority, Energy, Estimate, and Person) on compact one-line rows that open a focused menu or sheet when tapped.
-
 - Mobile: in native Focus, the filter bar now places the Filters button, Details toggle, and saved filter chips in a consistent order so controls and saved views stay easy to reach. (#1302, #1574)
 
 - Desktop: the task editor reads like a form. Status, Destination, dates, Repeat, Priority, Energy, Estimate and Person are now one-line rows with the label on the left and the value on the right, in color; click a row (or press Enter) to change it, and date popovers show the calendar and quick dates at once. Notes sit right under the title on every app, and the in-row editor scrolls with the list while Save and Cancel stay in view. (#1302)

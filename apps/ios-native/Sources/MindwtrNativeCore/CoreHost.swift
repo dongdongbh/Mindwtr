@@ -30417,12 +30417,6 @@ private final class Engine: @unchecked Sendable {
         return (path: current, moved: moved, refreshedBookmark: refreshedBookmark)
     }
 
-    static func movedSyncDirectoryPath(bookmark: Data, saved: String) -> String? {
-        guard let resolution = resolveSavedSyncDirectoryBookmark(bookmark: bookmark, saved: saved),
-              resolution.moved else { return nil }
-        return resolution.path
-    }
-
     private static let storedFileDirectoryCommands: Set<String> = ["syncPull", "syncStored", "syncResume", "syncLeave", "syncChange", "runSyncEncryptionAction"]
     func foregroundDirectorySyncSettings(command: String, requestJSON: String, pickedBookmark: Data?, cancellation: NativeAttachmentCancellation) throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
