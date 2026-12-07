@@ -33512,11 +33512,6 @@ extension FoundationUITests {
         XCTAssertGreaterThanOrEqual(app.buttons["capture-save"].frame.height, 44 - 0.01)
         save.tap(); task497Editor(app, title: title)
         let editorScroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        if details.exists {
-            revealPagedElement(app, details, in: editorScroll, outerEdge: true)
-            if details.value as? String == "Expand" { details.tap() }
-        }
         let editorNote = app.textViews["task-editor-note"]
         revealPagedElement(app, editorNote, in: editorScroll, outerEdge: true)
         XCTAssertEqual(editorNote.value as? String, "Task497 full note")
