@@ -3,6 +3,7 @@ import {
     getPerson,
     getProject,
     getTask,
+    listAreas,
     listPeople,
     listProjects,
     listTasks,
@@ -582,5 +583,31 @@ describe('mcp queries', () => {
 
         expect(() => getPerson(db, { id: 'person1' })).toThrow('Person not found: person1');
         expect(listPeople(db)).toEqual([]);
+    });
+
+    test('listAreas omits orderNum from SELECT and ORDER BY on legacy schemas without orderNum', () => {
+        const now = '2026-02-01T00:00:00.000Z';
+        const calls: Array<{ sql: string; params: unknown[] }> = [];
+        const db = {
+            prepare: (sql: string) => ({
+                all: (...params: unknown[]) => {
+                    calls.push({ sql, params });
+                    if (sql.startsWith('PRAGMA table_info(areas)')) {
+                        return [{ name: 'id' }, { name: 'name' }, { name: 'createdAt' }, { name: 'updatedAt' }, { name: 'deletedAt' }];
+                    }
+                    return [{ id: 'a1', name: 'Work', createdAt: now, updatedAt: now, deletedAt: null }];
+                },
+                get: () => undefined,
+                run: () => ({ changes: 0 }),
+            }),
+            close: () => undefined,
+        };
+
+        const areas = listAreas(db);
+
+        expect(areas.map((area) => area.id)).toEqual(['a1']);
+        const queryCall = calls.find((call) => call.sql.startsWith('SELECT') && call.sql.includes('FROM areas'));
+        expect(queryCall?.sql).not.toContain('orderNum');
+        expect(queryCall?.sql).toContain('ORDER BY updatedAt DESC');
     });
 });

@@ -1,7 +1,7 @@
 import type { AppSettings } from '@mindwtr/core';
 
 import type { Area, Person, Project, Section, Task } from './queries.js';
-import { ensureMindwtrDbPath, type DbOptions } from './db.js';
+import { ensureMindwtrDbPath, loadNodeSqlite, type DbOptions } from './db.js';
 import { withMcpWriteLock } from './db-write-lock.js';
 import { NotFoundError, ValidationError } from './errors.js';
 
@@ -133,7 +133,7 @@ const createSqliteClient = async (dbPath: string, readonly: boolean) => {
     return { client: { run, all, get, exec }, close: () => db.close() };
   }
 
-  const mod = await import('better-sqlite3');
+  const mod = await loadNodeSqlite();
   const Database = mod.default;
   const db = new Database(dbPath, {
     readonly,

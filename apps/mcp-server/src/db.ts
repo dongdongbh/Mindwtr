@@ -62,13 +62,13 @@ const normalizeBootstrapData = (core: CoreModule, raw: unknown): AppData => {
   });
 };
 
-const loadNodeSqlite = async () => {
+export async function loadNodeSqlite() {
   try {
     return await import('better-sqlite3');
   } catch {
     throw new Error('Node SQLite mode requires the optional better-sqlite3 addon. Install mindwtr-mcp with optional dependencies and enable the better-sqlite3 install script, use Bun, or select --api-url with MINDWTR_MCP_API_TOKEN for addon-free Local API access.');
   }
-};
+}
 
 const createBootstrapSqliteClient = async (dbPath: string) => {
   if (isBun()) {

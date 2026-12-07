@@ -1,6 +1,9 @@
 import {
+  AREA_SQLITE_COLUMNS,
+  PERSON_SQLITE_COLUMNS,
   PRIORITY_RANK,
   PROJECT_SQLITE_COLUMNS,
+  SECTION_SQLITE_COLUMNS,
   TASK_SQLITE_COLUMNS,
   areaFromSqliteRow,
   buildTaskWhere,
@@ -346,20 +349,7 @@ export function getProject(db: DbClient, input: GetProjectInput): Project {
   return projectFromSqliteRow(row);
 }
 
-const BASE_SECTION_COLUMNS = [
-  'id',
-  'projectId',
-  'title',
-  'description',
-  'orderNum',
-  'isCollapsed',
-  'isSequential',
-  'rev',
-  'revBy',
-  'createdAt',
-  'updatedAt',
-  'deletedAt',
-];
+const BASE_SECTION_COLUMNS = [...SECTION_SQLITE_COLUMNS];
 
 const sectionColumnsCache = new WeakMap<DbClient, { hasOrderNum: boolean; selectColumns: string[] }>();
 
@@ -370,14 +360,12 @@ const getSectionColumns = (db: DbClient) => {
     const columns = db.prepare('PRAGMA table_info(sections)').all<ColumnInfoRow>();
     const names = new Set<string>(columns.map((col) => String(col.name)));
     const hasOrderNum = names.has('orderNum');
-
-    const selectColumns = BASE_SECTION_COLUMNS.filter((name) => (hasOrderNum || name !== 'orderNum')
-      && (name !== 'isSequential' || names.has(name)));
-    const resolved = { hasOrderNum, selectColumns };
+    const selectColumns = BASE_SECTION_COLUMNS.filter((name) => names.has(name));
+    const resolved = { hasOrderNum, selectColumns: selectColumns.length > 0 ? selectColumns : BASE_SECTION_COLUMNS };
     sectionColumnsCache.set(db, resolved);
     return resolved;
   } catch {
-    const fallback = { hasOrderNum: true, selectColumns: BASE_SECTION_COLUMNS.filter((name) => name !== 'isSequential') };
+    const fallback = { hasOrderNum: true, selectColumns: BASE_SECTION_COLUMNS };
     sectionColumnsCache.set(db, fallback);
     return fallback;
   }
@@ -422,16 +410,7 @@ export function getSection(db: DbClient, input: GetSectionInput): Section {
   return sectionFromSqliteRow(row);
 }
 
-const BASE_AREA_COLUMNS = [
-  'id',
-  'name',
-  'color',
-  'icon',
-  'orderNum',
-  'createdAt',
-  'updatedAt',
-  'deletedAt',
-];
+const BASE_AREA_COLUMNS = [...AREA_SQLITE_COLUMNS];
 
 const areaColumnsCache = new WeakMap<DbClient, { hasOrderNum: boolean; selectColumns: string[] }>();
 
@@ -442,8 +421,8 @@ const getAreaColumns = (db: DbClient) => {
     const columns = db.prepare('PRAGMA table_info(areas)').all<ColumnInfoRow>();
     const names = new Set<string>(columns.map((col) => String(col.name)));
     const hasOrderNum = names.has('orderNum');
-    const selectColumns = BASE_AREA_COLUMNS.filter((name) => hasOrderNum || name !== 'orderNum');
-    const resolved = { hasOrderNum, selectColumns };
+    const selectColumns = BASE_AREA_COLUMNS.filter((name) => names.has(name));
+    const resolved = { hasOrderNum, selectColumns: selectColumns.length > 0 ? selectColumns : BASE_AREA_COLUMNS };
     areaColumnsCache.set(db, resolved);
     return resolved;
   } catch {
@@ -454,22 +433,13 @@ const getAreaColumns = (db: DbClient) => {
 };
 
 export function listAreas(db: DbClient): Area[] {
-  const { selectColumns } = getAreaColumns(db);
-  const rows = db.prepare(`SELECT ${selectColumns.join(', ')} FROM areas WHERE deletedAt IS NULL ORDER BY orderNum ASC, updatedAt DESC`).all<AreaSqliteRow>();
+  const { hasOrderNum, selectColumns } = getAreaColumns(db);
+  const orderSql = hasOrderNum ? 'orderNum ASC, updatedAt DESC' : 'updatedAt DESC';
+  const rows = db.prepare(`SELECT ${selectColumns.join(', ')} FROM areas WHERE deletedAt IS NULL ORDER BY ${orderSql}`).all<AreaSqliteRow>();
   return rows.map((row) => areaFromSqliteRow(row));
 }
 
-const BASE_PERSON_COLUMNS = [
-  'id',
-  'name',
-  'note',
-  'referenceLink',
-  'rev',
-  'revBy',
-  'createdAt',
-  'updatedAt',
-  'deletedAt',
-];
+const BASE_PERSON_COLUMNS = [...PERSON_SQLITE_COLUMNS];
 
 const peopleColumnsCache = new WeakMap<DbClient, { exists: boolean; selectColumns: string[] }>();
 

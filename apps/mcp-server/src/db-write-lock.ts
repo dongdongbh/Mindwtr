@@ -1,3 +1,5 @@
+import { loadNodeSqlite } from './db.js';
+
 const MCP_WRITE_LOCK_WAIT_TIMEOUT_MS = 15_000;
 
 type LockDatabase = {
@@ -13,7 +15,7 @@ const openLockDatabase = async (path: string): Promise<LockDatabase> => {
     return new Database(path);
   }
 
-  const { default: Database } = await import('better-sqlite3');
+  const { default: Database } = await loadNodeSqlite();
   return new Database(path);
 };
 
