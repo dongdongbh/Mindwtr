@@ -138,7 +138,7 @@ export function getTaskEditorQuickDates(
 ): TaskEditorQuickDate[] {
     const selectedDate = value ? safeParseDate(value) : null;
     return QUICK_DATE_PRESETS.map((preset) => {
-        const selected = isQuickDatePresetSelected(preset, selectedDate, options.now);
+        const selected = isQuickDatePresetSelected(preset, selectedDate, options.now, QUICK_DATE_PRESETS);
         const day = selected ? null : getQuickDate(preset, options.now);
         return {
             preset,

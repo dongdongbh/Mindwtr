@@ -51,9 +51,9 @@ export function QuickDateChips({
       testID="quick-date-chips-row"
       style={[styles.content, style, contentContainerStyle]}
     >
-      {presets.filter((preset) => allowClear || preset !== 'no_date').map((preset) => {
+      {presets.filter((preset) => allowClear || preset !== 'no_date').map((preset, _index, shown) => {
         const label = getQuickDateLabel(preset, t);
-        const active = selectedPreset === preset || isQuickDatePresetSelected(preset, selectedDate, now);
+        const active = selectedPreset ? selectedPreset === preset : isQuickDatePresetSelected(preset, selectedDate, now, shown);
 
         return (
           <Pressable

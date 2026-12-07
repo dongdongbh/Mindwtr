@@ -459,11 +459,15 @@ export function getQuickDate(preset: QuickDatePreset, now: Date = new Date()): D
 export function isQuickDatePresetSelected(
     preset: QuickDatePreset,
     selectedDate: Date | null | undefined,
-    now: Date = new Date()
+    now: Date = new Date(),
+    shownPresets: readonly QuickDatePreset[] = [preset],
 ): boolean {
-    if (!selectedDate || preset === 'no_date') return false;
-    const presetDate = getQuickDate(preset, now);
-    return presetDate ? isSameDay(selectedDate, presetDate) : false;
+    if (!selectedDate) return false;
+    const firstMatch = shownPresets.find((candidate) => {
+        const candidateDate = candidate === 'no_date' ? null : getQuickDate(candidate, now);
+        return candidateDate ? isSameDay(selectedDate, candidateDate) : false;
+    });
+    return firstMatch === preset;
 }
 
 export function resolveDateLocaleTag(params: {

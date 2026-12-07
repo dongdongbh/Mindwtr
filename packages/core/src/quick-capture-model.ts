@@ -760,7 +760,7 @@ export function buildQuickCaptureView(text: string, options: QuickCaptureOptions
             },
             clear: { type: 'clearDueDate' },
             quickDates: QUICK_CAPTURE_DATE_PRESETS.map((preset) => {
-                const selected = isQuickDatePresetSelected(preset, dueDate, context.now);
+                const selected = isQuickDatePresetSelected(preset, dueDate, context.now, QUICK_CAPTURE_DATE_PRESETS);
 
                 const day = getQuickDate(preset, context.now)!;
                 return {

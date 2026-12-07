@@ -507,9 +507,9 @@ export function buildBulkOrganizeDateFieldModel(input: {
         doneText,
         doneLabel: `${label}: ${doneText}`,
         pickerStart: toBulkOrganizeDateValue(selectedDate ?? now, formatDate),
-        quickDates: (['today', 'tomorrow'] as const).map((preset) => {
+        quickDates: (['today', 'tomorrow'] as const).map((preset, _index, shown) => {
             const chipLabel = getQuickDateLabel(preset, t);
-            const selected = isQuickDatePresetSelected(preset, selectedDate, now);
+            const selected = isQuickDatePresetSelected(preset, selectedDate, now, shown);
             return {
                 preset,
                 label: chipLabel,

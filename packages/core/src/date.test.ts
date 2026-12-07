@@ -420,6 +420,17 @@ describe('date utils', () => {
         expect(isQuickDatePresetSelected('tomorrow', new Date(2026, 4, 14), now)).toBe(false);
         expect(isQuickDatePresetSelected('no_date', null, now)).toBe(false);
     });
+
+    it('selects only the first shown preset when two presets fall on the same day', () => {
+        const sunday = new Date(2026, 4, 17, 10, 0);
+        const monday = new Date(2026, 4, 18);
+        expect(getQuickDate('next_week', sunday)).toEqual(monday);
+        const shown = ['today', 'tomorrow', 'in_3_days', 'next_week', 'next_month', 'no_date'] as const;
+        expect(shown.filter((preset) => isQuickDatePresetSelected(preset, monday, sunday, shown))).toEqual(['tomorrow']);
+        const friday = new Date(2026, 4, 15, 10, 0);
+        expect(shown.filter((preset) => isQuickDatePresetSelected(preset, monday, friday, shown))).toEqual(['in_3_days']);
+        expect(isQuickDatePresetSelected('next_week', monday, friday, ['today', 'next_week'])).toBe(true);
+    });
 });
 
 describe('getShortWeekdayLabels (#929)', () => {

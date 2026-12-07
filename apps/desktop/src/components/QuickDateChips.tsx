@@ -43,10 +43,10 @@ export function QuickDateChips({
             wrap ? 'flex-wrap overflow-visible' : 'overflow-x-auto',
             className,
         )}>
-            {QUICK_DATE_PRESETS.filter((preset) => allowClear || preset !== 'no_date').map((preset) => {
+            {QUICK_DATE_PRESETS.filter((preset) => allowClear || preset !== 'no_date').map((preset, _index, shown) => {
                 const labelConfig = QUICK_DATE_LABELS[preset];
                 const label = tFallback(t, labelConfig.key, labelConfig.fallback);
-                const active = isQuickDatePresetSelected(preset, selectedDate, now);
+                const active = isQuickDatePresetSelected(preset, selectedDate, now, shown);
 
                 return (
                     <button

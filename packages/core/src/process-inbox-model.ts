@@ -1701,8 +1701,8 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
                 const [hour, minute] = (value.time || defaultScheduleTime || '09:00').split(':').map(Number);
                 return { label: value.time || tf('calendar.changeTime', 'Add time'), hour, minute, edit: { type: 'setTime', field } };
             })() : null,
-            quickDates: presets.filter((preset) => allowClear || preset !== 'no_date').map((preset) => {
-                const active = isQuickDatePresetSelected(preset, selectedDate, input.now);
+            quickDates: presets.filter((preset) => allowClear || preset !== 'no_date').map((preset, _index, shown) => {
+                const active = isQuickDatePresetSelected(preset, selectedDate, input.now, shown);
                 const picked = active && allowClear ? null : getQuickDate(preset, input.now);
                 const labels = PROCESS_INBOX_QUICK_DATE_LABELS[preset];
                 return {
