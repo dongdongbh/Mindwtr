@@ -173,8 +173,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Sidebar › Calendar. Modes: Month, Week, Day, and Schedule. Completed shows done and archived tasks on their completion day.
 - Shortcuts: `gl` (Vim, Standard), `Alt+L` (Emacs).
 - Code: `apps/desktop/src/components/views/CalendarView.tsx`, `apps/desktop/src/components/views/calendar/CalendarDeadlineLane.tsx`, `apps/desktop/src/components/views/calendar/CalendarModals.tsx`, `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.tsx`, `apps/desktop/src/components/views/calendar/CalendarSelectedDayPanel.tsx`
-- Checks: `e2e/calendar-timed-deadlines.spec.ts`, `apps/desktop/src/components/views/CalendarView.test.tsx`, `apps/desktop/src/components/views/calendar/CalendarModals.test.tsx`, `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.test.tsx`
-- Notes: Timed deadlines show in a separate deadline lane, not as work blocks. External calendar events come from Settings › Integrations.
+- Checks: `e2e/calendar-timed-deadlines.spec.ts`, `apps/desktop/src/components/views/CalendarView.test.tsx`, `apps/desktop/src/components/views/calendar/use-calendar-month-navigation.test.tsx`, `apps/desktop/src/lib/calendar-view-params.test.ts`, `apps/desktop/src/components/views/calendar/CalendarModals.test.tsx`, `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.test.tsx`
+- Notes: Timed deadlines show in a separate deadline lane, not as work blocks. External calendar events come from Settings › Integrations. The last chosen Calendar mode (`Month`, `Week`, `Day`, or `Schedule`) persists across restarts in workspace storage (`mindwtr.calendar.viewMode`), while dropping a dragged task on Calendar rescues `Schedule` to `Week` (#1654).
 
 ## Board View
 

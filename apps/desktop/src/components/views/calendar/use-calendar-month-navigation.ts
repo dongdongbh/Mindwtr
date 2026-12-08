@@ -31,6 +31,8 @@ import {
     CALENDAR_DATE_PARAM,
     CALENDAR_MONTH_PARAM,
     CALENDAR_VIEW_PARAM,
+    readStoredCalendarViewMode,
+    writeStoredCalendarViewMode,
 } from '../../../lib/calendar-view-params';
 import { getCalendarMonthNames, getCalendarWeekdayHeaders } from '../calendar-locale';
 import {
@@ -87,7 +89,10 @@ const getInitialCalendarState = (fallback: Date): { currentMonth: Date; selected
         return { currentMonth: fallback, selectedDate: null, viewMode: 'month' };
     }
     const params = new URLSearchParams(window.location.search);
-    const viewMode = coerceCalendarViewMode(params.get(CALENDAR_VIEW_PARAM));
+    const rawViewParam = params.get(CALENDAR_VIEW_PARAM);
+    const viewMode = rawViewParam !== null
+        ? coerceCalendarViewMode(rawViewParam)
+        : (readStoredCalendarViewMode() ?? 'month');
     const selectedDate = parseCalendarDateParam(params.get(CALENDAR_DATE_PARAM))
         ?? (needsCalendarSelectedDate(viewMode) ? new Date(fallback) : null);
     const monthDate = parseCalendarDateParam(`${params.get(CALENDAR_MONTH_PARAM) ?? ''}-01`);
@@ -225,6 +230,7 @@ export function useCalendarMonthNavigation({
         setSelectedDate(date);
         setCurrentMonth(date);
         setViewMode('day');
+        writeStoredCalendarViewMode('day');
         onNavigate();
         setIsMonthPickerOpen(false);
     };
@@ -273,6 +279,7 @@ export function useCalendarMonthNavigation({
     };
     const handleViewModeChange = (nextMode: CalendarViewMode) => {
         setViewMode(nextMode);
+        writeStoredCalendarViewMode(nextMode);
         if (needsCalendarSelectedDate(nextMode)) {
             const nextDate = selectedDate ?? new Date();
             setSelectedDate(nextDate);

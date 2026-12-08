@@ -60,6 +60,29 @@ describe('useCalendarMonthNavigation', () => {
         expect(dayKey(result.current.selectedDate as Date)).toBe('2026-04-03');
     });
 
+    it('remembers the last calendar view mode after restart and anchors it to today', () => {
+        const first = renderNavigation();
+        act(() => first.result.current.handleViewModeChange('schedule'));
+        first.unmount();
+
+        vi.setSystemTime(new Date(2026, 3, 5, 9, 15));
+        window.history.replaceState(null, '', '/');
+
+        const second = renderNavigation();
+        expect(second.result.current.viewMode).toBe('schedule');
+        expect(dayKey(second.result.current.selectedDate as Date)).toBe('2026-04-05');
+        expect(dayKey(second.result.current.currentMonth)).toBe('2026-04-05');
+    });
+
+    it('prefers an explicit calendarView URL param over the stored view mode', () => {
+        window.localStorage.setItem('mindwtr.calendar.viewMode', 'schedule');
+        window.history.replaceState(null, '', '/?calendarView=month');
+
+        const { result } = renderNavigation();
+        expect(result.current.viewMode).toBe('month');
+        expect(result.current.selectedDate).toBeNull();
+    });
+
 
     const stepCases = [
         { mode: 'day', prev: subDays(new Date(2026, 3, 3), 1), next: addDays(new Date(2026, 3, 3), 1), keepsSelection: true },
