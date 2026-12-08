@@ -89,6 +89,9 @@ for (const [name, query] of [
     ['person-punctuation-operators', String.raw`person:"Alex: \"OR\" \\ Ops"`],
     ['project-title-case-insensitive', 'project:"WORK LAUNCH"'],
     ['project-id', `project:${id(900)}`],
+    ['project-none', 'project:none'],
+    ['project-none-negated', '-project:none'],
+    ['inbox-project-none', 'status:inbox project:none'],
     ['id-substring', 'id:000000000011'],
 ]) add(name, query, 'metadata');
 for (const [name, query] of [

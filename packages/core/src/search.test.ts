@@ -607,4 +607,67 @@ describe('search', () => {
         expect(filterProjectsBySearch(projects, 'date:none', now)).toEqual([]);
         expect(filterProjectsBySearch(projects, 'review:none', now).map((p) => p.id)).toEqual(['p1']);
     });
+
+    it('supports project:none and -project:none for unprojected and project-assigned tasks', () => {
+        const now = new Date('2025-01-01T10:00:00Z');
+        const projects: Project[] = [
+            {
+                id: 'p1',
+                title: 'Work',
+                status: 'active',
+                color: '#3b82f6',
+                order: 0,
+                tagIds: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+        ];
+        const tasks: Task[] = [
+            {
+                id: 'inbox-unassigned',
+                title: 'Inbox lone',
+                status: 'inbox',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'inbox-project',
+                title: 'Inbox work',
+                status: 'inbox',
+                projectId: 'p1',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'done-unassigned',
+                title: 'Done lone',
+                status: 'done',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+            {
+                id: 'done-project',
+                title: 'Done work',
+                status: 'done',
+                projectId: 'p1',
+                tags: [],
+                contexts: [],
+                createdAt: '2025-01-01T00:00:00Z',
+                updatedAt: '2025-01-01T00:00:00Z',
+            },
+        ];
+
+        expect(filterTasksBySearch(tasks, projects, 'project:none', now).map((t) => t.id)).toEqual(['inbox-unassigned', 'done-unassigned']);
+        expect(filterTasksBySearch(tasks, projects, 'PROJECT:NONE', now).map((t) => t.id)).toEqual(['inbox-unassigned', 'done-unassigned']);
+        expect(filterTasksBySearch(tasks, projects, '-project:none', now).map((t) => t.id)).toEqual(['inbox-project', 'done-project']);
+        expect(filterTasksBySearch(tasks, projects, 'status:inbox project:none', now).map((t) => t.id)).toEqual(['inbox-unassigned']);
+        expect(filterTasksBySearch(tasks, projects, 'status:done -project:none', now).map((t) => t.id)).toEqual(['done-project']);
+        expect(filterProjectsBySearch(projects, 'project:none', now)).toEqual([]);
+    });
 });

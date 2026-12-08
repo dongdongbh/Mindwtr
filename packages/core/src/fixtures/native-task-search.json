@@ -572,6 +572,33 @@
       ]
     },
     {
+      "name": "project-none",
+      "query": "project:none",
+      "taskSet": "metadata",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000012",
+        "10000000-0000-4000-8000-000000000013",
+        "10000000-0000-4000-8000-000000000014",
+        "10000000-0000-4000-8000-000000000015",
+        "10000000-0000-4000-8000-000000000016"
+      ]
+    },
+    {
+      "name": "project-none-negated",
+      "query": "-project:none",
+      "taskSet": "metadata",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000010",
+        "10000000-0000-4000-8000-000000000011"
+      ]
+    },
+    {
+      "name": "inbox-project-none",
+      "query": "status:inbox project:none",
+      "taskSet": "metadata",
+      "expectedIds": []
+    },
+    {
       "name": "id-substring",
       "query": "id:000000000011",
       "taskSet": "metadata",

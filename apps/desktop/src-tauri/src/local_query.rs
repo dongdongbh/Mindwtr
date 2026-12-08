@@ -361,14 +361,18 @@ fn matches_term(term: &Term, task: &Value, data: &Value, now: PrimitiveDateTime)
         }
         Some("project") => {
             let id = text(task, "projectId");
-            !id.is_empty()
-                && (id == value
-                    || array(data, "projects")
-                        .iter()
-                        .filter(|project| !present(project, "deletedAt"))
-                        .any(|project| {
-                            text(project, "id") == id && contains(text(project, "title"), value)
-                        }))
+            if is_none_term(term) {
+                id.is_empty()
+            } else {
+                !id.is_empty()
+                    && (id == value
+                        || array(data, "projects")
+                            .iter()
+                            .filter(|project| !present(project, "deletedAt"))
+                            .any(|project| {
+                                text(project, "id") == id && contains(text(project, "title"), value)
+                            }))
+            }
         }
         Some("assigned" | "assignee" | "assignedto") => {
             !value.trim().is_empty() && contains(text(task, "assignedTo"), value)
@@ -387,7 +391,7 @@ fn matches_term(term: &Term, task: &Value, data: &Value, now: PrimitiveDateTime)
             !value.trim().is_empty() && contains(text(task, "location"), value)
         }
         Some("date" | "dates") => {
-            if is_none_date_term(term) {
+            if is_none_term(term) {
                 parse_task_date(text(task, "dueDate"), true).is_none()
                     && parse_task_date(text(task, "startTime"), false).is_none()
                     && parse_task_date(text(task, "reviewAt"), false).is_none()
@@ -520,7 +524,7 @@ fn relative_date(value: &str, now: PrimitiveDateTime) -> Option<PrimitiveDateTim
     parse_local_date(&value)
 }
 
-fn is_none_date_term(term: &Term) -> bool {
+fn is_none_term(term: &Term) -> bool {
     term.comparator.is_none() && term.value.trim().eq_ignore_ascii_case("none")
 }
 
@@ -540,7 +544,7 @@ fn parse_task_date(value: &str, due: bool) -> Option<OffsetDateTime> {
 
 fn match_date(value: &str, due: bool, term: &Term, now: PrimitiveDateTime) -> bool {
     let date = parse_task_date(value, due);
-    if is_none_date_term(term) {
+    if is_none_term(term) {
         return date.is_none();
     }
     let (cmp, value) = comparator(&term.value);
@@ -858,5 +862,46 @@ mod tests {
             vec!["bad-dates", "due-only", "start-only", "undated"]
         );
         assert_eq!(ids_for("created:none"), vec!["bad-dates"]);
+    }
+
+    #[test]
+    fn mcp_native_search_supports_project_none_filters() {
+        let data = json!({
+            "tasks": [
+                {"id": "inbox-unassigned", "title": "Inbox lone", "status": "inbox"},
+                {"id": "inbox-project", "title": "Inbox proj", "status": "inbox", "projectId": "p1"},
+                {"id": "done-unassigned", "title": "Done lone", "status": "done"},
+                {"id": "done-project", "title": "Done proj", "status": "done", "projectId": "p1"}
+            ],
+            "projects": [
+                {"id": "p1", "title": "Work"}
+            ]
+        });
+        let ids_for = |query: &str| {
+            let input = json!({"search": query});
+            let mut ids: Vec<String> = query_tasks(&data, input.as_object().unwrap())
+                .unwrap()
+                .into_iter()
+                .map(|task| text(&task, "id").to_string())
+                .collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(
+            ids_for("project:none"),
+            vec!["done-unassigned", "inbox-unassigned"]
+        );
+        assert_eq!(
+            ids_for("-project:none"),
+            vec!["done-project", "inbox-project"]
+        );
+        assert_eq!(
+            ids_for("status:inbox project:none"),
+            vec!["inbox-unassigned"]
+        );
+        assert_eq!(
+            ids_for("status:done -project:Work"),
+            vec!["done-unassigned"]
+        );
     }
 }

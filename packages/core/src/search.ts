@@ -219,6 +219,10 @@ function hasValidDueDate(dateStr: string | undefined): boolean {
     return Boolean(dateStr && safeParseDueDate(dateStr));
 }
 
+function isNoneTerm(term: SearchTerm): boolean {
+    return !term.comparator && term.value.trim().toLowerCase() === 'none';
+}
+
 function matchDateField(dateStr: string | undefined, comparator: SearchComparator | null, value: string, now: Date): boolean {
     const normalized = value.trim().toLowerCase();
     if (!comparator && normalized === 'none') {
@@ -294,8 +298,11 @@ export function matchesTask(term: SearchTerm, task: Task, projectById: Map<strin
         const tag = normalizeTag(value);
         result = (task.tags || []).some((existing) => matchesHierarchicalToken(tag, existing));
     } else if (field === 'project') {
-        if (!task.projectId) result = false;
-        else {
+        if (isNoneTerm(term)) {
+            result = !task.projectId;
+        } else if (!task.projectId) {
+            result = false;
+        } else {
             const project = projectById?.get(task.projectId);
             result = task.projectId === value || (project ? matchesText(project.title, value) : false);
         }
@@ -336,7 +343,7 @@ export function matchesProject(term: SearchTerm, project: Project, now: Date): b
 
     const field = term.field;
     const value = term.value;
-    if (field === 'person' || field === 'date' || field === 'dates') return false;
+    if (field === 'person' || field === 'date' || field === 'dates' || (field === 'project' && isNoneTerm(term))) return false;
     let result = false;
 
     if (!field) {
@@ -363,7 +370,7 @@ export function filterTasksBySearch(tasks: Task[], projects: Project[], query: s
         return tasks.filter((task) => !task.deletedAt && !task.purgedAt);
     }
     const requiresProjectLookup = ast.clauses.some((clause) =>
-        clause.terms.some((term) => term.field === 'project')
+        clause.terms.some((term) => term.field === 'project' && !isNoneTerm(term))
     );
     const projectById = requiresProjectLookup
         ? new Map(projects.map((project) => [project.id, project]))

@@ -218,7 +218,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Global search and saved searches
 
-- Reach: Sidebar › Search. Results cover tasks, projects, and people. Save Search adds an entry under Sidebar › Saved Searches. Date operators support `date:none`, `due:none`, `start:none`, and `review:none` (plus `-date:none`, etc.) for undated task views such as `status:inbox date:none` (#1642).
+- Reach: Sidebar › Search. Results cover tasks, projects, and people. Save Search adds an entry under Sidebar › Saved Searches. Date operators support `date:none`, `due:none`, `start:none`, and `review:none` (plus `-date:none`, etc.) for undated task views such as `status:inbox date:none` (#1642), and `project:none` / `-project:none` isolate tasks without or with a project such as `status:inbox project:none` (#1652).
 - Shortcuts: `Ctrl+K` (`⌘K` on macOS) toggles search in every style. Also `/` (Vim, Standard) and `Ctrl+S` (Emacs). `Up`/`Down`/`Enter` pick a result.
 - Selectors: `virtualized-task-list`
 - Code: `apps/desktop/src/components/GlobalSearch.tsx`, `apps/desktop/src/components/views/SearchView.tsx`
