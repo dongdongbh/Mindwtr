@@ -7,6 +7,22 @@ applyKotlinExpoModulesCorePlugin()
 useCoreDependencies()
 useDefaultAndroidSdkVersions()
 
+def robolectricSdks = [
+  "14-robolectric-10818077-i7",
+  "15-robolectric-12650502-i7",
+].collect { version ->
+  configurations.detachedConfiguration(
+    dependencies.create("org.robolectric:android-all-instrumented:${version}")
+  ).tap {
+    transitive = false
+  }
+}
+def robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+def prepareRobolectricSdks = tasks.register("prepareRobolectricSdks", Sync) {
+  from robolectricSdks
+  into robolectricSdkDir
+}
+
 android {
   namespace "tech.dongdongbh.mindwtr.androidwidget"
   defaultConfig {
@@ -18,6 +34,11 @@ android {
   }
   testOptions {
     unitTests.includeAndroidResources = true
+    unitTests.all { testTask ->
+      testTask.dependsOn(prepareRobolectricSdks)
+      testTask.systemProperty("robolectric.offline", "true")
+      testTask.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+    }
   }
 }
 

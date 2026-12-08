@@ -7,6 +7,22 @@ plugins {
 val rnModule = rootProject.projectDir.resolve("../../mobile/modules/android-widget/android")
 val rnExcluded = listOf("AndroidWidgetModule", "CaptureSyncHeadlessService")
 
+val robolectricSdks = listOf(
+    "14-robolectric-10818077-i7",
+    "15-robolectric-12650502-i7",
+).map { version ->
+    configurations.detachedConfiguration(
+        dependencies.create("org.robolectric:android-all-instrumented:$version"),
+    ).apply {
+        isTransitive = false
+    }
+}
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks by tasks.registering(Sync::class) {
+    from(robolectricSdks)
+    into(robolectricSdkDir)
+}
+
 android {
     namespace = "tech.dongdongbh.mindwtr.androidwidget"
     compileSdk = 36
@@ -25,7 +41,14 @@ android {
         getByName("test").java.srcDir(layout.buildDirectory.dir("generated/rnWidget/test/java"))
     }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.dependsOn(prepareRobolectricSdks)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

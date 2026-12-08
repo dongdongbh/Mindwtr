@@ -24,6 +24,23 @@ if (useManagedAndroidSdkVersions) {
   }
 }
 
+def robolectricSdks = [
+  "9-robolectric-4913185-2-i7",
+  "11-robolectric-6757853-i7",
+  "15-robolectric-12650502-i7",
+].collect { version ->
+  configurations.detachedConfiguration(
+    dependencies.create("org.robolectric:android-all-instrumented:${version}")
+  ).tap {
+    transitive = false
+  }
+}
+def robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+def prepareRobolectricSdks = tasks.register("prepareRobolectricSdks", Sync) {
+  from robolectricSdks
+  into robolectricSdkDir
+}
+
 android {
   namespace "tech.dongdongbh.mindwtr.systembars"
   defaultConfig {
@@ -35,6 +52,11 @@ android {
   }
   testOptions {
     unitTests.includeAndroidResources = true
+    unitTests.all { testTask ->
+      testTask.dependsOn(prepareRobolectricSdks)
+      testTask.systemProperty("robolectric.offline", "true")
+      testTask.systemProperty("robolectric.dependency.dir", robolectricSdkDir.get().asFile.absolutePath)
+    }
   }
 }
 
