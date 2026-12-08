@@ -325,10 +325,17 @@ export function frozenDeriveFocusTaskLists(pools: FocusPools, ctx: FrozenFocusLi
     });
     const scheduleIds = new Set(scheduleItems.map((task) => task.id));
 
+    const endOfTodayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+    const isWaitingDueTodayOrOverdue = (task: Task) => {
+        if (task.status !== 'waiting') return false;
+        const due = safeParseDueDate(task.dueDate)?.getTime();
+        return due !== undefined && due <= endOfTodayMs;
+    };
+
     const reviewDueItems = pools.active.filter((task) => (
         !task.isFocusedToday
         && !scheduleIds.has(task.id)
-        && isDueForReview(task.reviewAt, now)
+        && (isDueForReview(task.reviewAt, now) || isWaitingDueTodayOrOverdue(task))
     ));
     const reviewDueIds = new Set(reviewDueItems.map((task) => task.id));
 
@@ -350,11 +357,20 @@ export function frozenDeriveFocusTaskLists(pools: FocusPools, ctx: FrozenFocusLi
         return Number.POSITIVE_INFINITY;
     };
 
+    const reviewDueSortTime = (task: Task) => {
+        const review = isDueForReview(task.reviewAt, now) ? safeParseDate(task.reviewAt)?.getTime() : undefined;
+        const due = isWaitingDueTodayOrOverdue(task) ? safeParseDueDate(task.dueDate)?.getTime() : undefined;
+        if (typeof review === 'number' && typeof due === 'number') return Math.min(review, due);
+        if (typeof review === 'number') return review;
+        if (typeof due === 'number') return due;
+        return Number.POSITIVE_INFINITY;
+    };
+
     return {
         focusedTasks: isDefaultSort ? sortTasksByFocusOrder(pools.focused) : sortBySavedPerspective(pools.focused),
         schedule: isDefaultSort ? sortWith(scheduleItems, scheduleSortTime) : sortBySavedPerspective(scheduleItems),
         reviewDue: isDefaultSort
-            ? sortWith(reviewDueItems, (task) => safeParseDate(task.reviewAt)?.getTime() ?? Number.POSITIVE_INFINITY)
+            ? sortWith(reviewDueItems, reviewDueSortTime)
             : sortBySavedPerspective(reviewDueItems),
         nextActions: isDefaultSort
             ? frozenSortFocusNextActions(nextItems, { now, prioritizeByPriority: prioritiesEnabled, projectDeadlineBoosts })

@@ -1,7 +1,7 @@
 import { getFocusStarBlockedText } from './focus-star';
 import { normalizeFocusTaskLimit } from './focus-utils';
 import type { DateFormatter } from './date';
-import { normalizeClockTimeInput, safeParseDate } from './date';
+import { isDueForReview, normalizeClockTimeInput, safeParseDate } from './date';
 import { isTodayScheduleCandidate } from './focus-sections';
 import { tFallback } from './i18n';
 import type { NativeHostResult } from './native-host-contract';
@@ -222,7 +222,10 @@ export function createTaskSwipeMethods(deps: {
             for (const taskId of input.reviewIds) {
                 const task = liveTask(taskId);
                 if (!task) continue;
-                if (!task.reviewAt) { deferIds.push(taskId); continue; }
+                if (!isDueForReview(task.reviewAt, now)) {
+                    if (task.isFocusedToday === true || task.status === 'next') deferIds.push(taskId);
+                    continue;
+                }
                 const mark = (advance: boolean) => ({ type: 'markTaskReviewed' as const, taskId, advance, taskRevision: taskRevisionOf(task) });
                 review[taskId] = {
                     title: task.title,

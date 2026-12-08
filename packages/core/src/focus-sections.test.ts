@@ -131,6 +131,22 @@ describe('deriveFocusTaskLists', () => {
         expect(ids(lists.reviewDue)).toEqual(['waiting']);
     });
 
+    it('surfaces waiting tasks due today or overdue in Review Due even without a due review date', () => {
+        const waitingOverdue = makeTask({ id: 'waiting-overdue', status: 'waiting', dueDate: '2026-03-09' });
+        const reviewEarlier = makeTask({ id: 'review-earlier', status: 'someday', reviewAt: iso('2026-03-09T12:00:00') });
+        const waitingDueToday = makeTask({ id: 'waiting-due-today', status: 'waiting', dueDate: '2026-03-10', reviewAt: '2026-03-20' });
+        const waitingDueTomorrow = makeTask({ id: 'waiting-due-tomorrow', status: 'waiting', dueDate: '2026-03-11' });
+        const waitingStarred = makeTask({ id: 'waiting-starred', status: 'waiting', dueDate: '2026-03-10', isFocusedToday: true });
+        const lists = derive({
+            base: [waitingDueToday, waitingDueTomorrow, waitingOverdue, reviewEarlier, waitingStarred],
+            focused: [waitingStarred],
+        });
+        expect(ids(lists.focusedTasks)).toEqual(['waiting-starred']);
+        expect(ids(lists.schedule)).toEqual([]);
+        expect(ids(lists.nextActions)).toEqual([]);
+        expect(ids(lists.reviewDue)).toEqual(['review-earlier', 'waiting-overdue', 'waiting-due-today']);
+    });
+
     it('breaks an equal Today time by priority and then creation order', () => {
         const at = iso('2026-03-10T17:00:00');
         const low = makeTask({ id: 'low', dueDate: at, priority: 'low', createdAt: iso('2026-01-01T08:00:00') });

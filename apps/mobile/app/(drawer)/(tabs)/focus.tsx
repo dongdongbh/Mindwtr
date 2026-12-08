@@ -74,6 +74,7 @@ import {
   translateWithFallback,
   useTaskStore,
   getAdvancedReviewDate,
+  isDueForReview,
   isTaskActionable,
   isTaskDateCoherent,
   isTaskFutureFocusCandidate,
@@ -1275,7 +1276,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
       );
     }
 
-    const canMarkReviewed = section.type === 'reviewDue' && Boolean(item.task.reviewAt);
+    const canMarkReviewed = section.type === 'reviewDue' && isDueForReview(item.task.reviewAt);
 
     const canDeferTask = !canMarkReviewed
       && canStartOn(item.task, getStartDateOffset(1))

@@ -164,8 +164,13 @@ describe('native host contract: Focus row Start Date menu (RN focus.tsx openDefe
     });
 
     it('a Review Due row with a review date gets RN\'s Mark reviewed menu with core\'s actions; one without falls back to Start Date', async () => {
-        const host = await openHost({ tasks: [task('r', 'waiting', { reviewAt: dayOf(offset(-1)) }), task('n', 'next')] });
-        const { review, defer } = value(host.getFocusRowMenus({ deferIds: [], reviewIds: ['r', 'n'] }));
+        const host = await openHost({ tasks: [
+            task('r', 'waiting', { reviewAt: dayOf(offset(-1)) }),
+            task('w-due', 'waiting', { dueDate: dayOf(offset(0)) }),
+            task('w-future-review', 'waiting', { dueDate: dayOf(offset(0)), reviewAt: dayOf(offset(5)) }),
+            task('n', 'next'),
+        ] });
+        const { review, defer } = value(host.getFocusRowMenus({ deferIds: [], reviewIds: ['r', 'w-due', 'w-future-review', 'n'] }));
         expect(review).toEqual({ r: { title: 'Title r', cancel: 'Cancel', options: [
             { label: 'Mark reviewed', action: { type: 'markTaskReviewed', taskId: 'r', advance: false, taskRevision: taskRevisionOf(stored('r')) } },
             { label: 'Review in 1 week', action: { type: 'markTaskReviewed', taskId: 'r', advance: true, taskRevision: taskRevisionOf(stored('r')) } },
