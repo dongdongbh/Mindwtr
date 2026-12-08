@@ -20,7 +20,7 @@ import { MAX_DOWNLOAD_BYTES, ResponseTooLargeError } from './http-utils';
 import { encryptSyncArtifact, inspectSyncArtifact, SyncCryptoUnsupportedError, type SyncCryptoPrimitives, type SyncKeyMaterial } from './sync-crypto';
 import { buildSyncEncryptionRemoteReadExtra, SYNC_ENCRYPTION_LOG_EVENTS, type SyncEncryptionRemoteReadLogInput } from './sync-encryption-diagnostics';
 import { assertSyncAttachmentEncryptionPosture, decryptRemoteArtifactOrThrow, SyncEncryptionPartlyEncryptedError, SyncEncryptionTerminalError } from './sync-encryption';
-import { WebDavRemoteWriteConflictError } from './webdav';
+import { applyDefaultWebdavUserAgent, WebDavRemoteWriteConflictError } from './webdav';
 import { assertMobileWebdavConnection } from './mobile-sync-utils';
 import { DEFAULT_ATTACHMENT_CONTENT_TYPE, isHttpAttachmentUri, type MobileAttachmentFiles, type MobileAttachmentFileSystemPort } from './mobile-attachment-files';
 import type { AttachmentFileInstallResult, MobileAttachmentInstaller } from './mobile-attachment-installer';
@@ -1013,10 +1013,10 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     if (expectedEtag !== null) return false;
 
     const authHeader = buildBasicAuthHeader(username, password);
-    const headers: Record<string, string> = {
+    const headers: Record<string, string> = applyDefaultWebdavUserAgent({
       'Content-Type': contentType || DEFAULT_ATTACHMENT_CONTENT_TYPE,
       'If-None-Match': '*',
-    };
+    });
     if (authHeader) headers.Authorization = authHeader;
 
 

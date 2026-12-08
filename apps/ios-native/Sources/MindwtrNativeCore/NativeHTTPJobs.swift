@@ -29,6 +29,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let id: String, registryID: UUID, token: NativeAttachmentCancellation
         let method: String, redirect: String, origin: URL
         let authorization: String?
+        let userAgent: String?
         let task: URLSessionDataTask
         var response: HTTPURLResponse?
         var data = Data()
@@ -40,10 +41,10 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         var cancelled = false
         var finished = false
         init(id: String, registryID: UUID, token: NativeAttachmentCancellation, method: String,
-             redirect: String, origin: URL, authorization: String?, task: URLSessionDataTask) {
+             redirect: String, origin: URL, authorization: String?, userAgent: String?, task: URLSessionDataTask) {
             self.id = id; self.registryID = registryID; self.token = token
             self.method = method; self.redirect = redirect; self.origin = origin; self.task = task
-            self.authorization = authorization
+            self.authorization = authorization; self.userAgent = userAgent
         }
         var bodyless: Bool { method == "HEAD" || response?.statusCode == 204 || response?.statusCode == 304 }
     }
@@ -164,7 +165,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         sequence += 1
         let id = "net:\(generation):\(sequence)", task = session.dataTask(with: request)
         jobs[id] = Job(id: id, registryID: registryID, token: token, method: method, redirect: redirect,
-                       origin: url, authorization: request.value(forHTTPHeaderField: "Authorization"), task: task)
+                       origin: url, authorization: request.value(forHTTPHeaderField: "Authorization"),
+                       userAgent: request.value(forHTTPHeaderField: "User-Agent"), task: task)
         taskIDs[task.taskIdentifier] = id
         let firstLocalHTTP = url.scheme?.lowercased() == "http" && !localHTTPLogged
         if firstLocalHTTP { localHTTPLogged = true }
@@ -229,6 +231,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
 
                 var followed = request
                 if let authorization = job.authorization { followed.setValue(authorization, forHTTPHeaderField: "Authorization") }
+                if let userAgent = job.userAgent { followed.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
                 job.hops += 1; next = followed
             } else { job.error = "fetch failed: unexpected redirect" }
         }

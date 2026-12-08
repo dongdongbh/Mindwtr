@@ -561,4 +561,35 @@ describe('sync encryption service', () => {
 
         expect(JSON.parse(plain.get(SYNC_ENCRYPTION_STATE_KEY)!).state).toBe('remote-encrypted-no-key');
     });
+
+    it('sends User-Agent: Mindwtr on WebDAV attachment inventory PROPFIND requests', async () => {
+        const seen: Array<{ method: string; url: string; userAgent: string | null }> = [];
+        const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = String(input);
+            const method = init?.method ?? 'GET';
+            seen.push({ method, url, userAgent: new Headers(init?.headers).get('user-agent') });
+            if (method === 'PROPFIND') {
+                return new Response(null, { status: 404 });
+            }
+            if (method === 'MKCOL') {
+                return new Response(null, { status: 201 });
+            }
+            if (url.endsWith('/data.json')) {
+                return new Response(JSON.stringify({ tasks: [] }), { status: 200, headers: { etag: '"doc-1"' } });
+            }
+            return new Response(null, { status: 404 });
+        }) as unknown as typeof fetch;
+
+        const { service } = createHarness(
+            { [SYNC_BACKEND_KEY]: 'webdav' },
+            undefined,
+            { webdavUrl: 'https://dav.example.com/mindwtr/data.json', fetch: fetcher },
+        );
+
+        await expect(service.probeSyncLocationCiphertext()).rejects.toThrow('WebDAV attachment inventory PROPFIND failed (404)');
+        const propfinds = seen.filter((entry) => entry.method === 'PROPFIND');
+        expect(propfinds.length).toBeGreaterThanOrEqual(1);
+        expect(propfinds.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
+        expect(seen.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
+    });
 });

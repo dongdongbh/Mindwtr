@@ -396,7 +396,15 @@ describe('mobile attachment common: streamed uploads', () => {
     expect(createUploadTask).toHaveBeenCalledWith(
       'https://dav.example.com/a.txt',
       `${MANAGED}att-1.txt`,
-      { httpMethod: 'PUT', headers: { 'Content-Type': 'text/plain', Authorization: 'Basic bWU6cHc=', 'If-None-Match': '*' } },
+      {
+        httpMethod: 'PUT',
+        headers: {
+          'Content-Type': 'text/plain',
+          Authorization: 'Basic bWU6cHc=',
+          'If-None-Match': '*',
+          'User-Agent': 'Mindwtr',
+        },
+      },
       expect.any(Function),
     );
   });

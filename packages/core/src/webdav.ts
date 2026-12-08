@@ -17,7 +17,7 @@ import {
     toUint8Array,
 } from './http-utils';
 import { WebdavOriginRejectedError } from './sync-service-utils';
-import { logWarn } from './logger';
+import { logInfo, logWarn } from './logger';
 import { traceSection } from './perf-trace';
 import {
     decryptRemoteArtifactOrThrow,
@@ -165,10 +165,37 @@ function encodeBase64Utf8(value: string): string {
     }
 }
 
+export const WEBDAV_USER_AGENT = 'Mindwtr';
+
+let loggedWebdavUserAgent = false;
+
+export const applyDefaultWebdavUserAgent = (headers: Record<string, string>): Record<string, string> => {
+    const hasCustomUserAgent = Object.keys(headers).some((name) => name.toLowerCase() === 'user-agent');
+    if (!hasCustomUserAgent) {
+        headers['User-Agent'] = WEBDAV_USER_AGENT;
+    }
+    if (!loggedWebdavUserAgent) {
+        loggedWebdavUserAgent = true;
+        logInfo('WebDAV default User-Agent applied', {
+            scope: 'sync',
+            force: true,
+            context: {
+                releaseCheck: 'v1.4.0/webdav-user-agent',
+                outcome: hasCustomUserAgent ? 'custom' : 'applied',
+                source: 'core',
+            },
+        });
+    }
+    return headers;
+};
+
 function buildHeaders(options: WebDavOptions): Record<string, string> {
 
 
-    const headers: Record<string, string> = { 'Accept-Encoding': 'identity', ...(options.headers || {}) };
+    const headers: Record<string, string> = applyDefaultWebdavUserAgent({
+        'Accept-Encoding': 'identity',
+        ...(options.headers || {}),
+    });
     if (options.username && typeof options.password === 'string') {
         headers.Authorization = `Basic ${encodeBase64Utf8(`${options.username}:${options.password}`)}`;
     }
@@ -288,6 +315,7 @@ const getWebdavWeakFingerprintWarningKey = (url: string): string => {
 
 export const __webdavTestUtils = {
     resetWeakFingerprintWarnings: () => warnedWeakFingerprintSources.clear(),
+    resetWebdavUserAgentLog: () => { loggedWebdavUserAgent = false; },
 };
 
 

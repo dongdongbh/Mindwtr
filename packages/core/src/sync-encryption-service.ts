@@ -77,6 +77,7 @@ import {
 import type { AppData } from './types';
 import { parseWebdavAttachmentInventory, type WebdavXmlParser } from './webdav-attachment-inventory';
 import {
+    applyDefaultWebdavUserAgent,
     assertWebdavStrongEtagSupport,
     webdavDeleteFileVersioned,
     webdavGetFileVersioned,
@@ -401,11 +402,11 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         options: WebDavOptions,
     ): Promise<string[]> => {
         const collectionUrl = `${baseUrl.replace(/\/+$/, '')}/attachments/`;
-        const headers: Record<string, string> = {
+        const headers: Record<string, string> = applyDefaultWebdavUserAgent({
             ...(options.headers ?? {}),
             'Content-Type': 'application/xml; charset=utf-8',
             Depth: '1',
-        };
+        });
         if (options.username && typeof options.password === 'string') {
             headers.Authorization = `Basic ${bytesToBase64(new TextEncoder().encode(`${options.username}:${options.password}`))}`;
         }

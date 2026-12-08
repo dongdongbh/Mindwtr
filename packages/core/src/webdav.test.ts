@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     __webdavTestUtils,
+    WEBDAV_USER_AGENT,
     assertWebdavStrongEtagSupport,
     probeWebdavSyncCompatibility,
     webdavConfirmUploadedFile,
@@ -1067,5 +1068,72 @@ describe('webdavConfirmUploadedFile', () => {
 
         await expect(webdavConfirmUploadedFile(url, 1234, { fetcher }))
             .resolves.toEqual({ confirmed: false, redirected: false, status });
+    });
+
+    it('sends User-Agent: Mindwtr on WebDAV requests and emits one forced diagnostic', async () => {
+        expect(WEBDAV_USER_AGENT).toBe('Mindwtr');
+        __webdavTestUtils.resetWebdavUserAgentLog();
+        const logs: LogPayload[] = [];
+        setLogger((payload) => logs.push(payload));
+
+        const seenHeaders: Record<string, string>[] = [];
+        const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+            seenHeaders.push((init?.headers ?? {}) as Record<string, string>);
+            if (init?.method === 'PUT' && seenHeaders.length === 3) {
+                return makeResponse({ ok: false, status: 409, statusText: 'Conflict' });
+            }
+            if (init?.method === 'MKCOL') {
+                return makeResponse({ ok: false, status: 409, statusText: 'Conflict' });
+            }
+            if (init?.method === 'PROPFIND') {
+                return makeResponse({ ok: true, status: 207, statusText: 'Multi-Status' });
+            }
+            return new Response('{"ok":true}', { status: 200, headers: { etag: '"v1"' } });
+        }) as unknown as typeof fetch;
+
+        try {
+            await webdavGetJson('https://dav.example.com/mindwtr/data.json', { fetcher });
+            await webdavHeadFile('https://dav.example.com/mindwtr/data.json', { fetcher });
+            await webdavPutJson('https://dav.example.com/mindwtr/data.json', { ok: true }, { fetcher });
+            await webdavPutFile('https://dav.example.com/mindwtr/attachments/a.bin', new Uint8Array([1]), 'application/octet-stream', { fetcher });
+            await webdavGetFile('https://dav.example.com/mindwtr/attachments/a.bin', { fetcher });
+            await webdavDeleteFile('https://dav.example.com/mindwtr/attachments/a.bin', { fetcher });
+            await webdavDeleteFileVersioned('https://dav.example.com/mindwtr/attachments/a.bin', '"v1"', { fetcher });
+            await webdavConfirmUploadedFile('https://dav.example.com/mindwtr/attachments/a.bin', 1, { fetcher });
+        } finally {
+            setLogger(consoleLogger);
+            __webdavTestUtils.resetWebdavUserAgentLog();
+        }
+
+        expect(seenHeaders.length).toBeGreaterThanOrEqual(10);
+        for (const headers of seenHeaders) {
+            expect(headers['User-Agent']).toBe('Mindwtr');
+        }
+        const diag = logs.filter((entry) => entry.context?.releaseCheck === 'v1.4.0/webdav-user-agent');
+        expect(diag).toHaveLength(1);
+        expect(diag[0]).toMatchObject({
+            level: 'info',
+            scope: 'sync',
+            force: true,
+            context: { releaseCheck: 'v1.4.0/webdav-user-agent', outcome: 'applied', source: 'core' },
+        });
+    });
+
+    it('preserves a caller-provided lowercase user-agent header without duplicating User-Agent', async () => {
+        const seenHeaders: Record<string, string>[] = [];
+        const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+            seenHeaders.push((init?.headers ?? {}) as Record<string, string>);
+            return new Response('{"ok":true}', { status: 200 });
+        }) as unknown as typeof fetch;
+
+        await webdavGetJson('https://dav.example.com/mindwtr/data.json', {
+            fetcher,
+            headers: { 'user-agent': 'CustomClient/1.0' },
+        });
+
+        expect(seenHeaders).toHaveLength(1);
+        const userAgentKeys = Object.keys(seenHeaders[0]!).filter((name) => name.toLowerCase() === 'user-agent');
+        expect(userAgentKeys).toEqual(['user-agent']);
+        expect(seenHeaders[0]!['user-agent']).toBe('CustomClient/1.0');
     });
 });

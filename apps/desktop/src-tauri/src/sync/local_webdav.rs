@@ -1,4 +1,4 @@
-use super::{normalize_webdav_url, NATIVE_HTTP_TIMEOUT_SECS};
+use super::{normalize_webdav_url, NATIVE_HTTP_TIMEOUT_SECS, WEBDAV_USER_AGENT};
 use crate::config::read_config;
 use reqwest::{Method, Url};
 use serde::Deserialize;
@@ -139,6 +139,7 @@ pub(crate) fn local_webdav_prepare(
     }
     let config = read_config(&app);
     let mut client = reqwest::Client::builder()
+        .user_agent(WEBDAV_USER_AGENT)
         .timeout(Duration::from_secs(NATIVE_HTTP_TIMEOUT_SECS))
         .redirect(reqwest::redirect::Policy::none());
     if let Some(proxy) = config.proxy_url.as_deref().filter(|p| !p.trim().is_empty()) {

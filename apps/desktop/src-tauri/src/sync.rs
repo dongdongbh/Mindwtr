@@ -17,7 +17,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
@@ -96,6 +96,8 @@ pub(crate) struct WebdavSyncReadResult {
 }
 
 const NATIVE_HTTP_TIMEOUT_SECS: u64 = 30;
+pub(crate) const WEBDAV_USER_AGENT: &str = "Mindwtr";
+static LOGGED_WEBDAV_USER_AGENT: AtomicBool = AtomicBool::new(false);
 const WEBDAV_REMOTE_WRITE_CONFLICT: &str = "WEBDAV_REMOTE_WRITE_CONFLICT";
 const WEBDAV_VERSION_MARKER: &str = "mindwtr-webdav-version";
 const DROPBOX_STAGED_CREDENTIAL_TTL_MS: i64 = 30 * 60 * 1000;
@@ -1186,6 +1188,7 @@ fn cloud_redirect_security_error(
 fn redirect_guarded_blocking_http_client(
     proxy_url: Option<&str>,
     label: &'static str,
+    user_agent: Option<&'static str>,
     security_error: impl Fn(&reqwest::Url, &[reqwest::Url]) -> Option<&'static str>
         + Send
         + Sync
@@ -1200,8 +1203,11 @@ fn redirect_guarded_blocking_http_client(
             attempt.follow()
         }
     });
-    blocking_http_client_builder(proxy_url)?
-        .redirect(redirect_policy)
+    let mut builder = blocking_http_client_builder(proxy_url)?.redirect(redirect_policy);
+    if let Some(agent) = user_agent {
+        builder = builder.user_agent(agent);
+    }
+    builder
         .build()
         .map_err(|error| format!("Failed to create {label} HTTP client: {error}"))
 }
@@ -1210,16 +1216,25 @@ fn webdav_blocking_http_client(
     proxy_url: Option<&str>,
     allow_insecure_http: bool,
 ) -> Result<reqwest::blocking::Client, String> {
-    redirect_guarded_blocking_http_client(proxy_url, "WebDAV", move |next, previous| {
-        webdav_redirect_security_error(next, previous, allow_insecure_http)
-    })
+    let client = redirect_guarded_blocking_http_client(
+        proxy_url,
+        "WebDAV",
+        Some(WEBDAV_USER_AGENT),
+        move |next, previous| webdav_redirect_security_error(next, previous, allow_insecure_http),
+    )?;
+    if !LOGGED_WEBDAV_USER_AGENT.swap(true, AtomicOrdering::Relaxed) {
+        log::info!(
+            "WebDAV default User-Agent applied extra.releaseCheck=v1.4.0/webdav-user-agent outcome=applied source=native"
+        );
+    }
+    Ok(client)
 }
 
 fn cloud_blocking_http_client(
     proxy_url: Option<&str>,
     allow_insecure_http: bool,
 ) -> Result<reqwest::blocking::Client, String> {
-    redirect_guarded_blocking_http_client(proxy_url, "Cloud", move |next, previous| {
+    redirect_guarded_blocking_http_client(proxy_url, "Cloud", None, move |next, previous| {
         cloud_redirect_security_error(next, previous, allow_insecure_http)
     })
 }
@@ -1245,7 +1260,12 @@ fn dropbox_redirect_security_error(
 fn dropbox_blocking_http_client(
     proxy_url: Option<&str>,
 ) -> Result<reqwest::blocking::Client, String> {
-    redirect_guarded_blocking_http_client(proxy_url, "Dropbox", dropbox_redirect_security_error)
+    redirect_guarded_blocking_http_client(
+        proxy_url,
+        "Dropbox",
+        None,
+        dropbox_redirect_security_error,
+    )
 }
 
 fn app_blocking_http_client(app: &tauri::AppHandle) -> Result<reqwest::blocking::Client, String> {
@@ -3757,6 +3777,52 @@ mod tests {
             error.contains("Invalid proxy URL"),
             "unexpected error: {error}"
         );
+    }
+
+    #[test]
+    fn webdav_blocking_http_client_sends_mindwtr_user_agent() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback webdav server");
+        let addr = listener.local_addr().expect("listener addr");
+        let server = std::thread::spawn(move || {
+            let mut captured = Vec::new();
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().expect("accept request");
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .expect("set read timeout");
+                let mut buf = [0u8; 4096];
+                let n = stream.read(&mut buf).expect("read http request");
+                captured.push(String::from_utf8_lossy(&buf[..n]).to_string());
+                stream
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                    )
+                    .expect("write http response");
+            }
+            captured
+        });
+
+        let client = webdav_blocking_http_client(None, true).expect("webdav client");
+        let get_url = format!("http://{addr}/mindwtr/data.json");
+        let get_res = client.get(&get_url).send().expect("send webdav GET");
+        assert_eq!(get_res.status(), StatusCode::OK);
+        let mkcol_method = reqwest::Method::from_bytes(b"MKCOL").expect("MKCOL method");
+        let mkcol_url = format!("http://{addr}/mindwtr/");
+        let mkcol_res = client
+            .request(mkcol_method, &mkcol_url)
+            .send()
+            .expect("send webdav MKCOL");
+        assert_eq!(mkcol_res.status(), StatusCode::OK);
+
+        let requests = server.join().expect("server thread");
+        assert_eq!(requests.len(), 2);
+        for raw in requests {
+            assert!(
+                raw.lines()
+                    .any(|line| line.eq_ignore_ascii_case("user-agent: Mindwtr")),
+                "expected User-Agent: Mindwtr in request:\n{raw}"
+            );
+        }
     }
 
     #[test]
