@@ -310,7 +310,7 @@ const matchesDateRange = (
                     && (isBefore(date, end) || isEqual(date, end));
             }
             case 'overdue':
-                return isBefore(date, todayStart);
+                return options.includeOverdueDue === true ? date < options.now : isBefore(date, todayStart);
             case 'no_date':
                 return false;
             default:
@@ -430,9 +430,11 @@ const taskMatchesPreparedFilterCriteria = (
 
         const matches = 'preset' in range && range.preset === 'no_date'
             ? !task.startTime && !task.dueDate && !task.reviewAt
-            : matchesDateRange(task.startTime, range, safeParseDate, options)
-                || matchesDateRange(task.dueDate, range, safeParseDueDate, { ...options, includeOverdueDue: true })
-                || matchesDateRange(task.reviewAt, range, safeParseDate, options);
+            : 'preset' in range && range.preset === 'overdue'
+                ? matchesDateRange(task.dueDate, range, safeParseDueDate, { ...options, includeOverdueDue: true })
+                : matchesDateRange(task.startTime, range, safeParseDate, options)
+                    || matchesDateRange(task.dueDate, range, safeParseDueDate, { ...options, includeOverdueDue: true })
+                    || matchesDateRange(task.reviewAt, range, safeParseDate, options);
         if (!matches) return false;
     }
     if (!matchesAssignedTo(normalized.assignedTo, task.assignedTo)) return false;

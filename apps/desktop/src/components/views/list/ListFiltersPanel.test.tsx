@@ -60,9 +60,12 @@ describe('ListFiltersPanel', () => {
     it('discloses the task date presets and clears through Any time', () => {
         const onAnyDateRangeChange = vi.fn();
         render(<ListFiltersPanel {...createProps({ anyDateRange: { preset: 'next_7_days' }, onAnyDateRangeChange })} />);
+        expect(screen.queryByRole('button', { name: 'filters.datePreset.overdue' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'filters.datePreset.overdue_next_7_days' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'filters.taskDates' }));
         expect(screen.getByRole('button', { name: 'filters.datePreset.next_7_days' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'filters.datePreset.overdue' }));
+        expect(onAnyDateRangeChange).toHaveBeenCalledWith({ preset: 'overdue' });
         fireEvent.click(screen.getByRole('button', { name: 'filters.datePreset.overdue_next_7_days' }));
         expect(onAnyDateRangeChange).toHaveBeenCalledWith({ preset: 'overdue_next_7_days' });
         fireEvent.click(screen.getByRole('button', { name: 'filters.anyTime' }));

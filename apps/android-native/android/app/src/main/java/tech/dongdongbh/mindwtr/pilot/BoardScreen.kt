@@ -466,7 +466,7 @@ private fun BoardFilterSheet(model: InboxViewModel, shown: BoardPage, open: JSON
 private fun TaskDates(model: InboxViewModel, filters: JSONObject, open: JSONObject) = with(model.menu) {
     val anyTime = t("filters.anyTime")
     val chosen = filters.optJSONObject("anyDateRange")?.optString("preset")
-    val presets = listOf("today" to t("filters.datePreset.today"), "next_7_days" to t("filters.datePreset.next_7_days"),
+    val presets = listOf("overdue" to t("filters.datePreset.overdue"), "today" to t("filters.datePreset.today"), "next_7_days" to t("filters.datePreset.next_7_days"),
         "overdue_next_7_days" to t("filters.datePreset.overdue_next_7_days"), "next_14_days" to t("filters.datePreset.next_14_days"),
         "next_30_days" to t("filters.datePreset.next_30_days"), "upcoming" to t("filters.datePreset.upcoming"))
     val edit = { preset: String? -> JSONObject().put("type", "setAnyDateRange").put("value", preset?.let { JSONObject().put("preset", it) } ?: JSONObject.NULL) }

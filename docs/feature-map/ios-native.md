@@ -280,7 +280,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Reach: Menu › Board. Columns follow task status.
 - Shortcuts: Drag a card by its handle to another column. Swipe a card sideways for Duplicate or Trash.
 - Selectors: `board-scroll`, `board-search`, `board-search-clear`, `board-filter-title`, `board-filter-due`, `board-filter-taskDates`, `board-dates-any`, `board-dates-` (+ preset), `board-picker-search`
-- Filters: Task dates (Any time, Today, Next 7 days, Overdue + next 7 days, Next 14 days, Next 30 days, Upcoming) sits under Due, as in RN; Due and Task dates chips fill equal columns.
+- Filters: Task dates (Any time, Overdue, Today, Next 7 days, Overdue + next 7 days, Next 14 days, Next 30 days, Upcoming) sits under Due, as in RN; Due and Task dates chips fill equal columns.
 - Code: `apps/ios-native/App/BoardScreen.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testBoardCrossColumnDrag…, testBoardDoneCrossDrop…, testBoardSwipe…, testBoardTaskDatesFilterKeepsOnlyDatedTasksAndAnyTimeClearsIt), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardMoveTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testBoardPureFiltersAreaAndStaleRevisionAfterSupportedCompletion)
 

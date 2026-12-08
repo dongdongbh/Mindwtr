@@ -323,7 +323,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `board`, `board-search`, `board-filters`, `board-column`, `board-card`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardModel.kt`
 - Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`, `packages/core/src/native-host-contract-board.test.ts`
-- Notes: A drop sends one move, so only the moved card is written. Filters has RN's rows in RN's order: Due date, Task dates (Any time or one of six date presets), Contexts & tags, and Projects. Task dates goes through core's board filter as `setAnyDateRange`.
+- Notes: A drop sends one move, so only the moved card is written. Filters has RN's rows in RN's order: Due date, Task dates (Any time or one of seven date presets), Contexts & tags, and Projects. Task dates goes through core's board filter as `setAnyDateRange`.
 
 ## Projects
 

@@ -35,7 +35,7 @@ afterEach(() => {
 });
 
 describe('task date saved filters', () => {
-    it.each(['today', 'next_7_days', 'overdue_next_7_days', 'next_14_days', 'next_30_days', 'upcoming'] as const)('normalizes and retains %s as a rolling preset', (preset) => {
+    it.each(['overdue', 'today', 'next_7_days', 'overdue_next_7_days', 'next_14_days', 'next_30_days', 'upcoming'] as const)('normalizes and retains %s as a rolling preset', (preset) => {
         const criteria = { anyDateRange: { preset } };
         expect(normalizeFilterCriteria(criteria)).toEqual(criteria);
         expect(normalizeFilterCriteria(normalizeFilterCriteria(criteria))).toEqual(criteria);
@@ -99,6 +99,36 @@ describe('task date saved filters', () => {
         expect(applyFilter(tasks, { anyDateRange: { preset: 'today' } }).map(({ id }) => id)).toEqual(['midnight-utc', 'date-only']);
         expect(applyFilter(tasks, { anyDateRange: { preset: 'upcoming' } }).map(({ id }) => id))
             .toEqual(['midnight-utc', 'date-only', 'next-midnight', 'far-future']);
+    });
+
+    it('matches only overdue due dates for the overdue preset without treating past starts or reviews as overdue', () => {
+        const tasks = [
+            task('old-due', { dueDate: '2020-01-01' }),
+            task('yesterday-due', { dueDate: '2026-10-16' }),
+            task('timed-overdue', { dueDate: '2026-10-17T11:00:00-04:00' }),
+            task('today-date-only', { dueDate: '2026-10-17' }),
+            task('today-later', { dueDate: '2026-10-17T23:00:00-04:00' }),
+            task('old-start', { startTime: '2026-10-16' }),
+            task('old-review', { reviewAt: '2026-10-16' }),
+            task('none'),
+            task('invalid', { startTime: 'invalid', dueDate: 'invalid', reviewAt: 'invalid' }),
+            task('wrong-status', { dueDate: '2026-10-16', status: 'done' }),
+            task('deleted', { dueDate: '2026-10-16', deletedAt: '2026-10-17T00:00:00Z' }),
+            task('other-context', { dueDate: '2026-10-16', contexts: ['@home'] }),
+        ].map((item) => item.id === 'other-context' ? item : { ...item, contexts: ['@desk'] });
+        const criteria = { ...saved('overdue').criteria, statuses: ['next' as const], contexts: ['@desk'] };
+        expect(applyFilter(tasks, criteria).map(({ id }) => id))
+            .toEqual(['old-due', 'yesterday-due', 'timed-overdue']);
+        expect(buildAdvancedFilterCriteriaChips({ anyDateRange: { preset: 'overdue' } })).toEqual([
+            { id: 'anyDateRange', label: 'Task dates: Overdue' },
+        ]);
+        const source = data(tasks);
+        source.settings.savedFilters = [{ ...saved('overdue'), criteria }];
+        const list = buildWidgetTaskList('filter:dates', {
+            data: source, activeTasks: source.tasks.filter((item) => item.status !== 'done' && !item.deletedAt), inboxTasks: [], focusLists: {} as never, getFocusLists: () => { throw new Error('Unexpected Focus filter'); },
+            sortBy: 'title', prioritiesEnabled: true, tr: {}, now: new Date('2026-10-17T16:00:00Z'),
+        });
+        expect(list?.tasks.map(({ id }) => id)).toEqual(['old-due', 'timed-overdue', 'yesterday-due']);
     });
 
     it('combines overdue due dates with the next seven local days without treating past starts or reviews as overdue', () => {
