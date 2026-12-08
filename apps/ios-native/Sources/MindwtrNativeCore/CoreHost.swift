@@ -30409,7 +30409,7 @@ private final class Engine: @unchecked Sendable {
         guard moved || stale else { return nil }
         let refreshedBookmark: Data?
         if stale {
-            guard let refreshed = try? captureSyncDirectoryBookmark(resolved), !refreshed.isEmpty else { return nil }
+            guard let refreshed = try? CoreHost.captureSyncDirectoryBookmark(resolved), !refreshed.isEmpty else { return nil }
             refreshedBookmark = refreshed
         } else {
             refreshedBookmark = nil
