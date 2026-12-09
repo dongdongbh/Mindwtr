@@ -165,6 +165,27 @@ describe('TaskItemDisplay', () => {
         }
     });
 
+    it('shows task age with its exact creation time on collapsed rows that show details', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 9, 20, 12, 0, 0));
+        const createdAt = new Date(2026, 9, 7, 13, 0, 0).toISOString();
+        const view = render(<LanguageProvider><TaskItemDisplay
+            task={{ ...baseTask, createdAt }} language="en" selectionMode={false} isViewOpen={false}
+            compactMetaEnabled
+            actions={{ onToggleView: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(),
+                onDuplicate: vi.fn(), onStatusChange: vi.fn(), openAttachment: vi.fn() }}
+            visibleAttachments={[]} recurrenceRule="" recurrenceStrategy="strict"
+            prioritiesEnabled={false} timeEstimatesEnabled={false} isStagnant={false}
+            showQuickDone={false} readOnly={false} showTaskAge t={(key) => key}
+        /></LanguageProvider>);
+        try {
+            const badge = view.getByText(getTaskAgeLabel(createdAt)!);
+            expect(badge.closest('[title]')?.getAttribute('title')).toContain(safeFormatDate(createdAt, 'Pp'));
+        } finally {
+            view.unmount();
+        }
+    });
+
     it('renders task age in Chinese when language is zh', () => {
         const { getByText } = render(
             <LanguageProvider>

@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Dates: when two quick date buttons fall on the same day, only the first one shows as selected. For example, on a Sunday "Tomorrow" and "Next week" are both Monday. Before, both looked selected, and tapping "Next week" cleared the due date instead of keeping Monday.
 
+- Desktop: with Show task age on, every task row that shows details now shows the task's age, not only the row you clicked. Hover the age to see the exact date and time the task was captured. (#1655)
+
 - Daily Review: the Today's Focus step now lists only tasks you can star. Before, it also showed overdue tasks you could not star there, such as a later step in a sequential project, an overdue Waiting or Someday task, or an Inbox task, so the list got long and some stars did nothing. Overdue tasks still show in the Today & Calendar step. This works on desktop, Android and iOS. (#1662)
 
 - Focus: the Upcoming section header now reads "Upcoming · Next 7 Days". It only previews tasks that start within the next week, so a task set further ahead shows in Calendar until its date comes within 7 days. This works on desktop, Android and iOS.

@@ -187,6 +187,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         ? `${recurrenceLabel} · ${tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview')}: ${projectedRecurrenceDateLabel}`
         : recurrenceLabel;
     const ageLabel = getTaskAgeLabel(task.createdAt, language);
+    const capturedExactLabel = tFallback(t, 'task.capturedAgo', 'Captured {{time}}')
+        .replace('{{time}}', safeFormatDate(task.createdAt, 'Pp', task.createdAt));
     const isBareFileReference = useBareFileReferenceCheck();
     const showCompactMeta = compactMetaEnabled && !isViewOpen;
     const collapsedPriorityAccessibilityLabel = !isReference
@@ -261,6 +263,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             || checklistProgress
             || waitingAssignee
             || (timeEstimatesEnabled && task.timeEstimate)
+            || showAgeBadge
         );
     const resolvedDirection = resolveTaskTextDirection(task);
     const isRtl = resolvedDirection === 'rtl';
@@ -642,11 +645,12 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 </div>
             )}
             {!expanded && renderChecklistMetadataBadge()}
-            {expanded && !isReference && showAgeBadge && (
+            {(expanded || showCompactMeta) && !isReference && showAgeBadge && (
                 <MetadataBadge
                     variant={task.status === 'someday' ? 'info' : 'age'}
                     icon={Clock}
                     label={ageLabel!}
+                    title={capturedExactLabel}
                     className={task.status === 'someday' ? 'text-muted-foreground' : cn(
                         getTaskStaleness(task.createdAt) === 'fresh' && 'metadata-badge--age-fresh',
                         getTaskStaleness(task.createdAt) === 'aging' && 'metadata-badge--age-aging',

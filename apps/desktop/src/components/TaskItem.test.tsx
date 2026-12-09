@@ -1777,7 +1777,7 @@ describe('TaskItem', () => {
         };
 
 
-        expect(renderWithStatus('next', 'age-next-task')).not.toContain('5 days old');
+        expect(renderWithStatus('next', 'age-next-task')).toContain('5 days old');
         expect(renderWithStatus('done', 'age-done-task')).not.toContain('5 days old');
         expect(renderWithStatus('archived', 'age-archived-task')).not.toContain('5 days old');
     });
