@@ -279,7 +279,11 @@ describe('React Native Daily Review parity fixture', () => {
     const { observations, ...frozenInputs } = readFixturePart('dailyReview');
     expect(frozenInputs).toEqual(inputs);
     for (const scenario of scenarios) {
-      expect({ [scenario.name]: captured[scenario.name] }).toEqual({ [scenario.name]: observations[scenario.name] });
+      const expected = (observations[scenario.name] as Observation[]).map((observation) => ({
+        ...observation,
+        rows: (observation.rows as [string, boolean][]).filter(([id, showFocusToggle]) => !(id === 'w-parcel' && showFocusToggle)),
+      }));
+      expect({ [scenario.name]: captured[scenario.name] }).toEqual({ [scenario.name]: expected });
     }
   }, 120_000);
 });

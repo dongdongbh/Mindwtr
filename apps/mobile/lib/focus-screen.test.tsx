@@ -206,6 +206,7 @@ vi.mock('../contexts/language-context', () => {
         'focus.schedule': 'Today',
         'focus.nextActions': 'Next Actions',
         'agenda.upcoming': 'Upcoming',
+        'review.upcoming14': 'Next 7 Days',
         'agenda.reviewDue': 'Review Due',
         'agenda.reviewDueProjects': 'Projects to review',
         'agenda.allClear': 'All clear',
@@ -878,7 +879,7 @@ describe('FocusScreen', () => {
       tree = create(<FocusScreen />);
     });
 
-    findButtonByLabel(tree, 'Upcoming');
+    findButtonByLabel(tree, 'Upcoming · Next 7 Days');
     expect(tree.root.findAllByType(SwipeableTaskItem).map((node) => node.props.task.id))
       .toEqual(['starts-tomorrow']);
     expect(() => tree.root.findByProps({ children: 'All clear' })).toThrow();
@@ -1186,7 +1187,7 @@ describe('FocusScreen', () => {
       tree = create(<FocusScreen />);
     });
 
-    findButtonByLabel(tree, 'Upcoming');
+    findButtonByLabel(tree, 'Upcoming · Next 7 Days');
     const shownIds = tree.root.findAllByType(SwipeableTaskItem).map((node) => node.props.task.id);
     expect(shownIds).toContain('deferred-soon');
     expect(shownIds).toContain('recurring-soon');
@@ -1571,7 +1572,7 @@ describe('FocusScreen', () => {
       'Today',
       'Review Due',
       'Next Actions',
-      'Upcoming',
+      'Upcoming · Next 7 Days',
       'Projects to review',
     ]);
   });
@@ -1638,7 +1639,7 @@ describe('FocusScreen', () => {
     expect(sections.find((section) => section.title === 'Today')?.data.map((item) => item.type))
       .toEqual(['groupHeader', 'task']);
     expect(idsIn('Next Actions')).toEqual([]);
-    expect(idsIn('Upcoming')).toEqual([]);
+    expect(idsIn('Upcoming · Next 7 Days')).toEqual([]);
     vi.useRealTimers();
   });
 
@@ -1816,7 +1817,7 @@ describe('FocusScreen', () => {
 
     expect(idsIn('Today')).toEqual([]);
     expect(idsIn('Next Actions')).toEqual(['plain-next']);
-    expect(idsIn('Upcoming')).toEqual(['due-today-start-tomorrow']);
+    expect(idsIn('Upcoming · Next 7 Days')).toEqual(['due-today-start-tomorrow']);
     vi.useRealTimers();
   });
 
