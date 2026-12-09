@@ -235,6 +235,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'items', 'outcome',
 
     'fromVersion', 'toVersion',
+    'modeset', 'nvidiaMajor',
 
     'engine', 'cache', 'load',
 
@@ -425,6 +426,17 @@ describe('release diagnostics field names', () => {
             publishMode: 'trusted-local',
         };
         expect(sanitizeLogContext(upgradedReceipt)).toEqual(upgradedReceipt);
+    });
+
+    it('preserves Linux WebKit DMABUF startup diagnostics', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.0/linux-webkit-dmabuf',
+            outcome: 'dmabuf-enabled',
+            reason: 'nvidia-kms-ready',
+            modeset: 'true',
+            nvidiaMajor: '620',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });
 
     it('survive the log sanitizer intact', () => {

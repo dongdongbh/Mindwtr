@@ -275,6 +275,12 @@ const WEBKIT_DISABLE_COMPOSITING_MODE_ENV: &str = "WEBKIT_DISABLE_COMPOSITING_MO
 const WEBKIT_DISABLE_COMPOSITING_MODE_VALUE: &str = "1";
 #[cfg(any(target_os = "linux", test))]
 const MINDWTR_WEBKIT_ENABLE_DMABUF_ENV: &str = "MINDWTR_WEBKIT_ENABLE_DMABUF";
+#[cfg(target_os = "linux")]
+const NVIDIA_DRM_MODESET_PATH: &str = "/sys/module/nvidia_drm/parameters/modeset";
+#[cfg(target_os = "linux")]
+const NVIDIA_DRIVER_VERSION_PATH: &str = "/sys/module/nvidia/version";
+#[cfg(any(target_os = "linux", test))]
+const MIN_NVIDIA_DMABUF_DRIVER_MAJOR: u32 = 565;
 
 #[cfg(target_os = "linux")]
 fn flatpak_notification_id() -> String {
@@ -1100,13 +1106,49 @@ fn is_nvidia_vendor_id(value: &str) -> bool {
     value.trim().eq_ignore_ascii_case("0x10de")
 }
 
-#[cfg(target_os = "linux")]
-fn linux_nvidia_gpu_detected() -> bool {
-    linux_sysfs_has_nvidia_gpu(Path::new("/sys/class/drm"))
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinuxNvidiaGpuState {
+    NotPrimaryProprietaryNvidia,
+    NvidiaModernKmsReady {
+        major_version: u32,
+    },
+    NvidiaNeedsDmabufFallback {
+        modeset_enabled: bool,
+        major_version: Option<u32>,
+    },
 }
 
-#[cfg(target_os = "linux")]
-fn linux_sysfs_has_nvidia_gpu(root: &Path) -> bool {
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LinuxWebkitDmabufDecision {
+    set_disable_dmabuf: bool,
+    outcome: &'static str,
+    reason: &'static str,
+    modeset: bool,
+    nvidia_major: u32,
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_nvidia_modeset_enabled(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.eq_ignore_ascii_case("y") || trimmed == "1"
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_nvidia_driver_major(raw: &str) -> Option<u32> {
+    raw.trim().split('.').next()?.trim().parse::<u32>().ok()
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn is_open_source_nvidia_kernel_driver(driver_name: &str) -> bool {
+    driver_name.eq_ignore_ascii_case("nouveau")
+        || driver_name.eq_ignore_ascii_case("nova")
+        || driver_name.eq_ignore_ascii_case("nova_core")
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn linux_sysfs_has_proprietary_nvidia_gpu(root: &Path) -> bool {
     let Ok(entries) = fs::read_dir(root) else {
         return false;
     };
@@ -1120,7 +1162,15 @@ fn linux_sysfs_has_nvidia_gpu(root: &Path) -> bool {
         }
         let device_dir = entry.path().join("device");
         let vendor = fs::read_to_string(device_dir.join("vendor")).unwrap_or_default();
-        let is_nvidia = is_nvidia_vendor_id(&vendor);
+        let open_source_driver = fs::read_link(device_dir.join("driver"))
+            .ok()
+            .and_then(|target| {
+                target
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            })
+            .is_some_and(|name| is_open_source_nvidia_kernel_driver(&name));
+        let is_nvidia = is_nvidia_vendor_id(&vendor) && !open_source_driver;
         any_nvidia |= is_nvidia;
         let boot_vga = fs::read_to_string(device_dir.join("boot_vga")).unwrap_or_default();
         let is_primary = boot_vga.trim() == "1";
@@ -1133,27 +1183,131 @@ fn linux_sysfs_has_nvidia_gpu(root: &Path) -> bool {
 }
 
 #[cfg(any(target_os = "linux", test))]
-fn should_configure_linux_webkit_disable_dmabuf(
-    existing_disable_dmabuf: Option<&str>,
-    enable_dmabuf_override: Option<&str>,
-    disable_hardware_acceleration: bool,
-    detected_nvidia: bool,
-) -> bool {
-    existing_disable_dmabuf.is_none()
-        && (disable_hardware_acceleration
-            || (!bool_setting_enabled(enable_dmabuf_override) && detected_nvidia))
+fn linux_sysfs_nvidia_gpu_state(
+    drm_root: &Path,
+    modeset_path: &Path,
+    version_path: &Path,
+) -> LinuxNvidiaGpuState {
+    if !linux_sysfs_has_proprietary_nvidia_gpu(drm_root) {
+        return LinuxNvidiaGpuState::NotPrimaryProprietaryNvidia;
+    }
+    let modeset_enabled = fs::read_to_string(modeset_path)
+        .map(|value| parse_nvidia_modeset_enabled(&value))
+        .unwrap_or(false);
+    let major_version = fs::read_to_string(version_path)
+        .ok()
+        .and_then(|value| parse_nvidia_driver_major(&value));
+    if modeset_enabled && major_version.is_some_and(|major| major >= MIN_NVIDIA_DMABUF_DRIVER_MAJOR)
+    {
+        return LinuxNvidiaGpuState::NvidiaModernKmsReady {
+            major_version: major_version.unwrap_or(0),
+        };
+    }
+    LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+        modeset_enabled,
+        major_version,
+    }
 }
 
 #[cfg(target_os = "linux")]
-fn configure_linux_webkit_renderer(disable_hardware_acceleration: bool) {
+fn linux_nvidia_gpu_state() -> LinuxNvidiaGpuState {
+    linux_sysfs_nvidia_gpu_state(
+        Path::new("/sys/class/drm"),
+        Path::new(NVIDIA_DRM_MODESET_PATH),
+        Path::new(NVIDIA_DRIVER_VERSION_PATH),
+    )
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn decide_linux_webkit_dmabuf(
+    existing_disable_dmabuf: Option<&str>,
+    enable_dmabuf_override: Option<&str>,
+    disable_hardware_acceleration: bool,
+    gpu_state: LinuxNvidiaGpuState,
+) -> LinuxWebkitDmabufDecision {
+    let (modeset, nvidia_major) = match gpu_state {
+        LinuxNvidiaGpuState::NotPrimaryProprietaryNvidia => (false, 0),
+        LinuxNvidiaGpuState::NvidiaModernKmsReady { major_version } => (true, major_version),
+        LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+            modeset_enabled,
+            major_version,
+        } => (modeset_enabled, major_version.unwrap_or(0)),
+    };
+    if let Some(existing) = existing_disable_dmabuf {
+        return LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: false,
+            outcome: if bool_setting_enabled(Some(existing)) {
+                "dmabuf-disabled"
+            } else {
+                "dmabuf-enabled"
+            },
+            reason: "webkit-env",
+            modeset,
+            nvidia_major,
+        };
+    }
+    if disable_hardware_acceleration {
+        return LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: true,
+            outcome: "dmabuf-disabled",
+            reason: "software-rendering",
+            modeset,
+            nvidia_major,
+        };
+    }
+    if bool_setting_enabled(enable_dmabuf_override) {
+        return LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: false,
+            outcome: "dmabuf-enabled",
+            reason: "mindwtr-env",
+            modeset,
+            nvidia_major,
+        };
+    }
+    match gpu_state {
+        LinuxNvidiaGpuState::NotPrimaryProprietaryNvidia => LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: false,
+            outcome: "dmabuf-enabled",
+            reason: "non-nvidia",
+            modeset,
+            nvidia_major,
+        },
+        LinuxNvidiaGpuState::NvidiaModernKmsReady { .. } => LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: false,
+            outcome: "dmabuf-enabled",
+            reason: "nvidia-kms-ready",
+            modeset,
+            nvidia_major,
+        },
+        LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+            modeset_enabled, ..
+        } => LinuxWebkitDmabufDecision {
+            set_disable_dmabuf: true,
+            outcome: "dmabuf-disabled",
+            reason: if !modeset_enabled {
+                "nvidia-no-kms"
+            } else {
+                "nvidia-legacy-driver"
+            },
+            modeset,
+            nvidia_major,
+        },
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn configure_linux_webkit_renderer(
+    disable_hardware_acceleration: bool,
+) -> LinuxWebkitDmabufDecision {
     let existing_disable_dmabuf = env::var(WEBKIT_DISABLE_DMABUF_RENDERER_ENV).ok();
     let enable_dmabuf_override = env::var(MINDWTR_WEBKIT_ENABLE_DMABUF_ENV).ok();
-    if should_configure_linux_webkit_disable_dmabuf(
+    let decision = decide_linux_webkit_dmabuf(
         existing_disable_dmabuf.as_deref(),
         enable_dmabuf_override.as_deref(),
         disable_hardware_acceleration,
-        linux_nvidia_gpu_detected(),
-    ) {
+        linux_nvidia_gpu_state(),
+    );
+    if decision.set_disable_dmabuf {
         env::set_var(
             WEBKIT_DISABLE_DMABUF_RENDERER_ENV,
             WEBKIT_DISABLE_DMABUF_RENDERER_VALUE,
@@ -1165,6 +1319,7 @@ fn configure_linux_webkit_renderer(disable_hardware_acceleration: bool) {
             WEBKIT_DISABLE_COMPOSITING_MODE_VALUE,
         );
     }
+    decision
 }
 
 #[derive(Debug, Serialize)]
@@ -1588,7 +1743,7 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     configure_windows_webview2_browser_arguments(disable_hardware_acceleration);
     #[cfg(target_os = "linux")]
-    configure_linux_webkit_renderer(disable_hardware_acceleration);
+    let linux_webkit_decision = configure_linux_webkit_renderer(disable_hardware_acceleration);
 
     let launch_args = env::args().collect::<Vec<_>>();
     let initial_launch_requests_widget_quick_add =
@@ -1769,6 +1924,15 @@ pub fn run() {
                 None
             };
             crate::logging::install_release_check_forwarder(app.handle(), plugin_logger);
+
+            #[cfg(target_os = "linux")]
+            log::info!(
+                "Linux WebKit renderer configured extra.releaseCheck=v1.4.0/linux-webkit-dmabuf outcome={} reason={} modeset={} nvidiaMajor={}",
+                linux_webkit_decision.outcome,
+                linux_webkit_decision.reason,
+                linux_webkit_decision.modeset,
+                linux_webkit_decision.nvidia_major
+            );
 
 
             #[cfg(target_os = "linux")]
@@ -2616,31 +2780,137 @@ arch=x86_64
     }
 
     #[test]
-    fn linux_webkit_dmabuf_renderer_is_targeted_to_nvidia_or_local_setting() {
-        assert!(!should_configure_linux_webkit_disable_dmabuf(
-            None, None, false, false,
-        ));
-        assert!(should_configure_linux_webkit_disable_dmabuf(
-            None, None, false, true,
-        ));
-        assert!(!should_configure_linux_webkit_disable_dmabuf(
+    fn linux_webkit_dmabuf_renderer_is_scoped_to_legacy_nvidia_no_kms_or_local_setting() {
+        let non_nvidia = decide_linux_webkit_dmabuf(
+            None,
+            None,
+            false,
+            LinuxNvidiaGpuState::NotPrimaryProprietaryNvidia,
+        );
+        assert!(!non_nvidia.set_disable_dmabuf);
+        assert_eq!(non_nvidia.outcome, "dmabuf-enabled");
+        assert_eq!(non_nvidia.reason, "non-nvidia");
+
+        let modern_kms = decide_linux_webkit_dmabuf(
+            None,
+            None,
+            false,
+            LinuxNvidiaGpuState::NvidiaModernKmsReady { major_version: 620 },
+        );
+        assert!(!modern_kms.set_disable_dmabuf);
+        assert_eq!(modern_kms.outcome, "dmabuf-enabled");
+        assert_eq!(modern_kms.reason, "nvidia-kms-ready");
+        assert!(modern_kms.modeset);
+        assert_eq!(modern_kms.nvidia_major, 620);
+
+        let no_kms = decide_linux_webkit_dmabuf(
+            None,
+            None,
+            false,
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: false,
+                major_version: Some(550),
+            },
+        );
+        assert!(no_kms.set_disable_dmabuf);
+        assert_eq!(no_kms.outcome, "dmabuf-disabled");
+        assert_eq!(no_kms.reason, "nvidia-no-kms");
+
+        let legacy_driver = decide_linux_webkit_dmabuf(
+            None,
+            None,
+            false,
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: true,
+                major_version: Some(550),
+            },
+        );
+        assert!(legacy_driver.set_disable_dmabuf);
+        assert_eq!(legacy_driver.outcome, "dmabuf-disabled");
+        assert_eq!(legacy_driver.reason, "nvidia-legacy-driver");
+
+        let mindwtr_override = decide_linux_webkit_dmabuf(
             None,
             Some("1"),
             false,
-            true,
-        ));
-        assert!(should_configure_linux_webkit_disable_dmabuf(
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: false,
+                major_version: Some(550),
+            },
+        );
+        assert!(!mindwtr_override.set_disable_dmabuf);
+        assert_eq!(mindwtr_override.reason, "mindwtr-env");
+
+        let software_setting = decide_linux_webkit_dmabuf(
             None,
             Some("1"),
             true,
-            true,
-        ));
-        assert!(!should_configure_linux_webkit_disable_dmabuf(
+            LinuxNvidiaGpuState::NvidiaModernKmsReady { major_version: 620 },
+        );
+        assert!(software_setting.set_disable_dmabuf);
+        assert_eq!(software_setting.reason, "software-rendering");
+
+        let webkit_env_override = decide_linux_webkit_dmabuf(
             Some("0"),
             None,
             true,
-            true,
-        ));
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: false,
+                major_version: Some(550),
+            },
+        );
+        assert!(!webkit_env_override.set_disable_dmabuf);
+        assert_eq!(webkit_env_override.outcome, "dmabuf-enabled");
+        assert_eq!(webkit_env_override.reason, "webkit-env");
+    }
+
+    #[test]
+    fn linux_sysfs_nvidia_gpu_state_distinguishes_modern_kms_legacy_and_nouveau() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let drm = dir.path().join("drm");
+        let card0 = drm.join("card0").join("device");
+        fs::create_dir_all(&card0).expect("card0 dir");
+        fs::write(card0.join("vendor"), "0x10de\n").expect("vendor");
+        fs::write(card0.join("boot_vga"), "1\n").expect("boot_vga");
+
+        let modeset_path = dir.path().join("modeset");
+        let version_path = dir.path().join("version");
+
+        fs::write(&modeset_path, "N\n").expect("modeset N");
+        fs::write(&version_path, "550.163.01\n").expect("version 550");
+        assert_eq!(
+            linux_sysfs_nvidia_gpu_state(&drm, &modeset_path, &version_path),
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: false,
+                major_version: Some(550),
+            }
+        );
+
+        fs::write(&modeset_path, "Y\n").expect("modeset Y");
+        fs::write(&version_path, "620.85.02\n").expect("version 620");
+        assert_eq!(
+            linux_sysfs_nvidia_gpu_state(&drm, &modeset_path, &version_path),
+            LinuxNvidiaGpuState::NvidiaModernKmsReady { major_version: 620 }
+        );
+
+        fs::write(&modeset_path, "N\n").expect("modeset N modern");
+        assert_eq!(
+            linux_sysfs_nvidia_gpu_state(&drm, &modeset_path, &version_path),
+            LinuxNvidiaGpuState::NvidiaNeedsDmabufFallback {
+                modeset_enabled: false,
+                major_version: Some(620),
+            }
+        );
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/sys/bus/pci/drivers/nouveau", card0.join("driver"))
+                .expect("nouveau driver symlink");
+            assert_eq!(
+                linux_sysfs_nvidia_gpu_state(&drm, &modeset_path, &version_path),
+                LinuxNvidiaGpuState::NotPrimaryProprietaryNvidia
+            );
+        }
     }
 
     #[test]
