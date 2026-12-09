@@ -1446,7 +1446,7 @@ jobs:
 
       - name: Upload TestFlight-only IPA
         if: ${{ inputs.upload && inputs.testflight_only }}
-        timeout-minutes: 30
+        timeout-minutes: 55
         env:
           IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
           IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
@@ -1480,7 +1480,7 @@ jobs:
                 ipa: ENV.fetch("IPA_PATH"),
                 skip_submission: true,
                 skip_waiting_for_build_processing: false,
-                wait_processing_timeout_duration: 1500
+                wait_processing_timeout_duration: 3000
               )
             end
           end
