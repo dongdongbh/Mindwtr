@@ -90,7 +90,7 @@ describe('themeExternalCalendarDisplayColor', () => {
         expect(themeExternalCalendarDisplayColor('#2563EB', 'nord')).toBe('#5e81ac');
     });
 
-    it.each(['nord', 'catppuccin-macchiato', 'dracula', 'gruvbox-light', 'gruvbox-dark'])(
+    it.each(['nord', 'catppuccin-macchiato', 'dracula', 'gruvbox-light', 'gruvbox-dark', 'sepia', 'oled'])(
         'covers all 8 pickable swatches with distinct colors under %s',
         (theme) => {
             const mapped = EXTERNAL_CALENDAR_COLORS.map((color) => themeExternalCalendarDisplayColor(color, theme));
@@ -110,8 +110,8 @@ describe('themeExternalCalendarDisplayColor', () => {
         expect(themeExternalCalendarDisplayColor('#123456', 'nord')).toBe('#123456');
     });
 
-    it('is the identity on every other theme', () => {
-        for (const theme of [undefined, 'dark', 'light', 'sepia', 'oled']) {
+    it('is the identity on default themes', () => {
+        for (const theme of [undefined, 'dark', 'light']) {
             expect(themeExternalCalendarDisplayColor('#2563EB', theme)).toBe('#2563EB');
         }
     });

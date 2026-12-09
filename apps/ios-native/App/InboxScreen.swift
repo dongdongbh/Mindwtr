@@ -2316,7 +2316,7 @@ private struct TaskRowSwipeButton: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
-            .foregroundStyle(.white)
+            .foregroundStyle(palette.swipeActionForeground(action.text("id")))
             .background(native ? Color.clear : color)
         }
         .tint(color).disabled(!action.flag("enabled"))
@@ -2782,7 +2782,7 @@ struct TaskCard: View {
         .overlay(alignment: .leading) {
             if !meta.text("priority").isEmpty {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(hex: model.theme.object("priority").text(meta.text("priority"))))
+                    .fill(palette.priorityColor(model.theme, meta.text("priority")))
                     .frame(width: 3).padding(.vertical, 8).padding(.leading, 6)
             }
         }
@@ -3235,7 +3235,7 @@ struct TaskCard: View {
                 result += dot
             }
             var text = AttributedString(part.text("text") + (part.number("overflowCount") > 0 ? " +\(part.number("overflowCount"))" : ""))
-            if kind == "context" { text.foregroundColor = Color(hex: "3B82F6") }
+            if kind == "context" { text.foregroundColor = palette.contextText }
             else if kind == "assignedTo" {
                 text.foregroundColor = palette.text
                 text.swiftUI.font = .system(size: assignedToFontSize, weight: .semibold)

@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, XCircle } from 'lucide-react';
-import type { Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { einkSafeColor, DEFAULT_AREA_COLOR, getTaskPriorityColors, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
+import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -140,6 +140,10 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
 }: TaskItemDisplayProps) {
     useTaskDisplayClock(isTaskActionable(task) && Boolean(task.dueDate || showTaskAge || (relativeScheduleDates && task.startTime)));
     const scheduleFormatting = getDateFormattingConfig();
+    const resolvedThemePreset = resolveThemeStatusPreset(
+        (theme ?? 'system') as AppTheme,
+        typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+    );
     const now = new Date();
     const startDisplay = relativeScheduleDates ? formatTaskScheduleDisplay({ value: task.startTime, kind: 'start', relative: true,
         now, dateFormatting: scheduleFormatting, t }) : null;
@@ -369,7 +373,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 <MetadataBadge
                     variant="project"
                     label={label}
-                    dotColor={einkSafeColor(projectColor || DEFAULT_AREA_COLOR, theme)}
+                    dotColor={themeAccentDisplayColor(projectColor || DEFAULT_AREA_COLOR, resolvedThemePreset)}
                 />
             );
         }
@@ -385,7 +389,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 <MetadataBadge
                     variant="project"
                     label={label}
-                    dotColor={einkSafeColor(projectColor || DEFAULT_AREA_COLOR, theme)}
+                    dotColor={themeAccentDisplayColor(projectColor || DEFAULT_AREA_COLOR, resolvedThemePreset)}
                 />
             </span>
         );
@@ -536,7 +540,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 <MetadataBadge
                     variant="project"
                     label={area.name}
-                    dotColor={einkSafeColor(area.color || DEFAULT_AREA_COLOR, theme)}
+                    dotColor={themeAccentDisplayColor(area.color || DEFAULT_AREA_COLOR, resolvedThemePreset)}
                 />
             )}
             {!isReference && renderCompletionMetadataBadge()}
@@ -726,7 +730,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                     aria-hidden="true"
                     data-priority-strip={task.priority}
                     className="pointer-events-none absolute inset-y-0 -start-1.5 w-[3px] rounded-full"
-                    style={{ backgroundColor: getTaskPriorityColors(theme)[task.priority] }}
+                    style={{ backgroundColor: getTaskPriorityColors(resolvedThemePreset)[task.priority] }}
                 />
             )}
             {overlayDragHandle && (

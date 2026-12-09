@@ -724,9 +724,10 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                 entries.push({ kind: 'task', task, scheduled, projectId, sectionId });
             };
             const liveAreas = new Map(state.areas.filter(area => !area.deletedAt).map(area => [area.id, area]));
+            const reviewThemePreset = themeDescriptor(state.settings.theme)?.statusPreset;
             const deferredProject = (project: Project, scheduled: boolean): NativeWeeklyReviewDeferredProject => ({
                 id: project.id, title: project.title, scheduled, projectRevision: revisionOf(project),
-                areaName: (project.areaId && liveAreas.get(project.areaId)?.name) || null, color: getProjectAccentColor(project, liveAreas) ?? null,
+                areaName: (project.areaId && liveAreas.get(project.areaId)?.name) || null, color: getProjectAccentColor(project, liveAreas, reviewThemePreset) ?? null,
             });
 
             const lists = new Map<string, readonly unknown[]>();

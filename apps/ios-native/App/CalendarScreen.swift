@@ -843,7 +843,7 @@ private struct CalendarItemLabel: View {
         case "danger": return palette.danger
         case "secondary": return palette.secondary
         case "input": return palette.filter
-        case "source": return item.text("sourceColor").isEmpty ? palette.tint : Color(hex: item.text("sourceColor"))
+        case "source": return item.text("sourceColor").isEmpty ? palette.tint : palette.einkSafe(Color(hex: item.text("sourceColor")))
         case "none": return .clear
         default: return palette.text
         }

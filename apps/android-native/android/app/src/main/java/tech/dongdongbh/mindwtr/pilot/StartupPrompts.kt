@@ -292,7 +292,7 @@ private fun WelcomeSheet(prompts: StartupPromptsModel, open: JSONObject) {
                         WelcomeOption(
                             title = words.getString(if (busy) "startFreshBusy" else "startFreshTitle"), description = words.getString("startFreshDesc"),
                             background = theme.filledBg, border = theme.filledBg, titleColor = onFilled, descriptionColor = onFilled.copy(alpha = onFilled.alpha * 0.84f),
-                            iconBackground = Color.White.copy(alpha = 0.16f), minHeight = 92, disabledAlpha = 0.68f, disabled = busy, tag = "welcome-start",
+                            iconBackground = onFilled.copy(alpha = 0.16f), minHeight = 92, disabledAlpha = 0.68f, disabled = busy, tag = "welcome-start",
                             onClick = prompts::startFresh,
                         ) {
                             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = onFilled, strokeWidth = 2.dp)

@@ -10,6 +10,8 @@ import {
     type SettingsSearchPageId,
 } from './settings-search-keys';
 import { einkSafeColor } from './color-constants';
+import { THEME_PRESETS } from './theme-presets';
+import type { ThemeStatusPreset } from './theme-scheme';
 
 type Translate = (key: string) => string;
 
@@ -221,7 +223,13 @@ export function getSettingsSyncBadge(state: SettingsSyncBadgeState, t: Translate
     if (state === 'hidden') return null;
     const key = state === 'syncing' ? 'settings.syncBadgeSyncing' : state === 'healthy' ? 'settings.syncBadgeHealthy' : 'settings.syncBadgeWarning';
     const icon: SettingsSyncBadgeIcon = state === 'syncing' ? 'refresh' : state === 'healthy' ? 'check' : 'warning';
-    return { color: einkSafeColor(SETTINGS_SYNC_BADGE_COLORS[state], themePreset), accessibilityLabel: t(key),
+    const presetColors = themePreset && Object.prototype.hasOwnProperty.call(THEME_PRESETS, themePreset)
+        ? THEME_PRESETS[themePreset as ThemeStatusPreset]
+        : null;
+    const color = presetColors
+        ? (state === 'syncing' ? presetColors.warning : state === 'healthy' ? presetColors.success : presetColors.danger)
+        : einkSafeColor(SETTINGS_SYNC_BADGE_COLORS[state], themePreset);
+    return { color, accessibilityLabel: t(key),
         ...(themePreset === 'eink' ? { icon } : {}) };
 }
 

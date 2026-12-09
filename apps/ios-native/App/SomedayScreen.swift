@@ -100,7 +100,7 @@ struct SomedayScreen: View {
                 let entries = model.someday.objects("stats")
                 ForEach(entries.indices, id: \.self) { index in
                     VStack(spacing: 4) {
-                        Text(String(entries[index].number("value"))).rnFont(24, .bold).foregroundStyle(Color(hex: "8B5CF6"))
+                        Text(String(entries[index].number("value"))).rnFont(24, .bold).foregroundStyle(palette.statusText(model.theme, "someday", fallback: palette.tint))
                         Text(entries[index].text("label")).rnFont(12).foregroundStyle(palette.secondary)
                     }
                     .padding(.trailing, 16).accessibilityElement(children: .combine)

@@ -184,7 +184,7 @@ fun TaskRowItem(
 
                 if (selecting) Box(Modifier.padding(end = 12.dp).size(22.dp).clip(CircleShape).rnBorder(1.5.dp, c.tint, CircleShape)
                     .background(if (picked) c.tint else c.taskItemBg), contentAlignment = Alignment.Center) {
-                    if (picked) Icon(Lucide.CheckBold, null, tint = theme.onAction, modifier = Modifier.size(12.dp))
+                    if (picked) Icon(Lucide.CheckBold, null, tint = theme.onActionSurface(c.tint), modifier = Modifier.size(12.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -733,8 +733,9 @@ private fun BoxScope.TrayButtons(actions: List<TrayAction>, side: Alignment.Hori
                     "next" -> Lucide.ArrowRight
                     else -> Lucide.Trash2
                 }
-                Icon(icon, null, tint = theme.onAction, modifier = Modifier.size(20.dp))
-                if (labels) Text(action.label, style = rnText(12, 600), color = theme.onAction, textAlign = TextAlign.Center, maxLines = 2,
+                val onColor = theme.onActionSurface(color)
+                Icon(icon, null, tint = onColor, modifier = Modifier.size(20.dp))
+                if (labels) Text(action.label, style = rnText(12, 600), color = onColor, textAlign = TextAlign.Center, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }

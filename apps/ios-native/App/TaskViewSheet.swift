@@ -4884,7 +4884,7 @@ private struct TaskEditorRowView: View {
         guard field == "priority" else { return nil }
         let priority = draft.text("priority")
         guard !priority.isEmpty else { return nil }
-        let hex = model.theme.object("priority").text(priority)
+        let hex = palette.priorityHex(model.theme, priority)
         return hex.isEmpty ? nil : Color(hex: hex)
     }
 
@@ -4911,7 +4911,7 @@ private struct TaskEditorRowView: View {
     }
 
     private func priorityMenuIcon(_ priority: String) -> UIImage? {
-        let hex = model.theme.object("priority").text(priority)
+        let hex = palette.priorityHex(model.theme, priority)
         guard !hex.isEmpty else { return UIImage(systemName: "flag.fill") }
         return UIImage(systemName: "flag.fill")?.withTintColor(UIColor(Color(hex: hex)), renderingMode: .alwaysOriginal)
     }

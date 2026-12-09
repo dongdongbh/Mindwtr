@@ -23,8 +23,62 @@ struct AppPalette: Equatable {
     var filter: Color { color(12) }
     var captureBackground: Color { material ? Color(hex: dark ? "00458B" : "D7E2FF") : tint }
     var captureForeground: Color { material ? Color(hex: dark ? "D7E2FF" : "001B3E") : onTint }
-    var focusStar: Color { einkSafe(Color(hex: "F59E0B")) }
+    var focusStar: Color { warning }
+    var contextText: Color {
+        switch preset {
+        case "eink": return Color(hex: "000000")
+        case "catppuccin-macchiato": return Color(hex: "8AADF4")
+        case "nord": return Color(hex: "88C0D0")
+        case "dracula": return Color(hex: "8BE9FD")
+        case "gruvbox-dark": return Color(hex: "83A598")
+        case "gruvbox-light": return Color(hex: "076678")
+        case "sepia": return Color(hex: "2E8CB8")
+        case "oled": return Color(hex: "60A5FA")
+        default: return Color(hex: dark ? "60A5FA" : "3B82F6")
+        }
+    }
     func einkSafe(_ color: Color) -> Color { eink ? Color(hex: "000000") : color }
+    func priorityHex(_ theme: CoreObject, _ value: String) -> String {
+        if preset == "oled", theme.text("mode") == "system-oled" {
+            switch value {
+            case "urgent": return "#f87171"
+            case "high": return "#fb923c"
+            case "medium": return "#fbbf24"
+            case "low": return "#60a5fa"
+            default: break
+            }
+        }
+        return theme.object("priority").text(value)
+    }
+    func priorityColor(_ theme: CoreObject, _ value: String) -> Color {
+        let hex = priorityHex(theme, value)
+        return hex.isEmpty ? text : Color(hex: hex)
+    }
+    func statusText(_ theme: CoreObject, _ status: String, fallback: Color) -> Color {
+        let hex = theme.object("status").object(dark ? "dark" : "light").object(status).text("text")
+        return einkSafe(hex.isEmpty ? fallback : Color(hex: hex))
+    }
+    func swipeActionForeground(_ actionId: String) -> Color {
+        if eink { return .white }
+        let hex: String
+        switch actionId {
+        case "delete": hex = values[9]
+        case "focus": hex = values[11]
+        case "done": hex = values[10]
+        case "dates": hex = values[4]
+        default: hex = values[6]
+        }
+        return Self.relativeLuminance(hex) > 0.42 && dark ? onTint : .white
+    }
+    private static func relativeLuminance(_ hex: String) -> Double {
+        let trimmed = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        let number = UInt64(trimmed, radix: 16) ?? 0
+        func channel(_ shift: UInt64) -> Double {
+            let value = Double((number >> shift) & 255) / 255.0
+            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
     func focusRowFill(increasedContrast: Bool) -> Color {
         tint.opacity(NativeFocusRowEmphasis.tintOpacity(preset: preset, dark: dark, increasedContrast: increasedContrast))
     }
@@ -64,9 +118,17 @@ struct AppPalette: Equatable {
 
 extension Color {
     init(hex: String) {
-        let number = UInt64(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0
-        self.init(.sRGB, red: Double((number >> 16) & 255) / 255,
-                  green: Double((number >> 8) & 255) / 255, blue: Double(number & 255) / 255, opacity: 1)
+        let trimmed = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        let number = UInt64(trimmed, radix: 16) ?? 0
+        if trimmed.count == 8 {
+            self.init(.sRGB, red: Double((number >> 24) & 255) / 255,
+                      green: Double((number >> 16) & 255) / 255,
+                      blue: Double((number >> 8) & 255) / 255,
+                      opacity: Double(number & 255) / 255)
+        } else {
+            self.init(.sRGB, red: Double((number >> 16) & 255) / 255,
+                      green: Double((number >> 8) & 255) / 255, blue: Double(number & 255) / 255, opacity: 1)
+        }
     }
 }
 

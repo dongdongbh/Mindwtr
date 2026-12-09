@@ -37,6 +37,7 @@ import {
     type StatusListKind,
 } from './menu-views-model';
 import { buildMoreMenuModel, type MoreMenuItem, type MoreMenuModel } from './more-menu-model';
+import { themeDescriptor } from './theme-scheme';
 import {
     NATIVE_HOST_CONTRACT_VERSION,
     NATIVE_HOST_MAX_WINDOW,
@@ -558,6 +559,7 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
             quickAccessView: settings.appearance?.mobileQuickAccessView,
             savedSearches: settings.savedSearches,
             t: deps.t(),
+            themePreset: themeDescriptor(settings.theme)?.statusPreset ?? null,
         });
         return { revision: deps.revision(now), now, data, collections: { savedSearches: data.savedSearches } };
     };

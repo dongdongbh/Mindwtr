@@ -6,6 +6,8 @@ import {
     GRUVBOX_DARK_CONTEXT_COLOR_PALETTE,
     GRUVBOX_LIGHT_CONTEXT_COLOR_PALETTE,
     NORD_CONTEXT_COLOR_PALETTE,
+    OLED_CONTEXT_COLOR_PALETTE,
+    SEPIA_CONTEXT_COLOR_PALETTE,
 } from './context-color';
 
 
@@ -58,14 +60,16 @@ describe('getContextColor', () => {
     it.each([
         ['gruvbox-light', GRUVBOX_LIGHT_CONTEXT_COLOR_PALETTE],
         ['gruvbox-dark', GRUVBOX_DARK_CONTEXT_COLOR_PALETTE],
+        ['sepia', SEPIA_CONTEXT_COLOR_PALETTE],
+        ['oled', OLED_CONTEXT_COLOR_PALETTE],
     ] as const)('swaps in a ten-slot palette of distinct colors under %s', (theme, palette) => {
         expect(new Set(palette).size).toBe(SLOT_TOKENS.length);
         expect(SLOT_TOKENS.map(([token]) => getContextColor(token, theme))).toEqual([...palette]);
     });
 
-    it('leaves every other theme on the canonical palette', () => {
+    it('leaves default light/dark themes on the canonical palette', () => {
         for (const [token, canonical] of SLOT_TOKENS) {
-            expect(getContextColor(token, 'sepia')).toBe(canonical);
+            expect(getContextColor(token, 'light')).toBe(canonical);
             expect(getContextColor(token, 'dark')).toBe(canonical);
             expect(getContextColor(token, undefined)).toBe(canonical);
         }
@@ -88,6 +92,8 @@ describe.each([
     ['NORD_CONTEXT_COLOR_PALETTE', NORD_CONTEXT_COLOR_PALETTE],
     ['CATPPUCCIN_MACCHIATO_CONTEXT_COLOR_PALETTE', CATPPUCCIN_MACCHIATO_CONTEXT_COLOR_PALETTE],
     ['DRACULA_CONTEXT_COLOR_PALETTE', DRACULA_CONTEXT_COLOR_PALETTE],
+    ['SEPIA_CONTEXT_COLOR_PALETTE', SEPIA_CONTEXT_COLOR_PALETTE],
+    ['OLED_CONTEXT_COLOR_PALETTE', OLED_CONTEXT_COLOR_PALETTE],
 ])('%s', (_name, palette) => {
     it('is the same length as the canonical palette so the hash modulo is unchanged', () => {
         expect(palette).toHaveLength(10);

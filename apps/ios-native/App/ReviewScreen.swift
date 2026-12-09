@@ -103,7 +103,7 @@ struct ReviewScreen: View {
             Task { await model.editReviewOverview(expansion: ["type": area ? "toggleArea" : "toggleProject", "id": item.text("id")]) }
         } label: {
             HStack(spacing: 10) {
-                if area { Circle().fill(item.text("color").isEmpty ? palette.tint : Color(hex: item.text("color"))).frame(width: 9, height: 9) }
+                if area { Circle().fill(palette.einkSafe(item.text("color").isEmpty ? palette.tint : Color(hex: item.text("color")))).frame(width: 9, height: 9) }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(item.text("title")).rnFont(area ? 16 : 15, .bold)
                     HStack(spacing: 5) {
@@ -597,7 +597,7 @@ struct ReviewGuideScreen: View {
                 Button { Task { await model.expandWeeklyReviewProject(item.text("id")) } } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Circle().fill(item.text("areaColor").isEmpty ? palette.tint : Color(hex: item.text("areaColor"))).frame(width: 8, height: 8)
+                            Circle().fill(palette.einkSafe(item.text("areaColor").isEmpty ? palette.tint : Color(hex: item.text("areaColor")))).frame(width: 8, height: 8)
                             Text(item.text("title")).rnFont(16, .bold).frame(maxWidth: .infinity, alignment: .leading)
                             Image(systemName: item.flag("expanded") ? "chevron.down" : "chevron.right")
                         }

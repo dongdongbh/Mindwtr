@@ -202,13 +202,17 @@ vi.mock('../contexts/toast-context', () => ({
   }),
 }));
 
-vi.mock('../hooks/use-theme-tokens', () => ({
-  useThemeTokens: () => ({
-    isMaterial: false,
-    shape: { large: 16 },
-    state: { rippleColor: undefined, stateLayerColor: () => 'transparent' },
-  }),
-}));
+vi.mock('../hooks/use-theme-tokens', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hooks/use-theme-tokens')>();
+  return {
+    ...actual,
+    useThemeTokens: () => ({
+      isMaterial: false,
+      shape: { large: 16 },
+      state: { rippleColor: undefined, stateLayerColor: () => 'transparent' },
+    }),
+  };
+});
 
 vi.mock('lucide-react-native', () => ({
   AlignLeft: (props: any) => React.createElement('AlignLeft', props),

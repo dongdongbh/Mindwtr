@@ -114,20 +114,20 @@ function ArchivedTaskItem({
 
     const renderLeftActions = () => (
         <Pressable
-            style={styles.swipeActionRestore}
+            style={[styles.swipeActionRestore, { backgroundColor: tc.tint }]}
             onPress={() => {
                 swipeableRef.current?.close();
                 onRestore();
             }}
         >
-            <RotateCcw size={18} color="#FFFFFF" />
-            <Text style={[styles.swipeActionText, { marginTop: 4 }]}>{restoreLabel}</Text>
+            <RotateCcw size={18} color={tc.onTint} />
+            <Text style={[styles.swipeActionText, { color: tc.onTint, marginTop: 4 }]}>{restoreLabel}</Text>
         </Pressable>
     );
 
     const renderRightActions = () => (
         <Pressable
-            style={styles.swipeActionDelete}
+            style={[styles.swipeActionDelete, { backgroundColor: tc.danger }]}
             onPress={() => {
                 swipeableRef.current?.close();
                 onDelete();
@@ -247,20 +247,20 @@ function ArchivedProjectItem({
 
     const renderLeftActions = () => (
         <Pressable
-            style={styles.swipeActionRestore}
+            style={[styles.swipeActionRestore, { backgroundColor: tc.tint }]}
             onPress={() => {
                 swipeableRef.current?.close();
                 onRestore();
             }}
         >
-            <RotateCcw size={18} color="#FFFFFF" />
-            <Text style={[styles.swipeActionText, { marginTop: 4 }]}>{restoreLabel}</Text>
+            <RotateCcw size={18} color={tc.onTint} />
+            <Text style={[styles.swipeActionText, { color: tc.onTint, marginTop: 4 }]}>{restoreLabel}</Text>
         </Pressable>
     );
 
     const renderRightActions = () => (
         <Pressable
-            style={styles.swipeActionDelete}
+            style={[styles.swipeActionDelete, { backgroundColor: tc.danger }]}
             onPress={() => {
                 swipeableRef.current?.close();
                 onDelete();

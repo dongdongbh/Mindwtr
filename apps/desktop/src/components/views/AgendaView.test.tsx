@@ -264,7 +264,7 @@ describe('AgendaView', () => {
 
         const sectionClassName = getByTestId('todays-focus-section').className;
         expect(sectionClassName).toContain('bg-card/70');
-        expect(sectionClassName).toContain('border-l-amber-400');
+        expect(sectionClassName).toContain('border-l-[hsl(var(--focus-star))]');
         expect(sectionClassName).not.toContain('dark:from-yellow');
         expect(sectionClassName).not.toContain('dark:to-amber');
     });

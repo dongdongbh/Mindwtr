@@ -267,7 +267,7 @@ struct TrashScreen: View {
             .foregroundStyle(palette.secondary)
             if !project || !item.text("indicatorColor").isEmpty {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(hex: project ? item.text("indicatorColor") : "6B7280"))
+                    .fill(palette.einkSafe(project ? Color(hex: item.text("indicatorColor")) : palette.secondary))
                     .frame(width: 4).accessibilityHidden(true)
             }
         }

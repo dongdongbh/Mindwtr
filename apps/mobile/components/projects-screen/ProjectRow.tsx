@@ -15,6 +15,7 @@ type ThemeColors = {
     secondaryText: string;
     text: string;
     tint: string;
+    warning?: string;
 };
 
 type StatusPalette = Record<Project['status'], { text: string; bg: string; border: string }>;
@@ -170,8 +171,8 @@ export function ProjectRow({
                         </Text>
                     ) : showFocusedWarning ? (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <AlertTriangle size={12} color="#F59E0B" strokeWidth={2.5} />
-                            <Text style={[styles.projectMeta, { color: '#F59E0B' }]}>{t('projects.noNextAction')}</Text>
+                            <AlertTriangle size={12} color={tc.warning ?? '#F59E0B'} strokeWidth={2.5} />
+                            <Text style={[styles.projectMeta, { color: tc.warning ?? '#F59E0B' }]}>{t('projects.noNextAction')}</Text>
                         </View>
                     ) : (
                         <Text

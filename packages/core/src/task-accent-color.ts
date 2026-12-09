@@ -1,4 +1,4 @@
-import { DEFAULT_PROJECT_COLOR, einkSafeColor, isValidProjectColorOverride } from './color-constants';
+import { DEFAULT_PROJECT_COLOR, isValidProjectColorOverride, themeAccentDisplayColor } from './color-constants';
 import type { Area, Project, Task } from './types';
 
 
@@ -13,7 +13,7 @@ export function getProjectAccentColor(
     themePreset?: string | null,
 ): string | undefined {
     const accent = projectAccent(project, areaById);
-    return accent === undefined ? undefined : einkSafeColor(accent, themePreset);
+    return accent === undefined ? undefined : themeAccentDisplayColor(accent, themePreset);
 }
 
 
@@ -40,7 +40,7 @@ export function getTaskAccentColor(
     if (project) return getProjectAccentColor(project, areaById, themePreset);
     const area = task.areaId ? areaById.get(task.areaId) : undefined;
     const accent = area && !area.deletedAt ? chosenColor(area.color) : undefined;
-    return accent === undefined ? undefined : einkSafeColor(accent, themePreset);
+    return accent === undefined ? undefined : themeAccentDisplayColor(accent, themePreset);
 }
 
 

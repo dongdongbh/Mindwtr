@@ -1,6 +1,6 @@
 import { getTaskPriorityColors, type TaskPriority } from '@mindwtr/core';
-import { useContext } from 'react';
-import { ThemeContext, type ThemeContextType } from '../contexts/theme-context';
+import type { ThemeContextType } from '../contexts/theme-context';
+import { useOptionalTheme } from './use-optional-theme';
 
 type ResolvableTheme = Pick<ThemeContextType, 'themePreset'>;
 
@@ -11,5 +11,5 @@ export function resolvePriorityColors(theme?: ResolvableTheme | null): PriorityP
 }
 
 export function usePriorityColors(): PriorityPalette {
-    return resolvePriorityColors(useContext(ThemeContext));
+    return resolvePriorityColors(useOptionalTheme());
 }

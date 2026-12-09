@@ -134,7 +134,7 @@ private fun TrashItem(model: InboxViewModel, item: MenuItem, labels: JSONObject,
                 Text(json.getString("typeLabel"), style = rnText(12, 400).copy(fontStyle = FontStyle.Italic), color = c.secondaryText)
                 Text(json.getString("deletedLabel"), style = rnText(12, 400).copy(fontStyle = FontStyle.Italic), color = c.secondaryText)
             }
-            val bar: Color? = if (row != null) theme.gray else coreColorOrNull(json.menuText("indicatorColor"))
+            val bar: Color? = if (row != null) theme.gray else theme.identityColorOrNull(json.menuText("indicatorColor"))
             bar?.let { Box(Modifier.padding(start = 12.dp).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(it)) }
         }
     }

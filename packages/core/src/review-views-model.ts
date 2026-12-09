@@ -5,7 +5,9 @@ import { getProjectCalendarReferenceSummary } from './project-calendar-reference
 import type { ReviewSnapshotItem, ReviewSuggestion } from './ai/types';
 import { filterReviewSuggestionsToKnownIds } from './ai/utils';
 import { getProjectAccentColor } from './task-accent-color';
-import { DEFAULT_AREA_COLOR, DEFAULT_PROJECT_COLOR, einkSafeColor } from './color-constants';
+import { DEFAULT_AREA_COLOR, DEFAULT_PROJECT_COLOR, einkSafeColor, themeAccentDisplayColor } from './color-constants';
+import { THEME_PRESETS } from './theme-presets';
+import type { ThemeStatusPreset } from './theme-scheme';
 import { createDateFormatter, hasTimeComponent, isDueForReview, safeParseDate, type DateFormatter } from './date';
 import { formatFocusTaskLimitText, normalizeFocusTaskLimit } from './focus-utils';
 import { formatI18nTemplate, tFallback } from './i18n';
@@ -161,7 +163,7 @@ export function decorateReviewOverviewGroups(
             areaId: group.areaId ?? null,
             isUnassigned,
             title,
-            color: rawAreaColor === null ? null : einkSafeColor(rawAreaColor, themePreset),
+            color: rawAreaColor === null ? null : themeAccentDisplayColor(rawAreaColor, themePreset),
             taskCount: group.taskCount,
             projectCount: group.projectCount,
             needsActionCount: group.needsActionCount,
@@ -633,8 +635,19 @@ export function getWeeklyReviewProjects(
     labels: WeeklyReviewLabels,
     themePreset?: string | null,
 ): WeeklyReviewProject[] {
+    const presetColors = themePreset && themePreset !== 'eink' && Object.prototype.hasOwnProperty.call(THEME_PRESETS, themePreset)
+        ? THEME_PRESETS[themePreset as ThemeStatusPreset]
+        : null;
     return entries.map((entry) => {
         const badge = PROJECT_BADGES[entry.nextActionState];
+        const themedColor = presetColors
+            ? (entry.nextActionState === 'next' ? presetColors.success : entry.nextActionState === 'none' ? presetColors.danger : presetColors.warning)
+            : einkSafeColor(badge.color, themePreset);
+        const themedBackground = themePreset === 'eink'
+            ? '#EEEEEE'
+            : presetColors
+                ? `${themedColor}20`
+                : badge.background;
         return {
             ...entry,
             areaColor: getProjectAccentColor(entry.project, areaById, themePreset) || null,
@@ -643,8 +656,8 @@ export function getWeeklyReviewProjects(
                     ? getProjectCalendarReferenceSummary(entry.project.calendarReference, key => key === 'projects.calendarReviewStep'
                         ? labels.calendarReviewStep : key === 'projects.calendarLastKnown' ? labels.calendarLastKnown : key)
                     : labels[badge.label],
-                color: einkSafeColor(badge.color, themePreset),
-                background: themePreset === 'eink' ? '#EEEEEE' : badge.background,
+                color: themedColor,
+                background: themedBackground,
             },
             countLabel: `${entry.tasks.length} ${entry.tasks.length === 1 ? labels.activeTask : labels.activeTasks}`,
         };

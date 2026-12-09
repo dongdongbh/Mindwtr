@@ -12,6 +12,7 @@ import { useEinkSafeColor } from '../../hooks/use-eink-safe-color';
 type ThemeColors = {
     border: string;
     cardBg: string;
+    danger?: string;
     inputBg: string;
     secondaryText: string;
     text: string;
@@ -336,7 +337,7 @@ export function ProjectAreaModals({
                                                         }); }}
                                                         style={[styles.areaDeleteButton, inUse && styles.areaDeleteButtonDisabled]}
                                                     >
-                                                        <Text style={[styles.areaDeleteText, { color: inUse ? tc.secondaryText : '#EF4444' }]}>
+                                                        <Text style={[styles.areaDeleteText, { color: inUse ? tc.secondaryText : (tc.danger ?? '#EF4444') }]}>
                                                             {t('common.delete')}
                                                         </Text>
                                                     </TouchableOpacity>
@@ -350,7 +351,7 @@ export function ProjectAreaModals({
                                                         onChangeText={setAreaName}
                                                         style={[styles.linkModalInput, { backgroundColor: tc.inputBg, borderColor: tc.border, color: tc.text }]}
                                                     />
-                                                    {areaNameTaken ? <Text style={[styles.linkModalHint, { color: '#EF4444' }]}>{tFallback(t, 'areas.nameExists', 'An area with this name already exists.')}</Text> : null}
+                                                    {areaNameTaken ? <Text style={[styles.linkModalHint, { color: tc.danger ?? '#EF4444' }]}>{tFallback(t, 'areas.nameExists', 'An area with this name already exists.')}</Text> : null}
                                                     <View style={styles.linkModalButtons}>
                                                         <TouchableOpacity style={styles.linkModalButton} onPress={() => setEditingAreaId(null)}>
                                                             <Text style={[styles.linkModalButtonText, { color: tc.secondaryText }]}>{t('common.cancel')}</Text>
@@ -435,7 +436,7 @@ export function ProjectAreaModals({
                             style={[styles.linkModalInput, { backgroundColor: tc.inputBg, borderColor: tc.border, color: tc.text }]}
                         />
                         {newAreaNameTaken ? (
-                            <Text style={[styles.linkModalHint, { color: '#EF4444' }]}>
+                            <Text style={[styles.linkModalHint, { color: tc.danger ?? '#EF4444' }]}>
                                 {tFallback(t, 'areas.nameExists', 'An area with this name already exists.')}
                             </Text>
                         ) : null}

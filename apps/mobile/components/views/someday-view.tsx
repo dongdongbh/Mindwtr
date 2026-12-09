@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useVisibleTaskContext } from '@/hooks/use-visible-tasks';
 import { useThemeColors } from '@/hooks/use-theme-colors';
+import { useStatusColors } from '@/hooks/use-status-colors';
 import { openContextsScreen, openProjectScreen } from '@/lib/task-meta-navigation';
 import { TaskEditModal } from '../task-edit-modal';
 import { getBulkMoveStatusOptions } from '../task-list/TaskListBulkBar';
@@ -264,15 +265,17 @@ export function SomedayView() {
     };
   }, [highlightTaskId, setHighlightTask]);
 
+  const statusColors = useStatusColors();
+
   return (
     <View style={[styles.container, { backgroundColor: tc.bg }]}>
       <View style={[styles.stats, { backgroundColor: tc.cardBg, borderBottomColor: tc.border }]}>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{model.ideasCount}</Text>
+          <Text style={[styles.statValue, { color: statusColors.someday.text }]}>{model.ideasCount}</Text>
           <Text style={[styles.statLabel, { color: tc.secondaryText }]}>{labels.ideas}</Text>
         </View>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{model.inProjectsCount}</Text>
+          <Text style={[styles.statValue, { color: statusColors.someday.text }]}>{model.inProjectsCount}</Text>
           <Text style={[styles.statLabel, { color: tc.secondaryText }]}>{labels.inProjects}</Text>
         </View>
         {selections.hasActive ? (

@@ -16,6 +16,8 @@ import {
     loadTranslations,
     resolveTaskSortByForFeatures,
     resolveThemeColorScheme,
+    resolveThemeStatusPreset,
+    THEME_PRESETS,
     type TaskSortBy,
 } from '@mindwtr/core';
 
@@ -75,9 +77,23 @@ const DARK_PALETTE: DesktopWidgetPalette = {
 
 
 const resolveDesktopWidgetPalette = (themeMode: string | undefined, systemIsDark: boolean): DesktopWidgetPalette => {
+    const scheme = systemIsDark ? 'dark' : 'light';
+    const preset = resolveThemeStatusPreset((themeMode || 'system') as AppTheme, scheme);
+    if (preset && Object.prototype.hasOwnProperty.call(THEME_PRESETS, preset)) {
+        const colors = THEME_PRESETS[preset];
+        return {
+            background: colors.bg,
+            card: colors.cardBg,
+            border: colors.border,
+            text: colors.text,
+            mutedText: colors.secondaryText,
+            accent: colors.tint,
+            onAccent: colors.onTint,
+        };
+    }
     const isDark = resolveThemeColorScheme(
         (themeMode || 'system') as AppTheme,
-        systemIsDark ? 'dark' : 'light',
+        scheme,
     ) === 'dark';
     return isDark ? DARK_PALETTE : LIGHT_PALETTE;
 };

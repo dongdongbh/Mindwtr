@@ -481,7 +481,7 @@ struct HistoryScreen: View {
             Text(model.history.object("labels").text("delete")).rnFont(13, .semibold).multilineTextAlignment(.center)
                 .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(.red)
+        .buttonStyle(.plain).foregroundStyle(palette.danger)
         .background(palette.row, in: RoundedRectangle(cornerRadius: 8))
         .disabled(!model.historyArchiveBulkRestoreEnabled).accessibilityIdentifier("archive-bulk-delete")
     }
@@ -595,7 +595,7 @@ struct HistoryScreen: View {
                 .foregroundStyle(palette.secondary)
                 if !project || !item.text("indicatorColor").isEmpty {
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(hex: project ? item.text("indicatorColor") : "6B7280"))
+                        .fill(palette.einkSafe(project ? Color(hex: item.text("indicatorColor")) : palette.secondary))
                         .frame(width: 4)
                 }
             }
@@ -653,7 +653,7 @@ struct HistoryScreen: View {
             .foregroundStyle(palette.secondary)
             if !project || !item.text("indicatorColor").isEmpty {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(hex: project ? item.text("indicatorColor") : "6B7280"))
+                    .fill(palette.einkSafe(project ? Color(hex: item.text("indicatorColor")) : palette.secondary))
                     .frame(width: 4).accessibilityHidden(true)
             }
         }

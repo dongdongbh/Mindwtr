@@ -361,7 +361,7 @@ private fun RowScope.MonthCell(model: InboxViewModel, cell: JSONObject, compact:
         if (preview.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             for (item in preview) {
                 val tones = item.getJSONObject("tones")
-                val source = coreColorOrNull(item.menuText("sourceColor"))
+                val source = theme.identityColorOrNull(item.menuText("sourceColor"))
                 val fill = when (tones.menuText("fill")) { "tint" -> theme.wash(c.tint, 0.14f, 0.24f); "none" -> Color.Transparent; else -> theme.wash(c.secondaryText, 0.16f, 0.28f) }
                 val accent = if (item.getString("kind") == "event") source ?: c.secondaryText else theme.calendarTone(tones.menuText("accent")) ?: c.text
                 val struck = tones.optBoolean("struck")
@@ -514,7 +514,7 @@ private fun CalendarItemRow(model: InboxViewModel, item: JSONObject, lane: Strin
     val tones = item.getJSONObject("tones")
     val projected = item.optBoolean("projected")
     val event = lane == "events"
-    val source = coreColorOrNull(item.menuText("sourceColor"))
+    val source = theme.identityColorOrNull(item.menuText("sourceColor"))
     val fill = if (!event && projected) theme.wash(c.tint, 0.1f, 0.18f) else c.inputBg
     val accent = if (event) source ?: c.secondaryText else c.tint
     val done = calendar.view?.getJSONObject("text")?.getString("done").orEmpty()
@@ -623,7 +623,7 @@ private fun AllDayChip(model: InboxViewModel, item: JSONObject, style: TextStyle
     val c = theme.colors
     val tones = item.getJSONObject("tones")
     val fill = if (tones.menuText("fill") == "secondary") theme.wash(c.secondaryText, 0.14f, 0.28f) else c.inputBg
-    val accent = if (item.getString("kind") == "event") coreColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
+    val accent = if (item.getString("kind") == "event") theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
     else theme.calendarTone(tones.menuText("accent")) ?: c.danger
     val pressable = item.getBoolean("pressable")
     val spoken = item.spoken()
@@ -741,7 +741,7 @@ private fun WeekBlock(model: InboxViewModel, item: JSONObject, lane: Dp, compact
         theme.isDark -> c.tint.copy(alpha = 0.85f)
         else -> c.tint
     }
-    val accent = if (event) coreColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText else c.tint
+    val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText else c.tint
     val titleColor = if (event) c.text else if (projected) c.tint else theme.blockText
     val timeColor = if (event || projected) c.secondaryText else theme.blockText.copy(alpha = 0.9f)
     val spoken = item.spoken()
@@ -948,7 +948,7 @@ private fun DayBlock(model: InboxViewModel, item: JSONObject, dayKey: String, ex
         else -> c.tint
     }
     val border = when {
-        event -> coreColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
+        event -> theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
         projected -> theme.wash(c.tint, 0.45f, 0.7f)
         else -> theme.wash(c.tint, 0.3f, 0.6f)
     }
@@ -1010,7 +1010,7 @@ private fun ScheduleView(model: InboxViewModel, view: JSONObject, content: JSONO
                     val tones = item.getJSONObject("tones")
                     val event = item.getString("kind") == "event"
                     val fill = if (!event && tones.menuText("fill") == "tint") theme.wash(c.tint, 0.12f, 0.2f) else c.inputBg
-                    val accent = if (event) coreColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
+                    val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
                     else when (tones.menuText("accent")) { "secondary" -> c.secondaryText; "tint" -> c.tint; else -> c.danger }
                     Box(Modifier.fade(if (tones.optBoolean("faded")) 0.7f else 1f)) {
                         CalendarRow(item.getString("title"), item.menuText("detail"), if (tones.menuText("text") == "secondary") c.secondaryText else c.text, fill, accent,

@@ -91,6 +91,32 @@ export const GRUVBOX_DARK_CONTEXT_COLOR_PALETTE = [
     '#fabd2f',
 ];
 
+export const SEPIA_CONTEXT_COLOR_PALETTE = [
+    '#2e8cb8',
+    '#3e7f77',
+    '#509550',
+    '#8c5eba',
+    '#b8642c',
+    '#b44b3b',
+    '#3b7ea1',
+    '#6a63a8',
+    '#5f7d4a',
+    '#b5813c',
+];
+
+export const OLED_CONTEXT_COLOR_PALETTE = [
+    '#60a5fa',
+    '#2dd4bf',
+    '#34d399',
+    '#e879f9',
+    '#fb923c',
+    '#f87171',
+    '#38bdf8',
+    '#a78bfa',
+    '#4ade80',
+    '#fbbf24',
+];
+
 const CONTEXT_COLOR_PALETTES_BY_THEME = new Map<AppTheme, readonly string[]>([
     ['eink', ['#000000']],
     ['nord', NORD_CONTEXT_COLOR_PALETTE],
@@ -98,6 +124,8 @@ const CONTEXT_COLOR_PALETTES_BY_THEME = new Map<AppTheme, readonly string[]>([
     ['dracula', DRACULA_CONTEXT_COLOR_PALETTE],
     ['gruvbox-light', GRUVBOX_LIGHT_CONTEXT_COLOR_PALETTE],
     ['gruvbox-dark', GRUVBOX_DARK_CONTEXT_COLOR_PALETTE],
+    ['sepia', SEPIA_CONTEXT_COLOR_PALETTE],
+    ['oled', OLED_CONTEXT_COLOR_PALETTE],
 ]);
 
 function hashText(value: string): number {

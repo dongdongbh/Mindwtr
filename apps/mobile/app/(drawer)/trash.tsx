@@ -57,10 +57,11 @@ function TrashSwipeRow({
   swipeDisabled?: boolean;
 }) {
   const swipeableRef = useRef<Swipeable>(null);
+  const tc = useThemeColors();
 
   const renderLeftActions = () => (
     <Pressable
-      style={styles.swipeActionRestore}
+      style={[styles.swipeActionRestore, { backgroundColor: tc.success }]}
       onPress={() => {
         swipeableRef.current?.close();
         onRestore();
@@ -73,7 +74,7 @@ function TrashSwipeRow({
 
   const renderRightActions = () => (
     <Pressable
-      style={styles.swipeActionDelete}
+      style={[styles.swipeActionDelete, { backgroundColor: tc.danger }]}
       onPress={() => {
         swipeableRef.current?.close();
         onDelete();

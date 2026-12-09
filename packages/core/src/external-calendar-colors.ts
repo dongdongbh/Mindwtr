@@ -110,12 +110,36 @@ export const GRUVBOX_DARK_EXTERNAL_CALENDAR_COLOR_MAP: Record<string, string> = 
     '#65a30d': '#b8bb26',
 };
 
+export const SEPIA_EXTERNAL_CALENDAR_COLOR_MAP: Record<string, string> = {
+    '#2563eb': '#2e8cb8',
+    '#7c3aed': '#8c5eba',
+    '#db2777': '#a45a78',
+    '#ea580c': '#b8642c',
+    '#059669': '#509550',
+    '#0891b2': '#3e7f77',
+    '#4f46e5': '#6a63a8',
+    '#65a30d': '#5f7d4a',
+};
+
+export const OLED_EXTERNAL_CALENDAR_COLOR_MAP: Record<string, string> = {
+    '#2563eb': '#60a5fa',
+    '#7c3aed': '#a78bfa',
+    '#db2777': '#f472b6',
+    '#ea580c': '#fb923c',
+    '#059669': '#34d399',
+    '#0891b2': '#22d3ee',
+    '#4f46e5': '#818cf8',
+    '#65a30d': '#a3e635',
+};
+
 const EXTERNAL_CALENDAR_COLOR_MAPS_BY_THEME = new Map<AppTheme, Record<string, string>>([
     ['nord', NORD_EXTERNAL_CALENDAR_COLOR_MAP],
     ['catppuccin-macchiato', CATPPUCCIN_MACCHIATO_EXTERNAL_CALENDAR_COLOR_MAP],
     ['dracula', DRACULA_EXTERNAL_CALENDAR_COLOR_MAP],
     ['gruvbox-light', GRUVBOX_LIGHT_EXTERNAL_CALENDAR_COLOR_MAP],
     ['gruvbox-dark', GRUVBOX_DARK_EXTERNAL_CALENDAR_COLOR_MAP],
+    ['sepia', SEPIA_EXTERNAL_CALENDAR_COLOR_MAP],
+    ['oled', OLED_EXTERNAL_CALENDAR_COLOR_MAP],
 ]);
 
 export function themeExternalCalendarDisplayColor(color: string, theme?: string): string {

@@ -108,12 +108,13 @@ internal fun NotificationsSettings(model: InboxViewModel, view: JSONObject) = wi
             if (denied) SettingRow(notice.getString("label"), notice.getString("description"), true, Modifier.testTag("exact-alarm-notice")) {
                 val action = notice.getString("actionLabel")
                 val shape = RoundedCornerShape(10.dp)
+                val theme = LocalTheme.current
 
-                Box(Modifier.widthIn(min = 92.dp).heightIn(min = 42.dp).clip(shape).background(ALLOW_BLUE).rnBorder(1.dp, ALLOW_BLUE, shape)
+                Box(Modifier.widthIn(min = 92.dp).heightIn(min = 42.dp).clip(shape).background(theme.manageButton).rnBorder(1.dp, theme.manageButton, shape)
                     .clearAndSetSemantics { testTag = "exact-alarm-allow"; contentDescription = action; role = Role.Button; onClick { ReminderAlarms.openExactAlarmSettings(context); true } }
                     .clickable { ReminderAlarms.openExactAlarmSettings(context) }.padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(action, style = rnText(14, 600), color = Color.White)
+                    Text(action, style = rnText(14, 600), color = theme.onActionSurface(theme.manageButton))
                 }
             }
         }
@@ -132,9 +133,6 @@ internal fun NotificationsSettings(model: InboxViewModel, view: JSONObject) = wi
         digest.getJSONObject("eveningTime").let { Pressable(it, time(it)) }
     }
 }
-
-
-private val ALLOW_BLUE = Color(0xFF2563EB)
 
 
 internal fun pickTime(context: Context, row: JSONObject, dark: Boolean, picked: (String) -> Unit) {

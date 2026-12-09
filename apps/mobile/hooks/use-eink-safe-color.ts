@@ -1,6 +1,6 @@
 import { einkSafeColor } from '@mindwtr/core';
-import { useContext } from 'react';
-import { ThemeContext, type ThemeContextType } from '../contexts/theme-context';
+import type { ThemeContextType } from '../contexts/theme-context';
+import { useOptionalTheme } from './use-optional-theme';
 
 type ResolvableTheme = Pick<ThemeContextType, 'themePreset'>;
 
@@ -12,9 +12,9 @@ export function resolveEinkSafeColor(theme?: ResolvableTheme | null): EinkSafeCo
 }
 
 export function useEinkSafeColor(): EinkSafeColorFn {
-    return resolveEinkSafeColor(useContext(ThemeContext));
+    return resolveEinkSafeColor(useOptionalTheme());
 }
 
 export function useThemePreset(): string | undefined {
-    return useContext(ThemeContext)?.themePreset;
+    return useOptionalTheme()?.themePreset;
 }

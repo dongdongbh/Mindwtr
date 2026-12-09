@@ -5,16 +5,25 @@ export { formatProjectDate } from '@mindwtr/core';
 export type ProjectStatusPalette = Record<Project['status'], { text: string; bg: string; border: string }>;
 
 
-export function buildProjectStatusPalette(tc: {
-    border: string;
-    filterBg: string;
-    secondaryText: string;
-    tint: string;
-}): ProjectStatusPalette {
+export function buildProjectStatusPalette(
+    tc: {
+        border: string;
+        filterBg: string;
+        secondaryText: string;
+        tint: string;
+        warning?: string;
+    },
+    statusColors?: {
+        waiting?: { text: string; bg: string; border: string };
+        someday?: { text: string; bg: string; border: string };
+    },
+): ProjectStatusPalette {
+    const waitingText = statusColors?.waiting?.text ?? tc.warning ?? '#F59E0B';
+    const somedayText = statusColors?.someday?.text ?? '#A855F7';
     return {
         active: { text: tc.tint, bg: `${tc.tint}22`, border: tc.tint },
-        waiting: { text: '#F59E0B', bg: '#F59E0B22', border: '#F59E0B' },
-        someday: { text: '#A855F7', bg: '#A855F722', border: '#A855F7' },
+        waiting: { text: waitingText, bg: `${waitingText}22`, border: waitingText },
+        someday: { text: somedayText, bg: `${somedayText}22`, border: somedayText },
         archived: { text: tc.secondaryText, bg: tc.filterBg, border: tc.border },
     };
 }

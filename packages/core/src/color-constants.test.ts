@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AREA_PRESET_COLORS, DEFAULT_AREA_COLOR, DEFAULT_PROJECT_COLOR, einkSafeColor, getTaskPriorityColors, TASK_PRIORITY_COLORS, TASK_PRIORITY_COLORS_BY_THEME } from './color-constants';
+import {
+    AREA_PRESET_COLORS,
+    DEFAULT_AREA_COLOR,
+    DEFAULT_PROJECT_COLOR,
+    einkSafeColor,
+    getTaskPriorityColors,
+    getThemeInlineTokenColors,
+    TASK_PRIORITY_COLORS,
+    TASK_PRIORITY_COLORS_BY_THEME,
+    themeAccentDisplayColor,
+} from './color-constants';
 
 describe('AREA_PRESET_COLORS', () => {
     it('keeps the original six swatches first and in order', () => {
@@ -33,20 +43,51 @@ describe('AREA_PRESET_COLORS', () => {
 });
 
 describe('TASK_PRIORITY_COLORS_BY_THEME', () => {
-    it('stays monochrome on eink and keeps the canonical palette elsewhere', () => {
+    it('stays monochrome on eink, uses themed palettes on named presets, and keeps canonical light/dark', () => {
         for (const priority of ['urgent', 'high', 'medium', 'low'] as const) {
             expect(TASK_PRIORITY_COLORS_BY_THEME.eink[priority]).toBe('#000000');
         }
         expect(TASK_PRIORITY_COLORS_BY_THEME.light).toBe(TASK_PRIORITY_COLORS);
         expect(TASK_PRIORITY_COLORS_BY_THEME.dark).toBe(TASK_PRIORITY_COLORS);
-        expect(TASK_PRIORITY_COLORS_BY_THEME.sepia).toBe(TASK_PRIORITY_COLORS);
+        expect(TASK_PRIORITY_COLORS_BY_THEME['catppuccin-macchiato']).toEqual({
+            urgent: '#ed8796',
+            high: '#f5a97f',
+            medium: '#eed49f',
+            low: '#8aadf4',
+        });
+        expect(TASK_PRIORITY_COLORS_BY_THEME.nord.urgent).toBe('#bf616a');
+        expect(TASK_PRIORITY_COLORS_BY_THEME.dracula.urgent).toBe('#ff5555');
+        expect(TASK_PRIORITY_COLORS_BY_THEME.sepia.urgent).toBe('#b44b3b');
+        expect(TASK_PRIORITY_COLORS_BY_THEME.oled.urgent).toBe('#f87171');
     });
 
     it('resolves every theme through getTaskPriorityColors, defaulting unknown themes to the canonical palette', () => {
         expect(getTaskPriorityColors('eink')).toBe(TASK_PRIORITY_COLORS_BY_THEME.eink);
+        expect(getTaskPriorityColors('catppuccin-macchiato')).toBe(TASK_PRIORITY_COLORS_BY_THEME['catppuccin-macchiato']);
         expect(getTaskPriorityColors('default')).toBe(TASK_PRIORITY_COLORS);
         expect(getTaskPriorityColors(null)).toBe(TASK_PRIORITY_COLORS);
         expect(getTaskPriorityColors('nonsense')).toBe(TASK_PRIORITY_COLORS);
+    });
+});
+
+describe('themeAccentDisplayColor', () => {
+    it('maps built-in area swatches to the active preset palette without mutating custom hexes', () => {
+        expect(themeAccentDisplayColor('#ef4444', 'catppuccin-macchiato')).toBe('#ed8796');
+        expect(themeAccentDisplayColor('#EF4444', 'catppuccin-macchiato')).toBe('#ed8796');
+        expect(themeAccentDisplayColor('#3b82f6', 'nord')).toBe('#81a1c1');
+        expect(themeAccentDisplayColor('#10b981', 'dracula')).toBe('#50fa7b');
+        expect(themeAccentDisplayColor('#123456', 'catppuccin-macchiato')).toBe('#123456');
+        expect(themeAccentDisplayColor('#ef4444', 'eink')).toBe('#000000');
+        expect(themeAccentDisplayColor('#ef4444', 'light')).toBe('#ef4444');
+        expect(themeAccentDisplayColor('#ef4444', null)).toBe('#ef4444');
+    });
+});
+
+describe('getThemeInlineTokenColors', () => {
+    it('returns themed context and tag colors for named presets and canonical defaults otherwise', () => {
+        expect(getThemeInlineTokenColors('catppuccin-macchiato')).toEqual({ context: '#8AADF4', tag: '#C6A0F6' });
+        expect(getThemeInlineTokenColors('eink')).toEqual({ context: '#000000', tag: '#000000' });
+        expect(getThemeInlineTokenColors(null)).toEqual({ context: '#3B82F6', tag: '#7C3AED' });
     });
 });
 

@@ -218,8 +218,8 @@ export function QuickCaptureSheetBody({
       style={[
         chipStyle,
         {
-          backgroundColor: focusNewTask ? `${einkSafe(FOCUS_STAR_COLOR)}22` : tc.filterBg,
-          borderColor: focusNewTask ? einkSafe(FOCUS_STAR_COLOR) : tc.border,
+          backgroundColor: focusNewTask ? `${tc.warning}22` : tc.filterBg,
+          borderColor: focusNewTask ? tc.warning : tc.border,
         },
       ]}
       activeOpacity={0.85}
@@ -230,7 +230,7 @@ export function QuickCaptureSheetBody({
         size={16}
       />
       <CompactText
-        style={[styles.optionText, { color: focusNewTask ? einkSafe(FOCUS_STAR_COLOR) : tc.text }]}
+        style={[styles.optionText, { color: focusNewTask ? tc.warning : tc.text }]}
         numberOfLines={1}
         ellipsizeMode="tail"
       >

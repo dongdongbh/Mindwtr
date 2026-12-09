@@ -11,7 +11,7 @@ import { createReferenceProjectNextActionMethods } from './native-host-contract-
 import { MAX_FOCUSED_PROJECTS } from './store-projects/project-actions';
 import { AREA_FILTER_ALL, AREA_FILTER_NONE, areaFilterSelectionToFilters, areaFilterSelectionToValue, cycleAreaFilterSelection, isAreaFilterSelectionActive, isTaskVisibleInArea, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from './area-filter';
 import { resolveDefaultNewTaskAreaId } from './area-utils';
-import { DEFAULT_PROJECT_COLOR } from './color-constants';
+import { DEFAULT_PROJECT_COLOR, themeAccentDisplayColor } from './color-constants';
 import { flushPendingSave, getPersistenceStatus, getStorageAdapter, useTaskStore } from './store';
 import { mergeTaskDraftOntoLatest, saveTaskDraftOntoLatest } from './store-latest-updates';
 import { gateStoreCommands } from './store-write-gate';
@@ -778,6 +778,7 @@ const toNativeProjectRow = (
     focusedProjectCount: number,
     t: (key: string) => string,
     areaById: Map<string, Area>,
+    themePreset?: string | null,
 ): NativeProjectRow => {
     const summary = summaries.get(project.id);
     const nextAction = summary?.nextAction;
@@ -791,7 +792,7 @@ const toNativeProjectRow = (
         ...getProjectRowStatus(project, t),
         isFocused,
         focusDisabled: !isFocused && focusedProjectCount >= MAX_FOCUSED_PROJECTS,
-        color: getProjectAccentColor(project, areaById) ?? null,
+        color: getProjectAccentColor(project, areaById, themePreset) ?? null,
         activeTaskCount,
         nextActionId: nextAction?.id ?? null,
         nextActionTitle: nextAction?.title ?? null,
@@ -1249,14 +1250,15 @@ export function createNativeHostContract(options: {
             tagFilter,
             pinFocused: true,
         });
+        const activeThemePreset = settingsThemePreset();
         const toNativeGroup = (group: ProjectAreaGroup): NativeProjectGroup => {
             const area = group.areaId ? areaById.get(group.areaId) : undefined;
             return {
                 areaId: area?.id ?? null,
                 areaName: area?.name ?? null,
-                areaColor: area?.color ?? null,
+                areaColor: area?.color ? themeAccentDisplayColor(area.color, activeThemePreset) : null,
                 areaIcon: area?.icon ?? null,
-                projects: group.projects.map((project) => toNativeProjectRow(project, summaries, focusedProjectCount, translate, areaById)),
+                projects: group.projects.map((project) => toNativeProjectRow(project, summaries, focusedProjectCount, translate, areaById, activeThemePreset)),
             };
         };
         const view: NativeProjectsView = {
@@ -2594,7 +2596,7 @@ export function createNativeHostContract(options: {
                     dateLabel: formatDate(now, 'PPPP'),
                     sections,
                     reviewProjects: cachedReviewProjects.map((project) => ({
-                        ...toNativeProjectRow(project, summaries, focusedProjectCount, translate, areaById),
+                        ...toNativeProjectRow(project, summaries, focusedProjectCount, translate, areaById, settingsThemePreset()),
                         reviewDateLabel: project.reviewAt ? formatDate(project.reviewAt, 'P') : null,
                     })),
                     controls: buildNativeFocusControls(model, { t: translate, formatDate }),

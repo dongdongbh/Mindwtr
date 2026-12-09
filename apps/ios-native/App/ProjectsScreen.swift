@@ -344,7 +344,7 @@ struct ProjectsScreen: View {
                         Image(systemName: "exclamationmark.triangle").font(.system(size: 12)).accessibilityHidden(true)
                         Text(model.label("projects.noNextAction")).rnFont(12)
                     }
-                    .foregroundStyle(Color(hex: "F59E0B"))
+                    .foregroundStyle(palette.warning)
                 } else {
                     Text(row.text("statusLabel")).rnFont(12).foregroundStyle(statusColor(row.text("status")))
                 }
@@ -415,8 +415,8 @@ struct ProjectsScreen: View {
 
         switch status {
         case "active": return palette.tint
-        case "waiting": return Color(hex: "F59E0B")
-        case "someday": return Color(hex: "A855F7")
+        case "waiting": return palette.statusText(model.theme, "waiting", fallback: palette.warning)
+        case "someday": return palette.statusText(model.theme, "someday", fallback: palette.tint)
         default: return palette.secondary
         }
     }

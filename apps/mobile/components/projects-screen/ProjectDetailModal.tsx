@@ -48,6 +48,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { workspaceSessionStorage as AsyncStorage } from '@/lib/workspace-session-storage';
 import { SandboxWorkspaceCue } from '@/components/sandbox-workspace-cue';
 import { useThemeColors, type ThemeColors } from '@/hooks/use-theme-colors';
+import { useStatusColors } from '@/hooks/use-status-colors';
 import { useFilledButtonColors } from '@/hooks/use-filled-button-colors';
 import { useLanguage } from '../../contexts/language-context';
 import { KeyboardAccessoryHost } from '../../components/keyboard-accessory-host';
@@ -746,7 +747,8 @@ export function ProjectDetailModal({
     } = attachments;
     const overlayVisible = selectedProject !== null;
     const presentationStyle: ProjectDetailPresentationStyle = Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen';
-    const statusPalette = buildProjectStatusPalette(tc);
+    const statusColors = useStatusColors();
+    const statusPalette = buildProjectStatusPalette(tc, statusColors);
     const modalHeaderStyle = [styles.modalHeader, {
         borderBottomColor: tc.border,
         backgroundColor: tc.cardBg,

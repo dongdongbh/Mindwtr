@@ -44,7 +44,7 @@ function m3RolesFor(theme: ResolvableTheme): M3ColorRoles {
 
 
 function resolveGenericColors(theme: ResolvableTheme): ThemeColors {
-  if (theme.themePreset !== 'default') {
+  if (theme.themePreset && theme.themePreset !== 'default') {
     return THEME_PRESETS[theme.themePreset];
   }
   if (theme.themeStyle === 'material3') {

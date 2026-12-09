@@ -183,7 +183,8 @@ private fun ArchivedTask(model: InboxViewModel, item: MenuItem, labels: JSONObje
 
 @Composable
 private fun ArchivedProject(model: InboxViewModel, json: JSONObject) = with(model.menu) {
-    val c = LocalTheme.current.colors
+    val theme = LocalTheme.current
+    val c = theme.colors
     val id = json.getString("id")
     val revision = json.optString("projectRevision")
     val labels = page?.view?.getJSONObject("labels") ?: return
@@ -202,7 +203,7 @@ private fun ArchivedProject(model: InboxViewModel, json: JSONObject) = with(mode
                 Text(json.getString("dateLabel"), style = rnText(12, 400).copy(fontStyle = FontStyle.Italic), color = c.secondaryText)
                 json.menuText("areaName")?.let { Text(it, style = rnText(12, 400).copy(fontStyle = FontStyle.Italic), color = c.secondaryText) }
             }
-            coreColorOrNull(json.menuText("indicatorColor"))?.let { color ->
+            theme.identityColorOrNull(json.menuText("indicatorColor"))?.let { color ->
                 Box(Modifier.padding(start = 12.dp).width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(color))
             }
         }

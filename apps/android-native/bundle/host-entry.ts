@@ -3634,7 +3634,7 @@ globalThis.MindwtrHost = {
                     light: STATUS_COLORS_BY_THEME[lightPreset ?? 'light'],
                     dark: STATUS_COLORS_BY_THEME[darkPreset ?? 'dark'],
                 },
-                priority: getTaskPriorityColors(lightPreset),
+                priority: getTaskPriorityColors(preset),
             };
         });
     },

@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useToast } from '@/contexts/toast-context';
 import { useThemeColors } from '@/hooks/use-theme-colors';
+import { useStatusColors } from '@/hooks/use-status-colors';
 import { useVisibleTaskContext } from '@/hooks/use-visible-tasks';
 import { openContextsScreen, openProjectScreen } from '@/lib/task-meta-navigation';
 import { TaskEditModal } from '../task-edit-modal';
@@ -120,15 +121,17 @@ export function WaitingView() {
     };
   }, [highlightTaskId, setHighlightTask]);
 
+  const statusColors = useStatusColors();
+
   return (
     <View style={[styles.container, { backgroundColor: tc.bg }]}>
       <View style={[styles.stats, { backgroundColor: tc.cardBg, borderBottomColor: tc.border }]}>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{model.count}</Text>
+          <Text style={[styles.statValue, { color: statusColors.waiting.text }]}>{model.count}</Text>
           <Text style={[styles.statLabel, { color: tc.secondaryText }]}>{labels.count}</Text>
         </View>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{model.withDeadlineCount}</Text>
+          <Text style={[styles.statValue, { color: statusColors.waiting.text }]}>{model.withDeadlineCount}</Text>
           <Text style={[styles.statLabel, { color: tc.secondaryText }]}>{labels.withDeadline}</Text>
         </View>
       </View>

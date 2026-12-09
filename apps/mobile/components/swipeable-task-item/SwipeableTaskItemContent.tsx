@@ -4,9 +4,10 @@ import { AlignLeft, ArrowRight, Calendar, Check, CircleDot, History, Hourglass, 
 import { useThemeTokens } from '../../hooks/use-theme-tokens';
 import { useStatusColors } from '../../hooks/use-status-colors';
 import { usePriorityColors } from '../../hooks/use-priority-colors';
-import { useEinkSafeColor } from '../../hooks/use-eink-safe-color';
+import { useEinkSafeColor, useThemePreset } from '../../hooks/use-eink-safe-color';
 import {
     formatI18nTemplate,
+    getThemeInlineTokenColors,
     tFallback,
 } from '@mindwtr/core';
 import type { ProjectSequenceTaskCue, Task, TaskRowMeta, TaskRowMetaPart } from '@mindwtr/core';
@@ -96,6 +97,8 @@ export function SwipeableTaskItemContent({
 }: SwipeableTaskItemContentProps) {
     const isReference = task.status === 'reference';
     const einkSafe = useEinkSafeColor();
+    const themePreset = useThemePreset();
+    const inlineTokenColors = getThemeInlineTokenColors(themePreset);
 
 
     const [checklistDraft, setChecklistDraft] = useState('');
@@ -189,7 +192,7 @@ export function SwipeableTaskItemContent({
                 return (
                     <CompactText
                         key="project-deadline"
-                        style={[styles.metaText, styles.projectDeadlineText]}
+                        style={[styles.metaText, styles.projectDeadlineText, { color: tc.warning }]}
                         numberOfLines={2}
                     >
                         {part.text}
@@ -211,7 +214,11 @@ export function SwipeableTaskItemContent({
                     children: (
                         <>
                             <CompactText
-                                style={[styles.metaText, isContext ? styles.contextText : styles.tagText]}
+                                style={[
+                                    styles.metaText,
+                                    isContext ? styles.contextText : styles.tagText,
+                                    { color: isContext ? inlineTokenColors.context : inlineTokenColors.tag },
+                                ]}
                                 numberOfLines={2}
                             >
                                 {part.text}
@@ -295,7 +302,7 @@ export function SwipeableTaskItemContent({
                 return (
                     <CompactText
                         key="date-issue"
-                        style={[styles.metaText, styles.dateIssueText]}
+                        style={[styles.metaText, styles.dateIssueText, { color: tc.warning }]}
                         numberOfLines={1}
                     >
                         {part.text}
@@ -385,10 +392,16 @@ export function SwipeableTaskItemContent({
                 isMaterial ? { borderRadius: shape.large } : undefined,
                 { backgroundColor: tc.taskItemBg },
                 { borderWidth: 1, borderColor: tc.border },
-                isAvailableNextAction && !selectionMode && {
-                    backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : 'rgba(59, 130, 246, 0.05)',
-                    borderColor: isDark ? 'rgba(59, 130, 246, 0.34)' : 'rgba(59, 130, 246, 0.24)',
-                },
+                isAvailableNextAction && !selectionMode && (
+                    themePreset === 'eink'
+                        ? { backgroundColor: tc.taskItemBg, borderColor: tc.border }
+                        : themePreset && themePreset !== 'default'
+                            ? { backgroundColor: `${tc.tint}14`, borderColor: `${tc.tint}55` }
+                            : {
+                                backgroundColor: isDark ? 'rgba(59, 130, 246, 0.08)' : 'rgba(59, 130, 246, 0.05)',
+                                borderColor: isDark ? 'rgba(59, 130, 246, 0.34)' : 'rgba(59, 130, 246, 0.24)',
+                            }
+                ),
                 showFocusHighlight && canShowFocusToggle && task.isFocusedToday && !selectionMode && { borderWidth: 2, borderColor: tc.tint },
                 isHighlighted && !selectionMode && { borderWidth: 2, borderColor: tc.tint },
                 selectionMode && { borderWidth: 2, borderColor: isMultiSelected ? tc.tint : tc.border },

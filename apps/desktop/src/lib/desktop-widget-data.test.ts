@@ -140,4 +140,13 @@ describe('buildDesktopWidgetPayload', () => {
         expect(payload.themeMode).toBe('dark');
         expect(payload.palette.text).toBe('#F9FAFB');
     });
+
+    it('resolves named preset palettes such as catppuccin-macchiato', () => {
+        const data: AppData = { ...makeData([]), settings: { theme: 'catppuccin-macchiato' } };
+        const payload = buildDesktopWidgetPayload(data, 'en', false);
+        expect(payload.palette.background).toBe('#24273A');
+        expect(payload.palette.card).toBe('#363A4F');
+        expect(payload.palette.accent).toBe('#C6A0F6');
+        expect(payload.palette.onAccent).toBe('#24273A');
+    });
 });

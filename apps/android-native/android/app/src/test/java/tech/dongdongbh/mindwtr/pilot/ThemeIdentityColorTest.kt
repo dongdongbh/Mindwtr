@@ -37,4 +37,14 @@ class ThemeIdentityColorTest {
         assertEquals(Color(0xFFF59E0B), trayButtonColor(light, "focus"))
         assertEquals(Color(0xFFEF4444), trayButtonColor(light, "delete"))
     }
+
+    @Test fun catppuccinMacchiatoUsesPaletteTokensForStarDeleteContextAndTag() {
+        val catppuccin = mindwtrTheme(reply("catppuccin-macchiato", "catppuccin-macchiato"), systemDark = true)
+        assertEquals(Color(0xFFEED49F), catppuccin.star)
+        assertEquals(Color(0xFFEED49F), trayButtonColor(catppuccin, "focus"))
+        assertEquals(Color(0xFFED8796), catppuccin.deleteAction)
+        assertEquals(Color(0xFFED8796), trayButtonColor(catppuccin, "delete"))
+        assertEquals(Color(0xFF8AADF4), catppuccin.context)
+        assertEquals(Color(0xFFC6A0F6), catppuccin.tag)
+    }
 }

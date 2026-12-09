@@ -1183,7 +1183,7 @@ export function AgendaView() {
     const todaysFocusSection = focusedCount > 0 ? (
         <div
             data-testid="todays-focus-section"
-            className="rounded-xl border border-border/70 border-l-4 border-l-amber-400 bg-card/70 p-6 shadow-sm dark:border-border/60 dark:border-l-amber-400/80 dark:bg-card/60"
+            className="rounded-xl border border-border/70 border-l-4 border-l-[hsl(var(--focus-star))] bg-card/70 p-6 shadow-sm dark:border-border/60 dark:bg-card/60"
         >
             <h3 className={cn(expandedSections.focus && 'mb-4')}>
                 <button

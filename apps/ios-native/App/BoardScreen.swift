@@ -483,7 +483,7 @@ struct BoardScreen: View {
                     AppChipFlow {
                         if !card.text("projectTitle").isEmpty {
                             badge(card.text("projectTitle"), icon: "folder",
-                                  color: card.text("projectColor").isEmpty ? palette.secondary : Color(hex: card.text("projectColor")))
+                                  color: card.text("projectColor").isEmpty ? palette.secondary : palette.einkSafe(Color(hex: card.text("projectColor"))))
                         }
                         let tokens = (card["tags"] as? [String] ?? []) + (card["contexts"] as? [String] ?? [])
                         ForEach(tokens.indices, id: \.self) { index in badge(tokens[index]) }

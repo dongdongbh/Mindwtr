@@ -1,5 +1,5 @@
 import { getProjectAccentColor } from './task-accent-color';
-import { DEFAULT_AREA_COLOR, einkSafeColor } from './color-constants';
+import { DEFAULT_AREA_COLOR, themeAccentDisplayColor } from './color-constants';
 import { formatTimeEstimateLabel } from './calendar-scheduling';
 import { createDateFormatter, hasTimeComponent, safeParseDate, safeParseDueDate, type DateFormatter, type DateFormattingConfig } from './date';
 import { tFallback, type TranslateFn } from './i18n';
@@ -214,13 +214,13 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
             kind: 'project',
             text: section ? `${project.title} · ${section.title}` : project.title,
             projectId: project.id,
-            dotColor: einkSafeColor(getProjectAccentColor(project, new Map(projectArea ? [[projectArea.id, projectArea]] : []), input.themePreset) ?? DEFAULT_AREA_COLOR, input.themePreset),
+            dotColor: themeAccentDisplayColor(getProjectAccentColor(project, new Map(projectArea ? [[projectArea.id, projectArea]] : []), input.themePreset) ?? DEFAULT_AREA_COLOR, input.themePreset),
         });
     }
 
 
     if ((isReference || !project) && area) {
-        add({ kind: 'area', text: area.name, dotColor: einkSafeColor(area.color || DEFAULT_AREA_COLOR, input.themePreset) });
+        add({ kind: 'area', text: area.name, dotColor: themeAccentDisplayColor(area.color || DEFAULT_AREA_COLOR, input.themePreset) });
     }
     if (!isReference && input.projectDeadlineLabel) {
         add({ kind: 'projectDeadline', text: input.projectDeadlineLabel });

@@ -17,7 +17,7 @@ import { useAndroidActivitySession } from '@/hooks/use-android-activity-session'
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useThemeColors } from '@/hooks/use-theme-colors';
 import { useThemeTokens } from '@/hooks/use-theme-tokens';
-import { useEinkSafeColor } from '@/hooks/use-eink-safe-color';
+import { useEinkSafeColor, useThemePreset } from '@/hooks/use-eink-safe-color';
 import { MOBILE_HOME_TAB_ROUTE } from '@/lib/home-route';
 import { useLanguage } from '../../../contexts/language-context';
 import {
@@ -226,6 +226,7 @@ function MoreNavigationSheet({
 }) {
   const reducedMotion = useReducedMotion();
   const adaptiveWindow = useAdaptiveWindow();
+  const themePreset = useThemePreset();
   const sheetTranslateY = useRef(new Animated.Value(adaptiveWindow.height)).current;
   const lastCloseRequestIdRef = useRef(closeRequestId);
   const wasVisibleRef = useRef(false);
@@ -323,7 +324,7 @@ function MoreNavigationSheet({
   if (!visible) return null;
 
 
-  const menu = buildMoreMenuModel({ quickAccessView, savedSearches, t });
+  const menu = buildMoreMenuModel({ quickAccessView, savedSearches, t, themePreset });
   const primaryItems = menu.primary.map(toMoreDestination);
   const secondaryItems = menu.utilities.map(toMoreDestination);
 

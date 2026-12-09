@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -138,7 +139,9 @@ class RnSwitchProps(val trackOff: Color, val trackOn: Color, val thumbOff: Color
 
 @Immutable
 class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial: Boolean, private val statuses: Map<String, StatusColors>, private val priorities: Map<String, Color>,
-                   val isEink: Boolean = false, focusTintAlpha: Float = 0.10f) {
+                   val isEink: Boolean = false, focusTintAlpha: Float = 0.10f, val preset: String? = null) {
+
+    private val isNamedPreset = preset != null && preset != "default"
 
     fun identityColorOrNull(hex: String?): Color? = coreColorOrNull(hex)?.let(::einkSafe)
 
@@ -151,17 +154,41 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
     val rowRadius = if (isMaterial) 16.dp else 14.dp
     val captureRadius = if (isMaterial) 16.dp else 10.dp
 
-    val star = einkSafe(rgb("#F59E0B"))
-    val attention = rgb("#F59E0B")
+    val star = colors.warning
+    val attention = colors.warning
 
-    val context = rgb("#3B82F6")
-    val tag = rgb("#7C3AED")
-    val metaAmber = rgb("#F59E0B")
+    val context = when (preset) {
+        "eink" -> ICON_MASK
+        "catppuccin-macchiato" -> rgb("#8AADF4")
+        "nord" -> rgb("#88C0D0")
+        "dracula" -> rgb("#8BE9FD")
+        "gruvbox-dark" -> rgb("#83A598")
+        "gruvbox-light" -> rgb("#076678")
+        "sepia" -> rgb("#2E8CB8")
+        "oled" -> rgb("#60A5FA")
+        else -> rgb("#3B82F6")
+    }
+    val tag = when (preset) {
+        "eink" -> ICON_MASK
+        "catppuccin-macchiato" -> rgb("#C6A0F6")
+        "nord" -> rgb("#B48EAD")
+        "dracula" -> rgb("#BD93F9")
+        "gruvbox-dark" -> rgb("#D3869B")
+        "gruvbox-light" -> rgb("#8F3F71")
+        "sepia" -> rgb("#8C5EBA")
+        "oled" -> rgb("#A78BFA")
+        else -> rgb("#7C3AED")
+    }
+    val metaAmber = colors.warning
 
-    val projectWaiting = rgb("#F59E0B")
-    val projectSomeday = rgb("#A855F7")
+    val projectWaiting = if (isNamedPreset) status("waiting").text else rgb("#F59E0B")
+    val projectSomeday = if (isNamedPreset) status("someday").text else rgb("#A855F7")
 
     val onAction = rgb("#FFFFFF")
+
+    fun onActionSurface(fill: Color): Color = if (!isEink && isDark && fill.luminance() > 0.42f) colors.onTint else onAction
+
+    val transparent = rgba(0, 0, 0, 0f)
 
     val scrim = rgba(0, 0, 0, 0.35f)
 
@@ -204,26 +231,26 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
     val focusRowBg = if (isEink) colors.taskItemBg else colors.tint.copy(alpha = focusTintAlpha).compositeOver(colors.taskItemBg)
     val focusRowBorderWidth = if (isEink) 2.dp else 1.dp
 
-    val availableBg = if (isDark) rgba(59, 130, 246, 0.08f) else rgba(59, 130, 246, 0.05f)
-    val availableBorder = if (isDark) rgba(59, 130, 246, 0.34f) else rgba(59, 130, 246, 0.24f)
+    val availableBg = if (isEink) colors.taskItemBg else if (isNamedPreset) wash(colors.tint, 0.05f, 0.08f) else if (isDark) rgba(59, 130, 246, 0.08f) else rgba(59, 130, 246, 0.05f)
+    val availableBorder = if (isEink) colors.border else if (isNamedPreset) wash(colors.tint, 0.24f, 0.34f) else if (isDark) rgba(59, 130, 246, 0.34f) else rgba(59, 130, 246, 0.24f)
 
     val sheetScrim = rgba(0, 0, 0, 0.36f)
     val overflowScrim = rgba(0, 0, 0, 0.28f)
 
     val tintWash = colors.tint.copy(alpha = 0x20 / 255f)
 
-    val waitingStat = rgb("#F59E0B")
-    val somedayStat = rgb("#8B5CF6")
-    val gray = rgb("#6B7280")
+    val waitingStat = if (isNamedPreset) status("waiting").text else rgb("#F59E0B")
+    val somedayStat = if (isNamedPreset) status("someday").text else rgb("#8B5CF6")
+    val gray = if (isNamedPreset) colors.secondaryText else rgb("#6B7280")
 
-    val restoreAction = rgb("#3B82F6")
-    val deleteAction = rgb("#EF4444")
+    val restoreAction = if (isNamedPreset) colors.tint else rgb("#3B82F6")
+    val deleteAction = colors.danger
 
-    val trashRestore = rgb("#22C55E")
+    val trashRestore = if (isNamedPreset) colors.success else rgb("#22C55E")
 
     val chipBadge = if (isDark) rgba(255, 255, 255, 0.12f) else rgba(0, 0, 0, 0.08f)
 
-    val reviewProgress = rgb("#3B82F6")
+    val reviewProgress = if (isNamedPreset) colors.tint else rgb("#3B82F6")
     val railCurrent = colors.tint.copy(alpha = 0x1A / 255f)
     val railDone = colors.success.copy(alpha = 0x1A / 255f)
     val railDoneBorder = colors.success.copy(alpha = 0x66 / 255f)
@@ -235,25 +262,25 @@ class MindwtrTheme(val colors: ThemeColors, val isDark: Boolean, val isMaterial:
     fun wash(color: Color, light: Float, dark: Float): Color = color.copy(alpha = if (isDark) dark else light)
 
 
-    val manageButton = rgb("#2563EB")
-    val swatchBorder = rgba(15, 23, 42, 0.15f)
-    val swatchSelected = rgb("#0F172A")
+    val manageButton = if (isNamedPreset) colors.tint else rgb("#2563EB")
+    val swatchBorder = if (isDark) colors.border else rgba(15, 23, 42, 0.15f)
+    val swatchSelected = colors.text
     val settingsScrim = rgba(0, 0, 0, 0.4f)
 
-    val settingsLink = rgb("#3B82F6")
+    val settingsLink = if (isNamedPreset) colors.tint else rgb("#3B82F6")
 
-    val exportAction = rgb("#3B82F6")
+    val exportAction = if (isNamedPreset) colors.tint else rgb("#3B82F6")
 
     val feedbackScrim = rgba(0, 0, 0, 0.42f)
 
     val analyticsSwitch = RnSwitchProps(rgb("#767577"), rgb("#71717A"), rgb("#F4F4F5"), rgb("#F4F4F5"))
 
     val feedbackSwitch = RnSwitchProps(colors.border, colors.tint.copy(alpha = 0x66 / 255f), colors.secondaryText, colors.tint)
-    val settingsCheck = rgb("#3B82F6")
+    val settingsCheck = if (isNamedPreset) colors.tint else rgb("#3B82F6")
 
     val captureSave = rgb("#3B82F6")
-    val nowLine = rgb("#EF4444")
-    val blockText = rgb("#FFFFFF")
+    val nowLine = colors.danger
+    val blockText = if (!isEink && isDark && colors.tint.luminance() > 0.42f) colors.onTint else rgb("#FFFFFF")
     val composerScrim = rgba(0, 0, 0, 0.55f)
 
     val alertScrim = rgba(0, 0, 0, 0.58f)
@@ -288,7 +315,12 @@ fun mindwtrTheme(reply: ThemeChoice.Reply?, systemDark: Boolean): MindwtrTheme {
         else -> if (dark) DARK else LIGHT
     }
     val statuses = reply?.let { if (dark) it.statusDark else it.statusLight }.orEmpty()
-    return MindwtrTheme(colors, dark, material, statuses, reply?.priority.orEmpty(), preset == "eink", focusTintAlpha(preset, dark))
+    val priorities = if (reply?.mode == "system-oled" && dark) {
+        mapOf("urgent" to rgb("#F87171"), "high" to rgb("#FB923C"), "medium" to rgb("#FBBF24"), "low" to rgb("#60A5FA"))
+    } else {
+        reply?.priority.orEmpty()
+    }
+    return MindwtrTheme(colors, dark, material, statuses, priorities, preset == "eink", focusTintAlpha(preset, dark), preset)
 }
 
 private fun focusTintAlpha(preset: String?, dark: Boolean): Float = when {

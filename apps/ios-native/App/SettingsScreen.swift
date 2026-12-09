@@ -3667,7 +3667,7 @@ struct SettingsScreen: View {
     private var unassignedAreaRow: some View {
         let row = model.manageSettings.object("areas").object("unassigned")
         return HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 6).fill(Color(hex: row.text("color")))
+            RoundedRectangle(cornerRadius: 6).fill(palette.einkSafe(Color(hex: row.text("color"))))
                 .frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.text("label")).rnFont(15, .semibold).foregroundStyle(palette.text)
@@ -3798,7 +3798,7 @@ struct SettingsScreen: View {
     private var newAreaRow: some View {
         let row = model.manageSettings.object("areas").object("newArea")
         return HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 6).fill(Color(hex: row.text("color")))
+            RoundedRectangle(cornerRadius: 6).fill(palette.einkSafe(Color(hex: row.text("color"))))
                 .frame(width: 24, height: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(row.text("label")).rnFont(15, .semibold).foregroundStyle(palette.text)

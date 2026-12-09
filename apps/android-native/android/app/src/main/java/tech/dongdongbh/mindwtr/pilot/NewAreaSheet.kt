@@ -45,15 +45,15 @@ import org.json.JSONObject
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewAreaSheet(model: InboxViewModel, sheet: JSONObject) = with(model) {
-    val c = LocalTheme.current.colors
+    val theme = LocalTheme.current
+    val c = theme.colors
     LaunchedEffect(projects, busy) { if (!busy) readNewArea() }
     BackHandler(onBack = ::closeNewArea)
 
     val enabled = sheet.has("newArea") && writable && !busy && failedAction == null
     val draft = newAreaDraft
     val colors = sheet.optJSONArray("colors")?.let { list -> List(list.length()) { list.getString(it) } }.orEmpty()
-    val danger = Color(0xFFEF4444)
-    Box(Modifier.fillMaxSize().background(LocalTheme.current.pickerScrim).pointerInput(Unit) { detectTapGestures { closeNewArea() } }
+    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeNewArea() } }
         .imePadding().padding(20.dp).semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(min = 280.dp, max = 360.dp).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -70,14 +70,14 @@ fun NewAreaSheet(model: InboxViewModel, sheet: JSONObject) = with(model) {
                     }
                 })
             draft.check?.takeIf { it.optBoolean("nameTaken") }?.menuText("message")?.let {
-                Text(it, style = rnText(12, 400), color = danger, modifier = Modifier.padding(top = 8.dp))
+                Text(it, style = rnText(12, 400), color = c.danger, modifier = Modifier.padding(top = 8.dp))
             }
             val chosen = draft.color ?: colors.firstOrNull()
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (color in colors) {
                     val label = "${t("projects.color")}: $color"
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(coreColorOrNull(color) ?: c.tint)
-                        .rnBorder(2.dp, if (chosen == color) Color.Black else Color.Transparent, CircleShape)
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(theme.identityColorOrNull(color) ?: c.tint)
+                        .rnBorder(2.dp, if (chosen == color) theme.swatchSelected else theme.transparent, CircleShape)
                         .clickable(enabled = enabled, role = Role.Button) { pickNewAreaColor(color) }
                         .semantics { contentDescription = label; selected = chosen == color }.testTag("project-area-new-color-$color"))
                 }

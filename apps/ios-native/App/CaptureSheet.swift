@@ -535,7 +535,7 @@ struct CaptureSheet: View {
             optionChip("capture-priority", label: priority.text("accessibilityLabel"), text: priority.text("label"),
                        action: { model.openCapturePicker("priority") }, reset: priority.object("reset")) {
                 AppIcon(name: "flag", size: 16)
-                    .foregroundStyle(priority.text("value").isEmpty ? palette.text : Color(hex: model.theme.object("priority").text(priority.text("value"))))
+                    .foregroundStyle(priority.text("value").isEmpty ? palette.text : palette.priorityColor(model.theme, priority.text("value")))
             }
         }
     }
@@ -723,7 +723,7 @@ private struct CaptureChoicePicker: View {
             HStack(spacing: 8) {
                 if model.capturePickerKind == "priority" {
                     AppIcon(name: "flag", size: 16)
-                        .foregroundStyle(item.text("value").isEmpty ? palette.text : Color(hex: model.theme.object("priority").text(item.text("value"))))
+                        .foregroundStyle(item.text("value").isEmpty ? palette.text : palette.priorityColor(model.theme, item.text("value")))
                 }
                 Text(item.text("label")).rnFont(14, .semibold).foregroundStyle(palette.text)
                 Spacer(minLength: 0)
