@@ -85,19 +85,22 @@ function parseComparator(value: string): { comparator: SearchComparator | null; 
     return { comparator: match[1] as SearchComparator, rest: match[2].trim() };
 }
 
-function parseRelativeDate(expr: string, now: Date): Date | null {
+function parseRelativeDate(expr: string, now: Date, defaultPast = false): Date | null {
     const raw = expr.trim().toLowerCase();
     if (raw === 'today') return startOfDay(now);
     if (raw === 'tomorrow') return startOfDay(addDays(now, 1));
+    if (raw === 'yesterday') return startOfDay(addDays(now, -1));
 
-    const relMatch = raw.match(/^(\d+)\s*(d|day|days|w|week|weeks|m|month|months|y|year|years)$/);
+    const relMatch = raw.match(/^([+-])?(\d+)\s*(d|day|days|w|week|weeks|m|month|months|y|year|years)$/);
     if (relMatch) {
-        const amount = Number(relMatch[1]);
-        const unit = relMatch[2];
-        if (unit.startsWith('d')) return addDays(now, amount);
-        if (unit.startsWith('w')) return addWeeks(now, amount);
-        if (unit.startsWith('m')) return addMonths(now, amount);
-        if (unit.startsWith('y')) return addYears(now, amount);
+        const sign = relMatch[1];
+        const amount = Number(relMatch[2]);
+        const unit = relMatch[3];
+        const signedAmount = sign === '-' ? -amount : sign === '+' ? amount : (defaultPast ? -amount : amount);
+        if (unit.startsWith('d')) return addDays(now, signedAmount);
+        if (unit.startsWith('w')) return addWeeks(now, signedAmount);
+        if (unit.startsWith('m')) return addMonths(now, signedAmount);
+        if (unit.startsWith('y')) return addYears(now, signedAmount);
     }
 
     if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
@@ -223,7 +226,13 @@ function isNoneTerm(term: SearchTerm): boolean {
     return !term.comparator && term.value.trim().toLowerCase() === 'none';
 }
 
-function matchDateField(dateStr: string | undefined, comparator: SearchComparator | null, value: string, now: Date): boolean {
+function matchDateField(
+    dateStr: string | undefined,
+    comparator: SearchComparator | null,
+    value: string,
+    now: Date,
+    defaultPast = false,
+): boolean {
     const normalized = value.trim().toLowerCase();
     if (!comparator && normalized === 'none') {
         return !hasValidDate(dateStr);
@@ -234,7 +243,7 @@ function matchDateField(dateStr: string | undefined, comparator: SearchComparato
 
     const { comparator: cmp, rest } = parseComparator(value);
     const effectiveComparator = comparator || cmp || '=';
-    const target = parseRelativeDate(rest, now);
+    const target = parseRelativeDate(rest, now, defaultPast);
     if (!target) return false;
 
     if (effectiveComparator === '=') {
@@ -327,7 +336,7 @@ export function matchesTask(term: SearchTerm, task: Task, projectById: Map<strin
         if (field === 'due') result = matchDueDateField(task.dueDate, term.comparator, value, now);
         else if (field === 'start') result = matchDateField(task.startTime, term.comparator, value, now);
         else if (field === 'review') result = matchDateField(task.reviewAt, term.comparator, value, now);
-        else if (field === 'created') result = matchDateField(task.createdAt, term.comparator, value, now);
+        else if (field === 'created') result = matchDateField(task.createdAt, term.comparator, value, now, true);
     } else {
 
         result = matchesText(task.title, `${field}:${value}`)
@@ -353,7 +362,7 @@ export function matchesProject(term: SearchTerm, project: Project, now: Date): b
     } else if (field === 'review') {
         result = matchDateField(project.reviewAt, term.comparator, value, now);
     } else if (field === 'created') {
-        result = matchDateField(project.createdAt, term.comparator, value, now);
+        result = matchDateField(project.createdAt, term.comparator, value, now, true);
     } else {
         result = matchesText(project.title, `${field}:${value}`) || matchesText(project.supportNotes, `${field}:${value}`);
     }

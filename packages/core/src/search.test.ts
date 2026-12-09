@@ -670,4 +670,84 @@ describe('search', () => {
         expect(filterTasksBySearch(tasks, projects, 'status:done -project:none', now).map((t) => t.id)).toEqual(['done-project']);
         expect(filterProjectsBySearch(projects, 'project:none', now)).toEqual([]);
     });
+
+    it('treats relative offsets on created: as past dates and supports yesterday and signed offsets', () => {
+        const now = new Date('2026-12-09T12:00:00Z');
+        const tasks: Task[] = [
+            {
+                id: 'fresh',
+                title: 'Fresh task',
+                status: 'inbox',
+                tags: [],
+                contexts: [],
+                dueDate: '2026-12-12T09:00:00Z',
+                createdAt: '2026-12-09T06:00:00Z',
+                updatedAt: '2026-12-09T06:00:00Z',
+            },
+            {
+                id: 'yesterday',
+                title: 'Yesterday task',
+                status: 'next',
+                tags: [],
+                contexts: [],
+                dueDate: '2026-12-07T09:00:00Z',
+                createdAt: '2026-12-08T10:00:00Z',
+                updatedAt: '2026-12-08T10:00:00Z',
+            },
+            {
+                id: 'week',
+                title: 'Ten day old task',
+                status: 'next',
+                tags: [],
+                contexts: [],
+                dueDate: '2026-12-01T09:00:00Z',
+                createdAt: '2026-11-29T12:00:00Z',
+                updatedAt: '2026-11-29T12:00:00Z',
+            },
+            {
+                id: 'ancient',
+                title: 'Old task',
+                status: 'next',
+                tags: [],
+                contexts: [],
+                dueDate: '2026-12-25T09:00:00Z',
+                createdAt: '2026-10-20T12:00:00Z',
+                updatedAt: '2026-10-20T12:00:00Z',
+            },
+        ];
+        const projects: Project[] = [
+            {
+                id: 'p-recent',
+                title: 'Recent project',
+                status: 'active',
+                color: '#3b82f6',
+                order: 0,
+                tagIds: [],
+                createdAt: '2026-12-05T12:00:00Z',
+                updatedAt: '2026-12-05T12:00:00Z',
+            },
+            {
+                id: 'p-old',
+                title: 'Old project',
+                status: 'active',
+                color: '#3b82f6',
+                order: 1,
+                tagIds: [],
+                createdAt: '2026-11-01T12:00:00Z',
+                updatedAt: '2026-11-01T12:00:00Z',
+            },
+        ];
+
+        expect(filterTasksBySearch(tasks, projects, 'created:>=30d', now).map((t) => t.id)).toEqual(['fresh', 'yesterday', 'week']);
+        expect(filterTasksBySearch(tasks, projects, 'created:<1d', now).map((t) => t.id)).toEqual(['yesterday', 'week', 'ancient']);
+        expect(filterTasksBySearch(tasks, projects, 'created:>1d', now).map((t) => t.id)).toEqual(['fresh']);
+        expect(filterTasksBySearch(tasks, projects, 'created:today', now).map((t) => t.id)).toEqual(['fresh']);
+        expect(filterTasksBySearch(tasks, projects, 'created:yesterday', now).map((t) => t.id)).toEqual(['yesterday']);
+        expect(filterTasksBySearch(tasks, projects, 'created:1d', now).map((t) => t.id)).toEqual(['yesterday']);
+        expect(filterTasksBySearch(tasks, projects, 'created:>=-7d', now).map((t) => t.id)).toEqual(['fresh', 'yesterday']);
+        expect(filterProjectsBySearch(projects, 'created:>=7d', now).map((p) => p.id)).toEqual(['p-recent']);
+        expect(filterProjectsBySearch(projects, 'created:<7d', now).map((p) => p.id)).toEqual(['p-old']);
+        expect(filterTasksBySearch(tasks, projects, 'due:<=7d', now).map((t) => t.id)).toEqual(['fresh', 'yesterday', 'week']);
+        expect(filterTasksBySearch(tasks, projects, 'due:>=-7d due:<today', now).map((t) => t.id)).toEqual(['yesterday']);
+    });
 });
