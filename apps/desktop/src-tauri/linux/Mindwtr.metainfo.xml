@@ -88,6 +88,25 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
+    <release version="1.4.0-rc.2" date="2026-12-10">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0-rc.2</url>
+      <description>
+        <p>Mindwtr 1.4.0-rc.2 brings safer sync setup, a form-style task editor and project tools for Linux testers.</p>
+        <p xml:lang="de">Mindwtr 1.4.0-rc.2 bringt eine sicherere Sync-Einrichtung, einen Aufgabeneditor im Formularstil und Projektwerkzeuge für Linux-Testende.</p>
+        <ul>
+          <li>Ask whether to encrypt an unencrypted sync location instead of stopping sync, and list the first good sync after a failure in Sync history.</li>
+          <li xml:lang="de">Bei einem unverschlüsselten Sync-Ziel nachfragen, ob es verschlüsselt werden soll, statt den Sync anzuhalten, und den ersten erfolgreichen Sync nach einem Fehler im Sync-Verlauf zeigen.</li>
+          <li>Edit tasks in one-line form rows and record your own global quick add shortcut.</li>
+          <li xml:lang="de">Aufgaben in einzeiligen Formularzeilen bearbeiten und ein eigenes globales Tastenkürzel für die Schnellerfassung aufnehmen.</li>
+          <li>Convert a section to a project or move it to another project, and manage Areas in Settings.</li>
+          <li xml:lang="de">Einen Abschnitt in ein Projekt umwandeln oder in ein anderes Projekt verschieben und Bereiche in den Einstellungen verwalten.</li>
+          <li>Fold Board columns, import from Microsoft To Do and remove leftover temporary attachment files.</li>
+          <li xml:lang="de">Board-Spalten einklappen, aus Microsoft To Do importieren und übrig gebliebene temporäre Anhangsdateien entfernen.</li>
+          <li>Keep WebKitGTK DMABUF rendering on KMS-ready NVIDIA systems.</li>
+          <li xml:lang="de">WebKitGTK-DMABUF-Rendering auf KMS-fähigen NVIDIA-Systemen beibehalten.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.0-rc.1" date="2026-12-02">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0-rc.1</url>
       <description>
