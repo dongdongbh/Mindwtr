@@ -1011,15 +1011,11 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                     className="mt-3 space-y-1 pl-1"
                                     onPointerDown={(e) => e.stopPropagation()}
                                 >
-                                    {
-
-
-                                                                                                     }
                                     {(task.checklist || []).map((item, index) => (
                                         <div
                                             key={item.id || index}
                                             className={cn(
-                                                "w-full flex items-center gap-2 text-left text-xs text-muted-foreground rounded px-1.5 py-1 hover:bg-muted/60 transition-colors",
+                                                "w-full flex items-start gap-2 text-left text-xs text-muted-foreground rounded px-1.5 py-1 hover:bg-muted/60 transition-colors",
                                                 readOnly ? "hover:bg-transparent" : "cursor-pointer"
                                             )}
                                             onClick={(event) => {
@@ -1030,7 +1026,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         >
                                             <button
                                                 type="button"
-                                                className="shrink-0 flex items-center justify-center"
+                                                className="shrink-0 flex h-4 items-center justify-center"
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     if (readOnly) return;
@@ -1053,7 +1049,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             </button>
                                             <InlineMarkdown
                                                 markdown={item.title}
-                                                className={cn(item.isCompleted && "line-through")}
+                                                className={cn("min-w-0 [overflow-wrap:anywhere]", item.isCompleted && "line-through")}
                                             />
                                         </div>
                                     ))}

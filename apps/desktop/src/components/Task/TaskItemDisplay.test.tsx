@@ -1254,6 +1254,8 @@ describe('TaskItemDisplay', () => {
         expect(container.textContent).toContain('Draft spec');
         expect(container.textContent).not.toContain('**');
         expect(container.textContent).not.toContain('](');
+        const checklistTitle = queryByRole('link', { name: 'spec' })?.closest('span');
+        expect(checklistTitle).toHaveClass('min-w-0', '[overflow-wrap:anywhere]');
     });
 
     it('wraps expanded context and tag metadata groups', () => {

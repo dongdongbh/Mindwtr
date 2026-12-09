@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: a long checklist item in an expanded task, such as a URL, now wraps inside the row. The hover highlight covers every line, and the list no longer scrolls sideways. (#1665)
+
 - Dates: when two quick date buttons fall on the same day, only the first one shows as selected. For example, on a Sunday "Tomorrow" and "Next week" are both Monday. Before, both looked selected, and tapping "Next week" cleared the due date instead of keeping Monday.
 
 - Desktop: with Show task age on, every task row that shows details now shows the task's age, not only the row you clicked. Hover the age to see the exact date and time the task was captured. (#1655)
