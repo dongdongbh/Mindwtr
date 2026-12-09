@@ -2,7 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import { ArrowRight, CalendarDays, Circle, FolderOpen, RotateCcw, Star, Trash2, type LucideIcon } from 'lucide-react-native';
 import { formatI18nTemplate, tFallback, type TaskRowSwipeAction, type TaskRowSwipeActionId } from '@mindwtr/core';
-import { useOptionalTheme, useOptionalThemeColors } from '../../hooks/use-optional-theme';
+import { useOptionalTheme } from '../../hooks/use-optional-theme';
+import { useOptionalThemeColors } from '../../hooks/use-optional-theme-colors';
 import type { ThemeColors } from '../../hooks/use-theme-colors';
 
 import { AppPressable } from '../app-pressable';

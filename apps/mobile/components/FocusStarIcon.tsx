@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Star } from 'lucide-react-native';
-import { useOptionalThemeColors } from '../hooks/use-optional-theme';
+import { useOptionalThemeColors } from '../hooks/use-optional-theme-colors';
 
 export const FOCUS_STAR_COLOR = '#F59E0B';
 
