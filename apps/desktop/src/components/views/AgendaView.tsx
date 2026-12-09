@@ -17,7 +17,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSo
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
     getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
-import { DEFAULT_FOCUS_SORT_BY } from '@mindwtr/core';
+import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
 import { buildAdvancedChips, buildSelectionChips, type ActiveFilterChipDeps } from './list/active-filter-chips';
@@ -1512,7 +1512,7 @@ export function AgendaView() {
 
                 {sections.upcoming.length > 0 && (
                     <AgendaCollapsibleSection
-                        title={tFallback(t, 'agenda.upcoming', 'Upcoming')}
+                        title={getFocusUpcomingSectionTitle((key) => { const value = t(key); return value === key ? undefined : value; })}
                         icon={CalendarDays}
                         color="text-muted-foreground"
                         count={sections.upcoming.length}

@@ -3,7 +3,7 @@
   "command": "cd apps/mobile && TZ=UTC MINDWTR_CAPTURE_FOCUS_CONTROLS=1 bunx vitest run lib/focus-controls-parity.test.tsx",
   "capturedAt": "6cb44d10c5b45fbdd2ef54bd441050e1d0a01948",
   "sourceState": "The harness file was added to a checkout of that commit before any other change; the RN Focus screen, filter sheet and selections hook were unchanged.",
-  "manualAdjustment": "2026-09-24: moved the existing Next Actions section before Review Due in 74 observations for Focus #1281; original RN capture inputs and section content are unchanged. This was not recaptured from runtime.",
+  "manualAdjustment": "2026-12-09: the 44 Upcoming section titles now read \"Upcoming · Next 7 Days\" (feedback 56e251f2); section content is unchanged. 2026-09-24: moved the existing Next Actions section before Review Due in 74 observations for Focus #1281; original RN capture inputs and section content are unchanged. This was not recaptured from runtime.",
   "recapture": "2026-09-26 (task rn-focus-menu-bugs-20260924-01): recaptured with MINDWTR_CAPTURE_FOCUS_CONTROLS=1 after two RN fixes. (1) useTaskFilterSelections drops an applied saved filter's selections for hidden sections: observations 1-3 of \"priority rules with priorities off\" now show priorities [] and More filters \"All\". (2) markSavedFilterDeleted changes only the deleted entry: observations 2-3 of \"delete saved filters\" now write sf-list with its stored view \"list\" in stored order, so \"List only\" no longer appears in the Focus saved row. Every other observation and every input is byte-identical.",
   "clockRecapture": "2026-09-28: recaptured via MINDWTR_CAPTURE_FOCUS_CONTROLS=1 on 8d0a3267ae002400f992186f2ad1ef7aeadb3b28 after the shared saved-filter store adopted monotonic update clocks. Only one repeated-edit write timestamp advances from .000Z to .001Z; all inputs and other observations are unchanged.",
   "areaSelectionRecapture": " 2026-10-20 (#1421): real RN Focus harness recaptured with the area-selection fix; only Today’s Focus sections/counts and the occupied empty state changed in 47 observations. Empty sibling sections are retained with that occupied header. Occupied slots are global before criteria; no inputs, writes, nonempty sibling sections, or other behavior changed.",
@@ -976,7 +976,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -1248,7 +1248,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -7604,7 +7604,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -7876,7 +7876,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -8718,7 +8718,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -8988,7 +8988,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -9258,7 +9258,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -9528,7 +9528,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -9798,7 +9798,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -10068,7 +10068,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -10338,7 +10338,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -10613,7 +10613,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -10908,7 +10908,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -11222,7 +11222,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -11556,7 +11556,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -11911,7 +11911,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -12285,7 +12285,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -12679,7 +12679,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -13090,7 +13090,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -13527,7 +13527,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -13779,7 +13779,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -14031,7 +14031,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -14281,7 +14281,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -14815,7 +14815,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -15086,7 +15086,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -15666,7 +15666,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -15955,7 +15955,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -16459,7 +16459,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -17302,7 +17302,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -17845,7 +17845,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -18117,7 +18117,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -20080,7 +20080,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -22858,7 +22858,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -23237,7 +23237,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -23507,7 +23507,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -23777,7 +23777,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -24022,7 +24022,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -24391,7 +24391,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -26193,7 +26193,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -26706,7 +26706,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -28044,7 +28044,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -29321,7 +29321,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -29920,7 +29920,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"
@@ -30215,7 +30215,7 @@
      },
      {
       "type": "upcoming",
-      "title": "Upcoming",
+      "title": "Upcoming · Next 7 Days",
       "total": 1,
       "items": [
        "u1"

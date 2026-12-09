@@ -366,7 +366,7 @@ describe('AgendaView', () => {
         expect(getByRole('button', { name: /Today\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
         expect(getByRole('button', { name: /Review Due\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
         expect(getByRole('button', { name: /Next Actions\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
-        expect(getByRole('button', { name: /Upcoming\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
+        expect(getByRole('button', { name: /Upcoming · Next 7 Days\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
         expect(getByRole('button', { name: /Projects to review\s*\(1\)/ })).toHaveAttribute('aria-expanded', 'false');
         expect(queryByText('Today task')).not.toBeInTheDocument();
         expect(queryByText('Review task')).not.toBeInTheDocument();
@@ -527,7 +527,7 @@ describe('AgendaView', () => {
 
         const { getByText, queryByText } = renderAgenda();
 
-        expect(getByText('Upcoming')).toBeInTheDocument();
+        expect(getByText('Upcoming · Next 7 Days')).toBeInTheDocument();
         expect(getByText('Deferred prep task')).toBeInTheDocument();
         expect(getByText('Weekly meeting task')).toBeInTheDocument();
         expect(queryByText('Far away task')).not.toBeInTheDocument();

@@ -2781,7 +2781,7 @@ describe('native host contract', () => {
             { key: 'schedule', title: 'Today' },
             { key: 'reviewDue', title: 'Review Due' },
             { key: 'next', title: 'Next Actions' },
-            { key: 'upcoming', title: 'Upcoming' },
+            { key: 'upcoming', title: 'Upcoming · Next 7 Days' },
         ]);
         const visibleIds = result.value.sections.flatMap(({ rows }) => rows.map(({ id }) => id));
         for (const id of ['seq-second', 'parked-someday', 'parked-archived', 'done', 'deleted']) expect(visibleIds).not.toContain(id);
@@ -2851,7 +2851,7 @@ describe('native host contract', () => {
             { key: 'schedule', title: zhHans['focus.schedule'] },
             { key: 'reviewDue', title: zhHans['agenda.reviewDue'] },
             { key: 'next', title: zhHans['focus.nextActions'] },
-            { key: 'upcoming', title: zhHans['agenda.upcoming'] },
+            { key: 'upcoming', title: `${zhHans['agenda.upcoming']} · ${zhHans['review.upcoming14']}` },
         ]);
         expect(chinese.value.revision).not.toBe(english.value.revision);
         expect(host.getFocusSectionWindow({ key: 'next', offset: 0, limit: 1, revision: english.value.revision }))

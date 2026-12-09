@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildFocusPools, buildFocusTaskSections, deriveFocusTaskLists, holdsOverdueOrDueTodayWork, type FocusPools } from './focus-sections';
-import { shouldShowTaskForStart } from './task-utils';
+import { buildFocusPools, buildFocusTaskSections, deriveFocusTaskLists, getFocusUpcomingSectionTitle, holdsOverdueOrDueTodayWork, type FocusPools } from './focus-sections';
+import { shouldShowTaskForStart, UPCOMING_DEFERRED_WINDOW_DAYS } from './task-utils';
 import { computeTodayFocusTasks } from './focus-widget-selection';
 import type { Project, Section, Task } from './types';
 
@@ -254,19 +254,24 @@ describe('computeTodayFocusTasks parity with the screen derivation', () => {
 
 describe('buildFocusTaskSections', () => {
     const task = (id: string) => ({ id, title: id } as unknown as Task);
-    const translate = (key: string) => ({ 'agenda.todaysFocus': 'Starred', 'focus.schedule': 'Today', 'agenda.reviewDue': 'Review', 'focus.nextActions': 'Next', 'agenda.upcoming': 'Soon' } as Record<string, string>)[key];
+    const translate = (key: string) => ({ 'agenda.todaysFocus': 'Starred', 'focus.schedule': 'Today', 'agenda.reviewDue': 'Review', 'focus.nextActions': 'Next', 'agenda.upcoming': 'Soon', 'review.upcoming14': 'This week' } as Record<string, string>)[key];
 
     it('keeps the Focus screen order and only shows the optional sections when they have tasks', () => {
         const full = buildFocusTaskSections({
             focusedTasks: [task('f')], schedule: [task('s')], reviewDue: [], nextActions: [task('n')], upcoming: [task('u')],
         }, translate);
         expect(full.map((section) => [section.key, section.title, section.items.length])).toEqual([
-            ['focus', 'Starred', 1], ['schedule', 'Today', 1], ['reviewDue', 'Review', 0], ['next', 'Next', 1], ['upcoming', 'Soon', 1],
+            ['focus', 'Starred', 1], ['schedule', 'Today', 1], ['reviewDue', 'Review', 0], ['next', 'Next', 1], ['upcoming', 'Soon · This week', 1],
         ]);
 
         const sparse = buildFocusTaskSections({ focusedTasks: [], schedule: [], reviewDue: [], nextActions: [], upcoming: [] }, () => undefined);
         expect(sparse.map((section) => section.key)).toEqual(['schedule', 'reviewDue', 'next']);
         expect(sparse.map((section) => section.title)).toEqual(['Today', 'Review Due', 'Next actions']);
+    });
+
+    it('names the Upcoming window so tasks starting later are not mistaken for missing', () => {
+        expect(UPCOMING_DEFERRED_WINDOW_DAYS).toBe(7);
+        expect(getFocusUpcomingSectionTitle(() => undefined)).toBe('Upcoming · Next 7 Days');
     });
 });
 

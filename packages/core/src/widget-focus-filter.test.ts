@@ -45,7 +45,7 @@ describe('saved Focus widget scope', () => {
         expect(payload.lists['filter:without-person'].items.map(({ id }) => id))
             .toEqual(['today', 'due', 'review', 'available', 'upcoming']);
         expect(payload.lists['filter:without-person'].sections?.map(({ title }) => title))
-            .toEqual(["Today's Focus", 'Today', 'Review Due', 'Next Actions', 'Upcoming']);
+            .toEqual(["Today's Focus", 'Today', 'Review Due', 'Next Actions', 'Upcoming · Next 7 Days']);
         expect(payload.lists['filter:without-person'].totalCount).toBe(5);
     });
 
@@ -65,7 +65,7 @@ describe('saved Focus widget scope', () => {
             ['Review Due', null, ['review']],
             ['Next Actions · @desk', '2', ['available', 'shared']],
             ['Next Actions · @home', '1', ['shared']],
-            ['Upcoming', null, ['upcoming']],
+            ['Upcoming · Next 7 Days', null, ['upcoming']],
         ]);
         expect(list.totalCount).toBe(6);
         const ios = createWidgetPayloadProjection(source, 'en', iosWidgetProjectionOptions({})).build(13);
@@ -79,7 +79,7 @@ describe('saved Focus widget scope', () => {
         const ungrouped = 'group:none:filter%3Awithout-person';
         const override = buildWidgetPayload(source, 'en', { maxItems: 50, listIds: [ungrouped] }).lists[ungrouped];
         expect(override.sections?.map(({ title }) => title))
-            .toEqual(["Today's Focus", 'Today', 'Review Due', 'Next Actions', 'Upcoming']);
+            .toEqual(["Today's Focus", 'Today', 'Review Due', 'Next Actions', 'Upcoming · Next 7 Days']);
     });
 
     it('retains explicit mixed-status Context filters', () => {

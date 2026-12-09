@@ -278,6 +278,10 @@ export interface FocusTaskSection {
 }
 
 
+export function getFocusUpcomingSectionTitle(translate: (key: string) => string | undefined): string {
+    return `${translate('agenda.upcoming') ?? 'Upcoming'} · ${translate('review.upcoming14') ?? 'Next 7 Days'}`;
+}
+
 export function buildFocusTaskSections(
     lists: Pick<FocusTaskLists, 'focusedTasks' | 'schedule' | 'reviewDue' | 'nextActions' | 'upcoming'>,
     translate: (key: string) => string | undefined,
@@ -293,7 +297,7 @@ export function buildFocusTaskSections(
         { key: 'next', title: translate('focus.nextActions') ?? translate('list.next') ?? 'Next actions', items: lists.nextActions },
     );
     if (lists.upcoming.length > 0) {
-        sections.push({ key: 'upcoming', title: translate('agenda.upcoming') ?? 'Upcoming', items: lists.upcoming });
+        sections.push({ key: 'upcoming', title: getFocusUpcomingSectionTitle(translate), items: lists.upcoming });
     }
     return sections;
 }

@@ -106,7 +106,7 @@ describe('Focus bulk selection', () => {
         const view = renderAgenda();
         fireEvent.click(view.getByRole('button', { name: /Today's Focus/ }));
         fireEvent.click(view.getByRole('button', { name: /^Today\(1\)$/ }));
-        fireEvent.click(view.getByRole('button', { name: /^Upcoming\(1\)$/ }));
+        fireEvent.click(view.getByRole('button', { name: /^Upcoming · Next 7 Days\(1\)$/ }));
         fireEvent.click(view.getByRole('button', { name: 'Select' }));
         fireEvent.click(view.getByRole('button', { name: 'Select All' }));
         expect(view.getByText('2 selected - 2 tasks')).toBeInTheDocument();
