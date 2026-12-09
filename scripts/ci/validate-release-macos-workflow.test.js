@@ -228,3 +228,14 @@ test("App Store: the App Group is only baked into the binary, and kept in the ho
   expect(steps[dropIndex].if).toBe("env.HAS_MAS_WIDGET_PROFILE != '1'");
   expect(steps[dropIndex].run).toContain("com.apple.security.application-groups");
 });
+
+test("macOS App Store upload fails closed when the remote build-number lookup fails", () => {
+  const workflow = parse(readFileSync(".github/workflows/release-macos-appstore.yml", "utf8"));
+  const job = Object.values(workflow.jobs)[0];
+  const step = job.steps.find((entry) => entry.name === "Resolve macOS version metadata");
+  expect(step.env.UPLOAD_REQUESTED).toBe("${{ inputs.upload }}");
+  const run = withoutShellComments(step.run);
+  const guard = run.indexOf('[ "${UPLOAD_REQUESTED}" = "true" ] && [ "${REMOTE_LOOKUP_STATUS}" != "ok" ]');
+  expect(guard).toBeGreaterThan(-1);
+  expect(run.indexOf("exit 1", guard)).toBeLessThan(run.indexOf('FINAL_BUILD_NUMBER="${LOCAL_MIN_BUILD}"'));
+});

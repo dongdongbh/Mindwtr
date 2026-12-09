@@ -287,6 +287,7 @@ jobs:
 
       - name: Resolve macOS version metadata
         env:
+          UPLOAD_REQUESTED: ${{ inputs.upload }}
           IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
           IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}
           IOS_ASC_PRIVATE_KEY: ${{ secrets.IOS_ASC_PRIVATE_KEY }}
@@ -369,6 +370,11 @@ jobs:
                 REMOTE_LOOKUP_STATUS="api_error"
               fi
             fi
+          fi
+
+          if [ "${UPLOAD_REQUESTED}" = "true" ] && [ "${REMOTE_LOOKUP_STATUS}" != "ok" ]; then
+            echo "::error::An App Store upload needs a successful remote build-number lookup (status: ${REMOTE_LOOKUP_STATUS}). Rerun the job."
+            exit 1
           fi
 
           REMOTE_MIN_BUILD="$((REMOTE_MAX_BUILD + 1))"
