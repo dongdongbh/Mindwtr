@@ -75,6 +75,12 @@ test("the FOSS entry point fixes or clears every environment value the Gradle bu
   expect(script).toContain("-Pmindwtr.abis=arm64-v8a :app:assembleFossRelease");
 });
 
+test("the FOSS entry point runs Gradle in a UTF-8 locale, so a rebuilder without a locale can read non-ASCII file names", () => {
+  const script = read("apps/android-native/scripts/build-foss-apk.sh");
+  expect(script.indexOf("export LC_ALL=C.UTF-8")).toBeGreaterThan(-1);
+  expect(script.indexOf("export LC_ALL=C.UTF-8")).toBeLessThan(script.indexOf(':app:assembleFossRelease'));
+});
+
 test("the FOSS entry point refuses a checkout whose node_modules came from another install", () => {
   const root = sandbox(["apps/android-native/scripts/build-foss-apk.sh"]);
   const run = () => spawnSync("bash", ["apps/android-native/scripts/build-foss-apk.sh"], {
