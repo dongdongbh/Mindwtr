@@ -5818,6 +5818,39 @@ describe('cloud follow-up after a default-off settings group is switched on with
 });
 
 describe('mid-sync device-local and opted-out settings preservation', () => {
+    const captureRestoreLines = () => {
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { if (payload.context?.releaseCheck === 'v1.4.0/sync-opted-out-settings-restored') lines.push(payload); });
+        return lines;
+    };
+    afterEach(() => setLogger(consoleLogger));
+
+    it('logs nothing for a plain sync with an opted-out group whose remote value differs', async () => {
+        const filter = {
+            id: 'f-local',
+            name: 'Local',
+            view: 'focus' as const,
+            criteria: { contexts: [], tags: [], projects: [], priorities: [], energyLevels: [], timeEstimates: [] },
+            createdAt: STAMP,
+            updatedAt: STAMP,
+        };
+        const local = createData([createTask('t-1', 'Task 1')], {
+            savedFilters: [filter],
+            syncPreferences: { savedFilters: false },
+            syncPreferencesUpdatedAt: { savedFilters: '2026-07-01T00:00:00.000Z' },
+        });
+        const remote = createData([createTask('t-1', 'Task 1'), createTask('t-remote', 'Remote task')], {
+            savedFilters: [{ ...filter, id: 'f-remote', name: 'Remote' }],
+            syncPreferencesUpdatedAt: { savedFilters: '2026-08-01T00:00:00.000Z' },
+        });
+        const { harness, run } = createHarness({ local, remote });
+        const lines = captureRestoreLines();
+
+        expect((await run()).success).toBe(true);
+        expect(harness.persisted.settings.savedFilters?.map((f) => f.id)).toEqual(['f-local']);
+        expect(lines).toEqual([]);
+    });
+
     it('preserves mid-sync edits to opted-out savedFilters and inboxProcessing.defaultMode', async () => {
         const filterA = {
             id: 'f-a',
@@ -5856,8 +5889,13 @@ describe('mid-sync device-local and opted-out settings preservation', () => {
             },
         };
         harness.lastDataChangeAt += 1;
+        const lines = captureRestoreLines();
 
         expect((await run()).success).toBe(true);
+        expect(lines.map(({ context }) => context)).toEqual([
+            { releaseCheck: 'v1.4.0/sync-opted-out-settings-restored', restored: 3, groups: 'device-local,savedFilters' },
+        ]);
+        expect(JSON.stringify(lines)).not.toMatch(/"quick"|"f-a"|"f-b"/);
         expect(harness.persisted.settings.gtd?.inboxProcessing?.defaultMode).toBe('quick');
         expect(harness.persisted.settings.savedFilters?.map((f) => f.id)).toEqual(['f-b', 'f-a']);
         expect(harness.persisted.settings.syncPreferencesUpdatedAt?.savedFilters).toBe('2026-07-15T00:00:00.000Z');

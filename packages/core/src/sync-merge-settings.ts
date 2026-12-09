@@ -274,8 +274,15 @@ const restoreOptedOutAndLocalSettings = (merged: AppData, deviceLocal: AppData):
     const source = deviceLocal.settings;
     if (!source || Object.keys(source).length === 0) return merged;
     let nextSettings: AppData['settings'] | null = null;
+    let restoringGroup: SettingsSyncGroup | 'device-local' = 'device-local';
+    const restoredGroups = new Set<string>();
+    let restored = 0;
     const currentSettings = () => nextSettings ?? merged.settings;
-    const ensureSettings = () => (nextSettings ??= { ...merged.settings });
+    const ensureSettings = () => {
+        restored += 1;
+        restoredGroups.add(restoringGroup);
+        return (nextSettings ??= { ...merged.settings });
+    };
 
     const applyTopLevelField = <K extends keyof AppData['settings']>(key: K, value: AppData['settings'][K]) => {
         if (isDeepJsonEqual(currentSettings()[key], value)) return;
@@ -316,6 +323,7 @@ const restoreOptedOutAndLocalSettings = (merged: AppData, deviceLocal: AppData):
 
     for (const group of SETTINGS_SYNC_GROUP_KEYS) {
         if (isSettingsSyncGroupEnabled(source.syncPreferences, group)) continue;
+        restoringGroup = group;
         if (group === 'appearance') {
             applyTopLevelField('theme', source.theme);
             applyTopLevelField('appearance', source.appearance);
@@ -406,7 +414,17 @@ const restoreOptedOutAndLocalSettings = (merged: AppData, deviceLocal: AppData):
         }
     }
 
-    return nextSettings ? { ...merged, settings: nextSettings } : merged;
+    if (!nextSettings) return merged;
+    logInfo('Device-local and opted-out settings restored after merge', {
+        scope: 'sync',
+        category: 'sync',
+        context: {
+            releaseCheck: 'v1.4.0/sync-opted-out-settings-restored',
+            restored,
+            groups: [...restoredGroups].join(','),
+        },
+    });
+    return { ...merged, settings: nextSettings };
 };
 
 export const restoreDeviceLocalSettings = (merged: AppData, deviceLocal: AppData): AppData =>

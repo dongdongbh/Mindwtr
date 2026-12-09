@@ -17,6 +17,7 @@ import {
     type SyncKeyMaterial,
     type SyncArtifactContext,
 } from './sync-crypto';
+import { logInfo } from './logger';
 import { normalizeCloudUrl, normalizeWebdavUrl, toStableSyncJson } from './sync-helpers';
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { areRemoteSyncDocumentsEqual, parseSyncDocument, toRemoteSyncDocument, type RemoteSyncDocument } from './sync-document';
@@ -357,13 +358,28 @@ async function decryptEntryOrThrow(
     key: Uint8Array,
     prims: SyncCryptoPrimitives,
     entry: SyncEncryptionRemoteEntry,
+    openedAsTarget?: Set<string>,
 ): Promise<Uint8Array> {
     const context = entry.sealedAsTarget && !(await triesDecrypt(bytes, key, prims, entryContext(entry)))
         && await triesDecrypt(bytes, key, prims, entry.sealedAsTarget)
         ? entry.sealedAsTarget
         : entryContext(entry);
-    return decryptRemoteArtifactOrThrow(bytes, key, prims, context);
+    const plain = await decryptRemoteArtifactOrThrow(bytes, key, prims, context);
+    if (context === entry.sealedAsTarget) openedAsTarget?.add(entry.name);
+    return plain;
 }
+
+const logEncryptionTransitionLeftovers = (
+    operation: Exclude<SyncEncryptionTransitionKind, 'upgrade'>,
+    counts: { keptAside: number; openedAsTarget: number; rewrappedWithOriginalName?: number },
+): void => {
+    logInfo('Sync encryption transition settled its leftover copies', {
+        scope: 'sync-encryption',
+        category: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation, ...counts },
+    });
+};
 
 const KNOWN_ARTIFACT_SUFFIXES = ['.bak', '.tmp', '.previous'];
 
@@ -691,6 +707,7 @@ export async function runEnableSyncEncryptionOverRemote(
     let documentMaterial: SyncKeyMaterial | null = null;
     let attachmentMaterial: SyncKeyMaterial | null = null;
     const keptAside = new Set<string>();
+    const openedAsTarget = new Set<string>();
     for (const entry of entries) {
         const { bytes } = snapshotRemoteRead(snapshot, entry.name);
         if (!bytes) continue;
@@ -711,7 +728,7 @@ export async function runEnableSyncEncryptionOverRemote(
             continue;
         }
         const candidate = await recoverMaterialForSalt(inspected.salt, inspected.params);
-        const plaintext = await decryptEntryOrThrow(bytes, candidate.key, prims, entry);
+        const plaintext = await decryptEntryOrThrow(bytes, candidate.key, prims, entry, openedAsTarget);
         plaintextLengths.set(entry.name, plaintext.length);
         if (!attachmentMaterial && entry.kind === 'attachment') attachmentMaterial = candidate;
         if (entry.kind === 'document' && entry.name.includes('.enc')) {
@@ -784,7 +801,7 @@ export async function runEnableSyncEncryptionOverRemote(
                 snapshot.set(entry.name, verified);
             } else if (!(await triesDecryptEntry(bytes, material.key, prims, entry))) {
                 const oldMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
-                const plain = await decryptEntryOrThrow(bytes, oldMaterial.key, prims, entry);
+                const plain = await decryptEntryOrThrow(bytes, oldMaterial.key, prims, entry, openedAsTarget);
                 const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
                 await ensureTransitionJournal();
                 const verified = await writeVerifiedRemoteBytes(remote, entry.name, sealed, version, async (verify) => {
@@ -812,7 +829,7 @@ export async function runEnableSyncEncryptionOverRemote(
                 );
             }
             const oldMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
-            const plain = await decryptEntryOrThrow(current.bytes, oldMaterial.key, prims, entry);
+            const plain = await decryptEntryOrThrow(current.bytes, oldMaterial.key, prims, entry, openedAsTarget);
             const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
             await ensureTransitionJournal();
             const verified = await writeVerifiedRemoteBytes(remote, entry.name, sealed, version, async (verify) => {
@@ -844,7 +861,7 @@ export async function runEnableSyncEncryptionOverRemote(
                 const target = snapshotRemoteRead(snapshot, encName);
                 if (target.bytes) {
                     requireExistingRemoteVersion(encName, target);
-                    const targetPlain = await decryptEntryOrThrow(target.bytes, material.key, prims, entry);
+                    const targetPlain = await decryptEntryOrThrow(target.bytes, material.key, prims, entry, openedAsTarget);
                     if (!bytesEqual(targetPlain, bytes)) {
                         throw new SyncEncryptionRemoteConflictError(`${encName} conflicts with the plaintext generation`);
                     }
@@ -874,6 +891,7 @@ export async function runEnableSyncEncryptionOverRemote(
         discoveredSalt: bytesToHex(material.salt),
         discoveredParams: material.params,
     });
+    logEncryptionTransitionLeftovers('enable', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size });
     return { salt: material.salt, params: material.params };
 }
 
@@ -899,6 +917,7 @@ export async function runDisableSyncEncryptionOverRemote(
 
     const plaintextByName = new Map<string, Uint8Array>();
     const keptAside = new Set<string>();
+    const openedAsTarget = new Set<string>();
     for (const entry of [...readableAttachments, ...encDocuments]) {
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
@@ -917,7 +936,7 @@ export async function runDisableSyncEncryptionOverRemote(
         if (inspected.kind === 'encrypted') {
             plaintextByName.set(
                 entry.name,
-                await decryptEntryOrThrow(current.bytes, key, prims, entry),
+                await decryptEntryOrThrow(current.bytes, key, prims, entry, openedAsTarget),
             );
         }
     }
@@ -991,6 +1010,7 @@ export async function runDisableSyncEncryptionOverRemote(
     await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'plaintext');
     await localState.write(null);
     await keyCache.clearKey();
+    logEncryptionTransitionLeftovers('disable', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size });
 }
 
 
@@ -1070,6 +1090,9 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
 
 
     const rewrapPlan = new Map<string, Uint8Array | null>();
+    const openedAsTarget = new Set<string>();
+    let keptAside = 0;
+    let rewrappedWithOriginalName = 0;
     for (const entry of [...attachments, ...encDocuments]) {
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
@@ -1079,13 +1102,14 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
             continue;
         }
         if (await triesDecryptEntry(bytes, oldKey, prims, entry)) {
-            rewrapPlan.set(entry.name, await decryptEntryOrThrow(bytes, oldKey, prims, entry));
+            rewrapPlan.set(entry.name, await decryptEntryOrThrow(bytes, oldKey, prims, entry, openedAsTarget));
             continue;
         }
         const inspected = inspectSyncArtifact(bytes);
         if (inspected.kind !== 'encrypted') {
             if (entry.leftover) {
                 rewrapPlan.set(entry.name, null);
+                keptAside += 1;
                 continue;
             }
             throw new SyncEncryptionTerminalError(
@@ -1095,11 +1119,12 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         const recoveredMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
         if (entry.leftover && !(await triesDecryptEntry(bytes, recoveredMaterial.key, prims, entry))) {
             rewrapPlan.set(entry.name, null);
+            keptAside += 1;
             continue;
         }
         rewrapPlan.set(
             entry.name,
-            await decryptEntryOrThrow(bytes, recoveredMaterial.key, prims, entry),
+            await decryptEntryOrThrow(bytes, recoveredMaterial.key, prims, entry, openedAsTarget),
         );
     }
 
@@ -1120,6 +1145,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
             }
         });
         snapshot.set(name, verified);
+        if (entry.originalName) rewrappedWithOriginalName += 1;
     };
 
     for (const entry of attachments) {
@@ -1157,6 +1183,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         }
         throw stateError;
     }
+    logEncryptionTransitionLeftovers('change-passphrase', { keptAside, openedAsTarget: openedAsTarget.size, rewrappedWithOriginalName });
 }
 
 

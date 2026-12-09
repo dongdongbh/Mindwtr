@@ -98,6 +98,7 @@ pub(crate) struct WebdavSyncReadResult {
 const NATIVE_HTTP_TIMEOUT_SECS: u64 = 30;
 pub(crate) const WEBDAV_USER_AGENT: &str = "Mindwtr";
 static LOGGED_WEBDAV_USER_AGENT: AtomicBool = AtomicBool::new(false);
+static LOGGED_MOBILE_QUARANTINE_OPENED_AS_TARGET: AtomicBool = AtomicBool::new(false);
 const WEBDAV_REMOTE_WRITE_CONFLICT: &str = "WEBDAV_REMOTE_WRITE_CONFLICT";
 const WEBDAV_VERSION_MARKER: &str = "mindwtr-webdav-version";
 const DROPBOX_STAGED_CREDENTIAL_TTL_MS: i64 = 30 * 60 * 1000;
@@ -9029,6 +9030,79 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let at_root = dir.path().join(&named);
         assert!(named_mobile_quarantine_identity(dir.path(), &at_root).is_none());
+    }
+
+    static CAPTURED_RELEASE_CHECK_LINES: std::sync::Mutex<Vec<(std::thread::ThreadId, String)>> =
+        std::sync::Mutex::new(Vec::new());
+
+    struct ReleaseCheckCapture;
+
+    impl log::Log for ReleaseCheckCapture {
+        fn enabled(&self, metadata: &log::Metadata) -> bool {
+            metadata.level() <= log::Level::Info
+        }
+
+        fn log(&self, record: &log::Record) {
+            let message = record.args().to_string();
+            if message.contains("extra.releaseCheck=") {
+                CAPTURED_RELEASE_CHECK_LINES
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .push((std::thread::current().id(), message));
+            }
+        }
+
+        fn flush(&self) {}
+    }
+
+    fn release_check_lines_on_this_thread() -> Vec<String> {
+        static CAPTURE: ReleaseCheckCapture = ReleaseCheckCapture;
+        static INSTALL: std::sync::Once = std::sync::Once::new();
+        INSTALL.call_once(|| {
+            let _ = log::set_logger(&CAPTURE);
+            log::set_max_level(log::LevelFilter::Info);
+        });
+        let thread = std::thread::current().id();
+        CAPTURED_RELEASE_CHECK_LINES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .iter()
+            .filter(|(id, _)| *id == thread)
+            .map(|(_, message)| message.clone())
+            .collect()
+    }
+
+    #[test]
+    fn keeping_unreadable_mobile_leftovers_aside_logs_the_count_only_when_one_is_kept() {
+        let before = release_check_lines_on_this_thread().len();
+        let dir = tempfile::tempdir().expect("temp dir");
+        let attachments = dir.path().join(SYNC_ATTACHMENTS_DIR_NAME);
+        fs::create_dir_all(&attachments).expect("attachments dir");
+        fs::write(dir.path().join(DATA_FILE_NAME), "{}").expect("data.json");
+        let leftover = |name: &str| SyncDocumentGeneration {
+            path: attachments.join(name),
+            bytes: b"sealed".to_vec(),
+            version: String::new(),
+        };
+        let mut artifacts = SyncFolderArtifacts {
+            attachments: Vec::new(),
+            documents: Vec::new(),
+            kept_aside: Vec::new(),
+            recovery: vec![leftover(".mindwtr-et-q-a-1-old")],
+        };
+        keep_unreadable_mobile_leftovers_aside(dir.path(), &mut artifacts, |_| Ok(true))
+            .expect("readable leftover stays");
+        assert_eq!(release_check_lines_on_this_thread().len(), before);
+
+        artifacts.recovery.push(leftover(".mindwtr-et-q-b-2-old"));
+        artifacts.recovery.push(leftover(".mindwtr-et-q-c-3-old"));
+        keep_unreadable_mobile_leftovers_aside(dir.path(), &mut artifacts, |_| Ok(false))
+            .expect("unreadable leftovers kept aside");
+        assert_eq!(artifacts.kept_aside.len(), 3);
+        assert_eq!(
+            release_check_lines_on_this_thread()[before..],
+            ["Sync encryption transition kept unreadable mobile leftovers aside extra.releaseCheck=v1.4.0/encryption-retry-leftovers outcome=kept-aside keptAside=3".to_string()]
+        );
     }
 
     #[test]
@@ -18784,6 +18858,7 @@ where
     let attachments = sync_dir.join(SYNC_ATTACHMENTS_DIR_NAME);
     let documents_present = has_canonical_sync_document(sync_dir);
     let mut kept = Vec::new();
+    let kept_aside_before = artifacts.kept_aside.len();
     for artifact in std::mem::take(&mut artifacts.recovery) {
         let parent = artifact.path.parent();
         let mobile_leftover = (parent == Some(attachments.as_path())
@@ -18800,6 +18875,12 @@ where
         }
     }
     artifacts.recovery = kept;
+    let kept_aside = artifacts.kept_aside.len() - kept_aside_before;
+    if kept_aside > 0 {
+        log::info!(
+            "Sync encryption transition kept unreadable mobile leftovers aside extra.releaseCheck=v1.4.0/encryption-retry-leftovers outcome=kept-aside keptAside={kept_aside}"
+        );
+    }
     Ok(())
 }
 
@@ -19935,7 +20016,15 @@ fn decrypt_artifact_at_path(
 ) -> Result<Vec<u8>, String> {
     let own = decrypt_artifact_as(bytes, key, sync_artifact_identity(sync_dir, path)?);
     match (own, named_mobile_quarantine_identity(sync_dir, path)) {
-        (Err(error), Some(target)) => decrypt_artifact_as(bytes, key, target).map_err(|_| error),
+        (Err(error), Some(target)) => {
+            let opened = decrypt_artifact_as(bytes, key, target).map_err(|_| error)?;
+            if !LOGGED_MOBILE_QUARANTINE_OPENED_AS_TARGET.swap(true, AtomicOrdering::Relaxed) {
+                log::info!(
+                    "Sync encryption opened a named mobile moved-aside copy under its target extra.releaseCheck=v1.4.0/encryption-retry-leftovers outcome=opened-as-target"
+                );
+            }
+            Ok(opened)
+        }
         (own, _) => own,
     }
 }

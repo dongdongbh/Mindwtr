@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
     mergeSettingsForSync,
     mergeSupportPromptSettings,
@@ -964,6 +964,12 @@ describe('restoreDeviceLocalSettings', () => {
     const appData = (settings: Settings): AppData => ({
         tasks: [], projects: [], sections: [], areas: [], people: [], settings,
     });
+    const captureRestoreLines = () => {
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { if (payload.context?.releaseCheck === 'v1.4.0/sync-opted-out-settings-restored') lines.push(payload); });
+        return lines;
+    };
+    afterEach(() => setLogger(consoleLogger));
 
     it('restores inboxProcessing.defaultMode, globalQuickAddShortcut, and opted-out settings groups from deviceLocal', () => {
         const oldFilter: SavedFilter = {
@@ -1001,8 +1007,15 @@ describe('restoreDeviceLocalSettings', () => {
             syncPreferencesUpdatedAt: { savedFilters: '2026-01-03T00:00:00.000Z', gtd: '2026-01-01T00:00:00.000Z' },
         });
 
+        const lines = captureRestoreLines();
         const restored = restoreDeviceLocalSettings(merged, deviceLocal);
 
+        expect(lines.map(({ context }) => context)).toEqual([{
+            releaseCheck: 'v1.4.0/sync-opted-out-settings-restored',
+            restored: 6,
+            groups: 'device-local,appearance,language,savedFilters',
+        }]);
+        expect(JSON.stringify(lines)).not.toMatch(/Ctrl\+Alt\+K|dark|quick|First|Second/);
         expect(restored.settings.globalQuickAddShortcut).toBe('Ctrl+Alt+K');
         expect(restored.settings.gtd?.inboxProcessing?.defaultMode).toBe('quick');
         expect(restored.settings.gtd?.focusTaskLimit).toBe(5);
@@ -1020,7 +1033,9 @@ describe('restoreDeviceLocalSettings', () => {
             gtd: { inboxProcessing: { defaultMode: 'quick' } },
         };
         const merged = appData(shared);
+        const lines = captureRestoreLines();
         expect(restoreDeviceLocalSettings(merged, appData({ ...shared, gtd: { inboxProcessing: { defaultMode: 'quick' } } }))).toBe(merged);
         expect(restoreDeviceLocalSettings(merged, appData({}))).toBe(merged);
+        expect(lines).toEqual([]);
     });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { FILE_SYNC_ABSENT_FINGERPRINT, createMobileFileSync, type MobileFileSyncFullHost } from './mobile-file-sync';
 import { FileSyncPathOwnerTerminatedError, fileSyncErrorCode, type MobileFileSyncObservedPublication } from './mobile-file-sync-remote';
@@ -9,6 +9,7 @@ import { buildFileSyncGenerationCloudKey } from './attachment-paths';
 import { generateUUID } from './uuid';
 import { compareSyncTransitionEntryNames, SyncEncryptionPartlyEncryptedError, runChangeSyncEncryptionPassphraseOverRemote, runDisableSyncEncryptionOverRemote, runEnableSyncEncryptionOverRemote, SyncEncryptionRemoteConflictError, type SyncEncryptionLocalState } from './sync-encryption';
 import type { AppData } from './types';
+import { consoleLogger, setLogger, type LogPayload } from './logger';
 
 
 const PRIVATE = 'private-folder';
@@ -18,6 +19,13 @@ const safChild = (name: string) => `${SAF_TREE}/document/primary%3A${PRIVATE}%2F
 const data: AppData = { tasks: [], projects: [], sections: [], areas: [], settings: {} };
 
 type Logged = { level: string; message: string; context: unknown };
+
+const captureLeftoverLines = () => {
+    const lines: LogPayload[] = [];
+    setLogger((payload) => { if (payload.context?.releaseCheck === 'v1.4.0/encryption-retry-leftovers') lines.push(payload); });
+    return lines;
+};
+afterEach(() => setLogger(consoleLogger));
 
 const fakeHost = (overrides: Partial<MobileFileSyncFullHost>) => {
     const logged: Logged[] = [];
@@ -149,6 +157,7 @@ describe('encryption upgrade retained-generation identities', () => {
         if (!remote) throw new Error('Expected a File Sync remote port');
         let currentKey: Uint8Array | null = oldMaterial.key;
         let state: SyncEncryptionLocalState | null = { state: 'enabled' };
+        const leftovers = captureLeftoverLines();
         await runChangeSyncEncryptionPassphraseOverRemote(
             'old-phrase',
             'new-phrase',
@@ -168,6 +177,9 @@ describe('encryption upgrade retained-generation identities', () => {
             { kind: 'recovery', artifactName: originalName },
         );
         expect(new TextDecoder().decode(decrypted)).toBe('desktop recovery payload');
+        expect(leftovers.map(({ context, force }) => ({ context, force }))).toEqual([{ force: true, context: {
+            releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: 0, openedAsTarget: 0, rewrappedWithOriginalName: 1,
+        } }]);
     });
 });
 
@@ -1231,7 +1243,11 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
         const [quarantine] = run.named('.mindwtr-et-q-');
         expect(decodeText(quarantine.bytes)).toBe('attachment 0');
 
+        const leftovers = captureLeftoverLines();
         expect(await run.enable()).toBe('ok');
+        expect(leftovers.map(({ context }) => context)).toEqual([
+            { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'enable', keptAside: 0, openedAsTarget: 0 },
+        ]);
         expect(run.folder.named(run.attachmentsDir).some((doc) => doc.name === LEAVES[0])).toBe(false);
         const [kept] = run.named('.mindwtr-et-q-');
         expect(kept.name).toBe(quarantine.name);
@@ -1291,7 +1307,11 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
         expect(await change(run)).not.toBe('ok');
         expect(run.named('.mindwtr-et-s-')).toHaveLength(1);
 
+        const leftovers = captureLeftoverLines();
         expect(await change(run)).toBe('ok');
+        expect(leftovers.map(({ context }) => context)).toEqual([
+            { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: 0, openedAsTarget: 0, rewrappedWithOriginalName: 0 },
+        ]);
         expect(run.named('.mindwtr-et-')).toEqual([]);
         expect((await run.attachmentTexts()).sort()).toEqual([`${LEAVES[0]}=attachment 0`, `${LEAVES[1]}=attachment 1`]);
     });
@@ -1307,7 +1327,11 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
             expect(await (transition === 'disable' ? disable(run, hooks) : change(run, hooks))).not.toBe('ok');
             const [quarantine] = run.named('.mindwtr-et-q-');
 
+            const leftovers = captureLeftoverLines();
             expect(await (transition === 'disable' ? disable(run) : change(run))).toBe('ok');
+            expect(leftovers.map(({ context }) => context)).toEqual([transition === 'disable'
+                ? { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'disable', keptAside: 0, openedAsTarget: 1 }
+                : { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: 0, openedAsTarget: 1, rewrappedWithOriginalName: 0 }]);
             expect(run.folder.named(run.attachmentsDir).some((doc) => doc.name === LEAVES[0])).toBe(false);
             const [kept] = run.named('.mindwtr-et-q-');
             expect(kept.name).toBe(quarantine.name);
@@ -1424,8 +1448,12 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
             const [quarantine] = run.named('.mindwtr-et-q-');
             const sealed = quarantine.bytes!.slice();
 
+            const leftovers = captureLeftoverLines();
             expect(await (transition === 'disable' ? disable(run) : change(run))).toBe('ok');
             expect(run.named('.mindwtr-et-q-').map((doc) => [doc.name, doc.bytes])).toEqual([[quarantine.name, sealed]]);
+            expect(leftovers.map(({ context }) => context)).toEqual([transition === 'disable'
+                ? { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'disable', keptAside: 1, openedAsTarget: 0 }
+                : { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: 1, openedAsTarget: 0, rewrappedWithOriginalName: 0 }]);
         });
     }
 

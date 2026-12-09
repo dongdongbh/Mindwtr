@@ -198,6 +198,9 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'scheduled', 'cancelled',
 
+    'keptAside', 'openedAsTarget', 'rewrappedWithOriginalName',
+    'groups',
+
     'tagged', 'replaced', 'taggedRemoved',
     'releaseCheck', 'backend', 'statusPublished', 'lastSyncAt', 'lastSyncStatus',
     'artifact', 'cloudProvider', 'scheme', 'host', 'delivery', 'deduped',
@@ -305,6 +308,14 @@ const RELEASE_CHECK_FIELD_NAMES = [
 ];
 
 describe('release diagnostics field names', () => {
+    it('preserves the v1.4.0 encryption leftover and settings restore receipts', () => {
+        for (const receipt of [
+            { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: '1', openedAsTarget: '2', rewrappedWithOriginalName: '3' },
+            { releaseCheck: 'v1.4.0/sync-opted-out-settings-restored', restored: '6', groups: 'device-local,appearance,language,savedFilters' },
+        ]) {
+            expect(sanitizeLogContext(receipt)).toEqual(receipt);
+        }
+    });
     it('preserves the content-free widget launch acknowledgement and recovery receipts', () => {
         for (const stage of ['acknowledged', 'fallback', 'cancelled']) {
             const receipt = { releaseCheck: 'v1.3.8/widget-launch-destination', stage, outcome: 'preserved-draft' };
