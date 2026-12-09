@@ -26,6 +26,7 @@ export const ptOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Lembrete inválido: use uma duração compatível e data e hora explícitas",
     'task.copyDescription': "Copiar descrição",
     'task.descriptionCopied': "Descrição copiada",
+    'task.copyMenu': 'Copiar…',
     'task.copyDetails': "Copiar detalhes da tarefa",
     "taskEdit.startAdvanceReminderLabel": "Antes do início",
     "settings.speechUseGemini": "Usar Gemini",

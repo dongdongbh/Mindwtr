@@ -478,6 +478,7 @@ export const zhHans: Record<string, string> = {
         'list.taskCopied': '任务已复制到剪贴板',
     'task.copyDescription': "复制描述",
     'task.descriptionCopied': "已复制描述",
+    'task.copyMenu': '复制…',
     'task.copyDetails': "复制任务详情",
         'task.copyTitle': '复制标题',
         "task.copyTaskLink": "复制 Mindwtr 链接",

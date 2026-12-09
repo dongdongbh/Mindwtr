@@ -411,6 +411,7 @@ export const idOverrides: Record<string, string> = {
     'list.taskCopied': 'Tugas disalin ke papan klip',
     'task.copyDescription': "Salin deskripsi",
     'task.descriptionCopied': "Deskripsi disalin",
+    'task.copyMenu': 'Salin…',
     'task.copyDetails': "Salin detail tugas",
     'task.copyTitle': 'Salin Judul',
     "task.copyTaskLink": "Salin tautan Mindwtr",

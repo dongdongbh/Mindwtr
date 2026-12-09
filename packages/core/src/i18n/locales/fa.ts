@@ -422,6 +422,7 @@ export const faOverrides: Record<string, string> = {
         'list.taskCopied': 'کار در کلیپ‌بورد کپی شد',
     'task.copyDescription': "کپی توضیحات",
     'task.descriptionCopied': "توضیحات کپی شد",
+    'task.copyMenu': 'کپی…',
     'task.copyDetails': "کپی جزئیات کار",
         'task.copyTitle': 'کپی عنوان',
         "task.copyTaskLink": "کپی پیوند Mindwtr",

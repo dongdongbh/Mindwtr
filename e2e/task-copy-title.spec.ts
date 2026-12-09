@@ -35,6 +35,7 @@ test('task titles copy from the menu and selection without replacing editor text
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
     await first.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Copy Title', exact: true }).click();
     await expect.poll(clipboard).toBe('First captured thought');
     await expect(page.getByText('Title copied', { exact: true })).toBeVisible();
@@ -82,17 +83,44 @@ test('Copy task details includes organizing fields and checklist while title cop
     const task = page.locator('[data-task-id="details-task"] [data-task-view-toggle]');
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
     await task.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Copy task details', exact: true }).click();
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect.poll(clipboard).toBe('Renew certificate\n\nProject: Homeserver\nStart Date: 2026-11-16\nDue Date: 2026-11-20T15:30:00+01:00\n\n  Check expiry first.\nKeep the backup.  \n\n[x] Back up\n[ ] Renew');
     await expect(page.getByText('Task copied to clipboard', { exact: true })).toBeVisible();
     await task.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Copy description', exact: true }).click();
     await expect.poll(clipboard).toBe('  Check expiry first.\nKeep the backup.  ');
     await task.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Copy Title', exact: true }).click();
     await expect.poll(clipboard).toBe('Renew certificate');
     await task.focus();
     await page.keyboard.press('Control+c');
     await expect.poll(clipboard).toBe('Renew certificate');
+});
+
+test('task context menu hotkeys underline on keyboard open and copy via Copy submenu hotkeys', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'hotkey-task', title: 'Hotkey copy target', status: 'inbox' }],
+        settings: { language: 'en', keybindingStyle: 'standard' },
+    });
+    await page.goto('/?view=inbox');
+    const row = page.locator('[data-task-id="hotkey-task"] [data-task-view-toggle]');
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+    await row.focus();
+    await page.keyboard.press('.');
+    const menu = page.getByRole('menu', { name: 'More options' });
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('span.underline').first()).toBeVisible();
+
+    await page.keyboard.press('c');
+    await expect(page.getByRole('menu', { name: 'Copy…' })).toBeVisible();
+    await page.keyboard.press('t');
+    await expect.poll(clipboard).toBe('Hotkey copy target');
+    await expect(page.getByRole('menu')).toHaveCount(0);
 });

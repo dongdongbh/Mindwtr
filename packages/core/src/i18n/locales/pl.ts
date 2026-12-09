@@ -26,6 +26,7 @@ export const plOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Nieprawidłowe przypomnienie: podaj obsługiwany czas oraz dokładną datę i godzinę",
     'task.copyDescription': "Kopiuj opis",
     'task.descriptionCopied': "Skopiowano opis",
+    'task.copyMenu': 'Kopiuj…',
     'task.copyDetails': "Kopiuj szczegóły zadania",
     "taskEdit.startAdvanceReminderLabel": "Przed rozpoczęciem",
     "settings.speechUseGemini": "Użyj Gemini",

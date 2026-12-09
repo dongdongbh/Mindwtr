@@ -44,6 +44,7 @@ import { normalizeDateInputValue } from './task-item-helpers';
 import { ContextsField } from './fields/TaskMetadataFields';
 import { PriorityFlag } from './PriorityFlag';
 import { DateField } from '../ui/DateField';
+import { EditorPopoverContext } from '../ui/editor-popover-context';
 import { TimeInput } from '../ui/TimeInput';
 
 const VIEWPORT_MARGIN_PX = 8;
@@ -51,7 +52,7 @@ const PANEL_GAP_PX = 8;
 const MENU_WIDTH_PX = 224;
 const HOVER_OPEN_DELAY_MS = 250;
 
-type QuickPanelId = 'dates' | 'startTime' | 'dueDate' | 'reviewAt' | 'destination' | 'contexts' | 'priority' | 'checklist' | null;
+type QuickPanelId = 'startTime' | 'dueDate' | 'reviewAt' | 'destination' | 'contexts' | 'priority' | 'checklist' | 'copy' | null;
 
 const isDateEditorPanel = (panel: QuickPanelId) => panel === 'startTime' || panel === 'dueDate' || panel === 'reviewAt';
 
@@ -59,6 +60,7 @@ export interface TaskQuickActionMenuProps {
     task: Task;
     x: number;
     y: number;
+    openedByKeyboard?: boolean;
     t: (key: string) => string;
     dateFormatSetting?: string | null;
     nativeDateInputLocale: string;
@@ -139,26 +141,120 @@ const preserveFocusedDatePanelLayout = (event: ReactMouseEvent<HTMLDivElement>) 
 };
 
 
-const getPanelPosition = (anchor: HTMLElement | null, panel: HTMLElement | null) => {
+const getPanelPosition = (
+    menu: HTMLElement | null,
+    anchor: HTMLElement | null,
+    panel: HTMLElement | null,
+) => {
     if (!anchor || !panel) return null;
+    const menuRect = (menu ?? anchor).getBoundingClientRect();
     const anchorRect = anchor.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
-    const preferredLeft = anchorRect.right + PANEL_GAP_PX;
-    const fallbackLeft = anchorRect.left - panelRect.width - PANEL_GAP_PX;
-    const shouldOpenLeft = preferredLeft + panelRect.width > window.innerWidth - VIEWPORT_MARGIN_PX
-        && fallbackLeft >= VIEWPORT_MARGIN_PX;
+    const maxLeft = Math.max(VIEWPORT_MARGIN_PX, window.innerWidth - panelRect.width - VIEWPORT_MARGIN_PX);
+    const rightCandidate = menuRect.right + PANEL_GAP_PX;
+    const leftCandidate = menuRect.left - panelRect.width - PANEL_GAP_PX;
+    const fitsRight = rightCandidate <= maxLeft;
+    const fitsLeft = leftCandidate >= VIEWPORT_MARGIN_PX;
+    const rightSpace = window.innerWidth - VIEWPORT_MARGIN_PX - menuRect.right;
+    const leftSpace = menuRect.left - VIEWPORT_MARGIN_PX;
+    const openLeft = !fitsRight && (fitsLeft || leftSpace > rightSpace);
     return {
         left: clamp(
-            shouldOpenLeft ? fallbackLeft : preferredLeft,
+            openLeft ? leftCandidate : rightCandidate,
             VIEWPORT_MARGIN_PX,
-            window.innerWidth - panelRect.width - VIEWPORT_MARGIN_PX,
+            maxLeft,
         ),
         top: clamp(
             anchorRect.top,
             VIEWPORT_MARGIN_PX,
-            window.innerHeight - panelRect.height - VIEWPORT_MARGIN_PX,
+            Math.max(VIEWPORT_MARGIN_PX, window.innerHeight - panelRect.height - VIEWPORT_MARGIN_PX),
         ),
     };
+};
+
+const MENU_HOTKEY_LETTER_PATTERN = /[A-Za-zÀ-ÖØ-öø-ÿА-Яа-яЁё]/u;
+const MENU_HOTKEY_WORD_BOUNDARY_PATTERN = /[\s/\\\-–—([{"'.,:;…]/u;
+
+type MenuHotkeySpec = {
+    id: string;
+    label: string;
+    preferredKey?: string;
+    disabled?: boolean;
+};
+
+type MenuHotkeyAssignment = {
+    key: string;
+    index: number;
+};
+
+const isWordInitial = (label: string, index: number) => (
+    index === 0 || MENU_HOTKEY_WORD_BOUNDARY_PATTERN.test(label[index - 1] ?? '')
+);
+
+const findLetterIndex = (label: string, targetKey: string): number => {
+    let fallbackIndex = -1;
+    for (let index = 0; index < label.length; index += 1) {
+        const char = label[index];
+        if (!MENU_HOTKEY_LETTER_PATTERN.test(char)) continue;
+        if (char.toLowerCase() !== targetKey) continue;
+        if (isWordInitial(label, index)) return index;
+        if (fallbackIndex === -1) fallbackIndex = index;
+    }
+    return fallbackIndex;
+};
+
+const assignMenuHotkeys = (items: ReadonlyArray<MenuHotkeySpec>): Map<string, MenuHotkeyAssignment> => {
+    const assignments = new Map<string, MenuHotkeyAssignment>();
+    const usedKeys = new Set<string>();
+    for (const item of items) {
+        if (item.disabled || !item.preferredKey) continue;
+        const key = item.preferredKey.toLowerCase();
+        if (usedKeys.has(key)) continue;
+        const index = findLetterIndex(item.label, key);
+        if (index === -1) continue;
+        usedKeys.add(key);
+        assignments.set(item.id, { key, index });
+    }
+    for (const item of items) {
+        if (item.disabled || assignments.has(item.id)) continue;
+        let matched: MenuHotkeyAssignment | null = null;
+        for (let index = 0; index < item.label.length; index += 1) {
+            const char = item.label[index];
+            if (!MENU_HOTKEY_LETTER_PATTERN.test(char) || !isWordInitial(item.label, index)) continue;
+            const key = char.toLowerCase();
+            if (usedKeys.has(key)) continue;
+            matched = { key, index };
+            break;
+        }
+        if (!matched) {
+            for (let index = 0; index < item.label.length; index += 1) {
+                const char = item.label[index];
+                if (!MENU_HOTKEY_LETTER_PATTERN.test(char)) continue;
+                const key = char.toLowerCase();
+                if (usedKeys.has(key)) continue;
+                matched = { key, index };
+                break;
+            }
+        }
+        if (matched) {
+            usedKeys.add(matched.key);
+            assignments.set(item.id, matched);
+        }
+    }
+    return assignments;
+};
+
+const renderMenuLabel = (label: string, hotkeyIndex: number | null): ReactNode => {
+    if (hotkeyIndex === null || hotkeyIndex < 0 || hotkeyIndex >= label.length) {
+        return label;
+    }
+    return (
+        <>
+            {label.slice(0, hotkeyIndex)}
+            <span className="underline decoration-current underline-offset-2">{label[hotkeyIndex]}</span>
+            {label.slice(hotkeyIndex + 1)}
+        </>
+    );
 };
 
 const focusPanelControl = (panel: HTMLElement | null) => {
@@ -173,6 +269,7 @@ export function TaskQuickActionMenu({
     task,
     x,
     y,
+    openedByKeyboard = false,
     t,
     dateFormatSetting,
     nativeDateInputLocale,
@@ -196,25 +293,22 @@ export function TaskQuickActionMenu({
     extraActions = [],
 }: TaskQuickActionMenuProps) {
     const menuRef = useRef<HTMLDivElement | null>(null);
-
-    const datesMenuRef = useRef<HTMLDivElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
     const focusedPanelRef = useRef<QuickPanelId>(null);
     const hoverTimerRef = useRef<number | null>(null);
     const panelOpenedByHoverRef = useRef(false);
     const initialLayoutScrollSettledRef = useRef(false);
-    const datesButtonRef = useRef<HTMLButtonElement | null>(null);
+    const startButtonRef = useRef<HTMLButtonElement | null>(null);
+    const dueButtonRef = useRef<HTMLButtonElement | null>(null);
+    const reviewButtonRef = useRef<HTMLButtonElement | null>(null);
     const destinationButtonRef = useRef<HTMLButtonElement | null>(null);
     const contextsButtonRef = useRef<HTMLButtonElement | null>(null);
     const priorityButtonRef = useRef<HTMLButtonElement | null>(null);
     const checklistButtonRef = useRef<HTMLButtonElement | null>(null);
+    const copyButtonRef = useRef<HTMLButtonElement | null>(null);
     const [checklistQuery, setChecklistQuery] = useState('');
-    const startItemRef = useRef<HTMLButtonElement | null>(null);
-    const dueItemRef = useRef<HTMLButtonElement | null>(null);
-    const reviewItemRef = useRef<HTMLButtonElement | null>(null);
+    const [showHotkeys, setShowHotkeys] = useState(openedByKeyboard);
     const [activePanel, setActivePanel] = useState<QuickPanelId>(null);
-    const datesMenuOpen = activePanel === 'dates' || isDateEditorPanel(activePanel);
-    const [datesMenuPosition, setDatesMenuPosition] = useState<{ left: number; top: number } | null>(null);
     const [panelPosition, setPanelPosition] = useState<{ left: number; top: number } | null>(null);
     const [menuSize, setMenuSize] = useState({ width: MENU_WIDTH_PX, height: 1 });
     const initialStartDraft = splitDateTime(task.startTime);
@@ -242,7 +336,13 @@ export function TaskQuickActionMenu({
     const startLabel = tFallback(t, 'taskEdit.startDateLabel', 'Start Date');
     const dueLabel = tFallback(t, 'taskEdit.dueDateLabel', 'Due Date');
     const reviewLabel = tFallback(t, 'taskEdit.reviewDateLabel', 'Review Date');
-    const datesLabel = t('task.dates');
+    const copyMenuLabel = tFallback(t, 'task.copyMenu', 'Copy…');
+    const copyTitleLabel = tFallback(t, 'task.copyTitle', 'Copy Title');
+    const copyDescriptionLabel = tFallback(t, 'task.copyDescription', 'Copy description');
+    const copyDetailsLabel = tFallback(t, 'task.copyDetails', 'Copy task details');
+    const copyLinkLabel = tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link');
+    const copyIdLabel = tFallback(t, 'task.copyTaskId', 'Copy task ID');
+    const moveToNextLabel = t('waiting.moveToNext');
     const moveToLabel = t('task.moveTo');
     const destinationLabel = t('task.destination');
     const projectsLabel = tFallback(t, 'projects.title', 'Projects');
@@ -332,6 +432,10 @@ export function TaskQuickActionMenu({
 
 
     useEffect(() => {
+        if (openedByKeyboard) setShowHotkeys(true);
+    }, [openedByKeyboard]);
+
+    useEffect(() => {
         menuRef.current?.focus();
     }, []);
 
@@ -347,7 +451,6 @@ export function TaskQuickActionMenu({
             if (!(target instanceof Node)) return false;
             if (
                 menuRef.current?.contains(target)
-                || datesMenuRef.current?.contains(target)
                 || panelRef.current?.contains(target)
             ) return true;
             const targetElement = target instanceof Element ? target : target.parentElement;
@@ -382,15 +485,21 @@ export function TaskQuickActionMenu({
             items[nextIndex]?.focus();
         };
         const getPanelAnchor = (panelId: Exclude<QuickPanelId, null>) => (
-            panelId === 'dates' || panelId === 'startTime' || panelId === 'dueDate' || panelId === 'reviewAt'
-                ? datesButtonRef.current
-                : panelId === 'destination'
-                    ? destinationButtonRef.current
-                    : panelId === 'priority'
-                        ? priorityButtonRef.current
-                        : panelId === 'checklist'
-                            ? checklistButtonRef.current
-                            : contextsButtonRef.current
+            panelId === 'startTime'
+                ? startButtonRef.current
+                : panelId === 'dueDate'
+                    ? dueButtonRef.current
+                    : panelId === 'reviewAt'
+                        ? reviewButtonRef.current
+                        : panelId === 'destination'
+                            ? destinationButtonRef.current
+                            : panelId === 'priority'
+                                ? priorityButtonRef.current
+                                : panelId === 'checklist'
+                                    ? checklistButtonRef.current
+                                    : panelId === 'copy'
+                                        ? copyButtonRef.current
+                                        : contextsButtonRef.current
         );
         const closeActivePanel = () => {
             if (!activePanel) return;
@@ -420,25 +529,29 @@ export function TaskQuickActionMenu({
                 onClose();
                 return;
             }
+            const inCopySubmenu = activePanel === 'copy' && Boolean(target && panelRef.current?.contains(target));
             const inPanelSurface = inSelectorDropdown
-                || Boolean(target && panelRef.current?.contains(target));
+                || (!inCopySubmenu && Boolean(target && panelRef.current?.contains(target)));
 
 
             if (inPanelSurface) return;
-            const inDatesSubmenu = Boolean(target && datesMenuRef.current?.contains(target));
-            const surface = inDatesSubmenu ? datesMenuRef.current : menuRef.current;
+            const surface = inCopySubmenu ? panelRef.current : menuRef.current;
 
             switch (event.key) {
                 case 'ArrowDown':
+                    setShowHotkeys(true);
                     moveMenuFocus(surface, 1);
                     break;
                 case 'ArrowUp':
+                    setShowHotkeys(true);
                     moveMenuFocus(surface, -1);
                     break;
                 case 'Home':
+                    setShowHotkeys(true);
                     getMenuItems(surface)[0]?.focus();
                     break;
                 case 'End': {
+                    setShowHotkeys(true);
                     const items = getMenuItems(surface);
                     items[items.length - 1]?.focus();
                     break;
@@ -450,8 +563,9 @@ export function TaskQuickActionMenu({
                         && surface?.contains(active)
                         && active.getAttribute('aria-haspopup') === 'dialog'
                     ) {
+                        setShowHotkeys(true);
                         if (active.getAttribute('aria-expanded') === 'true') {
-                            focusPanelControl(active === datesButtonRef.current ? datesMenuRef.current : panelRef.current);
+                            focusPanelControl(panelRef.current);
                         } else {
                             active.click();
                         }
@@ -461,10 +575,31 @@ export function TaskQuickActionMenu({
                 }
                 case 'ArrowLeft':
                     if (!activePanel) return;
+                    setShowHotkeys(true);
                     closeActivePanel();
                     break;
-                default:
+                default: {
+                    if (
+                        event.ctrlKey
+                        || event.metaKey
+                        || event.altKey
+                        || event.key.length !== 1
+                        || !/\S/.test(event.key)
+                    ) {
+                        return;
+                    }
+                    const pressedKey = event.key.toLowerCase();
+                    const matchingItem = getMenuItems(surface).find(
+                        (item) => item.dataset.hotkey === pressedKey,
+                    );
+                    if (!matchingItem) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setShowHotkeys(true);
+                    matchingItem.focus();
+                    matchingItem.click();
                     return;
+                }
             }
             event.preventDefault();
             event.stopPropagation();
@@ -512,51 +647,51 @@ export function TaskQuickActionMenu({
     }, [readOnly]);
 
     useLayoutEffect(() => {
-        if (!datesMenuOpen) {
-            setDatesMenuPosition(null);
-            return;
-        }
-        const position = getPanelPosition(datesButtonRef.current, datesMenuRef.current);
-        if (position) setDatesMenuPosition(position);
-    }, [datesMenuOpen, menuPosition.left, menuPosition.top]);
-
-    useLayoutEffect(() => {
-        if (!activePanel || activePanel === 'dates') {
+        if (!activePanel) {
             setPanelPosition(null);
             return;
         }
         const anchor = activePanel === 'startTime'
-            ? startItemRef.current
+            ? startButtonRef.current
             : activePanel === 'dueDate'
-                ? dueItemRef.current
+                ? dueButtonRef.current
                 : activePanel === 'reviewAt'
-                    ? reviewItemRef.current
+                    ? reviewButtonRef.current
                     : activePanel === 'destination'
                         ? destinationButtonRef.current
                         : activePanel === 'priority'
                             ? priorityButtonRef.current
-                            : contextsButtonRef.current;
-        const position = getPanelPosition(anchor, panelRef.current);
-        if (position) setPanelPosition(position);
-    }, [activePanel, datesMenuPosition, menuPosition.left, menuPosition.top]);
+                            : activePanel === 'checklist'
+                                ? checklistButtonRef.current
+                                : activePanel === 'copy'
+                                    ? copyButtonRef.current
+                                    : contextsButtonRef.current;
+        const updatePosition = () => {
+            const position = getPanelPosition(menuRef.current, anchor, panelRef.current);
+            if (!position) return;
+            setPanelPosition((current) => (
+                current && current.left === position.left && current.top === position.top
+                    ? current
+                    : position
+            ));
+        };
+        updatePosition();
+        if (typeof ResizeObserver === 'undefined' || !panelRef.current) return;
+        const observer = new ResizeObserver(updatePosition);
+        observer.observe(panelRef.current);
+        return () => observer.disconnect();
+    }, [activePanel, menuPosition.left, menuPosition.top]);
 
     useEffect(() => {
-        const surface = activePanel === 'dates' ? datesMenuRef.current : panelRef.current;
-        if (!activePanel || !(activePanel === 'dates' ? datesMenuPosition : panelPosition)) {
+        if (!activePanel || !panelPosition) {
             if (!activePanel) focusedPanelRef.current = null;
             return;
         }
         if (focusedPanelRef.current === activePanel) return;
         focusedPanelRef.current = activePanel;
-        if (panelOpenedByHoverRef.current) {
-
-
-            if (isDateEditorPanel(activePanel)) surface?.querySelector<HTMLElement>('input')?.click();
-            return;
-        }
-        const control = focusPanelControl(surface);
-        if (isDateEditorPanel(activePanel)) control?.click();
-    }, [activePanel, datesMenuPosition, panelPosition]);
+        if (panelOpenedByHoverRef.current) return;
+        focusPanelControl(panelRef.current);
+    }, [activePanel, panelPosition]);
 
     if (typeof document === 'undefined') return null;
 
@@ -564,7 +699,7 @@ export function TaskQuickActionMenu({
         cancelHoverOpen();
         if (fromHover && (
             hasDraftChanges || savingPanel
-            || panelRef.current?.contains(document.activeElement)
+            || (activePanel !== 'copy' && panelRef.current?.contains(document.activeElement))
             || document.activeElement?.closest('[data-selector-dropdown="true"]')
         )) return;
         if (panelId === activePanel) {
@@ -572,13 +707,11 @@ export function TaskQuickActionMenu({
 
             if (panelOpenedByHoverRef.current) {
                 panelOpenedByHoverRef.current = false;
-                const control = focusPanelControl(panelId === 'dates' ? datesMenuRef.current : panelRef.current);
-                if (isDateEditorPanel(panelId)) control?.click();
+                focusPanelControl(panelRef.current);
                 return;
             }
             setPanelPosition(null);
-
-            setActivePanel(isDateEditorPanel(panelId) ? 'dates' : null);
+            setActivePanel(null);
             return;
         }
         panelOpenedByHoverRef.current = fromHover;
@@ -781,11 +914,56 @@ export function TaskQuickActionMenu({
         }
     };
 
+    const mainHotkeySpecs: MenuHotkeySpec[] = [];
+    if (!readOnly && focusAction) {
+        mainHotkeySpecs.push({ id: 'focus', label: focusAction.label, preferredKey: 'f', disabled: !focusAction.canToggle });
+    }
+    if (!readOnly && onRename) {
+        mainHotkeySpecs.push({ id: 'rename', label: renameLabel, preferredKey: 'r' });
+    }
+    if (!readOnly) {
+        mainHotkeySpecs.push({ id: 'startTime', label: `${startLabel}…`, preferredKey: 's' });
+        mainHotkeySpecs.push({ id: 'dueDate', label: `${dueLabel}…`, preferredKey: 'd' });
+        mainHotkeySpecs.push({ id: 'reviewAt', label: `${reviewLabel}…`, preferredKey: 'v' });
+        if (canMarkReviewed) {
+            mainHotkeySpecs.push({ id: 'markReviewed', label: markReviewedLabel, preferredKey: 'k' });
+            mainHotkeySpecs.push({ id: 'advanceReview', label: advanceReviewLabel, preferredKey: 'w' });
+        }
+        mainHotkeySpecs.push({ id: 'destination', label: moveToLabel, preferredKey: 'm' });
+        mainHotkeySpecs.push({ id: 'contexts', label: `${contextsLabel}…`, preferredKey: 'x' });
+        if (prioritiesEnabled) {
+            mainHotkeySpecs.push({ id: 'priority', label: `${priorityLabel}…`, preferredKey: 'p' });
+        }
+        if (checklistMove) {
+            mainHotkeySpecs.push({ id: 'checklist', label: addToChecklistLabel, preferredKey: 'a' });
+        }
+    }
+    mainHotkeySpecs.push({ id: 'copy', label: copyMenuLabel, preferredKey: 'c' });
+    mainHotkeySpecs.push({ id: 'duplicate', label: duplicateLabel, preferredKey: 'u' });
+    if (task.status === 'done') {
+        mainHotkeySpecs.push({ id: 'moveToNext', label: moveToNextLabel, preferredKey: 'n' });
+    }
+    for (const action of extraActions) {
+        mainHotkeySpecs.push({ id: `extra:${action.id}`, label: action.label });
+    }
+    mainHotkeySpecs.push({ id: 'delete', label: deleteLabel, preferredKey: 'e' });
+    const mainHotkeys = assignMenuHotkeys(mainHotkeySpecs);
+
+    const copyHotkeySpecs: MenuHotkeySpec[] = [
+        { id: 'copy-title', label: copyTitleLabel, preferredKey: 't' },
+        ...(task.description?.trim() ? [{ id: 'copy-description', label: copyDescriptionLabel, preferredKey: 'd' }] : []),
+        { id: 'copy-details', label: copyDetailsLabel, preferredKey: 'e' },
+        { id: 'copy-link', label: copyLinkLabel, preferredKey: 'l' },
+        { id: 'copy-id', label: copyIdLabel, preferredKey: 'i' },
+    ];
+    const copyHotkeys = assignMenuHotkeys(copyHotkeySpecs);
+
     const renderMenuAction = ({
         key,
         ref,
         icon,
         label,
+        hotkey,
         active = false,
         onClick,
         showChevron = false,
@@ -797,6 +975,7 @@ export function TaskQuickActionMenu({
         ref?: RefObject<HTMLButtonElement | null>;
         icon?: ReactNode;
         label: string;
+        hotkey?: MenuHotkeyAssignment;
         active?: boolean;
         onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
         showChevron?: boolean;
@@ -809,8 +988,10 @@ export function TaskQuickActionMenu({
             ref={ref}
             type="button"
             role="menuitem"
+            aria-label={label}
             aria-haspopup={showChevron ? 'dialog' : undefined}
             aria-expanded={showChevron ? active : undefined}
+            data-hotkey={disabled ? undefined : hotkey?.key}
             disabled={disabled}
             title={title}
             onClick={onClick}
@@ -836,7 +1017,9 @@ export function TaskQuickActionMenu({
                 'flex h-4 w-4 shrink-0 items-center justify-center',
                 disabled ? 'text-muted-foreground/50' : 'text-muted-foreground',
             )}>{icon}</span>
-            <span className="flex-1 truncate">{label}</span>
+            <span className="flex-1 truncate">
+                {renderMenuLabel(label, showHotkeys && !disabled ? (hotkey?.index ?? null) : null)}
+            </span>
             {showChevron ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
         </button>
     );
@@ -863,6 +1046,7 @@ export function TaskQuickActionMenu({
                         />
                     ),
                     label: focusAction.label,
+                    hotkey: mainHotkeys.get('focus'),
                     title: focusAction.title,
                     disabled: !focusAction.canToggle,
                     onClick: () => {
@@ -875,24 +1059,59 @@ export function TaskQuickActionMenu({
                 {!readOnly && onRename && renderMenuAction({
                     icon: <Pencil className="h-4 w-4" />,
                     label: renameLabel,
+                    hotkey: mainHotkeys.get('rename'),
                     onClick: () => {
                         onRename();
                         onClose();
                     },
                 })}
                 {!readOnly && renderMenuAction({
-                    ref: datesButtonRef,
+                    ref: startButtonRef,
                     icon: <Calendar className="h-4 w-4" />,
-                    label: datesLabel,
-                    active: datesMenuOpen,
-                    onClick: () => openPanel('dates'),
-                    hoverPanel: 'dates',
+                    label: `${startLabel}…`,
+                    hotkey: mainHotkeys.get('startTime'),
+                    active: activePanel === 'startTime',
+                    onClick: () => openPanel('startTime'),
+                    hoverPanel: 'startTime',
                     showChevron: true,
+                })}
+                {!readOnly && renderMenuAction({
+                    ref: dueButtonRef,
+                    icon: <Calendar className="h-4 w-4" />,
+                    label: `${dueLabel}…`,
+                    hotkey: mainHotkeys.get('dueDate'),
+                    active: activePanel === 'dueDate',
+                    onClick: () => openPanel('dueDate'),
+                    hoverPanel: 'dueDate',
+                    showChevron: true,
+                })}
+                {!readOnly && renderMenuAction({
+                    ref: reviewButtonRef,
+                    icon: <CalendarClock className="h-4 w-4" />,
+                    label: `${reviewLabel}…`,
+                    hotkey: mainHotkeys.get('reviewAt'),
+                    active: activePanel === 'reviewAt',
+                    onClick: () => openPanel('reviewAt'),
+                    hoverPanel: 'reviewAt',
+                    showChevron: true,
+                })}
+                {!readOnly && canMarkReviewed && renderMenuAction({
+                    icon: <CalendarClock className="h-4 w-4" />,
+                    label: markReviewedLabel,
+                    hotkey: mainHotkeys.get('markReviewed'),
+                    onClick: () => { void handleMarkReviewed(); },
+                })}
+                {!readOnly && canMarkReviewed && renderMenuAction({
+                    icon: <CalendarClock className="h-4 w-4" />,
+                    label: advanceReviewLabel,
+                    hotkey: mainHotkeys.get('advanceReview'),
+                    onClick: () => { void handleAdvanceReview(); },
                 })}
                 {!readOnly && renderMenuAction({
                     ref: destinationButtonRef,
                     icon: <Folder className="h-4 w-4" />,
                     label: moveToLabel,
+                    hotkey: mainHotkeys.get('destination'),
                     active: activePanel === 'destination',
                     onClick: () => openPanel('destination'),
                     hoverPanel: 'destination',
@@ -902,6 +1121,7 @@ export function TaskQuickActionMenu({
                     ref: contextsButtonRef,
                     icon: <Tag className="h-4 w-4" />,
                     label: `${contextsLabel}…`,
+                    hotkey: mainHotkeys.get('contexts'),
                     active: activePanel === 'contexts',
                     onClick: () => openPanel('contexts'),
                     hoverPanel: 'contexts',
@@ -911,6 +1131,7 @@ export function TaskQuickActionMenu({
                     ref: priorityButtonRef,
                     icon: <Flag className="h-4 w-4" />,
                     label: `${priorityLabel}…`,
+                    hotkey: mainHotkeys.get('priority'),
                     active: activePanel === 'priority',
                     onClick: () => openPanel('priority'),
                     hoverPanel: 'priority',
@@ -920,6 +1141,7 @@ export function TaskQuickActionMenu({
                     ref: checklistButtonRef,
                     icon: <ListChecks className="h-4 w-4" />,
                     label: addToChecklistLabel,
+                    hotkey: mainHotkeys.get('checklist'),
                     active: activePanel === 'checklist',
                     onClick: () => openPanel('checklist'),
                     hoverPanel: 'checklist',
@@ -927,51 +1149,19 @@ export function TaskQuickActionMenu({
                 })}
                 {!readOnly ? <div className="my-1 h-px bg-border/70" role="separator" /> : null}
                 {renderMenuAction({
+                    ref: copyButtonRef,
                     icon: <Copy className="h-4 w-4" />,
-                    label: tFallback(t, 'task.copyTitle', 'Copy Title'),
-                    onClick: (event) => {
-                        void copyTaskTitles([task], t, false, 'menu', {
-                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
-                        });
-                        onClose();
-                    },
+                    label: copyMenuLabel,
+                    hotkey: mainHotkeys.get('copy'),
+                    active: activePanel === 'copy',
+                    onClick: () => openPanel('copy'),
+                    hoverPanel: 'copy',
+                    showChevron: true,
                 })}
-                {task.description?.trim() && renderMenuAction({
-                    icon: <Copy className="h-4 w-4" />,
-                    label: tFallback(t, 'task.copyDescription', 'Copy description'),
-                    onClick: (event) => {
-                        void copyTaskDescription(task.description ?? '', t, {
-                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
-                        });
-                        onClose();
-                    },
-                })}
-                {renderMenuAction({
-                    icon: <Copy className="h-4 w-4" />,
-                    label: tFallback(t, 'task.copyDetails', 'Copy task details'),
-                    onClick: (event) => {
-                        void copyTaskDetails(task, projects.find((project) => project.id === task.projectId)?.title, t, {
-                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
-                        });
-                        onClose();
-                    },
-                })}
-                {(['link', 'id'] as const).map((kind) => renderMenuAction({
-                    key: `copy-${kind}`,
-                    icon: <Copy className="h-4 w-4" />,
-                    label: kind === 'link'
-                        ? tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link')
-                        : tFallback(t, 'task.copyTaskId', 'Copy task ID'),
-                    onClick: (event) => {
-                        void copyTaskReference(task.id, kind, t, {
-                            isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
-                        });
-                        onClose();
-                    },
-                }))}
                 {renderMenuAction({
                     icon: <Copy className="h-4 w-4" />,
                     label: duplicateLabel,
+                    hotkey: mainHotkeys.get('duplicate'),
                     onClick: () => {
                         onDuplicate();
                         onClose();
@@ -979,7 +1169,8 @@ export function TaskQuickActionMenu({
                 })}
                 {task.status === 'done' && renderMenuAction({
                     icon: <ChevronRight className="h-4 w-4" />,
-                    label: t('waiting.moveToNext'),
+                    label: moveToNextLabel,
+                    hotkey: mainHotkeys.get('moveToNext'),
                     onClick: () => {
                         onStatusChange('next');
                         onClose();
@@ -988,6 +1179,7 @@ export function TaskQuickActionMenu({
                 {extraActions.map((action) => renderMenuAction({
                     key: action.id,
                     label: action.label,
+                    hotkey: mainHotkeys.get(`extra:${action.id}`),
                     onClick: () => {
                         action.onSelect();
                         onClose();
@@ -996,6 +1188,7 @@ export function TaskQuickActionMenu({
                 {renderMenuAction({
                     icon: <Trash2 className="h-4 w-4" />,
                     label: deleteLabel,
+                    hotkey: mainHotkeys.get('delete'),
                     onClick: () => {
                         onDelete();
                         onClose();
@@ -1003,66 +1196,7 @@ export function TaskQuickActionMenu({
                 })}
             </div>
 
-            {datesMenuOpen && (
-                <div
-                    ref={datesMenuRef}
-                    role="dialog"
-                    aria-label={datesLabel}
-                    className="fixed z-50 w-56 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-xl"
-                    style={{
-                        top: datesMenuPosition?.top ?? menuPosition.top,
-                        left: datesMenuPosition?.left ?? (menuPosition.left + 188),
-                        visibility: datesMenuPosition ? 'visible' : 'hidden',
-                    }}
-                    onContextMenu={(event) => event.preventDefault()}
-                    onPointerEnter={cancelHoverOpen}
-                >
-                    <div className="space-y-1" role="menu" aria-label={datesLabel}>
-                        {renderMenuAction({
-                            icon: <Calendar className="h-4 w-4" />,
-                            ref: startItemRef,
-                            label: `${startLabel}…`,
-                            active: activePanel === 'startTime',
-                            onClick: () => openPanel('startTime'),
-                            hoverPanel: 'startTime',
-                            showChevron: true,
-                        })}
-                        {renderMenuAction({
-                            icon: <Calendar className="h-4 w-4" />,
-                            ref: dueItemRef,
-                            label: `${dueLabel}…`,
-                            active: activePanel === 'dueDate',
-                            onClick: () => openPanel('dueDate'),
-                            hoverPanel: 'dueDate',
-                            showChevron: true,
-                        })}
-                        {renderMenuAction({
-                            icon: <CalendarClock className="h-4 w-4" />,
-                            ref: reviewItemRef,
-                            label: `${reviewLabel}…`,
-                            active: activePanel === 'reviewAt',
-                            onClick: () => openPanel('reviewAt'),
-                            hoverPanel: 'reviewAt',
-                            showChevron: true,
-                        })}
-                        {canMarkReviewed && (
-                            <div className="my-1 h-px bg-border/70" role="separator" />
-                        )}
-                        {canMarkReviewed && renderMenuAction({
-                            icon: <CalendarClock className="h-4 w-4" />,
-                            label: markReviewedLabel,
-                            onClick: () => { void handleMarkReviewed(); },
-                        })}
-                        {canMarkReviewed && renderMenuAction({
-                            icon: <CalendarClock className="h-4 w-4" />,
-                            label: advanceReviewLabel,
-                            onClick: () => { void handleAdvanceReview(); },
-                        })}
-                    </div>
-                </div>
-            )}
-
-            {activePanel && activePanel !== 'dates' && (
+            {activePanel && (
                 <div
                     ref={panelRef}
                     role="dialog"
@@ -1075,193 +1209,258 @@ export function TaskQuickActionMenu({
                                     ? reviewLabel
                                     : activePanel === 'destination'
                                         ? destinationLabel
-                                            : activePanel === 'priority'
-                                                ? priorityLabel
-                                                : activePanel === 'checklist'
-                                                    ? addToChecklistLabel
+                                        : activePanel === 'priority'
+                                            ? priorityLabel
+                                            : activePanel === 'checklist'
+                                                ? addToChecklistLabel
+                                                : activePanel === 'copy'
+                                                    ? copyMenuLabel
                                                     : contextsLabel
                     }
-                    className="fixed z-50 w-[min(30rem,calc(100vw-1rem))] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-xl"
+                    className={cn(
+                        'fixed z-50 max-h-[calc(100vh-1rem)] overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-xl',
+                        activePanel === 'copy'
+                            ? 'w-56 p-1'
+                            : activePanel === 'priority'
+                                ? 'w-52 p-1.5'
+                                : isDateEditorPanel(activePanel)
+                                    ? 'w-fit max-w-[calc(100vw-1rem)] p-3'
+                                    : 'w-[min(24rem,calc(100vw-1rem))] p-3',
+                    )}
                     style={{
                         top: panelPosition?.top ?? menuPosition.top,
-                        left: panelPosition?.left ?? (menuPosition.left + 188),
+                        left: panelPosition?.left ?? (menuPosition.left + menuSize.width + PANEL_GAP_PX),
                         visibility: panelPosition ? 'visible' : 'hidden',
                     }}
                     onContextMenu={(event) => event.preventDefault()}
-                    onKeyDown={handlePanelKeyDown}
+                    onKeyDown={activePanel === 'copy' ? undefined : handlePanelKeyDown}
                     onPointerEnter={cancelHoverOpen}
                 >
-                    {activePanel === 'startTime' ? (
-                        <div className="space-y-3">
-                            <DateField
-                                t={t}
-                                label={startLabel}
-                                dateAriaLabel={startLabel}
-                                dateValue={startDateDraft}
-                                selectedDate={safeParseDate(startDateDraft)}
-                                dateFormatSetting={dateFormatSetting}
-                                nativeDateInputLocale={nativeDateInputLocale}
-                                dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                timeInput={
-                                    <TimeInput
-                                        lang={nativeDateInputLocale}
-                                        aria-label={t('task.aria.startTime')}
-                                        onKeyDown={handlePanelKeyDown}
-                                        value={startTimeDraft}
-                                        disabled={!startDateDraft}
-                                        onChange={setStartTimeDraft}
-                                        className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                    />
-                                }
-                                onDateChange={(value) => {
-                                    setStartDateDraft(value);
-                                    if (!value) setStartTimeDraft('');
-                                }}
-                                onClear={() => {
-                                    setStartDateDraft('');
-                                    setStartTimeDraft('');
-                                }}
-                                hasValue={Boolean(startDateDraft || startTimeDraft)}
-                            />
-                            <div
-                                className="flex items-center justify-end gap-2"
-                                onMouseDown={preserveFocusedDatePanelLayout}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => {
-                                        setStartDateDraft(initialStartDraft.date);
-                                        setStartTimeDraft(initialStartDraft.time);
-                                        setActivePanel(null);
-                                    }}
-                                >
-                                    {cancelLabel}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={() => void handleStartDateSave()}
-                                    loading={savingPanel === 'startTime'}
-                                    disabled={!startDraftChanged}
-                                >
-                                    {saveLabel}
-                                </Button>
-                            </div>
+                    {activePanel === 'copy' ? (
+                        <div className="space-y-1" role="menu" aria-label={copyMenuLabel}>
+                            {renderMenuAction({
+                                icon: <Copy className="h-4 w-4" />,
+                                label: copyTitleLabel,
+                                hotkey: copyHotkeys.get('copy-title'),
+                                onClick: (event) => {
+                                    void copyTaskTitles([task], t, false, 'menu', {
+                                        isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
+                                    });
+                                    onClose();
+                                },
+                            })}
+                            {task.description?.trim() && renderMenuAction({
+                                icon: <Copy className="h-4 w-4" />,
+                                label: copyDescriptionLabel,
+                                hotkey: copyHotkeys.get('copy-description'),
+                                onClick: (event) => {
+                                    void copyTaskDescription(task.description ?? '', t, {
+                                        isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
+                                    });
+                                    onClose();
+                                },
+                            })}
+                            {renderMenuAction({
+                                icon: <Copy className="h-4 w-4" />,
+                                label: copyDetailsLabel,
+                                hotkey: copyHotkeys.get('copy-details'),
+                                onClick: (event) => {
+                                    void copyTaskDetails(task, projects.find((project) => project.id === task.projectId)?.title, t, {
+                                        isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
+                                    });
+                                    onClose();
+                                },
+                            })}
+                            {(['link', 'id'] as const).map((kind) => renderMenuAction({
+                                key: `copy-${kind}`,
+                                icon: <Copy className="h-4 w-4" />,
+                                label: kind === 'link' ? copyLinkLabel : copyIdLabel,
+                                hotkey: copyHotkeys.get(`copy-${kind}`),
+                                onClick: (event) => {
+                                    void copyTaskReference(task.id, kind, t, {
+                                        isTrusted: event.nativeEvent.isTrusted, detail: event.nativeEvent.detail,
+                                    });
+                                    onClose();
+                                },
+                            }))}
                         </div>
+                    ) : activePanel === 'startTime' ? (
+                        <EditorPopoverContext.Provider value>
+                            <div key="startTime" className="space-y-3">
+                                <DateField
+                                    t={t}
+                                    label={startLabel}
+                                    dateAriaLabel={startLabel}
+                                    dateValue={startDateDraft}
+                                    selectedDate={safeParseDate(startDateDraft)}
+                                    dateFormatSetting={dateFormatSetting}
+                                    nativeDateInputLocale={nativeDateInputLocale}
+                                    dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    timeInput={
+                                        <TimeInput
+                                            lang={nativeDateInputLocale}
+                                            aria-label={t('task.aria.startTime')}
+                                            onKeyDown={handlePanelKeyDown}
+                                            value={startTimeDraft}
+                                            disabled={!startDateDraft}
+                                            onChange={setStartTimeDraft}
+                                            className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                        />
+                                    }
+                                    onDateChange={(value) => {
+                                        setStartDateDraft(value);
+                                        if (!value) setStartTimeDraft('');
+                                    }}
+                                    onClear={() => {
+                                        setStartDateDraft('');
+                                        setStartTimeDraft('');
+                                    }}
+                                    hasValue={Boolean(startDateDraft || startTimeDraft)}
+                                />
+                                <div
+                                    className="flex items-center justify-end gap-2"
+                                    onMouseDown={preserveFocusedDatePanelLayout}
+                                >
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => {
+                                            setStartDateDraft(initialStartDraft.date);
+                                            setStartTimeDraft(initialStartDraft.time);
+                                            setActivePanel(null);
+                                        }}
+                                    >
+                                        {cancelLabel}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => void handleStartDateSave()}
+                                        loading={savingPanel === 'startTime'}
+                                        disabled={!startDraftChanged}
+                                    >
+                                        {saveLabel}
+                                    </Button>
+                                </div>
+                            </div>
+                        </EditorPopoverContext.Provider>
                     ) : activePanel === 'dueDate' ? (
-                        <div className="space-y-3">
-                            <DateField
-                                t={t}
-                                label={dueLabel}
-                                dateAriaLabel={dueLabel}
-                                dateValue={dueDateDraft}
-                                selectedDate={safeParseDate(dueDateDraft)}
-                                dateFormatSetting={dateFormatSetting}
-                                nativeDateInputLocale={nativeDateInputLocale}
-                                dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                timeInput={
-                                    <TimeInput
-                                        lang={nativeDateInputLocale}
-                                        aria-label={t('task.aria.dueTime')}
-                                        onKeyDown={handlePanelKeyDown}
-                                        value={dueTimeDraft}
-                                        disabled={!dueDateDraft}
-                                        onChange={setDueTimeDraft}
-                                        className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                    />
-                                }
-                                onDateChange={(value) => {
-                                    setDueDateDraft(value);
-                                    if (!value) setDueTimeDraft('');
-                                }}
-                                onClear={() => {
-                                    setDueDateDraft('');
-                                    setDueTimeDraft('');
-                                }}
-                                hasValue={Boolean(dueDateDraft || dueTimeDraft)}
-                            />
-                            <div
-                                className="flex items-center justify-end gap-2"
-                                onMouseDown={preserveFocusedDatePanelLayout}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => {
-                                        setDueDateDraft(initialDueDraft.date);
-                                        setDueTimeDraft(initialDueDraft.time);
-                                        setActivePanel(null);
+                        <EditorPopoverContext.Provider value>
+                            <div key="dueDate" className="space-y-3">
+                                <DateField
+                                    t={t}
+                                    label={dueLabel}
+                                    dateAriaLabel={dueLabel}
+                                    dateValue={dueDateDraft}
+                                    selectedDate={safeParseDate(dueDateDraft)}
+                                    dateFormatSetting={dateFormatSetting}
+                                    nativeDateInputLocale={nativeDateInputLocale}
+                                    dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    timeInput={
+                                        <TimeInput
+                                            lang={nativeDateInputLocale}
+                                            aria-label={t('task.aria.dueTime')}
+                                            onKeyDown={handlePanelKeyDown}
+                                            value={dueTimeDraft}
+                                            disabled={!dueDateDraft}
+                                            onChange={setDueTimeDraft}
+                                            className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                        />
+                                    }
+                                    onDateChange={(value) => {
+                                        setDueDateDraft(value);
+                                        if (!value) setDueTimeDraft('');
                                     }}
+                                    onClear={() => {
+                                        setDueDateDraft('');
+                                        setDueTimeDraft('');
+                                    }}
+                                    hasValue={Boolean(dueDateDraft || dueTimeDraft)}
+                                />
+                                <div
+                                    className="flex items-center justify-end gap-2"
+                                    onMouseDown={preserveFocusedDatePanelLayout}
                                 >
-                                    {cancelLabel}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={() => void handleDueDateSave()}
-                                    loading={savingPanel === 'dueDate'}
-                                    disabled={!dueDraftChanged}
-                                >
-                                    {saveLabel}
-                                </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => {
+                                            setDueDateDraft(initialDueDraft.date);
+                                            setDueTimeDraft(initialDueDraft.time);
+                                            setActivePanel(null);
+                                        }}
+                                    >
+                                        {cancelLabel}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => void handleDueDateSave()}
+                                        loading={savingPanel === 'dueDate'}
+                                        disabled={!dueDraftChanged}
+                                    >
+                                        {saveLabel}
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
+                        </EditorPopoverContext.Provider>
                     ) : activePanel === 'reviewAt' ? (
-                        <div className="space-y-3">
-                            <DateField
-                                t={t}
-                                label={reviewLabel}
-                                dateAriaLabel={reviewLabel}
-                                dateValue={reviewDateDraft}
-                                selectedDate={safeParseDate(reviewDateDraft)}
-                                dateFormatSetting={dateFormatSetting}
-                                nativeDateInputLocale={nativeDateInputLocale}
-                                dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                                timeInput={
-                                    <TimeInput
-                                        lang={nativeDateInputLocale}
-                                        aria-label={t('task.aria.reviewTime')}
-                                        onKeyDown={handlePanelKeyDown}
-                                        value={reviewTimeDraft}
-                                        disabled={!reviewDateDraft}
-                                        onChange={setReviewTimeDraft}
-                                        className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
-                                    />
-                                }
-                                onDateChange={(value) => {
-                                    setReviewDateDraft(value);
-                                    if (!value) setReviewTimeDraft('');
-                                }}
-                                onClear={() => {
-                                    setReviewDateDraft('');
-                                    setReviewTimeDraft('');
-                                }}
-                                hasValue={Boolean(reviewDateDraft || reviewTimeDraft)}
-                            />
-                            <div
-                                className="flex items-center justify-end gap-2"
-                                onMouseDown={preserveFocusedDatePanelLayout}
-                            >
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => {
-                                        setReviewDateDraft(initialReviewDraft.date);
-                                        setReviewTimeDraft(initialReviewDraft.time);
-                                        setActivePanel(null);
+                        <EditorPopoverContext.Provider value>
+                            <div key="reviewAt" className="space-y-3">
+                                <DateField
+                                    t={t}
+                                    label={reviewLabel}
+                                    dateAriaLabel={reviewLabel}
+                                    dateValue={reviewDateDraft}
+                                    selectedDate={safeParseDate(reviewDateDraft)}
+                                    dateFormatSetting={dateFormatSetting}
+                                    nativeDateInputLocale={nativeDateInputLocale}
+                                    dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                                    timeInput={
+                                        <TimeInput
+                                            lang={nativeDateInputLocale}
+                                            aria-label={t('task.aria.reviewTime')}
+                                            onKeyDown={handlePanelKeyDown}
+                                            value={reviewTimeDraft}
+                                            disabled={!reviewDateDraft}
+                                            onChange={setReviewTimeDraft}
+                                            className="w-24 shrink-0 rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                        />
+                                    }
+                                    onDateChange={(value) => {
+                                        setReviewDateDraft(value);
+                                        if (!value) setReviewTimeDraft('');
                                     }}
+                                    onClear={() => {
+                                        setReviewDateDraft('');
+                                        setReviewTimeDraft('');
+                                    }}
+                                    hasValue={Boolean(reviewDateDraft || reviewTimeDraft)}
+                                />
+                                <div
+                                    className="flex items-center justify-end gap-2"
+                                    onMouseDown={preserveFocusedDatePanelLayout}
                                 >
-                                    {cancelLabel}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    onClick={() => void handleReviewDateSave()}
-                                    loading={savingPanel === 'reviewAt'}
-                                    disabled={!reviewDraftChanged}
-                                >
-                                    {saveLabel}
-                                </Button>
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => {
+                                            setReviewDateDraft(initialReviewDraft.date);
+                                            setReviewTimeDraft(initialReviewDraft.time);
+                                            setActivePanel(null);
+                                        }}
+                                    >
+                                        {cancelLabel}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => void handleReviewDateSave()}
+                                        loading={savingPanel === 'reviewAt'}
+                                        disabled={!reviewDraftChanged}
+                                    >
+                                        {saveLabel}
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
+                        </EditorPopoverContext.Provider>
                     ) : activePanel === 'destination' ? (
                         <div className="space-y-3">
                             <div className="space-y-1">

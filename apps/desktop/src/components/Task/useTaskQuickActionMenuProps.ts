@@ -383,14 +383,22 @@ type TaskQuickActionMenuHostProps = {
     task: Task;
     x: number;
     y: number;
+    openedByKeyboard?: boolean;
     onClose: () => void;
     overrides?: TaskQuickActionMenuOverrides;
 };
 
 
-export function TaskQuickActionMenuHost({ task, x, y, onClose, overrides }: TaskQuickActionMenuHostProps) {
+export function TaskQuickActionMenuHost({
+    task,
+    x,
+    y,
+    openedByKeyboard,
+    onClose,
+    overrides,
+}: TaskQuickActionMenuHostProps) {
     const props = useTaskQuickActionMenuProps(task, overrides);
 
 
-    return createElement(TaskQuickActionMenu, { ...props, x, y, onClose });
+    return createElement(TaskQuickActionMenu, { ...props, x, y, openedByKeyboard, onClose });
 }

@@ -412,6 +412,7 @@ export const huOverrides: Record<string, string> = {
     'list.taskCopied': 'Feladat a vágólapra másolva',
     'task.copyDescription': "Leírás másolása",
     'task.descriptionCopied': "Leírás másolva",
+    'task.copyMenu': 'Másolás…',
     'task.copyDetails': "Feladat részleteinek másolása",
     'task.copyTitle': 'Cím másolása',
     "task.copyTaskLink": "Mindwtr-hivatkozás másolása",

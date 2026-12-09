@@ -56,7 +56,7 @@ const t = (key: string) => ({
     'task.aria.dueTime': 'Due time',
     'task.aria.reviewTime': 'Review time',
     'task.aria.startTime': 'Start time',
-    'task.dates': 'Dates…',
+    'task.copyMenu': 'Copy…',
     'task.destination': 'Destination',
     'task.moveTo': 'Move to…',
     'taskEdit.areaLabel': 'Area',
@@ -126,8 +126,12 @@ const renderClosableMenu = (overrides: Partial<ComponentProps<typeof TaskQuickAc
 };
 
 const openDatePanel = (name: 'Start Date…' | 'Due Date…' | 'Review Date…') => {
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Dates…' })).getByRole('menuitem', { name }));
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+};
+
+const openCopyMenu = () => {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy…' }));
+    return screen.getByRole('menu', { name: 'Copy…' });
 };
 
 const openDestinationPanel = () => {
@@ -140,10 +144,13 @@ describe('TaskQuickActionMenu', () => {
         afterEach(() => vi.useRealTimers());
 
         it.each([
-            ['Dates…', 'Dates…'],
+            ['Start Date…', 'Start Date'],
+            ['Due Date…', 'Due Date'],
+            ['Review Date…', 'Review Date'],
             ['Move to…', 'Destination'],
             ['Contexts…', 'Contexts'],
             ['Priority…', 'Priority'],
+            ['Copy…', 'Copy…'],
         ])('opens %s after a delay without moving focus or saving', (label, panelLabel) => {
             vi.useFakeTimers();
             const props = renderMenu();
@@ -166,16 +173,16 @@ describe('TaskQuickActionMenu', () => {
             vi.useFakeTimers();
             const props = createMenuProps();
             const { unmount } = render(<TaskQuickActionMenu {...props} />);
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
-            fireEvent.pointerLeave(dates, { pointerType: 'mouse' });
+            const startDate = screen.getByRole('menuitem', { name: 'Start Date…' });
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
+            fireEvent.pointerLeave(startDate, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             fireEvent.keyDown(window, { key: 'ArrowDown' });
             act(() => vi.advanceTimersByTime(250));
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             unmount();
             expect(vi.getTimerCount()).toBe(0);
             act(() => vi.advanceTimersByTime(250));
@@ -185,12 +192,12 @@ describe('TaskQuickActionMenu', () => {
         it('keeps a panel open across the gap and cancels neighboring hover on entry', () => {
             vi.useFakeTimers();
             renderMenu();
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            const copy = screen.getByRole('menuitem', { name: 'Copy…' });
+            fireEvent.pointerEnter(copy, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
-            fireEvent.pointerLeave(dates, { pointerType: 'mouse' });
+            fireEvent.pointerLeave(copy, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(300));
-            const panel = screen.getByRole('dialog', { name: 'Dates…' });
+            const panel = screen.getByRole('dialog', { name: 'Copy…' });
             fireEvent.pointerEnter(screen.getByRole('menuitem', { name: 'Move to…' }), { pointerType: 'mouse' });
             fireEvent.pointerEnter(panel, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
@@ -235,28 +242,26 @@ describe('TaskQuickActionMenu', () => {
         it.each(['touch', 'pen'])('ignores %s hover while retaining deliberate activation', (pointerType) => {
             vi.useFakeTimers();
             renderMenu();
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            fireEvent.pointerEnter(dates, { pointerType });
+            const copy = screen.getByRole('menuitem', { name: 'Copy…' });
+            fireEvent.pointerEnter(copy, { pointerType });
             act(() => vi.advanceTimersByTime(250));
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-            fireEvent.click(dates);
-            expect(screen.getByRole('dialog', { name: 'Dates…' })).toBeVisible();
+            fireEvent.click(copy);
+            expect(screen.getByRole('dialog', { name: 'Copy…' })).toBeVisible();
         });
 
-        it.each(['Start Date', 'Due Date', 'Review Date'])('opens the %s calendar beside the Dates list on hover', (label) => {
+        it.each(['Start Date', 'Due Date', 'Review Date'])('opens the %s inline calendar beside the menu on hover', (label) => {
             vi.useFakeTimers();
             const props = renderMenu();
             const menu = screen.getByRole('menu', { name: 'More options' });
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
-            const datesList = screen.getByRole('dialog', { name: 'Dates…' });
-            act(() => menu.focus());
-            const row = within(datesList).getByRole('menuitem', { name: `${label}…` });
+            const row = screen.getByRole('menuitem', { name: `${label}…` });
             fireEvent.pointerEnter(row, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
-            expect(datesList).toBeVisible();
             expect(row).toHaveAttribute('aria-expanded', 'true');
-            expect(screen.getByRole('dialog', { name: label })).toBeVisible();
-            expect(screen.getByRole('dialog', { name: `${label} Calendar` })).toBeVisible();
+            const dialog = screen.getByRole('dialog', { name: label });
+            expect(dialog).toBeVisible();
+            expect(within(dialog).getByRole('group', { name: `${label} Calendar` })).toBeVisible();
+            expect(screen.queryByRole('dialog', { name: `${label} Calendar` })).not.toBeInTheDocument();
             expect(document.activeElement).toBe(menu);
             expect(props.onUpdateTask).not.toHaveBeenCalled();
         });
@@ -264,7 +269,6 @@ describe('TaskQuickActionMenu', () => {
         it('switches date editors on hover until a date draft changes', () => {
             vi.useFakeTimers();
             renderMenu();
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
             const hover = (name: string) => {
                 fireEvent.pointerEnter(screen.getByRole('menuitem', { name }), { pointerType: 'mouse' });
                 act(() => vi.advanceTimersByTime(250));
@@ -272,7 +276,8 @@ describe('TaskQuickActionMenu', () => {
             hover('Start Date…');
             hover('Due Date…');
             expect(screen.queryByRole('dialog', { name: 'Start Date' })).not.toBeInTheDocument();
-            const calendar = screen.getByRole('dialog', { name: 'Due Date Calendar' });
+            const dialog = screen.getByRole('dialog', { name: 'Due Date' });
+            const calendar = within(dialog).getByRole('group', { name: 'Due Date Calendar' });
             fireEvent.click(within(calendar).getByRole('button', { name: 'Tomorrow' }));
             hover('Review Date…');
             expect(screen.getByRole('dialog', { name: 'Due Date' })).toBeVisible();
@@ -280,7 +285,7 @@ describe('TaskQuickActionMenu', () => {
         });
 
         it.each([
-            ['Dates…', 'Dates…', 'Start Date…'],
+            ['Copy…', 'Copy…', 'Copy Title'],
             ['Contexts…', 'Contexts', 'task.aria.contexts'],
         ])('keeps a hovered %s panel open when its row is then clicked', (label, panelLabel, focusTarget) => {
             vi.useFakeTimers();
@@ -292,35 +297,35 @@ describe('TaskQuickActionMenu', () => {
             const panel = screen.getByRole('dialog', { name: panelLabel });
             expect(panel).toBeVisible();
             expect(document.activeElement).toBe(within(panel).getByRole(
-                focusTarget.endsWith('…') ? 'menuitem' : 'textbox',
+                label === 'Copy…' ? 'menuitem' : 'textbox',
                 { name: focusTarget },
             ));
             fireEvent.click(row);
             expect(screen.queryByRole('dialog', { name: panelLabel })).not.toBeInTheDocument();
         });
 
-        it('keeps a hovered date editor open and opens its calendar when the row is clicked', () => {
+        it('keeps a hovered date editor open and focuses its input when the row is clicked', () => {
             vi.useFakeTimers();
             renderMenu();
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
             const row = screen.getByRole('menuitem', { name: 'Due Date…' });
             fireEvent.pointerEnter(row, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
             fireEvent.click(row);
-            expect(screen.getByRole('dialog', { name: 'Due Date Calendar' })).toBeVisible();
-            expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Due Date' }));
+            const dialog = screen.getByRole('dialog', { name: 'Due Date' });
+            expect(within(dialog).getByRole('group', { name: 'Due Date Calendar' })).toBeVisible();
+            expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Due Date' }));
         });
 
-        it('lets ArrowRight enter a hovered submenu', () => {
+        it('lets ArrowRight enter a hovered Copy submenu', () => {
             vi.useFakeTimers();
             renderMenu();
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            dates.focus();
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            const copy = screen.getByRole('menuitem', { name: 'Copy…' });
+            copy.focus();
+            fireEvent.pointerEnter(copy, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
-            expect(document.activeElement).toBe(dates);
-            fireEvent.keyDown(dates, { key: 'ArrowRight' });
-            expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
+            expect(document.activeElement).toBe(copy);
+            fireEvent.keyDown(copy, { key: 'ArrowRight' });
+            expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Copy Title' }));
         });
 
         it('preserves dirty date and context drafts when hovering other panels', () => {
@@ -363,14 +368,14 @@ describe('TaskQuickActionMenu', () => {
             fireEvent.click(within(panel).getByRole('button', { name: 'Destination' }));
             const search = screen.getByPlaceholderText('Search');
             expect(document.activeElement).toBe(search);
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            const startDate = screen.getByRole('menuitem', { name: 'Start Date…' });
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
             expect(panel).toBeVisible();
             expect(document.activeElement).toBe(search);
             fireEvent.click(screen.getByRole('option', { name: 'Work' }));
-            act(() => dates.focus());
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            act(() => startDate.focus());
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
             expect(within(panel).getByRole('button', { name: 'Destination' })).toHaveTextContent('Work');
             expect(props.onUpdateTask).not.toHaveBeenCalled();
@@ -382,9 +387,9 @@ describe('TaskQuickActionMenu', () => {
             const props = renderMenu({ onUpdateTask: vi.fn(() => new Promise<{ success: true }>((resolve) => { finishSave = resolve; })) });
             fireEvent.click(screen.getByRole('menuitem', { name: 'Priority…' }));
             fireEvent.click(screen.getByRole('button', { name: 'High' }));
-            const dates = screen.getByRole('menuitem', { name: 'Dates…' });
-            act(() => dates.focus());
-            fireEvent.pointerEnter(dates, { pointerType: 'mouse' });
+            const startDate = screen.getByRole('menuitem', { name: 'Start Date…' });
+            act(() => startDate.focus());
+            fireEvent.pointerEnter(startDate, { pointerType: 'mouse' });
             act(() => vi.advanceTimersByTime(250));
             expect(screen.getByRole('dialog', { name: 'Priority' })).toBeVisible();
             expect(props.onUpdateTask).toHaveBeenCalledTimes(1);
@@ -393,11 +398,13 @@ describe('TaskQuickActionMenu', () => {
         });
     });
 
-    it.each(['Start Date', 'Due Date', 'Review Date'])('opens the %s calendar on deliberate entry without saving', (label) => {
+    it.each(['Start Date', 'Due Date', 'Review Date'])('opens the %s inline calendar on deliberate entry without saving', (label) => {
         const props = renderMenu();
         openDatePanel(`${label}…` as 'Start Date…' | 'Due Date…' | 'Review Date…');
-        expect(screen.getByRole('dialog', { name: `${label} Calendar` })).toBeVisible();
-        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: label }));
+        const dialog = screen.getByRole('dialog', { name: label });
+        expect(within(dialog).getByRole('group', { name: `${label} Calendar` })).toBeVisible();
+        expect(screen.queryByRole('dialog', { name: `${label} Calendar` })).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: label }));
         expect(props.onUpdateTask).not.toHaveBeenCalled();
     });
 
@@ -416,7 +423,8 @@ describe('TaskQuickActionMenu', () => {
         vi.mocked(logInfo).mockClear();
         try {
             const props = renderMenu();
-            fireEvent.click(screen.getByRole('menuitem', { name: label }), { detail });
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: label }), { detail });
             expect(writeText).toHaveBeenCalledOnce();
             expect(props.onClose).toHaveBeenCalledOnce();
             await waitFor(() => expect(logInfo).toHaveBeenCalledExactlyOnceWith('Task clipboard write completed', {
@@ -437,7 +445,8 @@ describe('TaskQuickActionMenu', () => {
         useUiStore.setState({ showToast });
         try {
             renderMenu();
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Title' }));
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' }));
             await waitFor(() => expect(showToast).toHaveBeenCalledExactlyOnceWith('Could not copy task', 'error'));
         } finally {
             vi.unstubAllGlobals();
@@ -451,7 +460,8 @@ describe('TaskQuickActionMenu', () => {
         try {
             const description = '  # Notes\n\n- **Follow up**  \n';
             const props = renderMenu({ readOnly: true, task: { ...task, description } });
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Copy description' }));
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy description' }));
             expect(writeText).toHaveBeenCalledExactlyOnceWith(description);
             expect(props.onClose).toHaveBeenCalledOnce();
             expect(props.onUpdateTask).not.toHaveBeenCalled();
@@ -460,7 +470,8 @@ describe('TaskQuickActionMenu', () => {
 
     it.each([undefined, '', '  \n'])('omits Copy description for a blank body (%j)', (description) => {
         renderMenu({ task: { ...task, description } });
-        expect(screen.queryByRole('menuitem', { name: 'Copy description' })).toBeNull();
+        const copyMenu = openCopyMenu();
+        expect(within(copyMenu).queryByRole('menuitem', { name: 'Copy description' })).toBeNull();
     });
 
     it.each([false, true])('copies only the title from the menu, including read-only=%s', async (readOnly) => {
@@ -471,7 +482,8 @@ describe('TaskQuickActionMenu', () => {
         useUiStore.setState({ showToast });
         try {
             const props = renderMenu({ readOnly, task: { ...task, description: 'Do not copy this' } });
-            fireEvent.click(screen.getByRole('menuitem', { name: 'Copy Title' }));
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' }));
             expect(writeText).toHaveBeenCalledExactlyOnceWith('Task');
             expect(props.onClose).toHaveBeenCalledOnce();
             expect(props.onUpdateTask).not.toHaveBeenCalled();
@@ -492,7 +504,8 @@ describe('TaskQuickActionMenu', () => {
             const linkedTask = { ...task, id: 'task /?&#', description: 'Private description' };
             const before = JSON.stringify(linkedTask);
             const props = renderMenu({ task: linkedTask, readOnly: true });
-            fireEvent.click(screen.getByRole('menuitem', { name: label }));
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: label }));
             expect(writeText).toHaveBeenCalledExactlyOnceWith(expected);
             expect(props.onClose).toHaveBeenCalledOnce();
             expect(props.onUpdateTask).not.toHaveBeenCalled();
@@ -510,7 +523,8 @@ describe('TaskQuickActionMenu', () => {
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
         try {
             const props = renderMenu();
-            fireEvent.click(screen.getByRole('menuitem', { name: label }));
+            const copyMenu = openCopyMenu();
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: label }));
             await waitFor(() => expect(showToast).toHaveBeenCalledExactlyOnceWith('Could not copy task', 'error'));
             expect(props.onUpdateTask).not.toHaveBeenCalled();
         } finally {
@@ -579,8 +593,8 @@ describe('TaskQuickActionMenu', () => {
         const props = renderClosableMenu({ task: { ...task, status: 'done' }, readOnly: true });
 
         expect(screen.getAllByRole('menuitem').map((item) => item.textContent))
-            .toEqual(['Copy Title', 'Copy task details', 'Copy Mindwtr link', 'Copy task ID', 'Duplicate', 'Move to Next', 'Delete']);
-        await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
+            .toEqual(['Copy…', 'Duplicate', 'Move to Next', 'Delete']);
+        await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
 
         expect(props.onStatusChange).toHaveBeenCalledExactlyOnceWith('next');
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -641,33 +655,75 @@ describe('TaskQuickActionMenu', () => {
         renderMenu();
 
         expect(screen.getByRole('menu', { name: /more options/i })).toBeInTheDocument();
-        const datesButton = screen.getByRole('menuitem', { name: 'Dates…' });
-        expect(datesButton).toHaveAttribute('aria-haspopup', 'dialog');
-        expect(datesButton).toHaveAttribute('aria-expanded', 'false');
-        expect(datesButton).not.toHaveAttribute('aria-pressed');
-        expect(datesButton).toHaveClass('focus-visible:ring-2');
+        expect(screen.queryByRole('menuitem', { name: 'Dates…' })).not.toBeInTheDocument();
+        const startButton = screen.getByRole('menuitem', { name: 'Start Date…' });
+        expect(startButton).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(startButton).toHaveAttribute('aria-expanded', 'false');
+        expect(startButton).not.toHaveAttribute('aria-pressed');
+        expect(startButton).toHaveClass('focus-visible:ring-2');
 
         openDatePanel('Start Date…');
 
-        expect(datesButton).toHaveAttribute('aria-expanded', 'true');
-        expect(screen.getByRole('dialog', { name: /^start date$/i }))
-            .toHaveClass('w-[min(30rem,calc(100vw-1rem))]');
+        expect(startButton).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('dialog', { name: /^start date$/i })).toBeInTheDocument();
 
         openDatePanel('Due Date…');
+        expect(screen.queryByRole('dialog', { name: /^start date$/i })).not.toBeInTheDocument();
         expect(screen.getByRole('dialog', { name: /^due date$/i })).toBeInTheDocument();
 
         openDatePanel('Review Date…');
+        expect(screen.queryByRole('dialog', { name: /^due date$/i })).not.toBeInTheDocument();
         expect(screen.getByRole('dialog', { name: /^review date$/i })).toBeInTheDocument();
     });
 
-    it('keeps the Dates list open beside a date editor and closes only the editor on a second click', () => {
+    it('closes a date editor on a second click of its menu item', () => {
         renderMenu();
-        openDatePanel('Start Date…');
-        const datesList = screen.getByRole('dialog', { name: 'Dates…' });
+        const startButton = screen.getByRole('menuitem', { name: 'Start Date…' });
+        fireEvent.click(startButton);
         expect(screen.getByRole('dialog', { name: 'Start Date' })).toBeVisible();
-        fireEvent.click(within(datesList).getByRole('menuitem', { name: 'Start Date…' }));
+        fireEvent.click(startButton);
         expect(screen.queryByRole('dialog', { name: 'Start Date' })).not.toBeInTheDocument();
-        expect(datesList).toBeVisible();
+    });
+
+    it('positions submenus beside the parent menu without overlapping it on either side (#1661)', () => {
+        const originalInnerWidth = window.innerWidth;
+        const originalInnerHeight = window.innerHeight;
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 700 });
+        Object.defineProperty(window, 'innerHeight', { configurable: true, value: 640 });
+        const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (this.getAttribute('role') === 'menu' && this.getAttribute('aria-label') === 'More options') {
+                const left = Number.parseFloat(this.style.left) || 0;
+                const top = Number.parseFloat(this.style.top) || 0;
+                return { left, top, right: left + 224, bottom: top + 360, width: 224, height: 360, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+            }
+            if (this.getAttribute('role') === 'menuitem') {
+                const menu = this.closest<HTMLElement>('[role="menu"]');
+                const left = (Number.parseFloat(menu?.style.left ?? '0') || 0) + 4;
+                const top = (Number.parseFloat(menu?.style.top ?? '0') || 0) + 80;
+                return { left, top, right: left + 216, bottom: top + 36, width: 216, height: 36, x: left, y: top, toJSON: () => ({}) } as DOMRect;
+            }
+            if (this.getAttribute('role') === 'dialog') {
+                return { left: 0, top: 0, right: 444, bottom: 400, width: 444, height: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+            }
+            return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+        });
+        try {
+            const { unmount } = render(<TaskQuickActionMenu {...createMenuProps({ x: 16, y: 16 })} />);
+            openDatePanel('Due Date…');
+            const rightDialog = screen.getByRole('dialog', { name: 'Due Date' });
+            expect(Number.parseFloat(rightDialog.style.left)).toBe(248);
+            unmount();
+
+            render(<TaskQuickActionMenu {...createMenuProps({ x: 460, y: 16 })} />);
+            openDatePanel('Due Date…');
+            const leftDialog = screen.getByRole('dialog', { name: 'Due Date' });
+            expect(Number.parseFloat(leftDialog.style.left)).toBe(8);
+            expect(Number.parseFloat(leftDialog.style.left) + 444).toBeLessThanOrEqual(460);
+        } finally {
+            rectSpy.mockRestore();
+            Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth });
+            Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalInnerHeight });
+        }
     });
 
     it('uses Escape to close the active panel before closing the menu', () => {
@@ -764,33 +820,18 @@ describe('TaskQuickActionMenu', () => {
         }
     });
 
-    it('closes the due date mini calendar when clicking elsewhere in the quick panel', () => {
-        const props = renderMenu({ task: { ...task, dueDate: '2026-04-12' } });
-        openDatePanel('Due Date…');
-
-        const panel = screen.getByRole('dialog', { name: 'Due Date' });
-        fireEvent.focus(within(panel).getByLabelText('Due Date'));
-        fireEvent.click(within(panel).getByRole('button', { name: 'Due Date Calendar' }));
-        expect(screen.getByRole('dialog', { name: 'Due Date Calendar' })).toBeInTheDocument();
-
-        fireEvent.pointerDown(within(panel).getByRole('button', { name: 'Cancel' }));
-
-        expect(screen.queryByRole('dialog', { name: 'Due Date Calendar' })).not.toBeInTheDocument();
-        expect(props.onClose).not.toHaveBeenCalled();
-    });
-
-    it('discards a popover-selected quick date when Cancel is clicked', async () => {
+    it('keeps the inline calendar inside the date dialog when selecting a quick date until Cancel or Save', async () => {
         const user = userEvent.setup();
         const props = renderMenu({ task: { ...task, dueDate: '2026-04-12' } });
         openDatePanel('Due Date…');
 
         const panel = screen.getByRole('dialog', { name: 'Due Date' });
-        await user.click(within(panel).getByRole('button', { name: 'Due Date Calendar' }));
-        const calendar = screen.getByRole('dialog', { name: 'Due Date Calendar' });
+        const calendar = within(panel).getByRole('group', { name: 'Due Date Calendar' });
+        expect(screen.queryByRole('dialog', { name: 'Due Date Calendar' })).not.toBeInTheDocument();
         await user.click(within(calendar).getByRole('button', { name: 'Tomorrow' }));
 
-
-        expect(screen.queryByRole('dialog', { name: 'Due Date Calendar' })).not.toBeInTheDocument();
+        expect(within(panel).getByRole('group', { name: 'Due Date Calendar' })).toBeInTheDocument();
+        expect(props.onClose).not.toHaveBeenCalled();
 
         await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
 
@@ -805,8 +846,7 @@ describe('TaskQuickActionMenu', () => {
         openDatePanel('Due Date…');
 
         const panel = screen.getByRole('dialog', { name: 'Due Date' });
-        await user.click(within(panel).getByRole('button', { name: 'Due Date Calendar' }));
-        const calendar = screen.getByRole('dialog', { name: 'Due Date Calendar' });
+        const calendar = within(panel).getByRole('group', { name: 'Due Date Calendar' });
         await user.click(within(calendar).getByRole('button', { name: 'Tomorrow' }));
 
         await user.click(within(panel).getByRole('button', { name: 'Save' }));
@@ -1048,10 +1088,9 @@ describe('TaskQuickActionMenu', () => {
 
         openDatePanel('Due Date…');
         const panel = screen.getByRole('dialog', { name: 'Due Date' });
-        fireEvent.focus(within(panel).getByLabelText('Due Date'));
-        fireEvent.click(within(panel).getByRole('button', { name: 'Due Date Calendar' }));
+        const calendar = within(panel).getByRole('group', { name: 'Due Date Calendar' });
 
-        const calendarDay = screen.getByRole('button', { name: /April 19, 2026/i });
+        const calendarDay = within(calendar).getByRole('button', { name: /April 19, 2026/i });
         fireEvent.pointerDown(calendarDay);
         fireEvent.click(calendarDay);
 
@@ -1096,7 +1135,6 @@ describe('TaskQuickActionMenu', () => {
             onUpdateTask,
         });
 
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Mark reviewed' }));
 
         await waitFor(() => {
@@ -1112,7 +1150,6 @@ describe('TaskQuickActionMenu', () => {
             onUpdateTask,
         });
 
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
         fireEvent.click(screen.getByRole('menuitem', { name: 'Review in 1 week' }));
 
         const expected = new Date();
@@ -1128,7 +1165,6 @@ describe('TaskQuickActionMenu', () => {
         renderMenu({
             task: { ...task, reviewAt: '2999-01-01T00:00:00.000Z' },
         });
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Dates…' }));
 
         expect(screen.queryByRole('menuitem', { name: 'Mark reviewed' })).not.toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: 'Review in 1 week' })).not.toBeInTheDocument();
@@ -1181,19 +1217,19 @@ describe('TaskQuickActionMenu', () => {
         renderMenu();
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Dates…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Move to…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Due Date…' }));
 
         fireEvent.keyDown(window, { key: 'ArrowUp' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Dates…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
 
         fireEvent.keyDown(window, { key: 'ArrowUp' });
         expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
 
         fireEvent.keyDown(window, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Dates…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
     });
 
     it('highlights the focused item with a plain focus style, not focus-visible only', () => {
@@ -1210,69 +1246,68 @@ describe('TaskQuickActionMenu', () => {
         expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Delete' }));
 
         fireEvent.keyDown(window, { key: 'Home' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Dates…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
     });
 
     it('opens the focused submenu panel with ArrowRight and closes it with ArrowLeft', () => {
         renderMenu();
 
-        const datesButton = screen.getByRole('menuitem', { name: 'Dates…' });
-        datesButton.focus();
+        const copyButton = screen.getByRole('menuitem', { name: 'Copy…' });
+        copyButton.focus();
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
 
-        expect(screen.getByRole('dialog', { name: 'Dates…' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Copy…' })).toBeInTheDocument();
 
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
 
-        expect(screen.queryByRole('dialog', { name: 'Dates…' })).not.toBeInTheDocument();
-        expect(document.activeElement).toBe(datesButton);
+        expect(screen.queryByRole('dialog', { name: 'Copy…' })).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(copyButton);
     });
 
-    it('walks the dates submenu with arrow keys, Home and End', () => {
+    it('walks the copy submenu with arrow keys, Home and End', () => {
         renderMenu();
 
-        const datesButton = screen.getByRole('menuitem', { name: 'Dates…' });
-        datesButton.focus();
+        const copyButton = screen.getByRole('menuitem', { name: 'Copy…' });
+        copyButton.focus();
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
 
-        const submenu = screen.getByRole('menu', { name: 'Dates…' });
-        const startItem = within(submenu).getByRole('menuitem', { name: 'Start Date…' });
-        const dueItem = within(submenu).getByRole('menuitem', { name: 'Due Date…' });
-        const reviewItem = within(submenu).getByRole('menuitem', { name: 'Review Date…' });
-        expect(document.activeElement).toBe(startItem);
+        const submenu = screen.getByRole('menu', { name: 'Copy…' });
+        const copyTitle = within(submenu).getByRole('menuitem', { name: 'Copy Title' });
+        const copyDetails = within(submenu).getByRole('menuitem', { name: 'Copy task details' });
+        const copyId = within(submenu).getByRole('menuitem', { name: 'Copy task ID' });
+        expect(document.activeElement).toBe(copyTitle);
 
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(dueItem);
+        expect(document.activeElement).toBe(copyDetails);
 
         fireEvent.keyDown(document.activeElement!, { key: 'End' });
-        expect(document.activeElement).toBe(reviewItem);
+        expect(document.activeElement).toBe(copyId);
 
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-        expect(document.activeElement).toBe(startItem);
+        expect(document.activeElement).toBe(copyTitle);
 
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
-        expect(document.activeElement).toBe(reviewItem);
+        expect(document.activeElement).toBe(copyId);
 
         fireEvent.keyDown(document.activeElement!, { key: 'Home' });
-        expect(document.activeElement).toBe(startItem);
+        expect(document.activeElement).toBe(copyTitle);
 
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
-        expect(screen.queryByRole('menu', { name: 'Dates…' })).not.toBeInTheDocument();
-        expect(document.activeElement).toBe(datesButton);
+        expect(screen.queryByRole('menu', { name: 'Copy…' })).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(copyButton);
     });
 
     it('returns focus to the anchoring item when Escape closes a panel', () => {
         renderMenu();
 
-        const datesButton = screen.getByRole('menuitem', { name: 'Dates…' });
-        fireEvent.click(datesButton);
-        fireEvent.click(screen.getByRole('menuitem', { name: 'Due Date…' }));
+        const dueButton = screen.getByRole('menuitem', { name: 'Due Date…' });
+        fireEvent.click(dueButton);
         expect(screen.getByRole('dialog', { name: 'Due Date' })).toBeInTheDocument();
 
         fireEvent.keyDown(window, { key: 'Escape' });
 
         expect(screen.queryByRole('dialog', { name: 'Due Date' })).not.toBeInTheDocument();
-        expect(document.activeElement).toBe(datesButton);
+        expect(document.activeElement).toBe(dueButton);
     });
 
     it('skips disabled items when moving focus', () => {
@@ -1287,7 +1322,7 @@ describe('TaskQuickActionMenu', () => {
         });
 
         fireEvent.keyDown(window, { key: 'Home' });
-        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Dates…' }));
+        expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Start Date…' }));
     });
 
     it('lets Escape close the area selector dropdown before the panel and menu', () => {
@@ -1483,6 +1518,104 @@ describe('TaskQuickActionMenu', () => {
             await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
             expect(onUpdateTask).toHaveBeenCalledTimes(2);
             expect(reportError).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('context menu hotkeys', () => {
+        it('hides hotkey underlines on mouse open, reveals them on keyboard navigation, and activates matching items', async () => {
+            const user = userEvent.setup();
+            const props = renderClosableMenu({
+                task: { ...task, description: 'Notes' },
+            });
+
+            const menu = screen.getByRole('menu', { name: 'More options' });
+            expect(menu.querySelectorAll('span.underline')).toHaveLength(0);
+
+            await user.keyboard('{ArrowDown}');
+            expect(menu.querySelectorAll('span.underline').length).toBeGreaterThan(0);
+
+            await user.keyboard('e');
+            expect(props.onDelete).toHaveBeenCalledTimes(1);
+            expect(props.onClose).toHaveBeenCalledTimes(1);
+        });
+
+        it('shows unique underlined mnemonics on keyboard open while preserving accessible names', async () => {
+            const user = userEvent.setup();
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+            try {
+                renderClosableMenu({
+                    openedByKeyboard: true,
+                    task: { ...task, status: 'done', description: 'Notes', reviewAt: '2026-01-01' },
+                    onRename: vi.fn(),
+                    focusAction: {
+                        isFocused: false,
+                        canToggle: true,
+                        label: 'Add to Focus',
+                        title: 'Add to Focus',
+                        onToggle: vi.fn(),
+                    },
+                    checklistMove: {
+                        tasks: [{ ...task, id: 'target-1', title: 'Checklist host' }],
+                        onSelect: vi.fn(),
+                    },
+                    extraActions: [{ id: 'custom-section', label: 'Move to section…', onSelect: vi.fn() }],
+                });
+
+                const menu = screen.getByRole('menu', { name: 'More options' });
+                const items = within(menu).getAllByRole('menuitem');
+                const keys = items.map((item) => item.getAttribute('data-hotkey')).filter(Boolean);
+                expect(keys.length).toBe(items.length);
+                expect(new Set(keys).size).toBe(keys.length);
+                expect(menu.querySelectorAll('span.underline')).toHaveLength(items.length);
+                expect(screen.getByRole('menuitem', { name: 'Due Date…' })).toHaveAttribute('data-hotkey', 'd');
+                expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-hotkey', 'e');
+
+                await user.keyboard('c');
+                const copyMenu = screen.getByRole('menu', { name: 'Copy…' });
+                expect(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' })).toHaveAttribute('data-hotkey', 't');
+                expect(copyMenu.querySelectorAll('span.underline')).toHaveLength(5);
+
+                await user.keyboard('t');
+                await waitFor(() => expect(writeText).toHaveBeenCalledWith('Task'));
+            } finally {
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('opens Due Date on hotkey press and does not hijack typing inside the panel input', async () => {
+            const user = userEvent.setup();
+            const props = renderClosableMenu({ openedByKeyboard: true });
+
+            await user.keyboard('d');
+            const dialog = await screen.findByRole('dialog', { name: 'Due Date' });
+            const input = within(dialog).getByLabelText('Due Date');
+            await waitFor(() => expect(input).toHaveFocus());
+
+            await user.type(input, 'e');
+            expect(props.onDelete).not.toHaveBeenCalled();
+            expect(screen.getByRole('dialog', { name: 'Due Date' })).toBeInTheDocument();
+        });
+
+        it('omits hotkey underlines cleanly for non-Latin menu labels', () => {
+            renderMenu({
+                openedByKeyboard: true,
+                t: (key: string) => ({
+                    'taskEdit.startDateLabel': '开始日期',
+                    'taskEdit.dueDateLabel': '截止日期',
+                    'taskEdit.reviewDateLabel': '回顾日期',
+                    'task.moveTo': '移动到…',
+                    'taskEdit.contextsLabel': '情境',
+                    'taskEdit.priorityLabel': '优先级',
+                    'task.copyMenu': '复制…',
+                    'projects.duplicate': '复制任务',
+                    'common.delete': '删除',
+                    'taskEdit.moreOptions': '更多选项',
+                }[key] ?? key),
+            });
+
+            const menu = screen.getByRole('menu', { name: '更多选项' });
+            expect(menu.querySelectorAll('span.underline')).toHaveLength(0);
         });
     });
 });

@@ -412,6 +412,7 @@ export const esOverrides: Record<string, string> = {
 'list.taskCopied': 'Tarea copiada al portapapeles',
     'task.copyDescription': "Copiar descripción",
     'task.descriptionCopied': "Descripción copiada",
+    'task.copyMenu': 'Copiar…',
     'task.copyDetails': "Copiar detalles de la tarea",
 'task.copyTitle': 'Copiar título',
 "task.copyTaskLink": "Copiar enlace de Mindwtr",

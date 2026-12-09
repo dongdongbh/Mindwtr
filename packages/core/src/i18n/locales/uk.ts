@@ -21,6 +21,7 @@ export const ukOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Недійсне нагадування: вкажіть підтримувану тривалість і точну дату та час",
     'task.copyDescription': "Копіювати опис",
     'task.descriptionCopied': "Опис скопійовано",
+    'task.copyMenu': 'Скопіювати…',
     'task.copyDetails': "Копіювати деталі завдання",
     "taskEdit.startAdvanceReminderLabel": "До початку",
     "taskEdit.advanceReminderLabel": "Завчасне нагадування",

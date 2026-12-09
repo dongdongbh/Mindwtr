@@ -424,6 +424,7 @@ export const jaOverrides: Record<string, string> = {
         'list.taskCopied': 'タスクをクリップボードにコピーしました',
     'task.copyDescription': "説明をコピー",
     'task.descriptionCopied': "説明をコピーしました",
+    'task.copyMenu': 'コピー…',
     'task.copyDetails': "タスクの詳細をコピー",
         'task.copyTitle': 'タイトルをコピー',
         "task.copyTaskLink": "Mindwtrリンクをコピー",

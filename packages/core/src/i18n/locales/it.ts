@@ -35,6 +35,7 @@ export const itOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Promemoria non valido: usa una durata supportata e una data e ora esplicite",
     'task.copyDescription': "Copia descrizione",
     'task.descriptionCopied': "Descrizione copiata",
+    'task.copyMenu': 'Copia…',
     'task.copyDetails': "Copia dettagli attività",
     "task.copyTitle": "Copia titolo",
     "taskEdit.startAdvanceReminderLabel": "Prima dell’inizio",

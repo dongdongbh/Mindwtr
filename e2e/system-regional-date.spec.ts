@@ -17,7 +17,6 @@ test('English desktop uses the Portuguese regional date in Settings, task rows a
     await page.getByRole('button', { name: 'Show details', exact: true }).click();
     await expect(page.getByText('23/11/2030', { exact: true })).toBeVisible();
     await page.getByText('Prepare for meeting', { exact: true }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Dates…', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Due Date…', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Due Date', exact: true })).toHaveValue('23/11/2030');
 });

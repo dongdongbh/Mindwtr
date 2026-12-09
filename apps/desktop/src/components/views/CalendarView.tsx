@@ -185,6 +185,7 @@ export function CalendarView() {
         x: number;
         y: number;
         kind: 'scheduled' | 'deadline';
+        openedByKeyboard?: boolean;
     } | null>(null);
     const handleCalendarTaskContextMenu = useCallback((
         event: ReactMouseEvent<HTMLElement>,
@@ -194,7 +195,16 @@ export function CalendarView() {
         if (isProjectedRecurringTask(task)) return;
         event.preventDefault();
         event.stopPropagation();
-        setTaskQuickActionMenu({ task, x: event.clientX, y: event.clientY, kind });
+        const openedByKeyboard = event.button === 0 && event.detail === 0;
+        const usesFallbackCoords = openedByKeyboard && event.clientX === 0 && event.clientY === 0;
+        const rect = usesFallbackCoords ? event.currentTarget.getBoundingClientRect() : null;
+        setTaskQuickActionMenu({
+            task,
+            x: rect ? rect.left : event.clientX,
+            y: rect ? rect.bottom + 4 : event.clientY,
+            kind,
+            openedByKeyboard,
+        });
     }, []);
     const closeTaskQuickActionMenu = useCallback(() => setTaskQuickActionMenu(null), []);
 
@@ -1113,6 +1123,7 @@ export function CalendarView() {
                     task={taskQuickActionMenu.task}
                     x={taskQuickActionMenu.x}
                     y={taskQuickActionMenu.y}
+                    openedByKeyboard={taskQuickActionMenu.openedByKeyboard}
                     onClose={closeTaskQuickActionMenu}
                     overrides={{
                         extraActions: [{

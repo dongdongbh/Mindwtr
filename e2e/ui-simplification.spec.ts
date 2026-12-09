@@ -136,7 +136,8 @@ test('Move to groups projects and areas and leaves dates and status unchanged', 
         ['Areas', 'Home', { projectId: undefined, areaId: 'home' }],
     ] as const) {
         await title.click({ button: 'right' });
-        await expect(page.getByRole('menuitem', { name: 'Dates…', exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Start Date…', exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Copy…', exact: true })).toBeVisible();
         await expect(page.getByRole('menuitem', { name: 'Convert to Reference', exact: true })).toHaveCount(0);
         await page.getByRole('menuitem', { name: 'Move to…', exact: true }).click();
         await page.getByRole('button', { name: 'Destination', exact: true }).click();

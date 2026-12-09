@@ -272,10 +272,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Task menu
 
-- Copy description appears for nonblank descriptions and copies the original Markdown and line breaks. Copy task details copies the title, project name, start/due values, description and checklist as plain text. Copy Title and copy shortcuts retain their existing behavior.
+- Copy… groups Copy Title, Copy description (for nonblank descriptions, keeping original Markdown and line breaks), Copy task details (title, project name, start/due values, description, and checklist as plain text), Copy Mindwtr link, and Copy task ID. Copy shortcuts retain their existing behavior.
 
-- Reach: Right-click a task row, or its more-options button. Items include Move to…, Dates…, Contexts…, Copy Title, Copy task details, Copy Mindwtr link, Copy task ID, Rename task, Add to checklist…, Create project from task, Convert to Section, Cancel task.
-- Shortcuts: `.` (Vim, Standard), `Ctrl+.` (Emacs). `F2` renames (Standard).
+- Reach: Right-click a task row, or its more-options button. Items include Start Date…, Due Date…, Review Date…, Move to…, Contexts…, Priority…, Add to checklist…, Copy…, Rename task, Duplicate, Cancel task, Delete. Each date panel shows its date input, time input, inline calendar, and quick dates in one popover positioned beside the menu without overlapping it.
+- Shortcuts: `.` (Vim, Standard), `Ctrl+.` (Emacs). `F2` renames (Standard). Single-letter menu hotkeys activate items in the main menu and `Copy…` submenu, with hotkey letters underlined when opened or navigated via keyboard.
 - Code: `apps/desktop/src/components/Task/TaskQuickActionMenu.tsx`, `apps/desktop/src/components/Task/useTaskQuickActionMenuProps.ts`, `apps/desktop/src/lib/task-clipboard.ts`, `apps/desktop/src/components/ui/DestinationSelector.tsx`, `apps/desktop/src/components/TaskProjectConversionDialog.tsx`
 - Checks: `e2e/task-menu-dates.spec.ts`, `e2e/task-menu-contexts.spec.ts`, `e2e/task-menu-project-create.spec.ts`, `e2e/task-copy-title.spec.ts`, `e2e/ui-simplification.spec.ts`, `apps/desktop/src/components/Task/TaskQuickActionMenu.test.tsx`, `apps/desktop/src/components/Task/useTaskQuickActionMenuProps.test.tsx`, `apps/desktop/src/lib/task-clipboard.test.ts`, `apps/desktop/src/components/ui/DestinationSelector.test.tsx`
 - Notes: Destination browsing lists None, Areas, active Projects, then Someday / Waiting projects. Search shows matching Areas before Projects; the highlighted match and Enter selection agree. Projects remain directly selectable. Move to… changes only the Container, never status or dates. Menu edits wait for Save; a project created there is not assigned until Save.

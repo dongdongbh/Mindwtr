@@ -21,6 +21,7 @@ export const csOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Neplatná připomínka: zadejte podporovanou dobu a výslovné datum a čas",
     'task.copyDescription': "Kopírovat popis",
     'task.descriptionCopied': "Popis zkopírován",
+    'task.copyMenu': 'Kopírovat…',
     'task.copyDetails': "Kopírovat podrobnosti úkolu",
     "taskEdit.startAdvanceReminderLabel": "Před začátkem",
     "settings.speechUseGemini": "Použít Gemini",

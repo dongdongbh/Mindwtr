@@ -26,6 +26,7 @@ export const trOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Geçersiz hatırlatıcı: desteklenen bir süre ve açık tarih ve saat kullanın",
     'task.copyDescription': "Açıklamayı kopyala",
     'task.descriptionCopied': "Açıklama kopyalandı",
+    'task.copyMenu': 'Kopyala…',
     'task.copyDetails': "Görev ayrıntılarını kopyala",
     "taskEdit.startAdvanceReminderLabel": "Başlamadan önce",
     "settings.speechUseGemini": "Gemini'yi kullan",

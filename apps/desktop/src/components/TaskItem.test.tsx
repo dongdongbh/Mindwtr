@@ -1636,11 +1636,14 @@ describe('TaskItem', () => {
         });
 
         expect(getByRole('menu', { name: /more options/i })).toBeInTheDocument();
-        expect(getByRole('menuitem', { name: /dates/i })).toBeInTheDocument();
+        expect(getByRole('menuitem', { name: /start date/i })).toBeInTheDocument();
+        expect(getByRole('menuitem', { name: /due date/i })).toBeInTheDocument();
+        expect(getByRole('menuitem', { name: /review date/i })).toBeInTheDocument();
+        expect(getByRole('menuitem', { name: /copy…/i })).toBeInTheDocument();
         expect(getByRole('menuitem', { name: /move to/i })).toBeInTheDocument();
         expect(getByRole('menuitem', { name: /contexts/i })).toBeInTheDocument();
         expect(getByRole('menuitem', { name: /duplicate/i })).toBeInTheDocument();
-        expect(getByText('Delete')).toBeInTheDocument();
+        expect(getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
 
         act(() => {
 
@@ -2119,7 +2122,6 @@ describe('TaskItem', () => {
         const row = container.querySelector('[data-task-id="quick-due-task"]');
         expect(row).toBeTruthy();
         fireEvent.contextMenu(row!);
-        fireEvent.click(getByRole('menuitem', { name: /dates/i }));
         fireEvent.click(getByRole('menuitem', { name: /due date/i }));
         fireEvent.change(getByLabelText('Due Date', { selector: 'input' }), { target: { value: '2026-05-01' } });
         fireEvent.click(getByRole('button', { name: 'Save' }));
@@ -2154,7 +2156,6 @@ describe('TaskItem', () => {
         const row = container.querySelector('[data-task-id="quick-review-task"]');
         expect(row).toBeTruthy();
         fireEvent.contextMenu(row!);
-        fireEvent.click(getByRole('menuitem', { name: /dates/i }));
         fireEvent.click(getByRole('menuitem', { name: /review date/i }));
         fireEvent.change(getByLabelText('Review Date', { selector: 'input' }), { target: { value: '2026-05-03' } });
         fireEvent.click(getByRole('button', { name: 'Save' }));

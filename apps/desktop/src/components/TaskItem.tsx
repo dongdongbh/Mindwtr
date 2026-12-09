@@ -144,7 +144,11 @@ export const TaskItem = memo(function TaskItem({
     const [isEditing, setIsEditing] = useState(false);
     const [autoFocusTitle, setAutoFocusTitle] = useState(false);
     const showObsidianNoteAttachment = useObsidianStore((state) => state.config.enabled);
-    const [quickActionMenu, setQuickActionMenu] = useState<{ x: number; y: number } | null>(null);
+    const [quickActionMenu, setQuickActionMenu] = useState<{
+        x: number;
+        y: number;
+        openedByKeyboard?: boolean;
+    } | null>(null);
     const [renameRequestToken, setRenameRequestToken] = useState(0);
     const taskRootRef = useRef<HTMLDivElement | null>(null);
     const quickActionReturnFocusRef = useRef<HTMLElement | null>(null);
@@ -1244,11 +1248,16 @@ export const TaskItem = memo(function TaskItem({
         event.preventDefault();
         event.stopPropagation();
         onSelect?.();
-        quickActionReturnFocusRef.current = event.currentTarget.querySelector<HTMLElement>('[data-task-quick-actions-trigger]')
+        const trigger = event.currentTarget.querySelector<HTMLElement>('[data-task-quick-actions-trigger]')
             ?? event.currentTarget;
+        quickActionReturnFocusRef.current = trigger;
+        const openedByKeyboard = event.button === 0 && event.detail === 0;
+        const usesFallbackCoords = openedByKeyboard && event.clientX === 0 && event.clientY === 0;
+        const rect = usesFallbackCoords ? trigger.getBoundingClientRect() : null;
         setQuickActionMenu({
-            x: event.clientX,
-            y: event.clientY,
+            x: rect ? rect.left : event.clientX,
+            y: rect ? rect.bottom + 4 : event.clientY,
+            openedByKeyboard,
         });
     }, [isEditing, onSelect, selectionMode]);
     const handleOpenQuickActionButton = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
@@ -1261,6 +1270,7 @@ export const TaskItem = memo(function TaskItem({
         setQuickActionMenu({
             x: rect.left,
             y: rect.bottom + 4,
+            openedByKeyboard: event.detail === 0,
         });
     }, [isEditing, onSelect, selectionMode]);
     const handleCloseQuickActionMenu = useCallback((options?: { restoreFocus?: boolean }) => {
@@ -1622,6 +1632,7 @@ export const TaskItem = memo(function TaskItem({
                     task={task}
                     x={quickActionMenu.x}
                     y={quickActionMenu.y}
+                    openedByKeyboard={quickActionMenu.openedByKeyboard}
                     onClose={handleCloseQuickActionMenu}
                     overrides={{
                         readOnly: effectiveReadOnly,

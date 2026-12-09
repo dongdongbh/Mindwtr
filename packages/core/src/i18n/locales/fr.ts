@@ -42,6 +42,7 @@ export const frOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Rappel invalide : indiquez une durée prise en charge et une date et heure explicites",
     'task.copyDescription': "Copier la description",
     'task.descriptionCopied': "Description copiée",
+    'task.copyMenu': 'Copier…',
     'task.copyDetails': "Copier les détails de la tâche",
     "taskEdit.startAdvanceReminderLabel": "Avant le début",
     "settings.speechUseGemini": "Utiliser Gemini",

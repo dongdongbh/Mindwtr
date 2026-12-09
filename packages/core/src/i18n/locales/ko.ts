@@ -71,6 +71,7 @@ export const koOverrides: Record<string, string> = {
 
     'task.copyDescription': "설명 복사",
     'task.descriptionCopied': "설명을 복사했습니다",
+    'task.copyMenu': '복사…',
     'task.copyDetails': "작업 세부 정보 복사",
     'task.copyTitle': '제목 복사',
     "task.copyTaskLink": "Mindwtr 링크 복사",

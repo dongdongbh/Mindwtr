@@ -17,26 +17,23 @@ for (const [field, label] of [
             await page.goto('/?view=projects');
             await page.locator('[data-project-navigation-item][data-project-id="garden"]').click();
             await page.getByText('Order seeds', { exact: true }).click({ button: 'right' });
-            await page.getByRole('menuitem', { name: 'Dates…', exact: true }).click();
             await page.getByRole('menuitem', { name: `${label}…`, exact: true }).click();
         });
 
-        test(`${label} calendar opens on entry and stays open on its first click`, async ({ page }) => {
-            const input = page.getByRole('textbox', { name: label, exact: true });
+        test(`${label} calendar opens inline and stays open while choosing a date`, async ({ page }) => {
+            const dialog = page.getByRole('dialog', { name: label, exact: true });
+            const input = dialog.getByRole('textbox', { name: label, exact: true });
             await expect(input).toBeFocused();
-            const calendar = page.getByRole('dialog', { name: `${label} Calendar`, exact: true });
+            const calendar = dialog.getByRole('group', { name: `${label} Calendar`, exact: true });
             await expect(calendar).toBeVisible();
-            await page.getByRole('button', { name: `${label} Calendar`, exact: true }).click();
-
-            await page.waitForTimeout(150);
-            await expect(calendar).toBeVisible();
+            await expect(page.getByRole('dialog', { name: `${label} Calendar`, exact: true })).toHaveCount(0);
             await calendar.getByRole('button', { name: 'Calendar: Next month', exact: true }).click();
             await expect(calendar).toBeVisible();
             await calendar.getByRole('button', { name: 'Calendar: Previous month', exact: true }).click();
             await expect(calendar).toBeVisible();
             await calendar.getByRole('button', { name: 'Wednesday, September 2, 2026', exact: true }).click();
             await expect(input).toHaveValue('2026-09-02');
-            await page.getByRole('button', { name: 'Save', exact: true }).click();
+            await dialog.getByRole('button', { name: 'Save', exact: true }).click();
             await expect.poll(() => page.evaluate((field) => {
                 const data = JSON.parse(localStorage.getItem('mindwtr-data')!);
                 return data.tasks.find((task: { id: string }) => task.id === 'dated-task')[field];
@@ -75,21 +72,22 @@ test('mouse hover opens panels without focus changes or saving a date draft', as
     await page.locator('[data-project-navigation-item][data-project-id="garden"]').click();
     await page.getByText('Order seeds', { exact: true }).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: 'More options', exact: true });
-    const dates = page.getByRole('menuitem', { name: 'Dates…', exact: true });
-    await dates.hover();
-    await expect(dates).toHaveAttribute('aria-expanded', 'false');
-    const datesPanel = page.getByRole('dialog', { name: 'Dates…', exact: true });
-    await expect(datesPanel).toBeVisible();
+    const copy = page.getByRole('menuitem', { name: 'Copy…', exact: true });
+    await copy.hover();
+    await expect(copy).toHaveAttribute('aria-expanded', 'false');
+    const copyPanel = page.getByRole('dialog', { name: 'Copy…', exact: true });
+    await expect(copyPanel).toBeVisible();
     await expect(menu).toBeFocused();
     await page.getByRole('menuitem', { name: 'Move to…', exact: true }).hover();
-    await datesPanel.hover();
+    await copyPanel.hover();
     await page.waitForTimeout(350);
-    await expect(datesPanel).toBeVisible();
-    await datesPanel.getByRole('menuitem', { name: 'Due Date…', exact: true }).click();
-    const calendar = page.getByRole('dialog', { name: 'Due Date Calendar', exact: true });
+    await expect(copyPanel).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Due Date…', exact: true }).click();
+    const dueDialog = page.getByRole('dialog', { name: 'Due Date', exact: true });
+    const calendar = dueDialog.getByRole('group', { name: 'Due Date Calendar', exact: true });
     await expect(calendar).toBeVisible();
     await calendar.getByRole('button', { name: 'Wednesday, September 2, 2026', exact: true }).click();
-    const input = page.getByRole('textbox', { name: 'Due Date', exact: true });
+    const input = dueDialog.getByRole('textbox', { name: 'Due Date', exact: true });
     await expect(input).toHaveValue('2026-09-02');
     await page.getByRole('menuitem', { name: 'Move to…', exact: true }).hover();
     await page.waitForTimeout(350);
@@ -99,29 +97,44 @@ test('mouse hover opens panels without focus changes or saving a date draft', as
         return data.tasks.find((task: { id: string }) => task.id === 'dated-task').dueDate;
     });
     expect(await savedDate()).toBe('2026-09-01');
-    await page.getByRole('textbox', { name: 'Due time', exact: true }).fill('09:30');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await dueDialog.getByRole('textbox', { name: 'Due time', exact: true }).fill('09:30');
+    await dueDialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(savedDate).toBe('2026-09-02T09:30');
 });
 
-test('hovering a date row opens its calendar beside the Dates list', async ({ page }) => {
+test('hovering a date row opens its inline calendar beside the menu without overlapping it', async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 640 });
     await dismissOnboarding(page);
     await seedAppData(page, {
         projects: [{ id: 'garden', title: 'Garden project' }],
         tasks: [{ id: 'dated-task', title: 'Order seeds', status: 'next', projectId: 'garden', startTime: '2026-09-01' }],
         settings: { language: 'en', dateFormat: 'ymd' },
     });
-    await page.goto('/?view=projects');
-    await page.locator('[data-project-navigation-item][data-project-id="garden"]').click();
-    await page.getByText('Order seeds', { exact: true }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Dates…', exact: true }).hover();
-    const datesPanel = page.getByRole('dialog', { name: 'Dates…', exact: true });
-    await datesPanel.getByRole('menuitem', { name: 'Start Date…', exact: true }).hover();
-    const calendar = page.getByRole('dialog', { name: 'Start Date Calendar', exact: true });
+    await page.goto('/?view=next');
+    const row = page.locator('[data-task-id="dated-task"]');
+    const rowBox = await row.boundingBox();
+    expect(rowBox).not.toBeNull();
+    await row.click({ button: 'right', position: { x: Math.max(10, Math.floor(rowBox!.width - 20)), y: 12 } });
+    const menu = page.getByRole('menu', { name: 'More options', exact: true });
+    await menu.getByRole('menuitem', { name: 'Start Date…', exact: true }).hover();
+    const dialog = page.getByRole('dialog', { name: 'Start Date', exact: true });
+    const calendar = dialog.getByRole('group', { name: 'Start Date Calendar', exact: true });
     await expect(calendar).toBeVisible();
-    await expect(datesPanel).toBeVisible();
+    const menuBox = await menu.boundingBox();
+    const dialogBox = await dialog.boundingBox();
+    const calendarBox = await calendar.boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(dialogBox).not.toBeNull();
+    expect(calendarBox).not.toBeNull();
+    const separatedHorizontally = dialogBox!.x >= menuBox!.x + menuBox!.width - 1
+        || dialogBox!.x + dialogBox!.width <= menuBox!.x + 1;
+    expect(separatedHorizontally).toBe(true);
+    expect(calendarBox!.x).toBeGreaterThanOrEqual(dialogBox!.x);
+    expect(calendarBox!.x + calendarBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
+    expect(calendarBox!.y).toBeGreaterThanOrEqual(dialogBox!.y);
+    expect(calendarBox!.y + calendarBox!.height).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height + 1);
     await calendar.getByRole('button', { name: 'Wednesday, September 2, 2026', exact: true }).click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => page.evaluate(() => {
         const data = JSON.parse(localStorage.getItem('mindwtr-data')!);
         return data.tasks.find((task: { id: string }) => task.id === 'dated-task').startTime;

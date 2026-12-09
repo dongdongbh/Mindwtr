@@ -21,6 +21,7 @@ export const deOverrides: Record<string, string> = {
     "quickAdd.invalidReminderCommand": "Ungültige Erinnerung: unterstützte Dauer und ausdrückliches Datum mit Uhrzeit angeben",
     'task.copyDescription': "Beschreibung kopieren",
     'task.descriptionCopied': "Beschreibung kopiert",
+    'task.copyMenu': 'Kopieren…',
     'task.copyDetails': "Aufgabendetails kopieren",
     "taskEdit.startAdvanceReminderLabel": "Vor dem Start",
     "settings.speechUseGemini": "Gemini verwenden",
