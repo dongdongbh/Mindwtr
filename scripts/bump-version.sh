@@ -77,8 +77,20 @@ NODE
 }
 
 
+bump_native_android_version() {
+    if [ "$(bash scripts/ci/rn-release-allowed.sh "$RELEASE_TAG")" = "true" ]; then
+        return 0
+    fi
+    ANDROID_CLIENT=native \
+        WRITE_NATIVE_VERSION_NAME="${RELEASE_TAG#v}" \
+        REMOTE_MAX_VERSION_CODE="${ANDROID_REMOTE_MAX_VERSION_CODE:-0}" \
+        node scripts/ci/android-version-code-policy.js
+}
+
+
 node scripts/update-versions.js "$NEW_VERSION"
 bump_android_version_code
+bump_native_android_version
 
 
 printf '{\n  "releaseVersion": "%s"\n}\n' "${RELEASE_TAG#v}" > apps/mobile/release-version.json

@@ -2393,5 +2393,29 @@
       "version": "tar@7.5.24",
       "edges": {}
     }
+  },
+  "android-native": {
+    "": {
+      "version": null,
+      "edges": {
+        "dependencies:@expo/config-plugins": "54.0.4"
+      }
+    },
+    "node_modules/@expo/config-plugins": {
+      "version": "54.0.4",
+      "edges": {
+        "dependencies:glob": "^13.0.0"
+      }
+    },
+    "node_modules/glob": {
+      "version": "13.0.6",
+      "edges": {
+        "dependencies:minimatch": "^10.2.2"
+      }
+    },
+    "node_modules/minimatch": {
+      "version": "10.2.6",
+      "edges": {}
+    }
   }
 }

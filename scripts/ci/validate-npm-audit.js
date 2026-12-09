@@ -42,8 +42,11 @@ export const AUDIT_EXCEPTIONS = {
 };
 const PROFILE_ROOTS = {
   mobile: ["image-size", "deepmerge", "glob", "minimatch", "tar"], eas: ["deepmerge", "glob", "minimatch", "tar"], desktop: ["minimatch"],
+  "android-native": ["glob", "minimatch"],
 };
-export const PROFILE_PREFIXES = { mobile: "apps/mobile", eas: "tools/eas-cli", desktop: "apps/desktop" };
+export const PROFILE_PREFIXES = {
+  mobile: "apps/mobile", eas: "tools/eas-cli", desktop: "apps/desktop", "android-native": "apps/android-native/build-tools",
+};
 const reviewedTopology = JSON.parse(readFileSync(new URL("./audit-build-tool-topology.json", import.meta.url), "utf8"));
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const dependencyName = (path) => path.split("node_modules/").at(-1);
@@ -173,7 +176,7 @@ export const validateNpmAuditReport = (report, profile, lockfile) => {
 if (import.meta.main) {
   try {
     const [reportPath, profile] = process.argv.slice(2);
-    if (!reportPath || !PROFILE_PREFIXES[profile]) throw new Error("usage: validate-npm-audit.js <report.json> <mobile|eas|desktop>");
+    if (!reportPath || !PROFILE_PREFIXES[profile]) throw new Error("usage: validate-npm-audit.js <report.json> <mobile|eas|desktop|android-native>");
     const lockfile = JSON.parse(readFileSync(`${PROFILE_PREFIXES[profile]}/package-lock.json`, "utf8"));
     validateNpmAuditReport(JSON.parse(readFileSync(reportPath, "utf8")), profile, lockfile);
     console.log(`Accepted only the reviewed ${profile} build-tool advisory closure.`);

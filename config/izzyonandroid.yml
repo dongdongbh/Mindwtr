@@ -2,28 +2,16 @@ repo_url: https://github.com/dongdongbh/Mindwtr
 repo_name: Mindwtr
 
 build:
-  - npm ci --workspaces=false --legacy-peer-deps --no-audit --no-fund --prefix packages/core
-  - bash apps/mobile/scripts/fdroid_prep.sh
-  - npm ci --workspaces=false --legacy-peer-deps --no-audit --no-fund --prefix apps/mobile
-  - UNSIGNED_APK=1 FOSS_BUILD=1 SKIP_FDROID_PREP=1 ARCHS=arm64-v8a bash apps/mobile/scripts/android_build.sh
+  - bash apps/android-native/scripts/build-foss-apk.sh
 
 artifacts:
-  - apps/mobile/build/mindwtr-*-arm64-v8a-foss.apk
+  - apps/android-native/android/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk
 
 notes:
-  - Build with plain npm + Gradle; no Bun and no EAS required.
-  - Use npm ci (not npm install) to enforce the committed lockfiles for reproducible dependency resolution.
-  - FOSS mode strips non-free Expo dependencies via scripts/fdroid_prep.sh.
-  - F-Droid can additionally opt into Expo Android source builds with FDROID_EXPO_BUILD_FROM_SOURCE=1 when stricter scanner rules require it.
-  - scripts/fdroid_prep.sh rewrites @mindwtr/core from workspace:* to file:../../packages/core for npm compatibility.
-  - Install packages/core first because @mindwtr/core is a local package in this flow.
-  - scripts/fdroid_prep.sh mutates apps/mobile/package.json; run from a clean checkout/CI workspace.
-  - SKIP_FDROID_PREP=1 avoids running prep twice after explicit pre-install prep.
-  - Use `FOSS_BUILD=1 ARCHS=arm64-v8a bash apps/mobile/scripts/android_build.sh --prep-only` for prep-only mode, then run Gradle manually in apps/mobile/android.
-  - Android manifest fixes remove unused CAMERA, SYSTEM_ALERT_WINDOW, and legacy storage permissions.
-  - RECORD_AUDIO is intentionally kept for voice notes.
-  - POST_NOTIFICATIONS is intentionally kept for local reminders and scheduled task alerts.
-  - FOSS mode disables Gradle dependenciesInfo inclusion in APK/AAB.
-  - FOSS mode pins `react_native_dev_server_ip` to `localhost` in the React Native Gradle plugin for reproducible APKs.
-  - FOSS mode can opt into the anonymous daily heartbeat by setting `ANALYTICS_HEARTBEAT_URL` and `ANALYTICS_HEARTBEAT_CHANNEL=izzyondroid`; leaving it unset avoids default-on analytics.
-  - `UNSIGNED_APK=1` avoids debug-key signing; resulting APK is unsigned and should be signed by the distributor/release pipeline.
+  - From 1.4.0 the app is the native Android app in apps/android-native, with the same package name. Tags before v1.4.0 build the React Native app with that tag's recipe.
+  - Run from a clean checkout. The script refuses a root node_modules from another install.
+  - Needs JDK 17, the Android SDK (platform 36, build-tools 36.0.0, CMake 3.22.1), NDK r27b (27.1.12297006), Node.js with npm, and a host C compiler as cc. No Bun and no EAS.
+  - The script runs npm ci in apps/android-native/build-tools, so the JavaScript build tools come only from its package-lock.json.
+  - versionName and versionCode come from apps/android-native/version.properties.
+  - Every value baked into the APK is a committed default. The script clears the signing, analytics, Dropbox and Gmail environment variables.
+  - The APK is unsigned and arm64-v8a only. Upstream CI signs the same file with apksigner for the GitHub -foss.apk.

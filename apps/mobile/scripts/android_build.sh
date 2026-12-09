@@ -22,6 +22,13 @@ REPO_ROOT="$(cd "${ROOT_DIR}/../.." && pwd)"
 OUTPUT_DIR="${OUTPUT_DIR:-${ROOT_DIR}/build}"
 cd "$ROOT_DIR"
 
+RN_VERSION="$(node -p "require('./app.json').expo.version")"
+if [[ "$(bash "${REPO_ROOT}/scripts/ci/rn-release-allowed.sh" "${RN_VERSION}")" != "true" ]]; then
+  echo "Refusing to build the React Native Android app at ${RN_VERSION}: version 1.4.0 and later ship only the native Android app." >&2
+  echo "Build the FOSS APK with: bash apps/android-native/scripts/build-foss-apk.sh (see docs/development/native-android-release.md)." >&2
+  exit 1
+fi
+
 
 mkdir -p "${REPO_ROOT}/node_modules"
 

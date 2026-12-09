@@ -77,6 +77,7 @@ package-lock.json
 !apps/desktop/package-lock.json
 !packages/core/package-lock.json
 !tools/eas-cli/package-lock.json
+!apps/android-native/build-tools/package-lock.json
 yarn.lock
 
 # AUR build artifacts

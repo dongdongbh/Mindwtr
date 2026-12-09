@@ -294,8 +294,6 @@ jobs:
     name: Android Native FOSS Build
     timeout-minutes: 75
     env:
-      FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
-      DONATION_PROMPT_ENABLED: "true"
       EXPECTED_SIGNER_SHA256: 1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5
 
     steps:
@@ -320,14 +318,6 @@ jobs:
           ANDROID_SDK_PACKAGES: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1"
         run: bash scripts/ci/setup-android-sdk.sh
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: ".bun-version"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
       - name: Resolve version
         id: version
         run: |
@@ -341,12 +331,6 @@ jobs:
           REQUESTED_VERSION_CODE: ${{ inputs.version_code }}
           ANDROID_CLIENT: native
         run: node scripts/ci/android-version-code-policy.js
-
-      - name: Build the native core bundle
-        run: node apps/android-native/scripts/build-bundle.mjs
-
-      - name: Android native boot gates
-        run: node apps/android-native/scripts/check-boot-gates.mjs
 
       - name: Build native FOSS APK
         timeout-minutes: 45

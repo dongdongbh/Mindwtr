@@ -31,6 +31,8 @@ const allowUntracked = truthy(process.env.ALLOW_UNTRACKED_VERSION_CODE);
 const writeAppJson = truthy(process.env.WRITE_APP_JSON);
 const autoBumpAppJson = truthy(process.env.AUTO_BUMP_APP_JSON_VERSION_CODE);
 const client = String(process.env.ANDROID_CLIENT || 'rn').trim();
+const nativeVersionPath = path.resolve(process.env.NATIVE_VERSION_PATH || 'apps/android-native/version.properties');
+const writeNativeVersion = String(process.env.WRITE_NATIVE_VERSION_NAME ?? '').trim();
 
 const NATIVE_RC_LEAD = 15;
 const RELEASE_VERSION = String.raw`\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?`;
@@ -77,27 +79,48 @@ if (!['rn', 'native'].includes(client)) {
 
 if (client === 'native') {
   if (writeAppJson) {
-    throw new Error('Native release candidate versionCodes are never written to apps/mobile/app.json, which tracks the React Native code.');
+    throw new Error('Native versionCodes are never written to apps/mobile/app.json, which tracks the React Native code.');
   }
+  const nativeVersionText = fs.readFileSync(nativeVersionPath, 'utf8');
+  const nativeField = (key) => new RegExp(`^${key}=(.*)$`, 'm').exec(nativeVersionText)?.[1]?.trim();
+  const committedCode = parseInteger(`versionCode in ${nativeVersionPath}`, nativeField('versionCode'));
   const reactNativeCode = Math.max(remoteMaxCode, localCode);
   const minimumCode = Math.max(reactNativeCode + NATIVE_RC_LEAD, playMaxCode + 1);
-  const resolvedCode = requestedCode ?? minimumCode;
-  if (resolvedCode < minimumCode) {
+  const output = process.env.GITHUB_OUTPUT;
+  if (writeNativeVersion) {
+    if (!new RegExp(`^${RELEASE_VERSION}$`).test(writeNativeVersion)) {
+      throw new Error(`Invalid native versionName: ${writeNativeVersion}`);
+    }
+    const nextCode = Math.max(committedCode + 1, minimumCode);
+    if (nextCode > PLAY_MAX_VERSION_CODE) {
+      throw new Error(`Native versionCode ${nextCode} exceeds Google Play's limit ${PLAY_MAX_VERSION_CODE}.`);
+    }
+    fs.writeFileSync(nativeVersionPath, `versionName=${writeNativeVersion}\nversionCode=${nextCode}\n`);
+    console.log(`Native Android version: ${nativeField('versionName')} (${committedCode}) -> ${writeNativeVersion} (${nextCode})`);
+    process.exit(0);
+  }
+  if (requestedCode !== null && requestedCode !== committedCode) {
     throw new Error(
-      `Native release candidate versionCode ${resolvedCode} must be at least ${minimumCode}: `
-      + `${NATIVE_RC_LEAD} above the React Native code ${reactNativeCode} and above every Google Play code (highest ${playMaxCode}).`
+      `Native Android builds use the versionCode committed in ${nativeVersionPath}, ${committedCode}. `
+      + `Requested ${requestedCode}. Run scripts/bump-version.sh before tagging instead of overriding the versionCode in CI.`
     );
   }
-  if (resolvedCode > PLAY_MAX_VERSION_CODE) {
-    throw new Error(`Native versionCode ${resolvedCode} exceeds Google Play's limit ${PLAY_MAX_VERSION_CODE}.`);
+  if (committedCode < minimumCode) {
+    throw new Error(
+      `The committed native versionCode ${committedCode} in ${nativeVersionPath} must be at least ${minimumCode}: `
+      + `${NATIVE_RC_LEAD} above the React Native code ${reactNativeCode} and above every Google Play code (highest ${playMaxCode}). `
+      + `Set versionCode to ${minimumCode} or higher, commit it, and tag again.`
+    );
   }
-  const output = process.env.GITHUB_OUTPUT;
+  if (committedCode > PLAY_MAX_VERSION_CODE) {
+    throw new Error(`Native versionCode ${committedCode} exceeds Google Play's limit ${PLAY_MAX_VERSION_CODE}.`);
+  }
   if (output) {
-    fs.appendFileSync(output, `local_code=${localCode}\n`);
+    fs.appendFileSync(output, `local_code=${committedCode}\n`);
     fs.appendFileSync(output, `remote_max_code=${playMaxCode}\n`);
-    fs.appendFileSync(output, `resolved_code=${resolvedCode}\n`);
+    fs.appendFileSync(output, `resolved_code=${committedCode}\n`);
   }
-  console.log(`Resolved native release candidate versionCode ${resolvedCode} (React Native ${reactNativeCode} + ${NATIVE_RC_LEAD}, Google Play max ${playMaxCode}).`);
+  console.log(`Using the committed native versionCode ${committedCode} (at least ${minimumCode}: React Native ${reactNativeCode} + ${NATIVE_RC_LEAD}, Google Play max ${playMaxCode}).`);
   process.exit(0);
 }
 

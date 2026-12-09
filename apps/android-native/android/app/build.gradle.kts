@@ -15,8 +15,10 @@ val urlSchemes = mapOf("debug" to "mindwtr-native-dev", "upgradetest" to "mindwt
 val rnAppJson = groovy.json.JsonSlurper().parse(rootProject.projectDir.resolve("../../mobile/app.json")) as Map<*, *>
 val rnExpo = rnAppJson["expo"] as Map<*, *>
 val rnVersion = rnExpo["version"] as String
-val rnVersionCode = providers.gradleProperty("mindwtr.versionCode").orNull ?: ((rnExpo["android"] as Map<*, *>)["versionCode"] as Number).toString()
-val releaseVersionName = providers.gradleProperty("mindwtr.versionName").orNull ?: rnVersion
+val nativeVersion = rootProject.projectDir.resolve("../version.properties").readLines().filter { "=" in it }
+    .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+val releaseVersionCode = nativeVersion.getValue("versionCode")
+val releaseVersionName = nativeVersion.getValue("versionName")
 val releaseAbis = providers.gradleProperty("mindwtr.abis").orNull?.split(",")?.map(String::trim)?.filter(String::isNotEmpty)
 val rnName = rnExpo["name"] as String
 val rnPackage = (rnExpo["android"] as Map<*, *>)["package"] as String
@@ -65,7 +67,7 @@ android {
         buildConfigField("String", "RN_NAME", quoted(rnName))
         buildConfigField("String", "RN_PACKAGE", quoted(rnPackage))
         buildConfigField("String", "RN_VERSION", quoted(rnVersion))
-        buildConfigField("String", "RN_VERSION_CODE", quoted(rnVersionCode))
+        buildConfigField("String", "RN_VERSION_CODE", quoted(releaseVersionCode))
         buildConfigField("String", "RN_RELEASE_VERSION", quoted(rnReleaseVersion))
         buildConfigField("String", "FEEDBACK_ENDPOINT_URL", quoted(rnFeedbackUrl))
         buildConfigField("String", "ANALYTICS_HEARTBEAT_URL", "\"\"")
@@ -216,7 +218,7 @@ androidComponents {
 
     onVariants(selector().withBuildType("release")) { variant ->
         variant.applicationId.set(rnPackage)
-        variant.outputs.forEach { it.versionCode.set(rnVersionCode.toInt()); it.versionName.set(releaseVersionName) }
+        variant.outputs.forEach { it.versionCode.set(releaseVersionCode.toInt()); it.versionName.set(releaseVersionName) }
     }
 
 

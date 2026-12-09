@@ -56,7 +56,7 @@ on:
         default: 'external_testing'
         type: string
       android_version_code:
-        description: 'Native Android versionCode. Required when run_play_testing is off, because the code cannot then be read from Google Play.'
+        description: 'Native Android versionCode. Optional; when set it must equal the versionCode committed in apps/android-native/version.properties.'
         required: false
         default: ''
         type: string
@@ -278,10 +278,6 @@ jobs:
           REQUESTED_VERSION_CODE: ${{ github.event_name == 'workflow_dispatch' && inputs.android_version_code || '' }}
         run: |
           set -euo pipefail
-          if [ "$USE_PLAY_TRACKS" != "true" ] && [ -z "$REQUESTED_VERSION_CODE" ]; then
-            echo "::error::Without Google Play testing the native versionCode cannot be read from Play. Dispatch again with android_version_code set." >&2
-            exit 1
-          fi
           if [ "$USE_PLAY_TRACKS" = "true" ]; then
             if [ -z "${GOOGLE_PLAY_ACCESS_TOKEN:-}" ]; then
               echo "Missing Google Play access token for Android versionCode preflight" >&2

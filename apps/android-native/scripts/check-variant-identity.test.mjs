@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { buildLinkSchemeXml, buildShortcuts, buildShortcutsManifest } from './build-shortcuts.mjs';
 import { buildManifest as buildWidgetManifest } from './build-widgets.mjs';
-import { identityProblems, launcherIconProblems, sameXmlRules } from './check-variant-identity.mjs';
+import { identityProblems, launcherIconProblems, nativeVersion, sameXmlRules } from './check-variant-identity.mjs';
 
 const require = createRequire(import.meta.url);
 const { Builder, parseStringPromise } = require('xml2js');
@@ -38,8 +38,8 @@ async function variant(type, { pkg, scheme, label, rn } = TYPES[type], gmail = f
 
     root['uses-permission'].push(...['android.permission.FOREGROUND_SERVICE', 'android.permission.WAKE_LOCK',
         'android.permission.USE_FINGERPRINT', `${pkg}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`].map((name) => ({ $: { 'android:name': name } })));
-    Object.assign(root.$, { package: pkg, 'android:versionCode': type === 'release' ? String(app.android.versionCode) : '1',
-        'android:versionName': type === 'release' ? app.version : 'native-dev' });
+    Object.assign(root.$, { package: pkg, 'android:versionCode': type === 'release' ? nativeVersion.versionCode : '1',
+        'android:versionName': type === 'release' ? nativeVersion.versionName : 'native-dev' });
     for (const nodes of Object.values(application)) {
         for (const node of Array.isArray(nodes) ? nodes : []) {
             for (const key of ['android:name', 'android:targetActivity']) if (node.$?.[key]?.startsWith('.')) node.$[key] = NAMESPACE + node.$[key];
@@ -88,6 +88,18 @@ test('backup rules ignore formatting and comments while preserving every rule', 
 
 test('every build type\'s identity passes', async () => {
     for (const type of Object.keys(TYPES)) assert.deepEqual([type, await problems(type, await variant(type))], [type, []]);
+});
+
+test('a release whose versionCode or versionName is not the committed native version is caught', async () => {
+    assert.match(nativeVersion.versionCode, /^[1-9]\d*$/);
+    assert.match(nativeVersion.versionName, /^\d+\.\d+\.\d+(-rc\.\d+)?$/);
+    const files = await variant('release');
+    const rnCode = files.manifest.replace(`android:versionCode="${nativeVersion.versionCode}"`, `android:versionCode="${app.android.versionCode}"`);
+    assert.notEqual(rnCode, files.manifest);
+    assert.deepEqual(await problems('release', { ...files, manifest: rnCode }), [`the versionCode is ${app.android.versionCode}, not ${nativeVersion.versionCode}`]);
+    const rnName = files.manifest.replace(`android:versionName="${nativeVersion.versionName}"`, 'android:versionName="1.3.9"');
+    assert.notEqual(rnName, files.manifest);
+    assert.deepEqual(await problems('release', { ...files, manifest: rnName }), [`the versionName is 1.3.9, not ${nativeVersion.versionName}`]);
 });
 
 test('a debug or benchmark build with the production package or scheme is caught', async () => {

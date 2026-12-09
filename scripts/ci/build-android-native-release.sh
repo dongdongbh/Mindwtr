@@ -25,6 +25,14 @@ if ! [[ "${RELEASE_VERSION_CODE}" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
+native_version="${repo_root}/apps/android-native/version.properties"
+committed_name="$(sed -n 's/^versionName=//p' "${native_version}")"
+committed_code="$(sed -n 's/^versionCode=//p' "${native_version}")"
+if [[ "${committed_name}" != "${RELEASE_VERSION}" || "${committed_code}" != "${RELEASE_VERSION_CODE}" ]]; then
+  echo "::error::apps/android-native/version.properties holds ${committed_name} (${committed_code}), but this release is ${RELEASE_VERSION} (${RELEASE_VERSION_CODE}). Run scripts/bump-version.sh for the tag and commit the result before tagging." >&2
+  exit 1
+fi
+
 case "${artifact_kind}" in
   aab)
     gradle_task=":app:bundlePlayRelease"
@@ -39,9 +47,7 @@ case "${artifact_kind}" in
     final_name="mindwtr-${RELEASE_VERSION}.apk"
     ;;
   foss)
-    gradle_task=":app:assembleFossRelease"
-    abis="arm64-v8a"
-    built="${gradle_root}/app/build/outputs/apk/foss/release/app-foss-release.apk"
+    built="${gradle_root}/app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk"
     final_name="mindwtr-${RELEASE_VERSION}-foss.apk"
     ;;
   *) usage ;;
@@ -58,28 +64,36 @@ keystore="${secret_dir}/release.keystore"
 printf '%s' "${SIGNING_KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
 chmod 600 "${keystore}"
 
-rm -f "${built}"
-(
-  cd "${gradle_root}"
-  MINDWTR_RELEASE_KEYSTORE="${keystore}" \
-  MINDWTR_RELEASE_STORE_PASSWORD="${SIGNING_STORE_PASSWORD}" \
-  MINDWTR_RELEASE_KEY_ALIAS="${SIGNING_KEY_ALIAS}" \
-  MINDWTR_RELEASE_KEY_PASSWORD="${SIGNING_KEY_PASSWORD}" \
-    ./gradlew --no-daemon \
-      "-Pmindwtr.versionCode=${RELEASE_VERSION_CODE}" \
-      "-Pmindwtr.versionName=${RELEASE_VERSION}" \
-      "-Pmindwtr.abis=${abis}" \
-      "${gradle_task}"
-)
-rm -rf "${secret_dir}"
-
-if [[ ! -s "${built}" ]]; then
-  echo "Gradle did not produce ${built}" >&2
-  exit 1
-fi
 mkdir -p "${output_dir}"
 final_path="${output_dir}/${final_name}"
-cp "${built}" "${final_path}"
+rm -f "${built}"
+if [[ "${artifact_kind}" == "foss" ]]; then
+  env -u SIGNING_KEYSTORE_BASE64 -u SIGNING_STORE_PASSWORD -u SIGNING_KEY_PASSWORD \
+    bash "${repo_root}/apps/android-native/scripts/build-foss-apk.sh"
+  "${apksigner_bin}" sign \
+    --alignment-preserved \
+    --ks "${keystore}" \
+    --ks-key-alias "${SIGNING_KEY_ALIAS}" \
+    --ks-pass env:SIGNING_STORE_PASSWORD \
+    --key-pass env:SIGNING_KEY_PASSWORD \
+    --out "${final_path}" \
+    "${built}"
+else
+  (
+    cd "${gradle_root}"
+    MINDWTR_RELEASE_KEYSTORE="${keystore}" \
+    MINDWTR_RELEASE_STORE_PASSWORD="${SIGNING_STORE_PASSWORD}" \
+    MINDWTR_RELEASE_KEY_ALIAS="${SIGNING_KEY_ALIAS}" \
+    MINDWTR_RELEASE_KEY_PASSWORD="${SIGNING_KEY_PASSWORD}" \
+      ./gradlew --no-daemon "-Pmindwtr.abis=${abis}" "${gradle_task}"
+  )
+  if [[ ! -s "${built}" ]]; then
+    echo "Gradle did not produce ${built}" >&2
+    exit 1
+  fi
+  cp "${built}" "${final_path}"
+fi
+rm -rf "${secret_dir}"
 
 if [[ "${artifact_kind}" == "aab" ]]; then
   jarsigner -verify "${final_path}" | grep -q "jar verified"

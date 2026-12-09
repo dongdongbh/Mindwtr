@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 
 const allowed = (version) => spawnSync('bash', ['scripts/ci/rn-release-allowed.sh', version], { encoding: 'utf8' });
@@ -44,4 +46,35 @@ test('a stable tag at 1.4.0 or higher stops before any React Native app is built
   expect(run('1.3.9').status).toBe(0);
   expect(run('1.4.0').status).not.toBe(0);
   expect(run('1.4.0').stderr).toContain('1.4.0 and later ship native apps only');
+});
+
+test('the React Native Android build refuses 1.4.0 and later before it prepares anything', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rn-android-build-'));
+  try {
+    for (const file of ['apps/mobile/scripts/android_build.sh', 'scripts/ci/rn-release-allowed.sh']) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(file, join(root, file));
+    }
+    mkdirSync(join(root, 'bin'));
+    writeFileSync(join(root, 'bin/npx'), '#!/bin/sh\necho reached-expo-prebuild\nexit 3\n', { mode: 0o755 });
+    const build = (version) => {
+      writeFileSync(join(root, 'apps/mobile/app.json'), JSON.stringify({ expo: { version } }));
+      return spawnSync('bash', ['apps/mobile/scripts/android_build.sh'], {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, FOSS_BUILD: '0' },
+      });
+    };
+    for (const version of ['1.4.0', '1.4.1', '2.0.0']) {
+      const refused = build(version);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain(`Refusing to build the React Native Android app at ${version}`);
+      expect(refused.stdout).not.toContain('reached-expo-prebuild');
+    }
+    const allowed = build('1.3.9');
+    expect(allowed.stdout).toContain('reached-expo-prebuild');
+    expect(allowed.stderr).not.toContain('Refusing');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

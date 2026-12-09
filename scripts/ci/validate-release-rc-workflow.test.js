@@ -614,7 +614,7 @@ test("RC validation stops every platform before publishing when an Android signi
   for (const name of secrets) expect(run({ ...all, [name]: "" })).toBe(1);
 });
 
-test("an RC dispatch without Play testing needs an explicit Android versionCode", () => {
+test("an RC dispatch without Play testing uses the committed native versionCode, and a requested code must equal it", () => {
   const rc = parse(readFileSync(".github/workflows/release-rc.yml", "utf8"));
   const step = rc.jobs["android-version-code"].steps.find((entry) => entry.id === "version_code");
   expect(rc.on.workflow_dispatch.inputs.android_version_code.default).toBe("");
@@ -622,13 +622,21 @@ test("an RC dispatch without Play testing needs an explicit Android versionCode"
   const dir = mkdtempSync(join(tmpdir(), "rc-version-code-"));
   try {
     writeFileSync(join(dir, "app.json"), JSON.stringify({ expo: { android: { versionCode: 160 } } }));
+    writeFileSync(join(dir, "version.properties"), "versionName=1.4.0-rc.2\nversionCode=180\n");
     const run = (env) => {
       const output = join(dir, "output");
       writeFileSync(output, "");
       try {
         execFileSync("bash", ["-c", step.run], {
           cwd: process.cwd(),
-          env: { PATH: process.env.PATH, APP_JSON_PATH: join(dir, "app.json"), GITHUB_OUTPUT: output, ANDROID_CLIENT: "native", ...env },
+          env: {
+            PATH: process.env.PATH,
+            APP_JSON_PATH: join(dir, "app.json"),
+            NATIVE_VERSION_PATH: join(dir, "version.properties"),
+            GITHUB_OUTPUT: output,
+            ANDROID_CLIENT: "native",
+            ...env,
+          },
           stdio: "pipe",
         });
         return { status: 0, output: readFileSync(output, "utf8") };
@@ -636,11 +644,14 @@ test("an RC dispatch without Play testing needs an explicit Android versionCode"
         return { status: error.status, output: readFileSync(output, "utf8") };
       }
     };
-    expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "" }).status).toBe(1);
+    expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "" }).output).toContain("resolved_code=180");
     const explicit = run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "180" });
     expect(explicit.status).toBe(0);
     expect(explicit.output).toContain("resolved_code=180");
+    expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "181" }).status).toBe(1);
     expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "170" }).status).toBe(1);
+    writeFileSync(join(dir, "version.properties"), "versionName=1.4.0-rc.2\nversionCode=174\n");
+    expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "" }).status).toBe(1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
