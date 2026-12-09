@@ -370,10 +370,13 @@ describe('DailyReviewGuideModal', () => {
     });
 
 
-    it('disables the focus star for a task that must be clarified first and says why', () => {
+    it('leaves an overdue task that cannot be starred out of the focus step (#1662)', () => {
         const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         useTaskStore.setState({
-            _allTasks: [makeTask({ id: 'waiting-due', title: 'Chase invoice', status: 'waiting', dueDate: yesterday })],
+            _allTasks: [
+                makeTask({ id: 'waiting-due', title: 'Chase invoice', status: 'waiting', dueDate: yesterday }),
+                makeTask({ id: 'next-plain', title: 'Call plumber', status: 'next' }),
+            ],
         });
 
         render(<DailyReviewGuideModal onClose={vi.fn()} />);
@@ -383,8 +386,8 @@ describe('DailyReviewGuideModal', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Next' }));
         }
 
-        const star = screen.getByLabelText('Add to Focus');
-        expect(star).toBeDisabled();
-        expect(star.getAttribute('title')).toBe('Clarify this task before adding it to Focus.');
+        expect(screen.getByText('Call plumber')).toBeInTheDocument();
+        expect(screen.queryByText('Chase invoice')).not.toBeInTheDocument();
+        expect(screen.getAllByLabelText('Add to Focus')).toHaveLength(1);
     });
 });

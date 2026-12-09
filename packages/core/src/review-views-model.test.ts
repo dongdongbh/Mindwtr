@@ -80,6 +80,12 @@ describe('review views parity with the frozen React Native fixture', () => {
                         }
                     }
                 }
+                if (part === 'dailyReview') {
+                    for (const observation of expected) {
+                        observation.rows = (observation.rows as [string, boolean][])
+                            .filter(([id, showFocusToggle]) => !(id === 'w-parcel' && showFocusToggle));
+                    }
+                }
                 expect(observed.map(projectObservation)).toEqual(expected);
             });
         }

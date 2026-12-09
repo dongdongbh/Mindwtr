@@ -12,7 +12,7 @@ import {
     type AreaVisibilityContext,
 } from './area-filter';
 import { isTaskInActiveProject } from './project-utils';
-import { compareProjectsByOrder, compareTasksByProjectOrder, getSequentialFirstTaskIds, getTaskAreaId, getTaskSequencing, isSequentialChainStatus, isTaskSequenceBlocked, shouldShowTaskForStart, sortTasksBy } from './task-utils';
+import { compareProjectsByOrder, compareTasksByProjectOrder, getSequentialFirstTaskIds, buildTaskFocusEligibilityContext, getTaskAreaId, getTaskFocusEligibility, getTaskSequencing, isSequentialChainStatus, isTaskSequenceBlocked, shouldShowTaskForStart, sortTasksBy } from './task-utils';
 import { isTaskActionable, isTaskCompleted } from './task-status';
 import { normalizeTimeSpentMinutes } from './time-spent';
 import { groupProjectsByViewSection, groupTasksByViewSection, sortViewSectionDefinitions } from './view-sections';
@@ -404,16 +404,6 @@ export function getDailyReviewBuckets(
         && isTaskActionable(task)
     ));
 
-    const sequencing = getTaskSequencing(projects, opts.sections);
-
-
-    const sequentialFirstTaskIds = getSequentialFirstTaskIds(
-        activeTasks.filter((task) => isSequentialChainStatus(task.status)),
-        sequencing.sequentialProjectIds,
-        { sectionScopedProjectIds: sequencing.sectionScopedProjectIds,
-            sequentialSectionKeys: sequencing.sequentialSectionKeys, sections: opts.sections },
-    );
-
     const inbox = activeTasks.filter((task) => task.status === 'inbox');
     const focused = activeTasks.filter((task) => task.isFocusedToday && shouldShowTaskForStart(task, opts));
     const waiting = sortTasksBy(activeTasks.filter((task) => (
@@ -430,33 +420,12 @@ export function getDailyReviewBuckets(
         return due ? due < startOfToday : false;
     }), opts.sortBy);
 
-    const todayStr = now.toDateString();
-    const candidatesById = new Map<string, Task>();
-    const addCandidate = (task: Task) => {
-        if (!candidatesById.has(task.id)) candidatesById.set(task.id, task);
-    };
-    activeTasks.forEach((task) => {
-        if (task.isFocusedToday && shouldShowTaskForStart(task, opts)) addCandidate(task);
-        const due = safeParseDueDate(task.dueDate);
-        if (due && (due < now || due.toDateString() === todayStr)) {
-            addCandidate(task);
-            return;
-        }
-        if (task.status === 'next') {
-
-
-            if (!shouldShowTaskForStart(task, opts)) return;
-
-
-            if (isTaskSequenceBlocked(task, sequencing, sequentialFirstTaskIds)) return;
-            addCandidate(task);
-            return;
-        }
-        if ((task.status === 'waiting' || task.status === 'someday') && isDueForReview(task.reviewAt, now)) {
-            addCandidate(task);
-        }
-    });
-    const focusCandidates = sortTasksBy(Array.from(candidatesById.values()), opts.sortBy);
+    const eligibilityContext = buildTaskFocusEligibilityContext({ tasks, projects, sections: opts.sections, now });
+    const focusCandidates = sortTasksBy(activeTasks.filter((task) => (
+        task.isFocusedToday
+            ? shouldShowTaskForStart(task, opts)
+            : getTaskFocusEligibility(task, { ...eligibilityContext, tasks, sections: opts.sections, now }).eligible
+    )), opts.sortBy);
 
     return { inbox, focused, waiting, dueToday, overdue, focusCandidates };
 }

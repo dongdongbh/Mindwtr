@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Dates: when two quick date buttons fall on the same day, only the first one shows as selected. For example, on a Sunday "Tomorrow" and "Next week" are both Monday. Before, both looked selected, and tapping "Next week" cleared the due date instead of keeping Monday.
 
+- Daily Review: the Today's Focus step now lists only tasks you can star. Before, it also showed overdue tasks you could not star there, such as a later step in a sequential project, an overdue Waiting or Someday task, or an Inbox task, so the list got long and some stars did nothing. Overdue tasks still show in the Today & Calendar step. This works on desktop, Android and iOS. (#1662)
+
 - Projects: a section's menu now has Convert to project. It makes a new project from the section. The section name becomes the project name, the section notes become the project notes, and the tasks move into the new project in the same order with all their details. The new project goes in the same Area and gets the same status as the old project, so a section from a Someday project stays Someday. The section is removed from the old project, and nothing else there changes. Undo puts everything back. This works on desktop, Android and iOS. (#1288)
 
 - Projects: a section's menu now has Move to project. It moves the section and all its non-deleted tasks into another active project in the same order, keeps the section notes, and offers Undo. This works on desktop, Android and iOS. (#1632)
