@@ -2,8 +2,8 @@ import React from 'react';
 import { View } from 'react-native';
 import { ArrowRight, CalendarDays, Circle, FolderOpen, RotateCcw, Star, Trash2, type LucideIcon } from 'lucide-react-native';
 import { formatI18nTemplate, tFallback, type TaskRowSwipeAction, type TaskRowSwipeActionId } from '@mindwtr/core';
-import { useOptionalTheme } from '../../hooks/use-optional-theme';
-import { resolveThemeColors, type ThemeColors } from '../../hooks/use-theme-colors';
+import { useOptionalTheme, useOptionalThemeColors } from '../../hooks/use-optional-theme';
+import type { ThemeColors } from '../../hooks/use-theme-colors';
 
 import { AppPressable } from '../app-pressable';
 import { CompactText } from '../compact-text';
@@ -30,15 +30,15 @@ const hexLuminance = (hex: string): number => {
     return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 };
 
-const colorFor = (id: TaskRowSwipeActionId, statusColors: StatusPalette, tc: ThemeColors): string => {
+const colorFor = (id: TaskRowSwipeActionId, statusColors: StatusPalette, tc?: Partial<ThemeColors>): string => {
     switch (id) {
         case 'done': return statusColors.done.text;
-        case 'focus': return tc.warning;
+        case 'focus': return tc?.warning ?? '#F59E0B';
         case 'organize': return statusColors.next.text;
         case 'dates': return statusColors.someday.text;
         case 'restore': return statusColors.inbox.text;
         case 'next': return statusColors.next.text;
-        default: return tc.danger;
+        default: return tc?.danger ?? '#EF4444';
     }
 };
 
@@ -57,7 +57,7 @@ type Props = {
 
 export function SwipeableTaskItemTray({ actions, side, showLabels, statusColors, t, onAction, onLongPressDone }: Props) {
     const theme = useOptionalTheme();
-    const tc = resolveThemeColors(theme);
+    const tc = useOptionalThemeColors();
     const isDark = theme?.isDark ?? false;
     const themePreset = theme?.themePreset;
     return (
@@ -67,7 +67,7 @@ export function SwipeableTaskItemTray({ actions, side, showLabels, statusColors,
                 const onLongPress = action.id === 'done' ? onLongPressDone : undefined;
                 const backgroundColor = colorFor(action.id, statusColors, tc);
                 const foregroundColor = themePreset !== 'eink' && isDark && hexLuminance(backgroundColor) > 0.42
-                    ? tc.onTint
+                    ? (tc?.onTint ?? '#0F172A')
                     : '#FFFFFF';
                 return (
                     <AppPressable

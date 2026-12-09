@@ -1623,7 +1623,7 @@ describe('TaskItem', () => {
             ...mockTask,
             id: 'quick-actions-task',
         };
-        const { container, getByRole, getByText, queryByRole } = render(
+        const { container, getByRole, queryByRole } = render(
             <LanguageProvider>
                 <TaskItem task={menuTask} />
             </LanguageProvider>
