@@ -19486,9 +19486,7 @@ final class FoundationUITests: XCTestCase {
         let field = app.textFields["project-rename-title"]
         func edit(_ value: String) {
             boardTap(app, "project-rename-open"); boardEnabled(field)
-            field.tap()
-            field.typeKey("a", modifierFlags: .command)
-            field.typeText(value)
+            replaceProjectNotesText(field, with: value)
             XCTAssertEqual(field.value as? String, value)
         }
         func title(_ expected: String) {
@@ -25325,7 +25323,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["capture-destination"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["capture-destination"].label.contains(area))
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture effective area"; shot.lifetime = .keepAlways; add(shot)
-        boardTap(app, "capture-close"); boardEnabled(app.buttons["tab-menu"])
+        boardTap(app, "capture-close")
+        XCTAssertTrue(app.buttons["capture-destination"].waitForNonExistence(timeout: 20))
+        boardEnabled(app.buttons["tab-menu"])
     }
 
     private func task106Normal() {
@@ -26244,8 +26244,7 @@ final class FoundationUITests: XCTestCase {
             else {
                 input.typeText("Task107 parser /due:tomorrow")
                 XCTAssertTrue(date.waitForExistence(timeout: 20))
-                input.typeKey("a", modifierFlags: .command)
-                input.typeText("Task107 parser tomorrow")
+                replaceProjectNotesText(input, with: "Task107 parser tomorrow")
                 XCTAssertEqual(input.value as? String, "Task107 parser tomorrow")
             }
             expectation(for: NSPredicate(format: "exists == %@", NSNumber(value: due)), evaluatedWith: date)
