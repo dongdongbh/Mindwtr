@@ -1902,7 +1902,7 @@ fn load_or_migrate_dropbox_credential_state_unlocked(
     )
 }
 
-fn load_or_migrate_dropbox_credential_state_paths_unlocked(
+pub(crate) fn load_or_migrate_dropbox_credential_state_paths_unlocked(
     config_path: &Path,
     secrets_path: &Path,
     state_path: &Path,
@@ -1933,6 +1933,20 @@ fn load_or_migrate_dropbox_credential_state_paths_unlocked(
     write_dropbox_credential_state_file(state_path, &state)?;
     write_config_files_unlocked(config_path, secrets_path, &config)?;
     Ok(state)
+}
+
+pub(crate) fn dropbox_credential_state_path_records_no_journal(
+    state_path: &Path,
+) -> Result<bool, String> {
+    let _credential_guard = lock_dropbox_credential_state()?;
+    Ok(read_dropbox_credential_state_file(state_path)?
+        .is_some_and(|state| state.promotion_journal.is_none()))
+}
+
+pub(crate) fn dropbox_credential_state_records_no_journal(
+    app: &tauri::AppHandle,
+) -> Result<bool, String> {
+    dropbox_credential_state_path_records_no_journal(&get_sync_backend_state_path(app))
 }
 
 pub(crate) fn read_dropbox_credential_state(
@@ -2516,7 +2530,7 @@ where
     Ok((raw_backend, state))
 }
 
-fn read_sync_backend_publication_state_paths_with<AfterRawRead>(
+pub(crate) fn read_sync_backend_publication_state_paths_with<AfterRawRead>(
     config_path: &Path,
     secrets_path: &Path,
     state_path: &Path,

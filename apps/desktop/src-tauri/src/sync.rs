@@ -2608,9 +2608,30 @@ fn recover_dropbox_credentials(app: &tauri::AppHandle) -> Result<(), String> {
 pub(crate) fn recover_dropbox_credentials_on_startup(
     app: &tauri::AppHandle,
 ) -> Result<DropboxStartupRecoveryOutcome, String> {
-    classify_dropbox_startup_recovery_with(recover_dropbox_credentials(app), || {
-        read_native_sync_backend(app)
-    })
+    start_without_a_recorded_journal_with(
+        classify_dropbox_startup_recovery_with(recover_dropbox_credentials(app), || {
+            read_native_sync_backend(app)
+        }),
+        || crate::config::dropbox_credential_state_records_no_journal(app),
+    )
+}
+
+fn start_without_a_recorded_journal_with<RecordsNoJournal>(
+    outcome: Result<DropboxStartupRecoveryOutcome, String>,
+    records_no_journal: RecordsNoJournal,
+) -> Result<DropboxStartupRecoveryOutcome, String>
+where
+    RecordsNoJournal: FnOnce() -> Result<bool, String>,
+{
+    match outcome {
+        Err(_) if records_no_journal() == Ok(true) => {
+            log::warn!(
+                "Dropbox startup recovery found no journal; startup continues while the config cannot be read extra.releaseCheck=v1.4.0/unreadable-config-startup outcome=started"
+            );
+            Ok(DropboxStartupRecoveryOutcome::Ready)
+        }
+        other => other,
+    }
 }
 
 fn classify_dropbox_startup_recovery_with<ReadBackend>(
@@ -12769,6 +12790,103 @@ mod tests {
         assert!(error.contains("active Dropbox commit was left intact"));
         assert_eq!(backend.borrow().as_str(), "cloud");
         assert_eq!(*active.borrow(), candidate);
+    }
+
+    fn startup_recovery_over_config_files(
+        config_path: &Path,
+        secrets_path: &Path,
+        state_path: &Path,
+    ) -> Result<DropboxStartupRecoveryOutcome, String> {
+        let read_commit_state = || {
+            crate::config::read_sync_backend_publication_state_paths_with(
+                config_path,
+                secrets_path,
+                state_path,
+                || {},
+            )
+            .map(|(raw_backend, state)| DropboxRecoveryCommitState {
+                raw_backend,
+                backend_marker: state.sync_backend_marker,
+                cloud_provider: state.cloud_provider,
+                cloud_provider_authority: state.cloud_provider_authority,
+            })
+        };
+        let recovery = read_commit_state().and_then(|_| {
+            recover_dropbox_credentials_fail_closed_with_commit_state(
+                read_commit_state,
+                |_backend| Err("backend write unavailable".to_string()),
+                || Ok(None),
+                |_journal| Err("previous credentials unavailable".to_string()),
+                |_tokens| Err("token write unavailable".to_string()),
+                || {
+                    read_dropbox_promotion_journal_authority_with(
+                        || Ok(false),
+                        |_payload| Err("journal write unavailable".to_string()),
+                        || {
+                            crate::config::load_or_migrate_dropbox_credential_state_paths_unlocked(
+                                config_path,
+                                secrets_path,
+                                state_path,
+                            )
+                            .map(|state| state.promotion_journal)
+                        },
+                        || Ok(None),
+                        || Ok(()),
+                        || Ok(()),
+                    )
+                },
+                || Err("journal clear unavailable".to_string()),
+            )
+        });
+        start_without_a_recorded_journal_with(
+            classify_dropbox_startup_recovery_with(recovery, || {
+                read_commit_state().map(|state| state.raw_backend)
+            }),
+            || crate::config::dropbox_credential_state_path_records_no_journal(state_path),
+        )
+    }
+
+    fn config_files_with_secrets(secrets: &str) -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        let state_path = dir.path().join(crate::SYNC_BACKEND_STATE_FILE_NAME);
+        fs::write(&config_path, "sync_backend = \"off\"\n").expect("write config");
+        fs::write(&secrets_path, secrets).expect("write secrets");
+        crate::config::load_or_migrate_dropbox_credential_state_paths_unlocked(
+            &config_path,
+            &secrets_path,
+            &state_path,
+        )
+        .expect("migrate Dropbox state");
+        (dir, config_path, secrets_path, state_path)
+    }
+
+    #[test]
+    fn hand_edited_config_that_no_longer_parses_does_not_abort_startup_without_a_journal() {
+        let (_dir, config_path, secrets_path, state_path) = config_files_with_secrets("");
+        startup_recovery_over_config_files(&config_path, &secrets_path, &state_path)
+            .expect("readable config starts");
+        fs::write(&config_path, "sync_backend = [\n").expect("hand-edit config");
+
+        let outcome = startup_recovery_over_config_files(&config_path, &secrets_path, &state_path)
+            .expect("unparseable config must not abort startup");
+
+        assert_eq!(outcome, DropboxStartupRecoveryOutcome::Ready);
+    }
+
+    #[test]
+    fn hand_edited_config_still_fails_closed_when_a_journal_is_recorded_or_unknown() {
+        let (_dir, config_path, secrets_path, state_path) =
+            config_files_with_secrets("dropbox_promotion_journal = \"pending\"\n");
+        fs::write(&config_path, "sync_backend = [\n").expect("hand-edit config");
+        startup_recovery_over_config_files(&config_path, &secrets_path, &state_path)
+            .expect_err("a recorded journal keeps startup recovery fail-closed");
+
+        fs::remove_file(&state_path).expect("drop Dropbox state");
+        startup_recovery_over_config_files(&config_path, &secrets_path, &state_path).expect_err(
+            "a journal that may live in the unreadable config keeps recovery fail-closed",
+        );
     }
 
     #[test]
