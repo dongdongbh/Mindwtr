@@ -154,6 +154,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
     var notesView by mutableStateOf<JSONObject?>(null); private set
     var areaPicker by mutableStateOf<JSONObject?>(null); private set
+    var colorStored by mutableStateOf<JSONObject?>(null); private set
     var tagPicker by mutableStateOf<JSONObject?>(null); private set
     var tagDraft by mutableStateOf("")
 
@@ -387,7 +388,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         replies.close()
         projectId = id
         open = false; statusMenu = false; raw = null; notesExpanded = false; notesPreview = false; notesFullscreen = false
-        notesDraft = null; notesView = null; areaPicker = null; tagPicker = null; tagDraft = ""; datePicker = null
+        notesDraft = null; notesView = null; areaPicker = null; colorStored = null; tagPicker = null; tagDraft = ""; datePicker = null
         repeatDraft = null; repeatMenu = false; repeatError = null
         calendarStored = null; calendarOptions = null; calendarLoading = false; calendarSaveFailed = false
         calendarPicker = false; calendarQuery = ""; calendarLoadedFor = null
@@ -462,6 +463,13 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
 
 
     fun openAreas() = choices("projectAreaOptions", JSONObject()) { areaPicker = it }
+    fun readColor() {
+        val id = projectId ?: return
+        val ticket = replies.ticket("color")
+        shell.background(emptyList(), { it.menuRead("projectAreaOptions", input(id).toString()) }) { reply, _ ->
+            if (replies.current(ticket) && projectId == id) colorStored = reply
+        }
+    }
     fun closeAreas() { areaPicker = null }
 
 
@@ -994,8 +1002,14 @@ private fun HelpButton(label: String, onClick: () -> Unit) {
 }
 
 
+internal fun projectColorValue(options: JSONObject?, projectId: String, useAreaColor: String): String? =
+    options?.takeIf { it.getJSONObject("project").getString("id") == projectId }
+        ?.let { if (it.isNull("colorOverride")) useAreaColor else it.getString("colorOverride") }
+
+
 @Composable
-private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: String, divider: Boolean, clear: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: String, divider: Boolean, clear: (() -> Unit)? = null, swatch: Color? = null,
+                        onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(8.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().then(if (divider) Modifier.padding(top = 8.dp).hairline(c.border, top = true).padding(top = 8.dp) else Modifier)) {
@@ -1008,7 +1022,10 @@ private fun MetadataRow(label: String, value: String, enabled: Boolean, tag: Str
                 .background(c.inputBg).rnBorder(1.dp, c.border, shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = "$label: $value" }.testTag(tag).padding(horizontal = 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.CenterStart) {
-                Text(value, style = rnText(13, 600), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (swatch != null) Box(Modifier.padding(end = 6.dp).size(12.dp).clip(CircleShape).background(swatch).rnBorder(1.dp, c.border, CircleShape))
+                    Text(value, style = rnText(13, 600), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (clear != null) {
                 val clearLabel = "${t("common.clear")} $label"
@@ -1166,8 +1183,11 @@ private fun DetailsArea(model: InboxViewModel, detail: ProjectDetail, metadata: 
     val c = LocalTheme.current.colors
     val archived = detail.readOnly
     val enabled = !archived && !model.busy && model.failedAction == null
+    LaunchedEffect(detail.projectId, detail.revision, model.busy) { if (!model.busy) readColor() }
+    val override = colorStored?.takeIf { !it.isNull("colorOverride") }?.getString("colorOverride")
     DetailsBlock(tag = "project-details-area") {
-        MetadataRow(t("projects.color"), "", enabled, "project-color-picker", divider = false) { openAreas() }
+        MetadataRow(t("projects.color"), projectColorValue(colorStored, detail.projectId, t("projects.useAreaColor")) ?: "", enabled, "project-color-picker",
+            divider = false, swatch = override?.let(::coreColorOrNull)) { openAreas() }
         MetadataRow(t("projects.areaLabel"), metadata.getString("areaLabel"), enabled, "project-area-picker", divider = true) { openAreas() }
         MetadataRow(t("taskEdit.tagsLabel"), metadata.getString("tagsLabel"), enabled, "project-tag-picker", divider = true) { openTags() }
     }
