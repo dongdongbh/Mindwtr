@@ -191,6 +191,26 @@ fn stored_app_lock_config_at(
     (enabled, 0)
 }
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(crate) fn device_app_lock_enabled(
+    device_config_path: &Path,
+    report_unreadable: impl FnOnce(&str),
+) -> bool {
+    let raw = match fs::read_to_string(device_config_path) {
+        Ok(raw) => raw,
+        Err(error) => return error.kind() != io::ErrorKind::NotFound,
+    };
+    if let Ok(config) = toml::from_str::<AppConfigToml>(&raw) {
+        return config.app_lock_enabled == Some(true);
+    }
+    let enabled = app_lock_enabled_in_raw_config(&raw);
+    let outcome = if enabled { "locked" } else { "off" };
+    let message = format!("Widget App Lock read an unreadable device config extra.releaseCheck=v1.4.0/desktop-widget-app-lock-unreadable-config outcome={outcome}");
+    log::warn!("{message}");
+    report_unreadable(&message);
+    enabled
+}
+
 fn read_app_lock_config(app: &tauri::AppHandle) -> (bool, u8) {
     let (enabled, delay) = stored_app_lock_config_at(
         &get_config_path(app),
@@ -629,6 +649,41 @@ mod tests {
             stored_app_lock_config_at(&config_path, &secrets_path, &dir.path().join("absent.toml")),
             (true, 5)
         );
+    }
+
+    #[test]
+    fn widget_app_lock_read_stays_on_when_the_device_config_does_not_parse() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let device_config_path = dir.path().join("device-config.toml");
+        fs::write(&device_config_path, "app_lock_enabled = true\nbroken = [\n")
+            .expect("write device config");
+        let mut reported = String::new();
+        assert!(device_app_lock_enabled(&device_config_path, |line| {
+            reported = line.to_string()
+        }));
+        assert!(reported.contains(
+            "releaseCheck=v1.4.0/desktop-widget-app-lock-unreadable-config outcome=locked"
+        ));
+    }
+
+    #[test]
+    fn widget_app_lock_read_is_off_for_a_clean_unlocked_or_missing_device_config() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let device_config_path = dir.path().join("device-config.toml");
+        let unexpected = |line: &str| panic!("unexpected fallback: {line}");
+        assert!(!device_app_lock_enabled(&device_config_path, unexpected));
+        fs::write(&device_config_path, "app_lock_enabled = false\n").expect("write device config");
+        assert!(!device_app_lock_enabled(&device_config_path, unexpected));
+        fs::write(&device_config_path, "app_lock_enabled = true\n").expect("write device config");
+        assert!(device_app_lock_enabled(&device_config_path, unexpected));
+    }
+
+    #[test]
+    fn widget_app_lock_read_stays_on_when_the_device_config_cannot_be_read() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert!(device_app_lock_enabled(dir.path(), |line| {
+            panic!("unexpected fallback: {line}")
+        }));
     }
 
     #[test]

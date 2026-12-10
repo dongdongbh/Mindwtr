@@ -21,19 +21,34 @@ where
 }
 
 #[cfg(target_os = "windows")]
+static UNREADABLE_APP_LOCK_CONFIG_RECORDED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "windows")]
+fn append_provider_log_line(message: &str) {
+    crate::logging::append_native_log_line_to_dir(
+        &crate::storage::device_dirs_for_startup().1.join("logs"),
+        message,
+    )
+}
+
+#[cfg(target_os = "windows")]
 pub(crate) fn serve_widgets_board_provider() {
     let host = crate::windows_widget_provider::WidgetsBoardProviderHost {
         payload_path: windows_widget_payload_path(),
         is_app_lock_enabled: || {
-            crate::read_config_toml(&crate::get_device_config_path_for_startup()).app_lock_enabled
-                == Some(true)
-        },
-        record_release_check: |message| {
-            crate::logging::append_native_log_line_to_dir(
-                &crate::storage::device_dirs_for_startup().1.join("logs"),
-                message,
+            crate::app_lock::device_app_lock_enabled(
+                &crate::get_device_config_path_for_startup(),
+                |message| {
+                    if !UNREADABLE_APP_LOCK_CONFIG_RECORDED
+                        .swap(true, std::sync::atomic::Ordering::Relaxed)
+                    {
+                        append_provider_log_line(message);
+                    }
+                },
             )
         },
+        record_release_check: append_provider_log_line,
     };
     let _ = crate::windows_widget_provider::serve_widgets_board_provider(host);
 }
