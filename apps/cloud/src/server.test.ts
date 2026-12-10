@@ -373,6 +373,21 @@ describe('cloud server utils', () => {
         })).toBe('203.0.113.10');
     });
 
+    test('reads the client IP from the right of X-Forwarded-For, past trusted proxies only', () => {
+        const options = {
+            trustProxyHeaders: true,
+            requestIpAddress: '10.0.0.1',
+            trustedProxyIps: new Set(['10.0.0.1', '10.0.0.2']),
+        };
+        const clientIpFor = (forwardedFor: string) => getClientIp(new Request('http://localhost/v1/data', {
+            headers: { 'x-forwarded-for': forwardedFor },
+        }), options);
+
+        expect(clientIpFor('198.51.100.1, 203.0.113.7')).toBe('203.0.113.7');
+        expect(clientIpFor('198.51.100.2, 203.0.113.7, 10.0.0.2')).toBe('203.0.113.7');
+        expect(clientIpFor('10.0.0.2')).toBe('10.0.0.2');
+    });
+
     test('parses trusted proxy IP allowlists', () => {
         expect(Array.from(parseTrustedProxyIps(' 10.0.0.1, ::ffff:127.0.0.1 ,, '))).toEqual([
             '10.0.0.1',
@@ -392,6 +407,12 @@ describe('cloud server utils', () => {
         expect(getAuthFailureRateKey(req, {
             trustProxyHeaders: true,
             trustedProxyIps: new Set(['127.0.0.1']),
+            requestIpAddress: '127.0.0.1',
+        })).toBe('auth-failure:ip:10.0.0.1');
+
+        expect(getAuthFailureRateKey(req, {
+            trustProxyHeaders: true,
+            trustedProxyIps: new Set(['127.0.0.1', '10.0.0.1']),
             requestIpAddress: '127.0.0.1',
         })).toBe('auth-failure:ip:203.0.113.10');
 
@@ -5738,6 +5759,31 @@ describe('cloud server api', () => {
             lastStatus = response.status;
         }
         expect(lastStatus).toBe(429);
+    });
+
+    test('auth failure rate limiting behind a trusted proxy ignores a spoofed leftmost forwarded IP', async () => {
+        const tempDataDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-xff-spoof-'));
+        const proxiedServer = await startCloudServer({
+            host: '127.0.0.1',
+            port: 0,
+            dataDir: tempDataDir,
+            allowedAuthTokens: new Set(['xff-spoof-token-1234567890']),
+            trustProxyHeaders: true,
+            trustedProxyIps: new Set(['127.0.0.1']),
+        });
+        try {
+            let lastStatus = 0;
+            for (let attempt = 0; attempt < 31; attempt += 1) {
+                const response = await fetch(`http://127.0.0.1:${proxiedServer.port}/v1/tasks`, {
+                    headers: { 'x-forwarded-for': `198.51.100.${attempt}, 203.0.113.7` },
+                });
+                lastStatus = response.status;
+            }
+            expect(lastStatus).toBe(429);
+        } finally {
+            proxiedServer.stop();
+            rmSync(tempDataDir, { recursive: true, force: true });
+        }
     });
 
     test('supports attachment upload/download/delete endpoints', async () => {

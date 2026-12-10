@@ -92,8 +92,11 @@ export function getClientIp(req: Request, options: ClientIpOptions = false): str
     }
     const forwarded = req.headers.get('x-forwarded-for');
     if (forwarded) {
-        const first = normalizeProxyIp(forwarded.split(',')[0]);
-        if (first) return first;
+        const hops = forwarded.split(',')
+            .map((item) => normalizeProxyIp(item))
+            .filter((item): item is string => Boolean(item));
+        const client = [...hops].reverse().find((hop) => !trustedProxyIps.has(hop)) ?? hops[0];
+        if (client) return client;
     }
     const cfIp = normalizeProxyIp(req.headers.get('cf-connecting-ip'));
     if (cfIp) return cfIp;
