@@ -762,7 +762,7 @@ function App() {
         await hideMainWindowToTray();
     }, []);
 
-    const quitApp = useCallback(async () => {
+    const quitAfterCloseFlush = useCallback(async () => {
 
 
         await beginCloseFlush({
@@ -781,6 +781,12 @@ function App() {
 
         void logInfo('Close trace: quit_app invoke returned without exit', { scope: 'app', force: true });
     }, []);
+
+    const quitApp = useCallback(() => new Promise<void>((resolve, reject) => {
+        runAfterTaskEditExit(() => {
+            quitAfterCloseFlush().then(resolve, reject);
+        });
+    }), [quitAfterCloseFlush]);
 
     useEffect(() => {
         if (import.meta.env.MODE === 'test' || import.meta.env.VITEST || process.env.NODE_ENV === 'test') return;

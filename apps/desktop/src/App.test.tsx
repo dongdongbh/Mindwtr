@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 import App from './App';
+import { registerTaskEditExitRequest } from './components/Task/task-edit-session';
 import { LanguageProvider } from './contexts/language-context';
 import { dispatchDesktopOnboardingEvent } from './lib/desktop-onboarding-events';
 import { loadWindowsRegionalDate } from './lib/system-locale';
@@ -95,6 +96,46 @@ describe('App', () => {
             act(() => openSettings?.());
             await waitFor(() => expect(getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page'));
         } finally {
+            unmount();
+            tauriInvoke.setNativeInvokeTransport(null);
+            eventSpy.mockRestore();
+            runtimeSpy.mockRestore();
+        }
+    });
+
+    it('asks an open task editor to save or discard before the window close quits the app', async () => {
+        const runtimeSpy = vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
+        let requestClose: (() => unknown) | undefined;
+        const eventSpy = vi.spyOn(tauriEvent, 'listen').mockImplementation(async (name, handler) => {
+            if (name === 'close-requested') {
+                requestClose = () => handler({ event: name, id: 1, payload: undefined as never });
+            }
+            return () => {};
+        });
+        const commands: string[] = [];
+        tauriInvoke.setNativeInvokeTransport(async (command) => {
+            commands.push(command);
+            if (command === 'list_system_fonts') return [] as never;
+            return undefined as never;
+        });
+        useTaskStore.setState({ settings: { window: { closeBehavior: 'quit' } } });
+        let pendingExit: (() => void) | null = null;
+        const release = registerTaskEditExitRequest((action) => {
+            pendingExit = action;
+        });
+        const { unmount } = renderWithProviders(<App />);
+        try {
+            await waitFor(() => expect(requestClose).toBeDefined());
+            act(() => {
+                void requestClose?.();
+            });
+            await waitFor(() => expect(pendingExit).not.toBeNull());
+            expect(commands).not.toContain('quit_app');
+
+            act(() => pendingExit?.());
+            await waitFor(() => expect(commands).toContain('quit_app'));
+        } finally {
+            release();
             unmount();
             tauriInvoke.setNativeInvokeTransport(null);
             eventSpy.mockRestore();

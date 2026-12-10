@@ -4,6 +4,7 @@ import { flushPendingSave, useTaskStore } from '@mindwtr/core';
 import { useLanguage } from '../../contexts/language-context';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { reportError } from '../../lib/report-error';
+import { runAfterTaskEditExit } from '../Task/task-edit-session';
 import {
     listWorkspaces,
     WORKSPACES_CHANGED_EVENT,
@@ -73,7 +74,7 @@ export function useWorkspaces() {
             confirmLabel: t('workspaces.switchNow'),
             cancelLabel: options?.cancelLabel ?? t('common.cancel'),
         });
-        if (confirmed) await switchTo(workspace);
+        if (confirmed) runAfterTaskEditExit(() => void switchTo(workspace));
     }, [list?.activeId, nameOf, requestConfirmation, switchTo, switching, t]);
 
     return { list, refresh, nameOf, requestSwitch, requestConfirmation, confirmModal, switching };

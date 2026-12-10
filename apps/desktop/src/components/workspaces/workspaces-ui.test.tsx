@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '../../contexts/language-context';
 import type { WorkspaceList } from '../../lib/workspaces';
 import { expectMenuArrowKeys } from '../../test/menu-keyboard';
+import { registerTaskEditExitRequest } from '../Task/task-edit-session';
 
 const { listMock, switchMock, deleteMock } = vi.hoisted(() => ({
     listMock: vi.fn(),
@@ -68,6 +69,30 @@ describe('SidebarWorkspaceSwitcher', () => {
         expect(switchMock.mock.calls[0][0]).toBe(WORK);
 
         expect(typeof switchMock.mock.calls[0][1]).toBe('function');
+    });
+
+    it('waits for an open task editor to save or discard before restarting into another workspace', async () => {
+        listMock.mockResolvedValue(withWork);
+        switchMock.mockResolvedValue(undefined);
+        let pendingExit: (() => void) | null = null;
+        const release = registerTaskEditExitRequest((action) => {
+            pendingExit = action;
+        });
+        try {
+            renderWithLanguage(<SidebarWorkspaceSwitcher />);
+            fireEvent.click(await screen.findByRole('button', { name: 'Workspace: Default' }));
+            fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'Switch now' }));
+
+            await waitFor(() => expect(pendingExit).not.toBeNull());
+            expect(switchMock).not.toHaveBeenCalled();
+
+            pendingExit!();
+            await waitFor(() => expect(switchMock).toHaveBeenCalledTimes(1));
+            expect(switchMock.mock.calls[0][0]).toBe(WORK);
+        } finally {
+            release();
+        }
     });
 
     it('moves focus into the menu, steps through it with arrow keys and returns focus to the trigger on Escape', async () => {

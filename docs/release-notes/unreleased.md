@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - Self-hosted: the server now refuses an upload that has an area or section with a blank ID, or an area with a blank name, and answers with an error. Before, it saved the upload. Every device then failed to sync, and after a server restart every request failed with "Stored data failed validation".
 
+- Desktop: switching workspace or quitting with the window close button while a task has unsaved edits now asks you to save, discard or keep editing first. Before, Mindwtr restarted or quit at once and the unsaved text was lost.
+
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.
