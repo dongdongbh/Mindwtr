@@ -28,6 +28,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
+- iOS: in Daily Review, Follow up today on a waiting task is now a button, as on Android. It sets the task's review date to today. Before, it was plain text, and tapping it opened the task editor instead.
+
 - iOS: when the app icon badge cannot be updated, Mindwtr tries again at the next refresh. Before, the badge could keep an old count until the number of tasks changed.
 
 - iOS: tapping Complete, Snooze or Dismiss on a reminder while Mindwtr is in the background now keeps the app running until the action is saved. Before, iOS could close the app first, and the action was lost.

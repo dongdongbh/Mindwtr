@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createNativeHostContract } from './native-host-contract';
 import { NativeReceiptSqliteAdapter, resetNativeRequestReceipts, taskRevisionOf } from './native-request-receipts';
 import { getAdvancedReviewDate } from './review-utils';
+import { getReviewDay, planDailyReviewFollowUp } from './review-views-model';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import type { SqliteClient } from './sqlite-adapter';
 import type { AppData, Task } from './types';
@@ -188,6 +189,28 @@ describe('prepared native Review row Task write', () => {
         expect(saved(id)).toEqual(expected);
         expect(saved(id).reviewAt).toBe(reviewAt);
         expect(saved(id).description).toBe('Retained note');
+    });
+
+    it('follows a row up today exactly as the RN Daily Review button does, then is a no-op once it is due', async () => {
+        await open();
+        const plan = planDailyReviewFollowUp(saved('future'), getReviewDay(new Date()));
+        expect(plan).toEqual({ reviewAt: '2026-09-23' });
+        expect(await useTaskStore.getState().updateTask('future', plan!)).toMatchObject({ success: true });
+        await flushPendingSave();
+        const expected = saved('future');
+        const host = await open();
+        const input = { type: 'followUpToday' as const, taskId: 'future', taskRevision: taskRevisionOf(saved('future')) };
+        const result = await host.prepareReviewTaskWrite(input);
+        if (!result.ok || result.value.kind !== 'prepared') throw new Error(JSON.stringify(result));
+        expect(result.value.prepared.request.patch).toEqual({ reviewAt: '2026-09-23' });
+        expect(result.value.prepared.effect.task.after).toEqual(expected);
+        expect(await host.commitPreparedTaskDraftSave({ request: result.value.prepared.request, prepared: result.value.prepared }))
+            .toMatchObject({ ok: true, value: { id: 'future' } });
+        expect(saved('future')).toEqual(expected);
+        expect(await host.prepareReviewTaskWrite({ ...input, taskRevision: 'older:revision:value' }))
+            .toMatchObject({ ok: true, value: { kind: 'noop', result: { id: 'future' } } });
+        expect(await host.prepareReviewTaskWrite({ ...input, advance: true } as never))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
     it('returns the ordinary no-op for a no-longer-due row before checking its displayed revision', async () => {

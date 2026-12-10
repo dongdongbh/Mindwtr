@@ -23,6 +23,7 @@ import { mergeNativeTaskLinkHalf, readNativeTaskLinkHalf } from './native-host-c
 import { taskRevisionOf } from './native-request-receipts';
 import { getAdvancedReviewDate, isTaskDueForReview } from './review-utils';
 import type { NativeReviewAction } from './native-host-contract-review-views';
+import { getReviewDay, planDailyReviewFollowUp } from './review-views-model';
 
 export type NativeTaskScheduleBase = {
     startTime: string | null;
@@ -77,7 +78,7 @@ export type NativeOwnedTaskDraftNoopDecision = {
     scope: NativePreparedTaskDraftSaveV2['scope'];
     effect: NativePreparedTaskDraftSaveV2['effect'];
 };
-export type NativeReviewTaskWriteInput = Extract<NativeReviewAction, { type: 'markTaskReviewed' }>;
+export type NativeReviewTaskWriteInput = Extract<NativeReviewAction, { type: 'markTaskReviewed' | 'followUpToday' }>;
 
 const FIELDS: readonly SaveField[] = ['title', 'description', 'location', 'assignedTo', 'priority', 'energyLevel', 'timeEstimate', 'contexts', 'tags', 'status', 'focusedToday', 'completedAt', 'timeSpentMinutes',
     'projectId', 'areaId', 'sectionId', 'startTime', 'dueDate', 'reviewAt', 'relativeStartOffset',
@@ -824,10 +825,11 @@ function createTaskDraftSaveFactory(deps: NativeTaskDraftSaveDependencies, strat
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const detached = detach(input, 4_096);
-            if (!record(detached) || !keys(detached, ['type', 'taskId', 'advance', 'taskRevision'])
-                || detached.type !== 'markTaskReviewed'
+            const followUp = record(detached) && detached.type === 'followUpToday';
+            if (!record(detached) || !keys(detached, followUp ? ['type', 'taskId', 'taskRevision'] : ['type', 'taskId', 'advance', 'taskRevision'])
+                || (!followUp && detached.type !== 'markTaskReviewed')
                 || typeof detached.taskId !== 'string' || !detached.taskId.trim() || detached.taskId.length > 500
-                || typeof detached.advance !== 'boolean'
+                || (!followUp && typeof detached.advance !== 'boolean')
                 || typeof detached.taskRevision !== 'string' || !detached.taskRevision
                 || detached.taskRevision.length > 200) {
                 return fail('INVALID_INPUT', 'A task, advance true or false, and the task revision the row showed are required');
@@ -838,12 +840,15 @@ function createTaskDraftSaveFactory(deps: NativeTaskDraftSaveDependencies, strat
             const task = read.value.authority.snapshot.tasks.find((row) => row.id === action.taskId);
             if (!task || task.deletedAt || task.purgedAt) return fail('TASK_NOT_FOUND', 'Task not found');
             const now = new Date();
-            if (!isTaskDueForReview(task, now)) return { ok: true, value: { kind: 'noop', result: taskResult(task) } };
+            const reviewAt = action.type === 'followUpToday'
+                ? planDailyReviewFollowUp(task, getReviewDay(now))?.reviewAt
+                : isTaskDueForReview(task, now) ? (action.advance ? getAdvancedReviewDate(task.reviewAt, now) : '') : undefined;
+            if (reviewAt === undefined) return { ok: true, value: { kind: 'noop', result: taskResult(task) } };
             if (taskRevisionOf(task) !== action.taskRevision) return fail('STALE_REVISION', 'Task changed since the Review row was shown');
             const request: NativeTaskDraftSaveRequest = {
                 id: task.id,
                 base: { reviewAt: createTaskDraft(task).reviewAt },
-                patch: { reviewAt: action.advance ? getAdvancedReviewDate(task.reviewAt, now) : '' },
+                patch: { reviewAt },
                 scheduleBase: getNativeTaskScheduleBase(task),
             };
             const prepared = await methods.prepareTaskDraftSaveV2(request);

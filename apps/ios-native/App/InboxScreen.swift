@@ -2574,6 +2574,9 @@ struct TaskCard: View {
     let model: CoreModel
     let palette: AppPalette
     var footer: String = ""
+    var footerAction: (() -> Void)? = nil
+    var footerActionLabel: String = ""
+    var footerActionDisabled = false
     var readOnly: Bool = false
     var hideStatusBadge: Bool = false
     var showDetails: Bool = false
@@ -2736,7 +2739,21 @@ struct TaskCard: View {
                     }
                 }
                 if checklistExpanded && hasInlineChecklist && onSelection == nil { inlineChecklistContent }
-                if !footer.isEmpty {
+                if !footer.isEmpty, let footerAction {
+                    Button(action: footerAction) {
+                        HStack(spacing: 6) {
+                            AppIcon(name: "clock", size: 13)
+                            Text(footer).rnFont(11, .bold)
+                        }
+                        .foregroundStyle(footerActionDisabled ? palette.secondary : palette.tint)
+                        .padding(.horizontal, 9).padding(.vertical, 6).frame(minHeight: 32)
+                        .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
+                        .opacity(footerActionDisabled ? 0.7 : 1)
+                    }
+                    .buttonStyle(.plain).disabled(footerActionDisabled).padding(.top, 4)
+                    .accessibilityLabel(footerActionLabel)
+                    .accessibilityIdentifier("task-footer-action-" + row.text("id"))
+                } else if !footer.isEmpty {
                     Text(footer).rnFont(12, .semibold).foregroundStyle(palette.secondary).padding(.top, 4)
                         .contentShape(Rectangle()).onTapGesture { openTask() }
                 }

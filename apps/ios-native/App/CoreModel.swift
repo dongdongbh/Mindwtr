@@ -551,6 +551,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var reviewNotice: String?
     private(set) var reviewProjectCompletionOptions: CoreObject = [:]
     private var reviewTaskWritePending = false
+    private var reviewTaskWriteFollowUp = false
     enum ReviewPicker: Equatable { case start, scope }
     private(set) var reviewPicker: ReviewPicker? { didSet { if reviewPicker != nil { retireReviewAI() } } }
     var reviewPickerPresented: Bool { reviewPicker != nil }
@@ -27362,6 +27363,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       NSDictionary(dictionary: item.object("review").object($0).object("action")).isEqual(to: action)
                   })
               }), !action.isEmpty else { return }
+        await writeReviewTask(action, followUp: false)
+    }
+
+    func followUpReviewTaskToday(_ row: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.followUpReviewTaskToday(row) }) { return }
+        guard reviewActionsEnabled, reviewGuidePresented, reviewKind == "daily", !row.text("taskRevision").isEmpty,
+              reviewGuide.objects("items").contains(where: {
+                  $0.object("row").text("id") == row.text("id") && $0.object("row").text("taskRevision") == row.text("taskRevision")
+                      && !$0.object("followUp").isEmpty && !$0.object("followUp").flag("due")
+              }) else { return }
+        await writeReviewTask(["type": "followUpToday", "taskId": row.text("id"), "taskRevision": row.text("taskRevision")], followUp: true)
+    }
+
+    private func writeReviewTask(_ action: CoreObject, followUp: Bool) async {
         busy = true
         reviewNotice = nil
         invalidatePreview()
@@ -27369,6 +27384,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             let request = try json(action)
             reviewTaskWritePending = true
+            reviewTaskWriteFollowUp = followUp
             let result = try await query("reviewTaskWrite", [request])
             if result["changed"] as? Bool == false {
                 reviewTaskWritePending = false
@@ -27390,7 +27406,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         reviewTaskWritePending = false
         retryNeeded = false
         error = nil
-        reviewNotice = label("review.markReviewedDone")
+        if !reviewTaskWriteFollowUp { reviewNotice = label("review.markReviewedDone") }
         NSLog("Native iOS Review row action confirmed releaseCheck=v1.3.4/ios-review-row-actions outcome=confirmed")
     }
 

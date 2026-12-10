@@ -20816,6 +20816,37 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testDailyReviewFollowUpTodayButtonMovesReviewDateWithoutOpeningEditor() {
+        let id = "6b1f8f0e-6c3a-4f53-9a1d-2f5c3e7a9b10"
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask(id, "Daily Review waiting task", status: "waiting")])), "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
+        else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
+        boardTap(app, "review-start"); boardTap(app, "review-start-daily")
+        boardEnabled(app.buttons["review-guide-close"])
+        let scroll = app.scrollViews["review-guide-content-waiting"]
+        for _ in 0..<6 where !scroll.exists {
+            boardTap(app, "review-guide-next")
+            boardEnabled(app.buttons["review-guide-close"])
+        }
+        XCTAssertTrue(scroll.waitForExistence(timeout: 15))
+        let followUp = app.buttons["task-footer-action-" + id]
+        revealPagedElement(app, followUp, in: scroll, more: "review-guide-more", ready: app.buttons["review-guide-close"])
+        boardEnabled(followUp)
+        XCTAssertEqual(followUp.label, "Follow up today: Daily Review waiting task")
+        XCTAssertGreaterThanOrEqual(followUp.frame.height, 32)
+        followUp.tap()
+        boardEnabled(app.buttons["review-guide-close"])
+        expectation(for: NSPredicate(format: "enabled == false"), evaluatedWith: followUp)
+        waitForExpectations(timeout: 15)
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Daily Review follow up today"; shot.lifetime = .keepAlways; add(shot)
+        boardTap(app, "review-guide-close"); app.terminate()
+    }
+
     func testDailyReviewTaskFocusStar() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(

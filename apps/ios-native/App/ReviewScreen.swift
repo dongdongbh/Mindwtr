@@ -582,8 +582,12 @@ struct ReviewGuideScreen: View {
         if ["somedayProject", "waitingProject"].contains(item.text("type")) {
             deferredProject(item)
         } else if !item.object("row").isEmpty {
+            let followUp = daily ? item.object("followUp") : [:]
             TaskCard(row: item.object("row"), model: model, palette: palette,
-                footer: daily ? item.object("followUp").text("label") : "", hideStatusBadge: item.flag("hideStatusBadge"),
+                footer: followUp.text("label"),
+                footerAction: followUp.isEmpty ? nil : { Task { await model.followUpReviewTaskToday(item.object("row")) } },
+                footerActionLabel: followUp.text("accessibilityLabel"), footerActionDisabled: followUp.flag("due"),
+                hideStatusBadge: item.flag("hideStatusBadge"),
                 showFocusToggle: daily && content.text("step") == "focus", onProject: { project in Task { await model.openProject(project) } })
                 .disabled(!model.reviewActionsEnabled)
         } else if item.text("type") == "later" {

@@ -24883,11 +24883,11 @@ private final class Engine: @unchecked Sendable {
               let args = try NativeJSON.jsonObject(with: Data(json.utf8)) as? [String], args.count == 1,
               let encoded = args.first, encoded.utf8.count <= 4_096,
               let action = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [String: Any],
-              Set(action.keys) == Set(["type", "taskId", "advance", "taskRevision"]),
-              action["type"] as? String == "markTaskReviewed",
+              action["type"] as? String == "markTaskReviewed" && Set(action.keys) == Set(["type", "taskId", "advance", "taskRevision"])
+                  && Self.isBoolean(action["advance"])
+                  || action["type"] as? String == "followUpToday" && Set(action.keys) == Set(["type", "taskId", "taskRevision"]),
               let id = action["taskId"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               id.utf16.count <= 500,
-              Self.isBoolean(action["advance"]),
               let revision = action["taskRevision"] as? String, !revision.isEmpty,
               revision.utf16.count <= 200 else {
             throw HostFailure("INVALID_INPUT: Review row action needs an exact task, boolean choice, and saved revision")

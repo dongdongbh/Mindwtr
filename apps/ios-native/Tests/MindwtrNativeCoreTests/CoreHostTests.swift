@@ -28692,6 +28692,28 @@ final class CoreHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+    func testTask159DailyReviewFollowUpMovesReviewDateToTodayOnce() async throws {
+        let id = try await task159DueTask("2036-10-01")
+        let core = host(bundleURL: try dateBundle(at: "2026-09-27T12:00:00.000Z"))
+        _ = try await core.start()
+        let before = try storedTask(id)
+        var followUp = try task159Action(id, advance: false)
+        followUp.removeValue(forKey: "advance"); followUp["type"] = "followUpToday"
+        var withAdvance = followUp; withAdvance["advance"] = true
+        await expectFailure("INVALID_INPUT") { _ = try await core.call("reviewTaskWrite", argumentsJSON: task159Payload(withAdvance)) }
+        let moved = try object(await core.call("reviewTaskWrite", argumentsJSON: task159Payload(followUp)))
+        XCTAssertEqual(moved["id"] as? String, id)
+        XCTAssertNil(moved["changed"])
+        XCTAssertEqual(try storedTask(id)["reviewAt"] as? String, "2026-09-27")
+        XCTAssertEqual(try datePreservedFields(storedTask(id), excluding: ["reviewAt", "rev", "revBy", "updatedAt"]),
+                       try datePreservedFields(before, excluding: ["reviewAt", "rev", "revBy", "updatedAt"]))
+        var again = try task159Action(id, advance: false)
+        again.removeValue(forKey: "advance"); again["type"] = "followUpToday"
+        let noop = try object(await core.call("reviewTaskWrite", argumentsJSON: task159Payload(again)))
+        XCTAssertEqual(noop["changed"] as? Bool, false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+    }
+
     func testTask159ReviewRowMalformedAndEditorDraftRefuseBeforeWrite() async throws {
         let id = try await task159DueTask("2026-09-26")
         let faults = HostIOFaults()
