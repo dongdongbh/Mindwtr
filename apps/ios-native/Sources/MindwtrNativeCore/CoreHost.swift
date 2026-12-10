@@ -27060,6 +27060,10 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sandbox-lifecycle", fixed: ["operation": "reminderReplay", "outcome": "confirmed", "workspace": "personal"])
         case "Native iOS Watch context published":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-watch-publication", fixed: ["outcome": "submitted"])
+        case "Native iOS Watch captures saved with App Lock on":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-watch-intake-app-lock", fixed: ["outcome": "saved"], counts: ["count"])
+        case "Native iOS Watch tasks hidden for App Lock":
+            valid = Self.clientDiagnostic(context, "v1.4.0/ios-watch-intake-app-lock", fixed: ["outcome": "concealed"])
         case "Native iOS legacy widget actions acknowledged":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-widget-legacy-ack", fixed: ["outcome": "confirmed"], counts: ["count"])
         case "Native iOS widget families published":
