@@ -530,6 +530,38 @@ describe('runSharedSyncCycle', () => {
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
     });
 
+    it('holds a CloudKit file attachment out of the published records until its asset has uploaded', async () => {
+        const localTask = createTask('t-cloudkit-held', 'CloudKit held');
+        localTask.attachments = [{
+            id: 'attachment-cloudkit-held',
+            kind: 'file',
+            title: 'photo.jpg',
+            uri: '/local/photo.jpg',
+            localStatus: 'available',
+            createdAt: STAMP,
+            updatedAt: STAMP,
+        }];
+        const local = createData([localTask]);
+        const { harness, io, run } = createHarness({
+            local,
+            remote: createData([]),
+            backend: 'cloudkit',
+            io: { syncAttachments: vi.fn(async () => false) },
+        });
+
+        expect((await run()).success).toBe(true);
+
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        expect(harness.remote?.tasks.find((task) => task.id === 't-cloudkit-held')?.attachments ?? []).toEqual([]);
+        expect(harness.persisted.tasks.find((task) => task.id === 't-cloudkit-held')?.attachments?.[0]).toMatchObject({
+            uri: '/local/photo.jpg', localStatus: 'available',
+        });
+        expect(harness.infos).toContainEqual({
+            message: 'CloudKit held file attachments until their upload finishes',
+            extra: expect.objectContaining({ releaseCheck: 'v1.4.0/cloudkit-keyless-attachment-held', held: '1' }),
+        });
+    });
+
     it('writes the document without a never-uploaded attachment the server refused three times and keeps it on this device', async () => {
         const localTask = createTask('t-refused', 'Refused upload');
         const refused: Attachment = {

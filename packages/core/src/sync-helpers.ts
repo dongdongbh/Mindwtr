@@ -90,6 +90,14 @@ const isLocalAttachmentUri = (uri: string): boolean => {
     return !/^https?:\/\//i.test(trimmed);
 };
 
+const isLiveFileNotYetUploaded = (attachment: Attachment): boolean => (
+    attachment.kind === 'file'
+    && !attachment.deletedAt
+    && !attachment.cloudKey?.trim()
+    && isLocalAttachmentUri(attachment.uri ?? '')
+    && attachment.localStatus !== 'missing'
+);
+
 const getAttachmentUriScheme = (uri: string): string => {
     const trimmed = uri.trim();
     const match = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed);
@@ -287,7 +295,7 @@ export function* sanitizeAppDataForRemotePass(data: AppData): CooperativePass<Ap
     const sanitizeAttachments = (attachments?: Attachment[], ownerDeleted = false): Attachment[] | undefined => {
         if (!attachments) return attachments;
         return attachments.filter((attachment) => (
-            attachment.kind !== 'file' || attachment.deletedAt || !isNeverUploadedAttachmentRefusedHere(attachment)
+            ownerDeleted || !isLiveFileNotYetUploaded(attachment)
         )).map((attachment) => {
             if (attachment.kind !== 'file') return attachment;
             const hasCloudKey = hasNonEmptyValue(attachment.cloudKey);

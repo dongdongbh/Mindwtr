@@ -38,6 +38,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'restored',
 
+    'held', 'attempts',
+
     'job', 'reminders',
 
     'toast',
