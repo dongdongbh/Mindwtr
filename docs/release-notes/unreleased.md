@@ -73,7 +73,7 @@ Changes collected since the latest stable release.
 
 - macOS: Mindwtr now needs macOS 12 Monterey or later, the same as the Mac App Store version. On macOS 10.15 and 11, keep using 1.3.9.
 
-- Desktop: sync now deletes leftover temporary files in the attachments folder that older versions left behind, such as `.tmp-` copies and unfinished downloads. On some computers these used many gigabytes. Files used by a task or project are never deleted, and files newer than one day are kept. The iOS and Android apps also delete the old `.tmp-` copies left by the earlier mobile app. (#1639)
+- Desktop: sync now deletes leftover temporary files in the attachments folder that older versions left behind, such as `.tmp-` copies and unfinished downloads. On some computers these used many gigabytes. Files used by a task or project are never deleted, and files newer than one day are kept. The iOS and Android apps also delete the old `.tmp-` copies left by the earlier mobile app, and unfinished downloads left when the app closed during an attachment download. (#1639)
 
 - Desktop: completing the last next action of an active project now opens "What's the next action?" with Complete project again. Before, it never appeared in lists that hide completed tasks, such as Next Actions, Focus and the project view. It now also opens after the `x` shortcut, saving Done in the task editor, a Board drag to Completed, a drop on Done in the sidebar, Calendar and the Pomodoro timer.
 

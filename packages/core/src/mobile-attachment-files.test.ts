@@ -285,6 +285,20 @@ describe('mobile attachment files: stranded scratch sweep', () => {
     }]);
   });
 
+  it('removes a stale download stage file left by an interrupted install and keeps a fresh one', async () => {
+    const { files, memory } = setup();
+    const old = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    const fresh = Date.now() - 60 * 1000;
+    const staleStage = `${MANAGED}.mindwtr-download-${old}-3-9f1c2ab0-att_9.staged`;
+    const freshStage = `${MANAGED}.mindwtr-download-${fresh}-4-0a1b2c3d-att_9.staged`;
+    memory.put(staleStage, bytes(1, 2));
+    memory.put(freshStage, bytes(3));
+
+    await files.cleanupAttachmentTempFiles(documentWith([attachment()]));
+
+    expect([...memory.files.keys()]).toEqual([freshStage]);
+  });
+
   it('keeps stranded scratch files when the sweep has no library to check ownership against', async () => {
     const { files, memory, lines } = setup();
     const uri = `${MANAGED}att-9.png.tmp-${Date.now() - 3 * 24 * 60 * 60 * 1000}-a1b2c3`;

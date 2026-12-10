@@ -6,6 +6,7 @@ export const ATTACHMENT_WRITE_TEMP_MIN_AGE_MS = 60 * 60 * 1000;
 
 const LEGACY_SAFE_WRITE_TEMP_NAME = /^.+\.tmp-(\d{13})-[0-9a-f]{1,6}$/;
 const DOWNLOAD_STAGE_NAME = /^(?:\.|mindwtr-)download-(\d{13})-[0-9a-f]{1,12}$/;
+const STAGED_DOWNLOAD_NAME = /^\.mindwtr-download-(\d{13})-\d+-[0-9a-f]{1,8}-[A-Za-z0-9_-]{1,64}\.staged$/;
 const ATTACHMENT_WRITE_TEMP_NAME = /^\.mindwtr-attachment-write-([0-9a-z]+)-[0-9a-f]{12}\.tmp$/;
 
 const isOlderThanScratchMinAge = (timestampMs: number, nowMs: number): boolean => (
@@ -34,7 +35,9 @@ export const isStaleAttachmentWriteTempFile = (
 };
 
 export const isStaleStrandedAttachmentScratchName = (name: string, nowMs: number): boolean => {
-    const match = LEGACY_SAFE_WRITE_TEMP_NAME.exec(name) ?? DOWNLOAD_STAGE_NAME.exec(name);
+    const match = LEGACY_SAFE_WRITE_TEMP_NAME.exec(name)
+        ?? DOWNLOAD_STAGE_NAME.exec(name)
+        ?? STAGED_DOWNLOAD_NAME.exec(name);
     return match !== null && isOlderThanScratchMinAge(Number(match[1]), nowMs);
 };
 
