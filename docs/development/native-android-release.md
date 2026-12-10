@@ -6,7 +6,7 @@ This page explains how the release workflows build Android while the native Kotl
 
 - **RC tags (`release-rc.yml`) always build the native app.** The workflow passes `android_client: native` to `release-android.yml` and `release-android-foss.yml`.
 - **Stable tags (`release.yml`) always build the React Native (RN) app.** They pass no `android_client`, so both reusable workflows use their default, `rn`.
-- **A manual run of `release-android.yml` or `release-android-foss.yml` builds RN.** These dispatch forms have no client input.
+- **A manual run of `release-android.yml` or `release-android-foss.yml` builds native by default.** The dispatch form has an `android_client` choice. Pick `rn` only for a 1.3.x build.
 
 A native RC makes three files:
 
