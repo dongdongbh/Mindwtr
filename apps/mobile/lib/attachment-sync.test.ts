@@ -2871,8 +2871,8 @@ describe('attachment sync', () => {
     );
 
     beforeEach(async () => {
-      const { clearAttachmentUploadRefusals } = await import('./attachment-sync-utils');
-      clearAttachmentUploadRefusals();
+      const { clearAttachmentUploadGiveUps } = await import('@mindwtr/core');
+      clearAttachmentUploadGiveUps();
       fileSystemMock.getInfoAsync.mockImplementation(async (uri: string) => (
         uri === REFUSED_URI ? { exists: true, size: 3 } : { exists: false }
       ));

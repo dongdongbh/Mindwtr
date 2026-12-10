@@ -1,10 +1,12 @@
 import {
     type AppData,
     AttachmentUploadRefusedError,
-    clearNeverUploadedAttachmentRefusals,
+    ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
+    clearAttachmentUploadGiveUps,
+    countNeverUploadedRefusal,
+    createAttachmentUploadFailureLedger,
     isNeverUploadedAttachmentRefusedHere,
-    isPermanentAttachmentUploadRefusal,
-    recordNeverUploadedAttachmentRefusal,
+    type UploadFailureOutcome,
     type Attachment,
     type AttachmentSettings,
     type SyncRunAttachmentHelpers,
@@ -69,11 +71,6 @@ import {
     reserveAttachmentGeneration as syncFsReserveAttachmentGeneration,
     stat as syncFsStat,
 } from './sync-fs';
-import {
-    clearAttachmentValidationFailure,
-    handleAttachmentValidationFailure,
-    shouldAttemptAttachmentUpload,
-} from './sync-attachment-validation';
 import { assertPlaintextAttachmentTransfer, openAttachmentBytes, sealAttachmentBytes } from './sync-encryption-service';
 import {
     isAttachmentPresenceReconciliationDue,
@@ -392,8 +389,10 @@ const webdavDownloadBackoff = createWebdavDownloadBackoff({
 });
 let webdavAttachmentRateLimitedUntil = 0;
 
+const attachmentUploadFailures = createAttachmentUploadFailureLedger();
+
 export const clearAttachmentSyncState = (): void => {
-    clearNeverUploadedAttachmentRefusals();
+    clearAttachmentUploadGiveUps();
     webdavDownloadBackoff.clear();
     webdavAttachmentRateLimitedUntil = 0;
     fileSyncGenerationGaveUp.clear();
@@ -403,21 +402,41 @@ const refusedHere = (attachment: Attachment, helpers?: { activationProbe?: boole
     helpers?.activationProbe !== true && isNeverUploadedAttachmentRefusedHere(attachment)
 );
 
-const countNeverUploadedRefusal = (
+const noteNeverUploadedRefusal = (
     deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
     helpers: { activationProbe?: boolean } | undefined,
     attachment: Attachment,
     error: unknown,
     backend: 'webdav' | 'dropbox',
 ): void => {
-    if (helpers?.activationProbe === true || !isPermanentAttachmentUploadRefusal(error)) return;
-    const refusal = recordNeverUploadedAttachmentRefusal(attachment);
-    if (!refusal.reachedLimit) return;
+    if (!countNeverUploadedRefusal(attachment, error, helpers?.activationProbe)) return;
     deps.logSyncWarning('Attachment upload refused by the server; kept on this device only', undefined, {
         releaseCheck: 'v1.4.0/desktop-attachment-upload-refused-terminal',
         backend,
-        attempts: String(refusal.attempts),
+        attempts: String(ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS),
     });
+};
+
+const recordAttachmentUploadFailure = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
+    attachment: Attachment,
+    reason: string | undefined,
+    progressBytes?: number,
+): UploadFailureOutcome => {
+    const failure = attachmentUploadFailures.recordFailure(attachment, reason || 'unknown');
+    if (progressBytes !== undefined) {
+        reportProgress(
+            attachment.id,
+            'upload',
+            0,
+            attachment.size ?? progressBytes,
+            'failed',
+            `Attachment validation failed (${reason || 'unknown'}) for ${attachment.title}`
+                + ` [attempt ${failure.attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`,
+        );
+    }
+    deps.logSyncWarning(failure.logMessage);
+    return failure;
 };
 
 const getWebdavAttachmentRateLimitRemainingMs = (): number => Math.max(0, webdavAttachmentRateLimitedUntil - Date.now());
@@ -788,27 +807,15 @@ export async function syncWebdavAttachments(
             shouldDownload,
         },
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!shouldAttemptAttachmentUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                const failure = handleAttachmentValidationFailure(attachment, validation.error);
-                reportProgress(
-                    attachment.id,
-                    'upload',
-                    0,
-                    attachment.size ?? fileData.length,
-                    'failed',
-                    failure.message,
-                );
-                deps.logSyncWarning(
-                    failure.logMessage,
-                );
-                return failure.mutated;
+                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
             }
-            clearAttachmentValidationFailure(attachment.id);
+            attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             deps.logSyncInfo('WebDAV attachment upload start', {
                 id: attachment.id,
@@ -881,7 +888,7 @@ export async function syncWebdavAttachments(
                 abortedByRateLimit = true;
                 return;
             }
-            countNeverUploadedRefusal(deps, helpers, attachment, error, 'webdav');
+            noteNeverUploadedRefusal(deps, helpers, attachment, error, 'webdav');
             reportProgress(
                 attachment.id,
                 'upload',
@@ -1069,25 +1076,13 @@ export async function syncCloudAttachments(
         policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
         isFatalError: isSyncRemoteMutationFenceError,
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!shouldAttemptAttachmentUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                const failure = handleAttachmentValidationFailure(attachment, validation.error);
-                reportProgress(
-                    attachment.id,
-                    'upload',
-                    0,
-                    attachment.size ?? fileData.length,
-                    'failed',
-                    failure.message,
-                );
-                deps.logSyncWarning(
-                    failure.logMessage,
-                );
-                return failure.mutated;
+                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
             }
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             try {
@@ -1128,19 +1123,12 @@ export async function syncCloudAttachments(
                 const refusesTheseBytes = status === 413
                     || (status === 400 && isBlockedAttachmentContentRefusal(error));
                 if (refusesTheseBytes && helpers?.activationProbe !== true) {
-                    const failure = handleAttachmentValidationFailure(
+                    const failure = recordAttachmentUploadFailure(
+                        deps,
                         attachment,
                         status === 413 ? 'server_file_too_large' : 'server_rejected',
+                        fileData.length,
                     );
-                    reportProgress(
-                        attachment.id,
-                        'upload',
-                        0,
-                        attachment.size ?? fileData.length,
-                        'failed',
-                        failure.message,
-                    );
-                    deps.logSyncWarning(failure.logMessage);
                     if (
                         failure.reachedLimit
                         && !failure.mutated
@@ -1157,7 +1145,7 @@ export async function syncCloudAttachments(
                 }
                 throw error;
             }
-            clearAttachmentValidationFailure(attachment.id);
+            attachmentUploadFailures.succeeded(attachment.id);
             attachment.cloudKey = cloudKey;
             attachment.localStatus = 'available';
             reportProgress(attachment.id, 'upload', fileData.length, fileData.length, 'completed');
@@ -1346,27 +1334,15 @@ export async function syncDropboxAttachments(
             || error instanceof DropboxConflictError
         ),
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!shouldAttemptAttachmentUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                const failure = handleAttachmentValidationFailure(attachment, validation.error);
-                reportProgress(
-                    attachment.id,
-                    'upload',
-                    0,
-                    attachment.size ?? fileData.length,
-                    'failed',
-                    failure.message,
-                );
-                deps.logSyncWarning(
-                    failure.logMessage,
-                );
-                return failure.mutated;
+                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
             }
-            clearAttachmentValidationFailure(attachment.id);
+            attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             const wireData = await sealAttachmentBytes(fileData, cloudKey);
             const expectedRev = await withRetry(
@@ -1409,7 +1385,7 @@ export async function syncDropboxAttachments(
             return true;
         },
         onUploadError: (attachment, error) => {
-            countNeverUploadedRefusal(deps, helpers, attachment, error, 'dropbox');
+            noteNeverUploadedRefusal(deps, helpers, attachment, error, 'dropbox');
             reportProgress(
                 attachment.id,
                 'upload',
@@ -1555,27 +1531,17 @@ export async function syncCloudKitAttachments(
 
         hasCloudCopy: (attachment) => Boolean(parseCloudKitAttachmentKey(attachment.cloudKey)),
         onUpload: async (attachment, localPath, snapshot) => {
-            if (!shouldAttemptAttachmentUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
             const owned = ownerByAttachmentId.get(attachment.id);
             if (!owned) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                const failure = handleAttachmentValidationFailure(attachment, validation.error);
-                reportProgress(
-                    attachment.id,
-                    'upload',
-                    0,
-                    attachment.size ?? fileData.length,
-                    'failed',
-                    failure.message,
-                );
-                logAttachmentWarning(deps, failure.message, validation.error);
-                return failure.mutated;
+                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
             }
 
-            clearAttachmentValidationFailure(attachment.id);
+            attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             const metadata = buildCloudKitAttachmentMetadata(
                 { ...attachment, fileHash: snapshot.fileHash },
@@ -2068,7 +2034,7 @@ export async function syncFileAttachments(
         contentChangePhase: helpers?.phase,
         isFatalError: isAttachmentUploadAdmissionError,
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!shouldAttemptAttachmentUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const cloudKey = buildFileSyncGenerationCloudKey(attachment, snapshot.fileHash);
             const fileData = snapshot.bytes;
@@ -2078,13 +2044,9 @@ export async function syncFileAttachments(
                 FILE_BACKEND_VALIDATION_CONFIG,
             );
             if (!validation.valid) {
-                const failure = handleAttachmentValidationFailure(attachment, validation.error);
-                deps.logSyncWarning(
-                    failure.logMessage,
-                );
-                return failure.mutated;
+                return recordAttachmentUploadFailure(deps, attachment, validation.error).mutated;
             }
-            clearAttachmentValidationFailure(attachment.id);
+            attachmentUploadFailures.succeeded(attachment.id);
 
 
             const wireData = await runFileSyncAttachmentStage(

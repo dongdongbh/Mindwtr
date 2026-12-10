@@ -13,8 +13,7 @@ import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { isAttachmentPresenceStampFresh, type AttachmentPresenceStamp } from './attachment-presence-repair';
 import { collectAttachmentsById, type LocalAttachmentPresence } from './attachment-transfer';
 import type { LocalFileStat } from './attachment-change-detection';
-import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
-import { ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS } from './attachment-upload-refusal';
+import { createAttachmentUploadFailureLedger } from './attachment-upload-refusal';
 import { decodeUriSafe } from './async-utils';
 import { isSandboxMode } from './sandbox';
 import { sanitizeAttachmentUriForSyncMerge } from './sync-normalization';
@@ -46,8 +45,6 @@ export const getManagedAttachmentFileName = (attachment: Pick<Attachment, 'id' |
   `${attachment.id}${extractExtension(attachment.title) || extractExtension(attachment.uri)}`
 );
 
-
-type AttachmentUploadRefusal = { contentIdentity: string; attempts: number };
 
 const ATTACHMENT_TEMP_FILE_PREFIX = '.mindwtr-attachment-write-';
 
@@ -227,68 +224,11 @@ export type MobileAttachmentFilesHost = {
 export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => {
   const core: MobileAttachmentFilesCoreFunctions = { isSandboxMode, ...host.core };
   const { fs } = host;
-  const attachmentUploadRefusals = new Map<string, AttachmentUploadRefusal>();
+  const uploadFailures = createAttachmentUploadFailureLedger();
   const webdavDownloadBackoff = createWebdavDownloadBackoff({
     missingBackoffMs: WEBDAV_ATTACHMENT_MISSING_BACKOFF_MS,
     errorBackoffMs: WEBDAV_ATTACHMENT_ERROR_BACKOFF_MS,
   });
-
-  const attachmentContentIdentity = (attachment: Attachment): string => (
-    attachment.pendingContentUpload === true
-      ? attachment.fileHash?.trim().toLowerCase() ?? ''
-      : ''
-  );
-
-  const matchingUploadRefusal = (attachment: Attachment): AttachmentUploadRefusal | undefined => {
-    const refusal = attachmentUploadRefusals.get(attachment.id);
-    if (!refusal || refusal.contentIdentity === attachmentContentIdentity(attachment)) return refusal;
-    attachmentUploadRefusals.delete(attachment.id);
-    return undefined;
-  };
-
-  const clearAttachmentUploadRefusal = (attachmentId: string): void => {
-    attachmentUploadRefusals.delete(attachmentId);
-  };
-
-  const clearAttachmentUploadRefusals = (): void => {
-    attachmentUploadRefusals.clear();
-  };
-
-  const shouldAttemptAttachmentUpload = (attachment: Attachment): boolean => (
-    (matchingUploadRefusal(attachment)?.attempts ?? 0) < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
-  );
-
-  const handleAttachmentUploadRefusal = (
-    attachment: Attachment,
-    reason: string,
-  ): { attempts: number; reachedLimit: boolean; mutated: boolean; message: string; logMessage: string } => {
-    const contentIdentity = attachmentContentIdentity(attachment);
-    const attempts = Math.min(
-      (matchingUploadRefusal(attachment)?.attempts ?? 0) + 1,
-      ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
-    );
-    attachmentUploadRefusals.set(attachment.id, { contentIdentity, attempts });
-
-    const message = `Attachment upload refused (${reason}) for ${attachment.id}`
-      + ` [attempt ${attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`;
-    if (attempts < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS) {
-      return { attempts, reachedLimit: false, mutated: false, message, logMessage: message };
-    }
-    const keepsRemoteCopy = preserveRefusedAttachmentContentUpload(attachment);
-    if (keepsRemoteCopy) {
-      return {
-        attempts,
-        reachedLimit: true,
-        mutated: false,
-        message,
-        logMessage: `${message}; keeping the edited content pending and the remote copy unchanged`,
-      };
-    }
-    attachmentUploadRefusals.delete(attachment.id);
-    const mutated = markAttachmentUnrecoverable(attachment);
-    const logMessage = `${message}; marking attachment unrecoverable`;
-    return { attempts, reachedLimit: true, mutated, message, logMessage };
-  };
 
 
   const describeErrorForLog = (error: unknown, knownUris: string[]): string => {
@@ -981,10 +921,7 @@ export const createMobileAttachmentFiles = (host: MobileAttachmentFilesHost) => 
   };
 
   return {
-    clearAttachmentUploadRefusal,
-    clearAttachmentUploadRefusals,
-    shouldAttemptAttachmentUpload,
-    handleAttachmentUploadRefusal,
+    uploadFailures,
     logAttachmentWarn,
     logAttachmentInfo,
     getWebdavDownloadBackoff,

@@ -9,6 +9,8 @@ import {
     SyncFileLockBusyError,
     SyncRemoteWriteConflict,
     useTaskStore,
+    isNeverUploadedAttachmentRefusedHere,
+    recordNeverUploadedAttachmentRefusal,
     type AppData,
     type Attachment,
 } from '@mindwtr/core';
@@ -556,33 +558,6 @@ describe('sync-service test utils', () => {
     it('formats fallback hashes as unsigned hex', () => {
         expect(fallbackHashString('mindwtr')).toMatch(/^[0-9a-f]+$/);
         expect(fallbackHashString('mindwtr')).not.toContain('-');
-    });
-
-    it('marks attachments unrecoverable when validation failures hit retry cap', () => {
-        const attachment: Attachment = {
-            id: 'att-1',
-            kind: 'file',
-            title: 'Design Doc',
-            uri: '/tmp/design-doc.pdf',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            updatedAt: '2026-01-01T00:00:00.000Z',
-            localStatus: 'available',
-            cloudKey: 'attachments/att-1.pdf',
-            fileHash: 'hash-1',
-        };
-
-        const first = __syncServiceTestUtils.simulateAttachmentValidationFailure(attachment, 'invalid hash');
-        const second = __syncServiceTestUtils.simulateAttachmentValidationFailure(attachment, 'invalid hash');
-        const third = __syncServiceTestUtils.simulateAttachmentValidationFailure(attachment, 'invalid hash');
-
-        expect(first.reachedLimit).toBe(false);
-        expect(second.reachedLimit).toBe(false);
-        expect(third.reachedLimit).toBe(true);
-        expect(__syncServiceTestUtils.getAttachmentValidationFailureAttempts(attachment.id)).toBe(0);
-        expect(attachment.deletedAt).toBeDefined();
-        expect(attachment.localStatus).toBe('missing');
-        expect(attachment.cloudKey).toBeUndefined();
-        expect(attachment.fileHash).toBeUndefined();
     });
 });
 
@@ -2095,6 +2070,24 @@ describe('SyncService testability hooks', () => {
         expect(await SyncService.getCloudProvider()).toBe('dropbox');
         await SyncService.setCloudProvider('selfhosted');
         expect(await SyncService.getCloudProvider()).toBe('selfhosted');
+    });
+
+    it('lets an attachment the server refused 3 times upload again after a sync settings change', async () => {
+        const refused: Attachment = {
+            id: 'attachment-refused', kind: 'file', title: 'photo.jpg', uri: '/local/photo.jpg',
+            localStatus: 'available', createdAt: '2026-12-10T00:00:00.000Z', updatedAt: '2026-12-10T00:00:00.000Z',
+        };
+        for (const change of [
+            () => SyncService.setSyncBackend('webdav'),
+            () => SyncService.setWebDavConfig({ url: 'https://dav.example.com' }),
+            () => SyncService.setCloudConfig({ url: 'https://cloud.example.com' }),
+            () => SyncService.setCloudProvider('selfhosted'),
+        ]) {
+            for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
+            expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(true);
+            await change();
+            expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(false);
+        }
     });
 
     it('treats Dropbox app key as build-time config', async () => {

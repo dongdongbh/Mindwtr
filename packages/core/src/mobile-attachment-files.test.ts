@@ -365,33 +365,7 @@ describe('mobile attachment files: presence and stat', () => {
   });
 });
 
-describe('mobile attachment files: upload refusals and download backoff', () => {
-  it('marks a first upload unrecoverable on the third refusal', () => {
-    const { files } = setup();
-    const refused = attachment();
-
-    expect(files.handleAttachmentUploadRefusal(refused, 'server_rejected')).toMatchObject({ attempts: 1, reachedLimit: false });
-    expect(files.handleAttachmentUploadRefusal(refused, 'server_rejected')).toMatchObject({ attempts: 2, reachedLimit: false });
-    const third = files.handleAttachmentUploadRefusal(refused, 'server_rejected');
-
-    expect(third).toMatchObject({ attempts: 3, reachedLimit: true, mutated: true });
-    expect(third.message).not.toContain('notes.txt');
-    expect(refused.deletedAt).toBeDefined();
-    expect(refused.cloudKey).toBeUndefined();
-  });
-
-  it('keeps a refused replacement pending and the remote copy unchanged', () => {
-    const { files } = setup();
-    const replacement = attachment({ cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64), pendingContentUpload: true });
-    for (let i = 0; i < 3; i += 1) files.handleAttachmentUploadRefusal(replacement, 'server_rejected');
-
-    expect(replacement).toMatchObject({ cloudKey: 'attachments/att-1.txt', pendingContentUpload: true });
-    expect(replacement.deletedAt).toBeUndefined();
-    expect(files.shouldAttemptAttachmentUpload(replacement)).toBe(false);
-    replacement.fileHash = 'b'.repeat(64);
-    expect(files.shouldAttemptAttachmentUpload(replacement)).toBe(true);
-  });
-
+describe('mobile attachment files: download backoff', () => {
   it('keeps backed-off missing rows idle and configuration changes unblock every row', async () => {
     const { files } = setup();
     const remote = attachment({ uri: '', cloudKey: 'attachments/att-1.txt', localStatus: 'missing' });

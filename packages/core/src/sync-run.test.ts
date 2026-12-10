@@ -39,7 +39,7 @@ import { AttachmentUploadTooLargeError, applyAttachmentPatches, runAttachmentTra
 import { buildCloudKey } from './attachment-paths';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { markAttachmentUnrecoverable } from './attachment-validation';
-import { clearNeverUploadedAttachmentRefusals, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -589,7 +589,7 @@ describe('runSharedSyncCycle', () => {
             expect(harness.persisted.tasks.find((task) => task.id === 't-refused')?.attachments?.[0]).toMatchObject({ uri: '/local/photo.jpg' });
             expect(harness.persisted.tasks.find((task) => task.id === 't-refused')?.attachments?.[0]?.deletedAt).toBeUndefined();
         } finally {
-            clearNeverUploadedAttachmentRefusals();
+            clearAttachmentUploadGiveUps();
         }
     });
 

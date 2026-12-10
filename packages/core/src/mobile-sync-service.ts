@@ -8,6 +8,7 @@ import { buildSyncLocationScope, isSyncEncryptionPartlyEncryptedError, markRemot
 import { SyncEncryptionNoKeyError, SyncEncryptionStateUnavailableError, type SyncEncryptionStateStore } from './sync-encryption-local-state';
 import type { SyncCryptoPrimitives, SyncKeyMaterial } from './sync-crypto';
 import type { AttachmentTransferAdmission } from './attachment-transfer';
+import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
 import { UNREACHABLE_ATTACHMENTS_KEY } from './unreachable-attachments';
 import type { SyncEncryptionService } from './sync-encryption-service';
 import { acquireSyncRemoteMutationFence, SYNC_REMOTE_MUTATION_REQUEST_HORIZON_MS } from './sync-remote-fence';
@@ -766,6 +767,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
   const clearMobileSyncConfigCache = (): void => {
     syncConfigCache.clear();
     host.attachments.clearDownloadBackoff?.();
+    clearAttachmentUploadGiveUps();
   };
 
   const getCachedConfigValue = async (key: string): Promise<string | null> => {

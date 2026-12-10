@@ -13,7 +13,10 @@ import { defaultSyncCryptoPrimitives, encryptSyncArtifact } from './sync-crypto'
 import { createSyncEncryptionService } from './sync-encryption-service';
 import { createWebdavCapabilityProofStore } from './webdav-capability-proof';
 import { SYNC_BACKEND_KEY, SYNC_ENCRYPTION_KEY_KEY, SYNC_ENCRYPTION_STATE_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY, CLOUD_PROVIDER_KEY, CLOUD_URL_KEY, CLOUD_TOKEN_KEY } from './sync-storage-keys';
-import type { AppData } from './types';
+import type { AppData, Attachment } from './types';
+import { createAttachmentUploadFailureLedger, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
+import { consoleLogger, setLogger } from './logger';
+import { findPendingAttachmentUploads } from './sync-helpers';
 import * as payloadTrace from './sync-payload-trace';
 
 const emptyData = (): AppData => ({
@@ -192,6 +195,40 @@ describe('mobile sync service behind fake ports', () => {
     const service = createMobileSyncService(host);
     service.clearMobileSyncConfigCache();
     expect(clearDownloadBackoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sync settings change lets an attachment the server refused 3 times upload again', () => {
+    const stamp = '2026-12-10T00:00:00.000Z';
+    const refused: Attachment = {
+      id: 'attachment-refused', kind: 'file', title: 'photo.jpg', uri: '/local/photo.jpg',
+      localStatus: 'available', createdAt: stamp, updatedAt: stamp,
+    };
+    const data = {
+      tasks: [{ id: 't-refused', title: 'Task', status: 'inbox', createdAt: stamp, updatedAt: stamp, attachments: [refused] }],
+      projects: [], sections: [], areas: [], settings: {},
+    } as unknown as AppData;
+    const replaced: Attachment = { ...refused, id: 'attachment-replaced', cloudKey: 'attachments/a.jpg', pendingContentUpload: true };
+    const ledger = createAttachmentUploadFailureLedger();
+    const service = createMobileSyncService(createFakeHost().host);
+    const logged: string[] = [];
+    setLogger((payload) => { logged.push(JSON.stringify(payload)); });
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        recordNeverUploadedAttachmentRefusal(refused);
+        ledger.recordFailure(replaced, 'server_rejected');
+      }
+      expect(findPendingAttachmentUploads(data)).toEqual([]);
+      expect(ledger.mayUpload(replaced)).toBe(false);
+
+      service.clearMobileSyncConfigCache();
+
+      expect(findPendingAttachmentUploads(data).map((upload) => upload.attachmentId)).toEqual(['attachment-refused']);
+      expect(ledger.mayUpload(replaced)).toBe(true);
+      expect(logged.filter((line) => line.includes('v1.4.0/attachment-give-ups-cleared'))).toHaveLength(1);
+      expect(logged.join('\n')).not.toContain('photo');
+    } finally {
+      setLogger(consoleLogger);
+    }
   });
 
   it('bounds forced follow-up receipts and one large-store comparison without changing queue or writes', async () => {

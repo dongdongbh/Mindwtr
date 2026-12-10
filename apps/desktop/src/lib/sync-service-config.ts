@@ -1,4 +1,4 @@
-import { generateUUID, normalizeCloudProvider, type CloudProvider } from '@mindwtr/core';
+import { clearAttachmentUploadGiveUps, generateUUID, normalizeCloudProvider, type CloudProvider } from '@mindwtr/core';
 
 import { logWarn } from './app-log';
 import type { CloudConfig, WebDavConfig } from './sync-attachment-backends';
@@ -156,6 +156,7 @@ export async function readSyncBackend(deps: ConfigDeps): Promise<SyncBackend> {
 }
 
 export async function writeSyncBackend(backend: SyncBackend, deps: ConfigWriteDeps): Promise<void> {
+    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setSyncBackendLocal(backend);
         return;
@@ -195,6 +196,7 @@ export async function writeWebDavConfig(
     config: WebDavConfigWrite,
     deps: ConfigDeps,
 ): Promise<void> {
+    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setWebDavConfigLocal(config);
         return;
@@ -254,6 +256,7 @@ export async function writeCloudConfig(
     config: { url: string; token?: string; allowInsecureHttp?: boolean; rememberToken?: boolean },
     deps: ConfigDeps,
 ): Promise<void> {
+    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setCloudConfigLocal(config);
         return;
@@ -283,6 +286,7 @@ export async function readCloudProvider(deps: ConfigDeps): Promise<CloudProvider
 }
 
 export async function writeCloudProvider(provider: CloudProvider, deps: ConfigDeps): Promise<void> {
+    clearAttachmentUploadGiveUps();
     const normalizedProvider = normalizeCloudProvider(provider);
     if (!deps.isTauriRuntimeEnv()) {
         setCloudProviderLocal(normalizedProvider);
@@ -311,6 +315,7 @@ export async function readDropboxAppKey(): Promise<string> {
 }
 
 export async function writeDropboxAppKey(value: string): Promise<void> {
+    clearAttachmentUploadGiveUps();
     setDropboxAppKeyLocal(value);
 }
 
@@ -328,6 +333,7 @@ export async function writeSyncPath(
     path: string,
     deps: ConfigWriteDeps,
 ): Promise<{ success: boolean; path: string; error?: string }> {
+    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         return { success: false, path: '', error: 'Desktop runtime is required for file sync.' };
     }
@@ -357,6 +363,7 @@ export async function testSyncPath(path: string, deps: ConfigDeps): Promise<void
 }
 
 export async function clearSyncPath(deps: ConfigWriteDeps): Promise<void> {
+    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) return;
     try {
         await deps.invokeNative('clear_sync_path');

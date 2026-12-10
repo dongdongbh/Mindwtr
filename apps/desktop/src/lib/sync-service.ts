@@ -162,11 +162,6 @@ import {
     yieldToRenderer,
 } from './sync-service-utils';
 import {
-    clearAttachmentValidationFailures,
-    getAttachmentValidationFailureAttempts,
-    handleAttachmentValidationFailure,
-} from './sync-attachment-validation';
-import {
     ensureWebdavCapabilityProof,
     rememberWebdavCapabilityProof,
 } from './webdav-capability-proof';
@@ -1377,7 +1372,6 @@ export class SyncService {
         clearFastSyncState();
         clearLocalSyncStatus();
         clearAttachmentSyncState();
-        clearAttachmentValidationFailures();
     }
 
     private static finalizeAttachmentWarningState(context: { hadAttachmentWarning: boolean }, result: Pick<SyncRunResult, 'success'>) {
@@ -3750,15 +3744,6 @@ export const __syncServiceTestUtils = {
     },
     clearWebdavDownloadBackoff() {
         clearAttachmentSyncState();
-    },
-    clearAttachmentValidationFailures() {
-        clearAttachmentValidationFailures();
-    },
-    simulateAttachmentValidationFailure(attachment: Attachment, error?: string) {
-        return handleAttachmentValidationFailure(attachment, error);
-    },
-    getAttachmentValidationFailureAttempts(attachmentId: string) {
-        return getAttachmentValidationFailureAttempts(attachmentId);
     },
     resolveDropboxCleanupTokenForTests(
         clientId: string,

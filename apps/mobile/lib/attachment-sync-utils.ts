@@ -172,20 +172,8 @@ export const mobileAttachmentFiles = (): MobileAttachmentFiles => {
 
 type Files = MobileAttachmentFiles;
 
-export const clearAttachmentUploadRefusal: Files['clearAttachmentUploadRefusal'] = (...args) => (
-  mobileAttachmentFiles().clearAttachmentUploadRefusal(...args)
-);
-export const clearAttachmentUploadRefusals: Files['clearAttachmentUploadRefusals'] = () => (
-  mobileAttachmentFiles().clearAttachmentUploadRefusals()
-);
 export const clearWebdavDownloadBackoffs: Files['clearWebdavDownloadBackoffs'] = () => (
   mobileAttachmentFiles().clearWebdavDownloadBackoffs()
-);
-export const shouldAttemptAttachmentUpload: Files['shouldAttemptAttachmentUpload'] = (...args) => (
-  mobileAttachmentFiles().shouldAttemptAttachmentUpload(...args)
-);
-export const handleAttachmentUploadRefusal: Files['handleAttachmentUploadRefusal'] = (...args) => (
-  mobileAttachmentFiles().handleAttachmentUploadRefusal(...args)
 );
 export const logAttachmentWarn: Files['logAttachmentWarn'] = (...args) => (
   mobileAttachmentFiles().logAttachmentWarn(...args)

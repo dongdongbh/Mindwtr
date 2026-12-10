@@ -15,7 +15,6 @@ import {
     isAttachmentPresenceReconciliationDue,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { clearAttachmentValidationFailures } from './sync-attachment-validation';
 import { DropboxFileNotFoundError } from './dropbox-sync';
 import {
     clearAttachmentSyncState,
@@ -195,7 +194,6 @@ describe('desktop sync attachment backends', () => {
         installerMocks.installAttachmentDownload.mockReset();
         installerMocks.installAttachmentDownload.mockResolvedValue({ kind: 'installed' });
         clearAttachmentSyncState();
-        clearAttachmentValidationFailures();
         pathMocks.dataDir.mockResolvedValue('/app-data');
         pathMocks.dirname.mockImplementation(async (path: string) => path.replace(/[\\/][^\\/]+$/, ''));
         pathMocks.join.mockImplementation(async (...parts: string[]) => parts.join('/'));
@@ -926,6 +924,24 @@ describe('desktop sync attachment backends', () => {
         beforeEach(() => {
             fsMocks.exists.mockResolvedValue(true);
             fsMocks.readFile.mockResolvedValue(REFUSAL_BYTES);
+        });
+
+        it('logs the attachment id and never its title or path after three validation failures', async () => {
+            const fetcher = serverRefusal(413, 'Payload too large');
+            const logSyncWarning = vi.fn();
+            const deps = refusalDeps(fetcher, logSyncWarning);
+            const appData = pendingUploadData();
+            appData.tasks[0].attachments![0].mimeType = 'application/x-msdownload';
+
+            await runCloudUpload(appData, deps);
+            await runCloudUpload(appData, deps);
+            await runCloudUpload(appData, deps);
+
+            const warnings = JSON.stringify(logSyncWarning.mock.calls);
+            expect(putCount(fetcher)).toBe(0);
+            expect(warnings).toContain('marking attachment unrecoverable');
+            expect(warnings).toContain('attachment-1');
+            expect(warnings).not.toContain('candidate-proof');
         });
 
         it.each(FINAL_REFUSALS)(

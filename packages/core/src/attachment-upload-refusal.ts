@@ -1,5 +1,7 @@
 import type { Attachment } from './types';
 import { getErrorStatus } from './sync-runtime-utils';
+import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
+import { logInfo } from './logger';
 
 export const ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS = 3;
 
@@ -15,6 +17,8 @@ export const isPermanentAttachmentUploadRefusal = (error: unknown): boolean => (
 type NeverUploadedRefusal = { identity: string; attempts: number };
 
 const neverUploadedRefusals = new Map<string, NeverUploadedRefusal>();
+let giveUpGeneration = 0;
+let failuresRecordedSinceClear = false;
 
 type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev'>;
 
@@ -35,8 +39,19 @@ export const recordNeverUploadedAttachmentRefusal = (
         ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
     );
     neverUploadedRefusals.set(attachment.id, { identity, attempts });
+    failuresRecordedSinceClear = true;
     return { attempts, reachedLimit: attempts === ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS };
 };
+
+export const countNeverUploadedRefusal = (
+    attachment: RefusalSubject,
+    error: unknown,
+    activationProbe: boolean | undefined,
+): boolean => (
+    activationProbe !== true
+    && isPermanentAttachmentUploadRefusal(error)
+    && recordNeverUploadedAttachmentRefusal(attachment).reachedLimit
+);
 
 export const isNeverUploadedAttachmentRefusedHere = (attachment: RefusalSubject): boolean => {
     if (neverUploadedRefusals.size === 0) return false;
@@ -46,6 +61,84 @@ export const isNeverUploadedAttachmentRefusedHere = (attachment: RefusalSubject)
         && refusal.identity === neverUploadedIdentity(attachment);
 };
 
-export const clearNeverUploadedAttachmentRefusals = (): void => {
+export type UploadFailureOutcome = {
+    attempts: number;
+    reachedLimit: boolean;
+    mutated: boolean;
+    logMessage: string;
+};
+
+type UploadFailure = { contentIdentity: string; attempts: number };
+
+const uploadContentIdentity = (attachment: Attachment): string => (
+    attachment.pendingContentUpload === true
+        ? attachment.fileHash?.trim().toLowerCase() ?? ''
+        : ''
+);
+
+export const createAttachmentUploadFailureLedger = () => {
+    const failures = new Map<string, UploadFailure>();
+    let generation = giveUpGeneration;
+
+    const matchingFailure = (attachment: Attachment): UploadFailure | undefined => {
+        if (generation !== giveUpGeneration) {
+            failures.clear();
+            generation = giveUpGeneration;
+        }
+        const failure = failures.get(attachment.id);
+        if (!failure || failure.contentIdentity === uploadContentIdentity(attachment)) return failure;
+        failures.delete(attachment.id);
+        return undefined;
+    };
+
+    const mayUpload = (attachment: Attachment): boolean => (
+        (matchingFailure(attachment)?.attempts ?? 0) < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
+    );
+
+    const recordFailure = (attachment: Attachment, reason: string): UploadFailureOutcome => {
+        const attempts = Math.min(
+            (matchingFailure(attachment)?.attempts ?? 0) + 1,
+            ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
+        );
+        failures.set(attachment.id, { contentIdentity: uploadContentIdentity(attachment), attempts });
+        failuresRecordedSinceClear = true;
+        const message = `Attachment upload failed (${reason}) for ${attachment.id}`
+            + ` [attempt ${attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`;
+        if (attempts < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS) {
+            return { attempts, reachedLimit: false, mutated: false, logMessage: message };
+        }
+        if (preserveRefusedAttachmentContentUpload(attachment)) {
+            return {
+                attempts,
+                reachedLimit: true,
+                mutated: false,
+                logMessage: `${message}; keeping the edited content pending and the remote copy unchanged`,
+            };
+        }
+        failures.delete(attachment.id);
+        return {
+            attempts,
+            reachedLimit: true,
+            mutated: markAttachmentUnrecoverable(attachment),
+            logMessage: `${message}; marking attachment unrecoverable`,
+        };
+    };
+
+    const succeeded = (attachmentId: string): void => {
+        failures.delete(attachmentId);
+    };
+
+    return { mayUpload, recordFailure, succeeded };
+};
+
+export const clearAttachmentUploadGiveUps = (): void => {
     neverUploadedRefusals.clear();
+    giveUpGeneration += 1;
+    if (!failuresRecordedSinceClear) return;
+    failuresRecordedSinceClear = false;
+    logInfo('Attachment upload retries reset after a sync settings change', {
+        scope: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.0/attachment-give-ups-cleared' },
+    });
 };

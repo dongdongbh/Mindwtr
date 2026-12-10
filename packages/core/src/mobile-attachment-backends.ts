@@ -21,10 +21,10 @@ import {
 } from './attachment-transfer';
 import { handleRemoteAttachmentNotFound, markAttachmentUnrecoverable, validateAttachmentForUpload } from './attachment-validation';
 import {
+  ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
   AttachmentUploadRefusedError,
+  countNeverUploadedRefusal,
   isNeverUploadedAttachmentRefusedHere,
-  isPermanentAttachmentUploadRefusal,
-  recordNeverUploadedAttachmentRefusal,
 } from './attachment-upload-refusal';
 import { cloudAttachmentExists, cloudGetFile, cloudPutFile, isBlockedAttachmentContentRefusal } from './cloud';
 import {
@@ -252,14 +252,17 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     });
     return true;
   };
-  const countNeverUploadedRefusal = (attachment: Attachment, error: unknown, backend: 'webdav' | 'dropbox'): void => {
-    if (!isPermanentAttachmentUploadRefusal(error)) return;
-    const refusal = recordNeverUploadedAttachmentRefusal(attachment);
-    if (!refusal.reachedLimit) return;
+  const noteNeverUploadedRefusal = (
+    attachment: Attachment,
+    error: unknown,
+    activationProbe: boolean | undefined,
+    backend: 'webdav' | 'dropbox',
+  ): void => {
+    if (!countNeverUploadedRefusal(attachment, error, activationProbe)) return;
     files.logAttachmentWarn('Attachment upload refused by the server; kept on this device only', error, {
       releaseCheck: 'v1.4.0/attachment-upload-refused-terminal',
       backend,
-      attempts: String(refusal.attempts),
+      attempts: String(ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS),
     });
   };
   const maxWebdavBufferedUploadBytes = host.maxWebdavBufferedUploadBytes;
@@ -743,7 +746,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             );
             return mutated;
           }
-          if (!options.activationProbe) countNeverUploadedRefusal(attachment, error, 'webdav');
+          noteNeverUploadedRefusal(attachment, error, options.activationProbe, 'webdav');
           reportProgress(
             attachment.id,
             'upload',
@@ -1110,7 +1113,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         && (!attachment.cloudKey || attachment.pendingContentUpload === true)
         && mayUploadLocalFile
       ) {
-        if (!files.shouldAttemptAttachmentUpload(attachment)) continue;
+        if (!files.uploadFailures.mayUpload(attachment)) continue;
         if (!options.activationProbe && options.transferAdmission) {
           if (options.transferAdmission.has(attachment, 'upload')) continue;
           options.transferAdmission.record(attachment, 'upload');
@@ -1202,12 +1205,11 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           const refusesTheseBytes = status === 413
             || (status === 400 && isBlockedAttachmentContentRefusal(error));
           if (refusesTheseBytes && !options.activationProbe) {
-            const failure = files.handleAttachmentUploadRefusal(
-              attachment,
-              status === 413 ? 'server_file_too_large' : 'server_rejected',
-            );
+            const reason = status === 413 ? 'server_file_too_large' : 'server_rejected';
+            const failure = files.uploadFailures.recordFailure(attachment, reason);
             if (failure.mutated) recordPatch(attachment);
-            reportProgress(attachment.id, 'upload', 0, attachment.size ?? 0, 'failed', failure.message);
+            reportProgress(attachment.id, 'upload', 0, attachment.size ?? 0, 'failed', `Attachment upload refused (${reason}) for ${attachment.id}`
+              + ` [attempt ${failure.attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`);
             files.logAttachmentWarn(failure.logMessage);
             if (
               failure.reachedLimit
@@ -1243,7 +1245,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     }
 
     for (const pending of pendingUploadMutations) {
-      files.clearAttachmentUploadRefusal(pending.attachment.id);
+      files.uploadFailures.succeeded(pending.attachment.id);
       pending.attachment.cloudKey = pending.cloudKey;
       pending.attachment.pendingContentUpload = undefined;
       applyAttachmentContentStat(pending.attachment, pending.stat, pending.fileHash);
@@ -1497,7 +1499,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           if (isSyncRemoteMutationFenceError(error) || core.isDropboxConflictError(error)) {
             throw error;
           }
-          if (!options.activationProbe) countNeverUploadedRefusal(attachment, error, 'dropbox');
+          noteNeverUploadedRefusal(attachment, error, options.activationProbe, 'dropbox');
           reportProgress(
             attachment.id,
             'upload',

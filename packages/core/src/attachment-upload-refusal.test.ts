@@ -5,7 +5,9 @@ import { normalizeAppData } from './sync-normalization';
 import { areSyncPayloadsEqual, findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
 import {
     AttachmentUploadRefusedError,
-    clearNeverUploadedAttachmentRefusals,
+    clearAttachmentUploadGiveUps,
+    countNeverUploadedRefusal,
+    createAttachmentUploadFailureLedger,
     isNeverUploadedAttachmentRefusedHere,
     isPermanentAttachmentUploadRefusal,
     recordNeverUploadedAttachmentRefusal,
@@ -23,7 +25,7 @@ const refuseThreeTimes = (attachment: Attachment) => {
     for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(attachment);
 };
 
-afterEach(() => clearNeverUploadedAttachmentRefusals());
+afterEach(() => clearAttachmentUploadGiveUps());
 
 describe('never-uploaded attachment refused by the server', () => {
     it('classifies only refusals of these bytes or this account as permanent', () => {
@@ -78,5 +80,48 @@ describe('never-uploaded attachment refused by the server', () => {
         expect(a.data.tasks[0]!.attachments).toEqual([expect.objectContaining({ id: 'x', uri: 'file:///a/p.jpg' })]);
         expect(a.data.tasks[0]!.attachments![0]!.deletedAt).toBeUndefined();
         expect(b.data.tasks[0]!.attachments ?? []).toEqual([]);
+    });
+});
+
+describe('attachment upload failure ledger', () => {
+    it('marks a first upload unrecoverable on the third failure and logs only the id', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        const first = { ...refused };
+
+        expect(ledger.recordFailure(first, 'server_rejected')).toMatchObject({ attempts: 1, reachedLimit: false });
+        expect(ledger.mayUpload(first)).toBe(true);
+        expect(ledger.recordFailure(first, 'server_rejected')).toMatchObject({ attempts: 2, reachedLimit: false });
+        const third = ledger.recordFailure(first, 'server_rejected');
+
+        expect(third).toMatchObject({ attempts: 3, reachedLimit: true, mutated: true });
+        expect(third.logMessage).toContain('for x [attempt 3/3]; marking attachment unrecoverable');
+        expect(third.logMessage).not.toContain('p.jpg');
+        expect(first.deletedAt).toBeDefined();
+        expect(first.cloudKey).toBeUndefined();
+    });
+
+    it('keeps a refused replacement pending until its content changes or it uploads', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        const replacement = { ...refused, cloudKey: 'attachments/x.jpg', fileHash: 'a'.repeat(64), pendingContentUpload: true };
+        for (let attempt = 0; attempt < 3; attempt += 1) ledger.recordFailure(replacement, 'server_rejected');
+
+        expect(replacement).toMatchObject({ cloudKey: 'attachments/x.jpg', pendingContentUpload: true });
+        expect(replacement.deletedAt).toBeUndefined();
+        expect(ledger.mayUpload(replacement)).toBe(false);
+        expect(ledger.mayUpload({ ...replacement, fileHash: 'b'.repeat(64) })).toBe(true);
+        for (let attempt = 0; attempt < 3; attempt += 1) ledger.recordFailure(replacement, 'server_rejected');
+        ledger.succeeded(replacement.id);
+        expect(ledger.mayUpload(replacement)).toBe(true);
+    });
+
+    it('never counts an activation probe or a passing refusal', () => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            expect(countNeverUploadedRefusal(refused, { status: 413 }, true)).toBe(false);
+            expect(countNeverUploadedRefusal(refused, { status: 503 }, false)).toBe(false);
+        }
+        expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(false);
+        expect(countNeverUploadedRefusal(refused, { status: 413 }, false)).toBe(false);
+        expect(countNeverUploadedRefusal(refused, { status: 413 }, undefined)).toBe(false);
+        expect(countNeverUploadedRefusal(refused, { status: 413 }, false)).toBe(true);
     });
 });

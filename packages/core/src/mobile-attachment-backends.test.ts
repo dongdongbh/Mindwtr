@@ -3,7 +3,7 @@ import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { mergeAppData } from './sync';
 import { findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
-import { clearNeverUploadedAttachmentRefusals } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY } from './sync-storage-keys';
 import { buildFileSyncGenerationCloudKey } from './attachment-paths';
@@ -153,7 +153,7 @@ const nativeHash = (env: ReturnType<typeof setup>) => env.installer.hashAttachme
 );
 
 
-afterEach(() => clearNeverUploadedAttachmentRefusals());
+afterEach(() => clearAttachmentUploadGiveUps());
 
 describe('WebDAV attachment pass', () => {
   it('refuses a keyless plaintext streaming pass when the current encryption posture is enabled', async () => {
@@ -1384,8 +1384,8 @@ describe('self-hosted cloud attachment pass', () => {
       cloudKey: 'attachments/att-1.txt', pendingContentUpload: true, fileHash: (await computeSha256Hex(LOCAL))!,
     } : {}));
     const before = structuredClone(input);
-    const refuseSource = vi.spyOn(files, 'handleAttachmentUploadRefusal');
-    const acknowledge = vi.spyOn(files, 'clearAttachmentUploadRefusal');
+    const refuseSource = vi.spyOn(files.uploadFailures, 'recordFailure');
+    const acknowledge = vi.spyOn(files.uploadFailures, 'succeeded');
 
     await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase: 'post-merge' })).rejects.toBe(failure);
 
@@ -1425,7 +1425,7 @@ describe('self-hosted cloud attachment pass', () => {
     const input = withAttachment(fileAttachment());
     input.tasks[0].attachments!.push(fileAttachment({ id: 'att-2', title: 'att-2.txt', uri: secondUri }));
     const before = structuredClone(input);
-    const acknowledge = vi.spyOn(files, 'clearAttachmentUploadRefusal');
+    const acknowledge = vi.spyOn(files.uploadFailures, 'succeeded');
 
     await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase: 'post-merge' })).rejects.toBe(failure);
 
@@ -1504,7 +1504,7 @@ describe('self-hosted cloud attachment pass', () => {
       memory.put(uri, source);
       if (admission === 'unknown size') vi.spyOn(files, 'statAttachmentFile').mockResolvedValue(null);
       const hash = vi.spyOn(files, 'computeAttachmentFileHash');
-      const handleRefusal = vi.spyOn(files, 'handleAttachmentUploadRefusal');
+      const handleRefusal = vi.spyOn(files.uploadFailures, 'recordFailure');
       const before = structuredClone(input);
 
       await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { phase }))
