@@ -41,6 +41,17 @@ final class NativeShortcutCapturesTests: XCTestCase {
         XCTAssertEqual(Set(try object(queue.pending()[0].body).keys), ["id", "title", "createdAt"])
     }
 
+    func testEnqueueRefusesACaptureTheReaderWouldSkipAndWritesNothing() throws {
+        XCTAssertFalse(queue.enqueue(task: "Long", note: String(repeating: "a", count: 33_000), tags: nil, project: nil,
+                                     dueDate: nil, startDate: nil, id: "ABCDEF00-0000-4000-8000-000000000009", now: Date()))
+        XCTAssertEqual(try queue.pending().count, 0)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: queue.directory.path)) ?? []
+        XCTAssertEqual(names, [])
+        XCTAssertTrue(queue.enqueue(task: "Fits", note: String(repeating: "a", count: 32_000), tags: nil, project: nil,
+                                    dueDate: nil, startDate: nil, id: "ABCDEF00-0000-4000-8000-00000000000a", now: Date()))
+        XCTAssertEqual(try queue.pending().count, 1)
+    }
+
     func testPendingSkipsForeignFilesAndRetireDeletesOnlyTheSameBytes() throws {
         XCTAssertTrue(queue.enqueue(task: "One", note: nil, tags: nil, project: nil, dueDate: nil, startDate: nil,
                                     id: "ABCDEF00-0000-4000-8000-000000000003", now: Date()))

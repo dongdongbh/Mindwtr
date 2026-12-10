@@ -24,7 +24,6 @@ public struct NativeShortcutCaptureQueue: Sendable {
     public func enqueue(task: String, note: String?, tags: String?, project: String?, dueDate: Date?, startDate: Date?,
                         id: String = UUID().uuidString, now: Date = Date()) -> Bool {
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var payload: [String: Any] = ["id": id, "title": task, "createdAt": ISO8601DateFormatter().string(from: now)]
             if let note = NativeShortcutIntentLinks.trimmed(note) { payload["note"] = note }
             if let tags = NativeShortcutIntentLinks.normalizedCommaList(tags) { payload["tags"] = tags }
@@ -32,6 +31,8 @@ public struct NativeShortcutCaptureQueue: Sendable {
             if let dueDate { payload["dueDate"] = Self.dateOnly.string(from: dueDate) }
             if let startDate { payload["startDate"] = Self.dateOnly.string(from: startDate) }
             let data = try JSONSerialization.data(withJSONObject: payload, options: [])
+            guard data.count <= Self.maximumBytes else { return false }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: directory.appendingPathComponent(id + ".json"), options: [.atomic])
             return true
         } catch {

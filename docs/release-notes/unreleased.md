@@ -26,6 +26,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
+- iOS: the Add to Mindwtr shortcut now shows an error when the task and its note are too long to save (over 32 KB). Before, it said "Added to Mindwtr.", but the task never appeared.
+
 - iOS: after you update from the previous Mindwtr app, task reminders and daily or weekly review reminders are scheduled again. Before, the update left the old app's reminders in place, so new reminders were never scheduled and the old ones kept firing.
 
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
