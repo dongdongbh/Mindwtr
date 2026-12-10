@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - Self-hosted: the server now refuses an upload that has an area or section with a blank ID, or an area with a blank name, and answers with an error. Before, it saved the upload. Every device then failed to sync, and after a server restart every request failed with "Stored data failed validation".
 
+- MCP server: in local database mode without `--db`, the server now opens the workspace the desktop app has open. Before, it always opened the default workspace, so an assistant read and changed tasks you could not see in the app.
+
 - Desktop MCP server: task search now reads relative dates the same way as the app's search. `created:>=30d` finds tasks created in the last 30 days, signed amounts such as `due:>=-3d` and `due:<=+7d` work, and `yesterday` is understood. Before, the built-in server read `created:>=30d` as 30 days in the future and found nothing, and signed amounts never matched.
 
 - Desktop: switching workspace or quitting with the window close button while a task has unsaved edits now asks you to save, discard or keep editing first. Before, Mindwtr restarted or quit at once and the unsaved text was lost.

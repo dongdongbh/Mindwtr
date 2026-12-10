@@ -120,4 +120,70 @@ describe('mcp default database discovery', () => {
 
     expect(resolveMindwtrDbPath()).toBe(dbPath);
   });
+
+  const workspaceId = '0123456789abcdef';
+  const registry = (active: string) => `# Mindwtr desktop workspaces
+active = "${active}"
+
+[[workspace]]
+id = "${workspaceId}"
+name = "Work"
+color = "#3b82f6"
+`;
+
+  const linuxProfile = () => {
+    const home = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-workspace-'));
+    tempDirs.push(home);
+    const configDir = join(home, 'config', 'mindwtr');
+    const dataDir = join(home, 'data', 'mindwtr');
+    const defaultDb = join(dataDir, 'mindwtr.db');
+    const workspaceDb = join(dataDir, 'workspaces', workspaceId, 'mindwtr.db');
+    mkdirSync(configDir, { recursive: true });
+    mkdirSync(join(workspaceDb, '..'), { recursive: true });
+    writeFileSync(defaultDb, '');
+    writeFileSync(workspaceDb, '');
+    process.env.HOME = home;
+    process.env.XDG_CONFIG_HOME = join(home, 'config');
+    process.env.XDG_DATA_HOME = join(home, 'data');
+    delete process.env.MINDWTR_DB_PATH;
+    delete process.env.MINDWTR_DB;
+    return { configDir, defaultDb, workspaceDb };
+  };
+
+  test('opens the workspace the desktop app has open, not the default one', () => {
+    const { configDir, workspaceDb } = linuxProfile();
+    writeFileSync(join(configDir, 'workspaces.toml'), registry(workspaceId));
+
+    expect(resolveMindwtrDbPath()).toBe(workspaceDb);
+  });
+
+  test('keeps the default database when the active workspace is unknown or the registry is missing', () => {
+    const { configDir, defaultDb } = linuxProfile();
+    expect(resolveMindwtrDbPath()).toBe(defaultDb);
+
+    writeFileSync(join(configDir, 'workspaces.toml'), registry('fedcba9876543210'));
+    expect(resolveMindwtrDbPath()).toBe(defaultDb);
+
+    writeFileSync(join(configDir, 'workspaces.toml'), registry('../../escape'));
+    expect(resolveMindwtrDbPath()).toBe(defaultDb);
+  });
+
+  test('opens the active workspace inside the Windows data/ subfolder layout', () => {
+    const appData = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-workspace-win-'));
+    tempDirs.push(appData);
+    const root = join(appData, 'mindwtr');
+    const workspaceDb = join(root, 'data', 'workspaces', workspaceId, 'mindwtr.db');
+    mkdirSync(join(workspaceDb, '..'), { recursive: true });
+    mkdirSync(join(root, 'config'), { recursive: true });
+    writeFileSync(join(root, 'data', 'mindwtr.db'), '');
+    writeFileSync(workspaceDb, '');
+    writeFileSync(join(root, 'config', 'workspaces.toml'), registry(workspaceId));
+
+    setPlatform('win32');
+    process.env.APPDATA = appData;
+    delete process.env.MINDWTR_DB_PATH;
+    delete process.env.MINDWTR_DB;
+
+    expect(resolveMindwtrDbPath()).toBe(workspaceDb);
+  });
 });

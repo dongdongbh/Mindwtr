@@ -46,6 +46,8 @@ Additional macOS paths for sandboxed builds:
 - 1.3.2 and later: `~/Library/Containers/tech.dongdongbh.mindwtr/Data/Library/Application Support/mindwtr/data/mindwtr.db`
 - 1.3.1 and earlier: `~/Library/Containers/tech.dongdongbh.mindwtr/Data/Library/Application Support/mindwtr/mindwtr.db`
 
+Desktop workspaces: when the desktop app has another workspace open, the server opens that workspace's database (`workspaces/<id>/mindwtr.db` inside the data folder) and reports its path on stderr. The server reads the open workspace when it starts, so restart it after you switch workspaces in the app. Without `--db`, the default workspace is used only while it is the one open in the app.
+
 A `--db` path pinned in an MCP client configuration keeps working across that move: if the file is not at the configured path, the server checks the matching `data` subfolder (or the parent folder) and reports on stderr which database it opened.
 
 If `mindwtr.db` is missing but `data.json` exists in the same desktop data folder, the MCP server will bootstrap a fresh SQLite database from that local data snapshot on first start.
