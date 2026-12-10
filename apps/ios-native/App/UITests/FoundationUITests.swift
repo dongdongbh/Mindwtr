@@ -10982,6 +10982,38 @@ final class FoundationUITests: XCTestCase {
         shot.lifetime = .keepAlways; add(shot); app.terminate()
     }
 
+    func testFocusReviewDueRowLongPressMarksTheTaskReviewed() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [
+            seedTask("focus-review-menu-due", "Focus review menu due", status: "next", ["reviewAt": "2026-01-01"])]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["focus-view-options"])
+        let section = app.buttons["focus-section-reviewDue"]
+        XCTAssertTrue(section.waitForExistence(timeout: 15))
+        let row = app.buttons["task-title-focus-review-menu-due"]
+        revealPagedElement(app, row, in: app.scrollViews["focus-scroll"])
+        boardEnabled(row); row.press(forDuration: 0.8)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        XCTAssertTrue(alert.staticTexts["Focus review menu due"].exists)
+        XCTAssertEqual(alert.buttons["focus-review-menu-advance"].firstMatch.label, "Review in 1 week")
+        XCTAssertTrue(alert.buttons["focus-review-menu-cancel"].firstMatch.exists)
+        let mark = alert.buttons["focus-review-menu-mark"].firstMatch
+        XCTAssertEqual(mark.label, "Mark reviewed")
+        mark.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 15))
+        let notice = app.descendants(matching: .any)["link-notice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 15))
+        XCTAssertTrue(notice.label.contains("Marked reviewed"), notice.label)
+        XCTAssertTrue(section.waitForNonExistence(timeout: 30))
+        let moved = app.buttons["task-title-focus-review-menu-due"]
+        revealPagedElement(app, moved, in: app.scrollViews["focus-scroll"])
+        boardEnabled(moved); moved.press(forDuration: 0.8)
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
     private func focusFoldFlow() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [

@@ -29504,7 +29504,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -29672,6 +29672,13 @@ private final class Engine: @unchecked Sendable {
                 guard ["capture", "attachment"].contains(kind), Set(input.keys) == keys,
                       input.values.allSatisfy({ ($0 as? String).map { $0.utf16.count <= 10_000 } == true }) else {
                     throw HostFailure("INVALID_INPUT: Unsupported native link title target")
+                }
+            }
+            if name == "focusRowMenus" {
+                guard json.utf8.count <= 100_000, Set(input.keys) == ["deferIds", "reviewIds"],
+                      let deferIDs = input["deferIds"] as? [String], let reviewIDs = input["reviewIds"] as? [String],
+                      deferIDs.count <= 500, reviewIDs.count <= 500, (deferIDs + reviewIDs).allSatisfy({ !$0.isEmpty && $0.utf16.count <= 200 }) else {
+                    throw HostFailure("INVALID_INPUT: Focus row menus require up to 500 row ids per kind")
                 }
             }
             if name == "settingsMenu" {

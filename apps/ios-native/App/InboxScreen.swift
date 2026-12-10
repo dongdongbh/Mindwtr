@@ -1060,8 +1060,9 @@ private struct FocusSurface: View {
     let model: CoreModel
     let palette: AppPalette
     @State private var focusSavedActions: (id: String, label: String, canEarlier: Bool, canLater: Bool)? = nil
+    @State private var focusReviewMenuTaskID: String? = nil
 
-    var body: some View { focusContent }
+    var body: some View { focusContent.modifier(FocusReviewMenuAlert(model: model, taskID: $focusReviewMenuTaskID)) }
 
     private var focusSections: [CoreObject] { model.focus.objects("sections").filter { $0.number("total") > 0 } }
     private var reviewProjects: [CoreObject] { model.focus.objects("reviewProjects") }
@@ -1123,7 +1124,9 @@ private struct FocusSurface: View {
                                     let groupID = laterToday ? "focus:schedule:later-today" : rowGroup?.text("id")
                                     let collapsed = groupID.map { (model.collapsedFocusGroups[key] ?? []).contains($0) } ?? false
                                     if !collapsed {
-                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: NativeFocusRowEmphasis.highlights(row: row)).equatable()
+                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: NativeFocusRowEmphasis.highlights(row: row),
+                                                     reviewMenuLabel: key == "reviewDue" ? model.focusReviewMenus[row.text("id")]?.objects("options").first?.text("label") ?? "" : "",
+                                                     openReviewMenu: { focusReviewMenuTaskID = row.text("id") }).equatable()
                                             .padding(.leading, section.objects("groups").isEmpty ? 0 : 25)
                                             .overlay(alignment: .leading) {
                                                 if !section.objects("groups").isEmpty { palette.border.frame(width: 2).padding(.leading, 13) }
@@ -1914,17 +1917,43 @@ private struct FocusTaskRow: View, Equatable {
     let palette: AppPalette
     let showDetails: Bool
     var focusHighlight = false
+    var reviewMenuLabel = ""
+    var openReviewMenu: () -> Void = {}
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.model === rhs.model && lhs.palette == rhs.palette && lhs.showDetails == rhs.showDetails
-            && lhs.focusHighlight == rhs.focusHighlight && NativeValueEquality.same(lhs.row, rhs.row)
+            && lhs.focusHighlight == rhs.focusHighlight && lhs.reviewMenuLabel == rhs.reviewMenuLabel
+            && NativeValueEquality.same(lhs.row, rhs.row)
     }
 
     var body: some View {
         TaskCard(row: row, model: model, palette: palette,
                  footer: row.text("revealLabel").isEmpty ? row.text("laterTodayLabel") : row.text("revealLabel"),
                  showDetails: showDetails, showFocusToggle: true, focusHighlight: focusHighlight,
-                 onProject: { project in Task { await model.openProject(project) } })
+                 onProject: { project in Task { await model.openProject(project) } },
+                 onSelectionStart: reviewMenuLabel.isEmpty ? nil : { _ in openReviewMenu() })
+            .modifier(OptionalMoveAccessibilityAction(enabled: !reviewMenuLabel.isEmpty, label: reviewMenuLabel, action: openReviewMenu))
+    }
+}
+
+private struct FocusReviewMenuAlert: ViewModifier {
+    let model: CoreModel
+    @Binding var taskID: String?
+
+    func body(content: Content) -> some View {
+        let id = taskID ?? ""
+        let menu = model.focusReviewMenus[id] ?? [:]
+        let options = menu.objects("options")
+        return content.alert(menu.text("title"), isPresented: Binding(get: { taskID != nil }, set: { if !$0 { taskID = nil } })) {
+            ForEach(options.indices, id: \.self) { index in
+                Button(options[index].text("label")) {
+                    Task { await model.performFocusReviewMenuAction(taskID: id, option: options[index]) }
+                }
+                .accessibilityIdentifier("focus-review-menu-" + (options[index].object("action").flag("advance") ? "advance" : "mark"))
+            }
+            Button(menu.text("cancel"), role: .cancel) {}
+                .accessibilityIdentifier("focus-review-menu-cancel")
+        }
     }
 }
 

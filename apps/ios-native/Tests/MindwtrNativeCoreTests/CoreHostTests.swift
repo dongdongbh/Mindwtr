@@ -28697,6 +28697,21 @@ final class CoreHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+    func testFocusRowMenusReadPassesTheGateAndItsReviewActionMarksTheTaskReviewed() async throws {
+        let dueID = try await task159DueTask("2026-09-26")
+        let core = host(bundleURL: try dateBundle(at: "2026-09-27T12:00:00.000Z"))
+        _ = try await core.start()
+        let reply = try object(await core.call("menuRead", argumentsJSON: json(["focusRowMenus",
+            json(["deferIds": [String](), "reviewIds": [dueID]])])))
+        let menus = try XCTUnwrap(NativeFocusRowMenus.reviewMenus(reply, requested: [dueID]))
+        let options = try XCTUnwrap(menus[dueID]?["options"] as? [[String: Any]])
+        XCTAssertEqual(options.map { ($0["action"] as? [String: Any])?["advance"] as? Bool }, [false, true])
+        let action = try XCTUnwrap(options.first?["action"] as? [String: Any])
+        _ = try object(await core.call("reviewTaskWrite", argumentsJSON: task159Payload(action)))
+        XCTAssertTrue(try storedTask(dueID)["reviewAt"] is NSNull)
+        await core.close()
+    }
+
     func testTask159DailyReviewFollowUpMovesReviewDateToTodayOnce() async throws {
         let id = try await task159DueTask("2036-10-01")
         let core = host(bundleURL: try dateBundle(at: "2026-09-27T12:00:00.000Z"))

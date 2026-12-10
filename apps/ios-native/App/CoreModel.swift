@@ -502,6 +502,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var mindSweepAddFailed = false
     private(set) var mindSweepGuideError: String?
     private(set) var focus: CoreObject = [:]
+    private(set) var focusReviewMenus: [String: CoreObject] = [:]
     private(set) var focusShowDetails = false
     private(set) var collapsedFocusSections: Set<String> = []
     private(set) var focusOnlyFold = false
@@ -27376,7 +27377,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await writeReviewTask(["type": "followUpToday", "taskId": row.text("id"), "taskRevision": row.text("taskRevision")], followUp: true)
     }
 
-    private func writeReviewTask(_ action: CoreObject, followUp: Bool) async {
+    func performFocusReviewMenuAction(taskID: String, option: CoreObject) async {
+        if heldWhileBusy({ [weak self] in await self?.performFocusReviewMenuAction(taskID: taskID, option: option) }) { return }
+        guard focusActionsEnabled, let menu = focusReviewMenus[taskID],
+              menu.objects("options").contains(where: { NativeValueEquality.same($0, option) }) else { return }
+        let action = option.object("action")
+        guard await writeReviewTask(action, followUp: true) else { return }
+        showLinkNotice(title: menu.text("title"), message: label(action.flag("advance") ? "review.advanceWeekDone" : "review.markReviewedDone"))
+    }
+
+    @discardableResult private func writeReviewTask(_ action: CoreObject, followUp: Bool) async -> Bool {
         busy = true
         reviewNotice = nil
         invalidatePreview()
@@ -27397,9 +27407,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) { reviewTaskWritePending = false }
             retryNeeded = reviewTaskWritePending
             self.error = error.localizedDescription
-            return
+            return false
         }
-        await readReview()
+        if selectedSurface == .focus {
+            do { try await readSelectedSurface() } catch { if self.error == nil { self.error = error.localizedDescription } }
+        } else {
+            await readReview()
+        }
+        return true
     }
 
     private func acknowledgeReviewTaskWrite() {
@@ -49221,6 +49236,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if sections[index]["groups"] is [CoreObject] { sections[index]["groups"] = groups }
                 }
                 next["sections"] = sections
+                let reviewIDs = Array((sections.first { $0.text("key") == "reviewDue" }?.objects("rows") ?? []).map { $0.text("id") }.prefix(500))
+                var reviewMenus: [String: CoreObject] = [:]
+                if !reviewIDs.isEmpty {
+                    let reply = try await query("menuRead", ["focusRowMenus", try json(["deferIds": [String](), "reviewIds": reviewIDs])])
+                    guard focusReadAllowed(generation, ownsOperation: ownsOperation) else { return }
+                    guard let menus = NativeFocusRowMenus.reviewMenus(reply, requested: reviewIDs) else { throw CocoaError(.coderReadCorrupt) }
+                    reviewMenus = menus
+                }
                 var controls = next.object("controls")
                 var saved = controls.object("savedFilters")
                 if !saved.isEmpty && saved.object("chips").objects("items").count < min(savedDepth, saved.object("chips").number("total")) {
@@ -49239,6 +49262,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let location = controls.object("filterSheet").text("location")
                 if focusLocationText != location { focusLocationText = location }
                 if !NativeValueEquality.same(focus, next) { focus = next }
+                if !NativeValueEquality.same(focusReviewMenus, reviewMenus) { focusReviewMenus = reviewMenus }
                 if !focusCurrent { focusCurrent = true }
                 if !edits.isEmpty {
                     NSLog("Native iOS Focus controls applied releaseCheck=v1.3.3/native-ios-focus-controls")
