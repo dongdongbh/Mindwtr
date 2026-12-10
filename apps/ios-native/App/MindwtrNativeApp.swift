@@ -231,12 +231,18 @@ actor NativeNotificationResponses {
         pendingCaptures[response.requestID] = entry; captureOrder.append(response.requestID)
         return entry
     }
-    fileprivate func receive(_ response: NativeReminderResponse, wake: Wake?, completion: NativeReminderCallbackCompletion) {
+    fileprivate func receive(_ response: NativeReminderResponse, wake: Wake?, completion: NativeReminderCallbackCompletion) async {
         do {
             _ = try retain(response, wake: wake, callbackManaged: true, completion: completion)
             if publisher == nil { publisherFailed = false; startPublisher() }
         }
         catch { record(response.action, outcome: "capture-refused") }
+        await NativeReminderCaptureLease.shared.hold()
+        await releaseCaptureLeaseIfIdle()
+    }
+    private func releaseCaptureLeaseIfIdle() async {
+        guard publisher == nil else { return }
+        await NativeReminderCaptureLease.shared.release()
     }
     private func ensureCold() async throws {
         if let coldTask { try await coldTask.value; return }
@@ -554,7 +560,10 @@ actor NativeNotificationResponses {
         guard publisher == nil, !publisherFailed, !captureOrder.isEmpty,
               mode == .unchecked || mode == .legacy || mode == .held else { return }
         let id = UUID(); publisherID = id
-        publisher = Task { await publishPending(id) }
+        publisher = Task {
+            await publishPending(id)
+            await releaseCaptureLeaseIfIdle()
+        }
     }
     private func publishPending(_ id: UUID) async {
         defer { if publisherID == id { publisherID = nil; publisher = nil } }
@@ -805,6 +814,23 @@ actor NativeNotificationResponses {
         if handoverDiagnostic == nil {
             handoverDiagnostic = ["releaseCheck":"v1.3.9/ios-reminder-capture-handover", "operation":"handover", "outcome":"confirmed"]
         }
+    }
+}
+
+@MainActor
+final class NativeReminderCaptureLease {
+    static let shared = NativeReminderCaptureLease()
+    private var identifier = UIBackgroundTaskIdentifier.invalid
+    func hold() {
+        guard identifier == .invalid else { return }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Native reminder capture") {
+            Task { @MainActor in NativeReminderCaptureLease.shared.release() }
+        }
+    }
+    func release() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
     }
 }
 
