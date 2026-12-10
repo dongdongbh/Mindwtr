@@ -529,6 +529,17 @@ describe('cloud server utils', () => {
      expect(result.ok).toBe(true);
     });
 
+    test('rejects blank area ids, area names, and section ids in app data', () => {
+        const iso = '2024-01-01T00:00:00.000Z';
+        const project = { id: 'p1', title: 'Project', status: 'active', createdAt: iso, updatedAt: iso };
+        const area = { id: 'a1', name: 'Area', createdAt: iso, updatedAt: iso };
+        const section = { id: 's1', projectId: 'p1', title: 'Section', createdAt: iso, updatedAt: iso };
+        expect(validateAppData({ tasks: [], projects: [], areas: [{ ...area, id: ' ' }] }).ok).toBe(false);
+        expect(validateAppData({ tasks: [], projects: [], areas: [{ ...area, name: ' ' }] }).ok).toBe(false);
+        expect(validateAppData({ tasks: [], projects: [project], sections: [{ ...section, id: ' ' }] }).ok).toBe(false);
+        expect(validateAppData({ tasks: [], projects: [project], sections: [section], areas: [area] }).ok).toBe(true);
+    });
+
     test('rejects live records with broken project, section, or area references', () => {
         const iso = '2024-01-01T00:00:00.000Z';
 
@@ -6710,6 +6721,32 @@ describe('cloud server api', () => {
         const persisted = JSON.parse(readFileSync(filePath, 'utf8'));
         expect((persisted.tasks as Array<{ id: string }>).some((task) => task.id === 'valid-task')).toBe(false);
         expect((persisted.projects as Array<{ id: string }>).some((project) => project.id === 'broken-project')).toBe(true);
+    });
+
+    test('PUT /v1/data rejects blank area and section ids and blank area names so stored data stays readable', async () => {
+        const iso = '2026-01-01T00:00:00.000Z';
+        const project = { id: 'blank-id-project', title: 'Project', status: 'active', createdAt: iso, updatedAt: iso };
+        const area = { id: 'blank-id-area', name: 'Area', createdAt: iso, updatedAt: iso };
+        const section = { id: 'blank-id-section', projectId: project.id, title: 'Section', createdAt: iso, updatedAt: iso };
+        const payloads = [
+            { areas: [{ ...area, id: '' }], sections: [] },
+            { areas: [{ ...area, id: '   ' }], sections: [] },
+            { areas: [{ ...area, name: '' }], sections: [] },
+            { areas: [{ ...area, name: '  ' }], sections: [] },
+            { areas: [], sections: [{ ...section, id: '' }] },
+            { areas: [], sections: [{ ...section, id: ' ' }] },
+        ];
+        for (const payload of payloads) {
+            const response = await fetch(`${baseUrl}/v1/data`, {
+                method: 'PUT',
+                headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ tasks: [], projects: [project], settings: {}, ...payload }),
+            });
+            expect(response.status).toBe(400);
+        }
+        const loaded = await fetch(`${baseUrl}/v1/data`, { headers: authHeaders });
+        expect(loaded.status).toBe(200);
+        expect(parseSyncDocument(await loaded.json(), 'remote').ok).toBe(true);
     });
 
     test('keeps a nearby legacy delete during /v1/data merge', async () => {

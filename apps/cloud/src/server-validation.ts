@@ -371,6 +371,9 @@ export function validateAppData(
             if (!isRecord(section) || typeof section.id !== 'string' || typeof section.projectId !== 'string' || typeof section.title !== 'string') {
                 return { ok: false, error: 'Invalid data: each section must be an object with string id, projectId, and title' };
             }
+            if (section.id.trim().length === 0) {
+                return { ok: false, error: 'Invalid data: each section must include a non-empty id' };
+            }
             if (!isValidIsoTimestamp(section.createdAt) || !isValidIsoTimestamp(section.updatedAt)) {
                 return { ok: false, error: 'Invalid data: section createdAt/updatedAt must be valid ISO timestamps' };
             }
@@ -439,6 +442,9 @@ export function validateAppData(
         for (const area of areas) {
             if (!isRecord(area) || typeof area.id !== 'string' || typeof area.name !== 'string') {
                 return { ok: false, error: 'Invalid data: each area must be an object with string id and name' };
+            }
+            if (area.id.trim().length === 0 || area.name.trim().length === 0) {
+                return { ok: false, error: 'Invalid data: each area must include non-empty id and name' };
             }
             if (!isValidIsoTimestamp(area.createdAt)) {
                 return { ok: false, error: 'Invalid data: area createdAt must be a valid ISO timestamp' };
