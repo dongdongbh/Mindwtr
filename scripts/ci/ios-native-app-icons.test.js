@@ -26,3 +26,19 @@ test('the iPhone app icon ships dark and tinted variants of the same 1024 px opa
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20), pngColorType(join(dir, image.filename))]).toEqual([1024, 1024, 2]);
   }
 });
+
+test('every AppIcon name written in the iOS app has an icon image in the asset catalog', () => {
+  const appDir = 'apps/ios-native/App';
+  const sources = readdirSync(appDir, { recursive: true }).filter((name) => name.endsWith('.swift'));
+  const names = new Set();
+  for (const source of sources) {
+    const text = readFileSync(join(appDir, source), 'utf8');
+    for (const [, first, , second] of text.matchAll(/AppIcon\(name: (?:[^"(),]+\? )?"([a-z0-9-]+)"( : "([a-z0-9-]+)")?/g)) {
+      names.add(first);
+      if (second) names.add(second);
+    }
+  }
+  expect(names.size).toBeGreaterThanOrEqual(20);
+  const assets = new Set(readdirSync(join(appDir, 'Assets.xcassets')).filter((name) => name.endsWith('.imageset')));
+  expect([...names].filter((name) => !assets.has(`icon-${name}.imageset`)).sort()).toEqual([]);
+});

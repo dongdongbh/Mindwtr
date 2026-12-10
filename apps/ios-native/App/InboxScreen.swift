@@ -3993,7 +3993,7 @@ private struct InboxBulkOrganizeDialog: View {
                 Text(part.text("label")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
                 HStack {
                     Text(part.text("value")).rnFont(16).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0); AppIcon(name: "chevron-down", size: 16)
+                    Spacer(minLength: 0); AppIcon(name: "chevron", size: 16)
                 }
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
