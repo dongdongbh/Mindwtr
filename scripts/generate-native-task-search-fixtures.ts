@@ -51,7 +51,18 @@ const lifecycleTasks = [
     task(41, 'Deleted inbox', { status: 'inbox', deletedAt: stamp }),
     task(42, 'Purged inbox', { status: 'inbox', purgedAt: stamp }),
 ];
-const taskSets = { text: textTasks, metadata: metadataTasks, dates: dateTasks, lifecycle: lifecycleTasks };
+const relativeTasks = [
+    task(50, 'Created two weeks ago', { createdAt: '2026-09-20T12:00:00.000Z' }),
+    task(51, 'Created two months ago', { createdAt: '2026-08-01T12:00:00.000Z' }),
+    task(52, 'Created yesterday', { createdAt: '2026-10-04T14:00:00.000Z' }),
+    task(53, 'Due yesterday', { dueDate: '2026-10-04' }),
+    task(54, 'Due eight days ago', { dueDate: '2026-09-27' }),
+    task(55, 'Due in two days', { dueDate: '2026-10-07' }),
+    task(56, 'Due next month', { dueDate: '2026-11-10' }),
+    task(57, 'Started six days ago', { startTime: '2026-09-29T14:00:00.000Z' }),
+    task(58, 'Starts in six days', { startTime: '2026-10-11T14:00:00.000Z' }),
+];
+const taskSets = { text: textTasks, metadata: metadataTasks, dates: dateTasks, lifecycle: lifecycleTasks, relative: relativeTasks };
 const cases: { name: string; query: string; taskSet: keyof typeof taskSets; expectedIds: string[] }[] = [];
 const add = (name: string, query: string, taskSet: keyof typeof taskSets) => {
     cases.push({ name, query, taskSet,
@@ -108,6 +119,23 @@ for (const [name, query] of [
     ['review-today-midnight', 'review:<=today'],
     ['created-explicit-date', 'created:2026-10-01'],
 ]) add(name, query, 'dates');
+for (const [name, query] of [
+    ['created-unsigned-days-count-back', 'created:>=30d'],
+    ['created-unsigned-days-before', 'created:<30d'],
+    ['created-signed-past-days', 'created:>=-30d'],
+    ['created-signed-future-days', 'created:>=+1d'],
+    ['created-yesterday', 'created:yesterday'],
+    ['due-yesterday', 'due:yesterday'],
+    ['due-signed-past-days', 'due:>=-3d'],
+    ['due-signed-future-days', 'due:<=+7d'],
+    ['due-signed-future-equality', 'due:+2d'],
+    ['due-signed-past-weeks', 'due:<-1w'],
+    ['due-signed-future-months', 'due:>+1m'],
+    ['start-signed-past-days', 'start:>-3d'],
+    ['start-signed-past-days-before', 'start:<=-5d'],
+    ['dates-yesterday', 'date:yesterday'],
+    ['dates-signed-past-years', 'date:>=-1y'],
+]) add(name, query, 'relative');
 add('deleted-exclusion-empty-query', '', 'lifecycle');
 add('deleted-exclusion-status', 'status:inbox', 'lifecycle');
 add('deleted-exclusion-negation', '-status:done', 'lifecycle');

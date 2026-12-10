@@ -396,9 +396,9 @@ fn matches_term(term: &Term, task: &Value, data: &Value, now: PrimitiveDateTime)
                     && parse_task_date(text(task, "startTime"), false).is_none()
                     && parse_task_date(text(task, "reviewAt"), false).is_none()
             } else {
-                match_date(text(task, "dueDate"), true, term, now)
-                    || match_date(text(task, "startTime"), false, term, now)
-                    || match_date(text(task, "reviewAt"), false, term, now)
+                match_date(text(task, "dueDate"), true, false, term, now)
+                    || match_date(text(task, "startTime"), false, false, term, now)
+                    || match_date(text(task, "reviewAt"), false, false, term, now)
             }
         }
         Some("due" | "start" | "review" | "created") => {
@@ -408,7 +408,13 @@ fn matches_term(term: &Term, task: &Value, data: &Value, now: PrimitiveDateTime)
                 Some("review") => "reviewAt",
                 _ => "createdAt",
             };
-            match_date(text(task, field), field == "dueDate", term, now)
+            match_date(
+                text(task, field),
+                field == "dueDate",
+                field == "createdAt",
+                term,
+                now,
+            )
         }
         Some(field) => {
             let needle = format!("{field}:{value}");
@@ -475,7 +481,11 @@ pub(crate) fn parse_local_date(value: &str) -> Option<PrimitiveDateTime> {
     ))
 }
 
-fn relative_date(value: &str, now: PrimitiveDateTime) -> Option<PrimitiveDateTime> {
+fn relative_date(
+    value: &str,
+    now: PrimitiveDateTime,
+    default_past: bool,
+) -> Option<PrimitiveDateTime> {
     let value = value.trim().to_lowercase();
     if value == "today" {
         return Some(now.date().midnight());
@@ -483,12 +493,21 @@ fn relative_date(value: &str, now: PrimitiveDateTime) -> Option<PrimitiveDateTim
     if value == "tomorrow" {
         return Some(now.date().checked_add(Duration::days(1))?.midnight());
     }
-    let number_end = value
+    if value == "yesterday" {
+        return Some(now.date().checked_sub(Duration::days(1))?.midnight());
+    }
+    let (past, unsigned) = match value.as_bytes().first() {
+        Some(b'-') => (true, &value[1..]),
+        Some(b'+') => (false, &value[1..]),
+        _ => (default_past, value.as_str()),
+    };
+    let number_end = unsigned
         .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(value.len());
+        .unwrap_or(unsigned.len());
     if number_end > 0 {
-        let amount = value[..number_end].parse::<i64>().ok()?;
-        let unit = value[number_end..].trim();
+        let magnitude = unsigned[..number_end].parse::<i64>().ok()?;
+        let amount = if past { -magnitude } else { magnitude };
+        let unit = unsigned[number_end..].trim();
         let days = match unit {
             "d" | "day" | "days" => Some(amount),
             "w" | "week" | "weeks" => amount.checked_mul(7),
@@ -542,14 +561,20 @@ fn parse_task_date(value: &str, due: bool) -> Option<OffsetDateTime> {
     }
 }
 
-fn match_date(value: &str, due: bool, term: &Term, now: PrimitiveDateTime) -> bool {
+fn match_date(
+    value: &str,
+    due: bool,
+    default_past: bool,
+    term: &Term,
+    now: PrimitiveDateTime,
+) -> bool {
     let date = parse_task_date(value, due);
     if is_none_term(term) {
         return date.is_none();
     }
     let (cmp, value) = comparator(&term.value);
     let comparator = term.comparator.as_deref().or(cmp.as_deref()).unwrap_or("=");
-    let target = relative_date(&value, now);
+    let target = relative_date(&value, now, default_past);
     let (Some(date), Some(target)) = (date, target) else {
         return false;
     };
@@ -807,8 +832,8 @@ mod tests {
             assert!(validate_query(invalid.as_object().unwrap()).is_err());
         }
         let now = local_wall(OffsetDateTime::now_utc()).unwrap();
-        assert!(relative_date("9223372036854775807d", now).is_none());
-        assert!(relative_date("9223372036854775807m", now).is_none());
+        assert!(relative_date("9223372036854775807d", now, false).is_none());
+        assert!(relative_date("9223372036854775807m", now, false).is_none());
     }
     #[test]
     fn mcp_native_timezone_roundtrip_preserves_per_date_local_time() {

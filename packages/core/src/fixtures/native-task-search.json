@@ -312,6 +312,95 @@
         "updatedAt": "2026-10-01T12:00:00.000Z",
         "purgedAt": "2026-10-01T12:00:00.000Z"
       }
+    ],
+    "relative": [
+      {
+        "id": "10000000-0000-4000-8000-000000000050",
+        "title": "Created two weeks ago",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-09-20T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000051",
+        "title": "Created two months ago",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-08-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000052",
+        "title": "Created yesterday",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-04T14:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000053",
+        "title": "Due yesterday",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "dueDate": "2026-10-04"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000054",
+        "title": "Due eight days ago",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "dueDate": "2026-09-27"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000055",
+        "title": "Due in two days",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "dueDate": "2026-10-07"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000056",
+        "title": "Due next month",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "dueDate": "2026-11-10"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000057",
+        "title": "Started six days ago",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "startTime": "2026-09-29T14:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000058",
+        "title": "Starts in six days",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "startTime": "2026-10-11T14:00:00.000Z"
+      }
     ]
   },
   "cases": [
@@ -736,6 +825,147 @@
         "10000000-0000-4000-8000-000000000028",
         "10000000-0000-4000-8000-000000000029",
         "10000000-0000-4000-8000-000000000030"
+      ]
+    },
+    {
+      "name": "created-unsigned-days-count-back",
+      "query": "created:>=30d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000050",
+        "10000000-0000-4000-8000-000000000052",
+        "10000000-0000-4000-8000-000000000053",
+        "10000000-0000-4000-8000-000000000054",
+        "10000000-0000-4000-8000-000000000055",
+        "10000000-0000-4000-8000-000000000056",
+        "10000000-0000-4000-8000-000000000057",
+        "10000000-0000-4000-8000-000000000058"
+      ]
+    },
+    {
+      "name": "created-unsigned-days-before",
+      "query": "created:<30d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000051"
+      ]
+    },
+    {
+      "name": "created-signed-past-days",
+      "query": "created:>=-30d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000050",
+        "10000000-0000-4000-8000-000000000052",
+        "10000000-0000-4000-8000-000000000053",
+        "10000000-0000-4000-8000-000000000054",
+        "10000000-0000-4000-8000-000000000055",
+        "10000000-0000-4000-8000-000000000056",
+        "10000000-0000-4000-8000-000000000057",
+        "10000000-0000-4000-8000-000000000058"
+      ]
+    },
+    {
+      "name": "created-signed-future-days",
+      "query": "created:>=+1d",
+      "taskSet": "relative",
+      "expectedIds": []
+    },
+    {
+      "name": "created-yesterday",
+      "query": "created:yesterday",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000052"
+      ]
+    },
+    {
+      "name": "due-yesterday",
+      "query": "due:yesterday",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000053"
+      ]
+    },
+    {
+      "name": "due-signed-past-days",
+      "query": "due:>=-3d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000053",
+        "10000000-0000-4000-8000-000000000055",
+        "10000000-0000-4000-8000-000000000056"
+      ]
+    },
+    {
+      "name": "due-signed-future-days",
+      "query": "due:<=+7d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000053",
+        "10000000-0000-4000-8000-000000000054",
+        "10000000-0000-4000-8000-000000000055"
+      ]
+    },
+    {
+      "name": "due-signed-future-equality",
+      "query": "due:+2d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000055"
+      ]
+    },
+    {
+      "name": "due-signed-past-weeks",
+      "query": "due:<-1w",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000054"
+      ]
+    },
+    {
+      "name": "due-signed-future-months",
+      "query": "due:>+1m",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000056"
+      ]
+    },
+    {
+      "name": "start-signed-past-days",
+      "query": "start:>-3d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000058"
+      ]
+    },
+    {
+      "name": "start-signed-past-days-before",
+      "query": "start:<=-5d",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000057"
+      ]
+    },
+    {
+      "name": "dates-yesterday",
+      "query": "date:yesterday",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000053"
+      ]
+    },
+    {
+      "name": "dates-signed-past-years",
+      "query": "date:>=-1y",
+      "taskSet": "relative",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000053",
+        "10000000-0000-4000-8000-000000000054",
+        "10000000-0000-4000-8000-000000000055",
+        "10000000-0000-4000-8000-000000000056",
+        "10000000-0000-4000-8000-000000000057",
+        "10000000-0000-4000-8000-000000000058"
       ]
     },
     {
