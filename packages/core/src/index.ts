@@ -250,6 +250,7 @@ export { extractWebPageTitle, fetchWebPageTitle } from './web-page-title';
 export { enrichCapturedTaskLinkTitle, enrichAttachmentLinkTitle } from './link-title-enrichment';
 export * from './cloudkit-attachments';
 export * from './attachment-validation';
+export * from './attachment-upload-refusal';
 export * from './attachment-change-detection';
 export * from './attachment-progress';
 export * from './attachment-transfer';

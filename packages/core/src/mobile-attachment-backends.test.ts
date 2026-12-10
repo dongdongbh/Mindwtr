@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { mergeAppData } from './sync';
+import { findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
+import { clearNeverUploadedAttachmentRefusals } from './attachment-upload-refusal';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY } from './sync-storage-keys';
 import { buildFileSyncGenerationCloudKey } from './attachment-paths';
@@ -151,6 +153,8 @@ const nativeHash = (env: ReturnType<typeof setup>) => env.installer.hashAttachme
 );
 
 
+afterEach(() => clearNeverUploadedAttachmentRefusals());
+
 describe('WebDAV attachment pass', () => {
   it('refuses a keyless plaintext streaming pass when the current encryption posture is enabled', async () => {
     const requests = stubWebdavServer(() => new Response(null, { status: 201 }));
@@ -179,6 +183,39 @@ describe('WebDAV attachment pass', () => {
     }));
     return requests;
   };
+
+  it.each([413, 415, 403])('stops retrying an upload the server refuses with %s after three syncs and no longer holds back the data write', async (status) => {
+    const webdavPutFileVersioned = vi.fn(async () => { throw httpError(status); });
+    const { backends, memory } = setup({ core: {
+      webdavMakeDirectory: vi.fn(async () => undefined),
+      webdavHeadFile: vi.fn(async () => ({ exists: false, fingerprint: null, etag: null, lastModified: null, contentLength: null })),
+      webdavPutFileVersioned,
+    } });
+    memory.put(LOCAL_URI, LOCAL);
+    let latest = withAttachment(fileAttachment());
+    const syncOnce = async () => {
+      const result = await backends.syncWebdavAttachments(latest, webdavConfig, BASE_URL);
+      if (result) latest = result;
+    };
+
+    for (let sync = 0; sync < 2; sync += 1) await syncOnce();
+    expect(findPendingAttachmentUploads(latest)).toHaveLength(1);
+    for (let sync = 0; sync < 3; sync += 1) await syncOnce();
+
+    expect(webdavPutFileVersioned).toHaveBeenCalledTimes(3);
+    expect(findPendingAttachmentUploads(latest)).toEqual([]);
+    expect(attachmentOf(latest)).toMatchObject({ uri: LOCAL_URI, localStatus: 'available' });
+    expect(attachmentOf(latest)?.deletedAt).toBeUndefined();
+    expect(sanitizeAppDataForRemote(latest).tasks[0].attachments).toEqual([]);
+    expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
+
+    webdavPutFileVersioned.mockResolvedValue(undefined as never);
+    const replaced = { ...attachmentOf(latest)!, updatedAt: '2026-09-29T00:00:00.000Z' };
+    expect(findPendingAttachmentUploads(withAttachment(replaced))).toHaveLength(1);
+    const uploaded = attachmentOf(await backends.syncWebdavAttachments(withAttachment(replaced), webdavConfig, BASE_URL));
+    expect(webdavPutFileVersioned).toHaveBeenCalledTimes(4);
+    expect(uploaded?.cloudKey).toBe('attachments/att-1.txt');
+  });
 
   it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
     'rejects an invalid optional host upload capability (%s) at construction', (limit) => {
@@ -670,6 +707,20 @@ describe('WebDAV attachment pass', () => {
         level: 'warn', message: 'Failed to upload attachment att-1', extra: { error: REFUSAL },
       }));
       expect(adoptionLine(lines)?.extra).toMatchObject({ adopted: '0', refused: '1' });
+    });
+
+    it('stops retrying a never-uploaded attachment after three weak-ETag refusals, but keeps refusing a content replacement', async () => {
+      const server = unversionedServer('W/"weak"', REMOTE);
+      const { backends, memory } = setupBounded({ core: server.core });
+      memory.put(LOCAL_URI, LOCAL);
+      const fresh = withAttachment(fileAttachment());
+      for (let sync = 0; sync < 4; sync += 1) await backends.syncWebdavAttachments(fresh, webdavConfig, BASE_URL);
+      expect(server.core.webdavHeadFile).toHaveBeenCalledTimes(3);
+      expect(findPendingAttachmentUploads(fresh)).toEqual([]);
+
+      const replacement = withAttachment(fileAttachment({ id: 'att-2', cloudKey: 'attachments/att-2.txt', pendingContentUpload: true }));
+      for (let sync = 0; sync < 4; sync += 1) await backends.syncWebdavAttachments(replacement, webdavConfig, BASE_URL);
+      expect(findPendingAttachmentUploads(replacement)).toHaveLength(1);
     });
 
     it('does not download a remote copy whose stated size differs from the local file', async () => {
@@ -1664,6 +1715,22 @@ describe('Dropbox attachment pass', () => {
       expect.anything(),
     );
     expect(attachmentOf(result)?.cloudKey).toBe('attachments/att-1.txt');
+  });
+
+  it('stops retrying a Dropbox upload refused as too large after three syncs and keeps the row on this device', async () => {
+    const uploadDropboxFileVersioned = vi.fn(async () => { throw Object.assign(new Error('Dropbox file upload failed: HTTP 413'), { status: 413 }); });
+    const { backends, memory } = setup({ core: { getDropboxFileMetadata: vi.fn(async () => ({ rev: null })), uploadDropboxFileVersioned } });
+    memory.put(LOCAL_URI, LOCAL);
+    let latest = withAttachment(fileAttachment());
+
+    for (let sync = 0; sync < 5; sync += 1) {
+      const result = await backends.syncDropboxAttachments(latest, 'app-key', vi.fn() as unknown as typeof fetch, { resolveAccessToken });
+      if (result) latest = result;
+    }
+
+    expect(uploadDropboxFileVersioned).toHaveBeenCalledTimes(3);
+    expect(findPendingAttachmentUploads(latest)).toEqual([]);
+    expect(attachmentOf(latest)?.deletedAt).toBeUndefined();
   });
 
   it('rethrows a revision conflict and records nothing', async () => {

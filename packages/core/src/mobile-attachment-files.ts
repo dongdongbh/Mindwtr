@@ -14,6 +14,7 @@ import { isAttachmentPresenceStampFresh, type AttachmentPresenceStamp } from './
 import { collectAttachmentsById, type LocalAttachmentPresence } from './attachment-transfer';
 import type { LocalFileStat } from './attachment-change-detection';
 import { markAttachmentUnrecoverable, preserveRefusedAttachmentContentUpload } from './attachment-validation';
+import { ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS } from './attachment-upload-refusal';
 import { decodeUriSafe } from './async-utils';
 import { isSandboxMode } from './sandbox';
 import { sanitizeAttachmentUriForSyncMerge } from './sync-normalization';
@@ -46,7 +47,6 @@ export const getManagedAttachmentFileName = (attachment: Pick<Attachment, 'id' |
 );
 
 
-const ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS = 3;
 type AttachmentUploadRefusal = { contentIdentity: string; attempts: number };
 
 const ATTACHMENT_TEMP_FILE_PREFIX = '.mindwtr-attachment-write-';

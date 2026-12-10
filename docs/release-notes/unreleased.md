@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart.
+
 - Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
 
 - Self-hosted: `POST /v1/tasks` and `PATCH /v1/tasks/<id>` now answer with a 400 error that names the field when a value has the wrong type, such as `"tags": "work"` or a number as the description. Before, the server saved the wrong type or failed with a 500 error.

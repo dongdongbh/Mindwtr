@@ -621,7 +621,7 @@ export async function uploadDropboxFileVersioned(
     }, requestOptions, 'Dropbox versioned file upload timed out', async (response, signal) => {
         if (response.status === 401) throw new DropboxUnauthorizedError('Dropbox file upload failed: HTTP 401');
         if (response.status === 409) throw new DropboxConflictError('Dropbox artifact changed during encryption transition');
-        if (!response.ok) throw new Error(`Dropbox file upload failed: HTTP ${response.status}`);
+        if (!response.ok) throw Object.assign(new Error(`Dropbox file upload failed: HTTP ${response.status}`), { status: response.status });
         const payload = await readDropboxJson<{ rev?: unknown }>(response, signal);
         return { rev: typeof payload?.rev === 'string' ? payload.rev : null };
     });

@@ -39,6 +39,7 @@ import { AttachmentUploadTooLargeError, applyAttachmentPatches, runAttachmentTra
 import { buildCloudKey } from './attachment-paths';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
 import { markAttachmentUnrecoverable } from './attachment-validation';
+import { clearNeverUploadedAttachmentRefusals, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon } from './mobile-attachment-common';
 import { createMobileAttachmentBackends } from './mobile-attachment-backends';
@@ -527,6 +528,37 @@ describe('runSharedSyncCycle', () => {
         expect(result.success).toBe(true);
         expect(result.attachmentWriteDeferred).toBeFalsy();
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes the document without a never-uploaded attachment the server refused three times and keeps it on this device', async () => {
+        const localTask = createTask('t-refused', 'Refused upload');
+        const refused: Attachment = {
+            id: 'attachment-refused',
+            kind: 'file',
+            title: 'photo.jpg',
+            uri: '/local/photo.jpg',
+            localStatus: 'available',
+            createdAt: STAMP,
+            updatedAt: STAMP,
+        };
+        localTask.attachments = [refused];
+        const local = createData([localTask]);
+        const blocked = createHarness({ local, remote: createData([]), backend: 'webdav', io: { syncAttachments: vi.fn(async () => false) } });
+        expect(await blocked.run()).toMatchObject({ success: false, error: expect.stringContaining('Attachment upload incomplete') });
+        expect(blocked.io.writeRemote).not.toHaveBeenCalled();
+
+        try {
+            for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
+            const { harness, io, run } = createHarness({ local, remote: createData([]), backend: 'webdav', io: { syncAttachments: vi.fn(async () => false) } });
+
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.remote?.tasks.find((task) => task.id === 't-refused')?.attachments ?? []).toEqual([]);
+            expect(harness.persisted.tasks.find((task) => task.id === 't-refused')?.attachments?.[0]).toMatchObject({ uri: '/local/photo.jpg' });
+            expect(harness.persisted.tasks.find((task) => task.id === 't-refused')?.attachments?.[0]?.deletedAt).toBeUndefined();
+        } finally {
+            clearNeverUploadedAttachmentRefusals();
+        }
     });
 
     it('skips the candidate attachment proof on a device without attachment storage (#1119)', async () => {

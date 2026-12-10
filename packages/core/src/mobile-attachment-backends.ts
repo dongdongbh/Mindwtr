@@ -20,6 +20,12 @@ import {
   type AttachmentTransferAdmission,
 } from './attachment-transfer';
 import { handleRemoteAttachmentNotFound, markAttachmentUnrecoverable, validateAttachmentForUpload } from './attachment-validation';
+import {
+  AttachmentUploadRefusedError,
+  isNeverUploadedAttachmentRefusedHere,
+  isPermanentAttachmentUploadRefusal,
+  recordNeverUploadedAttachmentRefusal,
+} from './attachment-upload-refusal';
 import { cloudAttachmentExists, cloudGetFile, cloudPutFile, isBlockedAttachmentContentRefusal } from './cloud';
 import {
   createDropboxAttachmentPresenceIndex,
@@ -245,6 +251,16 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       releaseCheck: 'v1.3.7/attachment-download-reuse',
     });
     return true;
+  };
+  const countNeverUploadedRefusal = (attachment: Attachment, error: unknown, backend: 'webdav' | 'dropbox'): void => {
+    if (!isPermanentAttachmentUploadRefusal(error)) return;
+    const refusal = recordNeverUploadedAttachmentRefusal(attachment);
+    if (!refusal.reachedLimit) return;
+    files.logAttachmentWarn('Attachment upload refused by the server; kept on this device only', error, {
+      releaseCheck: 'v1.4.0/attachment-upload-refused-terminal',
+      backend,
+      attempts: String(refusal.attempts),
+    });
   };
   const maxWebdavBufferedUploadBytes = host.maxWebdavBufferedUploadBytes;
   const maxCloudBufferedUploadBytes = host.maxCloudBufferedUploadBytes;
@@ -486,7 +502,8 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       return localHash !== null && localHash === await computeSha256Hex(remote);
     };
 
-    const shouldUpload = (): boolean => {
+    const shouldUpload = (attachment: Attachment): boolean => {
+      if (!options.activationProbe && isNeverUploadedAttachmentRefusedHere(attachment)) return false;
       if (uploadCount >= WEBDAV_ATTACHMENT_MAX_UPLOADS_PER_SYNC) {
         if (!uploadLimitLogged) {
           files.logAttachmentInfo('WebDAV attachment upload limit reached', {
@@ -580,7 +597,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           if (remoteVersion.exists && !expectedEtag) {
             if (!await remoteHoldsLocalBytes(uploadUrl, cloudKey, localPath, remoteVersion.contentLength)) {
               unversionedRemote.refused += 1;
-              throw new Error('WebDAV attachment version is unavailable; refusing an unconditional overwrite');
+              throw new AttachmentUploadRefusedError('WebDAV attachment version is unavailable; refusing an unconditional overwrite');
             }
             unversionedRemote.adopted += 1;
             attachment.cloudKey = cloudKey;
@@ -726,6 +743,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             );
             return mutated;
           }
+          if (!options.activationProbe) countNeverUploadedRefusal(attachment, error, 'webdav');
           reportProgress(
             attachment.id,
             'upload',
@@ -1394,6 +1412,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         && (!attachment.cloudKey || attachment.pendingContentUpload === true)
         && mayUploadLocalFile
       ) {
+        if (!options.activationProbe && isNeverUploadedAttachmentRefusedHere(attachment)) continue;
         if (!options.activationProbe && options.transferAdmission?.has(attachment, 'upload')) continue;
         if (!options.activationProbe && uploadCount >= DROPBOX_ATTACHMENT_MAX_UPLOADS_PER_SYNC) {
           if (!uploadLimitLogged) {
@@ -1478,6 +1497,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           if (isSyncRemoteMutationFenceError(error) || core.isDropboxConflictError(error)) {
             throw error;
           }
+          if (!options.activationProbe) countNeverUploadedRefusal(attachment, error, 'dropbox');
           reportProgress(
             attachment.id,
             'upload',

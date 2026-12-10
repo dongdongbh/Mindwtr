@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { AppData, Attachment, Task } from './types';
+import { mergeAppData } from './sync';
+import { normalizeAppData } from './sync-normalization';
+import { areSyncPayloadsEqual, findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
+import {
+    AttachmentUploadRefusedError,
+    clearNeverUploadedAttachmentRefusals,
+    isNeverUploadedAttachmentRefusedHere,
+    isPermanentAttachmentUploadRefusal,
+    recordNeverUploadedAttachmentRefusal,
+} from './attachment-upload-refusal';
+
+const T0 = '2026-07-01T00:00:00.000Z';
+const T1 = '2026-07-02T00:00:00.000Z';
+const refused: Attachment = { id: 'x', kind: 'file', title: 'p.jpg', uri: 'file:///a/p.jpg', localStatus: 'available', createdAt: T0, updatedAt: T0 };
+const task = (attachments?: Attachment[]): Task => ({
+    id: 't1', title: 'T', status: 'inbox', tags: [], contexts: [], createdAt: T0, updatedAt: T0, rev: 1, revBy: 'a',
+    ...(attachments ? { attachments } : {}),
+} as Task);
+const doc = (owner: Task): AppData => normalizeAppData({ tasks: [owner], projects: [], sections: [], areas: [], people: [], settings: {} } as AppData);
+const refuseThreeTimes = (attachment: Attachment) => {
+    for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(attachment);
+};
+
+afterEach(() => clearNeverUploadedAttachmentRefusals());
+
+describe('never-uploaded attachment refused by the server', () => {
+    it('classifies only refusals of these bytes or this account as permanent', () => {
+        for (const status of [403, 413, 415]) expect(isPermanentAttachmentUploadRefusal({ status })).toBe(true);
+        for (const status of [401, 404, 408, 429, 500, 503]) expect(isPermanentAttachmentUploadRefusal({ status })).toBe(false);
+        expect(isPermanentAttachmentUploadRefusal(new AttachmentUploadRefusedError('weak ETag'))).toBe(true);
+        expect(isPermanentAttachmentUploadRefusal(new Error('network'))).toBe(false);
+    });
+
+    it('counts only rows never uploaded and forgets the count when the row changes', () => {
+        const replacement = { ...refused, cloudKey: 'attachments/x.jpg', pendingContentUpload: true };
+        refuseThreeTimes(replacement);
+        expect(isNeverUploadedAttachmentRefusedHere(replacement)).toBe(false);
+
+        recordNeverUploadedAttachmentRefusal(refused);
+        recordNeverUploadedAttachmentRefusal(refused);
+        expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(false);
+        expect(recordNeverUploadedAttachmentRefusal(refused)).toEqual({ attempts: 3, reachedLimit: true });
+        expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(true);
+        expect(isNeverUploadedAttachmentRefusedHere({ ...refused, updatedAt: T1 })).toBe(false);
+        expect(isNeverUploadedAttachmentRefusedHere({ ...refused, contentRev: 2 })).toBe(false);
+        expect(isNeverUploadedAttachmentRefusedHere({ ...refused, pendingContentUpload: true })).toBe(true);
+        expect(findPendingAttachmentUploads(doc(task([{ ...refused, pendingContentUpload: true }])))).toEqual([]);
+        expect(findPendingAttachmentUploads(doc(task([replacement])))).toHaveLength(1);
+        expect(isNeverUploadedAttachmentRefusedHere({ ...refused, cloudKey: 'attachments/x.jpg' })).toBe(false);
+    });
+
+    it('keeps the row on this device through another device editing the owner, and both devices settle without writes', () => {
+        refuseThreeTimes(refused);
+        type Device = { data: AppData };
+        const remote: { doc: AppData | null } = { doc: null };
+        const sync = (device: Device): boolean => {
+            const merged = remote.doc ? mergeAppData(device.data, remote.doc) : device.data;
+            device.data = merged;
+            const next = sanitizeAppDataForRemote(merged);
+            const wrote = !remote.doc || !areSyncPayloadsEqual(next, remote.doc);
+            if (wrote) remote.doc = next;
+            return wrote;
+        };
+        const a: Device = { data: doc(task([refused])) };
+        const b: Device = { data: doc(task()) };
+
+        expect(findPendingAttachmentUploads(a.data)).toEqual([]);
+        sync(a);
+        sync(b);
+        b.data = { ...b.data, tasks: b.data.tasks.map((owner) => ({ ...owner, title: 'Edited on B', updatedAt: T1, rev: 2, revBy: 'b' })) };
+        expect(sync(b)).toBe(true);
+        sync(a);
+
+        expect([sync(a), sync(b), sync(a), sync(b)]).toEqual([false, false, false, false]);
+        expect(a.data.tasks[0]!.title).toBe('Edited on B');
+        expect(a.data.tasks[0]!.attachments).toEqual([expect.objectContaining({ id: 'x', uri: 'file:///a/p.jpg' })]);
+        expect(a.data.tasks[0]!.attachments![0]!.deletedAt).toBeUndefined();
+        expect(b.data.tasks[0]!.attachments ?? []).toEqual([]);
+    });
+});

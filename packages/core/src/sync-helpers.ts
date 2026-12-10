@@ -6,6 +6,7 @@ import { getGtdSyncSnapshot, isSettingsSyncGroupEnabled } from './settings-optio
 import { normalizeRevision } from './sync-revision';
 import { isNonEmptyString } from './sync-normalization';
 import { SYNC_FILE_NAME } from './sync-service-utils';
+import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
 import {
     compactPurgedProjectTombstone,
     compactPurgedTaskTombstone,
@@ -111,6 +112,7 @@ const collectPendingUploads = (
         .filter((attachment) => {
             if (attachment.kind !== 'file') return false;
             if (attachment.deletedAt) return false;
+            if (isNeverUploadedAttachmentRefusedHere(attachment)) return false;
             if (attachment.pendingContentUpload === true) return true;
             if (attachment.cloudKey) return false;
             if (!isLocalAttachmentUri(attachment.uri)) return false;
@@ -284,7 +286,9 @@ export function* sanitizeAppDataForRemotePass(data: AppData): CooperativePass<Ap
     );
     const sanitizeAttachments = (attachments?: Attachment[], ownerDeleted = false): Attachment[] | undefined => {
         if (!attachments) return attachments;
-        return attachments.map((attachment) => {
+        return attachments.filter((attachment) => (
+            attachment.kind !== 'file' || attachment.deletedAt || !isNeverUploadedAttachmentRefusedHere(attachment)
+        )).map((attachment) => {
             if (attachment.kind !== 'file') return attachment;
             const hasCloudKey = hasNonEmptyValue(attachment.cloudKey);
             if (!attachment.deletedAt) {
