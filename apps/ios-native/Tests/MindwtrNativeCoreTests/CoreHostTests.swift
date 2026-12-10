@@ -16724,7 +16724,7 @@ final class CoreHostTests: XCTestCase {
         let model = try XCTUnwrap(options["model"] as? [String: Any])
         let picker = try XCTUnwrap(model["language"] as? [String: Any])
         let choices = try XCTUnwrap(picker["options"] as? [[String: Any]]).compactMap { $0["value"] as? String }
-        XCTAssertEqual(choices.count, 23); XCTAssertEqual(Set(choices).count, choices.count)
+        XCTAssertEqual(choices.count, 24); XCTAssertEqual(Set(choices).count, choices.count)
 
         for value in ["es"] + choices {
             let beforeDB = try SQLiteBridge(url: database)
