@@ -1,5 +1,11 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONObject
+
+
+fun reviewAIApplyEnabled(idle: Boolean, selected: Set<String>, suggestions: List<JSONObject>): Boolean =
+    idle && suggestions.any { it.getString("id") in selected && it.getBoolean("actionable") }
+
 
 class AIRequestSlots<T : Any>(private val cancel: (T) -> Unit) {
     private val slots = HashMap<String, T>()

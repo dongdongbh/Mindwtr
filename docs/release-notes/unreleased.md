@@ -42,6 +42,8 @@ Changes collected since the latest stable release.
 
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
+- Android: in Weekly Review › AI Insights, the Run button is dimmed while the analysis runs, and Apply is dimmed until you select a suggestion that can be applied, as in the old app and on iOS. Before, both looked ready, a tap did nothing, and TalkBack read them as enabled.
+
 - Android: in Project details, the Color row now says "Use Area color", or shows the project's own color with a swatch, as in the old app. Before, the row was an empty box, and TalkBack read "Project color" with no value.
 
 - Android: when the phone is almost out of storage, an update from the old app version now says "Cannot copy the previous app version's data to check it. Free some storage and open the app again". Before, it said "The previous app version's database failed its integrity check", as if the data were damaged, when only the space to check it was missing.

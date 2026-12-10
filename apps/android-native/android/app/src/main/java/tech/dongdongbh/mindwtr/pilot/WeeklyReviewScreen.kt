@@ -231,7 +231,7 @@ private fun ReviewAnalysisCard(model: InboxViewModel, labels: JSONObject) {
             Text(labels.getString("aiDesc"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f))
         }
 
-        PrimaryButton(labels.getString(if (running) "aiRunning" else "aiRun"), Modifier.padding(top = 12.dp).fillMaxWidth().testTag("review-ai-run"), true) { ai.runAnalysis() }
+        PrimaryButton(labels.getString(if (running) "aiRunning" else "aiRun"), Modifier.padding(top = 12.dp).fillMaxWidth().testTag("review-ai-run"), !running) { ai.runAnalysis() }
         analysis.error?.let { Text(it, style = rnText(14, 400), color = c.danger, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp).testTag("review-ai-error")) }
         if (analysis.ran && !running && analysis.suggestions.isEmpty() && analysis.error == null) {
             Text(labels.getString("aiEmpty"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
@@ -259,7 +259,7 @@ private fun ReviewAnalysisCard(model: InboxViewModel, labels: JSONObject) {
         }
         if (analysis.suggestions.isNotEmpty()) {
             PrimaryButton("${labels.getString("aiApply")} (${analysis.selected.size})", Modifier.padding(top = 12.dp).fillMaxWidth().testTag("review-ai-apply"),
-                model.menu.idle) { ai.applySuggestions() }
+                reviewAIApplyEnabled(model.menu.idle, analysis.selected, analysis.suggestions)) { ai.applySuggestions() }
         }
     }
 }

@@ -88,5 +88,15 @@ class AIRulesTest {
         texts.saved("assistant", texts.edit("assistant"))
         assertEquals(emptyMap<String, String>(), texts.shown)
     }
+
+    @Test fun reviewApplyIsEnabledOnlyWhenASelectedSuggestionCanBeApplied() {
+        val actionable = JSONObject().put("id", "a").put("actionable", true)
+        val note = JSONObject().put("id", "n").put("actionable", false)
+        val suggestions = listOf(actionable, note)
+        assertFalse("nothing selected", reviewAIApplyEnabled(true, emptySet(), suggestions))
+        assertFalse("only a suggestion that cannot be applied is selected", reviewAIApplyEnabled(true, setOf("n"), suggestions))
+        assertTrue("an actionable suggestion is selected", reviewAIApplyEnabled(true, setOf("a", "n"), suggestions))
+        assertFalse("another menu action is running", reviewAIApplyEnabled(false, setOf("a"), suggestions))
+    }
 }
 
