@@ -40,6 +40,8 @@ Changes collected since the latest stable release.
 
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
+- Android: when the phone is almost out of storage, an update from the old app version now says "Cannot copy the previous app version's data to check it. Free some storage and open the app again". Before, it said "The previous app version's database failed its integrity check", as if the data were damaged, when only the space to check it was missing.
+
 - Android: when one save fails before it reaches the core, such as a backup file that cannot be read, that save now shows its error and the next saves still go through. Before, every later save, completion and capture waited forever until the app was closed.
 
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.

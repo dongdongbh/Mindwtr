@@ -29,7 +29,11 @@ internal object LegacyRnStoreGuard {
         "async-storage-unreadable" to "Cannot read the previous app version's saved state",
         "json-too-large" to "The previous app version's backup is too large to import",
         "database-unreadable" to "The previous app version's database failed its integrity check",
+        "storage-unavailable" to "Cannot copy the previous app version's data to check it. Free some storage and open the app again",
     )
+
+
+    private class CopyFailed(cause: Throwable) : Exception(cause)
 
 
     class Opened(val database: File, val bootState: String, val backup: String, val language: String?, val theme: String?, val preflight: Boolean)
@@ -38,34 +42,23 @@ internal object LegacyRnStoreGuard {
     fun preflightNeeded(jsonAhead: Boolean, reconciled: Boolean, backupPresent: Boolean, databaseExists: Boolean): Boolean =
         jsonAhead || (backupPresent && (!reconciled || !databaseExists))
 
-    private class RnState(
+    internal class RnState(
         val jsonAhead: Boolean, val reconciled: Boolean, val backupVersion: String?, val backupBytes: Long, val backup: String?,
         val language: String? = null,
         val theme: String? = null,
     )
 
 
+    internal class Inspection(val state: RnState, val blocked: String?)
+
+
     fun requireClear(dataDir: File, scratch: File): Opened {
         val database = File(dataDir, DATABASE)
-        val asyncStorage = File(dataDir, ASYNC_STORAGE)
-        var state = RnState(false, false, null, 0, null)
-        val blocked = run {
-            if (asyncStorage.exists()) {
-
-                state = runCatching { readState(asyncStorage, scratch) }.getOrNull() ?: return@run "async-storage-unreadable"
-                if (state.backupBytes > MAX_BACKUP_BYTES) return@run "json-too-large"
-            }
-            if (!database.exists()) return@run if (state.backup == null && hasRnState(dataDir, asyncStorage)) "database-missing" else null
-
-
-            val intact = runCatching {
-                queryCopy(database, scratch) { copy ->
-                    copy.prepare("PRAGMA quick_check").use { it.step() && it.getText(0) == "ok" && !it.step() }
-                }
-            }
-            if (intact.getOrDefault(false)) null else "database-unreadable"
-        }
-        Log.i(CoreHost.TAG, "Native Android legacy store guard releaseCheck=v1.3.3/native-android-legacy-json-ahead-guard " +
+        val inspection = inspect(dataDir, scratch)
+        val state = inspection.state
+        val blocked = inspection.blocked
+        Log.i(CoreHost.TAG, "Native Android legacy store guard releaseCheck=v1.4.0/native-android-legacy-guard-storage " +
+            "releaseCheck=v1.3.3/native-android-legacy-json-ahead-guard " +
             "outcome=${if (blocked == null) "clear" else "blocked"}${blocked?.let { " reason=$it" } ?: ""}")
         check(blocked == null) { MESSAGES.getValue(blocked!!) }
         val preflight = preflightNeeded(state.jsonAhead, state.reconciled, state.backup != null, database.exists())
@@ -81,6 +74,32 @@ internal object LegacyRnStoreGuard {
             .put("backupVersion", state.backupVersion ?: JSONObject.NULL)
             .put("backupPresent", state.backup != null)
         return Opened(database, bootState.toString(), state.backup ?: "", state.language, state.theme, preflight)
+    }
+
+
+    internal fun inspect(dataDir: File, scratch: File): Inspection {
+        val database = File(dataDir, DATABASE)
+        val asyncStorage = File(dataDir, ASYNC_STORAGE)
+        var state = RnState(false, false, null, 0, null)
+        val blocked = run {
+            if (asyncStorage.exists()) {
+                state = runCatching { readState(asyncStorage, scratch) }
+                    .getOrElse { return@run if (it is CopyFailed) "storage-unavailable" else "async-storage-unreadable" }
+                if (state.backupBytes > MAX_BACKUP_BYTES) return@run "json-too-large"
+            }
+            if (!database.exists()) return@run if (state.backup == null && hasRnState(dataDir, asyncStorage)) "database-missing" else null
+            val intact = runCatching {
+                queryCopy(database, scratch) { copy ->
+                    copy.prepare("PRAGMA quick_check").use { it.step() && it.getText(0) == "ok" && !it.step() }
+                }
+            }
+            when {
+                intact.exceptionOrNull() is CopyFailed -> "storage-unavailable"
+                intact.getOrDefault(false) -> null
+                else -> "database-unreadable"
+            }
+        }
+        return Inspection(state, blocked)
     }
 
 
@@ -176,12 +195,15 @@ internal object LegacyRnStoreGuard {
 
     private fun <T> queryCopy(file: File, scratch: File, query: (SQLiteConnection) -> T): T {
         scratch.deleteRecursively()
-        check(scratch.mkdirs()) { "Cannot create the guard's scratch folder" }
         try {
-
-            for (suffix in listOf("", "-wal", "-journal")) {
-                val source = File(file.path + suffix)
-                if (source.exists()) source.copyTo(File(scratch, file.name + suffix))
+            try {
+                check(scratch.mkdirs()) { "Cannot create the guard's scratch folder" }
+                for (suffix in listOf("", "-wal", "-journal")) {
+                    val source = File(file.path + suffix)
+                    if (source.exists()) source.copyTo(File(scratch, file.name + suffix))
+                }
+            } catch (failure: Exception) {
+                throw CopyFailed(failure)
             }
             return BundledSQLiteDriver().open(File(scratch, file.name).path).use(query)
         } finally {
