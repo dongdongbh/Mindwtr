@@ -230,20 +230,53 @@ fn read_app_lock_config(app: &tauri::AppHandle) -> (bool, u8) {
     (SUPPORTED && enabled, delay)
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum AppLockConfigWriteError {
+    Unreadable(String),
+    Failed(String),
+}
+
+impl From<AppLockConfigWriteError> for String {
+    fn from(error: AppLockConfigWriteError) -> Self {
+        match error {
+            AppLockConfigWriteError::Unreadable(message)
+            | AppLockConfigWriteError::Failed(message) => message,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum UnavailableTurnOff {
+    Disabled,
+    SessionUnlock,
+}
+
+fn unavailable_turn_off(
+    write: Result<(bool, u8), AppLockConfigWriteError>,
+) -> Result<UnavailableTurnOff, String> {
+    match write {
+        Ok(_) => Ok(UnavailableTurnOff::Disabled),
+        Err(AppLockConfigWriteError::Unreadable(_)) => Ok(UnavailableTurnOff::SessionUnlock),
+        Err(AppLockConfigWriteError::Failed(error)) => Err(error),
+    }
+}
+
 fn write_app_lock_config(
     app: &tauri::AppHandle,
     enabled: Option<bool>,
     relock_delay_minutes: Option<u8>,
-) -> Result<(bool, u8), String> {
-    let _config_guard = lock_config_read_modify_write()?;
-    let mut config = crate::config::read_config_verified(app)?;
+) -> Result<(bool, u8), AppLockConfigWriteError> {
+    let _config_guard = lock_config_read_modify_write().map_err(AppLockConfigWriteError::Failed)?;
+    let mut config =
+        crate::config::read_config_verified(app).map_err(AppLockConfigWriteError::Unreadable)?;
     if let Some(enabled) = enabled {
         config.app_lock_enabled = Some(enabled);
     }
     if let Some(minutes) = relock_delay_minutes {
         config.app_lock_relock_delay_minutes = Some(normalize_relock_delay(Some(minutes)));
     }
-    write_config_files(&get_config_path(app), &get_secrets_path(app), &config)?;
+    write_config_files(&get_config_path(app), &get_secrets_path(app), &config)
+        .map_err(AppLockConfigWriteError::Failed)?;
     let (enabled, delay) = app_lock_config_from(&config);
     ENABLED.store(enabled, Ordering::SeqCst);
     RELOCK_DELAY.store(delay, Ordering::SeqCst);
@@ -417,20 +450,25 @@ pub(crate) async fn app_lock_disable_unavailable(
         );
         return Ok(AppLockOutcome::Failed);
     }
+    let mut turn_off = UnavailableTurnOff::Disabled;
     if is_enabled() {
         let handle = app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            write_app_lock_config(&handle, Some(false), None)
+        turn_off = tauri::async_runtime::spawn_blocking(move || {
+            unavailable_turn_off(write_app_lock_config(&handle, Some(false), None))
         })
         .await
         .map_err(|error| error.to_string())??;
     }
+    if turn_off == UnavailableTurnOff::SessionUnlock {
+        ENABLED.store(false, Ordering::SeqCst);
+    }
     LOCKED.store(false, Ordering::SeqCst);
     AWAY.unlocked();
-    log_lock_line(
-        &app,
-        "App lock turned off extra.releaseCheck=v1.3.8/desktop-app-lock outcome=disabled-unavailable".to_string(),
-    );
+    let message = match turn_off {
+        UnavailableTurnOff::Disabled => "App lock turned off extra.releaseCheck=v1.3.8/desktop-app-lock outcome=disabled-unavailable",
+        UnavailableTurnOff::SessionUnlock => "App lock unlocked for this session; the config could not be read extra.releaseCheck=v1.4.0/desktop-app-lock-unreadable-config outcome=session-unlock",
+    };
+    log_lock_line(&app, message.to_string());
     Ok(AppLockOutcome::Success)
 }
 
@@ -674,6 +712,28 @@ mod tests {
         assert_eq!(
             stored_app_lock_config_at(dir.path(), &secrets_path, &dir.path().join("absent.toml")),
             (true, 0)
+        );
+    }
+
+    #[test]
+    fn turning_off_without_verification_unlocks_the_session_when_the_config_cannot_be_read() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let read =
+            crate::config::read_config_files_verified(dir.path(), &dir.path().join("secrets.toml"))
+                .expect_err("a directory as the config cannot be read");
+        assert_eq!(
+            unavailable_turn_off(Err(AppLockConfigWriteError::Unreadable(read))),
+            Ok(UnavailableTurnOff::SessionUnlock)
+        );
+        assert_eq!(
+            unavailable_turn_off(Err(AppLockConfigWriteError::Failed(
+                "disk full".to_string()
+            ))),
+            Err("disk full".to_string())
+        );
+        assert_eq!(
+            unavailable_turn_off(Ok((false, 0))),
+            Ok(UnavailableTurnOff::Disabled)
         );
     }
 
