@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import MindwtrNativeCore
 
 private struct ProjectDetailDisplayItem: Identifiable {
     let value: CoreObject
@@ -2002,7 +2003,9 @@ private struct ProjectDetailList: View {
                                     .padding(.top, 12).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                                 }
                             } else if item.text("type") == "task" {
-                                ProjectDetailTaskRow(model: model, palette: palette, row: item.object("row"), onResign: onResign)
+                                ProjectDetailTaskRow(model: model, palette: palette, row: item.object("row"),
+                                                     sequenceAvailable: NativeSequenceCueEmphasis.highlights(cue: item.text("sequenceCue"), selecting: model.projectSelectionMode),
+                                                     onResign: onResign)
                             }
                         }
                         if items.count < model.projectDetail.number("total") {
@@ -2093,6 +2096,7 @@ private struct ProjectDetailTaskRow: View {
     let model: CoreModel
     let palette: AppPalette
     let row: CoreObject
+    let sequenceAvailable: Bool
     let onResign: () -> Void
 
     var body: some View {
@@ -2115,6 +2119,7 @@ private struct ProjectDetailTaskRow: View {
             TaskCard(row: row, model: model, palette: palette,
                      readOnly: !writable || model.projectSelectionMode,
                      hideStatusBadge: model.projectSelectionMode,
+                     sequenceAvailable: sequenceAvailable,
                      beforeAction: onResign,
                      onSelection: model.projectSelectionMode && writable ? { selected in
                          onResign(); Task { await model.selectProjectTask(selected) }

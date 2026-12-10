@@ -85,6 +85,20 @@ struct AppPalette: Equatable {
     func focusRowBorderWidth(increasedContrast: Bool) -> CGFloat {
         NativeFocusRowEmphasis.borderWidth(preset: preset, increasedContrast: increasedContrast)
     }
+    var sequenceCueFill: Color {
+        switch NativeSequenceCueEmphasis.style(preset: preset, dark: dark) {
+        case .plain: return row
+        case .tint(let fill, _): return tint.opacity(fill)
+        case .blue(let fill, _): return Color(hex: "3B82F6").opacity(fill)
+        }
+    }
+    var sequenceCueBorder: Color {
+        switch NativeSequenceCueEmphasis.style(preset: preset, dark: dark) {
+        case .plain: return border
+        case .tint(_, let stroke): return tint.opacity(stroke)
+        case .blue(_, let stroke): return Color(hex: "3B82F6").opacity(stroke)
+        }
+    }
     private func color(_ index: Int) -> Color { Color(hex: values[index]) }
 
     init(theme: CoreObject, system: ColorScheme) {

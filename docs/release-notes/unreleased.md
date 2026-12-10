@@ -52,6 +52,8 @@ Changes collected since the latest stable release.
 
 - iOS: after you update from the previous Mindwtr app, task reminders and daily or weekly review reminders are scheduled again. Before, the update left the old app's reminders in place, so new reminders were never scheduled and the old ones kept firing.
 
+- iOS: in a sequential project, the task you can do next now has a light accent background and border, as in the previous Mindwtr app and on Android. Before, every task in the project looked the same.
+
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
 - Android: in Weekly Review › AI Insights, the Run button is dimmed while the analysis runs, and Apply is dimmed until you select a suggestion that can be applied, as in the old app and on iOS. Before, both looked ready, a tap did nothing, and TalkBack read them as enabled.

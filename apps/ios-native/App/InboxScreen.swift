@@ -2582,6 +2582,7 @@ struct TaskCard: View {
     var showDetails: Bool = false
     var showFocusToggle: Bool = false
     var focusHighlight: Bool = false
+    var sequenceAvailable: Bool = false
     var onProject: ((CoreObject) -> Void)? = nil
     var onToken: ((String) -> Void)? = nil
     var beforeAction: (() -> Void)? = nil
@@ -2789,8 +2790,8 @@ struct TaskCard: View {
         .padding(.vertical, 10).padding(.horizontal, 16)
         .background(focusHighlight ? palette.focusRowFill(increasedContrast: colorSchemeContrast == .increased) : .clear,
                     in: RoundedRectangle(cornerRadius: 14))
-        .background(palette.row, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(focusHighlight ? palette.tint : palette.border,
+        .background(sequenceAvailable && !focusHighlight ? palette.sequenceCueFill : palette.row, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(focusHighlight ? palette.tint : sequenceAvailable ? palette.sequenceCueBorder : palette.border,
                                                            lineWidth: focusHighlight ? palette.focusRowBorderWidth(increasedContrast: colorSchemeContrast == .increased) : 1))
         .modifier(TaskRowSwipeTray(host: swipeHost, actions: swipeActions, identity: displayedSwipeIdentity,
             rowID: row.text("id"), palette: palette, enabled: swipeCandidate,

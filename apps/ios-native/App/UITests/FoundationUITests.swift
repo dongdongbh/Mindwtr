@@ -20995,6 +20995,48 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["project-bulk-count"].exists)
     }
 
+    private func sequenceCueRowFill(_ app: XCUIApplication, _ title: XCUIElement) -> [Int] {
+        guard let image = app.screenshot().image.cgImage,
+              let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixels = context.data else { XCTFail("Screenshot pixels unavailable"); return [] }
+        let scale = CGFloat(image.width) / app.frame.width
+        let point = CGRect(x: ((title.frame.minX - 8) * scale).rounded(.down), y: (title.frame.midY * scale).rounded(.down), width: 1, height: 1)
+        guard let pixel = image.cropping(to: point) else { XCTFail("Row pixel unavailable"); return [] }
+        context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let bytes = pixels.bindMemory(to: UInt8.self, capacity: 4)
+        return [Int(bytes[0]), Int(bytes[1]), Int(bytes[2])]
+    }
+
+    func testProjectSequentialAvailableNextActionRowIsTintedUntilSelection() {
+        let project = "5e9c1a40-2d4b-4c7a-9f3e-1b2c3d4e5f60"
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("seq-cue-first", "Sequence cue first", status: "next", ["projectId": project, "order": 0]),
+                    seedTask("seq-cue-second", "Sequence cue second", status: "next", ["projectId": project, "order": 1]),
+                    seedTask("seq-cue-third", "Sequence cue third", status: "next", ["projectId": project, "order": 2])],
+            projects: [seedProject(project, "Sequence cue project", ["isSequential": true])]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let open = app.buttons["project-open-" + project]
+        revealPagedElement(app, open, in: app.scrollViews["projects-scroll"])
+        open.tap(); boardEnabled(app.buttons["project-details-toggle"])
+        let first = app.buttons["task-title-seq-cue-first"], second = app.buttons["task-title-seq-cue-second"]
+        boardEnabled(first, timeout: 20); boardEnabled(second)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Sequential project available next action"
+        shot.lifetime = .keepAlways; add(shot)
+        func distance(_ a: [Int], _ b: [Int]) -> Int { zip(a, b).map { abs($0 - $1) }.reduce(0, +) }
+        let available = sequenceCueRowFill(app, first), later = sequenceCueRowFill(app, second)
+        XCTAssertGreaterThanOrEqual(distance(available, later), 6, "available \(available) later \(later)")
+        XCTAssertGreaterThan(available[2] - available[0], later[2] - later[0], "available \(available) later \(later)")
+        first.press(forDuration: 0.8)
+        XCTAssertTrue(app.staticTexts["project-bulk-count"].waitForExistence(timeout: 20))
+        let selecting = sequenceCueRowFill(app, app.buttons["task-title-seq-cue-first"]), selectingLater = sequenceCueRowFill(app, app.buttons["task-title-seq-cue-second"])
+        XCTAssertLessThanOrEqual(distance(selecting, selectingLater), 3, "selecting \(selecting) later \(selectingLater)")
+        let selected = XCTAttachment(screenshot: app.screenshot()); selected.name = "Sequential project selection hides the cue"
+        selected.lifetime = .keepAlways; add(selected)
+    }
+
     func testProjectDetailsExpansionWithTaskOrder() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectTaskSortSeed())]

@@ -23919,6 +23919,11 @@ final class CoreHostTests: XCTestCase {
         }
         let sequential = try await read("sequential", show: true, collapsed: true)
         XCTAssertEqual(try ids(sequential), ["sequential-next", "sequential-reference", "sequential-done", "sequential-archived"])
+        let sequentialCues = Dictionary(uniqueKeysWithValues: try items(sequential).compactMap { item -> (String, String)? in
+            guard let id = (item["row"] as? [String: Any])?["id"] as? String else { return nil }
+            return (id, item["sequenceCue"] as? String ?? "none")
+        })
+        XCTAssertEqual(sequentialCues, ["sequential-next": "available", "sequential-reference": "none", "sequential-done": "none", "sequential-archived": "none"])
         XCTAssertFalse(try items(sequential).contains { $0["collapsible"] as? Bool == true })
         let archived = try await read("archived", show: false, collapsed: true)
         XCTAssertEqual(archived["readOnly"] as? Bool, true)
