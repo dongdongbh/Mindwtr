@@ -111,7 +111,8 @@ const parseCreateTableColumns = (source: string, table: string): string[] => {
 };
 
 const parseRustInsertColumns = (source: string, table: string): string[] => {
-    const match = source.match(new RegExp(`INSERT OR REPLACE INTO ${table} \\(([^)]*)\\) VALUES`));
+    const match = source.match(new RegExp(`INSERT OR REPLACE INTO ${table} \\(([^)]*)\\) VALUES`))
+        ?? source.match(new RegExp(`INSERT INTO ${table} \\(([^)]*)\\) VALUES`));
     if (!match) throw new Error(`Could not find Rust INSERT columns for ${table}.`);
     return unique(match[1].split(',').map((column) => column.trim()).filter(Boolean), `Rust INSERT ${table}`);
 };

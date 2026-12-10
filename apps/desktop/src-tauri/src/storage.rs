@@ -41,7 +41,8 @@ const STORAGE_RETRY_BASE_DELAY_MS: u64 = 120;
 const STORAGE_SCHEMA_VERSION: i64 = 20;
 const STORAGE_SCHEMA_STATE_TABLE: &str = "storage_schema_state";
 
-const FTS_TRIGGER_MIGRATION_VERSION: i64 = 4;
+const FTS_TRIGGER_MIGRATION_VERSION: i64 = 5;
+const TASK_ROW_UPSERT_SQL: &str = "INSERT INTO tasks (id, title, status, priority, energyLevel, assignedTo, taskMode, startTime, relativeStartOffset, dueDate, recurrence, showFutureRecurrence, pushCount, tags, contexts, checklist, description, textDirection, attachments, location, projectId, sectionId, viewSectionIds, areaId, orderNum, boardOrder, focusOrder, isFocusedToday, timeEstimate, suppressMindwtrReminders, repeatReminderMinutes, reviewAt, completedAt, cancelledAt, statusBeforeProjectArchive, completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive, projectArchivedAt, rev, revBy, createdAt, updatedAt, deletedAt, purgedAt, timeSpentMinutes, archivedAt, reminderPolicy, dueReminderLeadMinutes, startReminderLeadMinutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?45, ?46, ?47, ?48, ?49) ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status, priority = excluded.priority, energyLevel = excluded.energyLevel, assignedTo = excluded.assignedTo, taskMode = excluded.taskMode, startTime = excluded.startTime, relativeStartOffset = excluded.relativeStartOffset, dueDate = excluded.dueDate, recurrence = excluded.recurrence, showFutureRecurrence = excluded.showFutureRecurrence, pushCount = excluded.pushCount, tags = excluded.tags, contexts = excluded.contexts, checklist = excluded.checklist, description = excluded.description, textDirection = excluded.textDirection, attachments = excluded.attachments, location = excluded.location, projectId = excluded.projectId, sectionId = excluded.sectionId, viewSectionIds = excluded.viewSectionIds, areaId = excluded.areaId, orderNum = excluded.orderNum, boardOrder = excluded.boardOrder, focusOrder = excluded.focusOrder, isFocusedToday = excluded.isFocusedToday, timeEstimate = excluded.timeEstimate, suppressMindwtrReminders = excluded.suppressMindwtrReminders, repeatReminderMinutes = excluded.repeatReminderMinutes, reviewAt = excluded.reviewAt, completedAt = excluded.completedAt, cancelledAt = excluded.cancelledAt, statusBeforeProjectArchive = excluded.statusBeforeProjectArchive, completedAtBeforeProjectArchive = excluded.completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive = excluded.isFocusedTodayBeforeProjectArchive, projectArchivedAt = excluded.projectArchivedAt, rev = excluded.rev, revBy = excluded.revBy, createdAt = excluded.createdAt, updatedAt = excluded.updatedAt, deletedAt = excluded.deletedAt, purgedAt = excluded.purgedAt, timeSpentMinutes = excluded.timeSpentMinutes, archivedAt = excluded.archivedAt, reminderPolicy = excluded.reminderPolicy, dueReminderLeadMinutes = excluded.dueReminderLeadMinutes, startReminderLeadMinutes = excluded.startReminderLeadMinutes";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SqliteFileIdentity {
@@ -1767,6 +1768,7 @@ fn ensure_fts_triggers(conn: &Connection) -> Result<bool, String> {
         params![FTS_TRIGGER_MIGRATION_VERSION],
     )
     .map_err(|e| e.to_string())?;
+    log::info!("Search index triggers installed extra.releaseCheck=v1.4.0/desktop-search-index-triggers version={FTS_TRIGGER_MIGRATION_VERSION}");
     Ok(true)
 }
 
@@ -1981,7 +1983,7 @@ fn replace_task_row(conn: &Connection, task: &Value) -> Result<(), String> {
     let execute_insert =
         |sql: &str, values: &[&dyn ToSql]| conn.prepare_cached(sql)?.execute(values);
     execute_insert(
-        "INSERT OR REPLACE INTO tasks (id, title, status, priority, energyLevel, assignedTo, taskMode, startTime, relativeStartOffset, dueDate, recurrence, showFutureRecurrence, pushCount, tags, contexts, checklist, description, textDirection, attachments, location, projectId, sectionId, viewSectionIds, areaId, orderNum, boardOrder, focusOrder, isFocusedToday, timeEstimate, suppressMindwtrReminders, repeatReminderMinutes, reviewAt, completedAt, cancelledAt, statusBeforeProjectArchive, completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive, projectArchivedAt, rev, revBy, createdAt, updatedAt, deletedAt, purgedAt, timeSpentMinutes, archivedAt, reminderPolicy, dueReminderLeadMinutes, startReminderLeadMinutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?45, ?46, ?47, ?48, ?49)",
+        TASK_ROW_UPSERT_SQL,
         params![
             task.get("id").and_then(|v| v.as_str()).unwrap_or_default(),
             task.get("title").and_then(|v| v.as_str()).unwrap_or_default(),
@@ -3691,7 +3693,7 @@ fn replace_prepared_data_in_transaction(
         let attachments_json = json_str(task.get("attachments"));
         let view_section_ids_json = json_str(task.get("viewSectionIds"));
         execute_insert(
-            "INSERT OR REPLACE INTO tasks (id, title, status, priority, energyLevel, assignedTo, taskMode, startTime, relativeStartOffset, dueDate, recurrence, showFutureRecurrence, pushCount, tags, contexts, checklist, description, textDirection, attachments, location, projectId, sectionId, viewSectionIds, areaId, orderNum, boardOrder, focusOrder, isFocusedToday, timeEstimate, suppressMindwtrReminders, repeatReminderMinutes, reviewAt, completedAt, cancelledAt, statusBeforeProjectArchive, completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive, projectArchivedAt, rev, revBy, createdAt, updatedAt, deletedAt, purgedAt, timeSpentMinutes, archivedAt, reminderPolicy, dueReminderLeadMinutes, startReminderLeadMinutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?45, ?46, ?47, ?48, ?49)",
+            TASK_ROW_UPSERT_SQL,
             params![
                 task.get("id").and_then(|v| v.as_str()).unwrap_or_default(),
                 task.get("title").and_then(|v| v.as_str()).unwrap_or_default(),
@@ -9174,6 +9176,45 @@ mod tests {
         let result = search_fts_with_connection(&mut reopened, "needle")
             .expect("search should repair FTS content first");
         assert_eq!(result["tasks"][0]["id"], "task-search-repair");
+    }
+
+    #[test]
+    fn single_task_save_leaves_no_stale_search_row_for_an_edited_title() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let mut conn = open_sqlite_path(&temp.path().join("stale-fts.sqlite")).expect("open");
+        let task = |id: &str, title: &str| {
+            serde_json::json!({"id": id, "title": title, "status": "next",
+                "createdAt": "2026-12-10T00:00:00.000Z", "updatedAt": "2026-12-10T00:00:00.000Z"})
+        };
+        let snapshot = |tasks: Vec<Value>| {
+            serde_json::json!({"tasks": tasks, "projects": [], "sections": [], "areas": [],
+                "people": [], "settings": {}})
+        };
+        replace_json_in_sqlite(
+            &mut conn,
+            &snapshot(vec![
+                task("a", "Alpha"),
+                task("b", "Oldword"),
+                task("c", "Gamma"),
+            ]),
+        )
+        .expect("seed tasks");
+        replace_task_row(&conn, &task("b", "Freshword")).expect("save one task");
+        replace_json_in_sqlite(
+            &mut conn,
+            &snapshot(vec![
+                task("a", "Alpha"),
+                task("b", "Freshword"),
+                task("c", "Gamma"),
+                task("d", "Delta"),
+            ]),
+        )
+        .expect("full save");
+
+        let stale = search_fts_with_connection(&mut conn, "oldword").expect("search old title");
+        assert_eq!(stale["tasks"], serde_json::json!([]));
+        let fresh = search_fts_with_connection(&mut conn, "freshword").expect("search new title");
+        assert_eq!(fresh["tasks"][0]["id"], "b");
     }
 
     fn stored_checklist(conn: &Connection, id: &str) -> Option<String> {
