@@ -5280,6 +5280,43 @@ mod tests {
         release_file_sync_lease_token(&state, &token, "main").expect("release cycle lease");
     }
 
+    #[test]
+    fn write_sync_file_moves_a_leftover_temp_aside_and_publishes() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        write_sync_file_to_dir(
+            dir.path(),
+            serde_json::json!({ "tasks": [{ "id": "first" }] }),
+            None,
+        )
+        .expect("seed document");
+        let leftover = b"leftover staged generation";
+        fs::write(dir.path().join("data.json.tmp"), leftover).expect("leave a temp behind");
+
+        write_sync_file_to_dir(
+            dir.path(),
+            serde_json::json!({ "tasks": [{ "id": "second" }] }),
+            None,
+        )
+        .expect("a leftover temp must not block the next write");
+
+        let published: Value =
+            serde_json::from_slice(&fs::read(dir.path().join("data.json")).expect("read document"))
+                .expect("parse document");
+        assert_eq!(published["tasks"][0]["id"], "second");
+        assert!(!dir.path().join("data.json.tmp").exists());
+        let stale: Vec<PathBuf> = fs::read_dir(dir.path())
+            .expect("list sync dir")
+            .map(|entry| entry.expect("entry").path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("data.json.tmp.stale-"))
+            })
+            .collect();
+        assert_eq!(stale.len(), 1);
+        assert_eq!(fs::read(&stale[0]).expect("read stale temp"), leftover);
+    }
+
     #[cfg(unix)]
     #[test]
     fn renderer_cycle_document_write_rejects_lock_replacement_before_finalization() {
@@ -18522,6 +18559,37 @@ where
     )
 }
 
+fn move_leftover_sync_temp_aside(
+    root: &RetainedSyncRoot<'_>,
+    sync_dir: &Path,
+    tmp_file: &Path,
+    data_base: &str,
+    validate_authority: &mut dyn FnMut() -> Result<(), String>,
+) -> Result<(), String> {
+    let leftover_is_file = match root.open_read(tmp_file) {
+        Ok(file) => file
+            .metadata()
+            .map_err(|error| error.to_string())?
+            .is_file(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+        Err(error) => return Err(error.to_string()),
+    };
+    if !leftover_is_file {
+        return Ok(());
+    }
+    let millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_millis())
+        .unwrap_or_default();
+    let stale = sync_dir.join(format!("{data_base}.tmp.stale-{millis}"));
+    root.rename(tmp_file, &stale, false, &mut || {
+        validate_authority().map_err(std::io::Error::other)
+    })
+    .map_err(|error| error.to_string())?;
+    log::warn!("File Sync moved a leftover temp file aside extra.releaseCheck=v1.4.0/desktop-file-sync-stale-temp outcome=moved");
+    Ok(())
+}
+
 fn write_sync_file_to_dir_with_lease_and_validation_for_platform<ValidateLease>(
     sync_dir: &Path,
     data: Value,
@@ -18636,6 +18704,9 @@ where
         };
 
         validate_authority()?;
+        move_leftover_sync_temp_aside(&root, sync_dir, &tmp_file, &data_base, &mut || {
+            validate_authority()
+        })?;
 
         let windows_replacement =
             windows_semantics && root.exists(&sync_file).map_err(|error| error.to_string())?;
