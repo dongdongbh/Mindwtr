@@ -145,7 +145,7 @@ export const LIST_DEFAULT_LIMIT = cloudRuntimeConfig.listDefaultLimit;
 export const LIST_MAX_LIMIT = cloudRuntimeConfig.listMaxLimit;
 export const RATE_LIMIT_MAX_KEYS = cloudRuntimeConfig.rateMaxKeys;
 export const MAX_PENDING_REMOTE_DELETE_ATTEMPTS = 100;
-export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const AUTH_FAILURE_RATE_MAX = cloudRuntimeConfig.authFailureRateMax;
 export const ATTACHMENT_PATH_ALLOWLIST = /^[a-zA-Z0-9._/-]+$/;
 

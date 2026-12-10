@@ -16,6 +16,7 @@ import {
     logInfo,
     logWarn,
     MAX_TASK_TITLE_LENGTH,
+    UUID_PATTERN,
 } from './server-config';
 import {
     abandonPreparedFilePublication,
@@ -111,12 +112,9 @@ export type CapturePayload = {
 };
 
 
-const CAPTURE_ID_PATTERN = /^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
-
-
 const parseCaptureId = (value: unknown): string | null | Response => {
     if (value === undefined || value === null || value === '') return null;
-    if (typeof value !== 'string' || !CAPTURE_ID_PATTERN.test(value.trim())) {
+    if (typeof value !== 'string' || !UUID_PATTERN.test(value.trim())) {
         return errorResponse('Invalid captureId', 400);
     }
     return value.trim().toLowerCase();

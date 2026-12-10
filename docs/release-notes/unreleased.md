@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
 
+- Self-hosted: a task made by `POST /v1/capture` with a version 7 UUID as its `captureId` can now be read and changed through `/v1/tasks/<id>`. Before, the task routes answered that the id was invalid.
+
 - Self-hosted: the server now refuses an upload that has an area or section with a blank ID, or an area with a blank name, and answers with an error. Before, it saved the upload. Every device then failed to sync, and after a server restart every request failed with "Stored data failed validation".
 
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.

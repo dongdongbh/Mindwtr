@@ -512,6 +512,16 @@ describe('POST /v1/capture', () => {
         expect(await readStoredTasks()).toHaveLength(0);
     });
 
+    test('a capture with a version 7 captureId makes a task the task routes can read', async () => {
+        const v7Id = '01890a5d-ac96-774b-bcce-b302099a8057';
+        const response = await postJsonCapture({ transcription: 'Buy milk', captureId: v7Id });
+        expect(response.status).toBe(201);
+
+        const loaded = await fetch(`${harness.url}/v1/tasks/${v7Id}`, { headers: AUTH });
+        expect(loaded.status).toBe(200);
+        expect(((await loaded.json()) as { task: Task }).task.id).toBe(v7Id);
+    });
+
     test('normalises an upper-case captureId', async () => {
         const response = await postJsonCapture({
             transcription: 'Buy milk',
