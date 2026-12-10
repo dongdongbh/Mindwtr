@@ -1127,8 +1127,9 @@ class CoreHost(
 
 
     private fun abandon(call: Call, failure: Throwable) {
+        val dropped = dropUnacceptedWrite(journal, call.entry, accepted = call.id.isNotEmpty())
         Log.w(TAG, "Native Android core call failed to start releaseCheck=v1.4.0/native-android-write-start-failure " +
-            "method=${call.method} journaled=${call.entry != null} error=${failure.javaClass.simpleName}")
+            "method=${call.method} journaled=${call.entry != null} dropped=$dropped error=${failure.javaClass.simpleName}")
         dropSent(call.method, call.sent)
         call.done.completeExceptionally(failure)
     }
@@ -1143,7 +1144,9 @@ class CoreHost(
         call.sent = sent
         call.id = call(call.method, *sent) as String
         call.deadlineAt = SystemClock.uptimeMillis() + call.deadlineMs
-        val answer = call("poll", call.id) as String?
+        val answer = answerOrPending({ call("poll", call.id) as String? }) {
+            Log.w(TAG, "Native Android core poll failed after send method=${call.method} error=${it.javaClass.simpleName}")
+        }
         if (answer != null) {
             finish(call, JSONObject(answer))
         } else {

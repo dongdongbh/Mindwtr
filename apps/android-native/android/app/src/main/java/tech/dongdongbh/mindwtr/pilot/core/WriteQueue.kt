@@ -39,3 +39,11 @@ internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
         running = null
     }
 }
+
+
+internal fun dropUnacceptedWrite(journal: WriteJournal?, entry: WriteJournal.Entry?, accepted: Boolean): Boolean =
+    !accepted && entry != null && journal != null && runCatching { journal.settle(entry, null) }.getOrDefault(false)
+
+
+internal fun <R : Any> answerOrPending(poll: () -> R?, failed: (Exception) -> Unit): R? =
+    try { poll() } catch (failure: Exception) { failed(failure); null }

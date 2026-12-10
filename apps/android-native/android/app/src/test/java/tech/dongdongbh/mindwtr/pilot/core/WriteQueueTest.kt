@@ -5,10 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 
 class WriteQueueTest {
+    @get:Rule val folder = TemporaryFolder()
+
     private data class Call(val method: String, val write: Boolean)
 
     @Test fun aWriteWaitsForTheWriteBeforeItWhileReadsStartAtOnce() {
@@ -69,5 +73,40 @@ class WriteQueueTest {
 
         queue.runAdmitted(waiting, {}, { _, _ -> throw AssertionError("a clean start does not fail") }, { throw AssertionError("a clean start launches nothing") })
         assertFalse("a clean start keeps the queue until the write ends", queue.admit(Call("archive", write = true)))
+    }
+
+    @Test fun aWriteThatFailsBeforeTheCoreAcceptsItNeverReplaysOverTheNewerWrite() {
+        val dir = folder.newFolder("journal")
+        val journal = WriteJournal(dir, syncDirectory = {})
+        val work = checkNotNull(journal.append("setAreaFilter", listOf("""{"included":["work"],"excluded":[]}""")))
+        val home = checkNotNull(journal.append("setAreaFilter", listOf("""{"included":["home"],"excluded":[]}""")))
+
+        assertFalse("an accepted write keeps its entry until it ends", dropUnacceptedWrite(journal, work, accepted = true))
+        assertTrue("the Work filter never reached the core: its entry is dropped", dropUnacceptedWrite(journal, work, accepted = false))
+        assertTrue(journal.settle(home, null))
+        assertEquals("nothing replays on the next start", emptyList<String>(), WriteJournal(dir, syncDirectory = {}).pending().map { it.text })
+        assertFalse("a read has no entry to drop", dropUnacceptedWrite(journal, null, accepted = false))
+    }
+
+    @Test fun aPollThatThrowsAfterTheCoreAcceptedTheWriteKeepsItRunning() {
+        val queue = WriteQueue<Call> { it.write }
+        val accepted = Call("setAreaFilter", write = true)
+        val waiting = Call("complete", write = true)
+        assertTrue(queue.admit(accepted))
+        assertFalse(queue.admit(waiting))
+        val failed = mutableListOf<Call>()
+        val launched = mutableListOf<Call>()
+        val pollFailures = mutableListOf<Exception>()
+        var answer: String? = "unset"
+        queue.runAdmitted(accepted, {
+            answer = answerOrPending<String>({ throw IllegalStateException("poll failed") }, { pollFailures += it })
+        }, { call, _ -> failed += call }, { launched += it })
+
+        assertNull("a failed poll reads as no answer yet", answer)
+        assertEquals(1, pollFailures.size)
+        assertEquals("the accepted write is not failed", emptyList<Call>(), failed)
+        assertEquals("the next write waits for the accepted write to end", emptyList<Call>(), launched)
+        assertFalse(queue.admit(Call("archive", write = true)))
+        assertSame(waiting, queue.ended(accepted))
     }
 }
