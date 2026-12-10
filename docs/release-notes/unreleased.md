@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
+
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.
 
 - Desktop: a long checklist item in an expanded task, such as a URL, now wraps inside the row. The hover highlight covers every line, and the list no longer scrolls sideways. (#1665)

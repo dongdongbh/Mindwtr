@@ -1606,13 +1606,14 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         if (isAbortLikeError(error, options.signal)) {
           throw error;
         }
+        const notFound = core.isDropboxFileNotFoundError(error);
+        if (!options.activationProbe) files.setWebdavDownloadBackoff(attachment.id, notFound ? { status: 404 } : error);
         if (
           expectation.kind === 'absent'
-          && core.isDropboxFileNotFoundError(error)
+          && notFound
           && attachment.cloudKey
         ) {
           if (!options.activationProbe) {
-            files.setWebdavDownloadBackoff(attachment.id, { status: 404 });
             files.logAttachmentInfo('Dropbox attachment not found; row kept', {
               id: attachment.id,
               releaseCheck: 'v1.3.8/attachment-not-found-kept',
@@ -1624,7 +1625,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         }
         if (
           expectation.kind === 'absent'
-          && !core.isDropboxFileNotFoundError(error)
+          && !notFound
           && attachment.localStatus !== 'missing'
         ) {
           attachment.localStatus = 'missing';
@@ -1638,7 +1639,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           'failed',
           error instanceof Error ? error.message : String(error)
         );
-        files.logAttachmentWarn(`Failed to download attachment ${attachment.id}`, error);
+        files.logAttachmentWarn(`Failed to download attachment ${attachment.id}`, error, {
+          releaseCheck: 'v1.4.0/attachment-download-failure-backoff',
+        });
       }
     }
 

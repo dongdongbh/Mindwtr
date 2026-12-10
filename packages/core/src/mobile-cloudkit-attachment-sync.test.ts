@@ -128,6 +128,15 @@ describe('shared CloudKit attachment sync', () => {
         expect(f.files.getWebdavDownloadBackoff(original.id)).not.toBeNull(); expect(input).toEqual(before);
     });
 
+    it('backs off a CloudKit asset fetch that keeps failing instead of fetching it again next sync', async () => {
+        const f = setup(), original = attachment({ uri: '', localStatus: 'missing', cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) });
+        f.fetchAsset.mockRejectedValue(new Error('Synthetic CloudKit asset fetch failure'));
+        expect(await f.sync(document(original))).toBe(false);
+        expect(await f.sync(document(original))).toBe(false);
+        expect(f.fetchAsset).toHaveBeenCalledTimes(1);
+        expect(f.files.getWebdavDownloadBackoff(original.id)).toBeGreaterThan(Date.now());
+    });
+
     it('selected CloudKit recovery clears old backoff before a newer merged generation arrives', async () => {
         const f = setup(), original = attachment({ uri: '', localStatus: 'missing', cloudKey: 'cloudkit:attachment-1', fileHash: hash(REMOTE) });
         f.fetchAsset.mockRejectedValueOnce(f.missing);

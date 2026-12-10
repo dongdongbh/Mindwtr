@@ -1734,6 +1734,19 @@ describe('Dropbox attachment pass', () => {
     }
   });
 
+  it('backs off a Dropbox download whose bytes fail the hash check instead of fetching it again next sync', async () => {
+    const downloadDropboxFile = vi.fn(async (): Promise<ArrayBuffer> => toArrayBuffer(REMOTE));
+    const { backends, files } = setup({ core: { downloadDropboxFile } });
+    const remote = fileAttachment({ uri: undefined, localStatus: 'missing', cloudKey: 'attachments/att-1.txt', fileHash: 'f'.repeat(64) });
+    const fetcher = vi.fn() as unknown as typeof fetch;
+
+    await backends.syncDropboxAttachments(withAttachment(remote), 'app-key', fetcher, { resolveAccessToken });
+    await backends.syncDropboxAttachments(withAttachment(remote), 'app-key', fetcher, { resolveAccessToken });
+
+    expect(downloadDropboxFile).toHaveBeenCalledTimes(1);
+    expect(files.getWebdavDownloadBackoff(remote.id)).toBeGreaterThan(Date.now());
+  });
+
   it('a Dropbox not-found activation probe leaves no ordinary backoff', async () => {
     const downloadDropboxFile = vi.fn(async (): Promise<ArrayBuffer> => { throw new DropboxFileNotFoundError(); });
     const { backends, files } = setup({ core: { downloadDropboxFile } });

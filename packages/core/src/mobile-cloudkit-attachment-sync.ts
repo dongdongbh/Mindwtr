@@ -279,6 +279,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         });
                         return false;
                     }
+                    if (!options.activationProbe) setWebdavDownloadBackoff(attachment.id, error);
                     reportProgress(
                         attachment.id,
                         'download',
@@ -287,7 +288,9 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
                         'failed',
                         error instanceof Error ? error.message : String(error),
                     );
-                    logAttachmentWarn(`Failed to download CloudKit attachment ${attachment.id}`, error);
+                    logAttachmentWarn(`Failed to download CloudKit attachment ${attachment.id}`, error, {
+                        releaseCheck: 'v1.4.0/attachment-download-failure-backoff',
+                    });
                     return false;
                 }
             },
