@@ -48,6 +48,8 @@ public final class NativeAppIconBadge {
     private let system: NativeAppIconBadgeSystem
     private var generation = 0
     private var applied: Target?
+    private var failed: Target?
+    private var applying: Target?
 
     public init(selection: NativeLaunchSelection, defaults: UserDefaults, system: NativeAppIconBadgeSystem = .live) {
         self.defaults = defaults
@@ -108,15 +110,21 @@ public final class NativeAppIconBadge {
         defaults.set(value, forKey: key)
         enabled = value
         applied = nil
+        failed = nil
     }
 
     private func apply(_ target: Target, revision: Int) async {
-        guard applied != target, revision == generation else { return }
-        applied = target
+        guard applied != target, applying != target, revision == generation else { return }
+        applied = nil; applying = target
+        defer { if applying == target { applying = nil } }
         do {
             try await system.setCount(target.count)
+            guard applying == target else { return }
+            applied = target; failed = nil
             report?(Publication(count: target.count, enabled: target.enabled, result: target.denied ? .denied : .applied))
         } catch {
+            guard applying == target, failed != target else { return }
+            failed = target
             report?(Publication(count: target.count, enabled: target.enabled, result: .failed))
         }
     }

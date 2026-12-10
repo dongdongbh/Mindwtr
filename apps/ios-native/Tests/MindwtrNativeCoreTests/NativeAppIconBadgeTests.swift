@@ -176,6 +176,20 @@ final class NativeAppIconBadgeTests: XCTestCase {
         XCTAssertEqual(fake.writes, [2])
     }
 
+    func testFailedWriteIsRetriedForTheSameCountOnTheNextPublication() async throws {
+        let fake = FakeSystem(authorized: true)
+        let (subject, reports) = badge(fake)
+        _ = try await subject.setEnabled(true)
+        fake.fail = true
+        await subject.publish { 3 }
+        fake.fail = false
+        await subject.publish { 3 }
+        XCTAssertEqual(fake.writes, [3])
+        XCTAssertEqual(reports(), [.init(count: 3, enabled: true, result: .failed), .init(count: 3, enabled: true, result: .applied)])
+        await subject.publish { 3 }
+        XCTAssertEqual(fake.writes, [3])
+    }
+
     func testClearWritesZeroAndTheNextPublicationRestoresTheCount() async throws {
         let fake = FakeSystem(authorized: true)
         let (subject, _) = badge(fake)

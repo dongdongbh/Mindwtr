@@ -26,6 +26,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
+- iOS: when the app icon badge cannot be updated, Mindwtr tries again at the next refresh. Before, the badge could keep an old count until the number of tasks changed.
+
 - iOS: tapping Complete, Snooze or Dismiss on a reminder while Mindwtr is in the background now keeps the app running until the action is saved. Before, iOS could close the app first, and the action was lost.
 
 - iOS: the Add to Mindwtr shortcut now shows an error when the task and its note are too long to save (over 32 KB). Before, it said "Added to Mindwtr.", but the task never appeared.
