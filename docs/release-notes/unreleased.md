@@ -4,7 +4,7 @@ Changes collected since the latest stable release.
 
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.
 
-- Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart.
+- Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart. This works on desktop, Android and iOS.
 
 - Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
 

@@ -1,5 +1,10 @@
 import {
     type AppData,
+    AttachmentUploadRefusedError,
+    clearNeverUploadedAttachmentRefusals,
+    isNeverUploadedAttachmentRefusedHere,
+    isPermanentAttachmentUploadRefusal,
+    recordNeverUploadedAttachmentRefusal,
     type Attachment,
     type AttachmentSettings,
     type SyncRunAttachmentHelpers,
@@ -388,9 +393,31 @@ const webdavDownloadBackoff = createWebdavDownloadBackoff({
 let webdavAttachmentRateLimitedUntil = 0;
 
 export const clearAttachmentSyncState = (): void => {
+    clearNeverUploadedAttachmentRefusals();
     webdavDownloadBackoff.clear();
     webdavAttachmentRateLimitedUntil = 0;
     fileSyncGenerationGaveUp.clear();
+};
+
+const refusedHere = (attachment: Attachment, helpers?: { activationProbe?: boolean }): boolean => (
+    helpers?.activationProbe !== true && isNeverUploadedAttachmentRefusedHere(attachment)
+);
+
+const countNeverUploadedRefusal = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
+    helpers: { activationProbe?: boolean } | undefined,
+    attachment: Attachment,
+    error: unknown,
+    backend: 'webdav' | 'dropbox',
+): void => {
+    if (helpers?.activationProbe === true || !isPermanentAttachmentUploadRefusal(error)) return;
+    const refusal = recordNeverUploadedAttachmentRefusal(attachment);
+    if (!refusal.reachedLimit) return;
+    deps.logSyncWarning('Attachment upload refused by the server; kept on this device only', undefined, {
+        releaseCheck: 'v1.4.0/desktop-attachment-upload-refused-terminal',
+        backend,
+        attempts: String(refusal.attempts),
+    });
 };
 
 const getWebdavAttachmentRateLimitRemainingMs = (): number => Math.max(0, webdavAttachmentRateLimitedUntil - Date.now());
@@ -709,7 +736,8 @@ export async function syncWebdavAttachments(
     let downloadCount = 0;
     let downloadLimitLogged = false;
 
-    const shouldUpload = (): boolean => {
+    const shouldUpload = (attachment: Attachment): boolean => {
+        if (refusedHere(attachment, helpers)) return false;
         if (uploadCount >= WEBDAV_ATTACHMENT_MAX_UPLOADS_PER_SYNC) {
             if (!uploadLimitLogged) {
                 deps.logSyncInfo('WebDAV attachment upload limit reached', {
@@ -806,7 +834,7 @@ export async function syncWebdavAttachments(
                 ? normalizeStrongWebdavEtag(remoteVersion.etag)
                 : null;
             if (remoteVersion.exists && !expectedEtag) {
-                throw new Error('WebDAV attachment version is unavailable; refusing an unconditional overwrite');
+                throw new AttachmentUploadRefusedError('WebDAV attachment version is unavailable; refusing an unconditional overwrite');
             }
             await withRetry(
                 async () => {
@@ -853,6 +881,7 @@ export async function syncWebdavAttachments(
                 abortedByRateLimit = true;
                 return;
             }
+            countNeverUploadedRefusal(deps, helpers, attachment, error, 'webdav');
             reportProgress(
                 attachment.id,
                 'upload',
@@ -1308,7 +1337,10 @@ export async function syncDropboxAttachments(
         computeLocalFileHash,
         createUploadSnapshot,
         contentChangePhase: helpers?.phase,
-        policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
+        policy: {
+            shouldUpload: (attachment) => !refusedHere(attachment, helpers),
+            shouldDownload: downloadsOutsideBackoff(helpers),
+        },
         isFatalError: (error) => (
             isSyncRemoteMutationFenceError(error)
             || error instanceof DropboxConflictError
@@ -1377,6 +1409,7 @@ export async function syncDropboxAttachments(
             return true;
         },
         onUploadError: (attachment, error) => {
+            countNeverUploadedRefusal(deps, helpers, attachment, error, 'dropbox');
             reportProgress(
                 attachment.id,
                 'upload',

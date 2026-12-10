@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import desktopCapability from '../../src-tauri/capabilities/default.json';
 import {
     findPendingAttachmentUploads,
+    sanitizeAppDataForRemote,
     globalProgressTracker,
     MAX_DOWNLOAD_BYTES,
     SyncRemoteMutationFenceLostError,
@@ -739,6 +740,120 @@ describe('desktop sync attachment backends', () => {
             expect.stringContaining('Failed to upload attachment'),
             expect.anything(),
         );
+    });
+
+    describe('WebDAV and Dropbox uploads the server refuses for good', () => {
+        const REFUSED_BYTES = new Uint8Array([1, 2, 3]);
+        const SLUG = 'v1.4.0/desktop-attachment-upload-refused-terminal';
+
+        const neverUploadedData = (): AppData => {
+            const appData = createCandidateAttachmentData();
+            appData.tasks[0].attachments![0].cloudKey = undefined;
+            return appData;
+        };
+        const refusedDeps = (fetcher: ReturnType<typeof vi.fn>, logSyncWarning = vi.fn()): AttachmentBackendDeps => ({
+            getTauriFetch: async () => fetcher as unknown as typeof fetch,
+            isTauriRuntimeEnv: () => true,
+            logSyncInfo: vi.fn(),
+            logSyncWarning,
+            resolveWebdavPassword: vi.fn(async () => 'secret'),
+        });
+        const runWebdav = (appData: AppData, deps: AttachmentBackendDeps) => syncWebdavAttachments(
+            appData,
+            { url: 'https://dav.example/mindwtr', username: 'alice' },
+            'https://dav.example/mindwtr',
+            deps,
+        );
+        const runDropbox = (appData: AppData, deps: AttachmentBackendDeps) => syncDropboxAttachments(
+            appData,
+            vi.fn(async () => 'token'),
+            deps,
+        );
+        const current = (result: AppData | false | null, appData: AppData): AppData => (
+            result ? result : appData
+        );
+        const putCount = (fetcher: ReturnType<typeof vi.fn>): number =>
+            fetcher.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT').length;
+        const expectKeptLocalOnly = (data: AppData, logSyncWarning: ReturnType<typeof vi.fn>) => {
+            const attachment = data.tasks[0].attachments?.[0];
+            expect(attachment?.deletedAt).toBeUndefined();
+            expect(attachment?.cloudKey).toBeUndefined();
+            expect(attachment?.uri).toBe('/app-data/mindwtr/attachments/candidate-proof.txt');
+            expect(findPendingAttachmentUploads(data)).toHaveLength(0);
+            expect(sanitizeAppDataForRemote(data).tasks[0].attachments ?? []).toHaveLength(0);
+            expect(JSON.stringify(logSyncWarning.mock.calls)).toContain(SLUG);
+        };
+
+        beforeEach(() => {
+            fsMocks.exists.mockResolvedValue(true);
+            fsMocks.readFile.mockResolvedValue(REFUSED_BYTES);
+        });
+
+        it.each([403, 413, 415])('stops uploading a WebDAV attachment after three HTTP %s answers', async (status) => {
+            const fetcher = vi.fn(async () => new Response(null, { status }));
+            const logSyncWarning = vi.fn();
+            const deps = refusedDeps(fetcher, logSyncWarning);
+            let data = neverUploadedData();
+
+            for (const expectedPuts of [1, 2]) {
+                data = current(await runWebdav(data, deps), data);
+                expect(findPendingAttachmentUploads(data)).toHaveLength(1);
+                expect(putCount(fetcher)).toBe(expectedPuts);
+            }
+            data = current(await runWebdav(data, deps), data);
+            expect(putCount(fetcher)).toBe(3);
+            expectKeptLocalOnly(data, logSyncWarning);
+
+            data = current(await runWebdav(data, deps), data);
+            expect(putCount(fetcher)).toBe(3);
+        });
+
+        it('stops uploading a WebDAV attachment after three weak-ETag refusals', async () => {
+            coreMocks.webdavHeadFile.mockResolvedValue({
+                exists: true, fingerprint: null, etag: 'W/"weak"', lastModified: null, contentLength: 3,
+            });
+            const fetcher = vi.fn(async () => new Response(null, { status: 201 }));
+            const logSyncWarning = vi.fn();
+            const deps = refusedDeps(fetcher, logSyncWarning);
+            let data = neverUploadedData();
+
+            for (let cycle = 0; cycle < 3; cycle += 1) data = current(await runWebdav(data, deps), data);
+
+            expect(putCount(fetcher)).toBe(0);
+            expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(3);
+            expectKeptLocalOnly(data, logSyncWarning);
+            await runWebdav(data, deps);
+            expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(3);
+        });
+
+        it('keeps retrying a WebDAV attachment the server answers with 500', async () => {
+            const fetcher = vi.fn(async () => new Response(null, { status: 500 }));
+            const deps = refusedDeps(fetcher);
+            let data = neverUploadedData();
+
+            for (let cycle = 0; cycle < 4; cycle += 1) data = current(await runWebdav(data, deps), data);
+
+            expect(putCount(fetcher)).toBe(4);
+            expect(findPendingAttachmentUploads(data)).toHaveLength(1);
+        });
+
+        it('stops uploading a Dropbox attachment after three HTTP 413 answers', async () => {
+            dropboxMocks.getDropboxFileMetadata.mockResolvedValue({ rev: null });
+            dropboxMocks.listDropboxFolderFiles.mockResolvedValue([]);
+            dropboxMocks.uploadDropboxFile.mockRejectedValue(
+                Object.assign(new Error('Dropbox file upload failed: HTTP 413'), { status: 413 }),
+            );
+            const logSyncWarning = vi.fn();
+            const deps = refusedDeps(vi.fn(), logSyncWarning);
+            let data = neverUploadedData();
+
+            for (let cycle = 0; cycle < 3; cycle += 1) data = current(await runDropbox(data, deps), data);
+
+            expect(dropboxMocks.uploadDropboxFile).toHaveBeenCalledTimes(3);
+            expectKeptLocalOnly(data, logSyncWarning);
+            await runDropbox(data, deps);
+            expect(dropboxMocks.uploadDropboxFile).toHaveBeenCalledTimes(3);
+        });
     });
 
     describe('self-hosted uploads the server refuses for good', () => {
