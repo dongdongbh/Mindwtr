@@ -139,15 +139,65 @@ fn normalize_relock_delay(value: Option<u8>) -> u8 {
         .unwrap_or(0)
 }
 
-fn app_lock_config_from(config: &AppConfigToml) -> (bool, u8) {
+fn stored_app_lock_config(config: &AppConfigToml) -> (bool, u8) {
     (
-        SUPPORTED && config.app_lock_enabled == Some(true),
+        config.app_lock_enabled == Some(true),
         normalize_relock_delay(config.app_lock_relock_delay_minutes),
     )
 }
 
+fn app_lock_config_from(config: &AppConfigToml) -> (bool, u8) {
+    let (enabled, delay) = stored_app_lock_config(config);
+    (SUPPORTED && enabled, delay)
+}
+
+fn app_lock_enabled_in_raw_config(raw: &str) -> bool {
+    raw.lines()
+        .map(|line| line.split('#').next().unwrap_or_default().trim())
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split_once('='))
+        .any(|(key, value)| key.trim() == "app_lock_enabled" && value.trim() == "true")
+}
+
+fn raw_config_enables_app_lock(path: &Path) -> bool {
+    fs::read_to_string(path).is_ok_and(|raw| app_lock_enabled_in_raw_config(&raw))
+}
+
+fn config_file_parses(path: &Path) -> bool {
+    match fs::read_to_string(path) {
+        Ok(raw) => toml::from_str::<AppConfigToml>(&raw).is_ok(),
+        Err(error) => error.kind() == io::ErrorKind::NotFound,
+    }
+}
+
+fn stored_app_lock_config_at(
+    config_path: &Path,
+    secrets_path: &Path,
+    device_config_path: &Path,
+) -> (bool, u8) {
+    if config_file_parses(device_config_path) {
+        if let Ok(config) = crate::config::read_config_files_verified(config_path, secrets_path) {
+            let (enabled, delay) = stored_app_lock_config(&config);
+            if enabled || !raw_config_enables_app_lock(device_config_path) {
+                return (enabled, delay);
+            }
+        }
+    }
+    let enabled = [config_path, device_config_path]
+        .iter()
+        .any(|path| raw_config_enables_app_lock(path));
+    let outcome = if enabled { "locked" } else { "off" };
+    log::warn!("App lock read an unreadable config extra.releaseCheck=v1.4.0/desktop-app-lock-unreadable-config outcome={outcome}");
+    (enabled, 0)
+}
+
 fn read_app_lock_config(app: &tauri::AppHandle) -> (bool, u8) {
-    app_lock_config_from(&read_config(app))
+    let (enabled, delay) = stored_app_lock_config_at(
+        &get_config_path(app),
+        &get_secrets_path(app),
+        &crate::storage::get_device_config_path_for_startup(),
+    );
+    (SUPPORTED && enabled, delay)
 }
 
 fn write_app_lock_config(
@@ -518,6 +568,87 @@ mod tests {
         };
         assert_eq!(app_lock_config_from(&config), (SUPPORTED, 5));
         assert_eq!(app_lock_config_from(&AppConfigToml::default()), (false, 0));
+    }
+
+    #[test]
+    fn app_lock_stays_on_when_the_config_does_not_parse() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        fs::write(
+            &config_path,
+            "app_lock_enabled = true\napp_lock_relock_delay_minutes = 15\nbroken = [\n",
+        )
+        .expect("write config");
+        assert_eq!(
+            stored_app_lock_config_at(&config_path, &secrets_path, &config_path),
+            (true, 0)
+        );
+    }
+
+    #[test]
+    fn app_lock_stays_on_when_the_device_config_does_not_parse() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        let device_config_path = dir.path().join("device-config.toml");
+        fs::write(&config_path, "app_lock_relock_delay_minutes = 5\n").expect("write config");
+        fs::write(&device_config_path, "app_lock_enabled = true\nbroken = [\n")
+            .expect("write device config");
+        assert_eq!(
+            stored_app_lock_config_at(&config_path, &secrets_path, &device_config_path),
+            (true, 0)
+        );
+    }
+
+    #[test]
+    fn app_lock_stays_on_when_the_device_settings_were_not_merged() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        let device_config_path = dir.path().join("device-config.toml");
+        fs::write(&config_path, "app_lock_relock_delay_minutes = 5\n").expect("write config");
+        fs::write(&device_config_path, "app_lock_enabled = true\n").expect("write device config");
+        assert_eq!(
+            stored_app_lock_config_at(&config_path, &secrets_path, &device_config_path),
+            (true, 0)
+        );
+    }
+
+    #[test]
+    fn app_lock_reads_the_parsed_config_when_every_file_parses() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        fs::write(
+            &config_path,
+            "app_lock_enabled = true\napp_lock_relock_delay_minutes = 5\n",
+        )
+        .expect("write config");
+        assert_eq!(
+            stored_app_lock_config_at(&config_path, &secrets_path, &dir.path().join("absent.toml")),
+            (true, 5)
+        );
+    }
+
+    #[test]
+    fn raw_app_lock_scan_reads_only_a_top_level_true() {
+        assert!(app_lock_enabled_in_raw_config(
+            "theme = \"dark\"\n  app_lock_enabled  =  true  # on\nbroken = [\n"
+        ));
+        assert!(!app_lock_enabled_in_raw_config(
+            "app_lock_enabled = false\n"
+        ));
+        assert!(!app_lock_enabled_in_raw_config("theme = \"dark\"\n"));
+        assert!(!app_lock_enabled_in_raw_config(
+            "# app_lock_enabled = true\n"
+        ));
+        assert!(!app_lock_enabled_in_raw_config(
+            "[section]\napp_lock_enabled = true\n"
+        ));
+        assert!(!app_lock_enabled_in_raw_config(
+            "app_lock_enabled_x = true\n"
+        ));
     }
 
     #[test]
