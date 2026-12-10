@@ -839,6 +839,26 @@ pub(crate) async fn transcribe_whisper(
     .map_err(|error| format!("Whisper transcription task failed: {error}"))?
 }
 
+fn mix_down_to_mono(samples: &[i16], channels: u16) -> Result<Vec<f32>, String> {
+    let channels = usize::from(channels);
+    if channels == 0 {
+        return Err("Unsupported audio channel count".into());
+    }
+    if samples.len() % channels != 0 {
+        return Err("Audio recording ends with a partial frame".into());
+    }
+    Ok(samples
+        .chunks_exact(channels)
+        .map(|frame| {
+            frame
+                .iter()
+                .map(|sample| f32::from(*sample) / 32768.0)
+                .sum::<f32>()
+                / channels as f32
+        })
+        .collect())
+}
+
 fn transcribe_whisper_blocking(
     model_root: &Path,
     capture_root: &Path,
@@ -857,9 +877,6 @@ fn transcribe_whisper_blocking(
 
     let mut reader = hound::WavReader::open(&audio_path).map_err(|e| e.to_string())?;
     let spec = reader.spec();
-    if spec.channels == 0 || spec.channels > 2 {
-        return Err("Unsupported audio channel count".into());
-    }
 
     let mut samples = Vec::new();
     for sample in reader.samples::<i16>() {
@@ -867,14 +884,7 @@ fn transcribe_whisper_blocking(
         samples.push(value);
     }
 
-    let mut audio = vec![0.0f32; samples.len()];
-    whisper_rs::convert_integer_to_float_audio(&samples, &mut audio).map_err(|e| e.to_string())?;
-    if spec.channels == 2 {
-        let mut mono_audio = vec![0.0f32; audio.len() / 2];
-        whisper_rs::convert_stereo_to_mono_audio(&audio, &mut mono_audio)
-            .map_err(|e| e.to_string())?;
-        audio = mono_audio;
-    }
+    let mut audio = mix_down_to_mono(&samples, spec.channels)?;
     if spec.sample_rate != 16_000 {
         audio = resample_linear(&audio, spec.sample_rate, 16_000);
     }
@@ -1173,6 +1183,28 @@ fn resample_linear(input: &[f32], input_rate: u32, target_rate: u32) -> Vec<f32>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mix_down_averages_every_channel_of_a_four_channel_frame() {
+        let mono = mix_down_to_mono(&[16384, 0, -16384, 8192, 0, 0, 0, 0], 4)
+            .expect("a four-channel recording mixes down");
+        assert_eq!(mono, vec![0.0625, 0.0]);
+    }
+
+    #[test]
+    fn mix_down_keeps_the_whisper_conversion_for_mono_and_stereo() {
+        let samples = [12345i16, -321, 32767, -32768, 7, 0];
+        let mut expected = vec![0.0f32; samples.len()];
+        whisper_rs::convert_integer_to_float_audio(&samples, &mut expected).unwrap();
+        assert_eq!(mix_down_to_mono(&samples, 1).unwrap(), expected);
+
+        let mut expected_stereo = vec![0.0f32; samples.len() / 2];
+        whisper_rs::convert_stereo_to_mono_audio(&expected, &mut expected_stereo).unwrap();
+        assert_eq!(mix_down_to_mono(&samples, 2).unwrap(), expected_stereo);
+
+        assert!(mix_down_to_mono(&samples, 0).is_err());
+        assert!(mix_down_to_mono(&samples[..5], 2).is_err());
+    }
 
     #[test]
     fn parakeet_model_dir_uses_app_data_install_folder() {
