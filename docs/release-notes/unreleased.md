@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - Self-hosted: the server now refuses an upload that has an area or section with a blank ID, or an area with a blank name, and answers with an error. Before, it saved the upload. Every device then failed to sync, and after a server restart every request failed with "Stored data failed validation".
 
+- Desktop: when you type a different WebDAV server address and leave the password empty, Test connection and Sync now no longer send the saved password to that new server. Enter the new server's password to connect. Before, the saved password for the old server was sent to the new one.
+
 - MCP server: in desktop Local API mode, an `--api-url` with `[::1]` is now refused at start with a message to use `127.0.0.1`. The desktop Local API listens only on `127.0.0.1`, so before, the README allowed `[::1]` and every request then failed to connect.
 
 - MCP server: in local database mode without `--db`, the server now opens the workspace the desktop app has open. Before, it always opened the default workspace, so an assistant read and changed tasks you could not see in the app.

@@ -3609,6 +3609,7 @@ describe('SyncService testability hooks', () => {
         const { fetchSpy } = createTestWebdavCapabilityFetch();
         const invoke = vi.fn(async (command: string) => {
             if (command === 'get_webdav_password') return 'stored-secret';
+            if (command === 'get_webdav_config') return { url: 'https://example.com/remote.php/dav/files/user', username: 'alice', hasPassword: true };
             throw new Error(`unexpected command: ${command}`);
         });
         __syncServiceTestUtils.setDependenciesForTests({
@@ -3635,10 +3636,34 @@ describe('SyncService testability hooks', () => {
         });
     });
 
+    it('never sends the saved WebDAV password to a server the user has not saved yet', async () => {
+        const { fetchSpy } = createTestWebdavCapabilityFetch();
+        const invoke = vi.fn(async (command: string) => {
+            if (command === 'get_webdav_password') return 'stored-secret';
+            if (command === 'get_webdav_config') return { url: 'https://saved.example.com/dav', username: 'alice', hasPassword: true };
+            throw new Error(`unexpected command: ${command}`);
+        });
+        __syncServiceTestUtils.setDependenciesForTests({
+            getTauriFetch: async () => fetchSpy as unknown as typeof fetch,
+            invoke: invoke as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+            isTauriRuntime: () => true,
+        });
+
+        for (const url of ['https://other.example.net/dav', 'http://saved.example.com/dav', 'https://saved.example.com:8443/dav']) {
+            fetchSpy.mockClear();
+            await SyncService.testWebDavConnection({ url, username: 'alice', hasPassword: true, allowInsecureHttp: true }).catch(() => undefined);
+            for (const [, init] of fetchSpy.mock.calls) {
+                expect(JSON.stringify((init as RequestInit | undefined)?.headers ?? {})).not.toContain('YWxpY2U6c3RvcmVkLXNlY3JldA==');
+            }
+        }
+        expect(fetchSpy).toHaveBeenCalled();
+    });
+
     it('falls back to the stored WebDAV password when the form field is empty after a restart (#899)', async () => {
         const { fetchSpy } = createTestWebdavCapabilityFetch();
         const invoke = vi.fn(async (command: string) => {
             if (command === 'get_webdav_password') return 'stored-secret';
+            if (command === 'get_webdav_config') return { url: 'https://example.com/remote.php/dav/files/user', username: 'alice', hasPassword: true };
             throw new Error(`unexpected command: ${command}`);
         });
         __syncServiceTestUtils.setDependenciesForTests({

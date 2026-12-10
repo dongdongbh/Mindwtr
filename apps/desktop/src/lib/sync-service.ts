@@ -733,11 +733,22 @@ function resolveRequestedDropboxCredentialHandleAtExecution(
     return pendingHandle;
 }
 
+function webdavOrigin(url: string | undefined): string | null {
+    try {
+        return new URL((url ?? '').trim()).origin;
+    } catch {
+        return null;
+    }
+}
+
 async function resolveWebdavPassword(config: WebDavConfig): Promise<string> {
     if (typeof config.password === 'string') return config.password;
     if (config.hasPassword === false) return '';
     if (!isTauriRuntimeEnv()) return '';
-    const stored = await invokeSyncNative<string>('get_webdav_password').catch(() => null);
+    const saved = await invokeSyncNative<WebDavConfig>('get_webdav_config').catch(() => null);
+    const requestedOrigin = webdavOrigin(config.url);
+    if (saved && (requestedOrigin === null || requestedOrigin !== webdavOrigin(saved.url))) return '';
+    const stored = saved ? await invokeSyncNative<string>('get_webdav_password').catch(() => null) : null;
     if (stored !== null && (stored || !config.hasPassword)) return stored;
     void logWarn('Saved WebDAV password unavailable', {
         scope: 'sync', extra: { releaseCheck: 'v1.3.10/webdav-password-read', outcome: 'unavailable' },
