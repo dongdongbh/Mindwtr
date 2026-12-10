@@ -38,6 +38,7 @@ export const CLOUD_LOG_MESSAGES = [
     'Capture token created',
     'Capture webhook request accepted',
     'Capture webhook replay ignored',
+    'Cloud dropped expired tombstones from the stored data',
     'Cloud quick-add capture saved',
     'Cloud refused a queued Focus star on activation',
     'Cloud task Focus write policy applied',

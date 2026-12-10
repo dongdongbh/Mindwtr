@@ -8,6 +8,8 @@ Changes collected since the latest stable release.
 
 - Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
 
+- Self-hosted: sync no longer repeats without end once you have an item deleted more than 90 days ago. The server now drops deleted items older than 90 days, as the apps already do. Before, the server kept them, every sync uploaded all your data again, and the app started another sync right away.
+
 - Self-hosted: `POST /v1/tasks` and `PATCH /v1/tasks/<id>` now answer with a 400 error that names the field when a value has the wrong type, such as `"tags": "work"` or a number as the description. Before, the server saved the wrong type or failed with a 500 error.
 
 - Self-hosted: behind a trusted reverse proxy, the server now finds the client address by reading `X-Forwarded-For` from the right and skipping the addresses in `MINDWTR_CLOUD_TRUSTED_PROXY_IPS`. Before, it used the leftmost address, which a client can set to anything, so changing it on each request got past the limit on failed sign-in attempts. If requests pass through more than one proxy, list every proxy address in `MINDWTR_CLOUD_TRUSTED_PROXY_IPS`.

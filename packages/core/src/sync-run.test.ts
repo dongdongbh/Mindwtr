@@ -5881,6 +5881,46 @@ describe('cloud follow-up after a default-off settings group is switched on with
     });
 });
 
+describe('cloud sync against a server that keeps tombstones past the retention window', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: NOW }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const daysBeforeNow = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+    const runAgainstMergingServer = async (tombstoneAgeDays: number) => {
+        const local = createData([createTask('t-live', 'Live task')]);
+        const deletedAt = daysBeforeNow(tombstoneAgeDays);
+        const tombstone = { ...createTask('t-deleted', 'Deleted task'), createdAt: deletedAt, updatedAt: deletedAt, deletedAt } as Task;
+        const remote = createData(mergeAppData(createData([...local.tasks, tombstone]), createData()).tasks);
+        const { harness, io, hooks, run } = createHarness({ local, remote });
+        io.writeRemote = vi.fn(async (incoming: AppData) => {
+            const merged = mergeAppDataWithStats(harness.remote ?? createData(), incoming, { nowIso: NOW.toISOString() }).data;
+            const incomingOnly = mergeAppDataWithStats(createData(), incoming, { nowIso: NOW.toISOString() }).data;
+            harness.remote = cloneAppData(merged);
+            return { fingerprint: `fp-${vi.mocked(io.writeRemote).mock.calls.length}`, serverMergedRemoteData: !areSyncPayloadsEqual(merged, incomingOnly) };
+        });
+        for (let cycle = 0; cycle < 2; cycle += 1) {
+            expect((await run()).success).toBe(true);
+            harness.inMemory = cloneAppData(harness.persisted);
+        }
+        return { harness, io, hooks };
+    };
+
+    it('stops uploading and asking for follow-ups once the only difference is an expired tombstone', async () => {
+        const { harness, io, hooks } = await runAgainstMergingServer(120);
+
+        expect(vi.mocked(io.writeRemote).mock.calls.length).toBeLessThanOrEqual(1);
+        expect(hooks.requestFollowUp).not.toHaveBeenCalled();
+        expect(harness.persisted.tasks.map((task) => task.id)).toEqual(['t-live']);
+    });
+
+    it('keeps a tombstone that is still inside the retention window', async () => {
+        const { harness, hooks } = await runAgainstMergingServer(30);
+
+        expect(hooks.requestFollowUp).not.toHaveBeenCalled();
+        expect(harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-deleted', 't-live']);
+        expect(harness.remote?.tasks.map((task) => task.id).sort()).toEqual(['t-deleted', 't-live']);
+    });
+});
+
 describe('mid-sync device-local and opted-out settings preservation', () => {
     const captureRestoreLines = () => {
         const lines: LogPayload[] = [];

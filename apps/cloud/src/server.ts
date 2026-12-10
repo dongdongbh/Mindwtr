@@ -27,6 +27,7 @@ import {
     buildQuickAddParseOptions,
     parseQuickAdd,
     parseSyncDocument,
+    purgeExpiredTombstones,
     planAppDataTaskUpdate,
     planAreaColorChange,
     planSectionMoveToProject,
@@ -1212,6 +1213,16 @@ export function resolveServerMergeTimestamp(..._dataSets: AppData[]): string {
     return new Date().toISOString();
 }
 
+const countRemovedExpiredTombstones = (purge: ReturnType<typeof purgeExpiredTombstones>): number => (
+    purge.removedTaskTombstones
+    + purge.removedProjectTombstones
+    + purge.removedSectionTombstones
+    + purge.removedAreaTombstones
+    + purge.removedPersonTombstones
+    + purge.removedAttachmentTombstones
+    + purge.removedSavedFilterTombstones
+);
+
 function isProjectPurgePatch(bodyRecord: Record<string, unknown>): boolean {
     return typeof bodyRecord.purgedAt === 'string' && bodyRecord.purgedAt.trim().length > 0;
 }
@@ -1776,8 +1787,16 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 const mergeResult = mergeAppDataWithStats(existingData, incomingData, {
                                     nowIso: mergeTimestamp,
                                 });
+                                const storedPurge = purgeExpiredTombstones(mergeResult.data, mergeTimestamp);
+                                const removedExpiredCount = countRemovedExpiredTombstones(storedPurge);
+                                if (removedExpiredCount > 0) {
+                                    logInfo('Cloud dropped expired tombstones from the stored data', {
+                                        releaseCheck: 'v1.4.0/cloud-expired-tombstone-purge',
+                                        count: removedExpiredCount,
+                                    });
+                                }
                                 throwIfRequestAborted(requestAbortController.signal);
-                                writeCloudData(filePath, mergeResult.data, {
+                                writeCloudData(filePath, storedPurge.data, {
                                     assertStorageRoot,
                                     publication,
                                 });
@@ -1801,8 +1820,8 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                     settings: {},
                                 }, incomingData, { nowIso: mergeTimestamp });
                                 const serverMergedRemoteData = !areSyncPayloadsEqual(
-                                    sanitizeAppDataForRemote(mergeResult.data),
-                                    sanitizeAppDataForRemote(incomingOnlyMerge.data),
+                                    sanitizeAppDataForRemote(storedPurge.data),
+                                    sanitizeAppDataForRemote(purgeExpiredTombstones(incomingOnlyMerge.data, mergeTimestamp).data),
                                 );
                                 return jsonResponse({
                                     ok: true,

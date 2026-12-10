@@ -35,6 +35,7 @@ import { isHostResponseTooLargeError } from './http-utils';
 import { flushPendingSave, useTaskStore } from './store';
 import { getStoreListenerCount } from './store-notify-profiler';
 import { markArchiveRetentionSyncCompleted } from './store-archive-retention';
+import { purgeExpiredTombstones } from './sync-tombstones';
 import {
     assertNoPendingAttachmentContentReplacements,
     assertNoPendingAttachmentUploads,
@@ -1150,6 +1151,10 @@ class SharedSyncRunMachine {
         });
     }
 
+    private rememberRemoteForCompare(data: AppData | null): void {
+        this.state.remoteDataForCompare = data ? purgeExpiredTombstones(data, this.nowIso()).data : null;
+    }
+
     private async readRemoteForCycle(requireMutationFence = false): Promise<AppData | null> {
         if (requireMutationFence) {
             await this.ensureRemoteMutationFence();
@@ -1157,7 +1162,7 @@ class SharedSyncRunMachine {
         if (this.state.readCheckRemoteData !== undefined) {
             const data = this.state.readCheckRemoteData;
             this.state.readCheckRemoteData = undefined;
-            this.state.remoteDataForCompare = data;
+            this.rememberRemoteForCompare(data);
             return data;
         }
         if (this.state.localOnlyUploadFingerprint) {
@@ -1182,7 +1187,7 @@ class SharedSyncRunMachine {
             if (this.backend === 'webdav') {
                 this.state.webdavRemoteCorrupted = false;
             }
-            this.state.remoteDataForCompare = data;
+            this.rememberRemoteForCompare(data);
             return data;
         } catch (error) {
             if (this.backend === 'webdav' && isWebdavInvalidJsonError(error)) {

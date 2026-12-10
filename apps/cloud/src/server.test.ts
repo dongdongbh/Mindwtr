@@ -2788,6 +2788,51 @@ describe('cloud server api', () => {
         expect(stored.tasks.map((task) => task.id)).toEqual(['server-only']);
     });
 
+    test('drops an expired tombstone from PUT /v1/data so a client that purged it is not asked to sync again', async () => {
+        const expiredAt = new Date(Date.now() - 120 * 24 * 60 * 60 * 1000).toISOString();
+        const liveTask = makeTestTask({ id: 'live-task', title: 'Live task' });
+        const expiredTombstone = makeTestTask({
+            id: 'expired-tombstone',
+            title: 'Deleted long ago',
+            deletedAt: expiredAt,
+            updatedAt: expiredAt,
+        });
+        const put = async (tasks: Task[]) => {
+            const response = await fetch(`${baseUrl}/v1/data`, {
+                method: 'PUT',
+                headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ tasks, projects: [], sections: [], areas: [], settings: {} } satisfies AppData),
+            });
+            expect(response.status).toBe(200);
+            return response.json();
+        };
+
+        const captured: string[] = [];
+        const stdoutSpy = spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+            captured.push(String(chunk));
+            return true;
+        });
+        let tombstonePut: { serverMergedRemoteData?: boolean };
+        let purgedClientPut: { serverMergedRemoteData?: boolean };
+        try {
+            tombstonePut = await put([liveTask, expiredTombstone]);
+            purgedClientPut = await put([liveTask]);
+        } finally {
+            stdoutSpy.mockRestore();
+        }
+
+        expect(tombstonePut.serverMergedRemoteData).toBe(false);
+        expect(purgedClientPut.serverMergedRemoteData).toBe(false);
+        const proof = captured.join('').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+            .filter((entry) => entry.message === 'Cloud dropped expired tombstones from the stored data');
+        expect(proof.map((entry) => entry.context)).toEqual([
+            { releaseCheck: 'v1.4.0/cloud-expired-tombstone-purge', count: 1 },
+        ]);
+        const getResponse = await fetch(`${baseUrl}/v1/data`, { headers: authHeaders });
+        const stored = await getResponse.json() as AppData;
+        expect(stored.tasks.map((task) => task.id)).toEqual(['live-task']);
+    });
+
     test('does not mark PUT /v1/data when the stored copy only differs in a settings group that is not synced', async () => {
         const put = async (data: AppData) => {
             const response = await fetch(`${baseUrl}/v1/data`, {
@@ -4504,8 +4549,8 @@ describe('cloud server api', () => {
     });
 
     test('purges deleted REST projects with refcounted remote attachment cleanup', async () => {
-        const iso = '2026-01-01T00:00:00.000Z';
-        const purgeIso = '2026-01-02T00:00:00.000Z';
+        const iso = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+        const purgeIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         const projectOnlyCloudKey = 'attachments/project-only.bin';
         const sharedCloudKey = 'attachments/shared.bin';
         const attachmentBase = {
@@ -6831,6 +6876,8 @@ describe('cloud server api', () => {
 
     test('keeps a nearby legacy delete during /v1/data merge', async () => {
         const base = { projects: [], sections: [], areas: [], settings: {} };
+        const recentBaseMs = Date.now() - 24 * 60 * 60 * 1000;
+        const recentAt = (offsetMs: number) => new Date(recentBaseMs + offsetMs).toISOString();
         const taskId = 'merge-race-live-wins';
 
         const seed = await fetch(`${baseUrl}/v1/data`, {
@@ -6845,8 +6892,8 @@ describe('cloud server api', () => {
                     id: taskId,
                     title: 'Live task',
                     status: 'inbox',
-                    createdAt: '2026-01-01T00:00:00.000Z',
-                    updatedAt: '2026-01-01T00:00:00.100Z',
+                    createdAt: recentAt(0),
+                    updatedAt: recentAt(100),
                 }],
             }),
         });
@@ -6864,9 +6911,9 @@ describe('cloud server api', () => {
                     id: taskId,
                     title: 'Live task',
                     status: 'inbox',
-                    createdAt: '2026-01-01T00:00:00.000Z',
-                    updatedAt: '2026-01-01T00:00:00.000Z',
-                    deletedAt: '2026-01-01T00:00:00.000Z',
+                    createdAt: recentAt(0),
+                    updatedAt: recentAt(0),
+                    deletedAt: recentAt(0),
                 }],
             }),
         });
@@ -6879,12 +6926,14 @@ describe('cloud server api', () => {
         const body = await getResponse.json();
         const mergedTask = (body.tasks as Array<{ id: string; updatedAt: string; deletedAt?: string }>).find((task) => task.id === taskId);
         expect(mergedTask).toBeTruthy();
-        expect(mergedTask?.deletedAt).toBe('2026-01-01T00:00:00.000Z');
-        expect(mergedTask?.updatedAt).toBe('2026-01-01T00:00:00.000Z');
+        expect(mergedTask?.deletedAt).toBe(recentAt(0));
+        expect(mergedTask?.updatedAt).toBe(recentAt(0));
     });
 
     test('keeps a slightly newer legacy delete during /v1/data merge', async () => {
         const base = { projects: [], sections: [], areas: [], settings: {} };
+        const recentBaseMs = Date.now() - 24 * 60 * 60 * 1000;
+        const recentAt = (offsetMs: number) => new Date(recentBaseMs + offsetMs).toISOString();
         const taskId = 'merge-race-delete-wins';
 
         const seed = await fetch(`${baseUrl}/v1/data`, {
@@ -6899,9 +6948,9 @@ describe('cloud server api', () => {
                     id: taskId,
                     title: 'Task deleted later',
                     status: 'inbox',
-                    createdAt: '2026-01-01T00:00:00.000Z',
-                    updatedAt: '2026-01-01T00:00:00.100Z',
-                    deletedAt: '2026-01-01T00:00:00.100Z',
+                    createdAt: recentAt(0),
+                    updatedAt: recentAt(100),
+                    deletedAt: recentAt(100),
                 }],
             }),
         });
@@ -6919,8 +6968,8 @@ describe('cloud server api', () => {
                     id: taskId,
                     title: 'Task deleted later',
                     status: 'inbox',
-                    createdAt: '2026-01-01T00:00:00.000Z',
-                    updatedAt: '2026-01-01T00:00:00.000Z',
+                    createdAt: recentAt(0),
+                    updatedAt: recentAt(0),
                 }],
             }),
         });
@@ -6933,8 +6982,8 @@ describe('cloud server api', () => {
         const body = await getResponse.json();
         const mergedTask = (body.tasks as Array<{ id: string; updatedAt: string; deletedAt?: string }>).find((task) => task.id === taskId);
         expect(mergedTask).toBeTruthy();
-        expect(mergedTask?.deletedAt).toBe('2026-01-01T00:00:00.100Z');
-        expect(mergedTask?.updatedAt).toBe('2026-01-01T00:00:00.100Z');
+        expect(mergedTask?.deletedAt).toBe(recentAt(100));
+        expect(mergedTask?.updatedAt).toBe(recentAt(100));
     });
 });
 
