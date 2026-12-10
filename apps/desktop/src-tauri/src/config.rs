@@ -1799,7 +1799,7 @@ where
     )
 }
 
-fn read_config_toml_optional_strict(path: &Path) -> Result<AppConfigToml, String> {
+pub(crate) fn read_config_toml_optional_strict(path: &Path) -> Result<AppConfigToml, String> {
     match fs::read_to_string(path) {
         Ok(raw) => {
             if raw.trim().is_empty() {

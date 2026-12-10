@@ -4199,6 +4199,27 @@ fn get_legacy_data_json_path(app: &tauri::AppHandle) -> PathBuf {
         .join(DATA_FILE_NAME)
 }
 
+fn write_missing_config_file(
+    config_path: &Path,
+    secrets_path: &Path,
+    sync_path: Option<String>,
+) -> Result<(), String> {
+    if config_path.exists() {
+        return Ok(());
+    }
+    let Ok(mut config) = crate::config::read_config_toml_optional_strict(secrets_path) else {
+        log::warn!("Config bootstrap left an unreadable secrets file alone extra.releaseCheck=v1.4.0/desktop-config-bootstrap-secrets outcome=skipped-unreadable");
+        return Ok(());
+    };
+    let kept_secrets = config != AppConfigToml::default();
+    config.sync_path = sync_path;
+    write_config_files(config_path, secrets_path, &config)?;
+    if kept_secrets {
+        log::info!("Config bootstrap kept the existing secrets extra.releaseCheck=v1.4.0/desktop-config-bootstrap-secrets outcome=kept");
+    }
+    Ok(())
+}
+
 fn bootstrap_storage_layout(app: &tauri::AppHandle) -> Result<(), String> {
     let config_dir = get_config_dir(app);
     let data_dir = get_data_dir(app);
@@ -4214,14 +4235,11 @@ fn bootstrap_storage_layout(app: &tauri::AppHandle) -> Result<(), String> {
         None => LegacyAppConfigJson::default(),
     };
 
-    let config_path = get_config_path(app);
-    if !config_path.exists() {
-        let config = AppConfigToml {
-            sync_path: legacy_config.sync_path.clone(),
-            ..AppConfigToml::default()
-        };
-        write_config_files(&config_path, &get_secrets_path(app), &config)?;
-    }
+    write_missing_config_file(
+        &get_config_path(app),
+        &get_secrets_path(app),
+        legacy_config.sync_path.clone(),
+    )?;
 
     let data_path = get_data_path(app);
     cleanup_stale_data_json_backup(&data_path)?;
@@ -6394,6 +6412,65 @@ fn parse_json_relaxed(raw: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_config_bootstrap_keeps_existing_secrets() {
+        let temporary = tempfile::tempdir().unwrap();
+        let config_path = temporary.path().join(CONFIG_FILE_NAME);
+        let secrets_path = temporary.path().join(SECRETS_FILE_NAME);
+        fs::write(
+            &secrets_path,
+            "external_calendars = '[{\"url\":\"https://calendar.example.invalid/feed.ics\"}]'\n",
+        )
+        .unwrap();
+
+        write_missing_config_file(&config_path, &secrets_path, Some("/sync".to_string())).unwrap();
+
+        assert!(config_path.exists());
+        let secrets = fs::read_to_string(&secrets_path).expect("secrets.toml survives");
+        assert!(secrets.contains("https://calendar.example.invalid/feed.ics"));
+        let config =
+            crate::config::read_config_files_verified(&config_path, &secrets_path).unwrap();
+        assert_eq!(config.sync_path.as_deref(), Some("/sync"));
+    }
+
+    #[test]
+    fn missing_config_bootstrap_keeps_secrets_the_app_published() {
+        let temporary = tempfile::tempdir().unwrap();
+        let config_path = temporary.path().join(CONFIG_FILE_NAME);
+        let secrets_path = temporary.path().join(SECRETS_FILE_NAME);
+        let calendars = "[{\"url\":\"https://calendar.example.invalid/feed.ics\"}]".to_string();
+        write_config_files(
+            &config_path,
+            &secrets_path,
+            &AppConfigToml {
+                external_calendars: Some(calendars.clone()),
+                ..AppConfigToml::default()
+            },
+        )
+        .unwrap();
+        fs::remove_file(&config_path).unwrap();
+
+        write_missing_config_file(&config_path, &secrets_path, None).unwrap();
+
+        let config = crate::config::read_config_files_verified(&config_path, &secrets_path)
+            .expect("the recreated pair reads");
+        assert_eq!(config.external_calendars, Some(calendars));
+    }
+
+    #[test]
+    fn missing_config_bootstrap_leaves_an_unreadable_secrets_file_alone() {
+        let temporary = tempfile::tempdir().unwrap();
+        let config_path = temporary.path().join(CONFIG_FILE_NAME);
+        let secrets_path = temporary.path().join(SECRETS_FILE_NAME);
+        let unreadable = "external_calendars = [\n";
+        fs::write(&secrets_path, unreadable).unwrap();
+
+        write_missing_config_file(&config_path, &secrets_path, None).unwrap();
+
+        assert!(!config_path.exists());
+        assert_eq!(fs::read_to_string(&secrets_path).unwrap(), unreadable);
+    }
 
     #[test]
     fn read_task_mutation_data_preloads_per_section_flow_sections_and_waiting_siblings() {

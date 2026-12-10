@@ -30,6 +30,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
+- Desktop: when config.toml is missing, for example after you deleted it by hand, the app makes a new one and keeps secrets.toml. Your calendar feed links, Local API and MCP tokens, and passwords saved in that file stay. Before, the next start deleted secrets.toml.
+
 - iOS: in Daily Review, Follow up today on a waiting task is now a button, as on Android. It sets the task's review date to today. Before, it was plain text, and tapping it opened the task editor instead.
 
 - iOS: when the app icon badge cannot be updated, Mindwtr tries again at the next refresh. Before, the badge could keep an old count until the number of tasks changed.
