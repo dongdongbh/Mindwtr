@@ -11121,6 +11121,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private var watchLifecycleLease: NativeTaskAIEditorLease?
+    private var watchContextConcealed = false
     private var watchAudioRetries: [String: (body: String, after: Date)] = [:]
 
     private var productionWidgetFamilySelection: NativeLaunchSelection? {
@@ -11149,8 +11150,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var watchEligible: Bool {
         workspaceAdmissionsOpen && NativeWatchSelection.admits(trustedSearchSelection, bundleIdentifier: Bundle.main.bundleIdentifier)
             && host?.workspaceMode == .personal
-            && appLock.enabled == false && !appLockConcealed && !appLockActive && !appLockRecoveryPending
+            && NativeWatchAppLock.admitsIntake(concealed: appLockConcealed, active: appLockActive, recoveryPending: appLockRecoveryPending)
             && MindwtrWatchConnectivityReceiver.shared.isAvailable
+    }
+
+    private var watchPublicationEligible: Bool {
+        watchEligible && NativeWatchAppLock.admitsPublication(enabled: appLock.enabled, concealed: appLockConcealed,
+                                                              active: appLockActive, recoveryPending: appLockRecoveryPending)
     }
 
     func watchCommandsChanged() {
@@ -11215,6 +11221,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
             if !settled.isEmpty {
+                if appLock.enabled != false {
+                    _ = try? await owner.host.call("logLine", argumentsJSON: json([
+                        "Native iOS Watch captures saved with App Lock on", try json([
+                            "releaseCheck": "v1.4.0/ios-watch-intake-app-lock", "outcome": "saved", "count": settled.count]),
+                    ]))
+                }
                 for source in sources where settled.contains(source.name) {
                     if try decode(source.body).text("kind") == "audio" {
                         try await receiver.retirePendingAudio(for: source)
@@ -11231,9 +11243,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard watchIntakeCurrent(owner), lease.isCurrent else { return }
             let watchAppAbsent = await receiver.watchAppAbsent()
             guard !watchAppAbsent, watchIntakeCurrent(owner), lease.isCurrent else { return }
+            guard watchPublicationEligible else {
+                guard !watchContextConcealed else { return }
+                try await receiver.updateApplicationContext(NativeWatchSnapshot.concealed().applicationContext(), isCurrent: { lease.isCurrent })
+                watchContextConcealed = true
+                _ = try? await owner.host.call("logLine", argumentsJSON: json([
+                    "Native iOS Watch tasks hidden for App Lock", try json([
+                        "releaseCheck": "v1.4.0/ios-watch-intake-app-lock", "outcome": "concealed"]),
+                ]))
+                return
+            }
             let snapshot = try await owner.host.watchSnapshot()
-            guard watchIntakeCurrent(owner), lease.isCurrent else { return }
+            guard watchPublicationEligible, watchIntakeCurrent(owner), lease.isCurrent else { return }
             try await receiver.updateApplicationContext(snapshot.applicationContext(), isCurrent: { lease.isCurrent })
+            watchContextConcealed = false
             _ = try? await owner.host.call("logLine", argumentsJSON: json([
                 "Native iOS Watch context published", try json([
                     "releaseCheck": "v1.3.9/ios-watch-publication", "outcome": "submitted"]),

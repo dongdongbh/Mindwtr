@@ -14,3 +14,13 @@ public enum NativeWatchSelection {
         }
     }
 }
+
+public enum NativeWatchAppLock {
+    public static func admitsIntake(concealed: Bool, active: Bool, recoveryPending: Bool) -> Bool {
+        !concealed && !active && !recoveryPending
+    }
+
+    public static func admitsPublication(enabled: Bool?, concealed: Bool, active: Bool, recoveryPending: Bool) -> Bool {
+        enabled == false && admitsIntake(concealed: concealed, active: active, recoveryPending: recoveryPending)
+    }
+}

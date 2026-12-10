@@ -39,3 +39,13 @@ public struct NativeWatchSnapshot: Sendable {
         return true
     }
 }
+
+extension NativeWatchSnapshot {
+    public static func concealed(now: Date = Date()) throws -> NativeWatchSnapshot {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let context: [String: Any] = ["protocolVersion": 1, "generatedAt": formatter.string(from: now), "focus": [Any](),
+            "pomodoro": ["phase": "focus", "isRunning": false, "remainingSeconds": 0, "completionAlert": false]]
+        return try NativeWatchSnapshot(json: String(decoding: try JSONSerialization.data(withJSONObject: context), as: UTF8.self))
+    }
+}
