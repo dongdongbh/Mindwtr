@@ -435,7 +435,7 @@ const recordAttachmentUploadFailure = (
                 + ` [attempt ${failure.attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`,
         );
     }
-    deps.logSyncWarning(failure.logMessage);
+    deps.logSyncWarning(failure.logMessage, undefined, failure.logFields);
     return failure;
 };
 

@@ -2890,9 +2890,10 @@ describe('attachment sync', () => {
       ['a blocked content type', 400, 'Blocked attachment content type: application/x-msdownload'],
       ['a body over the server limit', 413, undefined],
     ] as const)(
-      'marks a cloud attachment unrecoverable on the third answer of %s',
+      'keeps a never-uploaded cloud attachment on this device only on the third answer of %s',
       async (_label, status, serverMessage) => {
         await rejectUploadsWith(status, serverMessage);
+        const core = await import('@mindwtr/core');
         const appData = refusedData();
 
         for (let cycle = 0; cycle < 2; cycle += 1) {
@@ -2901,11 +2902,15 @@ describe('attachment sync', () => {
         }
 
         const { didMutate, data } = syncResult(await runCloudUpload(appData), appData);
-        expect(didMutate).toBe(true);
+        expect(didMutate).toBe(false);
         const attachment = data.tasks[0].attachments?.[0];
-        expect(attachment?.deletedAt).toBeDefined();
-        expect(attachment?.localStatus).toBe('missing');
+        expect(attachment?.deletedAt).toBeUndefined();
+        expect(attachment?.localStatus).toBe('available');
         expect(attachment?.cloudKey).toBeUndefined();
+        expect(core.findPendingAttachmentUploads(data)).toEqual([]);
+
+        await runCloudUpload(appData);
+        expect(vi.mocked(core.cloudPutFile)).toHaveBeenCalledTimes(3);
       },
     );
 

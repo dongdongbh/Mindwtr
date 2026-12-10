@@ -939,7 +939,8 @@ describe('desktop sync attachment backends', () => {
 
             const warnings = JSON.stringify(logSyncWarning.mock.calls);
             expect(putCount(fetcher)).toBe(0);
-            expect(warnings).toContain('marking attachment unrecoverable');
+            expect(warnings).toContain('keeping it on this device only');
+            expect(warnings).toContain('v1.4.0/attachment-upload-refused-terminal');
             expect(warnings).toContain('attachment-1');
             expect(warnings).not.toContain('candidate-proof');
         });
@@ -961,7 +962,7 @@ describe('desktop sync attachment backends', () => {
         );
 
         it.each(FINAL_REFUSALS)(
-            'marks a cloud attachment unrecoverable on the third answer of %s',
+            'keeps a never-uploaded cloud attachment on this device only on the third answer of %s',
             async (_label, status, serverMessage) => {
                 const fetcher = serverRefusal(status, serverMessage);
                 const logSyncWarning = vi.fn();
@@ -970,19 +971,20 @@ describe('desktop sync attachment backends', () => {
 
                 await runCloudUpload(appData, deps);
                 await runCloudUpload(appData, deps);
-                const result = expectFoldedData(await runCloudUpload(appData, deps));
+                const attachment = refusedAttachment(await runCloudUpload(appData, deps), appData);
 
-                const attachment = result.tasks[0].attachments?.[0];
                 expect(attachment?.cloudKey).toBeUndefined();
-                expect(attachment?.localStatus).toBe('missing');
-                expect(attachment?.deletedAt).toBeDefined();
+                expect(attachment?.localStatus).not.toBe('missing');
+                expect(attachment?.deletedAt).toBeUndefined();
                 expect(putCount(fetcher)).toBe(3);
+                expect(findPendingAttachmentUploads(appData)).toHaveLength(0);
 
-                expect(appData.tasks[0].attachments?.[0]?.deletedAt).toBeUndefined();
-
-                expect(findPendingAttachmentUploads(result)).toHaveLength(0);
+                await runCloudUpload(appData, deps);
+                expect(putCount(fetcher)).toBe(3);
                 expect(logSyncWarning).toHaveBeenCalledWith(
-                    expect.stringContaining('marking attachment unrecoverable'),
+                    expect.stringContaining('keeping it on this device only'),
+                    undefined,
+                    { releaseCheck: 'v1.4.0/attachment-upload-refused-terminal', attempts: '3' },
                 );
 
                 expect(JSON.stringify(logSyncWarning.mock.calls)).not.toContain('Blocked');
@@ -1082,6 +1084,8 @@ describe('desktop sync attachment backends', () => {
             expect(fsMocks.remove).not.toHaveBeenCalled();
             expect(logSyncWarning).toHaveBeenCalledWith(
                 expect.stringContaining('keeping the edited content pending'),
+                undefined,
+                undefined,
             );
             expect(logSyncWarning).toHaveBeenCalledWith(
                 'Attachment replacement retained after upload refusal',

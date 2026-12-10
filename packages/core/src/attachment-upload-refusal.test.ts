@@ -84,7 +84,7 @@ describe('never-uploaded attachment refused by the server', () => {
 });
 
 describe('attachment upload failure ledger', () => {
-    it('marks a first upload unrecoverable on the third failure and logs only the id', () => {
+    it('keeps a first upload on this device only on the third failure and logs only the id', () => {
         const ledger = createAttachmentUploadFailureLedger();
         const first = { ...refused };
 
@@ -93,11 +93,42 @@ describe('attachment upload failure ledger', () => {
         expect(ledger.recordFailure(first, 'server_rejected')).toMatchObject({ attempts: 2, reachedLimit: false });
         const third = ledger.recordFailure(first, 'server_rejected');
 
-        expect(third).toMatchObject({ attempts: 3, reachedLimit: true, mutated: true });
-        expect(third.logMessage).toContain('for x [attempt 3/3]; marking attachment unrecoverable');
+        expect(third).toMatchObject({
+            attempts: 3,
+            reachedLimit: true,
+            mutated: false,
+            logFields: { releaseCheck: 'v1.4.0/attachment-upload-refused-terminal', attempts: '3' },
+        });
+        expect(third.logMessage).toContain('for x [attempt 3/3]; keeping it on this device only');
         expect(third.logMessage).not.toContain('p.jpg');
-        expect(first.deletedAt).toBeDefined();
-        expect(first.cloudKey).toBeUndefined();
+        expect(first).toEqual(refused);
+        expect(ledger.mayUpload(first)).toBe(false);
+        expect(isNeverUploadedAttachmentRefusedHere(first)).toBe(true);
+        expect(ledger.mayUpload({ ...first, updatedAt: T1 })).toBe(true);
+    });
+
+    it('keeps a never-uploaded row the server refused live, out of the remote document and not pending', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        const data = doc(task([{ ...refused }]));
+        const row = data.tasks[0]!.attachments![0]!;
+        for (let attempt = 0; attempt < 3; attempt += 1) ledger.recordFailure(row, 'server_file_too_large');
+
+        expect(row.deletedAt).toBeUndefined();
+        expect(row.localStatus).toBe('available');
+        expect(findPendingAttachmentUploads(data)).toEqual([]);
+        expect(sanitizeAppDataForRemote(data).tasks[0]!.attachments ?? []).toEqual([]);
+    });
+
+    it('still marks an uploaded row unrecoverable on the third failure', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        const uploaded = { ...refused, cloudKey: 'attachments/x.jpg' };
+        for (let attempt = 0; attempt < 2; attempt += 1) ledger.recordFailure(uploaded, 'server_rejected');
+        const third = ledger.recordFailure(uploaded, 'server_rejected');
+
+        expect(third).toMatchObject({ reachedLimit: true, mutated: true });
+        expect(third.logMessage).toContain('marking attachment unrecoverable');
+        expect(uploaded.deletedAt).toBeDefined();
+        expect(uploaded.cloudKey).toBeUndefined();
     });
 
     it('keeps a refused replacement pending until its content changes or it uploads', () => {

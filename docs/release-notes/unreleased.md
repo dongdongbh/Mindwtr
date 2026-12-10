@@ -6,6 +6,8 @@ Changes collected since the latest stable release.
 
 - Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart or after you change your sync settings. This works on desktop, Android and iOS.
 
+- Self-hosted: a new attachment the server refuses, for example a file larger than the server allows, now stays on this device after 3 refused tries. Before, the app removed the attachment from the task on every device. The attachment does not appear on your other devices. This works on desktop, Android and iOS.
+
 - Sync: on Dropbox and iCloud, an attachment that fails to download now waits 2 minutes before the app tries it again. Before, the app downloaded the whole file again on every sync, and a few such files could stop other attachments from downloading.
 
 - Self-hosted: sync no longer repeats without end once you have an item deleted more than 90 days ago. The server now drops deleted items older than 90 days, as the apps already do. Before, the server kept them, every sync uploaded all your data again, and the app started another sync right away.

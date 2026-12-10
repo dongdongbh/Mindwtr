@@ -66,6 +66,7 @@ export type UploadFailureOutcome = {
     reachedLimit: boolean;
     mutated: boolean;
     logMessage: string;
+    logFields?: Record<string, string>;
 };
 
 type UploadFailure = { contentIdentity: string; attempts: number };
@@ -92,7 +93,8 @@ export const createAttachmentUploadFailureLedger = () => {
     };
 
     const mayUpload = (attachment: Attachment): boolean => (
-        (matchingFailure(attachment)?.attempts ?? 0) < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
+        !isNeverUploadedAttachmentRefusedHere(attachment)
+        && (matchingFailure(attachment)?.attempts ?? 0) < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
     );
 
     const recordFailure = (attachment: Attachment, reason: string): UploadFailureOutcome => {
@@ -116,6 +118,20 @@ export const createAttachmentUploadFailureLedger = () => {
             };
         }
         failures.delete(attachment.id);
+        const identity = neverUploadedIdentity(attachment);
+        if (identity !== null) {
+            neverUploadedRefusals.set(attachment.id, { identity, attempts: ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS });
+            return {
+                attempts,
+                reachedLimit: true,
+                mutated: false,
+                logMessage: `${message}; keeping it on this device only`,
+                logFields: {
+                    releaseCheck: 'v1.4.0/attachment-upload-refused-terminal',
+                    attempts: String(ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS),
+                },
+            };
+        }
         return {
             attempts,
             reachedLimit: true,

@@ -1210,7 +1210,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
             if (failure.mutated) recordPatch(attachment);
             reportProgress(attachment.id, 'upload', 0, attachment.size ?? 0, 'failed', `Attachment upload refused (${reason}) for ${attachment.id}`
               + ` [attempt ${failure.attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`);
-            files.logAttachmentWarn(failure.logMessage);
+            files.logAttachmentWarn(failure.logMessage, undefined, failure.logFields);
             if (
               failure.reachedLimit
               && !failure.mutated
