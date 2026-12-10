@@ -12,6 +12,7 @@ import {
     isPermanentAttachmentUploadRefusal,
     recordNeverUploadedAttachmentRefusal,
 } from './attachment-upload-refusal';
+import { consoleLogger, setLogger } from './logger';
 
 const T0 = '2026-07-01T00:00:00.000Z';
 const T1 = '2026-07-02T00:00:00.000Z';
@@ -154,5 +155,45 @@ describe('attachment upload failure ledger', () => {
         expect(countNeverUploadedRefusal(refused, { status: 413 }, false)).toBe(false);
         expect(countNeverUploadedRefusal(refused, { status: 413 }, undefined)).toBe(false);
         expect(countNeverUploadedRefusal(refused, { status: 413 }, false)).toBe(true);
+    });
+});
+
+describe('attachment upload give-ups cleared line', () => {
+    const clearLines = (act: () => void): number => {
+        const logged: string[] = [];
+        setLogger((payload) => { logged.push(JSON.stringify(payload)); });
+        try {
+            act();
+        } finally {
+            setLogger(consoleLogger);
+        }
+        return logged.filter((line) => line.includes('v1.4.0/attachment-give-ups-cleared')).length;
+    };
+
+    it('logs only when a live count is reset', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        const uploaded = { ...refused, cloudKey: 'attachments/x.jpg' };
+        const replacement = { ...uploaded, fileHash: 'a'.repeat(64), pendingContentUpload: true };
+        clearAttachmentUploadGiveUps();
+
+        ledger.recordFailure(refused, 'server_rejected');
+        ledger.succeeded(refused.id);
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
+
+        for (let attempt = 0; attempt < 3; attempt += 1) ledger.recordFailure({ ...uploaded }, 'server_rejected');
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
+
+        ledger.recordFailure(replacement, 'server_rejected');
+        expect(ledger.mayUpload({ ...replacement, fileHash: 'b'.repeat(64) })).toBe(true);
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
+
+        ledger.recordFailure(refused, 'server_rejected');
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(1);
+        ledger.succeeded(refused.id);
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
+
+        recordNeverUploadedAttachmentRefusal(refused);
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(1);
+        expect(clearLines(clearAttachmentUploadGiveUps)).toBe(0);
     });
 });

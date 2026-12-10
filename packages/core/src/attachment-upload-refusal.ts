@@ -18,7 +18,7 @@ type NeverUploadedRefusal = { identity: string; attempts: number };
 
 const neverUploadedRefusals = new Map<string, NeverUploadedRefusal>();
 let giveUpGeneration = 0;
-let failuresRecordedSinceClear = false;
+let liveUploadFailures = 0;
 
 type RefusalSubject = Pick<Attachment, 'id' | 'uri' | 'updatedAt' | 'cloudKey' | 'contentRev'>;
 
@@ -39,7 +39,6 @@ export const recordNeverUploadedAttachmentRefusal = (
         ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
     );
     neverUploadedRefusals.set(attachment.id, { identity, attempts });
-    failuresRecordedSinceClear = true;
     return { attempts, reachedLimit: attempts === ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS };
 };
 
@@ -81,14 +80,22 @@ export const createAttachmentUploadFailureLedger = () => {
     const failures = new Map<string, UploadFailure>();
     let generation = giveUpGeneration;
 
-    const matchingFailure = (attachment: Attachment): UploadFailure | undefined => {
+    const currentFailures = (): Map<string, UploadFailure> => {
         if (generation !== giveUpGeneration) {
             failures.clear();
             generation = giveUpGeneration;
         }
-        const failure = failures.get(attachment.id);
+        return failures;
+    };
+
+    const forget = (attachmentId: string): void => {
+        if (currentFailures().delete(attachmentId)) liveUploadFailures -= 1;
+    };
+
+    const matchingFailure = (attachment: Attachment): UploadFailure | undefined => {
+        const failure = currentFailures().get(attachment.id);
         if (!failure || failure.contentIdentity === uploadContentIdentity(attachment)) return failure;
-        failures.delete(attachment.id);
+        forget(attachment.id);
         return undefined;
     };
 
@@ -102,8 +109,8 @@ export const createAttachmentUploadFailureLedger = () => {
             (matchingFailure(attachment)?.attempts ?? 0) + 1,
             ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS,
         );
+        if (!failures.has(attachment.id)) liveUploadFailures += 1;
         failures.set(attachment.id, { contentIdentity: uploadContentIdentity(attachment), attempts });
-        failuresRecordedSinceClear = true;
         const message = `Attachment upload failed (${reason}) for ${attachment.id}`
             + ` [attempt ${attempts}/${ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS}]`;
         if (attempts < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS) {
@@ -117,7 +124,7 @@ export const createAttachmentUploadFailureLedger = () => {
                 logMessage: `${message}; keeping the edited content pending and the remote copy unchanged`,
             };
         }
-        failures.delete(attachment.id);
+        forget(attachment.id);
         const identity = neverUploadedIdentity(attachment);
         if (identity !== null) {
             neverUploadedRefusals.set(attachment.id, { identity, attempts: ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS });
@@ -141,17 +148,18 @@ export const createAttachmentUploadFailureLedger = () => {
     };
 
     const succeeded = (attachmentId: string): void => {
-        failures.delete(attachmentId);
+        forget(attachmentId);
     };
 
     return { mayUpload, recordFailure, succeeded };
 };
 
 export const clearAttachmentUploadGiveUps = (): void => {
+    const resetsLiveCounts = neverUploadedRefusals.size > 0 || liveUploadFailures > 0;
     neverUploadedRefusals.clear();
+    liveUploadFailures = 0;
     giveUpGeneration += 1;
-    if (!failuresRecordedSinceClear) return;
-    failuresRecordedSinceClear = false;
+    if (!resetsLiveCounts) return;
     logInfo('Attachment upload retries reset after a sync settings change', {
         scope: 'sync',
         force: true,
