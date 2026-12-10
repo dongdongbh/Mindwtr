@@ -453,9 +453,9 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Sync
 
-- Reach: Settings › Sync. Backends: WebDAV, self-hosted cloud, and File Sync (Select Folder). It has Test connection, Allow insecure connections (HTTP), Save, Sync now, and sync history.
+- Reach: Settings › Sync. Backends: WebDAV, self-hosted cloud, and File Sync (Select Folder). It has Test connection, Allow insecure connections (HTTP), Save, Sync now, sync history, and Recovery snapshots.
 - Shortcuts: Pull down on a list to sync.
-- Selectors: `sync-url`, `sync-username`, `sync-token`, `sync-save`, `sync-now`, `sync-status`, `sync-error`, `sync-select-folder`, `sync-history`
+- Selectors: `sync-url`, `sync-username`, `sync-token`, `sync-save`, `sync-now`, `sync-status`, `sync-error`, `sync-select-folder`, `sync-history`, `recovery-snapshots-disclosure`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SyncSettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostSyncLock.kt`, `apps/android-native/bundle/host-sync.ts`
 - Checks: `apps/android-native/scripts/check-sync-device.mjs`, `apps/android-native/scripts/check-bgsync-device.mjs`, `apps/android-native/scripts/check-file-sync-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PullSyncFailureTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostSyncLockTest.kt`
 - Notes: The password is sealed in secure storage and never logged. Background sync runs every 15 minutes and skips during a failure cooldown.
@@ -478,8 +478,8 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Data: backup, import, and recovery
 
-- Reach: Settings › Data. It has Export Backup, Merge Backup, Import from Todoist, Mindwtr CSV import, Getting Started content, and Recovery snapshots.
-- Selectors: `data-transfer-export`, `data-transfer-merge`, `recovery-snapshots-disclosure`, `backup-disclosure`, `import-disclosure`, `import-guide-link`, `add-getting-started-content`
+- Reach: Settings › Data. It has Export Backup, Merge Backup, Import from Todoist, Mindwtr CSV import, and Getting Started content. Recovery snapshots are under Settings › Sync.
+- Selectors: `data-transfer-export`, `data-transfer-merge`, `backup-disclosure`, `import-disclosure`, `import-guide-link`, `add-getting-started-content`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/DataTransfer.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/BackupOperations.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/RecoverySnapshots.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/DataChannel.kt`
 - Checks: `apps/android-native/scripts/check-data-device.mjs`, `apps/android-native/scripts/check-data-deadlines-device.mjs`, `apps/android-native/scripts/check-data-deadlines2-device.mjs`, `apps/android-native/scripts/check-data-large-import-device.mjs`, `apps/android-native/scripts/check-data-no-undo-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DataFilesTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/BackupOperationsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/RecoverySnapshotsTest.kt`
 - Notes: The four small scripts each run one part of `check-data-device.mjs` through the `D1C_PART` variable. An import toast has Undo that brings the old library back.
