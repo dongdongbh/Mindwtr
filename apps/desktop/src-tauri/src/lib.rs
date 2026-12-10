@@ -154,12 +154,13 @@ use sync::{
     get_dropbox_access_token, get_dropbox_redirect_uri, get_sync_path, is_dropbox_connected,
     promote_staged_dropbox_credentials, read_sync_file, read_sync_file_versioned,
     recover_dropbox_credentials_before_sync_configuration, recover_dropbox_credentials_on_startup,
-    release_file_sync_lease, release_file_sync_leases_for_window,
-    rollback_staged_dropbox_credentials, set_sync_path, sync_fs_abandon_attachment_generation,
-    sync_fs_create_dir, sync_fs_exists, sync_fs_publish_attachment_generation, sync_fs_remove_file,
-    sync_fs_rename, sync_fs_reserve_attachment_generation, sync_fs_stat, test_sync_path,
-    webdav_get_json, webdav_put_json, write_sync_file, DropboxStagedCredentialState,
-    DropboxStartupRecoveryOutcome, FileSyncLeaseState,
+    release_file_sync_lease, release_file_sync_leases_for_page_load,
+    release_file_sync_leases_for_window, rollback_staged_dropbox_credentials, set_sync_path,
+    sync_fs_abandon_attachment_generation, sync_fs_create_dir, sync_fs_exists,
+    sync_fs_publish_attachment_generation, sync_fs_remove_file, sync_fs_rename,
+    sync_fs_reserve_attachment_generation, sync_fs_stat, test_sync_path, webdav_get_json,
+    webdav_put_json, write_sync_file, DropboxStagedCredentialState, DropboxStartupRecoveryOutcome,
+    FileSyncLeaseState,
 };
 use sync::{
     change_sync_encryption_passphrase, disable_sync_encryption, enable_sync_encryption,
@@ -1834,6 +1835,19 @@ pub fn run() {
             _ => {}
         });
     builder
+        .on_page_load(|webview, payload| {
+            let lease_state = webview.app_handle().state::<FileSyncLeaseState>();
+            if let Err(error) = release_file_sync_leases_for_page_load(
+                &lease_state,
+                webview.label(),
+                payload.event(),
+            ) {
+                log::warn!(
+                    "Failed to release File Sync leases for reloaded page {}: {error}",
+                    webview.label()
+                );
+            }
+        })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Focused(_)) {
                 app_lock::focus_changed(window.app_handle());

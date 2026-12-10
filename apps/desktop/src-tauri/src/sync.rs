@@ -5792,6 +5792,37 @@ mod tests {
     }
 
     #[test]
+    fn reloaded_renderer_releases_its_leases_when_the_new_page_starts() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let state = FileSyncLeaseState::default();
+        let _token =
+            acquire_file_sync_lease_for_dir(&state, dir.path(), "main").expect("renderer lease");
+
+        assert_eq!(
+            release_file_sync_leases_for_page_load(
+                &state,
+                "main",
+                tauri::webview::PageLoadEvent::Finished
+            )
+            .expect("finished load"),
+            0
+        );
+        assert_eq!(
+            release_file_sync_leases_for_page_load(
+                &state,
+                "main",
+                tauri::webview::PageLoadEvent::Started
+            )
+            .expect("reload start"),
+            1
+        );
+
+        let next = acquire_file_sync_lease_for_dir(&state, dir.path(), "main")
+            .expect("the reloaded page reacquires the lock");
+        release_file_sync_lease_token(&state, &next, "main").expect("release reloaded lease");
+    }
+
+    #[test]
     fn renderer_teardown_only_releases_leases_owned_by_that_window() {
         let first_dir = tempfile::tempdir().expect("first temp dir");
         let second_dir = tempfile::tempdir().expect("second temp dir");
@@ -15065,6 +15096,21 @@ pub(crate) fn release_file_sync_leases_for_window(
         Some(error) => Err(error),
         None => Ok(released),
     }
+}
+
+pub(crate) fn release_file_sync_leases_for_page_load(
+    state: &FileSyncLeaseState,
+    owner_window_label: &str,
+    event: tauri::webview::PageLoadEvent,
+) -> Result<usize, String> {
+    if event != tauri::webview::PageLoadEvent::Started {
+        return Ok(0);
+    }
+    let released = release_file_sync_leases_for_window(state, owner_window_label)?;
+    if released > 0 {
+        log::info!("File Sync released the leases of a reloaded page extra.releaseCheck=v1.4.0/desktop-file-sync-lease-reload outcome=released count={released}");
+    }
+    Ok(released)
 }
 
 #[tauri::command(async)]

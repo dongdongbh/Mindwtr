@@ -34,6 +34,8 @@ Changes collected since the latest stable release.
 
 - Desktop: File Sync keeps working after a crash or power loss in the middle of a sync. The app renames the leftover `data.json.tmp` in the sync folder to `data.json.tmp.stale-…` and syncs. Before, every sync from that computer failed with "File exists" until you deleted the hidden file by hand.
 
+- Desktop: File Sync keeps working after the window reloads during a sync, for example after Try again on the error screen. Before, every later sync failed with "Sync lock held by another process" until you quit Mindwtr.
+
 - iOS: in Daily Review, Follow up today on a waiting task is now a button, as on Android. It sets the task's review date to today. Before, it was plain text, and tapping it opened the task editor instead.
 
 - iOS: when the app icon badge cannot be updated, Mindwtr tries again at the next refresh. Before, the badge could keep an old count until the number of tasks changed.
