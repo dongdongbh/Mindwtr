@@ -5571,6 +5571,40 @@ describe('cloud server api', () => {
         });
         expect(invalidRecurrencePatch.status).toBe(400);
         expect((await invalidRecurrencePatch.json()).error).toContain('recurrence');
+
+        const wrongTypeCreate = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'Cloud Task', props: { description: 42 } }),
+        });
+        expect(wrongTypeCreate.status).toBe(400);
+        expect((await wrongTypeCreate.json()).error).toContain('description');
+
+        const wrongTypePatches: Array<[string, unknown]> = [
+            ['tags', 'work'],
+            ['tags', [1]],
+            ['contexts', '@home'],
+            ['isFocusedToday', 'yes'],
+            ['pushCount', '2'],
+            ['dueDate', 20260101],
+            ['location', {}],
+        ];
+        for (const [field, value] of wrongTypePatches) {
+            const response = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(created.id)}`, {
+                method: 'PATCH',
+                headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ [field]: value }),
+            });
+            expect(response.status).toBe(400);
+            expect((await response.json()).error).toContain(field);
+        }
+
+        const clearingPatch = await fetch(`${baseUrl}/v1/tasks/${encodeURIComponent(created.id)}`, {
+            method: 'PATCH',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ description: null, dueDate: null, tags: ['#ok'], pushCount: 1, isFocusedToday: false }),
+        });
+        expect(clearingPatch.status).toBe(200);
     });
 
     test('accepts quick-add input longer than the task title limit when the parsed title stays short', async () => {
