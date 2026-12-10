@@ -21,13 +21,27 @@ describe('strict native iOS reminder ownership admission', () => {
         const state = JSON.stringify({ 'task:delivered': { kind: 'delivered', id: 456, firedAtMs: now, signature: signed }, [snoozeName]: snooze });
         expect(Object.keys(readOwnedIosReminderMaps(map, state).state)).toEqual(['task:delivered', snoozeName]);
     });
-    it.each(['PRIVATE', '[]', 'null', '{"task:one":{"id":123}}',
-        JSON.stringify({ 'task:one': { id: 123, signature: signed } }),
+    it.each(['PRIVATE', '[]', 'null', '{"task:one":{"id":"123"}}',
+        JSON.stringify({ 'task:one': { id: 123, signature: `native:${signed}` }, 'task:two': { id: 124, signature: signed } }),
+        JSON.stringify({ 'task:one': { id: 123, signature: signed, extra: 1 } }),
         JSON.stringify({ 'task:one': { id: 2 ** 30, signature: `native:${signed}` } }),
         JSON.stringify({ 'task:one': { id: true, signature: `native:${signed}` } }),
         JSON.stringify({ 'task:one': { id: 123, signature: `native:${signed}`, pending: false } }),
         JSON.stringify({ 'task:one': { id: 123, signature: `native:${signed}`, extra: 1 } })])('refuses malformed/legacy alarm map %#', (raw) => {
         expect(() => readOwnedIosReminderMaps(raw, '{}')).toThrow(unavailable);
+    });
+    it('reads a map the React Native app wrote as empty and plans every reminder afresh', async () => {
+        const rn = JSON.stringify({ 'task:one': { id: 1_765_300_000_000_123, signature: signed },
+            'digest:morning': { id: 42, pending: true }, 'task:two': { id: 7, signature: signed, fireAtMs: now } });
+        expect(readOwnedIosReminderMaps(rn, '{}')).toEqual({ map: {}, state: {} });
+        const inputs: { storedAlarms: string | null }[] = [];
+        const methods = createIosReminderMethods({ capture: () => () => {}, read: async () => [[names[0], rn], [names[1], null]],
+            plan: async (input) => { inputs.push(input); return { ok: true, value: { mode: 'active', cancel: [], schedule: [],
+                writeAhead: null, alarms: '{}', state: '{}', topUpDelayMs: null, clearDelivered: false } }; }, acknowledged: async () => {} });
+        methods.begin(token);
+        const prepared = await methods.prepare(token, true, '[]', '[]');
+        expect(inputs.map((input) => input.storedAlarms)).toEqual([null]);
+        expect(prepared.storedAlarms).toBe(rn);
     });
     it.each(['[]', '{"task:one":{"kind":"unknown","id":123}}',
         JSON.stringify({ [snoozeName]: { ...snooze, id: 123 } }),
@@ -227,6 +241,23 @@ describe('actual iOS effects planning bridge with native-owned storage/effects',
         expect(entry.context).toEqual({ releaseCheck: 'v1.3.5/ios-reminder-apply', outcome: 'confirmed', mode: 'active', scheduled: '1', cancelled: '0' });
         expect(f.log()).not.toContain('PRIVATE'); expect(f.log()).not.toContain('task:one');
     });
+    it('replaces a React Native alarm map with the real shared plan and logs the retirement only after acknowledgment', async () => {
+        const f = fixture(); await f.boot();
+        const rn = JSON.stringify({ 'task:one': { id: 1_765_300_000_000_123, signature: signed }, 'task:gone': { id: 9, pending: true } });
+        f.saved.set(names[0], rn); await f.begin();
+        const result = await f.prepare(); expect(result.ok).toBe(true);
+        expect(result.value.storedAlarms).toBe(rn);
+        expect(result.value.plan.schedule.map((alarm: { key: string }) => alarm.key)).toEqual(['task:one']);
+        expect(result.value.plan.cancel).toEqual([]);
+        expect(Object.keys(JSON.parse(result.value.plan.alarms))).toEqual(['task:one']);
+        expect(JSON.parse(result.value.plan.alarms)['task:one'].signature).toStartWith('native:');
+        expect(f.writes).toEqual([]); expect(f.log()).toBe('');
+        expect(await f.poll(f.state.MindwtrHost.iosReminderAcknowledged(token, 'active', 1, 0))).toEqual({ ok: true, value: null });
+        const lines = f.log().trim().split('\n').map((line) => JSON.parse(line));
+        expect(lines.find((entry) => entry.message === 'Native iOS reminders from the previous app retired')?.context)
+            .toEqual({ releaseCheck: 'v1.4.0/ios-rn-reminder-cleanup', outcome: 'retired', count: '2', scheduled: '1' });
+        expect(f.log()).not.toContain('PRIVATE'); expect(f.log()).not.toContain('task:one'); expect(f.log()).not.toContain('task:gone');
+    });
     it.each(['due', 'start'] as const)('records the %s advance marker only after native scheduling acknowledgment, without task content', async (kind) => {
         const f = fixture(); await f.boot(); if (kind === 'start') f.state.fixture.startAdvance(); else f.state.fixture.advance(); await f.begin();
         const result = await f.prepare();
@@ -259,7 +290,7 @@ describe('actual iOS effects planning bridge with native-owned storage/effects',
     it('never writes malformed/legacy ownership and accepts neither another owner nor stale saves', async () => {
         const f = fixture(); await f.boot(); await f.begin();
         expect(await f.begin()).toEqual({ ok: false, error: unavailable });
-        f.saved.set(names[0], JSON.stringify({ 'task:one': { id: 123, signature: signed } }));
+        f.saved.set(names[0], JSON.stringify({ 'task:one': { id: 123, signature: signed, extra: 1 } }));
         expect(await f.prepare()).toEqual({ ok: false, error: unavailable }); expect(f.writes).toEqual([]); expect(f.log()).toBe('');
         f.saved.set(names[0], null); f.onRead(() => f.state.fixture.save());
         try { expect(await f.prepare()).toEqual({ ok: false, error: unavailable }); expect(f.writes).toEqual([]); }

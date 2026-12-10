@@ -388,7 +388,7 @@ final class ReminderEffectsHostTests: XCTestCase {
     }
     func testMalformedAndLegacyMapsRefuseBeforeAnyStorageOrOSMutation() async throws {
         let initial = try await seed(); await initial.close()
-        let malformed = ["PRIVATE", "[]", "{\"task:task-0\":{\"id\":123,\"signature\":\"legacy\"}}",
+        let malformed = ["PRIVATE", "[]", "{\"task:task-0\":{\"id\":123,\"signature\":\"legacy\",\"extra\":1}}",
             "{\"task:task-0\":{\"id\":1073741824,\"signature\":\"native:{}\"}}"]
         for raw in malformed {
             var object = try saved(); object[alarmName] = raw
@@ -399,6 +399,36 @@ final class ReminderEffectsHostTests: XCTestCase {
             let effects = await port.mutations; XCTAssertEqual(effects.count, 0); XCTAssertEqual(try markers().count, 0)
             await value.close()
         }
+    }
+    func testReactNativeUpgradeRemovesRNAlarmsAndReplacesTheRNMapBeforeScheduling() async throws {
+        let initial = try await seed(); await initial.close()
+        var stored = try saved()
+        stored[alarmName] = try json(["task:task-0": ["id": 1_765_300_000_000_123, "signature": "{\"fireAt\":\"daily:09:00\"}"],
+                                      "digest:morning": ["id": 42, "pending": true]])
+        try Data(try json(stored).utf8).write(to: manifest, options: .atomic)
+        let rnIdentifiers = (0..<62).map { String(1_765_300_000_000_000 + $0) }
+        let rnAlarms = rnIdentifiers.map { reactNativeObservation($0) }
+        let foreign = observation("foreign-pomodoro"), digits = observation("123456")
+        let shown = reactNativeObservation("1765299999999999")
+        await port.setPending(rnAlarms + [foreign, digits]); await port.setDelivered([shown])
+        let value = host(); _ = try await value.start()
+        let result = try object(try await value.reconcileReminders())
+        XCTAssertEqual(result["scheduled"] as? Int, 2)
+        let mutations = await port.mutations
+        XCTAssertEqual(mutations.first?.operation, "pending-remove"); XCTAssertEqual(mutations.first?.identifiers, rnIdentifiers)
+        let pending = try await port.pending(namespace: namespace)
+        XCTAssertEqual(pending.count, 4); XCTAssertTrue(pending.contains(foreign)); XCTAssertTrue(pending.contains(digits))
+        XCTAssertFalse(pending.contains { rnIdentifiers.contains($0.identifier) })
+        let delivered = try await port.delivered(namespace: namespace); XCTAssertEqual(delivered, [shown])
+        let final = try object(try XCTUnwrap(maps()[0]))
+        XCTAssertEqual(Set(final.keys), Set(["task:task-0", "task:task-1"]))
+        XCTAssertTrue(final.values.allSatisfy { (($0 as? [String: Any])?["signature"] as? String)?.hasPrefix("native:") == true })
+        let before = await port.mutations.count, next = try object(try await value.reconcileReminders())
+        XCTAssertEqual(next["scheduled"] as? Int, 0); let after = await port.mutations.count; XCTAssertEqual(after, before)
+    }
+    private func reactNativeObservation(_ identifier: String) -> NativeReminderObservation {
+        let content = UNMutableNotificationContent(); content.userInfo = ["alarmId": identifier]
+        return .read(UNNotificationRequest(identifier: identifier, content: content, trigger: nil), namespace: namespace, deliveredAt: Date())
     }
     func testUnownedSameIdentifierCollisionRefusesBeforeWriteAhead() async throws {
         let value = try await seed(), preview = try object(try await value.readReminderPlan())

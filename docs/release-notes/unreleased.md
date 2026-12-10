@@ -26,6 +26,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the app now opens when config.toml was edited by hand and no longer reads, as long as no Dropbox sign-in was half finished. Before, the window never opened and every launch stopped at startup.
 
+- iOS: after you update from the previous Mindwtr app, task reminders and daily or weekly review reminders are scheduled again. Before, the update left the old app's reminders in place, so new reminders were never scheduled and the old ones kept firing.
+
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.

@@ -3335,7 +3335,13 @@ public final class CoreHost: @unchecked Sendable {
         }
         try await current()
         let permission = try await port.permission(); try await current()
-        let pending = try await port.pending(namespace: namespace); try await current()
+        var pending = try await port.pending(namespace: namespace); try await current()
+        let reactNativeAlarms = pending.filter(\.reactNativeAlarm).map(\.identifier)
+        if !reactNativeAlarms.isEmpty {
+            try await port.removePending(reactNativeAlarms); try await current()
+            pending = try await port.pending(namespace: namespace); try await current()
+            guard !pending.contains(where: \.reactNativeAlarm) else { throw NativeReminderEffects.unavailable }
+        }
         let delivered = try await port.delivered(namespace: namespace); try await current()
         let plan = try await perform(reminderOwned: true) {
             try $0.prepareReminderReconciliation(owner, permission: permission, pending: pending, delivered: delivered)

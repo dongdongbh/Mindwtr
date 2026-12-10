@@ -43,10 +43,19 @@ const parsed = (raw: string | null) => {
     if (!record(value)) throw unavailable();
     return value;
 };
-
+const rnEntry = (entry: unknown) => record(entry) && exact(entry, ['id'], ['signature', 'pending', 'fireAtMs'])
+    && typeof entry.id === 'number' && Number.isFinite(entry.id)
+    && (!Object.hasOwn(entry, 'signature') || typeof entry.signature === 'string' && !entry.signature.startsWith('native:'))
+    && (!Object.hasOwn(entry, 'pending') || entry.pending === true)
+    && (!Object.hasOwn(entry, 'fireAtMs') || typeof entry.fireAtMs === 'number' && Number.isFinite(entry.fireAtMs));
+const rnEntryCount = (map: Record<string, unknown>) => {
+    const entries = Object.values(map);
+    return entries.length > 0 && entries.every(rnEntry) ? entries.length : 0;
+};
 
 export function readOwnedIosReminderMaps(alarms: string | null, state: string | null) {
-    const map = parsed(alarms), native = parsed(state), taken = new Map<number, string>();
+    const stored = parsed(alarms), native = parsed(state), taken = new Map<number, string>();
+    const map = rnEntryCount(stored) > 0 ? {} : stored;
     for (const [name, entry] of Object.entries(map)) {
         if (!ordinary(name) || !record(entry) || !exact(entry, ['id', 'signature'], ['pending']) || !id(entry.id)
             || !signature(entry.signature, true) || Object.hasOwn(entry, 'pending') && entry.pending !== true
@@ -158,6 +167,7 @@ export function createIosReminderMethods(deps: Dependencies) {
     let advanceScheduled = false;
     let startAdvanceScheduled = 0;
     let dateOnlyScheduled = 0;
+    let rnRetired = 0;
     let revision = 0, unsubscribe: (() => void) | null = null, resolvedLanguage: string | null = null;
     const changed = () => { revision += 1; };
     const current = (token: string) => {
@@ -193,6 +203,7 @@ export function createIosReminderMethods(deps: Dependencies) {
             advanceScheduled = false;
             startAdvanceScheduled = 0;
             dateOnlyScheduled = 0;
+            rnRetired = 0;
             const check = deps.capture(); check(); owner = { token, current: check }; return null;
         },
         current(token: string) { current(token); return null; },
@@ -206,6 +217,7 @@ export function createIosReminderMethods(deps: Dependencies) {
                 || entry.length !== 2 || entry[0] !== names[index] || entry[1] !== null && typeof entry[1] !== 'string')) throw unavailable();
             const storedAlarms = values[0][1], storedState = values[1][1];
             const owned = readOwnedIosReminderMaps(storedAlarms, storedState);
+            const retired = rnEntryCount(parsed(storedAlarms));
             zoned = Object.values(owned.map).filter((entry) => record(entry)
                 && Object.hasOwn(JSON.parse(String(entry.signature).slice(7)) as object, 'timeZone')).length;
 
@@ -216,7 +228,8 @@ export function createIosReminderMethods(deps: Dependencies) {
             if (granted) remake.push(...Object.entries(owned.state).filter(([, entry]) => record(entry)
                 && entry.kind === 'snooze' && entry.armed === true && Number(entry.fireAtMs) > nowMs
                 && !pending.has(Number(entry.id)) && !shown.has(Number(entry.id))).map(([name]) => name));
-            const result = await deps.plan({ storedAlarms, storedState, permissionGranted: granted, remake, fired: delivered, shown: delivered })
+            const result = await deps.plan({ storedAlarms: retired > 0 ? null : storedAlarms, storedState, permissionGranted: granted,
+                remake, fired: delivered, shown: delivered })
                 .catch(() => { throw unavailable(); });
             current(token);
             if (!result.ok) throw unavailable();
@@ -228,6 +241,7 @@ export function createIosReminderMethods(deps: Dependencies) {
                 ? result.value.schedule.length : 0;
             dateOnlyScheduled = result.value.schedule.some((alarm) => record(alarm.details.data) && alarm.details.data.dateOnly === 'true')
                 ? result.value.schedule.length : 0;
+            rnRetired = retired;
             return { storedAlarms, storedState, plan: result.value };
         },
         async acknowledge(token: string, mode: string, scheduled: number, cancelled: number, collapsed = 0, rearmed = 0) {
@@ -241,7 +255,10 @@ export function createIosReminderMethods(deps: Dependencies) {
             const advanceConfirmed = advanceScheduled && scheduled > 0; advanceScheduled = false;
             const startAdvanceConfirmed = startAdvanceScheduled > 0 && scheduled >= startAdvanceScheduled; startAdvanceScheduled = 0;
             const dateOnlyConfirmed = dateOnlyScheduled > 0 && scheduled >= dateOnlyScheduled; dateOnlyScheduled = 0;
+            const retiredConfirmed = rnRetired; rnRetired = 0;
             try {
+                if (retiredConfirmed > 0) logInfo('Native iOS reminders from the previous app retired', { scope: 'notifications', force: true,
+                    context: { releaseCheck: 'v1.4.0/ios-rn-reminder-cleanup', outcome: 'retired', count: retiredConfirmed, scheduled } });
                 if (dateOnlyConfirmed) logInfo('Date-only reminder scheduled', { scope: 'notifications', force: true,
                     context: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'scheduled' } });
                 if (advanceConfirmed) logInfo('Advance reminder scheduled', { scope: 'notifications', force: true,

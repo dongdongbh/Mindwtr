@@ -7,12 +7,20 @@ struct NativeReminderObservation: Sendable, Equatable {
     let ownedID: Int?
     let threadIdentifier: String
     let deliveredAtMs: Double?
+    var reactNativeAlarm = false
 
     static func read(_ request: UNNotificationRequest, namespace: String, deliveredAt: Date? = nil) -> Self {
-        Self(identifier: request.identifier,
-             ownedID: NativeReminderRequest.ownedID(identifier: request.identifier,
-                metadata: request.content.userInfo["mindwtrNativeReminder"], namespace: namespace),
-             threadIdentifier: request.content.threadIdentifier, deliveredAtMs: deliveredAt.map { $0.timeIntervalSince1970 * 1000 })
+        let ownedID = NativeReminderRequest.ownedID(identifier: request.identifier,
+            metadata: request.content.userInfo["mindwtrNativeReminder"], namespace: namespace)
+        return Self(identifier: request.identifier, ownedID: ownedID,
+             threadIdentifier: request.content.threadIdentifier, deliveredAtMs: deliveredAt.map { $0.timeIntervalSince1970 * 1000 },
+             reactNativeAlarm: ownedID == nil && isReactNativeAlarm(request))
+    }
+
+    private static func isReactNativeAlarm(_ request: UNNotificationRequest) -> Bool {
+        let identifier = request.identifier
+        return !identifier.isEmpty && identifier.utf8.count <= 20 && identifier.utf8.allSatisfy { (48...57).contains($0) }
+            && request.content.userInfo["alarmId"] as? String == identifier
     }
 }
 
