@@ -56,7 +56,7 @@ describe('desktop Local API URL and authentication boundary', () => {
     expect(calls).toHaveLength(3);
   });
   test('accepts canonical literal loopback origins', () => {
-    for (const value of ['http://127.0.0.1:3000', 'https://127.0.0.1:3000/', 'http://[::1]:3000/']) {
+    for (const value of ['http://127.0.0.1:3000', 'https://127.0.0.1:3000/']) {
       expect(validateLocalApiUrl(value)).toBe(value.replace(/\/$/, ''));
     }
     expect(validateLocalApiUrl('  http://127.0.0.1:3000/  ')).toBe(origin);
@@ -66,7 +66,7 @@ describe('desktop Local API URL and authentication boundary', () => {
     for (const value of ['http://localhost:3000', 'http://127.1:3000', 'http://2130706433:3000', 'http://0x7f000001:3000',
       'http://127.0.0.2:3000', 'http://[::ffff:127.0.0.1]:3000', 'http://example.com', 'ftp://127.0.0.1',
       `http://name:${secret}@127.0.0.1:3000`, `http://127.0.0.1:3000/${secret}`, `http://127.0.0.1:3000?token=${secret}`,
-      `http://127.0.0.1:3000#${secret}`, 'http://127.0.0.1:3000?', 'http://127.0.0.1:65536', '']) {
+      `http://127.0.0.1:3000#${secret}`, 'http://127.0.0.1:3000?', 'http://127.0.0.1:65536', 'http://[::1]:3000/', '']) {
       expect(() => validateLocalApiUrl(value)).toThrow(ValidationError);
       try { validateLocalApiUrl(value); } catch (error) { expect(String(error)).not.toContain(secret); }
     }

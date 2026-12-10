@@ -50,13 +50,13 @@ export const LOCAL_API_UNSUPPORTED_PROJECT_FIELDS = [
 export const validateLocalApiUrl = (value: string): string => {
 
 
-  if (typeof value !== 'string' || !/^https?:\/\/(?:127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/i.test(value.trim())) {
-    throw new ValidationError('Local API URL must be an http(s) origin using literal 127.0.0.1 or [::1], without credentials, path, query, or fragment.');
+  if (typeof value !== 'string' || !/^https?:\/\/127\.0\.0\.1(?::\d+)?\/?$/i.test(value.trim())) {
+    throw new ValidationError('Local API URL must be an http(s) origin using literal 127.0.0.1, without credentials, path, query, or fragment.');
   }
   try {
     return new URL(value.trim()).origin;
   } catch {
-    throw new ValidationError('Invalid Local API URL. Use literal 127.0.0.1 or [::1] and a valid port.');
+    throw new ValidationError('Invalid Local API URL. Use literal 127.0.0.1 and a valid port.');
   }
 };
 

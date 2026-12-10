@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - Self-hosted: the server now refuses an upload that has an area or section with a blank ID, or an area with a blank name, and answers with an error. Before, it saved the upload. Every device then failed to sync, and after a server restart every request failed with "Stored data failed validation".
 
+- MCP server: in desktop Local API mode, an `--api-url` with `[::1]` is now refused at start with a message to use `127.0.0.1`. The desktop Local API listens only on `127.0.0.1`, so before, the README allowed `[::1]` and every request then failed to connect.
+
 - MCP server: in local database mode without `--db`, the server now opens the workspace the desktop app has open. Before, it always opened the default workspace, so an assistant read and changed tasks you could not see in the app.
 
 - Desktop MCP server: task search now reads relative dates the same way as the app's search. `created:>=30d` finds tasks created in the last 30 days, signed amounts such as `due:>=-3d` and `due:<=+7d` work, and `yesterday` is understood. Before, the built-in server read `created:>=30d` as 30 days in the future and found nothing, and signed amounts never matched.
