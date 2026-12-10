@@ -109,4 +109,44 @@ class WriteQueueTest {
         assertFalse(queue.admit(Call("archive", write = true)))
         assertSame(waiting, queue.ended(accepted))
     }
+
+    private fun expireWith(case: String, cancel: (Call) -> Boolean, resume: (Call) -> Unit) {
+        val queue = WriteQueue<Call> { it.write }
+        val expired = Call("saveDraft", write = true)
+        val waiting = Call("complete", write = true)
+        assertTrue(queue.admit(expired))
+        assertFalse(queue.admit(waiting))
+        val stops = mutableListOf<Call>()
+        val launched = mutableListOf<Call>()
+        var failedAtStop = emptyList<Call>()
+        val escaped = runCatching {
+            queue.expire(expired, cancel, resume, { call, _ -> stops += call; failedAtStop = queue.close() }, { launched += it })
+        }.exceptionOrNull()
+
+        assertNull("$case: the failure does not escape the expiry", escaped)
+        assertEquals("$case: the host stops once for the expired write", listOf(expired), stops)
+        assertEquals("$case: the waiting write fails at once instead of hanging", listOf(waiting), failedAtStop)
+        assertEquals("$case: no write launches on a stopped host", emptyList<Call>(), launched)
+    }
+
+    @Test fun aTimedOutWriteWhoseCancelDrainOrResumeFailsStopsTheHostAndFailsTheWaitingWrite() {
+        val failure = IllegalStateException("engine failed")
+        expireWith("cancel or drain throws", { throw failure }, {})
+        expireWith("drain never ends", { false }, {})
+        expireWith("resume throws", { true }, { throw failure })
+    }
+
+    @Test fun aTimedOutWriteThatDrainsStartsTheWaitingWrite() {
+        val queue = WriteQueue<Call> { it.write }
+        val expired = Call("saveDraft", write = true)
+        val waiting = Call("complete", write = true)
+        assertTrue(queue.admit(expired))
+        assertFalse(queue.admit(waiting))
+        val resumed = mutableListOf<Call>()
+        val launched = mutableListOf<Call>()
+        queue.expire(expired, { true }, { resumed += it }, { _, _ -> throw AssertionError("a drained write does not stop the host") }, { launched += it })
+
+        assertEquals(listOf(expired), resumed)
+        assertEquals(listOf(waiting), launched)
+    }
 }

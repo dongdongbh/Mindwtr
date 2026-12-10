@@ -1177,19 +1177,30 @@ class CoreHost(
 
     private fun expire(call: Call) {
         call.deadlineCheck?.cancel(false)
+        writeQueue.expire(call, ::cancelExpired, ::resumeAfterExpiry, ::stopAfterExpiry, ::launch)
+    }
+
+
+    private fun cancelExpired(call: Call): Boolean {
         call("cancel", call.id)
-        if (pumpUntil(call.id, DRAIN_MS) == null) {
-            val reason = "Core host stopped: ${call.method} did not end after its deadline"
-            stopped = reason
-            Log.e(TAG, reason)
-            call.done.completeExceptionally(IllegalStateException(reason))
-            closeOnEngine()
-            return
-        }
+        return pumpUntil(call.id, DRAIN_MS) != null
+    }
+
+
+    private fun resumeAfterExpiry(call: Call) {
         checkNotNull(context).globalObject.getJSFunction("__resumeHostCalls").call()
         schedulePump()
         call.done.completeExceptionally(IllegalStateException("Core ${call.method} timed out"))
-        startNextWrite(call)
+    }
+
+
+    private fun stopAfterExpiry(call: Call, failure: Throwable?) {
+        val reason = "Core host stopped: ${call.method} did not end after its deadline"
+        stopped = reason
+        Log.w(TAG, "Native Android core host stopped after a deadline releaseCheck=v1.4.0/android-core-expire-stop " +
+            "method=${call.method} cause=${failure?.javaClass?.simpleName ?: "drain-timeout"}")
+        call.done.completeExceptionally(IllegalStateException(reason))
+        closeOnEngine()
     }
 
 

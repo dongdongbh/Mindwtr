@@ -66,6 +66,8 @@ Changes collected since the latest stable release.
 
 - Android: when the phone is almost out of storage, an update from the old app version now says "Cannot copy the previous app version's data to check it. Free some storage and open the app again". Before, it said "The previous app version's database failed its integrity check", as if the data were damaged, when only the space to check it was missing.
 
+- Android: when a save takes too long and the app cannot cancel it cleanly, that save and the saves waiting behind it now show an error at once. To continue, swipe Mindwtr away from your recent apps and open it again. The app tries those saves again when it starts. Before, they could wait forever until the app was closed.
+
 - Android: when one save fails before it reaches the core, such as a backup file that cannot be read, that save now shows its error and the next saves still go through. The failed save does not come back after a restart. Before, every later save, completion and capture waited forever until the app was closed.
 
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.

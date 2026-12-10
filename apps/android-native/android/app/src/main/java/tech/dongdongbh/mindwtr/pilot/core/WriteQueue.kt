@@ -34,6 +34,16 @@ internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
     }
 
 
+    fun expire(call: T, cancel: (T) -> Boolean, resume: (T) -> Unit, stop: (T, Throwable?) -> Unit, next: (T) -> Unit) {
+        val drained = try {
+            cancel(call).also { if (it) resume(call) }
+        } catch (failure: Throwable) {
+            return stop(call, failure)
+        }
+        if (drained) ended(call)?.let(next) else stop(call, null)
+    }
+
+
     fun close(): List<T> = waiting.toList().also {
         waiting.clear()
         running = null
