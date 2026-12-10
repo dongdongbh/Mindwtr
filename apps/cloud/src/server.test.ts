@@ -2293,7 +2293,7 @@ describe('cloud server api', () => {
         }
     });
 
-    test('rejects checklist items that are not objects with a string id and title in REST writes', async () => {
+    test('rejects checklist items that are not objects with a string title in REST writes', async () => {
         const create = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -2303,7 +2303,13 @@ describe('cloud server api', () => {
         });
         expect(create.status).toBe(201);
         const { task } = await create.json() as { task: Task };
-        for (const checklist of [['x'], [{ id: 'c1' }], [{ id: 1, title: 'Numbered' }], 'x']) {
+        const idless = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'Id-less checklist', props: { checklist: [{ title: 'Milk' }] } }),
+        });
+        expect(idless.status).toBe(201);
+        expect((await idless.json() as { task: Task }).task.checklist).toEqual([{ title: 'Milk' }] as Task['checklist']);
+        for (const checklist of [['x'], [{ id: 'c1' }], [{ id: 'c2', title: 7 }], 'x']) {
             const post = await fetch(`${baseUrl}/v1/tasks`, {
                 method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },
                 body: JSON.stringify({ title: 'Invalid checklist', props: { checklist } }),
@@ -2318,6 +2324,29 @@ describe('cloud server api', () => {
         }
         const read = await fetch(`${baseUrl}/v1/tasks/${task.id}`, { headers: authHeaders });
         expect((await read.json()).task.checklist).toEqual([{ id: 'c1', title: 'Real item', isCompleted: false }]);
+    });
+
+    test('whole-document sync and stored data accept id-less and plain text checklist items', async () => {
+        const document = (checklist: unknown) => ({
+            tasks: [{ ...makeTestTask({ id: 'checklist-task', title: 'Groceries' }), checklist }],
+            projects: [], sections: [], areas: [], settings: {},
+        });
+        for (const checklist of [[{ title: 'Milk', isCompleted: false }], ['Milk']]) {
+            expect(validateAppData(document(checklist)).ok).toBe(true);
+        }
+
+        writeFileSync(join(dataDir, `${tokenToKey(integrationToken)}.json`), JSON.stringify(document(['Milk'])));
+        const read = await fetch(`${baseUrl}/v1/data`, { headers: authHeaders });
+        expect(read.status).toBe(200);
+        expect((await read.json() as AppData).tasks[0]?.checklist).toEqual(['Milk'] as unknown as Task['checklist']);
+
+        for (const checklist of [[{ title: 'Milk', isCompleted: false }], ['Milk']]) {
+            const put = await fetch(`${baseUrl}/v1/data`, {
+                method: 'PUT', headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify(document(checklist)),
+            });
+            expect(put.status).toBe(200);
+        }
     });
 
     test('rejects malformed assignees in REST writes but accepts string and cleared assignments (#1233)', async () => {

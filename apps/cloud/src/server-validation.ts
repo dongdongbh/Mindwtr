@@ -224,13 +224,12 @@ function validateTaskChecklist(value: Record<string, unknown>): string | null {
     const checklist = value.checklist;
     if (checklist == null) return null;
     const itemsAreValid = Array.isArray(checklist)
-        && checklist.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.title === 'string');
-    return itemsAreValid ? null : 'Invalid task checklist: expected items with a string id and title';
+        && checklist.every((item) => isRecord(item) && typeof item.title === 'string');
+    return itemsAreValid ? null : 'Invalid task checklist: expected items with a string title';
 }
 
 function validateTaskPropValues(value: Record<string, unknown>): string | null {
-    return validateTaskChecklist(value)
-        ?? validateCancellationTimestamp(value, 'task')
+    return validateCancellationTimestamp(value, 'task')
         ?? validateAttachments(value, 'task')
         ?? validateTaskReminderPolicy(value)
         ?? validateTaskRepeatReminderMinutes(value)
@@ -604,7 +603,7 @@ const ENTITY_PROPS_CONFIG: Record<EntityPropsKind, EntityPropsConfigEntry> = {
             create: CLOUD_TASK_CREATION_ALLOWED_PROP_KEYS as ReadonlySet<string>,
             patch: CLOUD_TASK_PATCH_ALLOWED_PROP_KEYS as ReadonlySet<string>,
         },
-        validateValues: (value) => validateTaskFieldTypes(value) ?? validateTaskPropValues(value),
+        validateValues: (value) => validateTaskFieldTypes(value) ?? validateTaskChecklist(value) ?? validateTaskPropValues(value),
     },
     project: {
         allowedKeys: {
