@@ -40,6 +40,8 @@ Changes collected since the latest stable release.
 
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
+- Android: when one save fails before it reaches the core, such as a backup file that cannot be read, that save now shows its error and the next saves still go through. Before, every later save, completion and capture waited forever until the app was closed.
+
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.
 
 - Desktop: a long checklist item in an expanded task, such as a URL, now wraps inside the row. The hover highlight covers every line, and the list no longer scrolls sideways. (#1665)

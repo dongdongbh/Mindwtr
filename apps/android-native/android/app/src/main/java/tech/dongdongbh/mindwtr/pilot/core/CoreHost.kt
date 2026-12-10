@@ -1072,7 +1072,11 @@ class CoreHost(
 
 
     private fun startNextWrite(call: Call) {
-        val next = writeQueue.ended(call) ?: return
+        writeQueue.ended(call)?.let(::launch)
+    }
+
+
+    private fun launch(next: Call) {
         runCatching {
             executor.execute {
                 if (stopped == null && context != null) start(next)
@@ -1115,11 +1119,26 @@ class CoreHost(
 
 
     private fun start(call: Call) = traced("core:${call.method}") {
+        writeQueue.runAdmitted(call, ::send, ::abandon, ::launch)
+        settleWatched()
+        pollCalls()
+        schedulePump()
+    }
 
+
+    private fun abandon(call: Call, failure: Throwable) {
+        Log.w(TAG, "Native Android core call failed to start releaseCheck=v1.4.0/native-android-write-start-failure " +
+            "method=${call.method} journaled=${call.entry != null} error=${failure.javaClass.simpleName}")
+        dropSent(call.method, call.sent)
+        call.done.completeExceptionally(failure)
+    }
+
+
+    private fun send(call: Call) {
         val sent = try { sendArgs(call.method, call.args) } catch (mismatch: BackupOperations.Mismatch) {
             Log.w(TAG, "Native Android backup operation refused before send: ${mismatch.message}")
             finish(call, JSONObject().put("ok", false).put("error", "INVALID_INPUT: Backup operation files do not match"))
-            return@traced
+            return
         }
         call.sent = sent
         call.id = call(call.method, *sent) as String
@@ -1134,10 +1153,6 @@ class CoreHost(
                 executor.execute { idlePump() }
             }
         }
-
-        settleWatched()
-        pollCalls()
-        schedulePump()
     }
 
 

@@ -24,6 +24,16 @@ internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
     }
 
 
+    fun runAdmitted(call: T, start: (T) -> Unit, failed: (T, Throwable) -> Unit, next: (T) -> Unit) {
+        try {
+            start(call)
+        } catch (failure: Throwable) {
+            failed(call, failure)
+            ended(call)?.let(next)
+        }
+    }
+
+
     fun close(): List<T> = waiting.toList().also {
         waiting.clear()
         running = null

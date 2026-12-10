@@ -52,4 +52,22 @@ class WriteQueueTest {
         assertNull(queue.ended(first))
         assertTrue(queue.admit(Call("c", write = true)))
     }
+
+    @Test fun aWriteWhoseStartThrowsFailsAndTheNextWriteStillStarts() {
+        val queue = WriteQueue<Call> { it.write }
+        val broken = Call("saveDraft", write = true)
+        val waiting = Call("complete", write = true)
+        val failure = IllegalStateException("send failed")
+        assertTrue(queue.admit(broken))
+        assertFalse(queue.admit(waiting))
+        val failed = mutableListOf<Pair<Call, Throwable>>()
+        val launched = mutableListOf<Call>()
+        runCatching { queue.runAdmitted(broken, { throw failure }, { call, error -> failed += call to error }, { launched += it }) }
+        assertEquals("the broken write is answered with its failure", listOf(broken to failure), failed)
+        assertEquals("the waiting write starts", listOf(waiting), launched)
+        assertNull("the broken write no longer holds the queue", queue.ended(broken))
+
+        queue.runAdmitted(waiting, {}, { _, _ -> throw AssertionError("a clean start does not fail") }, { throw AssertionError("a clean start launches nothing") })
+        assertFalse("a clean start keeps the queue until the write ends", queue.admit(Call("archive", write = true)))
+    }
 }
