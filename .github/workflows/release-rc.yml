@@ -41,7 +41,7 @@ on:
         default: true
         type: boolean
       run_aur_beta:
-        description: 'Update the current and transitional AUR beta package identities for the RC'
+        description: 'Update the current AUR beta package for the RC'
         required: false
         default: true
         type: boolean
