@@ -156,13 +156,14 @@ export async function readSyncBackend(deps: ConfigDeps): Promise<SyncBackend> {
 }
 
 export async function writeSyncBackend(backend: SyncBackend, deps: ConfigWriteDeps): Promise<void> {
-    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setSyncBackendLocal(backend);
+        clearAttachmentUploadGiveUps();
         return;
     }
     try {
         await deps.invokeNative('set_sync_backend', { backend });
+        clearAttachmentUploadGiveUps();
         await deps.startFileWatcher();
     } catch (error) {
         deps.reportError('Failed to set sync backend', error);
@@ -196,9 +197,9 @@ export async function writeWebDavConfig(
     config: WebDavConfigWrite,
     deps: ConfigDeps,
 ): Promise<void> {
-    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setWebDavConfigLocal(config);
+        clearAttachmentUploadGiveUps();
         return;
     }
     const capturedLegacy = !config.url ? new Map([
@@ -223,6 +224,7 @@ export async function writeWebDavConfig(
             allowWeakFingerprint: config.allowWeakFingerprint,
             replacePassword: config.replacePassword === true,
         });
+        clearAttachmentUploadGiveUps();
         if (!config.url) retireLegacy();
     } catch (error) {
         if (!config.url) {
@@ -256,9 +258,9 @@ export async function writeCloudConfig(
     config: { url: string; token?: string; allowInsecureHttp?: boolean; rememberToken?: boolean },
     deps: ConfigDeps,
 ): Promise<void> {
-    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         setCloudConfigLocal(config);
+        clearAttachmentUploadGiveUps();
         return;
     }
     try {
@@ -267,6 +269,7 @@ export async function writeCloudConfig(
             token: config.token || '',
             allowInsecureHttp: config.allowInsecureHttp === true,
         });
+        clearAttachmentUploadGiveUps();
     } catch (error) {
         deps.reportError('Failed to set Self-Hosted config', error);
         throw error;
@@ -286,10 +289,10 @@ export async function readCloudProvider(deps: ConfigDeps): Promise<CloudProvider
 }
 
 export async function writeCloudProvider(provider: CloudProvider, deps: ConfigDeps): Promise<void> {
-    clearAttachmentUploadGiveUps();
     const normalizedProvider = normalizeCloudProvider(provider);
     if (!deps.isTauriRuntimeEnv()) {
         setCloudProviderLocal(normalizedProvider);
+        clearAttachmentUploadGiveUps();
         return;
     }
     await deps.maybeMigrateLegacyLocalStorageToConfig();
@@ -301,6 +304,7 @@ export async function writeCloudProvider(provider: CloudProvider, deps: ConfigDe
         if (persistedProvider !== normalizedProvider) {
             throw new Error('Cloud sync provider did not persist correctly');
         }
+        clearAttachmentUploadGiveUps();
 
 
         localStorage.removeItem(CLOUD_PROVIDER_KEY);
@@ -315,8 +319,8 @@ export async function readDropboxAppKey(): Promise<string> {
 }
 
 export async function writeDropboxAppKey(value: string): Promise<void> {
-    clearAttachmentUploadGiveUps();
     setDropboxAppKeyLocal(value);
+    clearAttachmentUploadGiveUps();
 }
 
 export async function readSyncPath(deps: ConfigDeps): Promise<string> {
@@ -333,13 +337,13 @@ export async function writeSyncPath(
     path: string,
     deps: ConfigWriteDeps,
 ): Promise<{ success: boolean; path: string; error?: string }> {
-    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) {
         return { success: false, path: '', error: 'Desktop runtime is required for file sync.' };
     }
     try {
         const result = await deps.invokeNative<{ success: boolean; path: string }>('set_sync_path', { syncPath: path });
         if (result?.success) {
+            clearAttachmentUploadGiveUps();
             await deps.startFileWatcher();
         }
         return result;
@@ -363,10 +367,10 @@ export async function testSyncPath(path: string, deps: ConfigDeps): Promise<void
 }
 
 export async function clearSyncPath(deps: ConfigWriteDeps): Promise<void> {
-    clearAttachmentUploadGiveUps();
     if (!deps.isTauriRuntimeEnv()) return;
     try {
         await deps.invokeNative('clear_sync_path');
+        clearAttachmentUploadGiveUps();
         await deps.startFileWatcher();
     } catch (error) {
         deps.reportError('Failed to clear sync path', error);

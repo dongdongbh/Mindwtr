@@ -34,6 +34,13 @@ import {
     WEBDAV_PASSWORD_KEY,
     WEBDAV_URL_KEY,
     WEBDAV_USERNAME_KEY,
+    clearSyncPath,
+    writeCloudConfig,
+    writeCloudProvider,
+    writeDropboxAppKey,
+    writeSyncBackend,
+    writeSyncPath,
+    writeWebDavConfig,
 } from './sync-service-config';
 import { useUiStore } from '../store/ui-store';
 import { WEBDAV_CAPABILITY_PROOF_STORAGE_KEY } from './webdav-capability-proof';
@@ -2088,6 +2095,55 @@ describe('SyncService testability hooks', () => {
             await change();
             expect(isNeverUploadedAttachmentRefusedHere(refused)).toBe(false);
         }
+    });
+
+    it('lets refused attachments upload again only after a sync settings write succeeds', async () => {
+        const refused: Attachment = {
+            id: 'attachment-refused', kind: 'file', title: 'photo.jpg', uri: '/local/photo.jpg',
+            localStatus: 'available', createdAt: '2026-12-10T00:00:00.000Z', updatedAt: '2026-12-10T00:00:00.000Z',
+        };
+        const refuseThreeTimes = () => {
+            for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
+        };
+        const configDeps = (write: 'fails' | 'succeeds', isTauriRuntimeEnv = true) => ({
+            isTauriRuntimeEnv: () => isTauriRuntimeEnv,
+            maybeMigrateLegacyLocalStorageToConfig: async () => {},
+            reportError: vi.fn(),
+            startFileWatcher: async () => {},
+            invokeNative: async <T,>(command: string): Promise<T> => {
+                if (write === 'fails') throw new Error('Keyring unavailable');
+                if (command === 'get_sync_cloud_provider') return 'dropbox' as T;
+                if (command === 'set_sync_path') return { success: true, path: '/sync' } as T;
+                return undefined as T;
+            },
+        });
+        type Deps = ReturnType<typeof configDeps>;
+        const writers: Array<[string, (deps: Deps) => Promise<unknown>]> = [
+            ['backend', (deps) => writeSyncBackend('webdav', deps)],
+            ['webdav', (deps) => writeWebDavConfig({ url: 'https://dav.example.com' }, deps)],
+            ['cloud', (deps) => writeCloudConfig({ url: 'https://cloud.example.com' }, deps)],
+            ['provider', (deps) => writeCloudProvider('dropbox', deps)],
+            ['sync path', (deps) => writeSyncPath('/sync', deps)],
+            ['clear sync path', (deps) => clearSyncPath(deps)],
+            ['dropbox app key', () => writeDropboxAppKey('')],
+        ];
+        const refusedAfter = async (write: () => Promise<unknown>) => {
+            refuseThreeTimes();
+            await write().catch(() => undefined);
+            return isNeverUploadedAttachmentRefusedHere(refused);
+        };
+
+        for (const [name, write] of writers) {
+            expect([name, await refusedAfter(() => write(configDeps('fails')))]).toEqual(
+                [name, name !== 'dropbox app key'],
+            );
+            expect([name, await refusedAfter(() => write(configDeps('succeeds')))]).toEqual([name, false]);
+        }
+        expect(await refusedAfter(() => writeSyncPath('/sync', configDeps('succeeds', false)))).toBe(true);
+        expect(await refusedAfter(() => writeSyncPath('/sync', {
+            ...configDeps('succeeds'),
+            invokeNative: async <T,>() => ({ success: false, path: '' }) as T,
+        }))).toBe(true);
     });
 
     it('treats Dropbox app key as build-time config', async () => {
