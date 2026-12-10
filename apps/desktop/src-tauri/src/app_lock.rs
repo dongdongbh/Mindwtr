@@ -159,8 +159,15 @@ fn app_lock_enabled_in_raw_config(raw: &str) -> bool {
         .any(|(key, value)| key.trim() == "app_lock_enabled" && value.trim() == "true")
 }
 
+fn app_lock_enabled_in_config_read(read: io::Result<String>) -> bool {
+    match read {
+        Ok(raw) => app_lock_enabled_in_raw_config(&raw),
+        Err(error) => error.kind() != io::ErrorKind::NotFound,
+    }
+}
+
 fn raw_config_enables_app_lock(path: &Path) -> bool {
-    fs::read_to_string(path).is_ok_and(|raw| app_lock_enabled_in_raw_config(&raw))
+    app_lock_enabled_in_config_read(fs::read_to_string(path))
 }
 
 fn config_file_parses(path: &Path) -> bool {
@@ -196,14 +203,17 @@ pub(crate) fn device_app_lock_enabled(
     device_config_path: &Path,
     report_unreadable: impl FnOnce(&str),
 ) -> bool {
-    let raw = match fs::read_to_string(device_config_path) {
-        Ok(raw) => raw,
-        Err(error) => return error.kind() != io::ErrorKind::NotFound,
-    };
-    if let Ok(config) = toml::from_str::<AppConfigToml>(&raw) {
-        return config.app_lock_enabled == Some(true);
+    let read = fs::read_to_string(device_config_path);
+    match &read {
+        Ok(raw) => {
+            if let Ok(config) = toml::from_str::<AppConfigToml>(raw) {
+                return config.app_lock_enabled == Some(true);
+            }
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+        Err(_) => {}
     }
-    let enabled = app_lock_enabled_in_raw_config(&raw);
+    let enabled = app_lock_enabled_in_config_read(read);
     let outcome = if enabled { "locked" } else { "off" };
     let message = format!("Widget App Lock read an unreadable device config extra.releaseCheck=v1.4.0/desktop-widget-app-lock-unreadable-config outcome={outcome}");
     log::warn!("{message}");
@@ -652,6 +662,35 @@ mod tests {
     }
 
     #[test]
+    fn app_lock_stays_on_when_a_config_exists_but_cannot_be_read() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.toml");
+        let secrets_path = dir.path().join("secrets.toml");
+        fs::write(&config_path, "app_lock_relock_delay_minutes = 5\n").expect("write config");
+        assert_eq!(
+            stored_app_lock_config_at(&config_path, &secrets_path, dir.path()),
+            (true, 0)
+        );
+        assert_eq!(
+            stored_app_lock_config_at(dir.path(), &secrets_path, &dir.path().join("absent.toml")),
+            (true, 0)
+        );
+    }
+
+    #[test]
+    fn app_lock_is_off_when_no_config_exists() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert_eq!(
+            stored_app_lock_config_at(
+                &dir.path().join("config.toml"),
+                &dir.path().join("secrets.toml"),
+                &dir.path().join("device-config.toml"),
+            ),
+            (false, 0)
+        );
+    }
+
+    #[test]
     fn widget_app_lock_read_stays_on_when_the_device_config_does_not_parse() {
         let dir = tempfile::tempdir().expect("tempdir");
         let device_config_path = dir.path().join("device-config.toml");
@@ -681,9 +720,13 @@ mod tests {
     #[test]
     fn widget_app_lock_read_stays_on_when_the_device_config_cannot_be_read() {
         let dir = tempfile::tempdir().expect("tempdir");
+        let mut reported = String::new();
         assert!(device_app_lock_enabled(dir.path(), |line| {
-            panic!("unexpected fallback: {line}")
+            reported = line.to_string()
         }));
+        assert!(reported.contains(
+            "releaseCheck=v1.4.0/desktop-widget-app-lock-unreadable-config outcome=locked"
+        ));
     }
 
     #[test]
