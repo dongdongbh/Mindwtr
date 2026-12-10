@@ -34,6 +34,8 @@ Changes collected since the latest stable release.
 
 - Desktop: File Sync keeps working after a crash or power loss in the middle of a sync. The app renames the leftover `data.json.tmp` in the sync folder to `data.json.tmp.stale-…` and syncs. Before, every sync from that computer failed with "File exists" until you deleted the hidden file by hand.
 
+- Desktop: a task whose checklist holds a plain text item, for example one made through the self-hosted REST API, no longer stops the desktop app from saving. The plain text item is removed from the checklist. Before, every save and sync on that computer failed with "malformed JSON". Self-hosted: `POST /v1/tasks` and `PATCH /v1/tasks/<id>` now answer with a 400 error when a checklist item is not an object with a text `id` and `title`.
+
 - Desktop: File Sync keeps working after the window reloads during a sync, for example after Try again on the error screen. Before, every later sync failed with "Sync lock held by another process" until you quit Mindwtr.
 
 - Desktop: local Whisper transcription now works with a microphone that records more than 2 channels, such as a 4-microphone array or a multi-input USB audio interface. Before, it failed with "Unsupported audio channel count".

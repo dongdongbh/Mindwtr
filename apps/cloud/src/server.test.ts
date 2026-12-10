@@ -2293,6 +2293,33 @@ describe('cloud server api', () => {
         }
     });
 
+    test('rejects checklist items that are not objects with a string id and title in REST writes', async () => {
+        const create = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                title: 'Checklist validation',
+                props: { checklist: [{ id: 'c1', title: 'Real item', isCompleted: false }] },
+            }),
+        });
+        expect(create.status).toBe(201);
+        const { task } = await create.json() as { task: Task };
+        for (const checklist of [['x'], [{ id: 'c1' }], [{ id: 1, title: 'Numbered' }], 'x']) {
+            const post = await fetch(`${baseUrl}/v1/tasks`, {
+                method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ title: 'Invalid checklist', props: { checklist } }),
+            });
+            expect(post.status).toBe(400);
+            expect((await post.json()).error).toContain('Invalid task checklist');
+            const patch = await fetch(`${baseUrl}/v1/tasks/${task.id}`, {
+                method: 'PATCH', headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ checklist }),
+            });
+            expect(patch.status).toBe(400);
+        }
+        const read = await fetch(`${baseUrl}/v1/tasks/${task.id}`, { headers: authHeaders });
+        expect((await read.json()).task.checklist).toEqual([{ id: 'c1', title: 'Real item', isCompleted: false }]);
+    });
+
     test('rejects malformed assignees in REST writes but accepts string and cleared assignments (#1233)', async () => {
         const create = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST', headers: { ...authHeaders, 'content-type': 'application/json' },

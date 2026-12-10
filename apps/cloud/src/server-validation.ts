@@ -220,8 +220,17 @@ function validateTaskFieldTypes(value: Record<string, unknown>): string | null {
     return null;
 }
 
+function validateTaskChecklist(value: Record<string, unknown>): string | null {
+    const checklist = value.checklist;
+    if (checklist == null) return null;
+    const itemsAreValid = Array.isArray(checklist)
+        && checklist.every((item) => isRecord(item) && typeof item.id === 'string' && typeof item.title === 'string');
+    return itemsAreValid ? null : 'Invalid task checklist: expected items with a string id and title';
+}
+
 function validateTaskPropValues(value: Record<string, unknown>): string | null {
-    return validateCancellationTimestamp(value, 'task')
+    return validateTaskChecklist(value)
+        ?? validateCancellationTimestamp(value, 'task')
         ?? validateAttachments(value, 'task')
         ?? validateTaskReminderPolicy(value)
         ?? validateTaskRepeatReminderMinutes(value)

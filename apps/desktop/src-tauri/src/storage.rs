@@ -1914,6 +1914,25 @@ fn json_str(value: Option<&Value>) -> Option<String> {
     value.and_then(|v| serde_json::to_string(v).ok())
 }
 
+fn checklist_json_for_storage(checklist: Option<&Value>) -> Option<String> {
+    let kept = match checklist {
+        None | Some(Value::Null) => return json_str(checklist),
+        Some(Value::Array(items)) if items.iter().all(Value::is_object) => {
+            return json_str(checklist)
+        }
+        Some(Value::Array(items)) => Some(Value::Array(
+            items
+                .iter()
+                .filter(|item| item.is_object())
+                .cloned()
+                .collect(),
+        )),
+        Some(_) => None,
+    };
+    log::warn!("Task checklist items that are not objects were left out extra.releaseCheck=v1.4.0/desktop-checklist-plain-items outcome=dropped");
+    json_str(kept.as_ref())
+}
+
 fn json_str_or_default(value: Option<&Value>, default: &str) -> String {
     json_str(value).unwrap_or_else(|| default.to_string())
 }
@@ -1954,7 +1973,7 @@ fn replace_task_row(conn: &Connection, task: &Value) -> Result<(), String> {
     let contexts_json = json_str_or_default(task.get("contexts"), "[]");
     let relative_start_offset_json = json_str(task.get("relativeStartOffset"));
     let recurrence_json = json_str(task.get("recurrence"));
-    let checklist_json = json_str(task.get("checklist"));
+    let checklist_json = checklist_json_for_storage(task.get("checklist"));
     let attachments_json = json_str(task.get("attachments"));
     let view_section_ids_json = json_str(task.get("viewSectionIds"));
     let normalized_rev = normalized_revision_for_storage(task.get("rev"));
@@ -3668,7 +3687,7 @@ fn replace_prepared_data_in_transaction(
         let contexts_json = json_str_or_default(task.get("contexts"), "[]");
         let relative_start_offset_json = json_str(task.get("relativeStartOffset"));
         let recurrence_json = json_str(task.get("recurrence"));
-        let checklist_json = json_str(task.get("checklist"));
+        let checklist_json = checklist_json_for_storage(task.get("checklist"));
         let attachments_json = json_str(task.get("attachments"));
         let view_section_ids_json = json_str(task.get("viewSectionIds"));
         execute_insert(
@@ -9155,6 +9174,55 @@ mod tests {
         let result = search_fts_with_connection(&mut reopened, "needle")
             .expect("search should repair FTS content first");
         assert_eq!(result["tasks"][0]["id"], "task-search-repair");
+    }
+
+    fn stored_checklist(conn: &Connection, id: &str) -> Option<String> {
+        conn.query_row("SELECT checklist FROM tasks WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .expect("read stored checklist")
+    }
+
+    #[test]
+    fn full_save_leaves_out_plain_string_checklist_items() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let mut conn =
+            open_sqlite_path(&temp.path().join("string-checklist.sqlite")).expect("open");
+        let data = serde_json::json!({
+            "tasks": [{"id": "t1", "title": "Groceries", "status": "next",
+                "checklist": ["x", {"id": "c1", "title": "realitem", "isCompleted": false},
+                    {"title": "untagged"}],
+                "createdAt": "2026-12-10T00:00:00.000Z", "updatedAt": "2026-12-10T00:00:00.000Z"}],
+            "projects": [], "sections": [], "areas": [], "people": [], "settings": {}
+        });
+
+        let saved = replace_json_in_sqlite(&mut conn, &data)
+            .expect("a plain string checklist item must not fail the save");
+
+        let kept = serde_json::json!([
+            {"id": "c1", "title": "realitem", "isCompleted": false},
+            {"title": "untagged"}
+        ]);
+        let stored = stored_checklist(&conn, "t1").expect("checklist stored");
+        assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), kept);
+        let found = search_fts_with_connection(&mut conn, "realitem").expect("search checklist");
+        assert_eq!(found["tasks"][0]["id"], "t1");
+
+        replace_json_in_sqlite(&mut conn, &saved).expect("save the stored data again");
+        assert_eq!(stored_checklist(&conn, "t1"), Some(stored));
+    }
+
+    #[test]
+    fn single_task_save_leaves_out_a_checklist_that_is_not_a_list() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let conn = open_sqlite_path(&temp.path().join("text-checklist.sqlite")).expect("open");
+        let task = serde_json::json!({"id": "t1", "title": "Groceries", "status": "next",
+            "checklist": "x", "createdAt": "2026-12-10T00:00:00.000Z",
+            "updatedAt": "2026-12-10T00:00:00.000Z"});
+
+        replace_task_row(&conn, &task).expect("a text checklist must not fail the save");
+
+        assert_eq!(stored_checklist(&conn, "t1"), None);
     }
 
     #[test]
