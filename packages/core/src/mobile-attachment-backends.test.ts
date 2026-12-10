@@ -3,7 +3,7 @@ import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { mergeAppData } from './sync';
 import { findPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
-import { clearAttachmentUploadGiveUps } from './attachment-upload-refusal';
+import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
 import { SYNC_BACKEND_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY } from './sync-storage-keys';
 import { buildFileSyncGenerationCloudKey } from './attachment-paths';
@@ -1298,6 +1298,20 @@ describe('self-hosted cloud attachment pass', () => {
   const cloudConfig = { url: 'https://cloud.example.com/v1/data', token: 'secret' };
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('uploads a row the previous backend refused three times during the activation probe', async () => {
+    const cloudPutFile = vi.fn(async () => undefined);
+    const { backends, memory } = setup({ core: { cloudAttachmentExists: async () => false, cloudPutFile } });
+    memory.put(LOCAL_URI, LOCAL);
+    const input = withAttachment(fileAttachment());
+    const held = input.tasks[0]!.attachments![0]!;
+    for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(held);
+
+    const result = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { activationProbe: true, phase: 'post-merge' });
+
+    expect(cloudPutFile).toHaveBeenCalledTimes(1);
+    expect(attachmentOf(result)?.cloudKey).toBe('attachments/att-1.txt');
+  });
 
   it.each([
     ['candidate', undefined], ['candidate', 404], ['candidate', 429],

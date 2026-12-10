@@ -1113,7 +1113,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
         && (!attachment.cloudKey || attachment.pendingContentUpload === true)
         && mayUploadLocalFile
       ) {
-        if (!files.uploadFailures.mayUpload(attachment)) continue;
+        if (!files.uploadFailures.mayUpload(attachment, options)) continue;
         if (!options.activationProbe && options.transferAdmission) {
           if (options.transferAdmission.has(attachment, 'upload')) continue;
           options.transferAdmission.record(attachment, 'upload');

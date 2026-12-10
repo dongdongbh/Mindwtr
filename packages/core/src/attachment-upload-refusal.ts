@@ -99,8 +99,8 @@ export const createAttachmentUploadFailureLedger = () => {
         return undefined;
     };
 
-    const mayUpload = (attachment: Attachment): boolean => (
-        !isNeverUploadedAttachmentRefusedHere(attachment)
+    const mayUpload = (attachment: Attachment, run?: { activationProbe?: boolean }): boolean => (
+        (run?.activationProbe === true || !isNeverUploadedAttachmentRefusedHere(attachment))
         && (matchingFailure(attachment)?.attempts ?? 0) < ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS
     );
 

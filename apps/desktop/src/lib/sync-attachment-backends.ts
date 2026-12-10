@@ -807,7 +807,7 @@ export async function syncWebdavAttachments(
             shouldDownload,
         },
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
@@ -1076,7 +1076,7 @@ export async function syncCloudAttachments(
         policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
         isFatalError: isSyncRemoteMutationFenceError,
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
@@ -1334,7 +1334,7 @@ export async function syncDropboxAttachments(
             || error instanceof DropboxConflictError
         ),
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             const cloudKey = buildCloudKey(attachment);
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const fileData = snapshot.bytes;
@@ -1531,7 +1531,7 @@ export async function syncCloudKitAttachments(
 
         hasCloudCopy: (attachment) => Boolean(parseCloudKitAttachmentKey(attachment.cloudKey)),
         onUpload: async (attachment, localPath, snapshot) => {
-            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             const owned = ownerByAttachmentId.get(attachment.id);
             if (!owned) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
@@ -2034,7 +2034,7 @@ export async function syncFileAttachments(
         contentChangePhase: helpers?.phase,
         isFatalError: isAttachmentUploadAdmissionError,
         onUpload: async (attachment, _localPath, snapshot) => {
-            if (!attachmentUploadFailures.mayUpload(attachment)) return false;
+            if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
             if (!snapshot?.bytes) throw new Error('Immutable attachment upload bytes are unavailable');
             const cloudKey = buildFileSyncGenerationCloudKey(attachment, snapshot.fileHash);
             const fileData = snapshot.bytes;

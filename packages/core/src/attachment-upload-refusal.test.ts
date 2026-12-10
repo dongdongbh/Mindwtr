@@ -120,6 +120,18 @@ describe('attachment upload failure ledger', () => {
         expect(sanitizeAppDataForRemote(data).tasks[0]!.attachments ?? []).toEqual([]);
     });
 
+    it('lets a backend activation probe retry a row another server refused, but not past three failures here', () => {
+        const ledger = createAttachmentUploadFailureLedger();
+        refuseThreeTimes(refused);
+
+        expect(ledger.mayUpload(refused, { activationProbe: true })).toBe(true);
+        expect(ledger.mayUpload(refused)).toBe(false);
+
+        const replacement = { ...refused, cloudKey: 'attachments/x.jpg', fileHash: 'a'.repeat(64), pendingContentUpload: true };
+        for (let attempt = 0; attempt < 3; attempt += 1) ledger.recordFailure(replacement, 'server_rejected');
+        expect(ledger.mayUpload(replacement, { activationProbe: true })).toBe(false);
+    });
+
     it('still marks an uploaded row unrecoverable on the third failure', () => {
         const ledger = createAttachmentUploadFailureLedger();
         const uploaded = { ...refused, cloudKey: 'attachments/x.jpg' };
