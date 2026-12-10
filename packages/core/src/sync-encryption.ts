@@ -1097,15 +1097,15 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
         const bytes = current.bytes;
-        if (await triesDecryptEntry(bytes, newMaterial.key, prims, entry)) {
+        const inspected = inspectSyncArtifact(bytes);
+        if (inspected.kind === 'encrypted' && await triesDecryptEntry(bytes, newMaterial.key, prims, entry)) {
             rewrapPlan.set(entry.name, null);
             continue;
         }
-        if (await triesDecryptEntry(bytes, oldKey, prims, entry)) {
+        if (inspected.kind === 'encrypted' && await triesDecryptEntry(bytes, oldKey, prims, entry)) {
             rewrapPlan.set(entry.name, await decryptEntryOrThrow(bytes, oldKey, prims, entry, openedAsTarget));
             continue;
         }
-        const inspected = inspectSyncArtifact(bytes);
         if (inspected.kind !== 'encrypted') {
             if (entry.leftover) {
                 rewrapPlan.set(entry.name, null);

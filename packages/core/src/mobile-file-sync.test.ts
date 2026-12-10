@@ -1457,6 +1457,16 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
         });
     }
 
+    it('changes the passphrase beside a plain moved-aside attachment left by an abandoned Disable, and keeps that copy', async () => {
+        const run = seeded();
+        expect(await run.enable()).toBe('ok');
+        run.folder.add(run.attachmentsDir, '.mindwtr-et-q-mvn0-1-old', encodeText('plain leftover'));
+
+        expect(await change(run)).toBe('ok');
+        expect(run.named('.mindwtr-et-q-').map((doc) => [doc.name, decodeText(doc.bytes)]))
+            .toEqual([['.mindwtr-et-q-mvn0-1-old', 'plain leftover']]);
+    });
+
     it('keeps a moved-aside copy of a moved-aside copy when a Change passphrase rewrap of it was cut off, and the retry finishes', async () => {
         const run = seeded();
         expect(await run.enable()).toBe('ok');

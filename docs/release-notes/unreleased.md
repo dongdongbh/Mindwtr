@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.
+
 - Desktop: a long checklist item in an expanded task, such as a URL, now wraps inside the row. The hover highlight covers every line, and the list no longer scrolls sideways. (#1665)
 
 - Dates: when two quick date buttons fall on the same day, only the first one shows as selected. For example, on a Sunday "Tomorrow" and "Next week" are both Monday. Before, both looked selected, and tapping "Next week" cleared the due date instead of keeping Monday.
