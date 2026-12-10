@@ -13,6 +13,7 @@ import {
 } from './attachment-editor-model';
 import { getAttachmentDownloadIdentity, hasAttachmentDownloadIdentity } from './mobile-attachment-availability';
 import { rememberUnreachableAttachments } from './unreachable-attachments';
+import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 import type { Attachment } from './types';
 
 const AT = '2026-09-01T00:00:00.000Z';
@@ -308,6 +309,22 @@ describe('attachment editor model', () => {
             expect(getAttachmentRowState(kept)).toMatchObject({ missing: true, canDownload: false });
         } finally {
             rememberUnreachableAttachments({}, null);
+        }
+    });
+
+    it('flags a file the sync server refused three times until the give-ups clear or the file changes', () => {
+        const photo = file('photo');
+        try {
+            for (let attempt = 0; attempt < 2; attempt += 1) recordNeverUploadedAttachmentRefusal(photo);
+            expect(getAttachmentRowState(photo).refused).toBe(false);
+            recordNeverUploadedAttachmentRefusal(photo);
+            expect(getAttachmentRowState(photo)).toMatchObject({ missing: false, refused: true });
+            expect(getAttachmentRowState({ ...photo, updatedAt: '2026-09-02T00:00:00.000Z' }).refused).toBe(false);
+            expect(getAttachmentRowState({ ...photo, cloudKey: 'attachments/photo.pdf' }).refused).toBe(false);
+            clearAttachmentUploadGiveUps();
+            expect(getAttachmentRowState(photo).refused).toBe(false);
+        } finally {
+            clearAttachmentUploadGiveUps();
         }
     });
 });

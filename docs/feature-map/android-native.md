@@ -361,6 +361,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt`, `apps/android-native/bundle/host-attachments.ts`
 - Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
 - Notes: Files are copied into the app and named by their IDs. Remove soft-deletes the attachment (it sets deletedAt).
+- A file the sync server refused 3 times shows "Not synced: the server refused this file" under its title in the editor and project rows and under its View tile, photos included (core's `refused` row flag and View `note`, from `packages/core/src/attachment-upload-refusal.ts` (`isNeverUploadedAttachmentRefusedHere`)). It goes away when the upload succeeds, the sync settings change, or the app restarts.
 - A bare URL added in the task editor gets its page title as the link label after Save, unless Look up page titles is off (#1606).
 
 ## Missing attachment files

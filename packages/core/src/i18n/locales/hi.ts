@@ -461,6 +461,7 @@ export const hiOverrides: Record<string, string> = {
         'attachments.download': 'डाउनलोड करना',
         "attachments.finishDraftBeforeChanges": "अटैचमेंट में अन्य बदलाव करने से पहले इस ड्राफ़्ट को सहेजें या छोड़ दें।",
         'attachments.missing': 'गुम फ़ाइल',
+        'attachments.serverRefused': 'सिंक नहीं हुआ: सर्वर ने इस फ़ाइल को अस्वीकार कर दिया',
         'attachments.downloadConflict': 'डाउनलोड के दौरान यह अटैचमेंट बदल गया। आपकी स्थानीय फ़ाइल सुरक्षित रखी गई। टकराव सुलझाने के लिए फिर से सिंक करें।',
         'attachments.unrecoverable': 'यह अटैचमेंट अब सिंक किए गए स्टोरेज में उपलब्ध नहीं है। इसका टूटा हुआ संदर्भ हटा दिया गया।',
         'attachments.remove': 'निकालना',

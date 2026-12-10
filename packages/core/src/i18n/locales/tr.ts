@@ -462,6 +462,7 @@ export const trOverrides: Record<string, string> = {
         'attachments.download': 'İndirmek',
         "attachments.finishDraftBeforeChanges": "Eklerde başka değişiklikler yapmadan önce bu taslağı kaydedin veya atın.",
         'attachments.missing': 'Eksik dosya',
+        'attachments.serverRefused': 'Eşitlenmedi: sunucu bu dosyayı reddetti',
         'attachments.downloadConflict': 'Bu ek indirilirken değişti. Yerel dosyanız korundu. Çakışmayı çözmek için yeniden eşitleyin.',
         'attachments.unrecoverable': 'Bu ek artık eşzamanlanan depolamada kullanılamıyor. Bozuk başvurusu kaldırıldı.',
         'attachments.remove': 'Kaldırmak',

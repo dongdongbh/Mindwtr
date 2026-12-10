@@ -454,6 +454,7 @@ export const ruOverrides: Record<string, string> = {
         'attachments.download': 'Скачать',
         "attachments.finishDraftBeforeChanges": "Сохраните или отмените этот черновик, прежде чем вносить другие изменения во вложения.",
         'attachments.missing': 'Отсутствует файл',
+        'attachments.serverRefused': 'Не синхронизировано: сервер отклонил этот файл',
         'attachments.downloadConflict': 'Это вложение изменилось во время загрузки. Локальный файл сохранён. Повторите синхронизацию, чтобы устранить конфликт.',
         'attachments.unrecoverable': 'Это вложение больше недоступно в синхронизированном хранилище. Недействительная ссылка была удалена.',
         'attachments.remove': 'Удалять',

@@ -20,7 +20,8 @@ import {
 } from './task-checklist-model';
 import { formatTaskEditorDate } from './task-editor-schedule';
 import { buildTaskViewModel, type TaskViewModelInput, type TaskViewRow } from './task-view-model';
-import type { Area, ChecklistItem, Project, Section, Task } from './types';
+import type { Area, Attachment, ChecklistItem, Project, Section, Task } from './types';
+import { clearAttachmentUploadGiveUps, recordNeverUploadedAttachmentRefusal } from './attachment-upload-refusal';
 
 
 type Handlers = { project: boolean; context: boolean; tag: boolean; status: boolean };
@@ -367,6 +368,27 @@ describe('Preview completion presentation', () => {
         const section: Section = { id: 'section', projectId: 'parent', title: 'Section', order: 0, createdAt: 'now', updatedAt: 'now' };
         for (const task of [{ status: 'next', projectId: 'parent' }, { status: 'next', sectionId: 'section' }] satisfies Partial<Task>[]) {
             expect(rows(task, { projects: [project], sections: [section] }).some((row) => row.type === 'status' && row.completeLabel)).toBe(false);
+        }
+    });
+});
+
+
+describe('a file the sync server refused', () => {
+    it('notes "Not synced" on its View row until the give-ups clear', () => {
+        const refused: Attachment = { id: 'big', kind: 'file', title: 'big.pdf', uri: 'file:///a/big.pdf', createdAt: 'now', updatedAt: 'now' };
+        const notes = () => buildTaskViewModel({
+            task: { id: 'task', status: 'next' }, projects: [], sections: [], areas: [], attachments: [refused], prioritiesEnabled: false,
+            timeEstimatesEnabled: false, showStatusField: true, readOnly: false, t,
+            formatDate: (value) => value, formatDueDate: (value) => value, formatTimeEstimateLabel: String,
+        }).flatMap((row) => row.type === 'attachments' ? row.items.map((item) => item.note) : []);
+        try {
+            expect(notes()).toEqual([null]);
+            for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(refused);
+            expect(notes()).toEqual(['Not synced: the server refused this file']);
+            clearAttachmentUploadGiveUps();
+            expect(notes()).toEqual([null]);
+        } finally {
+            clearAttachmentUploadGiveUps();
         }
     });
 });

@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -967,6 +967,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                                 <div className="truncate text-foreground">{displayTitle}</div>
                                                                 {isDownloading ? (
                                                                     <div className="text-[11px] text-muted-foreground">{t('common.loading')}</div>
+                                                                ) : isNeverUploadedAttachmentRefusedHere(attachment) ? (
+                                                                    <div className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</div>
                                                                 ) : null}
                                                             </div>
                                                             <AttachmentProgressIndicator attachmentId={attachment.id} />
@@ -985,19 +987,24 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 {isFolderLinkAttachment(attachment)
                                                     ? <Folder className="w-3 h-3 shrink-0" aria-hidden="true" />
                                                     : isPointer && <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />}
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.preventDefault();
-                                                        e.stopPropagation();
-                                                        openAttachment(attachment);
-                                                    }}
-                                                    className="truncate hover:underline"
-                                                    title={fullTitle || displayTitle}
-                                                    aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
-                                                >
-                                                    {displayTitle}
-                                                </button>
+                                                <div className="flex min-w-0 flex-col items-start">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            openAttachment(attachment);
+                                                        }}
+                                                        className="max-w-full truncate hover:underline"
+                                                        title={fullTitle || displayTitle}
+                                                        aria-label={`${tFallback(t, 'attachments.open', 'Open')}: ${displayTitle}`}
+                                                    >
+                                                        {displayTitle}
+                                                    </button>
+                                                    {isNeverUploadedAttachmentRefusedHere(attachment) ? (
+                                                        <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
+                                                    ) : null}
+                                                </div>
                                                 <AttachmentProgressIndicator attachmentId={attachment.id} />
                                             </div>
                                         );

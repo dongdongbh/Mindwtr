@@ -527,9 +527,9 @@ describe('native host contract: attachments, the list and the editor\'s helpers'
         try {
             const task = ok(host.getAttachmentList({ owner: { kind: 'task', taskId: 't1', attachments }, downloading: ['f1'] }));
             expect(task).toEqual({ canEdit: true, rows: [
-                { id: 'f1', kind: 'file', title: 'f1.pdf', missing: false, canDownload: false, downloading: true, downloadIdentity: getAttachmentDownloadIdentity(attachments[0]), editText: null, progress: null },
-                { id: 'r1', kind: 'file', title: 'r1.pdf', missing: true, canDownload: true, downloading: false, downloadIdentity: getAttachmentDownloadIdentity(attachments[1]), editText: null, progress: null },
-                { id: 'l1', kind: 'link', title: 'Docs', missing: false, canDownload: false, downloading: false, downloadIdentity: null, editText: getAttachmentLinkEditText(attachments[2]), progress: null },
+                { id: 'f1', kind: 'file', title: 'f1.pdf', missing: false, canDownload: false, downloading: true, refused: false, downloadIdentity: getAttachmentDownloadIdentity(attachments[0]), editText: null, progress: null },
+                { id: 'r1', kind: 'file', title: 'r1.pdf', missing: true, canDownload: true, downloading: false, refused: false, downloadIdentity: getAttachmentDownloadIdentity(attachments[1]), editText: null, progress: null },
+                { id: 'l1', kind: 'link', title: 'Docs', missing: false, canDownload: false, downloading: false, refused: false, downloadIdentity: null, editText: getAttachmentLinkEditText(attachments[2]), progress: null },
             ] });
             const project = ok(host.getAttachmentList({ owner: { kind: 'project', projectId: 'p1' } }));
             expect(project.rows.map((row) => [row.id, row.progress, row.editText])).toEqual([['f1', null, null], ['r1', { percentage: 25 }, null], ['l1', null, null]]);

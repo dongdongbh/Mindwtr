@@ -82,6 +82,7 @@ export const nlOverrides: Record<string, string> = {
     "attachments.webUploadOffline": "Bestanden kunnen niet offline worden geüpload.",
     "attachments.webUploadChanged": "Het concept of de synchronisatieconfiguratie is gewijzigd. Selecteer het bestand opnieuw.",
     "attachments.webUploadFailed": "De bijlage is niet opgeslagen.",
+    "attachments.serverRefused": "Niet gesynchroniseerd: de server heeft dit bestand geweigerd",
     "attachments.takePhoto": "Foto maken",
     "attachments.chooseFromLibrary": "Kiezen uit bibliotheek",
     "attachments.cameraUnavailable": "Camera is niet beschikbaar op dit apparaat.",

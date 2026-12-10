@@ -544,6 +544,7 @@ export const csOverrides: Record<string, string> = {
         'attachments.download': 'Stáhnout',
         "attachments.finishDraftBeforeChanges": "Před dalšími změnami příloh tento koncept uložte nebo zahoďte.",
         'attachments.missing': 'Chybějící soubor',
+        'attachments.serverRefused': 'Nesynchronizováno: server tento soubor odmítl',
         'attachments.downloadConflict': 'Tato příloha se během stahování změnila. Místní soubor byl zachován. Pro vyřešení konfliktu znovu synchronizujte.',
         'attachments.unrecoverable': 'Tato příloha už není dostupná v synchronizovaném úložišti. Její nefunkční odkaz byl odstraněn.',
         'attachments.remove': 'Odebrat',

@@ -5,6 +5,7 @@ import {
     applyMarkdownToolbarAction,
     continueMarkdownOnEnter,
     isMarkdownEditorAssistEnabled,
+    isNeverUploadedAttachmentRefusedHere,
     resolveAutoTextDirection,
     useTaskStore,
     type Attachment,
@@ -375,6 +376,9 @@ export function ProjectNotesSection({
                                                     {displayTitle}
                                                 </button>
                                             </div>
+                                            {isNeverUploadedAttachmentRefusedHere(attachment) ? (
+                                                <div className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</div>
+                                            ) : null}
                                             <AttachmentProgressIndicator attachmentId={attachment.id} className="mt-1" />
                                         </div>
                                         <button

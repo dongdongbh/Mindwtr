@@ -552,6 +552,7 @@ export const viOverrides: Record<string, string> = {
         'attachments.download': 'Tải xuống',
         "attachments.finishDraftBeforeChanges": "Lưu hoặc bỏ bản nháp này trước khi thực hiện các thay đổi khác với tệp đính kèm.",
         'attachments.missing': 'Tệp bị thiếu',
+        'attachments.serverRefused': 'Chưa đồng bộ: máy chủ đã từ chối tệp này',
         'attachments.downloadConflict': 'Tệp đính kèm này đã thay đổi trong khi tải xuống. Tệp cục bộ đã được giữ lại. Hãy đồng bộ lại để giải quyết xung đột.',
         'attachments.unrecoverable': 'Tệp đính kèm này không còn có trong bộ nhớ đồng bộ. Tham chiếu bị hỏng đã được xóa.',
         'attachments.remove': 'Xóa',

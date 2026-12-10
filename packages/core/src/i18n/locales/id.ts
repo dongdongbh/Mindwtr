@@ -601,6 +601,7 @@ export const idOverrides: Record<string, string> = {
     'attachments.download': 'Unduh',
     "attachments.finishDraftBeforeChanges": "Simpan atau buang draf ini sebelum membuat perubahan lampiran lainnya.",
     'attachments.missing': 'File tidak ditemukan',
+    'attachments.serverRefused': 'Tidak disinkronkan: server menolak file ini',
     'attachments.downloadConflict': 'Lampiran ini berubah saat pengunduhan. File lokal Anda tetap dipertahankan. Sinkronkan lagi untuk menyelesaikan konflik.',
     'attachments.unrecoverable': 'Lampiran ini tidak lagi tersedia di penyimpanan tersinkronisasi. Referensinya yang rusak telah dihapus.',
     'attachments.remove': 'Hapus',

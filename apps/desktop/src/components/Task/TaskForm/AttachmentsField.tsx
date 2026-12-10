@@ -1,5 +1,5 @@
 import { BookOpen, Folder, FolderOpen, Link2, Paperclip, Pencil, Trash2 } from 'lucide-react';
-import { isAttachmentKeptWithoutFile, tFallback, type Attachment } from '@mindwtr/core';
+import { isAttachmentKeptWithoutFile, isNeverUploadedAttachmentRefusedHere, tFallback, type Attachment } from '@mindwtr/core';
 import { isFolderLinkAttachment, useBareFileReferenceCheck, useExternalFileReferenceCheck } from '../../../lib/attachment-reference';
 import { getAttachmentDisplayTitle } from '../../../lib/attachment-utils';
 import { isTauriRuntime } from '../../../lib/runtime';
@@ -135,18 +135,23 @@ export function AttachmentsField({
                                             />
                                         </button>
                                         <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs">
-                                            <button
-                                                type="button"
-                                                onClick={(event) => {
-                                                    event.preventDefault();
-                                                    event.stopPropagation();
-                                                    openAttachment(attachment);
-                                                }}
-                                                className="min-w-0 truncate text-primary hover:underline"
-                                                title={fullTitle || displayTitle}
-                                            >
-                                                {displayTitle}
-                                            </button>
+                                            <div className="flex min-w-0 flex-col items-start">
+                                                <button
+                                                    type="button"
+                                                    onClick={(event) => {
+                                                        event.preventDefault();
+                                                        event.stopPropagation();
+                                                        openAttachment(attachment);
+                                                    }}
+                                                    className="max-w-full truncate text-primary hover:underline"
+                                                    title={fullTitle || displayTitle}
+                                                >
+                                                    {displayTitle}
+                                                </button>
+                                                {isNeverUploadedAttachmentRefusedHere(attachment) ? (
+                                                    <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
+                                                ) : null}
+                                            </div>
                                             <div className="flex shrink-0 items-center gap-1">
                                                 {canEditAsLink(attachment) && (
                                                     <button
@@ -200,18 +205,23 @@ export function AttachmentsField({
                                         : isPointer
                                         ? <Link2 className="w-3 h-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                                         : <Paperclip className="w-3 h-3 shrink-0 text-muted-foreground" aria-hidden="true" />}
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.preventDefault();
-                                            event.stopPropagation();
-                                            openAttachment(attachment);
-                                        }}
-                                        className="truncate text-primary hover:underline"
-                                        title={fullTitle || displayTitle}
-                                    >
-                                        {displayTitle}
-                                    </button>
+                                    <div className="flex min-w-0 flex-col items-start">
+                                        <button
+                                            type="button"
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                openAttachment(attachment);
+                                            }}
+                                            className="max-w-full truncate text-primary hover:underline"
+                                            title={fullTitle || displayTitle}
+                                        >
+                                            {displayTitle}
+                                        </button>
+                                        {isNeverUploadedAttachmentRefusedHere(attachment) ? (
+                                            <span className="text-[11px] text-muted-foreground">{t('attachments.serverRefused')}</span>
+                                        ) : null}
+                                    </div>
                                     {statusLabel ? (
                                         <span className="shrink-0 text-[11px] text-muted-foreground">{statusLabel}</span>
                                     ) : null}

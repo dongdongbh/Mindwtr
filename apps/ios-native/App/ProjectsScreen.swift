@@ -1484,6 +1484,10 @@ struct ProjectDetailScreen: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         }
+                        if entry.flag("refused") {
+                            Text(model.label("attachments.serverRefused")).rnFont(12).foregroundStyle(palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         if ["link", "file"].contains(entry.text("kind")) {
                             Button {
                                 resignProjectNotesInput()

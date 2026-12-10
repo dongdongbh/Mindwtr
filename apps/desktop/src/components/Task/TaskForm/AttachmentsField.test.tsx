@@ -1,7 +1,7 @@
 import { fireEvent, render as rtlRender, type RenderOptions } from '@testing-library/react';
 import { act, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { globalProgressTracker } from '@mindwtr/core';
+import { clearAttachmentUploadGiveUps, globalProgressTracker, recordNeverUploadedAttachmentRefusal } from '@mindwtr/core';
 
 import { AttachmentsField } from './AttachmentsField';
 import { LanguageProvider } from '../../../contexts/language-context';
@@ -9,7 +9,9 @@ import { LanguageProvider } from '../../../contexts/language-context';
 
 const render = (ui: ReactElement, options?: RenderOptions) => rtlRender(ui, { wrapper: LanguageProvider, ...options });
 
-const renderField = (attachments: Parameters<typeof AttachmentsField>[0]['visibleEditAttachments']) => render(
+const renderField = (attachments: Parameters<typeof AttachmentsField>[0]['visibleEditAttachments']) => render(fieldElement(attachments));
+
+const fieldElement = (attachments: Parameters<typeof AttachmentsField>[0]['visibleEditAttachments']) => (
     <AttachmentsField
         t={(key) => key}
         attachmentError={null}
@@ -33,6 +35,26 @@ describe('AttachmentsField', () => {
         }]);
         expect(getByText('report.pdf')).toBeVisible();
         expect(queryByText('attachments.missing')).not.toBeInTheDocument();
+    });
+
+    it('labels a file and a photo the sync server refused as not synced until the give-ups clear', () => {
+        const stamp = '2026-10-20T00:00:00.000Z';
+        const refused = [
+            { id: 'big', kind: 'file' as const, title: 'big.zip', uri: '/data/big.zip', createdAt: stamp, updatedAt: stamp },
+            { id: 'pic', kind: 'file' as const, title: 'pic.png', uri: '/data/pic.png', mimeType: 'image/png', createdAt: stamp, updatedAt: stamp },
+        ];
+        try {
+            for (const attachment of refused) {
+                for (let attempt = 0; attempt < 3; attempt += 1) recordNeverUploadedAttachmentRefusal(attachment);
+            }
+            const view = renderField(refused);
+            expect(view.getAllByText('attachments.serverRefused')).toHaveLength(2);
+            clearAttachmentUploadGiveUps();
+            view.rerender(fieldElement(refused));
+            expect(view.queryByText('attachments.serverRefused')).not.toBeInTheDocument();
+        } finally {
+            clearAttachmentUploadGiveUps();
+        }
     });
 
     it('lets the user remove a missing file the sync location could not find', () => {

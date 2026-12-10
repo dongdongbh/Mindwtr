@@ -176,6 +176,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Code: `apps/ios-native/App/TaskViewSheet.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeAttachmentFiles.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeAttachmentDraftStore.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTaskAttachment…, testTaskDownload…), `apps/ios-native/Tests/MindwtrNativeCoreTests/AttachmentDraftHostTests.swift`
 - Notes: Imports stop at 50 MiB. Attachment changes stay in the task draft until Save.
+- A file the sync server refused 3 times shows "Not synced: the server refused this file" under its title in the editor row (`task-attachment-open-<id>`, VoiceOver reads both), the project row (`apps/ios-native/App/ProjectsScreen.swift`) and the View row (core's `refused` row flag and View `note`, from `packages/core/src/attachment-upload-refusal.ts` (`isNeverUploadedAttachmentRefusedHere`)). It goes away when the upload succeeds, the sync settings change, or the app restarts.
 
 ## Draft recovery
 

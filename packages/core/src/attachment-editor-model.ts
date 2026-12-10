@@ -9,6 +9,7 @@ import { formatI18nTemplate, tFallback } from './i18n';
 import { isLikelyFilePath } from './mobile-sync-utils';
 import { isImageAttachment } from './task-view-model';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
+import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
 import { taskEditValuesEqual } from './json-value-equality';
 import { logInfo } from './logger';
 
@@ -366,6 +367,8 @@ export type AttachmentRowState = {
     canDownload: boolean;
 
     downloading: boolean;
+
+    refused: boolean;
 };
 
 export const getAttachmentRowState = (attachment: Attachment): AttachmentRowState => {
@@ -377,6 +380,7 @@ export const getAttachmentRowState = (attachment: Attachment): AttachmentRowStat
         missing,
         canDownload: missing && Boolean(attachment.cloudKey) && !isAttachmentKeptWithoutFile(attachment),
         downloading: attachment.localStatus === 'downloading',
+        refused: isNeverUploadedAttachmentRefusedHere(attachment),
     };
 };
 

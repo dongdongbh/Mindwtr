@@ -1541,13 +1541,19 @@ struct TaskViewSheet: View {
                             endEditingBeforeAction()
                             Task { await model.openTaskAttachment(entry.text("id")) }
                         } label: {
-                            Text(entry.text("title")).rnFont(14)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.text("title")).rnFont(14)
+                                if entry.flag("refused") {
+                                    Text(strings.text("attachments.serverRefused")).rnFont(12).foregroundStyle(palette.secondary)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .foregroundStyle(palette.tint)
                         .disabled(frozen || entry.flag("disabled"))
-                        .accessibilityLabel(entry.text("title"))
+                        .accessibilityLabel(entry.flag("refused")
+                            ? entry.text("title") + ", " + strings.text("attachments.serverRefused") : entry.text("title"))
                         .accessibilityIdentifier("task-attachment-open-" + entry.text("id"))
                     } else {
                         Text(entry.text("title")).rnFont(14).frame(maxWidth: .infinity, alignment: .leading)

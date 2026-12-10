@@ -91,14 +91,14 @@ class AttachmentFileProvider : FileProvider()
 
 data class AttachmentRowView(
     val id: String, val kind: String, val title: String, val missing: Boolean, val canDownload: Boolean, val downloading: Boolean,
-    val editText: String?, val progress: Boolean, val percentage: Int?,
+    val editText: String?, val progress: Boolean, val percentage: Int?, val refused: Boolean,
 ) {
     companion object {
         fun list(json: JSONObject) = json.menuObjects("rows").map { row ->
             val progress = row.optJSONObject("progress")
             AttachmentRowView(row.getString("id"), row.getString("kind"), row.getString("title"), row.getBoolean("missing"),
                 row.getBoolean("canDownload"), row.getBoolean("downloading"), row.menuText("editText"), progress != null,
-                progress?.takeUnless { it.isNull("percentage") }?.getInt("percentage"))
+                progress?.takeUnless { it.isNull("percentage") }?.getInt("percentage"), row.getBoolean("refused"))
         }
     }
 }
@@ -593,8 +593,9 @@ private fun AttachmentList(rows: List<AttachmentRowView>, enabled: Boolean, open
             Row(Modifier.fillMaxWidth().rnBorderBottom(c.border).padding(horizontal = 12.dp, vertical = 10.dp).testTag("attachment-row"),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 10.dp).clickable(enabled = !row.downloading, role = Role.Button) { open(row.id) }
-                    .semantics { contentDescription = row.title; if (row.downloading) disabled() }) {
+                    .semantics { contentDescription = if (row.refused) "${row.title}, ${t("attachments.serverRefused")}" else row.title; if (row.downloading) disabled() }) {
                     Text(row.title, style = rnText(13, 600), color = c.tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (row.refused) Text(t("attachments.serverRefused"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp))
 
                     if (row.progress) LinearProgressIndicator(progress = { (row.percentage ?: 0) / 100f }, color = c.tint, trackColor = c.border,
                         modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp))

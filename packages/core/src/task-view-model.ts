@@ -1,5 +1,6 @@
 import { getAttachmentDisplayTitle } from './attachment-link-utils';
 import { isAttachmentKeptWithoutFile } from './unreachable-attachments';
+import { isNeverUploadedAttachmentRefusedHere } from './attachment-upload-refusal';
 import { tFallback } from './i18n';
 import { formatRecurrenceLabel, getRecurringTaskPreviewDate, isProjectedRecurringTask, isProjectedRecurringTaskId } from './recurrence';
 import { hasTimeComponent } from './date';
@@ -188,7 +189,8 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
                     ? t('common.loading')
                     : isMissing && attachment.cloudKey && !isAttachmentKeptWithoutFile(attachment)
                         ? t('attachments.download')
-                        : isMissing ? t('attachments.missing') : null;
+                        : isMissing ? t('attachments.missing')
+                            : isNeverUploadedAttachmentRefusedHere(attachment) ? t('attachments.serverRefused') : null;
                 return {
                     attachment,
                     title: getAttachmentDisplayTitle(attachment),
