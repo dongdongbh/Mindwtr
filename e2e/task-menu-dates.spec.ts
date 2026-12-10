@@ -102,6 +102,28 @@ test('mouse hover opens panels without focus changes or saving a date draft', as
     await expect.poll(savedDate).toBe('2026-09-02T09:30');
 });
 
+test('date submenu keeps the date field compact and spaces the calendar below the date row (#1661)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'dated-task', title: 'Order seeds', status: 'next', dueDate: '2026-09-01T09:30' }],
+        settings: { language: 'en', dateFormat: 'ymd' },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Order seeds', { exact: true }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Due Date…', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Due Date', exact: true });
+    const calendar = dialog.getByRole('group', { name: 'Due Date Calendar', exact: true });
+    await expect(calendar).toBeVisible();
+    const dateBox = await dialog.getByRole('textbox', { name: 'Due Date', exact: true }).boundingBox();
+    const timeBox = await dialog.getByRole('textbox', { name: 'Due time', exact: true }).boundingBox();
+    const calendarBox = await calendar.boundingBox();
+    expect(dateBox).not.toBeNull();
+    expect(timeBox).not.toBeNull();
+    expect(calendarBox).not.toBeNull();
+    expect(dateBox!.width).toBeLessThanOrEqual(timeBox!.width * 1.5);
+    expect(calendarBox!.y - Math.max(dateBox!.y + dateBox!.height, timeBox!.y + timeBox!.height)).toBeGreaterThanOrEqual(10);
+});
+
 test('hovering a date row opens its inline calendar beside the menu without overlapping it', async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 640 });
     await dismissOnboarding(page);

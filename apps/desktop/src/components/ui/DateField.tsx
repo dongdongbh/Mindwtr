@@ -220,6 +220,8 @@ type DateFieldProps = {
 
     compact?: boolean;
 
+    menuCard?: boolean;
+
     className?: string;
 };
 
@@ -242,6 +244,7 @@ export function DateField({
     hasValue,
     autoFocus,
     compact = false,
+    menuCard = false,
     className,
 }: DateFieldProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
@@ -426,7 +429,11 @@ export function DateField({
                 </TaskEditorFieldLabel>
             ) : null}
             <div className={cn('flex w-full items-center', compact ? 'gap-1.5' : 'gap-2', timeInput && 'flex-wrap')}>
-                <div className={cn('relative min-w-0 flex-1', timeInput && (compact ? 'basis-28' : 'basis-36'))}>
+                <div className={cn(
+                    'relative min-w-0',
+                    menuCard ? 'w-32 shrink-0' : 'flex-1',
+                    !menuCard && timeInput && (compact ? 'basis-28' : 'basis-36'),
+                )}>
                     <input
                         ref={inputRef}
                         autoFocus={autoFocus}
@@ -452,7 +459,7 @@ export function DateField({
                         }}
                         className={cn(
                             `${dateInputClassName} w-full`,
-                            compact ? 'pr-7' : 'pr-8',
+                            menuCard ? 'pr-3' : compact ? 'pr-7' : 'pr-8',
                             isDraftInvalid && 'border-warning ring-1 ring-inset ring-warning/50',
                         )}
                     />
@@ -507,7 +514,7 @@ export function DateField({
                     role={calendarInline ? 'group' : 'dialog'}
                     aria-label={calendarAriaLabel}
                     className={calendarInline
-                        ? 'flex rounded-md border border-border/70'
+                        ? cn('flex rounded-md border border-border/70', menuCard && 'mt-2')
                         : 'fixed z-50 flex rounded-lg border border-border bg-popover text-popover-foreground shadow-lg'}
                     style={calendarInline ? undefined : { top: calendarPosition.top, left: calendarPosition.left }}
                 >

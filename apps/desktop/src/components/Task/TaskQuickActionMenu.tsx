@@ -1295,6 +1295,7 @@ export function TaskQuickActionMenu({
                                     selectedDate={safeParseDate(startDateDraft)}
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
+                                    menuCard
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
@@ -1354,6 +1355,7 @@ export function TaskQuickActionMenu({
                                     selectedDate={safeParseDate(dueDateDraft)}
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
+                                    menuCard
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
@@ -1413,6 +1415,7 @@ export function TaskQuickActionMenu({
                                     selectedDate={safeParseDate(reviewDateDraft)}
                                     dateFormatSetting={dateFormatSetting}
                                     nativeDateInputLocale={nativeDateInputLocale}
+                                    menuCard
                                     dateInputClassName="rounded border border-border bg-muted/50 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     timeInput={
                                         <TimeInput
