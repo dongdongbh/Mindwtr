@@ -843,4 +843,23 @@ final class AITextConfigurationTests: XCTestCase {
         let cold = host(faults); _ = try await cold.start(); XCTAssertTrue(Set(secretOperations).isDisjoint(with: ["set", "update", "delete"]))
         XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8))
     }
+
+    func testStartupMovesAKeylessCustomBaseUrlOpenAIDeviceAndConsentToOpenAICompatibleWithoutSecretWrites() async throws {
+        try await seed(ai: ["provider": "openai", "enabled": true, "baseUrl": "http://127.0.0.1:11434/v1"])
+        var value = try settings(), migrations = value["migrations"] as? [String: Any] ?? [:]
+        migrations.removeValue(forKey: "aiProviderSplit"); value["migrations"] = migrations
+        try rows("UPDATE settings SET data=? WHERE id=1", [json(value)])
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["mindwtr-ai-provider-consent-v1": "{\"openai\":true}"]).utf8).write(to: manifest)
+        let faults = HostIOFaults(); var secretOperations: [String] = []
+        faults.secretBeforeOperation = { operation, _ in secretOperations.append(operation) }
+        let core = host(faults); _ = try await core.start()
+        let ai = try XCTUnwrap(settings()["ai"] as? [String: Any]), moved = try XCTUnwrap(settings()["migrations"] as? [String: Any])
+        XCTAssertEqual(ai["provider"] as? String, "openai-compatible")
+        XCTAssertEqual(moved["aiProviderSplit"] as? String, "compatible"); XCTAssertEqual(moved["aiCompatibleCredentialCopied"] as? Bool, true)
+        XCTAssertTrue(Set(secretOperations).isDisjoint(with: ["set", "update", "delete"]))
+        let consent = try object(XCTUnwrap(object(String(contentsOf: manifest))["mindwtr-ai-provider-consent-v1"] as? String))
+        XCTAssertEqual(consent["openai"] as? Bool, true); XCTAssertEqual(consent["openai-compatible"] as? Bool, true)
+        await core.close()
+    }
 }
