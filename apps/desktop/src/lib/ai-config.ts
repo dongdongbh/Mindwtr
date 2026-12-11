@@ -174,6 +174,14 @@ export async function saveAIKey(provider: AIProviderId, value: string): Promise<
     await saveLocalKey(provider, value);
 }
 
+export const readAIKeyStrict = (provider: AIProviderId): Promise<string> => (
+    invokeNative<string>('get_ai_key_strict', { provider })
+);
+
+export const writeAIKeyStrict = (provider: AIProviderId, value: string): Promise<void> => (
+    invokeNative<void>('set_ai_key_strict', { provider, value: value || null })
+);
+
 
 export { isAIKeyRequired } from '@mindwtr/core';
 

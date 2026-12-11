@@ -90,6 +90,7 @@ export function useTaskItemAi({
 }: UseTaskItemAiArgs) {
     const aiEnabled = settings?.ai?.enabled === true;
     const aiProvider = (settings?.ai?.provider ?? 'openai') as AIProviderId;
+    const compatibleKeyCopied = settings?.migrations?.aiCompatibleCredentialCopied === true;
     const copilotModel = settings?.ai?.copilotModel;
     const keyRequired = isAIKeyRequired(settings);
     const title = editTitle.trim();
@@ -135,7 +136,7 @@ export function useTaskItemAi({
         return () => {
             active = false;
         };
-    }, [aiEnabled, aiProvider]);
+    }, [aiEnabled, aiProvider, compatibleKeyCopied]);
 
     useEffect(() => {
         if (!aiEnabled || !copilotEnabled || (keyRequired && !aiKey)) {

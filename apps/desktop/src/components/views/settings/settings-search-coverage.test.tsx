@@ -454,6 +454,7 @@ const PAGE_VARIANTS: Record<SettingsSearchPageId, ReactElement[]> = {
     integrations: [<LanguageProvider key="integrations"><SettingsIntegrationsPage {...integrationsProps} /></LanguageProvider>],
     ai: [
         <SettingsAiPage key="openai" {...aiProps} />,
+        <SettingsAiPage key="openai-compatible" {...aiProps} aiProvider="openai-compatible" />,
         <SettingsAiPage key="anthropic" {...aiProps} aiProvider="anthropic" speechProvider="whisper" />,
     ],
     advanced: [<SettingsAdvancedPage key="advanced" {...advancedProps} />],

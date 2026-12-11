@@ -24,6 +24,7 @@ type Labels = {
     aiProviderOpenAI: string;
     aiProviderGemini: string;
     aiProviderAnthropic: string;
+    aiProviderOpenAICompatible: string;
     aiModel: string;
     aiBaseUrl: string;
     aiBaseUrlHint: string;
@@ -41,6 +42,7 @@ type Labels = {
     aiRequestTimeoutSeconds: string;
     aiConsentTitle: string;
     aiConsentDescription: string;
+    aiConsentDescriptionCompatible: string;
     aiConsentCancel: string;
     aiConsentAgree: string;
     aiReasoning: string;
@@ -58,6 +60,7 @@ type Labels = {
     aiThinkingHigh: string;
     aiApiKey: string;
     aiApiKeyHint: string;
+    aiApiKeyCompatibleHint: string;
     speechTitle: string;
     speechDesc: string;
     speechEnable: string;
@@ -215,14 +218,16 @@ export function SettingsAiPage({
     const [openAIExtraOpen, setOpenAIExtraOpen] = useState(false);
     const [openAIExtraDraft, setOpenAIExtraDraft] = useState(() => formatOpenAIExtraBodyParams(aiOpenAIExtraBodyParams));
     const [openAIExtraError, setOpenAIExtraError] = useState<string | null>(null);
+    const isOpenAICompatible = aiProvider === 'openai-compatible';
     const selectedProviderLabel = aiProvider === 'gemini'
         ? t.aiProviderGemini
         : aiProvider === 'anthropic'
             ? t.aiProviderAnthropic
             : t.aiProviderOpenAI;
-    const aiConsentDescription = t.aiConsentDescription.replace('{provider}', selectedProviderLabel);
-    const showCustomBaseUrlModelHint = aiProvider === 'openai'
-        && !aiBaseUrl.trim()
+    const aiConsentDescription = isOpenAICompatible
+        ? t.aiConsentDescriptionCompatible
+        : t.aiConsentDescription.replace('{provider}', selectedProviderLabel);
+    const showCustomBaseUrlModelHint = !aiBaseUrl.trim()
         && !looksLikeOfficialOpenAIModel(aiModel, aiModelOptions);
     const speechDownloadPercent = speechDownloadProgress?.percent == null
         ? null
@@ -336,6 +341,7 @@ export function SettingsAiPage({
                                     <option value="openai">{t.aiProviderOpenAI}</option>
                                     <option value="gemini">{t.aiProviderGemini}</option>
                                     <option value="anthropic">{t.aiProviderAnthropic}</option>
+                                    <option value="openai-compatible">{t.aiProviderOpenAICompatible}</option>
                                 </select>
                             </SettingRow>
 
@@ -373,7 +379,7 @@ export function SettingsAiPage({
                                 </datalist>
                             </SettingRow>
 
-                            {aiProvider === 'openai' && (
+                            {(aiProvider === 'openai' || isOpenAICompatible) && (
                                 <SettingRow settingsKey="aiReasoning" title={t.aiReasoning} description={t.aiReasoningHint}>
                                     <select
                                         aria-label={t.aiReasoning}
@@ -388,7 +394,7 @@ export function SettingsAiPage({
                                 </SettingRow>
                             )}
 
-                            {aiProvider === 'openai' && (
+                            {isOpenAICompatible && (
                                 <SettingField
                                     settingsKey="aiBaseUrl"
                                     title={t.aiBaseUrl}
@@ -417,7 +423,7 @@ export function SettingsAiPage({
                                 </SettingField>
                             )}
 
-                            {aiProvider === 'openai' && (
+                            {isOpenAICompatible && (
                                 <div className="rounded-lg border border-border bg-muted/30">
                                     <button data-settings-key="aiExtraBodyParams"
                                         type="button"
@@ -532,7 +538,7 @@ export function SettingsAiPage({
                                         placeholder={t.aiApiKey}
                                         className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     />
-                                    <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                                    <div className="text-xs text-muted-foreground">{isOpenAICompatible ? t.aiApiKeyCompatibleHint : t.aiApiKeyHint}</div>
                                 </>
                             )}
                         </SettingField>

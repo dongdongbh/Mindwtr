@@ -3,10 +3,12 @@ import type { AIProviderId, AIReasoningEffort, AiSettings, AppData, AudioCapture
 import {
     updateSettingsFromLatest,
     canDiscoverAIModels,
+    canFetchAIChatModels,
     DEFAULT_ANTHROPIC_THINKING_BUDGET,
     DEFAULT_GEMINI_THINKING_BUDGET,
     DEFAULT_REASONING_EFFORT,
     fetchProviderModelsCached,
+    getAIProviderDefaultsPatch,
     getDefaultAIConfig,
     getDefaultCopilotModel,
     getCopilotModelOptions,
@@ -151,12 +153,7 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
     }, [saveFailedMessage, showSaved, updateSettings]);
 
     const handleAIProviderChange = useCallback((provider: AIProviderId) => {
-        updateAISettings({
-            provider,
-            model: getDefaultAIConfig(provider).model,
-            copilotModel: getDefaultCopilotModel(provider),
-            thinkingBudget: getDefaultAIConfig(provider).thinkingBudget,
-        });
+        updateAISettings(getAIProviderDefaultsPatch(provider, false));
     }, [updateAISettings]);
 
     const handleToggleAnthropicThinking = useCallback(() => {
@@ -269,10 +266,8 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
     useEffect(() => {
         setFetchedChatModels(null);
         const apiKey = aiApiKey.trim();
-        const baseUrl = aiBaseUrl.trim();
-
-
-        if (!enabled || (!apiKey && !(aiProvider === 'openai' && baseUrl))) return;
+        const baseUrl = aiProvider === 'openai-compatible' ? aiBaseUrl.trim() : '';
+        if (!enabled || !canFetchAIChatModels({ isFossBuild: false, provider: aiProvider, apiKey, baseUrl })) return;
         if (!canDiscoverAIModels({ provider: aiProvider, consent: NO_STORED_CONSENT, aiEnabled, aiProvider })) return;
         let cancelled = false;
         const timer = setTimeout(() => {

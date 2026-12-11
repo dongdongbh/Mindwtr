@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiSettings, AppSettings } from '@mindwtr/core';
-import { buildAIConfig, buildCopilotConfig, isAIKeyRequired } from './ai-config';
+import { buildAIConfig, buildCopilotConfig, isAIKeyRequired, loadAIKey, readAIKeyStrict, saveAIKey, writeAIKeyStrict } from './ai-config';
+import { setNativeInvokeTransport } from './tauri-invoke';
 
 const isTauriRuntimeMock = vi.hoisted(() => vi.fn(() => false));
 const nativeFetchMock = vi.hoisted(() => vi.fn());
@@ -34,10 +35,18 @@ describe('isAIKeyRequired', () => {
 
     it('does not require key for custom OpenAI-compatible endpoint', () => {
         expect(isAIKeyRequired(createSettings({
-            provider: 'openai',
+            provider: 'openai-compatible',
             model: 'llama3.2',
             baseUrl: 'http://localhost:11434/v1',
         }))).toBe(false);
+    });
+
+    it('requires key for official OpenAI even with a stored base URL', () => {
+        expect(isAIKeyRequired(createSettings({
+            provider: 'openai',
+            model: 'llama3.2',
+            baseUrl: 'http://localhost:11434/v1',
+        }))).toBe(true);
     });
 
     it('requires key for non-openai providers', () => {
@@ -88,5 +97,48 @@ describe('buildAIConfig', () => {
         }), 'test-key');
 
         expect(config.fetcher).toBe(nativeFetchMock);
+    });
+});
+
+describe('AI key ports', () => {
+    const invokeMock = vi.fn();
+
+    beforeEach(() => {
+        isTauriRuntimeMock.mockReturnValue(true);
+        invokeMock.mockReset();
+        setNativeInvokeTransport(invokeMock as never);
+    });
+
+    afterEach(() => {
+        setNativeInvokeTransport(null);
+    });
+
+    it('sends the OpenAI-compatible key to its own native slot', async () => {
+        invokeMock.mockResolvedValue(undefined);
+
+        await saveAIKey('openai-compatible', 'sk-local');
+        await writeAIKeyStrict('openai-compatible', 'sk-local');
+
+        expect(invokeMock).toHaveBeenNthCalledWith(1, 'set_ai_key', { provider: 'openai-compatible', value: 'sk-local' });
+        expect(invokeMock).toHaveBeenNthCalledWith(2, 'set_ai_key_strict', { provider: 'openai-compatible', value: 'sk-local' });
+    });
+
+    it('strict ports reject a keyring failure that the UI ports read as an empty slot', async () => {
+        invokeMock.mockRejectedValue(new Error('keyring locked'));
+
+        await expect(loadAIKey('openai')).resolves.toBe('');
+        await expect(saveAIKey('openai', 'sk')).resolves.toBeUndefined();
+        await expect(readAIKeyStrict('openai')).rejects.toThrow('keyring locked');
+        await expect(writeAIKeyStrict('openai-compatible', '')).rejects.toThrow('keyring locked');
+        expect(invokeMock).toHaveBeenCalledWith('get_ai_key_strict', { provider: 'openai' });
+        expect(invokeMock).toHaveBeenCalledWith('set_ai_key_strict', { provider: 'openai-compatible', value: null });
+    });
+
+    it('strict ports reject outside the native runtime instead of reading an empty slot', async () => {
+        isTauriRuntimeMock.mockReturnValue(false);
+
+        await expect(readAIKeyStrict('openai')).rejects.toThrow();
+        await expect(writeAIKeyStrict('openai', 'sk')).rejects.toThrow();
+        expect(invokeMock).not.toHaveBeenCalled();
     });
 });

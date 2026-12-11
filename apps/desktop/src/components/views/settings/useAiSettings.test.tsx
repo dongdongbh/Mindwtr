@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getModelOptions, useTaskStore } from '@mindwtr/core';
+import { getAIProviderDefaultsPatch, getModelOptions, useTaskStore } from '@mindwtr/core';
 import type { AppData } from '@mindwtr/core';
 
 import { useAiSettings } from './useAiSettings';
@@ -168,6 +168,58 @@ describe('useAiSettings speech provider changes', () => {
             expect(aiConfigMocks.loadAIKey).toHaveBeenCalledWith('gemini');
             expect(aiConfigMocks.loadAIKey).toHaveBeenCalledWith('openai');
         });
+    });
+
+    it('keeps the stored base URL when switching from official OpenAI to OpenAI-compatible', async () => {
+        let result: HookResult | null = null;
+        const updateSettings = vi.fn(async () => undefined);
+        const settings: AppData['settings'] = {
+            ai: { enabled: true, provider: 'openai', model: 'gpt-5-mini', baseUrl: 'http://localhost:1234/v1' },
+        };
+        useTaskStore.setState({ settings } as never);
+
+        function Probe() {
+            result = useAiSettings({ isTauri: false, settings, updateSettings, showSaved: vi.fn(), enabled: false });
+            return null;
+        }
+
+        render(<Probe />);
+        act(() => {
+            result?.onProviderChange('openai-compatible');
+        });
+
+        await waitFor(() => {
+            expect(updateSettings).toHaveBeenCalledWith({
+                ai: { ...settings.ai, ...getAIProviderDefaultsPatch('openai-compatible', false) },
+            });
+        });
+        expect(updateSettings).toHaveBeenCalledWith({
+            ai: expect.objectContaining({ provider: 'openai-compatible', baseUrl: 'http://localhost:1234/v1' }),
+        });
+    });
+
+    it('loads and saves the OpenAI-compatible key in its own slot', async () => {
+        let result: HookResult | null = null;
+        aiConfigMocks.loadAIKey.mockImplementation(async (provider: string) => (provider === 'openai-compatible' ? 'sk-local' : 'sk-official'));
+
+        function Probe() {
+            result = useAiSettings({
+                isTauri: false,
+                settings: { ai: { enabled: true, provider: 'openai-compatible', speechToText: { provider: 'whisper' } } },
+                updateSettings: vi.fn(async () => undefined),
+                showSaved: vi.fn(),
+            });
+            return null;
+        }
+
+        render(<Probe />);
+        await waitFor(() => expect(result?.aiApiKey).toBe('sk-local'));
+        expect(aiConfigMocks.loadAIKey).not.toHaveBeenCalledWith('openai');
+
+        act(() => {
+            result?.onAiApiKeyChange('sk-new');
+        });
+        expect(aiConfigMocks.saveAIKey).toHaveBeenCalledExactlyOnceWith('openai-compatible', 'sk-new');
     });
 
     it('does not reuse a Whisper model file path when switching to Parakeet', () => {
@@ -449,7 +501,7 @@ describe('useAiSettings live model lists', () => {
     ): AppData['settings'] => ({
         ai: {
             enabled: true,
-            provider: 'openai',
+            provider: 'openai-compatible',
             baseUrl: 'http://localhost:1234/v1',
             model: 'my-local-model',
             ...extra,
@@ -513,7 +565,7 @@ describe('useAiSettings live model lists', () => {
 
         expect(read().model).toEqual(['my-local-model', 'live-a', 'live-b']);
         expect(read().copilot).toEqual(['live-a', 'live-b']);
-        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai', {
+        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai-compatible', {
             apiKey: '',
             baseUrl: 'http://localhost:1234/v1',
             kind: 'chat',
@@ -526,7 +578,7 @@ describe('useAiSettings live model lists', () => {
         await renderOptions(localOpenAiSettings());
 
         expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalled();
-        expect(read().model).toEqual(['my-local-model', ...getModelOptions('openai')]);
+        expect(read().model).toEqual(['my-local-model', ...getModelOptions('openai-compatible')]);
     });
 
     it('keeps the static catalog when the provider lists nothing', async () => {
@@ -535,13 +587,14 @@ describe('useAiSettings live model lists', () => {
         await renderOptions(localOpenAiSettings());
 
         expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalled();
-        expect(read().model).toEqual(['my-local-model', ...getModelOptions('openai')]);
+        expect(read().model).toEqual(['my-local-model', ...getModelOptions('openai-compatible')]);
     });
 
     it('fetches transcription models for a self-hosted speech server', async () => {
         coreMocks.fetchProviderModelsCached.mockResolvedValue(['live-whisper']);
 
         await renderOptions(localOpenAiSettings({
+            provider: 'openai',
             speechToText: { provider: 'openai', model: 'whisper-1', baseUrl: 'http://localhost:9000/v1' },
         }));
 
@@ -579,7 +632,7 @@ describe('useAiSettings live model lists', () => {
         }));
 
         expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledTimes(1);
-        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai', expect.objectContaining({ kind: 'chat' }));
+        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai-compatible', expect.objectContaining({ kind: 'chat' }));
         expect(coreMocks.fetchProviderModelsCached).not.toHaveBeenCalledWith(
             expect.anything(),
             expect.objectContaining({ kind: 'transcription' })
@@ -604,6 +657,24 @@ describe('useAiSettings live model lists', () => {
         await settle();
         expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai', expect.objectContaining({ kind: 'chat' }));
         expect(coreMocks.fetchProviderModelsCached).not.toHaveBeenCalledWith('gemini', expect.anything());
+    });
+
+    it('never sends the hidden base URL of official OpenAI to the model list', async () => {
+        const official: AppData['settings'] = {
+            ai: { enabled: true, provider: 'openai', baseUrl: 'http://localhost:1234/v1', speechToText: { provider: 'whisper' } },
+        };
+
+        const keyless = await renderOptions(official);
+        expect(coreMocks.fetchProviderModelsCached).not.toHaveBeenCalled();
+        keyless.unmount();
+
+        aiConfigMocks.loadAIKey.mockImplementation(async () => 'sk-official');
+        await renderOptions(official);
+        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai', {
+            apiKey: 'sk-official',
+            baseUrl: '',
+            kind: 'chat',
+        });
     });
 
     it('does not call any provider without a key or base URL', async () => {

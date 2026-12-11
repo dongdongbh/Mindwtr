@@ -254,6 +254,7 @@ export const SETTINGS_LABEL_KEYS = [
     'aiProviderOpenAI',
     'aiProviderGemini',
     'aiProviderAnthropic',
+    'aiProviderOpenAICompatible',
     'aiModel',
     'aiBaseUrl',
     'aiBaseUrlHint',
@@ -265,6 +266,7 @@ export const SETTINGS_LABEL_KEYS = [
     'aiExtraBodyParamsSave',
     'aiApiKey',
     'aiApiKeyHint',
+    'aiApiKeyCompatibleHint',
     'aiReasoning',
     'aiReasoningHint',
     'aiEffortLow',
@@ -278,6 +280,7 @@ export const SETTINGS_LABEL_KEYS = [
     'aiRequestTimeoutSeconds',
     'aiConsentTitle',
     'aiConsentDescription',
+    'aiConsentDescriptionCompatible',
     'aiConsentCancel',
     'aiConsentAgree',
     'aiThinkingBudget',
@@ -790,6 +793,8 @@ export type SettingsLabels = Record<(typeof SETTINGS_LABEL_KEYS)[number], string
 
 
 export const labelKeyOverrides: Partial<Record<keyof SettingsLabels, string>> = {
+    aiApiKeyCompatibleHint: 'settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted',
+    aiConsentDescriptionCompatible: 'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes',
     cancel: 'common.cancel',
     sandboxWorkspace: 'sandbox.open',
     sandboxLabel: 'sandbox.label',

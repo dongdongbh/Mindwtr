@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useListCopilot } from './useListCopilot';
-import { buildCopilotConfig } from '../../../lib/ai-config';
+import { buildCopilotConfig, loadAIKey } from '../../../lib/ai-config';
 
 const predictMetadata = vi.hoisted(() => vi.fn());
 
@@ -68,6 +68,26 @@ describe('useListCopilot suggestion parts', () => {
 
         await act(async () => { resolveGerman({ tags: ['#gesundheit'] }); });
         expect(result.current.pendingCopilotParts).toEqual([{ kind: 'tag', value: '#gesundheit' }]);
+    });
+
+    it('reloads the key once the startup step copies it into the OpenAI-compatible slot', async () => {
+        vi.mocked(loadAIKey).mockResolvedValueOnce('').mockResolvedValueOnce('sk-copied');
+        const before = { ai: { enabled: true, provider: 'openai-compatible' } } as never;
+        const after = { ...(before as object), migrations: { aiCompatibleCredentialCopied: true } } as never;
+        const { rerender } = renderHook(({ current }: { current: never }) => useListCopilot({
+            settings: current,
+            newTaskTitle: 'Book the dentist',
+            allContexts: ['@phone'],
+            allTags: ['#health'],
+        }), { initialProps: { current: before } });
+        await settleSuggestion();
+
+        rerender({ current: after });
+        await settleSuggestion();
+        await settleSuggestion();
+
+        expect(loadAIKey).toHaveBeenLastCalledWith('openai-compatible');
+        expect(buildCopilotConfig).toHaveBeenLastCalledWith(after, 'sk-copied', 'en');
     });
 
     it('applies exactly one part per chip and leaves the others suggestible (#1022)', async () => {

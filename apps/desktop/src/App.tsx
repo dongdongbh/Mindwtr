@@ -72,6 +72,7 @@ import { SyncService } from './lib/sync-service';
 import { showSyncErrorToast } from './lib/sync-error-toast';
 import type { ExternalSyncChange, ExternalSyncChangeResolution } from './lib/sync-service';
 import { migratePortableAttachments } from './lib/portable-migration';
+import { startOpenAICompatibleDeviceStep } from './lib/ai-openai-compatible-startup';
 import { logDesktopStartupContext } from './lib/startup-context';
 import * as LocalDataWatcher from './lib/local-data-watcher';
 import { invokeNative } from './lib/tauri-invoke';
@@ -817,6 +818,7 @@ function App() {
                     setStartupDataReady(true);
                 }
                 if (!sandboxMode && !disposed && isTauriRuntime()) {
+                    if (!useTaskStore.getState().error) void startOpenAICompatibleDeviceStep();
                     void migratePortableAttachments();
                     stopCalendarPush = startDesktopCalendarPushSync();
                     runFullDesktopCalendarPushSync()

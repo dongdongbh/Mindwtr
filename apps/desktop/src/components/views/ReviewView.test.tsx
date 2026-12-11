@@ -501,7 +501,7 @@ describe('ReviewView', () => {
             settings: {
                 ai: {
                     enabled: true,
-                    provider: 'openai',
+                    provider: 'openai-compatible',
                     baseUrl: 'https://ai.example.com/v1',
                     model: 'gpt-4o-mini',
                 },

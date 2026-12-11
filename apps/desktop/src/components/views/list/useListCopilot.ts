@@ -23,6 +23,7 @@ type UseListCopilotArgs = {
 export function useListCopilot({ settings, language = 'en', newTaskTitle, allContexts, allTags }: UseListCopilotArgs) {
     const aiEnabled = settings?.ai?.enabled === true;
     const aiProvider = (settings?.ai?.provider ?? 'openai') as AIProviderId;
+    const compatibleKeyCopied = settings?.migrations?.aiCompatibleCredentialCopied === true;
     const keyRequired = isAIKeyRequired(settings);
     const [aiKey, setAiKey] = useState('');
     const [copilotSuggestion, setCopilotSuggestion] = useState<CopilotSuggestion | null>(null);
@@ -43,7 +44,7 @@ export function useListCopilot({ settings, language = 'en', newTaskTitle, allCon
         return () => {
             active = false;
         };
-    }, [aiProvider]);
+    }, [aiProvider, compatibleKeyCopied]);
 
     useEffect(() => {
         if (!aiEnabled || (keyRequired && !aiKey)) {
