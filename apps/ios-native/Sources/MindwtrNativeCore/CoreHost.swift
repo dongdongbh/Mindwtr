@@ -4701,6 +4701,7 @@ private final class Engine: @unchecked Sendable {
     private var lockFD: Int32 = -1
     private var started = false
     private var aiProviderSplitDeviceStepChecked = false
+    private var aiProviderSplitDeviceStepRunning = false
     private var recoveryActivationPending = false
     private var unresolvedAppLockRecovery = false
     private var closed = false
@@ -5947,13 +5948,12 @@ private final class Engine: @unchecked Sendable {
     private func runAIProviderSplitDeviceStep() {
         guard !aiProviderSplitDeviceStepChecked else { return }
         aiProviderSplitDeviceStepChecked = true
-        guard let raw = try? invoke("iosAIProviderSplitDeviceStep", arguments: []),
-              let object = try? Self.projectObject(raw, maximum: 1024), Set(object.keys) == Set(["credentialCopy"]),
+        aiProviderSplitDeviceStepRunning = true
+        let raw = try? invoke("iosAIProviderSplitDeviceStep", arguments: [])
+        aiProviderSplitDeviceStepRunning = false
+        guard let raw, let object = try? Self.projectObject(raw, maximum: 1024), Set(object.keys) == Set(["credentialCopy"]),
               let outcome = object["credentialCopy"] as? String, ["copied", "skipped", "kept-for-speech"].contains(outcome),
               let storage = deviceStorage else { return }
-        if outcome == "copied", (try? storage.readAIProviderDeviceMetadata(provider: .openai).legacyItemPresent) == true {
-            try? storage.retireAILegacyCredential(provider: .openai)
-        }
         if (try? storage.readAIConsentRecorded(provider: .openai)) == true { try? storage.recordAIConsent(provider: .openaiCompatible) }
     }
     private func startupWindow(retentionJSON: String) throws -> String {
@@ -34648,7 +34648,9 @@ private final class Engine: @unchecked Sendable {
                     guard self.reminderEffectsTurn == nil, self.pomodoroAlarmTurn == nil else { throw Self.deviceStorageUnavailable }
                     let key = try Self.deviceStorageText(key)
                     if self.taskDownloadTurn != nil || self.projectDownloadTurn != nil { try self.removeSelectedDropboxLegacy([key]) }
-                    else { try self.requireDeviceStorageAdmission().remove(key) }
+                    else if self.aiProviderSplitDeviceStepRunning, key == "mindwtr-ai-key:openai" {
+                        try self.requireDeviceStorageAdmission().retireAILegacyCredential(provider: .openai)
+                    } else { try self.requireDeviceStorageAdmission().remove(key) }
                     retiredSecret = NativeDeviceKV.isLegacySecretRemoval([key]); return nil
                 }
             }

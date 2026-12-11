@@ -862,4 +862,47 @@ final class AITextConfigurationTests: XCTestCase {
         XCTAssertEqual(consent["openai"] as? Bool, true); XCTAssertEqual(consent["openai-compatible"] as? Bool, true)
         await core.close()
     }
+
+    private func startCustomBaseUrlOpenAIDevice(keychain: String?, legacy: String) async throws {
+        try await seed(ai: ["provider": "openai", "enabled": true, "baseUrl": "http://127.0.0.1:11434/v1"])
+        var value = try settings(), migrations = value["migrations"] as? [String: Any] ?? [:]
+        migrations.removeValue(forKey: "aiProviderSplit"); value["migrations"] = migrations
+        try rows("UPDATE settings SET data=? WHERE id=1", [json(value)])
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["mindwtr-ai-key:openai": legacy]).utf8).write(to: manifest)
+        if let keychain { try seedSyntheticCredential(provider: .openai, value: keychain) }
+        let core = host(); _ = try await core.start(); await core.close()
+    }
+    private func officialOpenAICredentialAvailable() async throws -> Bool {
+        var value = try settings()
+        var ai = try XCTUnwrap(value["ai"] as? [String: Any])
+        ai["provider"] = "openai"; value["ai"] = ai
+        try rows("UPDATE settings SET data=? WHERE id=1", [json(value)])
+        let core = host(); _ = try await core.start()
+        let opened = try await core.beginAITextConfigurationV2(); XCTAssertEqual(opened.options.provider, .openai)
+        await core.close(); return opened.credentialAvailable
+    }
+
+    func testStartupMoveOfALegacyOnlyOpenAIKeyLeavesNoOpenAIKeyForTheOfficialReadPath() async throws {
+        try await startCustomBaseUrlOpenAIDevice(keychain: nil, legacy: sentinel)
+        XCTAssertEqual((try settings()["migrations"] as? [String: Any])?["aiCompatibleCredentialCopied"] as? Bool, true)
+        XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8)); XCTAssertNil(try syntheticCredential(provider: .openai))
+        XCTAssertNil(try object(String(contentsOf: manifest))["mindwtr-ai-key:openai"])
+        let available = try await officialOpenAICredentialAvailable(); XCTAssertFalse(available)
+    }
+
+    func testStartupMoveOfAKeyInKeychainAndLegacyLeavesNoOpenAIKeyForTheOfficialReadPath() async throws {
+        try await startCustomBaseUrlOpenAIDevice(keychain: sentinel, legacy: sentinel)
+        XCTAssertEqual((try settings()["migrations"] as? [String: Any])?["aiCompatibleCredentialCopied"] as? Bool, true)
+        XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8)); XCTAssertNil(try syntheticCredential(provider: .openai))
+        XCTAssertNil(try object(String(contentsOf: manifest))["mindwtr-ai-key:openai"])
+        let available = try await officialOpenAICredentialAvailable(); XCTAssertFalse(available)
+    }
+
+    func testStartupMoveKeepsADifferentLegacyOpenAIValue() async throws {
+        try await startCustomBaseUrlOpenAIDevice(keychain: sentinel, legacy: "different legacy OpenAI value")
+        XCTAssertEqual((try settings()["migrations"] as? [String: Any])?["aiCompatibleCredentialCopied"] as? Bool, true)
+        XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8)); XCTAssertNil(try syntheticCredential(provider: .openai))
+        XCTAssertEqual(try object(String(contentsOf: manifest))["mindwtr-ai-key:openai"] as? String, "different legacy OpenAI value")
+    }
 }

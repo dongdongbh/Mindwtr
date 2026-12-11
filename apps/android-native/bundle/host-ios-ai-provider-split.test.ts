@@ -108,13 +108,41 @@ describe('the iOS OpenAI-compatible device step', () => {
         expect(dev.secretCalls).toEqual([]);
     });
 
-    it('copies a key that only the legacy device storage holds and leaves that item for native retirement', async () => {
+    it('moves a key that only the legacy device storage holds and removes that plain copy', async () => {
         const { dev, booted } = await upgraded({ provider: 'openai', baseUrl: LOCAL_URL }, (prepared) => {
             prepared.kv.set(LEGACY_OPENAI_KEY, 'legacy-key-2');
         });
         expect(await booted.step()).toEqual({ ok: true, value: { credentialCopy: 'copied' } });
         expect(Object.fromEntries(dev.secrets)).toEqual({ [COMPATIBLE_KEY]: 'legacy-key-2' });
-        expect(dev.kv.get(LEGACY_OPENAI_KEY)).toBe('legacy-key-2');
+        expect(dev.kv.has(LEGACY_OPENAI_KEY)).toBe(false);
+    });
+
+    it('removes a legacy plain copy of the moved key that the keychain also holds', async () => {
+        const { dev, booted } = await upgraded({ provider: 'openai', baseUrl: LOCAL_URL }, (prepared) => {
+            prepared.secrets.set(OPENAI_KEY, 'home-key-6');
+            prepared.kv.set(LEGACY_OPENAI_KEY, 'home-key-6');
+        });
+        expect(await booted.step()).toEqual({ ok: true, value: { credentialCopy: 'copied' } });
+        expect(Object.fromEntries(dev.secrets)).toEqual({ [COMPATIBLE_KEY]: 'home-key-6' });
+        expect(dev.kv.has(LEGACY_OPENAI_KEY)).toBe(false);
+    });
+
+    it('keeps a legacy plain value that differs from the moved key', async () => {
+        const { dev, booted } = await upgraded({ provider: 'openai', baseUrl: LOCAL_URL }, (prepared) => {
+            prepared.secrets.set(OPENAI_KEY, 'home-key-7');
+            prepared.kv.set(LEGACY_OPENAI_KEY, 'older-key-7');
+        });
+        expect(await booted.step()).toEqual({ ok: true, value: { credentialCopy: 'copied' } });
+        expect(Object.fromEntries(dev.secrets)).toEqual({ [COMPATIBLE_KEY]: 'home-key-7' });
+        expect(dev.kv.get(LEGACY_OPENAI_KEY)).toBe('older-key-7');
+    });
+
+    it('keeps the legacy plain copy while speech-to-text uses OpenAI', async () => {
+        const { dev, booted } = await upgraded({ provider: 'openai', baseUrl: LOCAL_URL, speechToText: { provider: 'openai' } }, (prepared) => {
+            prepared.kv.set(LEGACY_OPENAI_KEY, 'speech-key-8');
+        });
+        expect(await booted.step()).toEqual({ ok: true, value: { credentialCopy: 'kept-for-speech' } });
+        expect(dev.kv.get(LEGACY_OPENAI_KEY)).toBe('speech-key-8');
     });
 
     it('keeps the OpenAI key while speech-to-text uses OpenAI', async () => {

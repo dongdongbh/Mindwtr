@@ -9052,8 +9052,14 @@ globalThis.MindwtrHost = {
                     read: async (slot) => (await secrets.getSecret(getAIKeySecretName(slot)))
                         || (await keyValue.get(getAIKeyStorageKey(slot))) || '',
                     write: async (slot, value) => {
-                        if (value) await secrets.setSecret(getAIKeySecretName(slot), value, 'when-unlocked');
-                        else await secrets.deleteSecret(getAIKeySecretName(slot));
+                        if (value) {
+                            await secrets.setSecret(getAIKeySecretName(slot), value, 'when-unlocked');
+                            return;
+                        }
+                        const secure = await secrets.getSecret(getAIKeySecretName(slot));
+                        const legacy = await keyValue.get(getAIKeyStorageKey(slot));
+                        await secrets.deleteSecret(getAIKeySecretName(slot));
+                        if (legacy && (!secure || legacy === secure)) await keyValue.remove(getAIKeyStorageKey(slot));
                     },
                 },
             });
