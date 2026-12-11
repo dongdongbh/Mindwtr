@@ -27,7 +27,7 @@ test('advanced AI timeout persists and settings search reveals it', async ({ pag
     })).toMatchObject({
         requestTimeoutSeconds: 120,
         enabled: false,
-        provider: 'openai',
+        provider: 'openai-compatible',
         model: 'local-test-model',
         baseUrl: 'http://localhost:11434/v1',
     });
