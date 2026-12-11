@@ -1,5 +1,12 @@
 # Performance and stability handoff
 
+## Native Android startup budgets, December 11
+
+[Budgets](budgets.md#native-android-startup): S23, `play` benchmark APKs of `9bfeba023`, 15 samples per cell. Cold first
+content at 5k 462 ms (p90 482), empty 229 ms (p90 236). The gate now allows **580 / 640 ms** at 5k (was 1050 / 1150) and
+**300 / 320 ms** empty (was 360 / 400), about 25% headroom. TTID and warm budgets stay at 160 and 100 ms. Native iOS has no
+startup budget yet; add one with the iOS boot-read work.
+
 ## Desktop warm reload at 10k, December 11
 
 [Evidence](desktop-reload-2026-12-11.md): Linux host, release Benchmark builds of `2317159ca`, 10k fixture, A/B/B/A.
@@ -127,7 +134,7 @@ large-5000 and 1k fixtures, interleaved A/B on archived APKs in quiet windows.
   **873.5 → 291 ms**, 5k **1538.5 → 943 ms**. The phone's own background compile was byte-identical to the shipped file on all 16
   candidate installs (logged as `v1.3.10/android-shipped-bytecode`); a corrupt or truncated asset falls back to parsing the source
   (checked on the phone). APK +3.66 MB. Starts from the device cache are unchanged (cache-hit A/B at 5k, n = 20 each: 527 vs 527 ms).
-  **Next:** the asset read is 51–64 ms (inflate, copy, checksum); an uncompressed asset would cut most of it for about 5.9 MB more APK.
+  The asset read is 51–64 ms (inflate, copy, checksum). Storing it uncompressed was declined on 2026-12-11: +5.9 MB would take the APK over IzzyOnDroid's 30 MB limit.
 - **Load normalizer at 5k (11-27):** [evidence](native-android-load-normalizer-2026-11-27.md). `normalizeTaskForLoad` (shared core)
   copied every task twice and ran a full key comparison. It now checks field by field whether the task is already normalized and
   returns it, or makes one copy. Output, key order and object identity are unchanged (frozen corpus of 216 digests recorded from the

@@ -110,6 +110,6 @@ migration save of a never-opened fixture (`js:activate` 592 ms, as on 11-16); an
 
 ## Next
 
-- **The asset read, 51–64 ms.** Storing the asset uncompressed (`noCompress`) and reading it without the extra copy would cut most of
-  it, at about 5.9 MB more APK. Measure before choosing.
+- **The asset read, 51–64 ms: declined on 2026-12-11.** An uncompressed asset would add about 5.9 MB, taking the 29.33 MB APK
+  over IzzyOnDroid's 30 MB per-app limit, for an unmeasured gain on the first start after an install or update only.
 - **The load normalizer at 5k** (88.6 ms) stays the next cold-start lead from the 11-16 report.

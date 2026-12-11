@@ -100,8 +100,8 @@ Prefer core tests for pure derivation and platform tests for render or native-th
 ```bash
 (cd apps/android-native/android && ./gradlew assembleBenchmark assembleBenchmarkSeed)
 node apps/android-native/scripts/check-startup-device.mjs <adb-serial> \
-  apps/android-native/android/app/build/outputs/apk/benchmarkSeed/app-benchmarkSeed.apk \
-  apps/android-native/android/app/build/outputs/apk/benchmark/app-benchmark.apk
+  apps/android-native/android/app/build/outputs/apk/play/benchmarkSeed/app-play-benchmarkSeed.apk \
+  apps/android-native/android/app/build/outputs/apk/play/benchmark/app-play-benchmark.apk
 ```
 
 For each database it seeds the app, makes one first start (the recovery checkpoint, then the bytecode cache written after
@@ -113,10 +113,12 @@ fresh start, as RN opens Focus (pass O2b), and the Inbox's rows (`InboxScreen.kt
 
 | Database | Cold TTID median | Cold first content median | Cold first content p90 | Warm first content median |
 | --- | ---: | ---: | ---: | ---: |
-| `empty` | 160ms | 360ms | 400ms | 100ms |
-| `large-5000` | 160ms | 1050ms | 1150ms | 100ms |
+| `empty` | 160ms | 300ms | 320ms | 100ms |
+| `large-5000` | 160ms | 580ms | 640ms | 100ms |
 
-The budgets come from 15-sample runs on the Galaxy S23 test phone (`RFCW10JBP0Y`) on 2026-10-01, at commit `perf(native): one
-full read at boot instead of three`: empty 121 / 288 / 295 / 58 ms, large-5000 125 / 874 / 888 / 61 ms (same columns).
-That is about 25% headroom on first content (more on TTID and warm starts, which vary more from run to run), so a run fails on
-a clear regression, not on noise. Budgets hold for that phone only: measure again before using them on another device.
+The budgets come from 15-sample runs of the `play` benchmark APKs on the Galaxy S23 test phone (`RFCW10JBP0Y`) on
+2026-12-11, at commit `9bfeba023`: empty 124 / 229 / 236 / 59 ms, large-5000 131 / 462 / 482 / 65 ms (same columns).
+That is about 25% headroom on first content, also over the 20-sample runs of 2026-11-28 (large-5000 465 ms, p90 up to 513 ms;
+empty 233 to 235 ms). TTID and warm starts have not changed since 2026-10-01 (121 / 58 and 125 / 61 ms), so their budgets stay
+at 160 and 100 ms, with more headroom because they vary more from run to run. A run fails on a clear regression, not on noise.
+Budgets hold for that phone only: measure again before using them on another device.
