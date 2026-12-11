@@ -562,6 +562,8 @@ export interface MigrationSettings {
 
 
     legacyReferenceRecoveryVersion?: number;
+    aiProviderSplit?: 'compatible' | 'unchanged';
+    aiCompatibleCredentialCopied?: boolean;
 }
 
 export interface TaxonomyCatalogEntry {

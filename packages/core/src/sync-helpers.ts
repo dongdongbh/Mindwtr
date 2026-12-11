@@ -1,3 +1,4 @@
+import { toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SettingsSyncGroup } from './types';
 import { normalizeProjectRepeatFields } from './project-sync-schema';
 import { mapPass, runToEnd, SLICE_ITEMS, type CooperativePass } from './cooperative';
@@ -267,6 +268,7 @@ const sanitizeSettingsForRemote = (settings: AppData['settings']): AppData['sett
     if (isSettingsSyncGroupEnabled(prefs, 'ai') && settings.ai) {
         next.ai = {
             ...settings.ai,
+            ...(settings.ai.provider === undefined ? {} : { provider: toSyncedAIProvider(settings.ai.provider) }),
             apiKey: undefined,
 
 

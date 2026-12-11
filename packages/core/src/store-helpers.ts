@@ -1,3 +1,4 @@
+import { toSyncedAIProvider } from './ai-openai-compatible';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './schedule-utils';
 import { normalizeTaskReminderPolicy, suppressLegacyTaskReminders } from './task-reminder-policy';
 import type { ProjectTaskSummary } from './project-row-meta';
@@ -1291,7 +1292,8 @@ export const normalizeAiSettingsForSync = (ai?: AiSettings): AiSettings | undefi
     if (!ai) return ai;
 
 
-    const { apiKey: _apiKey, baseUrl: _baseUrl, openAIExtraBodyParams: _extraBody, ...rest } = ai;
+    const { apiKey: _apiKey, baseUrl: _baseUrl, openAIExtraBodyParams: _extraBody, ...unmapped } = ai;
+    const rest: AiSettings = { ...unmapped, provider: toSyncedAIProvider(unmapped.provider ?? 'openai') };
     if (!rest.speechToText) return rest;
     return {
         ...rest,

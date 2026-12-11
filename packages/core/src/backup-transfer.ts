@@ -1,3 +1,4 @@
+import { resolveSyncedAIProvider, toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SavedFilter, SettingsSyncGroup } from './types';
 import { prepareRestoredTaxonomyCatalog, retainTaxonomyEffects } from './taxonomy-catalog';
 import { createImportDiagnostics, type ImportDiagnostic } from './import-diagnostics';
@@ -210,6 +211,9 @@ const compactBackupSettings = (settings: AppData['settings']): AppData['settings
         settings = { ...settings };
         delete settings.pomodoroCredits;
     }
+    if (settings.ai?.provider === 'openai-compatible') {
+        settings = { ...settings, ai: { ...settings.ai, provider: toSyncedAIProvider(settings.ai.provider) } };
+    }
     const pendingRemoteDeletes = settings.attachments?.pendingRemoteDeletes;
     if (!pendingRemoteDeletes?.length) return settings;
     return {
@@ -285,10 +289,28 @@ const stripDeviceLocalRestoreSettings = (settings: AppData['settings']): AppData
 };
 
 
+const keepDeviceLocalAIProvider = (
+    restored: AppData['settings'],
+    previous: AppData['settings'] | undefined,
+): AppData['settings'] => {
+    const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, ...migrations } = restored.migrations ?? {};
+    const split = previous?.migrations?.aiProviderSplit;
+    const copied = previous?.migrations?.aiCompatibleCredentialCopied;
+    const provider = resolveSyncedAIProvider(restored.ai?.provider, { provider: previous?.ai?.provider, baseUrl: restored.ai?.baseUrl });
+    return {
+        ...restored,
+        ...(restored.ai && provider !== undefined ? { ai: { ...restored.ai, provider } } : {}),
+        ...(restored.migrations || split || copied ? {
+            migrations: { ...migrations, ...(split ? { aiProviderSplit: split } : {}), ...(copied ? { aiCompatibleCredentialCopied: true } : {}) },
+        } : {}),
+    };
+};
+
 const keepDeviceLocalRestoreSettings = (
     restored: AppData['settings'],
     previous: AppData['settings'] | undefined,
 ): AppData['settings'] => {
+    restored = keepDeviceLocalAIProvider(restored, previous);
     const security = previous?.security;
     if (previous?.pomodoroCredits !== undefined) restored = { ...restored, pomodoroCredits: previous.pomodoroCredits };
     if (security === undefined) return restored;

@@ -35,6 +35,7 @@ import { normalizeExternalCalendarColor } from './external-calendar-colors';
 import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
 import { isDefaultTaskEditorHiddenList } from './task-editor-layout';
 import { logInfo } from './logger';
+import { resolveSyncedAIProvider, toSyncedAIProvider } from './ai-openai-compatible';
 
 const parseSyncTimestamp = (value?: string): number => {
     if (!value) return NaN;
@@ -200,6 +201,7 @@ const sanitizeAiForSync = (
     if (!ai) return ai;
     const sanitized: AiSettings = {
         ...ai,
+        ...(ai.provider === undefined ? {} : { provider: resolveSyncedAIProvider(ai.provider, localAi) }),
         apiKey: undefined,
 
 
@@ -229,11 +231,13 @@ export const restoreDeviceLocalAiSettings = (merged: AppData, deviceLocal: AppDa
     const source = deviceLocal.settings.ai;
     const mergedAi = merged.settings.ai;
     if (!source || !mergedAi) return merged;
+    const provider = resolveSyncedAIProvider(toSyncedAIProvider(mergedAi.provider), source);
     const mergedSpeech = mergedAi.speechToText;
     const sourceSpeech = source.speechToText;
     const sameExtraBody = JSON.stringify(mergedAi.openAIExtraBodyParams ?? null)
         === JSON.stringify(source.openAIExtraBodyParams ?? null);
-    if (mergedAi.baseUrl === source.baseUrl
+    if (mergedAi.provider === provider
+        && mergedAi.baseUrl === source.baseUrl
         && sameExtraBody
         && mergedSpeech?.baseUrl === sourceSpeech?.baseUrl
         && mergedSpeech?.offlineModelPath === sourceSpeech?.offlineModelPath) {
@@ -241,6 +245,7 @@ export const restoreDeviceLocalAiSettings = (merged: AppData, deviceLocal: AppDa
     }
     const ai: AiSettings = {
         ...mergedAi,
+        ...(provider === undefined ? {} : { provider }),
         baseUrl: source.baseUrl,
         openAIExtraBodyParams: source.openAIExtraBodyParams
             ? cloneSettingValue(source.openAIExtraBodyParams)
