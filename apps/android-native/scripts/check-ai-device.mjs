@@ -234,7 +234,7 @@ const typeInto = async (tag, text, clear = true, settleMs = 700) => {
         sh('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A');
         sh('input keyevent KEYCODE_DEL');
     }
-    sh(`input text '${text}'`);
+    if (text) sh(`input text '${text}'`);
     await sleep(settleMs);
 };
 
@@ -596,6 +596,32 @@ try {
         const bearer = await modelsAsked(seenBefore, 'the model list asked after the kill');
         check(bearer === saved, '(9) a key the field showed as saved is the stored key after a kill at once after');
         journalClean(saved);
+    }
+
+    {
+        await openAI();
+        await unfold('ai-assistant-card', (current) => Boolean(tagged(current, 'ai-enabled')));
+        await typeInto('ai-base-url', '');
+        await hideKeyboard();
+        await until('the base URL cleared', () => !aiSettings().baseUrl, 20_000);
+        check(aiSettings().provider === 'openai-compatible', '(10) clearing the base URL keeps OpenAI-compatible');
+        check(Boolean(await reveal((current) => current.find((node) => node.text === en['settings.aiBaseUrlHint']), 'the base URL hint')),
+            '(10) with a blank base URL the hint row asks for the server URL');
+        const seenBefore = stub.state.seen.length;
+        nodes = await link(`title=${encodeURIComponent(`No server ${run}`)}`, (current) => Boolean(tagged(current, 'capture-modal-title')), 'the capture screen with no server');
+        for (let tries = 0; tries < 3 && keyboardShown(); tries += 1) await hideKeyboard();
+        nodes = await tapExpecting(tagged(await screen(), 'capture-modal-save-edit') ?? fail('no Save & edit'), (current) => inEditor(current), 'the no-server task\'s editor');
+        nodes = await tapExpecting(tagged(nodes, 'ai-clarify'), (current) => dialogTexts(current).includes(en['ai.errorTitle']) && Boolean(button(current, en['common.ok'])), 'the no-server alert', 60_000);
+        const alertText = dialogTexts(nodes).join(' | ');
+        check(alertText.includes('OpenAI-compatible needs the base URL of your server'), `(10) Clarify refuses before sending: ${alertText.slice(0, 200)}`);
+        check(stub.state.seen.length === seenBefore, '(10) the stub saw no request while the base URL was blank');
+        await tapExpecting(button(nodes, en['common.ok']), (current) => !dialogTexts(current).includes(en['ai.errorTitle']), 'the alert closed');
+        await restart();
+        await openAI();
+        await unfold('ai-assistant-card', (current) => Boolean(tagged(current, 'ai-enabled')));
+        await typeInto('ai-base-url', BASE_URL);
+        await hideKeyboard();
+        await until('the base URL stored again', () => aiSettings().baseUrl === BASE_URL, 20_000);
     }
 
 
