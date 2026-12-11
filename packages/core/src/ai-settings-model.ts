@@ -229,7 +229,7 @@ export const normalizeSpeechLanguageInput = (value: string): string => {
 
 
 export const needsFossAIProviderReset = (provider: string | undefined, isFossBuild: boolean): boolean => (
-    isFossBuild && ((provider ?? 'openai') as AIProviderId) !== 'openai'
+    isFossBuild && provider !== undefined && provider !== 'openai' && provider !== 'openai-compatible'
 );
 
 export function getFossAIProviderCorrection(provider: AIProviderId | undefined, isFossBuild: boolean): Partial<AISettings> | null {

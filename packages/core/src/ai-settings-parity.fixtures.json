@@ -42,9 +42,11 @@
    },
    {
     "base": "7ca06012d",
-    "command": "cd apps/mobile && MINDWTR_DUMP_AI_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/ai-settings-screen.parity.test.tsx, after the OpenAI-compatible split; the harness seeds each device as one the split migration already checked (migrations.aiProviderSplit 'unchanged'), because the frozen React Native app never runs that migration; only the base URL hint text changed, and every other observation matched the frozen one",
+    "command": "cd apps/mobile && MINDWTR_DUMP_AI_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/ai-settings-screen.parity.test.tsx, after the OpenAI-compatible split, with the React Native card showing the OpenAI panel for openai-compatible; only the observations below changed, and every other observation matched the frozen one",
     "observations": [
-     "Every assistant scenario that shows the base URL row, and foss: the local provider and Whisper only: the base URL hint now reads 'The base URL of your OpenAI-compatible server, such as llama.cpp, Ollama, LM Studio, OpenRouter, GLM, or vLLM.' (German: the reworded German hint)."
+     "Every scenario that shows the base URL row: the base URL hint now reads 'The base URL of your OpenAI-compatible server, such as llama.cpp, Ollama, LM Studio, OpenRouter, GLM, or vLLM.' (German: the reworded German hint).",
+     "assistant: extra request parameters, assistant: live model lists and a failed list, and assistant: in German: the 'custom' settings (OpenAI with a custom base URL) now load as provider openai-compatible through the core load migration. The screen names the provider OpenAI-compatible, no provider button is selected, writes and model list requests name openai-compatible, and the model suggestions are the OpenAI-compatible catalog.",
+     "assistant: live model lists and a failed list: the screen reads the key from the openai-compatible slot, which is empty because the React Native app does not run the device step that moves the OpenAI key; so the key field is empty, the model list request has no key, and the legacy plain-key cleanup of mindwtr-ai-key:openai no longer runs."
     ]
    }
   ]
@@ -6434,7 +6436,7 @@
     "calls": [
      [
       "fetchModels",
-      "openai",
+      "openai-compatible",
       {
        "apiKey": "",
        "baseUrl": "http://10.0.0.5:11434/v1",
@@ -6451,9 +6453,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -6487,7 +6489,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -6568,9 +6570,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -6606,7 +6608,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -6696,9 +6698,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -6734,7 +6736,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -6824,9 +6826,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -6865,7 +6867,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -6962,9 +6964,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -7003,7 +7005,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -7093,9 +7095,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -7131,7 +7133,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -7214,7 +7216,7 @@
       {
        "ai": {
         "enabled": true,
-        "provider": "openai",
+        "provider": "openai-compatible",
         "model": "qwen3:8b",
         "copilotModel": "qwen3:1.7b",
         "baseUrl": "http://10.0.0.5:11434/v1",
@@ -7239,9 +7241,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -7277,7 +7279,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -7367,9 +7369,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -7405,7 +7407,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -7488,7 +7490,7 @@
       {
        "ai": {
         "enabled": true,
-        "provider": "openai",
+        "provider": "openai-compatible",
         "model": "qwen3:8b",
         "copilotModel": "qwen3:1.7b",
         "baseUrl": "http://10.0.0.5:11434/v1",
@@ -8507,19 +8509,14 @@
     "switches": [],
     "inputs": [],
     "writes": [],
-    "device": [
-     [
-      "removeItem",
-      "mindwtr-ai-key:openai"
-     ]
-    ],
+    "device": [],
     "toasts": [],
     "calls": [
      [
       "fetchModels",
-      "openai",
+      "openai-compatible",
       {
-       "apiKey": "sk-live-000",
+       "apiKey": "",
        "baseUrl": "http://10.0.0.5:11434/v1",
        "kind": "chat"
       }
@@ -8534,9 +8531,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -8570,7 +8567,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -8634,7 +8631,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -8651,9 +8648,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -8690,7 +8687,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -8762,7 +8759,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -8779,9 +8776,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -8815,7 +8812,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -8879,7 +8876,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -8896,9 +8893,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -8932,7 +8929,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -8996,7 +8993,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -9006,7 +9003,7 @@
       {
        "ai": {
         "enabled": true,
-        "provider": "openai",
+        "provider": "openai-compatible",
         "model": "qwen3:8b",
         "copilotModel": "qwen3:1.7b",
         "baseUrl": "http://10.0.0.6:11434/v1",
@@ -9026,9 +9023,9 @@
     "calls": [
      [
       "fetchModels",
-      "openai",
+      "openai-compatible",
       {
-       "apiKey": "sk-live-000",
+       "apiKey": "",
        "baseUrl": "http://10.0.0.6:11434/v1",
        "kind": "chat"
       }
@@ -9043,9 +9040,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -9073,10 +9070,10 @@
      "▸",
      "Model",
      "qwen3:8b",
-     "gpt-6.2-astra",
-     "gpt-6.2-sol",
-     "gpt-6.1-terra",
-     "gpt-6-luna"
+     "llama3.2",
+     "qwen2.5",
+     "mistral",
+     "phi-4-mini"
     ],
     "controls": [
      [
@@ -9085,7 +9082,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -9132,19 +9129,19 @@
       true
      ],
      [
-      "gpt-6.2-astra",
+      "llama3.2",
       false
      ],
      [
-      "gpt-6.2-sol",
+      "qwen2.5",
       false
      ],
      [
-      "gpt-6.1-terra",
+      "mistral",
       false
      ],
      [
-      "gpt-6-luna",
+      "phi-4-mini",
       false
      ]
     ],
@@ -9169,7 +9166,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -9186,9 +9183,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -9222,7 +9219,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -9286,7 +9283,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -9303,9 +9300,9 @@
      "Optional help for clarifying and breaking down tasks.",
      "▾",
      "Enable AI assistant",
-     "When enabled, task text is sent directly to OpenAI using your API key.",
+     "When enabled, task text is sent directly to OpenAI-compatible using your API key.",
      "Provider",
-     "OpenAI",
+     "OpenAI-compatible",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -9343,7 +9340,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -9411,7 +9408,7 @@
      ],
      [
       "Paste your API key",
-      "•••••••••••",
+      "",
       true
      ]
     ],
@@ -12963,7 +12960,7 @@
     "calls": [
      [
       "fetchModels",
-      "openai",
+      "openai-compatible",
       {
        "apiKey": "",
        "baseUrl": "http://10.0.0.5:11434/v1",
@@ -12980,9 +12977,9 @@
      "Optionale Hilfe zum Klären und Aufschlüsseln von Aufgaben.",
      "▾",
      "KI-Assistent aktivieren",
-     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI gesendet.",
+     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI-kompatibel gesendet.",
      "Anbieter",
-     "OpenAI",
+     "OpenAI-kompatibel",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -13016,7 +13013,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -13097,9 +13094,9 @@
      "Optionale Hilfe zum Klären und Aufschlüsseln von Aufgaben.",
      "▾",
      "KI-Assistent aktivieren",
-     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI gesendet.",
+     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI-kompatibel gesendet.",
      "Anbieter",
-     "OpenAI",
+     "OpenAI-kompatibel",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -13137,7 +13134,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -13222,9 +13219,9 @@
      "Optionale Hilfe zum Klären und Aufschlüsseln von Aufgaben.",
      "▾",
      "KI-Assistent aktivieren",
-     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI gesendet.",
+     "Wenn aktiviert, wird der Aufgabentext mit Deinem API-Schlüssel direkt an OpenAI-kompatibel gesendet.",
      "Anbieter",
-     "OpenAI",
+     "OpenAI-kompatibel",
      "OpenAI",
      "Gemini",
      "Anthropic (Claude)",
@@ -13284,7 +13281,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",

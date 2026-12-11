@@ -317,7 +317,7 @@ export function AiSettingsAssistantCard({
                         </View>
                     </View>
 
-                    {aiProvider === 'openai' ? (
+                    {aiProvider === 'openai' || aiProvider === 'openai-compatible' ? (
                         <AiSettingsAssistantOpenAiPanel
                             aiApiKey={aiApiKey}
                             aiBaseUrl={aiBaseUrl}

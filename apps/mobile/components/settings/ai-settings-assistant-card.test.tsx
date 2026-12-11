@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ThemeColors } from '@/hooks/use-theme-colors';
 
 import { AiSettingsAssistantCard } from './ai-settings-assistant-card';
+import { AiSettingsAssistantAnthropicPanel } from './ai-settings-assistant-anthropic-panel';
+import { AiSettingsAssistantOpenAiPanel } from './ai-settings-assistant-openai-panel';
 
 vi.mock('./ai-settings-assistant-openai-panel', () => ({
     AiSettingsAssistantOpenAiPanel: () => null,
@@ -143,5 +145,24 @@ describe('AiSettingsAssistantCard request timeout', () => {
 
         await press(tree, 'settings.aiAdvanced');
         expect(texts(tree)).toContain('120 seconds');
+    });
+});
+
+describe('AiSettingsAssistantCard provider panel', () => {
+    it('shows the OpenAI panel with its base URL and extra parameters for a device migrated to OpenAI-compatible', async () => {
+        const tree = await renderCard({
+            ...baseProps,
+            aiProvider: 'openai-compatible',
+            aiBaseUrl: 'http://10.0.0.5:11434/v1',
+            aiExtraBodyParamsDraft: '{"thinking":{"type":"disabled"}}',
+        });
+
+        const panels = tree.root.findAllByType(AiSettingsAssistantOpenAiPanel);
+        expect(panels).toHaveLength(1);
+        expect(panels[0].props).toMatchObject({
+            aiBaseUrl: 'http://10.0.0.5:11434/v1',
+            aiExtraBodyParamsDraft: '{"thinking":{"type":"disabled"}}',
+        });
+        expect(tree.root.findAllByType(AiSettingsAssistantAnthropicPanel)).toHaveLength(0);
     });
 });

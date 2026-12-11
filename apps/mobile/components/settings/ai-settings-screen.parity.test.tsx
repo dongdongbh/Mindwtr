@@ -387,8 +387,7 @@ async function seedStore(scenario: Scenario) {
   resetForTests();
   realUpdateSettings ??= useTaskStore.getState().updateSettings;
   const real = realUpdateSettings;
-  const settings = { ...SETTINGS[scenario.settings], migrations: { aiProviderSplit: 'unchanged' as const } };
-  const data = JSON.parse(JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings }));
+  const data = JSON.parse(JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: SETTINGS[scenario.settings] }));
   setStorageAdapter({ getData: async () => data, saveData: async () => undefined });
   useTaskStore.setState({
     updateSettings: real,

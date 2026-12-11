@@ -10,6 +10,7 @@ import {
     getFossAIProviderCorrection,
     getFossSpeechCorrection,
     getSpeechModelListKind,
+    needsFossAIProviderReset,
     readAIProviderConsent,
     recordAIProviderConsent,
     resolveAISettingsScreenState,
@@ -100,6 +101,14 @@ describe('AI settings screen rules', () => {
             provider: 'openai-compatible', model: 'llama3.2', copilotModel: 'llama3.2', reasoningEffort: 'low', thinkingBudget: 0,
         });
         expect(getFossAIProviderCorrection('gemini', false)).toBeNull();
+    });
+
+    it('keeps a FOSS React Native device on OpenAI-compatible instead of resetting it to the local OpenAI defaults', () => {
+        expect(needsFossAIProviderReset('openai-compatible', true)).toBe(false);
+        expect(needsFossAIProviderReset('openai', true)).toBe(false);
+        expect(needsFossAIProviderReset(undefined, true)).toBe(false);
+        expect(needsFossAIProviderReset('gemini', true)).toBe(true);
+        expect(needsFossAIProviderReset('gemini', false)).toBe(false);
     });
 
     it('names OpenAI-compatible apart from official OpenAI, with no provider policy link', () => {
