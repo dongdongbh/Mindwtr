@@ -8,6 +8,7 @@ import {
     SyncFileLockUnavailableError,
 } from './sync-service-utils';
 import type { FastSyncState } from './sync-fast-sync';
+import { keepRemoteAIProviderForm } from './ai-openai-compatible';
 import { PREPARED_UNCHANGED, type SyncCycleIO, type SyncCycleResult, type SyncHistoryEntry } from './sync-types';
 import type {
     SyncBackendIO,
@@ -1277,8 +1278,8 @@ class SharedSyncRunMachine {
             this.logPendingAttachmentUploads('Remote write blocked by pending attachment uploads', 'remote-write', pending);
             assertNoPendingAttachmentUploads(data);
         }
-        const remoteDocument = toRemoteSyncDocument(data);
         const previousRemoteData = state.remoteDataForCompare;
+        const remoteDocument = keepRemoteAIProviderForm(toRemoteSyncDocument(data), previousRemoteData);
         const remoteNeedsTombstoneCompaction = state.remoteDataForCompare
             ? hasUncompactedPurgedTombstones(state.remoteDataForCompare)
             : false;
@@ -1288,7 +1289,7 @@ class SharedSyncRunMachine {
             && !state.remoteLegacyAttachmentsChanged
             && this.requireIo().requiresRemoteRepair?.() !== true
 
-            && (await this.stableDocument(previousRemoteData)).json === (await this.stableDocument(data)).json) {
+            && (await this.stableDocument(previousRemoteData)).json === (await this.stableDocument(remoteDocument)).json) {
             if (this.backend !== 'cloudkit') {
                 this.notifier.tracePayload?.('remote-write-skipped-unchanged', remoteDocument, { backend: this.backend });
             }
@@ -1494,7 +1495,8 @@ class SharedSyncRunMachine {
 
         const localFingerprint = await this.localDocumentFingerprint(localData);
         const remoteFingerprint = await this.documentFingerprint(remoteData);
-        if (localFingerprint !== remoteFingerprint) return null;
+        if (localFingerprint !== remoteFingerprint
+            && await this.documentFingerprint(keepRemoteAIProviderForm(localData, remoteData)) !== remoteFingerprint) return null;
 
         await this.recordFastSyncState(localData, { allowRemoteFingerprintRead: false });
         await this.persistUnchangedSyncStatus();

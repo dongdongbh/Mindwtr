@@ -6005,3 +6005,122 @@ describe('mid-sync device-local and opted-out settings preservation', () => {
         expect(harness.persisted.settings.syncPreferencesUpdatedAt?.savedFilters).toBe('2026-07-15T00:00:00.000Z');
     });
 });
+
+describe('AI provider form between devices that sync each other', () => {
+    const OLDER = '2026-06-01T00:00:00.000Z';
+    const NEWER = '2026-06-02T00:00:00.000Z';
+    const LOCAL_URL = 'http://localhost:11434/v1';
+    type AI = NonNullable<AppData['settings']['ai']>;
+    type Device = ReturnType<typeof createHarness> & { label: string };
+    type Peer = { label: string; sync: (remote: AppData | null) => Promise<{ remote: AppData | null; wrote: string | null }>; local?: () => AI | undefined };
+
+    const settingsWith = (ai: AI, stamp: string): AppData['settings'] => ({
+        ai, syncPreferences: { ai: true }, syncPreferencesUpdatedAt: { ai: stamp },
+    });
+    const newDevice = (label: string, ai: AI, stamp: string): Peer => {
+        const device: Device = { ...createHarness({ local: createData([], settingsWith(ai, stamp)) }), label };
+        return {
+            label,
+            sync: async (remote) => {
+                device.harness.remote = remote ? cloneAppData(remote) : null;
+                device.harness.inMemory = cloneAppData(device.harness.persisted);
+                const before = vi.mocked(device.io.writeRemote).mock.calls.length;
+                expect((await device.run()).success).toBe(true);
+                const calls = vi.mocked(device.io.writeRemote).mock.calls;
+                const wrote = calls.length > before ? JSON.stringify(calls.at(-1)![0].settings.ai) : null;
+                return { remote: device.harness.remote, wrote };
+            },
+            local: () => device.harness.persisted.settings.ai,
+        };
+    };
+    const oldPeer = (label: string, raw: AI, stamp: string): Peer => ({
+        label,
+        sync: async (remote) => {
+            if (remote && JSON.stringify(remote.settings.ai) === JSON.stringify(raw)) return { remote, wrote: null };
+            const base = remote ?? createData();
+            const next = { ...base, settings: { ...base.settings, ...settingsWith(raw, stamp) } };
+            return { remote: next, wrote: JSON.stringify(raw) };
+        },
+    });
+    const loop = async (first: Peer, second: Peer, rounds = 4) => {
+        let remote: AppData | null = null;
+        const writes: { round: number; label: string; ai: string }[] = [];
+        for (let round = 1; round <= rounds; round += 1) {
+            for (const peer of [first, second]) {
+                const result = await peer.sync(remote);
+                remote = result.remote;
+                if (result.wrote !== null) writes.push({ round, label: peer.label, ai: result.wrote });
+            }
+        }
+        return { remote, writes };
+    };
+    const localProvider = (peer: Peer) => peer.local?.()?.provider;
+
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T00:00:00.000Z') }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('an OpenAI-compatible device and a newer peer with no provider stop writing after the first round', async () => {
+        const a = newDevice('A', { enabled: true, model: 'llama3.3' }, NEWER);
+        const b = newDevice('B', { enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' }, OLDER);
+        const { remote, writes } = await loop(a, b);
+        expect(writes.filter((write) => write.round > 1)).toEqual([]);
+        expect(writes.map((write) => write.ai)).toEqual(['{"enabled":true,"model":"llama3.3"}']);
+        expect(JSON.stringify(remote?.settings.ai)).toBe('{"enabled":true,"model":"llama3.3"}');
+        expect(localProvider(b)).toBe('openai-compatible');
+    });
+
+    it('an official OpenAI device and a newer peer with no provider stop writing after the first round', async () => {
+        const a = newDevice('A', { enabled: true, model: 'gpt-5' }, NEWER);
+        const b = newDevice('B', { enabled: true, provider: 'openai', model: 'gpt-4.1' }, OLDER);
+        const { remote, writes } = await loop(a, b);
+        expect(writes.filter((write) => write.round > 1)).toEqual([]);
+        expect(JSON.stringify(remote?.settings.ai)).toBe('{"enabled":true,"model":"gpt-5"}');
+        expect(localProvider(b)).toBe('openai');
+    });
+
+    it('an OpenAI-compatible device keeps a peer\'s explicit openai and both stop writing', async () => {
+        const c = newDevice('C', { enabled: true, provider: 'openai', model: 'gpt-5' }, NEWER);
+        const b = newDevice('B', { enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' }, OLDER);
+        const { remote, writes } = await loop(c, b);
+        expect(writes.filter((write) => write.round > 1)).toEqual([]);
+        expect(JSON.stringify(remote?.settings.ai)).toBe('{"enabled":true,"provider":"openai","model":"gpt-5"}');
+        expect(localProvider(b)).toBe('openai-compatible');
+    });
+
+    it('a device with no provider keeps a peer\'s explicit openai and both stop writing', async () => {
+        const c = newDevice('C', { enabled: true, provider: 'openai', model: 'gpt-5' }, NEWER);
+        const a = newDevice('A', { enabled: true, model: 'gpt-4.1' }, OLDER);
+        const { writes } = await loop(c, a);
+        expect(writes.filter((write) => write.round > 1)).toEqual([]);
+    });
+
+    it.each([
+        ['OpenAI-compatible', { enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' } as AI, 'openai-compatible'],
+        ['official OpenAI', { enabled: true, provider: 'openai', model: 'gpt-4.1' } as AI, 'openai'],
+    ])('an %s device never answers an old peer that always writes its ai with no provider', async (_name, ai, kept) => {
+        const old = oldPeer('old', { enabled: true, model: 'llama3.3' }, NEWER);
+        const b = newDevice('B', ai, OLDER);
+        const { remote, writes } = await loop(old, b);
+        expect(writes).toEqual([{ round: 1, label: 'old', ai: '{"enabled":true,"model":"llama3.3"}' }]);
+        expect(JSON.stringify(remote?.settings.ai)).toBe('{"enabled":true,"model":"llama3.3"}');
+        expect(localProvider(b)).toBe(kept);
+    });
+
+    it('the read check finds no change when only the provider form differs from the remote', async () => {
+        const local = createData([createTask('t-1', 'Task')], settingsWith({ enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' }, OLDER));
+        const remote = cloneAppData(toRemoteSyncDocument(local));
+        delete remote.settings.ai!.provider;
+        const { io, run } = createHarness({ local, remote, policy: { enableReadCheckSkip: true } });
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(io.writeRemote).not.toHaveBeenCalled();
+    });
+
+    it('an OpenAI-compatible device never answers an old peer that always writes its ai with an explicit openai', async () => {
+        const old = oldPeer('old', { enabled: true, provider: 'openai', model: 'gpt-5' }, NEWER);
+        const b = newDevice('B', { enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' }, OLDER);
+        const { writes } = await loop(old, b);
+        expect(writes.filter((write) => write.label === 'B' || write.round > 1)).toEqual([]);
+        expect(localProvider(b)).toBe('openai-compatible');
+    });
+});
