@@ -150,6 +150,24 @@ describe('moving the OpenAI key to the OpenAI-compatible slot', () => {
         expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
     });
 
+    it.each([[false, 'copied', {}], [true, 'kept-for-speech', { openai: 'sk-plain' }]] as const)(
+        'moves the key on a device that keeps AI keys in plain text because its keyring always fails (speech on OpenAI: %s)',
+        async (speechOnOpenAI, outcome, openaiLeft) => {
+            const settingsFor: AppSettings = speechOnOpenAI
+                ? { ...migrated, ai: { ...migrated.ai, speechToText: { provider: 'openai' } } }
+                : migrated;
+            const { ports, settings } = setup(settingsFor, {});
+            const plaintext = new Map<string, string>([['openai', 'sk-plain']]);
+            ports.keys = {
+                read: async (slot) => plaintext.get(slot) ?? '',
+                write: async (slot, value) => { if (value) plaintext.set(slot, value); else plaintext.delete(slot); },
+            };
+            expect(await runOpenAICompatibleDeviceStep(ports)).toBe(outcome);
+            expect(Object.fromEntries(plaintext)).toEqual({ ...openaiLeft, 'openai-compatible': 'sk-plain' });
+            expect(settings().migrations?.aiCompatibleCredentialCopied).toBe(true);
+        },
+    );
+
     it('reports failed when the cleared OpenAI slot can no longer be read back', async () => {
         const { ports, settings } = setup(migrated, {});
         const plaintext = new Map<string, string>([['openai', 'sk-plain']]);
