@@ -2317,25 +2317,29 @@ where
     ReadSecret: FnOnce(&str) -> Result<Option<String>, String>,
 {
     let mut config = read_config_files_verified(config_path, secrets_path)?;
-    let keeps_plaintext_keys = has_plaintext_ai_key(&config);
+    let paired_slot_in_plaintext = paired_openai_slot_in_plaintext(&config, provider);
     let (key_name, plaintext) = ai_key_storage(&mut config, provider)?;
     match read_secret(key_name) {
         Ok(Some(value)) => Ok(value),
         Ok(None) => Ok(plaintext.clone().unwrap_or_default()),
-        Err(_) if keeps_plaintext_keys => Ok(plaintext.clone().unwrap_or_default()),
-        Err(error) => Err(error),
+        Err(error) => match plaintext.clone().filter(|value| !value.is_empty()) {
+            Some(value) => Ok(value),
+            None if paired_slot_in_plaintext => Ok(String::new()),
+            None => Err(error),
+        },
     }
 }
 
-fn has_plaintext_ai_key(config: &AppConfigToml) -> bool {
-    [
-        &config.ai_key_openai,
-        &config.ai_key_openai_compatible,
-        &config.ai_key_anthropic,
-        &config.ai_key_gemini,
-    ]
-    .iter()
-    .any(|value| value.as_deref().is_some_and(|value| !value.is_empty()))
+fn holds_plaintext_key(value: &Option<String>) -> bool {
+    value.as_deref().is_some_and(|value| !value.is_empty())
+}
+
+fn paired_openai_slot_in_plaintext(config: &AppConfigToml, provider: &str) -> bool {
+    match provider {
+        "openai" => holds_plaintext_key(&config.ai_key_openai_compatible),
+        "openai-compatible" => holds_plaintext_key(&config.ai_key_openai),
+        _ => false,
+    }
 }
 
 fn write_ai_key_strict_paths_with<ReadSecret, WriteSecret>(
@@ -2355,8 +2359,8 @@ where
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
     let mut config = read_config_files_verified(config_path, secrets_path)?;
-    let keeps_plaintext_keys = has_plaintext_ai_key(&config);
     let (key_name, plaintext) = ai_key_storage(&mut config, provider)?;
+    let slot_in_plaintext = holds_plaintext_key(plaintext);
     let keyring_write = keyring_available
         .then(|| read_secret(key_name).and_then(|_| write_secret(key_name, value.clone())));
     let stored_in_keyring = matches!(keyring_write, Some(Ok(())));
@@ -2365,7 +2369,7 @@ where
     *plaintext = if stored_in_keyring { None } else { value };
     write_config_files(config_path, secrets_path, &config)?;
     match keyring_write {
-        Some(Err(error)) if clearing && !keeps_plaintext_keys => Err(error),
+        Some(Err(error)) if clearing && !slot_in_plaintext => Err(error),
         _ => Ok(plaintext_fallback),
     }
 }
@@ -6095,6 +6099,67 @@ mod tests {
 
         assert_eq!(stored, Ok("sk-plaintext".to_string()));
         assert_eq!(empty, Ok(String::new()));
+    }
+
+    #[test]
+    fn strict_ai_key_move_on_a_plaintext_device_sees_what_the_core_step_expects() {
+        let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml {
+            ai_key_openai: Some("sk-official".to_string()),
+            ..AppConfigToml::default()
+        });
+        let failing =
+            |_: &str| -> Result<Option<String>, String> { Err("no secret service".to_string()) };
+        let read = |provider: &str| {
+            read_ai_key_strict_paths_with(&config_path, &secrets_path, provider, failing)
+        };
+        let write = |provider: &str, value: Option<String>| {
+            write_ai_key_strict_paths_with(
+                &config_path,
+                &secrets_path,
+                provider,
+                value,
+                true,
+                failing,
+                |_, _| panic!("an unreadable keyring item is never touched"),
+            )
+        };
+
+        assert_eq!(read("openai"), Ok("sk-official".to_string()));
+        assert_eq!(read("openai-compatible"), Ok(String::new()));
+        assert_eq!(
+            write("openai-compatible", Some("sk-official".to_string())),
+            Ok(true)
+        );
+        assert_eq!(read("openai-compatible"), Ok("sk-official".to_string()));
+        assert_eq!(write("openai", None), Ok(false));
+        assert_eq!(read("openai"), Ok(String::new()));
+    }
+
+    #[test]
+    fn strict_ai_key_mixed_storage_device_fails_while_the_keyring_is_locked() {
+        let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml {
+            ai_key_gemini: Some("gemini-plaintext".to_string()),
+            ..AppConfigToml::default()
+        });
+        let locked =
+            |_: &str| -> Result<Option<String>, String> { Err("keyring locked".to_string()) };
+
+        let official = read_ai_key_strict_paths_with(&config_path, &secrets_path, "openai", locked);
+        let compatible =
+            read_ai_key_strict_paths_with(&config_path, &secrets_path, "openai-compatible", locked);
+        let cleared = write_ai_key_strict_paths_with(
+            &config_path,
+            &secrets_path,
+            "openai",
+            None,
+            true,
+            locked,
+            |_, _| panic!("an unreadable keyring item is never deleted"),
+        );
+
+        assert_eq!(official, Err("keyring locked".to_string()));
+        assert_eq!(compatible, Err("keyring locked".to_string()));
+        assert_eq!(cleared, Err("keyring locked".to_string()));
     }
 
     #[test]
