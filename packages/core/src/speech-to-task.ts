@@ -1,7 +1,7 @@
 import type { AudioCaptureMode, AudioFieldStrategy } from './ai/types';
 import { strToU8 } from 'fflate';
 import { logInfo } from './logger';
-import { OPENAI_DEFAULT_MODEL, isOpenAIReasoningModel, resolveGeminiModel, resolveOpenAIModel } from './ai/catalog';
+import { OPENAI_DEFAULT_MODEL, isOfficialOpenAIBaseUrl, isOpenAIReasoningModel, resolveGeminiModel, resolveOpenAIModel } from './ai/catalog';
 import { fetchTextWithTimeout } from './ai/utils';
 import {
     openAITranscribeLanguageFieldName,
@@ -77,9 +77,11 @@ export type OpenAISpeechParseRequest = { url: string; method: 'POST'; headers: [
 export function selectOpenAISpeechParseModel(
     speechProvider: string | undefined,
     ai: { provider?: string; model?: string } | undefined,
+    speechBaseUrl: string | undefined,
 ): string | undefined {
     if (speechProvider !== 'openai') return undefined;
-    return ai?.provider === 'openai' || ai?.provider === 'openai-compatible' ? ai.model : undefined;
+    if (ai?.provider === 'openai') return ai.model;
+    return ai?.provider === 'openai-compatible' && !isOfficialOpenAIBaseUrl(speechBaseUrl) ? ai.model : undefined;
 }
 
 export function resolveOpenAIParseModel(value?: string, baseUrl?: string): string {

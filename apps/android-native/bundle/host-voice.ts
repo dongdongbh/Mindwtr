@@ -114,7 +114,7 @@ export const speechConfigFor = (runtime: ResolvedSpeechToTextRuntimeSettings, ap
     language: runtime.language,
     mode: runtime.mode,
     fieldStrategy: runtime.fieldStrategy,
-    parseModel: selectOpenAISpeechParseModel(runtime.provider, settings.ai),
+    parseModel: selectOpenAISpeechParseModel(runtime.provider, settings.ai, runtime.baseUrl),
     now,
     timeZone: typeof Intl === 'object' && typeof Intl.DateTimeFormat === 'function' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
 });

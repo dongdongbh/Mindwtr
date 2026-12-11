@@ -26,7 +26,7 @@ export function readWatchOpenAIRuntime(settings: AppSettings) {
     const language = normalizeSpeechLanguage(options.language);
     if (!field(model, 2000) || !field(options.language, 200)) throw invalid();
     const request = buildRemoteOpenAISpeechTranscriptionRequest({ model, language, baseUrl });
-    const selectedParseModel = selectOpenAISpeechParseModel('openai', settings.ai);
+    const selectedParseModel = selectOpenAISpeechParseModel('openai', settings.ai, baseUrl);
     if (selectedParseModel !== undefined && !field(selectedParseModel, 2000)) throw invalid();
     return { version: 1, provider: 'openai', enabled: options.enabled, model, language,
         mode: options.mode, fieldStrategy: options.fieldStrategy, endpoint: request.url,

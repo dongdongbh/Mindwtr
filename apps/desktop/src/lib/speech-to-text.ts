@@ -61,7 +61,7 @@ export async function resolveSpeechCapture(settings: AiSettings | undefined): Pr
         language: speech?.language,
         mode: speech?.mode ?? 'smart_parse',
         fieldStrategy: speech?.fieldStrategy ?? 'smart',
-        parseModel: selectOpenAISpeechParseModel(provider, settings),
+        parseModel: selectOpenAISpeechParseModel(provider, settings, baseUrl),
     };
     if (!speech?.enabled) {
 
