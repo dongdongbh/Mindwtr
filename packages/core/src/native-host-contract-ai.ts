@@ -28,7 +28,7 @@ import {
     getSelectedMobileWhisperModel,
     getSpeechModelListKind,
     getSpeechProviderPatch,
-    needsFossAIProviderReset,
+    getFossAIProviderCorrection,
     normalizeSpeechLanguageInput,
     readAIProviderConsent,
     recordAIProviderConsent,
@@ -145,9 +145,9 @@ export type NativeAIProviderPanel =
     | {
         kind: 'openai';
         reasoning: NativeAIRow & { options: NativeAIChoice<AIReasoningEffort>[] };
-        baseUrl: NativeAIRow & { placeholder: string; value: string };
+        baseUrl: (NativeAIRow & { placeholder: string; value: string }) | null;
 
-        extraBody: NativeAIRow & { placeholder: string; value: string; hint: string; error: string | null; save: string };
+        extraBody: (NativeAIRow & { placeholder: string; value: string; hint: string; error: string | null; save: string }) | null;
         apiKey: NativeAIKeyField;
     }
     | { kind: 'gemini'; thinking: NativeAIRow & { options: NativeAIChoice<number>[] }; apiKey: NativeAIKeyField }
@@ -280,7 +280,8 @@ export type NativeWeeklyReviewAnalysis = {
     selectedIds: string[] | null;
 };
 
-const PROVIDERS: readonly AIProviderId[] = ['openai', 'gemini', 'anthropic'];
+const PROVIDERS: readonly AIProviderId[] = ['openai', 'gemini', 'anthropic', 'openai-compatible'];
+const FOSS_PROVIDERS: readonly AIProviderId[] = ['openai-compatible'];
 const SPEECH_PROVIDERS: readonly SpeechProviderChoice[] = ['openai', 'gemini', 'whisper'];
 const EFFORTS: readonly AIReasoningEffort[] = ['low', 'medium', 'high'];
 const MODES: readonly AudioCaptureMode[] = ['smart_parse', 'transcribe_only'];
@@ -471,9 +472,10 @@ export function createAIMethods(deps: AIDeps) {
         const consent = visit?.consent ?? null;
         const agreed = (provider: string) => consent !== null
             && canDiscoverAIModels({ provider, consent, aiEnabled: state.aiEnabled, aiProvider: state.aiProvider });
+        const assistantBaseUrl = state.aiProvider === 'openai-compatible' ? state.aiBaseUrl.trim() : '';
         const assistant = agreed(state.aiProvider)
-            && canFetchAIChatModels({ isFossBuild, provider: state.aiProvider, apiKey: assistantKey.trim(), baseUrl: state.aiBaseUrl.trim() })
-            ? { provider: state.aiProvider, apiKey: assistantKey.trim(), baseUrl: state.aiBaseUrl.trim(), kind: 'chat' as const }
+            && canFetchAIChatModels({ isFossBuild, provider: state.aiProvider, apiKey: assistantKey.trim(), baseUrl: assistantBaseUrl })
+            ? { provider: state.aiProvider, apiKey: assistantKey.trim(), baseUrl: assistantBaseUrl, kind: 'chat' as const }
             : null;
         const speechKind = getSpeechModelListKind({ provider: state.speechProvider, apiKey: speechKey.trim(), baseUrl: state.speechBaseUrl.trim() });
         const speech = speechKind && state.speechProvider !== 'whisper' && agreed(state.speechProvider)
@@ -509,28 +511,33 @@ export function createAIMethods(deps: AIDeps) {
         );
         const formattedExtraBody = formatOpenAIExtraBodyParams(state.aiOpenAIExtraBodyParams);
         const extraBodyError = visit?.extraBody && visit.extraBody.stored === formattedExtraBody ? visit.extraBody.error : null;
-        const panel: NativeAIProviderPanel = state.aiProvider === 'openai'
+        const compatible = state.aiProvider === 'openai-compatible';
+        const panel: NativeAIProviderPanel = state.aiProvider === 'openai' || compatible
             ? {
                 kind: 'openai',
                 reasoning: {
                     label: t('settings.aiReasoning'),
-                    description: t(isFossBuild ? 'settings.aiReasoningHintFoss' : 'settings.aiReasoningHint'),
+                    description: t(compatible ? 'settings.aiReasoningHintFoss' : 'settings.aiReasoningHint'),
                     options: choices(EFFORTS.map((effort) => ({
                         value: effort,
                         label: t(effort === 'low' ? 'settings.aiEffortLow' : effort === 'medium' ? 'settings.aiEffortMedium' : 'settings.aiEffortHigh'),
                     })), state.aiReasoningEffort),
                 },
-                baseUrl: { label: t('settings.aiBaseUrl'), description: t('settings.aiBaseUrlHint'), placeholder: t('settings.aiBaseUrlPlaceholder'), value: state.aiBaseUrl },
-                extraBody: {
-                    label: t('settings.aiExtraBodyParams'),
-                    description: t('settings.aiExtraBodyParamsDesc'),
-                    placeholder: EXTRA_BODY_PLACEHOLDER,
-                    value: formattedExtraBody,
-                    hint: t('settings.aiExtraBodyParamsHint'),
-                    error: extraBodyError,
-                    save: t('settings.aiExtraBodyParamsSave'),
-                },
-                apiKey: keyField(assistantKey, isFossBuild ? tr('settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted') : null),
+                baseUrl: compatible
+                    ? { label: t('settings.aiBaseUrl'), description: t('settings.aiBaseUrlHint'), placeholder: t('settings.aiBaseUrlPlaceholder'), value: state.aiBaseUrl }
+                    : null,
+                extraBody: compatible
+                    ? {
+                        label: t('settings.aiExtraBodyParams'),
+                        description: t('settings.aiExtraBodyParamsDesc'),
+                        placeholder: EXTRA_BODY_PLACEHOLDER,
+                        value: formattedExtraBody,
+                        hint: t('settings.aiExtraBodyParamsHint'),
+                        error: extraBodyError,
+                        save: t('settings.aiExtraBodyParamsSave'),
+                    }
+                    : null,
+                apiKey: keyField(assistantKey, compatible ? tr('settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted') : null),
             }
             : state.aiProvider === 'gemini'
                 ? {
@@ -582,9 +589,9 @@ export function createAIMethods(deps: AIDeps) {
                 provider: {
                     label: t('settings.aiProvider'),
                     description: providerLabel(state.aiProvider),
-                    options: choices((isFossBuild ? PROVIDERS.slice(0, 1) : PROVIDERS).map((provider) => ({
+                    options: choices((isFossBuild ? FOSS_PROVIDERS : PROVIDERS).map((provider) => ({
                         value: provider,
-                        label: provider === 'openai' ? providerLabel('openai') : t(provider === 'gemini' ? 'settings.aiProviderGemini' : 'settings.aiProviderAnthropic'),
+                        label: providerLabel(provider),
                     })), state.aiProvider),
                 },
                 model: { label: t('settings.aiModel'), description: null, value: state.aiModel, placeholder: aiModelOptions[0] ?? '', suggestions: tr('settings.aiMobile.suggestions') },
@@ -695,14 +702,16 @@ export function createAIMethods(deps: AIDeps) {
             case 'enabled':
                 return change.value ? { patches: [{ enabled: true }], consentFor: state.aiProvider } : { patches: [{ enabled: false }], consentFor: null };
             case 'provider':
-                if (isFossBuild && change.value !== 'openai') return null;
+                if (isFossBuild && change.value !== 'openai-compatible') return null;
                 if (change.value === state.aiProvider) return unchanged;
                 return { patches: [getAIProviderDefaultsPatch(change.value, isFossBuild)], consentFor: state.aiEnabled ? change.value : null };
             case 'model':
             case 'copilotModel':
                 return { patches: [{ [change.type]: change.value }], consentFor: null };
             case 'reasoningEffort':
-                return state.aiProvider === 'openai' ? { patches: [{ reasoningEffort: change.value }], consentFor: null } : null;
+                return state.aiProvider === 'openai' || state.aiProvider === 'openai-compatible'
+                    ? { patches: [{ reasoningEffort: change.value }], consentFor: null }
+                    : null;
             case 'thinkingBudget':
                 return (state.aiProvider === 'gemini' && GEMINI_BUDGETS.includes(change.value))
                     || (state.aiProvider === 'anthropic' && state.anthropicThinkingEnabled && anthropicBudgets().includes(change.value))
@@ -715,7 +724,7 @@ export function createAIMethods(deps: AIDeps) {
             case 'requestTimeoutSeconds':
                 return { patches: [{ requestTimeoutSeconds: change.value }], consentFor: null };
             case 'extraBodyParams': {
-                if (state.aiProvider !== 'openai') return null;
+                if (state.aiProvider !== 'openai-compatible') return null;
                 const parsed = parseOpenAIExtraBodyParamsInput(change.text);
                 if (!parsed.ok) {
                     const { t } = translators();
@@ -845,7 +854,8 @@ export function createAIMethods(deps: AIDeps) {
                 const corrected = await receipts.run<{ changed: boolean }>(input.requestId, JSON.stringify(['openAISettings']), async () => {
 
                     const patches: Partial<AISettings>[] = [];
-                    if (needsFossAIProviderReset(settings().ai?.provider, isFossBuild)) patches.push(getAIProviderDefaultsPatch('openai', isFossBuild));
+                    const fossProvider = getFossAIProviderCorrection(settings().ai?.provider, isFossBuild);
+                    if (fossProvider) patches.push(fossProvider);
                     const written = await writeAI(...patches);
                     if (!written.ok) return settleWrite(written, { changed: true });
                     const speech = getFossSpeechCorrection(settings().ai?.speechToText, isFossBuild);
@@ -942,7 +952,7 @@ export function createAIMethods(deps: AIDeps) {
             const { field, value: url } = input;
             return receipts.run<{ changed: boolean }>(input.requestId, JSON.stringify(['setAIEndpoint', field, fingerprint(['url', url])]), async () => {
                 const state = resolveAISettingsScreenState(settings(), host.platform.isFossBuild);
-                if (field === 'assistant' ? state.aiProvider !== 'openai' : state.speechProvider !== 'openai') {
+                if (field === 'assistant' ? state.aiProvider !== 'openai-compatible' : state.speechProvider !== 'openai') {
                     return fail('INVALID_INPUT', 'The AI screen shows no such base URL now');
                 }
                 const written = await writeAI(field === 'assistant' ? { baseUrl: url } : speechPatch({ baseUrl: url }));
@@ -956,7 +966,7 @@ export function createAIMethods(deps: AIDeps) {
                 if (!request) return fail('INVALID_INPUT', 'A bounded request UUID and JSON object are required');
                 const bound = requireHost();
                 if (!bound.ok) return { ok: false, error: { code: bound.error.code, message: 'AI extra body parameters are unavailable' } };
-                if ((settings().ai?.provider ?? 'openai') !== 'openai')
+                if (resolveAISettingsScreenState(settings(), bound.value.platform.isFossBuild).aiProvider !== 'openai-compatible')
                     return fail('INVALID_INPUT', 'The AI screen does not offer extra body parameters now');
                 const result = await receipts.run<{ changed: boolean }>(request.requestId, request.payload, async () => {
                     const written = await writeAI({ openAIExtraBodyParams: request.value });

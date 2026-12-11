@@ -21,6 +21,13 @@
      "editor: copilot with time estimates off: the default model ids follow the new catalog (gpt-6-luna copilot, claude-sonnet-5-5).",
      "editor: Clarify in a project sends the project context: the default model ids follow the new catalog (gpt-6-luna copilot, claude-sonnet-5-5)."
     ]
+   },
+   {
+    "base": "b19f66eea",
+    "command": "cd apps/mobile && MINDWTR_CAPTURE_AI_ACTIONS=1 TZ=UTC bunx vitest run components/ai-actions.parity.test.tsx, after the OpenAI-compatible split; only the observations below changed, and every other observation matched the frozen one",
+    "observations": [
+     "editor: a custom endpoint needs no key: the settings' custom base URL now loads as the OpenAI-compatible provider, so the request config names provider openai-compatible."
+    ]
    }
   ]
  },
@@ -1672,7 +1679,7 @@
       "ai",
       "predictMetadata",
       {
-       "provider": "openai",
+       "provider": "openai-compatible",
        "apiKey": "",
        "model": "qwen3:1.7b",
        "reasoningEffort": "low",
@@ -1758,7 +1765,7 @@
       "ai",
       "clarifyTask",
       {
-       "provider": "openai",
+       "provider": "openai-compatible",
        "apiKey": "",
        "model": "qwen3:8b",
        "reasoningEffort": "low",

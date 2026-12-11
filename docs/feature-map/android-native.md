@@ -518,10 +518,12 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 - In Clarify or the inline task-editor suggestions, tap the suggested Area to apply it to an unassigned draft.
 - Reach: Settings › Advanced › AI assistant › Enable AI assistant. It has the provider, model suggestions, and the API key. AI also shows in Process Inbox (clarify) and Weekly Review.
-- Selectors: `ai-enabled`, `ai-picker`, `ai-consent-agree`, `ai-consent-cancel`, `ai-answer`, `ai-applied`, `ai-apply-all`, `ai-alert-ok`, `process-ai-clarify`, `review-ai-run`, `review-ai-suggestion`, `review-ai-apply`, `review-ai-error`
-- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AISettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIActions.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIRules.kt`, `apps/android-native/bundle/host-ai.ts`
-- Checks: `apps/android-native/scripts/check-ai-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AIRulesTest.kt`
+- Selectors: `ai-enabled`, `ai-provider-openai-compatible`, `ai-base-url`, `ai-extra-body`, `ai-picker`, `ai-consent-agree`, `ai-consent-cancel`, `ai-answer`, `ai-applied`, `ai-apply-all`, `ai-alert-ok`, `process-ai-clarify`, `review-ai-run`, `review-ai-suggestion`, `review-ai-apply`, `review-ai-error`
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AISettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIActions.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AIRules.kt`, `apps/android-native/bundle/host-ai.ts`, `packages/core/src/native-host-contract-ai.ts`
+- Checks: `apps/android-native/scripts/check-ai-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AIRulesTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AISettingsViewTest.kt`, `apps/android-native/bundle/host-ai-provider-split.test.ts`, `packages/core/src/native-host-contract-ai.test.ts`
 - Notes: Turning AI on, or picking a new provider, asks for consent first, and nothing is written while the question is open. The key is never stored in plain text.
+- Notes: The providers are OpenAI (the official API), Gemini, Anthropic and OpenAI-compatible (a server at your own base URL, such as llama.cpp, Ollama, LM Studio or OpenRouter). A FOSS build offers only OpenAI-compatible. The base URL and Extra request parameters rows show only for OpenAI-compatible. Switching to official OpenAI hides them but keeps the stored base URL, so switching back shows it again. OpenAI-compatible has its own API key slot.
+- Notes: At each start, after the data loads, the app runs core's OpenAI-compatible device step once (`runNativeAIProviderSplit` in `host-ai.ts`). A device that used OpenAI with a custom base URL, or a FOSS build on OpenAI, moves to OpenAI-compatible and gets its OpenAI key copied into the new slot. A failed secure store read leaves the step for the next start and never blocks startup.
 
 ## Gmail capture
 

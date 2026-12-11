@@ -182,7 +182,7 @@ import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
 import { readMarkdownReferences } from './host-markdown-references';
 import { createIOSSiriReminders } from './host-ios-siri-reminders';
 import { enrichAndroidCaptureTitle, enrichAndroidEditorLinkTitles } from './host-link-title';
-import { createNativeAI } from './host-ai';
+import { createNativeAI, runNativeAIProviderSplit } from './host-ai';
 import { createIOSTaskAI } from './host-ios-task-ai';
 import { createIOSInboxAI } from './host-ios-inbox-ai';
 import { createIOSReviewAI } from './host-ios-review-ai';
@@ -1947,6 +1947,7 @@ const boot = (legacyState: string, legacyBackup: string, recoveryLoad = false, j
     loaded = null;
     const result = await activateAndVerify(adapter, recoveryLoad);
     bootAdapter = adapter;
+    if (nativeAI && speechKeys) await runNativeAIProviderSplit(nativeAI, speechKeys);
     return result;
 });
 

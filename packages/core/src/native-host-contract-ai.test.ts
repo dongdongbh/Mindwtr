@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { runOpenAICompatibleDeviceStep } from './ai-openai-compatible-migration';
 import { loadTranslations } from './i18n/i18n-loader';
 import { createNativeHostContract, NATIVE_AI_UNJOURNALED_COMMANDS, type NativeAIHost, type NativeHostResult } from './native-host-contract';
 import { readNativeAIExtraBodyInput } from './native-host-contract-ai';
@@ -138,13 +139,34 @@ type Host = Awaited<ReturnType<typeof openHost>>;
 type SettingsScenario = { name: string; settings: string; device: Device; actions: [string, ...unknown[]][] };
 type SettingsFixture = { settings: Record<string, AppSettings>; scenarios: SettingsScenario[]; observations: Record<string, Record<string, unknown>[]> };
 const settingsFixture: SettingsFixture = JSON.parse(readFileSync(new URL('./ai-settings-parity.fixtures.json', import.meta.url), 'utf8'));
+const NATIVE_SETTINGS_PATH = new URL('./ai-settings-native.expected.json', import.meta.url);
+const CAPTURE_NATIVE_SETTINGS = process.env.MINDWTR_CAPTURE_NATIVE_AI_SETTINGS === '1';
+const nativeSettings: { provenance: unknown; observations: Record<string, Record<string, unknown>[]> } = JSON.parse(readFileSync(NATIVE_SETTINGS_PATH, 'utf8'));
 
 type Control = { label: string; tinted: boolean; press: () => Promise<unknown> | void };
-type Drawn = { texts: unknown[]; controls: Control[]; switches: { value: boolean; flip: () => Promise<unknown> }[]; inputs: { row: unknown[]; type: (text: string) => Promise<unknown> | void }[] };
+type Drawn = { texts: unknown[]; controls: Control[]; switches: { value: boolean; flip: () => Promise<unknown> }[]; inputs: { row: unknown[] | null; type: (text: string) => Promise<unknown> | void }[] };
+const NATIVE_HIDDEN_CONTROLS = new Set(['settings.aiExtraBodyParams', 'settings.aiExtraBodyParamsSave']);
+
+async function runBootDeviceStep(dev: ReturnType<typeof createDevice>, isFossBuild: boolean) {
+    await runOpenAICompatibleDeviceStep({
+        settings: () => useTaskStore.getState().settings,
+        updateSettings: (updates) => useTaskStore.getState().updateSettings(updates),
+        isFossBuild,
+        keys: {
+            read: async (slot) => dev.secrets.get(`mindwtr-ai-key_${slot}`) ?? '',
+            write: async (slot, entry) => { if (entry) dev.secrets.set(`mindwtr-ai-key_${slot}`, entry); else dev.secrets.delete(`mindwtr-ai-key_${slot}`); },
+        },
+        consent: dev.host.storage,
+    });
+    await flushPendingSave();
+    writes.length = 0;
+    dev.log.length = 0;
+}
 
 async function replaySettings(scenario: SettingsScenario, strings: Record<string, Record<string, string>>) {
     await seed({ settings: settingsFixture.settings[scenario.settings] });
     const dev = createDevice(scenario.device, device.calls);
+    await runBootDeviceStep(dev, scenario.device.foss ?? false);
     const language = scenario.device.language ?? 'en';
     const translate = (key: string) => strings[language]?.[key] || strings.en[key] || key;
     const contract = await openHost(dev.host, language);
@@ -153,7 +175,7 @@ async function replaySettings(scenario: SettingsScenario, strings: Record<string
     let lastExtraValue: string | null = null;
     let alert: { change: NativeAISettingChange; agree: string } | null = null;
     const asked: Record<'assistant' | 'speech', string | null> = { assistant: null, speech: null };
-    const log = { toasts: [] as unknown[][], alerts: [] as unknown[][], device: 0, writes: 0, calls: 0 };
+    const log = { toasts: [] as unknown[][], alerts: [] as unknown[][], hidden: [] as string[], device: 0, writes: 0, calls: 0 };
     let view: NativeAISettings = value(await contract.openAISettings({ requestId: generateUUID() }));
 
     const settle = async () => {
@@ -165,7 +187,7 @@ async function replaySettings(scenario: SettingsScenario, strings: Record<string
                 if (request) view = value(await contract.loadAIModels({ list, request }));
             }
         }
-        const extra = view.assistant.panel.kind === 'openai' ? view.assistant.panel.extraBody.value : null;
+        const extra = view.assistant.panel.kind === 'openai' ? view.assistant.panel.extraBody?.value ?? null : null;
         if (extra !== null && extra !== lastExtraValue) extraDraft = extra;
         lastExtraValue = extra;
     };
@@ -222,15 +244,22 @@ async function replaySettings(scenario: SettingsScenario, strings: Record<string
             if (panel.kind === 'openai') {
                 text(panel.reasoning.label, panel.reasoning.description);
                 options(panel.reasoning.options, (effort) => set({ type: 'reasoningEffort', value: effort }));
-                text(panel.baseUrl.label, panel.baseUrl.description);
-                input(panel.baseUrl.placeholder, panel.baseUrl.value, false, (entry) => endpoint('assistant', entry));
-                const chevron = screen.extra ? '▾' : '▸';
-                control(`${panel.extraBody.label}|${panel.extraBody.description}|${chevron}`, false, () => { screen.extra = !screen.extra; },
-                    panel.extraBody.label, panel.extraBody.description ?? '', chevron);
-                if (screen.extra) {
-                    input(panel.extraBody.placeholder, extraDraft, false, (entry) => { extraDraft = entry; });
-                    drawn.texts.push(panel.extraBody.error ? ['danger', panel.extraBody.error] : panel.extraBody.hint);
-                    control(panel.extraBody.save, false, () => set({ type: 'extraBodyParams', text: extraDraft }));
+                const { baseUrl, extraBody } = panel;
+                if (baseUrl) {
+                    text(baseUrl.label, baseUrl.description);
+                    input(baseUrl.placeholder, baseUrl.value, false, (entry) => endpoint('assistant', entry));
+                } else {
+                    drawn.inputs.push({ row: null, type: () => { log.hidden.push('type settings.aiBaseUrl'); } });
+                }
+                if (extraBody) {
+                    const chevron = screen.extra ? '▾' : '▸';
+                    control(`${extraBody.label}|${extraBody.description}|${chevron}`, false, () => { screen.extra = !screen.extra; },
+                        extraBody.label, extraBody.description ?? '', chevron);
+                    if (screen.extra) {
+                        input(extraBody.placeholder, extraDraft, false, (entry) => { extraDraft = entry; });
+                        drawn.texts.push(extraBody.error ? ['danger', extraBody.error] : extraBody.hint);
+                        control(extraBody.save, false, () => set({ type: 'extraBodyParams', text: extraDraft }));
+                    }
                 }
                 text(panel.apiKey.label, panel.apiKey.description, panel.apiKey.note);
                 input(panel.apiKey.placeholder, panel.apiKey.mask, true, (entry) => key('assistant', entry));
@@ -321,12 +350,14 @@ async function replaySettings(scenario: SettingsScenario, strings: Record<string
             toasts: log.toasts,
             calls: device.calls.slice(log.calls),
             alerts: log.alerts,
+            hidden: log.hidden,
         });
         log.writes = writes.length;
         log.device = dev.log.length;
         log.calls = device.calls.length;
         log.toasts = [];
         log.alerts = [];
+        log.hidden = [];
         return out;
     };
 
@@ -337,6 +368,10 @@ async function replaySettings(scenario: SettingsScenario, strings: Record<string
             case 'press': {
                 const label = labelText(target as string);
                 const found = drawn.controls.filter((entry) => entry.label === label || entry.label.split('|')[0] === label)[(extra as number | undefined) ?? 0];
+                if (!found && NATIVE_HIDDEN_CONTROLS.has((target as string).slice(2))) {
+                    log.hidden.push(`press ${(target as string).slice(2)}`);
+                    return undefined;
+                }
                 if (!found) throw new Error(`No control ${label}`);
                 return found.press();
             }
@@ -593,12 +628,22 @@ describe('native host contract: AI', () => {
         else process.env.TZ = originalTz;
     });
 
+    const capturedSettings: Record<string, unknown> = {};
     it.each(settingsFixture.scenarios.map((scenario) => [scenario.name, scenario] as const))(
-        'replays the frozen React Native Settings › AI scenario through the contract: %s',
+        'replays the frozen React Native Settings › AI steps through the native contract: %s',
         async (name, scenario) => {
-            expect(await replaySettings(scenario, strings)).toEqual(settingsFixture.observations[name]);
+            const observed = await replaySettings(scenario, strings);
+            capturedSettings[name] = observed;
+            if (!CAPTURE_NATIVE_SETTINGS) expect(observed).toEqual(nativeSettings.observations[name]);
         },
     );
+
+    it('keeps one native Settings › AI expectation per frozen React Native scenario', () => {
+        if (CAPTURE_NATIVE_SETTINGS) {
+            writeFileSync(NATIVE_SETTINGS_PATH, `${JSON.stringify({ provenance: nativeSettings.provenance, observations: capturedSettings }, null, 1)}\n`);
+        }
+        else expect(Object.keys(nativeSettings.observations)).toEqual(settingsFixture.scenarios.map((scenario) => scenario.name));
+    });
 
     it.each(actionsFixture.scenarios.map((scenario) => [scenario.name, scenario] as const))(
         'replays the frozen React Native AI action through the contract: %s',
@@ -635,7 +680,7 @@ describe('native host contract: AI commands replayed after a restart', () => {
         try {
             const input = { requestId: generateUUID() };
             value(await env.host.openAISettings(input));
-            expect(useTaskStore.getState().settings.ai).toMatchObject({ provider: 'openai', model: 'llama3.2', speechToText: { provider: 'whisper' } });
+            expect(useTaskStore.getState().settings.ai).toMatchObject({ provider: 'openai-compatible', model: 'llama3.2', speechToText: { provider: 'whisper' } });
             expect(await env.receiptIds()).toEqual([input.requestId]);
             const { result, wrote } = await env.replay((restarted) => restarted.openAISettings(input));
             expect(value(result).assistant.model.value).toBe('llama3.2');
@@ -719,7 +764,7 @@ describe('native host contract: AI commands replayed after a restart', () => {
     });
 
     it('setAIEndpoint: never on disk, and a replay finds the URL stored and writes nothing', async () => {
-        const { env } = await openFile({ ai: { provider: 'openai' } });
+        const { env } = await openFile({ ai: { provider: 'openai-compatible' } });
         try {
             const input = { requestId: generateUUID(), field: 'assistant' as const, value: 'http://ann:pw-1@10.0.0.5:11434/v1' };
             expect(value(await env.host.setAIEndpoint(input))).toEqual({ changed: true });
@@ -786,13 +831,13 @@ describe('native host contract: AI commands replayed after a restart', () => {
     });
 
     it.each(['setAIKey', 'setAIEndpoint'] as const)('%s: A, then B, then A\'s request sent again in the same process keeps B', async (command) => {
-        await seed({ settings: { ai: { provider: 'openai' } } });
+        await seed({ settings: { ai: { provider: 'openai-compatible' } } });
         const dev = createDevice({});
         const contract = await openHost(dev.host);
         const send = (text: string, requestId: string) => (command === 'setAIKey'
-            ? contract.setAIKey({ requestId, field: 'assistant', provider: 'openai', value: text })
+            ? contract.setAIKey({ requestId, field: 'assistant', provider: 'openai-compatible', value: text })
             : contract.setAIEndpoint({ requestId, field: 'assistant', value: text }));
-        const stored = () => (command === 'setAIKey' ? dev.secrets.get('mindwtr-ai-key_openai') : useTaskStore.getState().settings.ai?.baseUrl);
+        const stored = () => (command === 'setAIKey' ? dev.secrets.get('mindwtr-ai-key_openai-compatible') : useTaskStore.getState().settings.ai?.baseUrl);
         const first = generateUUID();
         const answerA = value(await send('http://a/v1', first));
         value(await send('http://b/v1', generateUUID()));
@@ -811,6 +856,68 @@ describe('native host contract: AI commands replayed after a restart', () => {
         expect(await contract.setAIKey({ requestId: generateUUID(), field: 'speech', provider: 'whisper', value: 'k' }))
             .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
         expect(dev.secrets.size).toBe(0);
+    });
+});
+
+
+describe('native host contract: AI provider split', () => {
+    afterAll(() => resetForTests());
+    const COMPATIBLE_URL = 'http://10.0.0.5:11434/v1';
+    const panelOf = (view: NativeAISettings) => {
+        if (view.assistant.panel.kind !== 'openai') throw new Error(`Expected the OpenAI panel, got ${view.assistant.panel.kind}`);
+        return view.assistant.panel;
+    };
+    const providerValues = (view: NativeAISettings) => view.assistant.provider.options.map((option) => option.value);
+
+    it('shows no base URL or extra request parameters for official OpenAI, and both for OpenAI-compatible', async () => {
+        await seed({ settings: { ai: { provider: 'openai' } } });
+        const official = value(await (await openHost(createDevice({}).host)).openAISettings({ requestId: generateUUID() }));
+        expect(providerValues(official)).toEqual(['openai', 'gemini', 'anthropic', 'openai-compatible']);
+        expect(panelOf(official)).toMatchObject({ baseUrl: null, extraBody: null, apiKey: { note: null } });
+
+        await seed({ settings: { ai: { provider: 'openai-compatible', baseUrl: COMPATIBLE_URL, openAIExtraBodyParams: { temperature: 0.2 } } } });
+        const compatible = value(await (await openHost(createDevice({}).host)).openAISettings({ requestId: generateUUID() }));
+        expect(compatible.assistant.provider.options.find((option) => option.selected)).toMatchObject({ value: 'openai-compatible', label: 'OpenAI-compatible' });
+        expect(panelOf(compatible).baseUrl?.value).toBe(COMPATIBLE_URL);
+        expect(panelOf(compatible).extraBody?.value).toBe('{\n  "temperature": 0.2\n}');
+    });
+
+    it('offers only OpenAI-compatible in a FOSS build and refuses official OpenAI', async () => {
+        await seed({ settings: { ai: { provider: 'openai' } } });
+        const contract = await openHost(createDevice({ foss: true }).host);
+        const view = value(await contract.openAISettings({ requestId: generateUUID() }));
+        expect(view.assistant.provider.options).toEqual([{ value: 'openai-compatible', label: 'OpenAI-compatible', selected: true }]);
+        expect(panelOf(view).baseUrl).not.toBeNull();
+        expect(await contract.setAISetting({ requestId: generateUUID(), change: { type: 'provider', value: 'openai' } }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(useTaskStore.getState().settings.ai?.provider).toBe('openai-compatible');
+    });
+
+    it('refuses a base URL or extra request parameters for official OpenAI and writes nothing', async () => {
+        await seed({ settings: { ai: { provider: 'openai' } } });
+        const contract = await openHost(createDevice({}).host);
+        const before = useTaskStore.getState().settings;
+        expect(await contract.setAIEndpoint({ requestId: generateUUID(), field: 'assistant', value: COMPATIBLE_URL }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(await contract.setAIExtraBodyParams({ requestId: generateUUID(), text: '{"temperature":0.2}' }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(await contract.setAISetting({ requestId: generateUUID(), change: { type: 'extraBodyParams', text: '{"temperature":0.2}' } }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(useTaskStore.getState().settings).toBe(before);
+    });
+
+    it('keeps the base URL while official OpenAI hides it, lists official models without it, and shows it again for OpenAI-compatible', async () => {
+        await seed({ settings: { ai: { enabled: true, provider: 'openai-compatible', baseUrl: COMPATIBLE_URL } } });
+        const consent = JSON.stringify({ openai: true, 'openai-compatible': true });
+        const contract = await openHost(createDevice({ storage: { 'mindwtr-ai-provider-consent-v1': consent } }).host);
+        expect(value(await contract.openAISettings({ requestId: generateUUID() })).modelLists.assistant.request).not.toBeNull();
+        value(await contract.setAISetting({ requestId: generateUUID(), change: { type: 'provider', value: 'openai' } }));
+        const official = value(contract.getAISettings());
+        expect(panelOf(official)).toMatchObject({ baseUrl: null, extraBody: null });
+        expect(official.modelLists.assistant.request).toBeNull();
+        expect(useTaskStore.getState().settings.ai?.baseUrl).toBe(COMPATIBLE_URL);
+        value(await contract.setAISetting({ requestId: generateUUID(), change: { type: 'provider', value: 'openai-compatible' } }));
+        expect(panelOf(value(contract.getAISettings())).baseUrl?.value).toBe(COMPATIBLE_URL);
     });
 });
 
@@ -834,12 +941,12 @@ describe('native host contract: AI keys stay out of views, errors and logs', () 
     });
 
     it('drops the key and the endpoint password from an error and its log line', async () => {
-        const settings: AppSettings = { ai: { enabled: true, provider: 'openai', baseUrl: 'http://ann:pw-9x7@10.0.0.5:11434/v1' } };
+        const settings: AppSettings = { ai: { enabled: true, provider: 'openai-compatible', baseUrl: 'http://ann:pw-9x7@10.0.0.5:11434/v1' } };
         const tasks = [{ id: 't1', title: 'Plan the trip', status: 'next', contexts: [], tags: [], createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z' }] as Task[];
         await seed({ tasks, settings });
         const warned: unknown[][] = [];
         const dev = createDevice({
-            secrets: { 'mindwtr-ai-key_openai': 'home-key-77' },
+            secrets: { 'mindwtr-ai-key_openai-compatible': 'home-key-77' },
             queues: { clarifyTask: [{ error: 'Upstream 401 for http://ann:pw-9x7@10.0.0.5:11434/v1 with key home-key-77' }] },
         }, warned);
         const contract = await openHost(dev.host);
@@ -1179,7 +1286,7 @@ describe('private extra body editor process receipts', () => {
     });
 
     it('clears with blank or empty object and skips a subsequent effective clear', async () => {
-        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai', openAIExtraBodyParams: { old: true } } } }, undefined, { ai: dev.host });
+        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai-compatible', openAIExtraBodyParams: { old: true } } } }, undefined, { ai: dev.host });
         try {
             expect(await env.host.setAIExtraBodyParams({ requestId: generateUUID(), text: '  ' })).toEqual({ ok: true, value: { changed: true } });
             expect(useTaskStore.getState().settings.ai?.openAIExtraBodyParams).toBeUndefined();
@@ -1189,7 +1296,7 @@ describe('private extra body editor process receipts', () => {
     });
 
     it('rejects malformed, over-bound, non-OpenAI and changed-input requests without echoing private text or mutating', async () => {
-        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai', openAIExtraBodyParams: { old: true } } } }, undefined, { ai: dev.host });
+        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai-compatible', openAIExtraBodyParams: { old: true } } } }, undefined, { ai: dev.host });
         try {
             const before = structuredClone(useTaskStore.getState().settings);
             const expansion = '{"a":'.repeat(60) + '0' + '}'.repeat(60);
@@ -1216,7 +1323,7 @@ describe('private extra body editor process receipts', () => {
     });
 
     it('answers exact saved A after B and provider changes, while semantic-equivalent changed text reuses no receipt', async () => {
-        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai' } } }, undefined, { ai: dev.host });
+        const dev = privateDevice(), env = await openSqliteHost({ settings: { ai: { provider: 'openai-compatible' } } }, undefined, { ai: dev.host });
         try {
             const a = { requestId: generateUUID(), text: sourceText };
             const reply = await env.host.setAIExtraBodyParams(a); expect(reply).toEqual({ ok: true, value: { changed: true } });
@@ -1242,7 +1349,7 @@ describe('private extra body editor process receipts', () => {
 
     it('retains an unsaved exact attempt and retry only saves once its original raw snapshot is requeued', async () => {
         const dev = privateDevice(); let failing = false, failures = 0;
-        const env = await openSqliteHost({ settings: { ai: { provider: 'openai' } } }, client => ({ ...client,
+        const env = await openSqliteHost({ settings: { ai: { provider: 'openai-compatible' } } }, client => ({ ...client,
             run: async (sql, params) => {
                 if (failing && sql === 'COMMIT') { failures++; throw new Error('EXTRA-BODY-PRIVATE-SENTINEL'); }
                 return client.run(sql, params);

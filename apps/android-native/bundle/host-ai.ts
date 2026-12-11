@@ -1,4 +1,6 @@
-import { logInfo, logWarn, type NativeAIHost } from '@mindwtr/core';
+import { logInfo, logWarn, useTaskStore, type NativeAIHost } from '@mindwtr/core';
+import type { AIKeyStore } from '../../../packages/core/src/ai-config';
+import { runOpenAICompatibleDeviceStep } from '../../../packages/core/src/ai-openai-compatible-migration';
 
 
 type KeyValue = {
@@ -34,3 +36,18 @@ export const createNativeAI = (keyValue: KeyValue, secrets: () => Secrets, isFos
         info: (message, context) => { try { logInfo(message, { scope: context.scope, context: context.extra }); } catch {                } },
     },
 });
+
+
+export const runNativeAIProviderSplit = async (ai: NativeAIHost, keys: AIKeyStore): Promise<void> => {
+    try {
+        await runOpenAICompatibleDeviceStep({
+            settings: () => useTaskStore.getState().settings,
+            updateSettings: (updates) => useTaskStore.getState().updateSettings(updates),
+            isFossBuild: ai.platform.isFossBuild,
+            keys: { read: (slot) => keys.load(slot), write: (slot, value) => keys.save(slot, value) },
+            consent: ai.storage,
+        });
+    } catch {
+        try { logWarn('Native Android AI provider split step failed', { scope: 'ai' }); } catch { }
+    }
+};

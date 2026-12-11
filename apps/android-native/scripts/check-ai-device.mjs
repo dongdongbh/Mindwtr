@@ -303,7 +303,8 @@ try {
         await tapTag('ai-enabled', (current) => !switchOn(current, enableLabel), 'AI off');
         await until('AI off stored', () => aiSettings().enabled === false, 20_000);
     }
-    const expected = consentPrompt('openai');
+    const startProvider = aiSettings().provider ?? 'openai';
+    const expected = consentPrompt(startProvider);
     const settingsBefore = aiSettings();
 
     const asked = (prompt) => (current) => dialogTexts(current).includes(prompt.title) && Boolean(button(current, prompt.agree));
@@ -314,7 +315,7 @@ try {
     check(JSON.stringify(aiSettings()) === JSON.stringify(settingsBefore) && !rkStorage()['mindwtr-ai-provider-consent-v1'], '(1) nothing is written while the question is open');
     nodes = await tapExpecting(button(nodes, expected.agree), (current) => !asked(expected)(current) && switchOn(current, enableLabel), 'AI on after Agree');
     await until('AI on stored', () => aiSettings().enabled === true, 20_000);
-    check(JSON.parse(rkStorage()['mindwtr-ai-provider-consent-v1'] ?? '{}').openai === true, '(1) Agree recorded the consent under RN\'s key in RKStorage, then turned AI on');
+    check(JSON.parse(rkStorage()['mindwtr-ai-provider-consent-v1'] ?? '{}')[startProvider] === true, '(1) Agree recorded the consent under RN\'s key in RKStorage, then turned AI on');
 
     const gemini = consentPrompt('gemini');
     const geminiConsented = JSON.parse(rkStorage()['mindwtr-ai-provider-consent-v1']).gemini === true;
@@ -323,7 +324,15 @@ try {
         check(dialogTexts(nodes).includes(gemini.message), '(1) choosing Gemini while AI is on asks its own question');
         await tapExpecting(button(nodes, gemini.cancel), (current) => !asked(gemini)(current), 'the question closed');
         await sleep(1000);
-        check((aiSettings().provider ?? 'openai') === 'openai' && !JSON.parse(rkStorage()['mindwtr-ai-provider-consent-v1']).gemini, '(1) Cancel keeps OpenAI and records nothing');
+        check((aiSettings().provider ?? 'openai') === startProvider && !JSON.parse(rkStorage()['mindwtr-ai-provider-consent-v1']).gemini, '(1) Cancel keeps the provider and records nothing');
+    }
+    if (startProvider !== 'openai-compatible') {
+        const compatible = consentPrompt('openai-compatible');
+        nodes = await tapTag('ai-provider-openai-compatible', asked(compatible), 'the OpenAI-compatible consent question');
+        await tapExpecting(button(nodes, compatible.agree), (current) => !asked(compatible)(current), 'the question closed');
+        await until('OpenAI-compatible stored', () => aiSettings().provider === 'openai-compatible', 20_000);
+        check(Boolean(tagged(await waitFor('the base URL row', (current) => Boolean(tagged(current, 'ai-base-url')), 20_000), 'ai-base-url')),
+            '(1) OpenAI-compatible shows the base URL row that official OpenAI hides');
     }
 
 
@@ -343,9 +352,9 @@ try {
     await typeInto('ai-assistant-key', KEYS.first);
     await hideKeyboard();
     await tapTag('ai-model', (current) => Boolean(current), 'the key field left');
-    await until('the key stored', () => /name="key_v1-mindwtr-ai-key_openai"/.test(sh(`run-as ${PKG} cat shared_prefs/SecureStore.xml`)), 20_000);
+    await until('the key stored', () => /name="key_v1-mindwtr-ai-key_openai-compatible"/.test(sh(`run-as ${PKG} cat shared_prefs/SecureStore.xml`)), 20_000);
     const secretPrefs = sh(`run-as ${PKG} cat shared_prefs/SecureStore.xml`);
-    const item = JSON.parse(/name="key_v1-mindwtr-ai-key_openai">([^<]*)</.exec(secretPrefs)[1].replace(/&quot;/g, '"'));
+    const item = JSON.parse(/name="key_v1-mindwtr-ai-key_openai-compatible">([^<]*)</.exec(secretPrefs)[1].replace(/&quot;/g, '"'));
     check(item.scheme === 'aes' && item.usesKeystoreSuffix === true && item.keystoreAlias === 'key_v1' && item.requireAuthentication === false
         && item.tlen >= 96 && item.ct && item.iv, '(3) the key is sealed in RN\'s SecureStore item (AES-GCM, key_v1, unauthenticated)');
     check(!secretPrefs.includes(KEYS.first), '(3) SecureStore holds no plain key');
