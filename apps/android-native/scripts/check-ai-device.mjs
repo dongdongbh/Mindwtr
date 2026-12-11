@@ -331,7 +331,7 @@ try {
         nodes = await tapTag('ai-provider-openai-compatible', asked(compatible), 'the OpenAI-compatible consent question');
         await tapExpecting(button(nodes, compatible.agree), (current) => !asked(compatible)(current), 'the question closed');
         await until('OpenAI-compatible stored', () => aiSettings().provider === 'openai-compatible', 20_000);
-        check(Boolean(tagged(await waitFor('the base URL row', (current) => Boolean(tagged(current, 'ai-base-url')), 20_000), 'ai-base-url')),
+        check(Boolean(await reveal((current) => tagged(current, 'ai-base-url'), 'the base URL row')),
             '(1) OpenAI-compatible shows the base URL row that official OpenAI hides');
     }
 
