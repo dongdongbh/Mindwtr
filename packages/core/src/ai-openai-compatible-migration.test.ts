@@ -150,7 +150,7 @@ describe('moving the OpenAI key to the OpenAI-compatible slot', () => {
         expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
     });
 
-    it('counts a cleared OpenAI slot that can no longer be read as cleared', async () => {
+    it('reports failed when the cleared OpenAI slot can no longer be read back', async () => {
         const { ports, settings } = setup(migrated, {});
         const plaintext = new Map<string, string>([['openai', 'sk-plain']]);
         ports.keys = {
@@ -162,9 +162,17 @@ describe('moving the OpenAI key to the OpenAI-compatible slot', () => {
             },
             write: async (slot, value) => { if (value) plaintext.set(slot, value); else plaintext.delete(slot); },
         };
-        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('copied');
-        expect(Object.fromEntries(plaintext)).toEqual({ 'openai-compatible': 'sk-plain' });
-        expect(settings().migrations?.aiCompatibleCredentialCopied).toBe(true);
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('failed');
+        expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
+    });
+
+    it('reports failed when clearing the OpenAI slot fails', async () => {
+        const { ports, stored, settings } = setup(migrated, { openai: 'sk-local' });
+        const write = ports.keys.write;
+        ports.keys.write = vi.fn(async (slot, value) => { if (!value) throw new Error('keyring locked'); return write(slot, value); });
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('failed');
+        expect(stored).toEqual({ openai: 'sk-local', 'openai-compatible': 'sk-local' });
+        expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
     });
 
     it('leaves no legacy plain OpenAI copy behind with the shared key store', async () => {

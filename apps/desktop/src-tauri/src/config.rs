@@ -2344,11 +2344,16 @@ where
         .filter(|value| !value.is_empty());
     let mut config = read_config_files_verified(config_path, secrets_path)?;
     let (key_name, plaintext) = ai_key_storage(&mut config, provider)?;
-    let stored_in_keyring = keyring_available && write_secret(key_name, value.clone()).is_ok();
-    let plaintext_fallback = keyring_available && !stored_in_keyring && value.is_some();
+    let keyring_write = keyring_available.then(|| write_secret(key_name, value.clone()));
+    let stored_in_keyring = matches!(keyring_write, Some(Ok(())));
+    let clearing = value.is_none();
+    let plaintext_fallback = keyring_available && !stored_in_keyring && !clearing;
     *plaintext = if stored_in_keyring { None } else { value };
     write_config_files(config_path, secrets_path, &config)?;
-    Ok(plaintext_fallback)
+    match keyring_write {
+        Some(Err(error)) if clearing => Err(error),
+        _ => Ok(plaintext_fallback),
+    }
 }
 
 #[tauri::command(async)]
@@ -6148,7 +6153,7 @@ mod tests {
     }
 
     #[test]
-    fn strict_ai_key_write_falls_back_to_plaintext_on_a_keyring_error() {
+    fn strict_ai_key_write_falls_back_to_plaintext_on_a_keyring_error_and_reports_a_failed_clear() {
         let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml {
             ai_key_openai: Some("sk-official".to_string()),
             ..AppConfigToml::default()
@@ -6171,7 +6176,7 @@ mod tests {
             true,
             |_, _| Err("keyring locked".to_string()),
         )
-        .expect("plaintext clear");
+        .expect_err("a keyring clear that fails is reported");
 
         let config = read_config_files_verified(&config_path, &secrets_path).expect("read");
         assert_eq!(config.ai_key_openai_compatible.as_deref(), Some("sk-local"));
