@@ -273,6 +273,8 @@ export * from './ai/catalog';
 export * from './ai/model-list';
 export * from './ai-config';
 export * from './ai-settings-model';
+export * from './ai-openai-compatible';
+export * from './ai-openai-compatible-migration';
 export * from './ai-task-actions';
 export * from './sqlite-schema';
 export * from './task-sync-schema';
