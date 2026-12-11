@@ -1,5 +1,17 @@
 # Performance and stability handoff
 
+## Desktop capture at 10k, December 11
+
+[Evidence](desktop-capture-2026-12-11.md): Linux host, release Benchmark builds of `2317159ca`, 10k fixture, idle-save, A/B/B/A.
+The September slow capture tail (about 300 ms Enter-to-row) did not reproduce: 0 of 85 runs. Enter-to-row median 146.5 ms,
+p90 168.5 ms (n = 30). The Inbox processing hook now reuses the store's token statistics instead of scanning every task four
+times on each task change: Enter-to-row **145 → 131 ms** (n = 20 per build; control batch medians spread 143 to 155 ms), and
+suggestion samples per capture 18 → 0. Save and SQLite readback are about twice September's on this host, and the September
+binary is equally slow today, so the cause is the host (97% full disk or kernel 7.2.11, not proven).
+**Next:** the warm WebView reload is about 80 ms slower than the September binary (1125 vs 1046 ms), mostly before
+`local_data_ready`. Smaller: the calendar push subscriber diffs every task on each change even with push off (about 10 ms
+per capture).
+
 ## Native iOS task editor open, November 30
 
 [Evidence](native-ios-editor-open-2026-11-30.md): iPhone 12, optimized marker build of `1bcc4815c`, 5k library.

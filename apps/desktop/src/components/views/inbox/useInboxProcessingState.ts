@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
     createProcessInboxSession,
+    collectTaskTokenUsage,
     createTaskDraft,
-    getFrequentTaskTokens,
-    getRecentTaskTokens,
+    getFrequentTaskTokensFromUsage,
+    getRecentTaskTokensFromUsage,
     filterProjectsBySelectedArea,
     getProjectChoiceState,
     normalizeClockTimeInput,
@@ -21,7 +22,9 @@ import {
     type Task,
     type TaskDraft,
     type TaskDraftSetter,
+    type TaskTokenUsage,
     type TimeEstimate,
+    useTaskStore,
 } from '@mindwtr/core';
 
 import type {
@@ -40,6 +43,11 @@ import {
 } from './inbox-processing-utils';
 
 type ProcessingMode = 'guided' | 'quick';
+
+const suggestTokens = (usage: readonly TaskTokenUsage[]): string[] => mergeSuggestedTokens(
+    getRecentTaskTokensFromUsage(usage, 6),
+    getFrequentTaskTokensFromUsage(usage, 6),
+).slice(0, 8);
 
 
 const EMPTY_PROCESSING_DRAFT: TaskDraft = createTaskDraft({
@@ -274,21 +282,16 @@ export function useInboxProcessingState({
         setDirtyScheduleFieldKeys(new Set());
     }, []);
 
-    const suggestedContexts = useMemo(
-        () => mergeSuggestedTokens(
-            getRecentTaskTokens(tasks, (task) => task.contexts, 6, { prefix: '@' }),
-            getFrequentTaskTokens(tasks, (task) => task.contexts, 6, { prefix: '@' }),
-        ).slice(0, 8),
-        [tasks],
-    );
-
-    const suggestedTags = useMemo(
-        () => mergeSuggestedTokens(
-            getRecentTaskTokens(tasks, (task) => task.tags, 6, { prefix: '#' }),
-            getFrequentTaskTokens(tasks, (task) => task.tags, 6, { prefix: '#' }),
-        ).slice(0, 8),
-        [tasks],
-    );
+    const getDerivedState = useTaskStore((state) => state.getDerivedState);
+    const { suggestedContexts, suggestedTags } = useMemo(() => {
+        const storeDerived = tasks === useTaskStore.getState().tasks ? getDerivedState() : null;
+        return {
+            suggestedContexts: suggestTokens(storeDerived?.contextTokenUsage
+                ?? collectTaskTokenUsage(tasks, (task) => task.contexts, { prefix: '@' })),
+            suggestedTags: suggestTokens(storeDerived?.tagTokenUsage
+                ?? collectTaskTokenUsage(tasks, (task) => task.tags, { prefix: '#' })),
+        };
+    }, [getDerivedState, tasks]);
 
     const handleProcessingTimeCommit = useCallback((
         draft: string,

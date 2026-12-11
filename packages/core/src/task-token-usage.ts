@@ -172,7 +172,13 @@ export const getRecentTaskTokens = (
     limit: number,
     options?: TaskTokenOptions
 ): string[] =>
-    collectTaskTokenUsage(tasks, selector, options)
+    getRecentTaskTokensFromUsage(collectTaskTokenUsage(tasks, selector, options), limit);
+
+export const getRecentTaskTokensFromUsage = (
+    usage: readonly TaskTokenUsage[],
+    limit: number
+): string[] =>
+    [...usage]
         .sort((a, b) =>
             b.lastUsedAt - a.lastUsedAt
             || b.count - a.count

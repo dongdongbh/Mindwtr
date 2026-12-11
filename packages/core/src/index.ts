@@ -156,6 +156,7 @@ export {
     getFrequentTaskTokens,
     getFrequentTaskTokensFromUsage,
     getRecentTaskTokens,
+    getRecentTaskTokensFromUsage,
 } from './task-token-usage';
 export * from './people';
 export * from './bulk-task-tokens';
