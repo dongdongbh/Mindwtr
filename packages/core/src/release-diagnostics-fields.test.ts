@@ -307,9 +307,17 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'dueLeadMinutes', 'startLeadMinutes',
 
     'repaired', 'ms',
+
+    'migrated', 'fossBuild', 'credentialCopy',
 ];
 
 describe('release diagnostics field names', () => {
+    it('preserves the OpenAI-compatible provider split receipt', () => {
+        for (const credentialCopy of ['copied', 'skipped', 'failed', 'kept-for-speech']) {
+            const receipt = { releaseCheck: 'v1.4.0/ai-openai-compatible-split', migrated: 'true', fossBuild: 'false', credentialCopy };
+            expect(sanitizeLogContext(receipt)).toEqual(receipt);
+        }
+    });
     it('preserves the v1.4.0 encryption leftover and settings restore receipts', () => {
         for (const receipt of [
             { releaseCheck: 'v1.4.0/encryption-retry-leftovers', operation: 'change-passphrase', keptAside: '1', openedAsTarget: '2', rewrappedWithOriginalName: '3' },
