@@ -886,7 +886,26 @@ export function TaskQuickActionMenu({
     };
 
 
+    const moveDatePanelTabFocus = (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+        const controls = Array.from(
+            panelRef.current?.querySelectorAll<HTMLElement>('input, button, select, textarea, [tabindex]') ?? [],
+        ).filter((control) => control.tabIndex >= 0 && !control.matches(':disabled'));
+        if (controls.length === 0) return;
+        event.preventDefault();
+        const index = controls.indexOf(document.activeElement as HTMLElement);
+        const step = event.shiftKey ? -1 : 1;
+        const nextIndex = index < 0
+            ? (event.shiftKey ? controls.length - 1 : 0)
+            : (index + step + controls.length) % controls.length;
+        controls[nextIndex].focus();
+    };
+
     const handlePanelKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (event.key === 'Tab' && isDateEditorPanel(activePanel)) {
+            moveDatePanelTabFocus(event);
+            return;
+        }
         if (event.key !== 'Enter' || event.defaultPrevented || isImeComposing(event) || !activePanel) return;
         const target = event.target instanceof HTMLElement ? event.target : null;
         if (target?.closest('button, [data-selector-dropdown="true"]')) return;

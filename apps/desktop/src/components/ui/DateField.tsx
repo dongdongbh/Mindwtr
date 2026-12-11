@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { CalendarDays, CalendarX, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react';
 import {
     addCalendarMonths,
@@ -34,6 +34,8 @@ const DATE_POPOVER_APPROX_HEIGHT = 340;
 const DATE_POPOVER_MARGIN = 8;
 
 type DateInputOrder = 'dmy' | 'mdy' | 'ymd';
+
+const DAY_STEP_BY_KEY: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 function parseDateInputDate(value: string): Date | null {
     if (!DATE_INPUT_PATTERN.test(value)) return safeParseDate(value);
@@ -276,6 +278,8 @@ export function DateField({
         formatDateInputDisplay(dateValue, dateInputOrder, calendarSystem)
     ));
     const [announceDraftInvalid, setAnnounceDraftInvalid] = useState(false);
+    const [activeDayValue, setActiveDayValue] = useState<string | null>(null);
+    const pendingDayFocusRef = useRef<string | null>(null);
     const weekStartIndex = getWeekStartIndex(nativeDateInputLocale);
     const calendarLocale = getCalendarLocale(nativeDateInputLocale);
     const monthLabel = new Intl.DateTimeFormat(calendarLocale, { month: 'long', year: 'numeric' }).format(calendarMonth);
@@ -289,6 +293,32 @@ export function DateField({
     const days = getCalendarGridDays(calendarMonth, weekStartIndex, calendarSystem);
     const now = new Date();
     const todayValue = safeFormatDate(now, 'yyyy-MM-dd');
+    const visibleMonthDayValues = days
+        .filter((day) => getCalendarMonthIndex(day, calendarSystem) === getCalendarMonthIndex(calendarMonth, calendarSystem))
+        .map((day) => safeFormatDate(day, 'yyyy-MM-dd'));
+    const tabStopDayValue = [activeDayValue, dateValue, todayValue]
+        .find((value) => value && visibleMonthDayValues.includes(value)) ?? visibleMonthDayValues[0];
+
+    useEffect(() => {
+        const value = pendingDayFocusRef.current;
+        if (!value) return;
+        pendingDayFocusRef.current = null;
+        calendarRef.current?.querySelector<HTMLButtonElement>(`[data-calendar-day="${value}"]`)?.focus();
+    }, [activeDayValue, calendarMonth]);
+
+    const moveDayFocus = (event: ReactKeyboardEvent<HTMLButtonElement>, day: Date) => {
+        const step = DAY_STEP_BY_KEY[event.key];
+        if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+        const delta = isRtl && Math.abs(step) === 1 ? -step : step;
+        const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + delta);
+        const nextValue = safeFormatDate(nextDay, 'yyyy-MM-dd');
+        pendingDayFocusRef.current = nextValue;
+        setActiveDayValue(nextValue);
+        setCalendarMonth(startOfCalendarMonth(nextDay, calendarSystem));
+    };
 
     const updateCalendarPosition = useCallback(() => {
         const anchor = inputRef.current?.parentElement ?? inputRef.current;
@@ -561,6 +591,9 @@ export function DateField({
                                         type="button"
                                         aria-label={fullDateFormatter.format(day)}
                                         aria-pressed={isSelected}
+                                        data-calendar-day={value}
+                                        tabIndex={menuCard ? (value === tabStopDayValue ? 0 : -1) : undefined}
+                                        onKeyDown={menuCard ? (event) => moveDayFocus(event, day) : undefined}
                                         onMouseDown={keepFieldFocus}
                                         onClick={() => applyCalendarDate(day)}
                                         className={[

@@ -102,6 +102,44 @@ test('mouse hover opens panels without focus changes or saving a date draft', as
     await expect.poll(savedDate).toBe('2026-09-02T09:30');
 });
 
+test('keyboard reaches every date submenu control in a short Tab cycle and Escape steps back one level (#1660)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'dated-task', title: 'Order seeds', status: 'next', dueDate: '2026-09-15' }],
+        settings: { language: 'en', dateFormat: 'ymd', keybindingStyle: 'standard' },
+    });
+    await page.goto('/?view=next');
+    await page.locator('[data-task-id="dated-task"] [data-task-view-toggle]').focus();
+    await page.keyboard.press('.');
+    const menu = page.getByRole('menu', { name: 'More options', exact: true });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('d');
+    const dialog = page.getByRole('dialog', { name: 'Due Date', exact: true });
+    const dateInput = dialog.getByRole('textbox', { name: 'Due Date', exact: true });
+    await expect(dateInput).toBeFocused();
+
+    for (let step = 0; step < 5; step += 1) await page.keyboard.press('Tab');
+    const selectedDay = dialog.getByRole('button', { name: 'Tuesday, September 15, 2026', exact: true });
+    await expect(selectedDay).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    const nextDay = dialog.getByRole('button', { name: 'Wednesday, September 16, 2026', exact: true });
+    await expect(nextDay).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dateInput).toHaveValue('2026-09-16');
+
+    for (let step = 0; step < 9; step += 1) await page.keyboard.press('Tab');
+    const save = dialog.getByRole('button', { name: 'Save', exact: true });
+    await expect(save).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dateInput).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(menu.getByRole('menuitem', { name: 'Due Date…', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+});
+
 test('date submenu keeps the date field compact and spaces the calendar below the date row (#1661)', async ({ page }) => {
     await dismissOnboarding(page);
     await seedAppData(page, {

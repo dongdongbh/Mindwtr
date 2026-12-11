@@ -1597,6 +1597,71 @@ describe('TaskQuickActionMenu', () => {
             expect(screen.getByRole('dialog', { name: 'Due Date' })).toBeInTheDocument();
         });
 
+        it('gives the date submenu one Tab stop per control and wraps Tab inside the card (#1660)', async () => {
+            const user = userEvent.setup();
+            renderClosableMenu({ openedByKeyboard: true, task: { ...task, dueDate: '2026-09-15T09:30' } });
+
+            await user.keyboard('d');
+            const dialog = await screen.findByRole('dialog', { name: 'Due Date' });
+            const dateInput = within(dialog).getByRole('textbox', { name: 'Due Date' });
+            await waitFor(() => expect(dateInput).toHaveFocus());
+            const calendar = within(dialog).getByRole('group', { name: 'Due Date Calendar' });
+            const tabbableDays = within(calendar).getAllByRole('button')
+                .filter((button) => /\d{4}$/.test(button.getAttribute('aria-label') ?? '') && button.tabIndex >= 0);
+            expect(tabbableDays.map((button) => button.getAttribute('aria-label'))).toEqual(['Tuesday, September 15, 2026']);
+
+            const visited: string[] = [];
+            for (let step = 0; step < 15; step += 1) {
+                if (step > 0) fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+                visited.push(document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
+            }
+            expect(visited.slice(0, 6)).toEqual([
+                'Due Date',
+                'Due time',
+                'Clear Due Date',
+                'Calendar: Previous month',
+                'Calendar: Next month',
+                'Tuesday, September 15, 2026',
+            ]);
+            expect(visited.slice(6, 13)).toEqual(['Today', 'Tomorrow', '+2 days', '+3 days', 'Next week', 'Next month', 'No date']);
+            expect(visited[13]).toBe('Cancel');
+            expect(visited[14]).toBe('Due Date');
+
+            fireEvent.keyDown(dateInput, { key: 'Tab', shiftKey: true });
+            expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(screen.queryByRole('dialog', { name: 'Due Date' })).not.toBeInTheDocument();
+            expect(screen.getByRole('menuitem', { name: 'Due Date…' })).toHaveFocus();
+        });
+
+        it('moves between calendar days with arrow keys and crosses into the next month (#1660)', async () => {
+            const user = userEvent.setup();
+            renderClosableMenu({ openedByKeyboard: true, task: { ...task, dueDate: '2026-09-29' } });
+
+            await user.keyboard('d');
+            const dialog = await screen.findByRole('dialog', { name: 'Due Date' });
+            const calendar = within(dialog).getByRole('group', { name: 'Due Date Calendar' });
+            const selectedDay = within(calendar).getByRole('button', { name: 'Tuesday, September 29, 2026' });
+            act(() => selectedDay.focus());
+
+            fireEvent.keyDown(selectedDay, { key: 'ArrowRight' });
+            expect(within(calendar).getByRole('button', { name: 'Wednesday, September 30, 2026' })).toHaveFocus();
+            fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+            expect(selectedDay).toHaveFocus();
+            fireEvent.keyDown(selectedDay, { key: 'ArrowDown' });
+            const nextWeek = within(calendar).getByRole('button', { name: 'Tuesday, October 6, 2026' });
+            expect(nextWeek).toHaveFocus();
+            expect(within(calendar).getByText('October 2026')).toBeInTheDocument();
+            expect(nextWeek.tabIndex).toBe(0);
+            fireEvent.keyDown(nextWeek, { key: 'ArrowUp' });
+            expect(within(calendar).getByRole('button', { name: 'Tuesday, September 29, 2026' })).toHaveFocus();
+            expect(screen.getByRole('dialog', { name: 'Due Date' })).toBeInTheDocument();
+
+            fireEvent.click(document.activeElement!);
+            expect(within(dialog).getByRole('textbox', { name: 'Due Date' })).toHaveValue('09/29/2026');
+        });
+
         it('omits hotkey underlines cleanly for non-Latin menu labels', () => {
             renderMenu({
                 openedByKeyboard: true,
