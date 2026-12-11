@@ -19,7 +19,7 @@ const t = {
     aiProviderOpenAICompatible: 'OpenAI-compatible',
     aiModel: 'Model',
     aiBaseUrl: 'Custom OpenAI-compatible base URL',
-    aiBaseUrlHint: 'Leave blank for official OpenAI. Set this for local or third-party OpenAI-compatible APIs such as llama.cpp, Ollama, LM Studio, GLM, or vLLM.',
+    aiBaseUrlHint: 'The base URL of your OpenAI-compatible server, such as llama.cpp, Ollama, LM Studio, OpenRouter, GLM, or vLLM.',
     aiBaseUrlModelHint: 'This model looks non-OpenAI. If you are using GLM or another OpenAI-compatible provider, set a custom base URL.',
     aiExtraBodyParams: 'Extra request parameters',
     aiExtraBodyParamsDesc: 'Optional JSON object merged into OpenAI-compatible requests.',
@@ -208,6 +208,17 @@ describe('SettingsAiPage', () => {
         expect(compatible.getByLabelText('Custom OpenAI-compatible base URL')).toHaveValue('http://localhost:11434/v1');
         expect(compatible.getByRole('button', { name: /Extra request parameters/i })).toBeInTheDocument();
         expect(compatible.getByLabelText('Reasoning effort')).toBeInTheDocument();
+    });
+
+    it('marks the base URL hint as a warning while OpenAI-compatible has no server URL', () => {
+        const blank = render(<SettingsAiPage {...baseProps} aiProvider="openai-compatible" aiBaseUrl="  " />);
+        fireEvent.click(blank.getByRole('button', { name: /Enable AI assistant/i }));
+        expect(blank.getByText(t.aiBaseUrlHint)).toHaveClass('text-warning');
+        blank.unmount();
+
+        const filled = render(<SettingsAiPage {...baseProps} aiProvider="openai-compatible" aiBaseUrl="http://localhost:11434/v1" />);
+        fireEvent.click(filled.getByRole('button', { name: /Enable AI assistant/i }));
+        expect(filled.getByText(t.aiBaseUrlHint)).not.toHaveClass('text-warning');
     });
 
     it('keeps the stored-locally key hint and notes that OpenAI-compatible servers may not need an API key', () => {

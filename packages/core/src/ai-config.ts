@@ -228,7 +228,7 @@ export function buildAIConfig(settings: AppData['settings'], apiKey: string): AI
 export function isAIKeyRequired(settings: AppData['settings'] | undefined): boolean {
     if (isSandboxMode()) return false;
     const config = buildAIConfig(settings ?? {}, '');
-    return !(config.provider === 'openai-compatible' && Boolean(config.endpoint));
+    return config.provider !== 'openai-compatible';
 }
 
 export function buildCopilotConfig(settings: AppData['settings'], apiKey: string): AIProviderConfig {

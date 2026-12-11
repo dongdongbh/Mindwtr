@@ -414,7 +414,7 @@ export function SettingsAiPage({
                                                 autoCorrect="off"
                                                 spellCheck={false}
                                             />
-                                            <div className="text-xs text-muted-foreground">{t.aiBaseUrlHint}</div>
+                                            <div className={aiBaseUrl.trim() ? 'text-xs text-muted-foreground' : 'text-xs text-warning'}>{t.aiBaseUrlHint}</div>
                                             {showCustomBaseUrlModelHint && (
                                                 <div className="text-xs text-warning">{t.aiBaseUrlModelHint}</div>
                                             )}

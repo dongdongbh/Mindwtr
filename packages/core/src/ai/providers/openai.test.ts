@@ -334,6 +334,17 @@ describe('openai structured outputs', () => {
             .clarifyTask({ title: 'Plan trip' })).rejects.toThrow('OpenAI API key is required.');
     });
 
+    it('refuses to send an OpenAI-compatible request without a server URL, so its key never reaches api.openai.com', async () => {
+        const fetchMock = vi.fn(async () => mockOpenAiSuccess());
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        for (const endpoint of [undefined, '  ', 'https://api.openai.com/v1']) {
+            await expect(createOpenAIProvider({ provider: 'openai-compatible', endpoint, apiKey: 'sk-third-party', model: 'llama3.2' })
+                .clarifyTask({ title: 'Plan trip' })).rejects.toThrow(/base URL/);
+        }
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('uses json_object first on custom OpenAI-compatible endpoints', async () => {
         const fetchMock = vi.fn(async () => mockOpenAiSuccess());
         globalThis.fetch = fetchMock as unknown as typeof fetch;

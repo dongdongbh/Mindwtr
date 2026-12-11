@@ -152,9 +152,9 @@ describe('ai-config endpoint mapping', () => {
         expect(isAIKeyRequired(createSettings(ai))).toBe(true);
     });
 
-    it('needs no API key only for an OpenAI-compatible provider with a base URL', () => {
+    it('never asks OpenAI-compatible for an API key; its missing server URL is reported instead', () => {
         expect(isAIKeyRequired(createSettings({ provider: 'openai-compatible', baseUrl: 'http://localhost:11434/v1' }))).toBe(false);
-        expect(isAIKeyRequired(createSettings({ provider: 'openai-compatible' }))).toBe(true);
+        expect(isAIKeyRequired(createSettings({ provider: 'openai-compatible' }))).toBe(false);
         expect(isAIKeyRequired(createSettings({ provider: 'gemini', baseUrl: 'http://localhost:11434/v1' }))).toBe(true);
     });
 

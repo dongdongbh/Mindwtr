@@ -99,6 +99,13 @@ describe('fetchProviderModels: openai', () => {
         expect(calls).toHaveLength(0);
     });
 
+    it('refuses to list OpenAI-compatible models without a server URL, even with a key', async () => {
+        const { fetchImpl, calls } = captureFetch(() => jsonResponse({ data: [] }));
+        await expect(fetchProviderModels('openai-compatible', { apiKey: 'sk-third-party', fetchImpl })).rejects.toThrow(/base URL/);
+        await expect(fetchProviderModels('openai-compatible', { apiKey: 'sk-third-party', baseUrl: 'https://api.openai.com/v1', fetchImpl })).rejects.toThrow(/base URL/);
+        expect(calls).toHaveLength(0);
+    });
+
     it('throws without fetching when there is neither an API key nor a base URL', async () => {
         const { fetchImpl } = captureFetch(() => jsonResponse({ data: [] }));
 

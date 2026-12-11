@@ -135,6 +135,8 @@ export function resolveAnthropicModel(model?: string | null): string {
 const OFFICIAL_OPENAI_ORIGIN = 'https://api.openai.com';
 const OFFICIAL_OPENAI_PATHS = new Set(['', '/v1', '/v1/chat/completions']);
 
+export const OPENAI_COMPATIBLE_NEEDS_BASE_URL = 'OpenAI-compatible needs the base URL of your server. Enter it in Settings › AI assistant.';
+
 export function isOfficialOpenAIBaseUrl(baseUrl?: string | null): boolean {
     const trimmed = String(baseUrl ?? '').trim().replace(/\/+$/, '');
     if (!trimmed) return true;

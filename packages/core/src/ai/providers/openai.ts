@@ -11,7 +11,7 @@ import {
     withAIRequestStopNotifications,
 } from '../utils';
 import { isBreakdownResponse, isReviewAnalysisResponse, parseClarifyResponse, parseCopilotResponse } from '../validators';
-import { isOfficialOpenAIBaseUrl, isOpenAIReasoningModel, resolveOpenAIModel } from '../catalog';
+import { OPENAI_COMPATIBLE_NEEDS_BASE_URL, isOfficialOpenAIBaseUrl, isOpenAIReasoningModel, resolveOpenAIModel } from '../catalog';
 
 const OPENAI_BASE_URL = 'https://api.openai.com/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -245,6 +245,9 @@ function buildOpenAIError(info: OpenAIErrorInfo, usingOfficialOpenAI: boolean): 
 }
 
 async function requestOpenAI(config: AIProviderConfig, prompt: { system: string; user: string }, schema?: OpenAIResponseSchema, options?: AIRequestOptions) {
+    if (config.provider === 'openai-compatible' && isOfficialOpenAIBaseUrl(config.endpoint)) {
+        throw new Error(OPENAI_COMPATIBLE_NEEDS_BASE_URL);
+    }
     const url = config.endpoint || OPENAI_BASE_URL;
     const usingOfficialOpenAI = isOfficialOpenAIBaseUrl(url);
     const apiKey = String(config.apiKey || '').trim();

@@ -1,7 +1,7 @@
 
 
 
-import { isOfficialOpenAIBaseUrl } from './catalog';
+import { OPENAI_COMPATIBLE_NEEDS_BASE_URL, isOfficialOpenAIBaseUrl } from './catalog';
 import { fetchTextWithTimeout } from './utils';
 
 export type ModelListProviderId = 'openai' | 'openai-compatible' | 'gemini' | 'anthropic';
@@ -174,6 +174,9 @@ export function fetchProviderModels(
     options: FetchProviderModelsOptions = {}
 ): Promise<string[]> {
     const resolved = resolveOptions(options);
+    if (provider === 'openai-compatible' && isOfficialOpenAIBaseUrl(resolved.baseUrl)) {
+        return Promise.reject(new Error(OPENAI_COMPATIBLE_NEEDS_BASE_URL));
+    }
     if (provider === 'openai' || provider === 'openai-compatible') return fetchOpenAIModels(resolved);
     if (provider === 'gemini') return fetchGeminiModels(resolved);
     return fetchAnthropicModels(resolved);

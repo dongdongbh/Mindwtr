@@ -11,6 +11,7 @@ import {
     getDefaultAIConfig,
     getDefaultCopilotModel,
     getModelOptions,
+    isOfficialOpenAIBaseUrl,
     OPENAI_COMPATIBLE_MODEL_OPTIONS,
 } from './ai/catalog';
 import { DEFAULT_OPENAI_TRANSCRIBE_MODEL, resolveAIRequestTimeoutSeconds } from './ai-config';
@@ -257,7 +258,9 @@ export function getFossSpeechCorrection(stored: Pick<SpeechSettings, 'provider' 
 export const canFetchAIChatModels = (input: { isFossBuild: boolean; provider: AIProviderId; apiKey: string; baseUrl: string }): boolean => (
     input.isFossBuild
         ? Boolean(input.baseUrl)
-        : Boolean(input.apiKey) || ((input.provider === 'openai' || input.provider === 'openai-compatible') && Boolean(input.baseUrl))
+        : input.provider === 'openai-compatible'
+            ? !isOfficialOpenAIBaseUrl(input.baseUrl)
+            : Boolean(input.apiKey) || (input.provider === 'openai' && Boolean(input.baseUrl))
 );
 
 

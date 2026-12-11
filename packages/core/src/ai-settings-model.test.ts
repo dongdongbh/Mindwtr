@@ -126,6 +126,8 @@ describe('AI settings screen rules', () => {
         expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai-compatible', apiKey: '', baseUrl: 'http://x' })).toBe(true);
         expect(canFetchAIChatModels({ isFossBuild: false, provider: 'gemini', apiKey: '', baseUrl: 'http://x' })).toBe(false);
         expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai', apiKey: 'k', baseUrl: '' })).toBe(true);
+        expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai-compatible', apiKey: 'k', baseUrl: '' })).toBe(false);
+        expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai-compatible', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' })).toBe(false);
     });
 
     it('gives a provider its defaults', () => {
