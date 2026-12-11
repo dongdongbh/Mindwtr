@@ -63,7 +63,7 @@ export function createIOSInboxAI(deps: { contract: Contract; adapter: () => Sqli
             const adapter = ready(), input = request(json(raw));
             if (active || typeof owner !== 'function') throw invalid();
             const frozen = JSON.parse(JSON.stringify(snapshot(input))) as ReturnType<typeof snapshot>, provider = frozen.configuration.provider ?? 'openai';
-            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic') throw invalid();
+            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic' && provider !== 'openai-compatible') throw invalid();
             const admit = (value: object): unknown => { try { return owner(JSON.stringify(value)); } catch { throw stale(); } };
             const accept = (value: object) => { if (admit(value) !== '') throw stale(); };
             const current = () => {

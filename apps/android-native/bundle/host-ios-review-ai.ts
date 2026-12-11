@@ -70,7 +70,7 @@ export function createIOSReviewAI(deps: { contract: Contract; adapter: () => Sql
             if (active || typeof owner !== 'function') throw invalid();
             const frozen = JSON.parse(JSON.stringify(snapshot())) as ReturnType<typeof snapshot>,
                 configuration = JSON.parse(JSON.stringify(useTaskStore.getState().settings.ai ?? {})) as NonNullable<ReturnType<typeof useTaskStore.getState>['settings']['ai']>, provider = configuration.provider ?? 'openai';
-            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic') throw invalid();
+            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic' && provider !== 'openai-compatible') throw invalid();
             const admit = (value: object): unknown => { try { return owner(JSON.stringify(value)); } catch { throw stale(); } };
             const accept = (value: object) => { if (admit(value) !== '') throw stale(); };
             const current = () => {

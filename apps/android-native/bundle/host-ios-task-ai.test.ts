@@ -21,7 +21,8 @@ afterEach(async () => {
     }
     globals.clear();
 });
-const seed = (provider: 'openai' | 'gemini' | 'anthropic'): AppData => ({
+type Provider = 'openai' | 'gemini' | 'anthropic' | 'openai-compatible';
+const seed = (provider: Provider): AppData => ({
     tasks: [
         { id: ID, title: 'Plan conference trip', description: 'Keep original notes', status: 'next', projectId: 'p1',
             contexts: ['@desk'], tags: [], checklist: [{ id: 'kept', title: 'Passport', isCompleted: true }], createdAt: AT, updatedAt: AT, rev: 2 },
@@ -31,7 +32,7 @@ const seed = (provider: 'openai' | 'gemini' | 'anthropic'): AppData => ({
     projects: ['p1', 'p2'].map(id => ({ id, title: id === 'p1' ? 'Conference' : 'Other', status: 'active', color: '#123456', order: 0,
         tagIds: [], createdAt: AT, updatedAt: AT })), sections: [], areas: [], people: [],
     settings: { deviceId: 'fixture-device', features: { timeEstimates: true },
-        ai: { enabled: true, provider, ...(provider === 'openai' ? { baseUrl: 'https://provider.invalid/v1' } : {}) } },
+        ai: { enabled: true, provider, ...(provider === 'openai' || provider === 'openai-compatible' ? { baseUrl: 'https://provider.invalid/v1' } : {}) } },
 });
 const clarify = { question: 'What is the next action?', options: [{ label: 'Book travel', action: 'Book conference travel' }],
     suggestedAction: { title: 'Reserve travel', context: '@phone', timeEstimate: '30min' } };
@@ -46,7 +47,7 @@ const deferred = () => {
     return { promise, release };
 };
 
-async function fixture(provider: 'openai' | 'gemini' | 'anthropic' = 'openai', platform = 'ios') {
+async function fixture(provider: Provider = 'openai', platform = 'ios') {
     for (const name of names) if (!globals.has(name)) globals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
     resetForTests(); resetNativeRequestReceipts();
     useTaskStore.setState({ _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {},
@@ -350,10 +351,10 @@ describe('private iOS Anthropic thinking settings bridge', () => {
 });
 
 
-describe('private iOS OpenAI extra-body editor', () => {
+describe('private iOS OpenAI-compatible extra-body editor', () => {
     const session = '00000000-0000-4000-8000-000000000501';
     const attemptA = '00000000-0000-4000-8000-000000000502', attemptB = '00000000-0000-4000-8000-000000000503';
-    const setup = async (provider: 'openai' | 'gemini' = 'openai', body?: Record<string, unknown>) => {
+    const setup = async (provider: 'openai-compatible' | 'openai' | 'gemini' = 'openai-compatible', body?: Record<string, unknown>) => {
         const f = await fixture(provider), data = seed(provider);
         if (body) data.settings.ai!.openAIExtraBodyParams = body;
         await f.boot(data);
@@ -365,7 +366,7 @@ describe('private iOS OpenAI extra-body editor', () => {
         return { ...f, read, save };
     };
     it('reads privately and saves only on explicit request, with no secrets, HTTP or durable sensitive receipt', async () => {
-        const f = await setup('openai', { nested: { privateValue: 'PRIVATE-EXTRA-BODY' } });
+        const f = await setup('openai-compatible', { nested: { privateValue: 'PRIVATE-EXTRA-BODY' } });
         const before = f.saved(), tasks = structuredClone(useTaskStore.getState()._allTasks);
         const result = await f.call('iosAITextConfigurationSensitiveV2', f.read);
         expect(result).toEqual({ ok: true, value: { value: JSON.stringify(before.ai.openAIExtraBodyParams, null, 2) } });
@@ -376,6 +377,9 @@ describe('private iOS OpenAI extra-body editor', () => {
         expect(f.effects).toEqual([]);
         expect(f.db.query('SELECT * FROM native_request_receipts').all()).toEqual([]);
         expect(f.phases.some(p => p.phase === 'extra-body-save')).toBe(true);
+        const endpoint = await f.call('iosAITextConfigurationSensitiveV2', { ...f.read, op: 'read-endpoint',
+            expected: (await f.call('iosAITextConfigurationOptionsV2', {}, () => '')).value.expected });
+        expect(endpoint).toEqual({ ok: true, value: { value: 'https://provider.invalid/v1' } });
     });
     it('rejects malformed, nonobject and expanding input before accepting a save; V1 stays closed', async () => {
         const f = await setup(), before = f.saved();
@@ -427,13 +431,18 @@ describe('private iOS OpenAI extra-body editor', () => {
         expect(f.saved().ai.openAIExtraBodyParams).toBeUndefined();
     }, 30000);
     it('refuses other providers, stale private settings, retired and native-refused owners without writes', async () => {
-        const other = await setup('gemini');
-        expect((await other.call('iosAITextConfigurationSensitiveV2', other.read)).ok).toBe(false);
+        for (const provider of ['gemini', 'openai'] as const) {
+            const other = await setup(provider);
+            expect((await other.call('iosAITextConfigurationSensitiveV2', other.read)).ok).toBe(false);
+            expect((await other.call('iosAITextConfigurationSensitiveV2', other.save('{}'))).ok).toBe(false);
+            expect((await other.call('iosAITextConfigurationSensitiveV2', { ...other.read, op: 'read-endpoint' })).ok).toBe(false);
+            expect(other.writes).toEqual([]);
+        }
         const f = await setup();
         useTaskStore.setState(state => ({ settings: { ...state.settings, ai: { ...state.settings.ai, openAIExtraBodyParams: { changed: true } } } }));
         expect((await f.call('iosAITextConfigurationSensitiveV2', f.save('{}'))).ok).toBe(false);
         expect(f.writes).toEqual([]);
-        await f.poll(f.host.iosAITextConfigurationSessionOpenV2(session, 'openai')); f.refuse();
+        await f.poll(f.host.iosAITextConfigurationSessionOpenV2(session, 'openai-compatible')); f.refuse();
         expect((await f.call('iosAITextConfigurationSensitiveV2', f.read)).ok).toBe(false);
         expect(f.writes).toEqual([]); expect(f.fetched()).toBe(0);
     });
@@ -442,7 +451,7 @@ describe('private iOS OpenAI extra-body editor', () => {
 
 describe('private iOS selected assistant model discovery', () => {
     const session = '00000000-0000-4000-8000-000000000601';
-    const setup = async (provider: 'openai' | 'gemini' | 'anthropic' = 'openai', enabled = true, consent = false, credential: string | null = PRIVATE) => {
+    const setup = async (provider: Provider = 'openai', enabled = true, consent = false, credential: string | null = PRIVATE) => {
         const f = await fixture(provider), data = seed(provider);
         data.settings.ai!.enabled = enabled;
         data.settings.ai!.model = 'my-custom-model'; data.settings.ai!.copilotModel = 'my-custom-copilot';
@@ -472,11 +481,11 @@ describe('private iOS selected assistant model discovery', () => {
         expect(f.fetched()).toBe(1); expect(f.saved()).toEqual(before); expect(useTaskStore.getState()._allTasks).toEqual(tasks);
         expect(f.writes).toEqual([]); expect(f.effects).toEqual([]); expect(JSON.stringify(result)).not.toContain(PRIVATE);
     });
-    it('checks consent before secret reads and allows consented keyless custom OpenAI', async () => {
-        const denied = await setup('openai', false, false);
+    it('checks consent before secret reads and allows consented keyless OpenAI-compatible', async () => {
+        const denied = await setup('openai-compatible', false, false);
         expect((await denied.call('iosAITextModelDiscovery', denied.request, denied.discoveryOwner)).value.status).toBe('unavailable');
         expect(denied.phases.some(x => x.phase === 'credential')).toBe(false); expect(denied.fetched()).toBe(0);
-        const f = await setup('openai', false, true, null); f.modelReply({ data: [{ id: 'self-hosted-model' }] });
+        const f = await setup('openai-compatible', false, true, null); f.modelReply({ data: [{ id: 'self-hosted-model' }] });
         expect((await f.call('iosAITextModelDiscovery', f.request, f.discoveryOwner)).value.status).toBe('loaded');
         expect(f.fetched()).toBe(1); expect(f.saved().ai.enabled).toBe(false); expect(f.effects).toEqual([]);
     });

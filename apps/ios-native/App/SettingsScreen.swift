@@ -72,9 +72,14 @@ private struct AITextConfigurationCard: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("ai-text-credential-status-unavailable")
                         }
-                        if options.provider == .openai {
+                        if options.provider.usesReasoningEffort {
                             Text(model.label("settings.aiApiKeyHint")).rnFont(14).foregroundStyle(palette.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if options.provider == .openaiCompatible {
+                            Text(model.label("settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted")).rnFont(14).foregroundStyle(palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("ai-text-credential-compatible-note")
                         }
                         SecureField(model.label("settings.aiApiKeyPlaceholder"), text: $credentialDraft)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -96,7 +101,7 @@ private struct AITextConfigurationCard: View {
                         }
                     }
 
-                    if options.provider == .openai {
+                    if options.provider == .openaiCompatible {
                         VStack(alignment: .leading, spacing: 10) {
                             heading("settings.aiBaseUrl")
                             Text(model.label("settings.aiBaseUrlHint")).rnFont(14).foregroundStyle(palette.secondary)
@@ -3068,6 +3073,7 @@ struct SettingsScreen: View {
             if let projection = model.settingsAIProjection {
                 aiSummaryRow("settings.aiEnable", value: model.label(projection.aiEnabled ? "settings.on" : "settings.off"), id: "enabled")
                 aiSummaryRow("settings.aiProvider", value: model.label(projection.aiProvider == .openai ? "settings.aiProviderOpenAI"
+                    : projection.aiProvider == .openaiCompatible ? "settings.aiProviderOpenAICompatible"
                     : projection.aiProvider == .gemini ? "settings.aiProviderGemini" : "settings.aiProviderAnthropic"), id: "provider")
                 if projection.aiProvider == .gemini {
                     aiSummaryRow("settings.aiThinkingBudget", value: model.aiGeminiThinkingBudgetLabel(projection.aiThinkingBudgetSavedValue), id: "gemini-budget")
@@ -3102,8 +3108,8 @@ struct SettingsScreen: View {
 
     private var aiSummaryProviderControls: AnyView {
         AnyView(Group {
-            if model.settingsAIProjection?.aiProvider == .openai {
-                Text(model.label("settings.aiReasoningHint")).rnFont(14).foregroundStyle(palette.secondary)
+            if let provider = model.settingsAIProjection?.aiProvider, provider.usesReasoningEffort {
+                Text(model.label(provider == .openaiCompatible ? "settings.aiReasoningHintFoss" : "settings.aiReasoningHint")).rnFont(14).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let options = model.settingsAIEffortOptions {
                     ForEach([NativeAIReasoningEffortValue.low, .medium, .high], id: \.rawValue) { value in

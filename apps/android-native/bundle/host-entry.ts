@@ -228,6 +228,8 @@ import { createNativeAIRequestTimeoutMethods } from '../../../packages/core/src/
 import { createNativeAIReasoningEffortMethods } from '../../../packages/core/src/native-ai-reasoning-effort';
 import { createNativeAIGeminiThinkingBudgetMethods } from '../../../packages/core/src/native-ai-gemini-thinking-budget';
 import { readNativeAIProviderDeviceState } from '../../../packages/core/src/native-ai-provider-device-state';
+import { runOpenAICompatibleDeviceStep } from '../../../packages/core/src/ai-openai-compatible-migration';
+import { getAIKeySecretName, getAIKeyStorageKey } from '../../../packages/core/src/ai-config';
 import { createPreparedProjectAvailabilityMethods, createProjectAvailabilityMethods } from '../../../packages/core/src/native-host-contract-project-availability';
 import { SYNC_ENCRYPTION_STATE_KEY } from '../../../packages/core/src/sync-storage-keys';
 import { createNativeReminders } from './host-reminders';
@@ -2074,7 +2076,7 @@ const aiTextConfigurationOwner = (owner: () => unknown, signal: AbortSignal) => 
     };
 };
 type AITextConfigurationSession = {
-    id: string; provider: 'openai' | 'gemini' | 'anthropic'; version: 1 | 2; adapter: NonNullable<ReturnType<typeof getStorageAdapter>>; generation: number;
+    id: string; provider: 'openai' | 'gemini' | 'anthropic' | 'openai-compatible'; version: 1 | 2; adapter: NonNullable<ReturnType<typeof getStorageAdapter>>; generation: number;
     settings: ReturnType<typeof useTaskStore.getState>['settings']; frozen: unknown;
     extraBodyAttempts: Map<string, { expected: unknown; pending: { authority: unknown[]; frozen: unknown } | null }>;
     acceptedAdvance: { generation: number; settings: ReturnType<typeof useTaskStore.getState>['settings']; frozen: unknown } | null;
@@ -2146,7 +2148,7 @@ const runAITextExtraBody = async (input: Record<string, unknown>, owner: (json: 
     const admit = (phase = 'current') => {
         const state = useTaskStore.getState();
         if (signal.aborted || globalThis.__mindwtrHostPlatform !== 'ios' || !session || session.id !== sessionId
-            || session.version !== 2 || session.provider !== 'openai' || iosAITextConfigurationSession !== session
+            || session.version !== 2 || session.provider !== 'openai-compatible' || iosAITextConfigurationSession !== session
             || bootAdapter !== session.adapter || getStorageAdapter() !== session.adapter
             || isSandboxMode() || isWorkspaceTransitionActive() || state.isLoading || state.editLockCount > 0
             || checked(owner(JSON.stringify({ phase }))) !== '')
@@ -2250,7 +2252,7 @@ const runAITextConfigurationSensitive = async (json: string, owner: (json: strin
                 || !taskEditValuesEqual(retry.authority, retry.frozen)))
                 throw new Error('STALE_REVISION: AI text endpoint retry changed');
             const session = currentAITextConfigurationSession(sessionId, true, !retry);
-            if (session.version !== version || (op === 'read-endpoint' || op === 'save-endpoint') && session.provider !== 'openai')
+            if (session.version !== version || (op === 'read-endpoint' || op === 'save-endpoint') && session.provider !== 'openai-compatible')
                 throw new Error('STALE_REVISION: AI text configuration provider changed');
             const admit = (request: object) => {
                 if (checked(owner(JSON.stringify(request))) !== '') throw new Error('STALE_REVISION: AI text configuration owner changed');
@@ -6390,7 +6392,7 @@ globalThis.MindwtrHost = {
             }
             const settings = question.settings, frozen = JSON.parse(JSON.stringify(settings));
             const provider = settings.ai?.provider ?? 'openai';
-            if (!['openai', 'gemini', 'anthropic'].includes(provider)) throw new Error('NOT_READY: Capture copilot is unavailable');
+            if (!['openai', 'gemini', 'anthropic', 'openai-compatible'].includes(provider)) throw new Error('NOT_READY: Capture copilot is unavailable');
             const generation = getPersistenceStatus().generation;
             const admit = (request: object) => {
                 if (checked(owner(JSON.stringify(request))) !== '') throw new Error('NOT_READY: Capture copilot owner is unavailable');
@@ -8759,7 +8761,7 @@ globalThis.MindwtrHost = {
     iosAITextConfigurationSessionOpenV2(id: string, provider: string): string {
         return submit(async () => {
             if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter || !/^[0-9a-f-]{36}$/.test(id)
-                || (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic')
+                || (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic' && provider !== 'openai-compatible')
                 || (useTaskStore.getState().settings.ai?.provider ?? 'openai') !== provider)
                 throw new Error('NOT_READY: AI provider configuration is unavailable');
             requireSaved();
@@ -8810,7 +8812,7 @@ globalThis.MindwtrHost = {
                 const result = await discoverNativeAITextModels({
                     provider: session.provider, enabled: options.enabled, model: options.model, copilotModel: options.copilotModel,
                     modelOptions: options.modelOptions, copilotModelOptions: options.copilotModelOptions,
-                    baseUrl: session.provider === 'openai' ? session.settings.ai?.baseUrl : undefined,
+                    baseUrl: session.provider === 'openai-compatible' ? session.settings.ai?.baseUrl : undefined,
                     consent: metadata.consent, isFossBuild,
                 }, {
                     current, signal,
@@ -8847,7 +8849,7 @@ globalThis.MindwtrHost = {
     },
     iosAITextConfigurationPrepareV2(json: string, owner: () => unknown, recordedFor: string | null): string {
         return submit(async signal => {
-            if (recordedFor !== null && recordedFor !== 'openai' && recordedFor !== 'gemini' && recordedFor !== 'anthropic')
+            if (recordedFor !== null && recordedFor !== 'openai' && recordedFor !== 'gemini' && recordedFor !== 'anthropic' && recordedFor !== 'openai-compatible')
                 throw new Error('INVALID_INPUT: AI provider consent observation is invalid');
             return unwrap(await aiTextConfigurationMethods.prepareV2(completionJson(json, 32 * 1024), aiTextConfigurationOwner(owner, signal), recordedFor));
         });
@@ -8899,7 +8901,7 @@ globalThis.MindwtrHost = {
     },
     iosAITextConfigurationAcknowledged(outcome: string = 'settings-saved', provider: string = 'openai', kind: string = 'scalar'): string {
         return submit(async () => {
-            if (globalThis.__mindwtrHostPlatform !== 'ios' || !['openai', 'gemini', 'anthropic'].includes(provider) || !['scalar', 'enabled', 'model', 'copilotModel', 'provider', 'anthropicThinking', 'thinkingBudget', 'extraBodyParams', 'credential', 'endpoint', 'consent'].includes(kind) || !['settings-saved', 'credential-saved', 'credential-cleared', 'endpoint-saved', 'consent-record-failed'].includes(outcome)) return null;
+            if (globalThis.__mindwtrHostPlatform !== 'ios' || !['openai', 'gemini', 'anthropic', 'openai-compatible'].includes(provider) || !['scalar', 'enabled', 'model', 'copilotModel', 'provider', 'anthropicThinking', 'thinkingBudget', 'extraBodyParams', 'credential', 'endpoint', 'consent'].includes(kind) || !['settings-saved', 'credential-saved', 'credential-cleared', 'endpoint-saved', 'consent-record-failed'].includes(outcome)) return null;
             try {
                 logInfo('Native iOS AI text configuration completed', { scope: 'native-ios', force: true,
                     context: { releaseCheck: 'v1.3.9/ios-ai-text-configuration', outcome, provider, kind } });
@@ -9036,6 +9038,29 @@ globalThis.MindwtrHost = {
         });
     },
 
+    iosAIProviderSplitDeviceStep(): string {
+        return submit(async () => {
+            if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter || isSandboxMode() || isWorkspaceTransitionActive())
+                throw new Error('NOT_READY: AI provider split is unavailable');
+            await flushPendingSave(); requireSaved();
+            const secrets = globalThis.__mindwtrSecrets as HostSecrets;
+            const credentialCopy = await runOpenAICompatibleDeviceStep({
+                settings: () => useTaskStore.getState().settings,
+                updateSettings: (updates) => useTaskStore.getState().updateSettings(updates),
+                isFossBuild,
+                keys: {
+                    read: async (slot) => (await secrets.getSecret(getAIKeySecretName(slot)))
+                        || (await keyValue.get(getAIKeyStorageKey(slot))) || '',
+                    write: async (slot, value) => {
+                        if (value) await secrets.setSecret(getAIKeySecretName(slot), value, 'when-unlocked');
+                        else await secrets.deleteSecret(getAIKeySecretName(slot));
+                    },
+                },
+            });
+            await flushPendingSave(); requireSaved();
+            return { credentialCopy };
+        });
+    },
     iosAIProviderDeviceState(json: string, owner: () => unknown,
         inspect: (provider: string, account: string, legacy: string) => unknown): string {
         return submit(async (signal) => {

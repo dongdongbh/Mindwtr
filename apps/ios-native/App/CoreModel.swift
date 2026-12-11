@@ -13218,7 +13218,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     func openAITextExtraBodyEditor() {
         guard settingsAITextCanEdit, !settingsAITextExtraBodyEditing, let owner = settingsAITextOwner,
-              let session = owner.session, let options = settingsAITextOptions, options.provider == .openai else { return }
+              let session = owner.session, let options = settingsAITextOptions, options.provider == .openaiCompatible else { return }
         let page = owner.page
         settingsAITextExtraBodyError = nil; settingsAITextNotice = nil
         settingsAITextTask = Task { [weak self] in
@@ -13227,7 +13227,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 let value = try await owner.host.readAITextExtraBody(session: session, expected: options.expected)
                 guard self.aiTextConfigurationCurrent(owner, page: page), owner.session == session,
-                      self.settingsAITextOptions?.provider == .openai, self.settingsAITextOptions?.expected == options.expected else { return }
+                      self.settingsAITextOptions?.provider == .openaiCompatible, self.settingsAITextOptions?.expected == options.expected else { return }
                 self.settingsAITextExtraBodyDraft = value; self.settingsAITextExtraBodyEditing = true
             } catch {
                 guard self.aiTextConfigurationCurrent(owner, page: page), owner.session == session else { return }
@@ -13237,7 +13237,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     func saveAITextExtraBody() {
         guard settingsAITextCanEdit, settingsAITextExtraBodyEditing, let owner = settingsAITextOwner,
-              let session = owner.session, let options = settingsAITextOptions, options.provider == .openai else { return }
+              let session = owner.session, let options = settingsAITextOptions, options.provider == .openaiCompatible else { return }
         discardAITextDiscoveredModels()
         owner.extraBodyAttempt = .init(id: UUID(), page: owner.page, session: session, expected: options.expected,
                                       value: settingsAITextExtraBodyDraft)
@@ -13280,7 +13280,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 let options = try await owner.host.readAITextSetupOptionsV2(session: attempt.session)
                 guard self.aiTextConfigurationCurrent(owner, page: attempt.page), owner.session == attempt.session else { return }
-                guard options.provider == .openai else { throw CocoaError(.coderReadCorrupt) }
+                guard options.provider == .openaiCompatible else { throw CocoaError(.coderReadCorrupt) }
                 self.settingsAITextOptions = options
                 let formatted = try await owner.host.readAITextExtraBody(session: attempt.session, expected: options.expected)
                 guard self.aiTextConfigurationCurrent(owner, page: attempt.page), owner.session == attempt.session,
@@ -13444,7 +13444,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     "Native iOS AI settings summary published",
                     #"{"releaseCheck":"v1.3.5/ios-ai-settings-summary","outcome":"confirmed"}"#,
                 ]))
-                if self.aiSettingsSummaryCurrent(currentHost, session: session), projection.aiProvider == .openai {
+                if self.aiSettingsSummaryCurrent(currentHost, session: session), projection.aiProvider.usesReasoningEffort {
                     await self.readAIReasoningEffortOptions(currentHost, session: session)
                 }
                 if self.aiSettingsSummaryCurrent(currentHost, session: session), projection.aiProvider == .gemini {
@@ -13600,7 +13600,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard aiSettingsSummaryCurrent(currentHost, session: session) else { return }
             settingsAIReadFailed = true
         }
-        let providers: [NativeAISettingsProjection.Provider] = setting == .geminiThinkingBudget ? [.gemini, .openai] : [.openai, .gemini]
+        let providers: [NativeAISettingsProjection.Provider] = setting == .geminiThinkingBudget ? [.gemini, .openai, .openaiCompatible] : [.openai, .openaiCompatible, .gemini]
         for provider in providers where aiSettingsSummaryCurrent(currentHost, session: session) && settingsAIProjection?.aiProvider == provider {
             if provider == .gemini { await readAIGeminiThinkingBudgetOptions(currentHost, session: session) }
             else { await readAIReasoningEffortOptions(currentHost, session: session) }
@@ -13654,7 +13654,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     var settingsAIReasoningCanChoose: Bool {
         guard let currentHost = host else { return false }
-        return settingsAIProjection?.aiProvider == .openai && settingsAIEffortOptions != nil && settingsAITask == nil
+        return settingsAIProjection?.aiProvider.usesReasoningEffort == true && settingsAIEffortOptions != nil && settingsAITask == nil
             && settingsAIWrite == nil && !busy
             && aiSettingsSummaryCurrent(currentHost, session: settingsAISession)
     }
@@ -13670,7 +13670,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func retryAIReasoningEffortOptions() {
         if heldWhileBusy({ [weak self] in self?.retryAIReasoningEffortOptions() }) { return }
-        guard let currentHost = host, settingsAIProjection?.aiProvider == .openai, settingsAITask == nil,
+        guard let currentHost = host, settingsAIProjection?.aiProvider.usesReasoningEffort == true, settingsAITask == nil,
               settingsAIWrite == nil, !busy,
               aiSettingsSummaryCurrent(currentHost, session: settingsAISession) else { return }
         let session = settingsAISession, id = UUID()
@@ -13692,10 +13692,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 settingsAIEffortOptionsTestFailureOnce = false; throw CocoaError(.coderReadCorrupt)
             }
             #endif
-            guard aiSettingsSummaryCurrent(currentHost, session: session), settingsAIProjection?.aiProvider == .openai else { return }
+            guard aiSettingsSummaryCurrent(currentHost, session: session), settingsAIProjection?.aiProvider.usesReasoningEffort == true else { return }
             settingsAIEffortOptions = options; settingsAIEffortOptionsFailed = false
         } catch {
-            guard aiSettingsSummaryCurrent(currentHost, session: session), settingsAIProjection?.aiProvider == .openai else { return }
+            guard aiSettingsSummaryCurrent(currentHost, session: session), settingsAIProjection?.aiProvider.usesReasoningEffort == true else { return }
             settingsAIEffortOptions = nil; settingsAIEffortOptionsFailed = true
         }
     }

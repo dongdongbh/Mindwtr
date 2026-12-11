@@ -122,7 +122,7 @@ export function createIOSTaskAI(deps: { contract: Contract; adapter: () => Sqlit
                 : { operation: 'clarify', id, draft };
             const frozen = JSON.parse(JSON.stringify(snapshot(request))) as ReturnType<typeof snapshot>;
             const provider = frozen.configuration.provider ?? 'openai';
-            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic')
+            if (provider !== 'openai' && provider !== 'gemini' && provider !== 'anthropic' && provider !== 'openai-compatible')
                 throw new Error('NOT_READY: Task AI provider is unavailable');
             const admit = (payload: object): unknown => {
                 try { return owner(JSON.stringify(payload)); } catch { throw stale(); }

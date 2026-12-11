@@ -146,6 +146,15 @@ final class NativeAISettingsProjectionTests: XCTestCase {
         XCTAssertEqual(secrets, 0); XCTAssertEqual(deviceWrites, 0)
     }
 
+    func testOpenAICompatibleProjectsAsItsOwnProviderWithReasoningEffort() async throws {
+        try await seed(["provider": "openai-compatible", "enabled": true, "model": "llama3.2", "copilotModel": "qwen2.5",
+            "reasoningEffort": "high", "baseUrl": "http://127.0.0.1:11434/v1"])
+        let core = host(); _ = try await core.start(); let before = try saved()
+        let result = try await core.readAISettingsProjection()
+        XCTAssertEqual(result.aiProvider, .openaiCompatible); XCTAssertTrue(result.aiProvider.usesReasoningEffort)
+        XCTAssertEqual(result.aiReasoningEffortSavedValue, .high); XCTAssertEqual(try saved(), before)
+    }
+
     func testPrivateFacadeReceivesCallableOwnerAndRetriesAfterSynchronousJSRefusal() async throws {
         let suffix = """
         ;(() => {

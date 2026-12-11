@@ -58,7 +58,7 @@ final class AIModelDiscoveryTests: XCTestCase {
         service = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
     }
     override func tearDownWithError() throws {
-        if let service { for provider in ["openai", "gemini", "anthropic"] { for alias in ["legacy", "auth", "no-auth"] { _ = SecItemDelete(query(service, provider: provider, alias: alias) as CFDictionary) } } }
+        if let service { for provider in ["openai", "gemini", "anthropic", "openai-compatible"] { for alias in ["legacy", "auth", "no-auth"] { _ = SecItemDelete(query(service, provider: provider, alias: alias) as CFDictionary) } } }
         if let root { try FileManager.default.removeItem(at: root) }
     }
     private func host(_ state: ModelDiscoveryState = ModelDiscoveryState(), faults: HostIOFaults = HostIOFaults()) -> CoreHost {
@@ -151,11 +151,12 @@ final class AIModelDiscoveryTests: XCTestCase {
         }
     }
 
-    func testRecordedConsentAndKeylessCustomOpenAIKeepExistingPolicy() async throws {
-        for custom in [false, true] {
-            var ai: [String: Any] = ["provider": "openai", "enabled": false, "model": "custom"]
-            if custom { ai["baseUrl"] = "http://127.0.0.1:9421/v1" }
-            try await seed(ai, values: ["mindwtr-ai-provider-consent-v1": "{\"openai\":true}"])
+    func testRecordedConsentAndKeylessOpenAICompatibleKeepExistingPolicyWhileOfficialOpenAIIgnoresStoredBaseUrl() async throws {
+        for (provider, stored) in [("openai", false), ("openai", true), ("openai-compatible", true)] {
+            let custom = provider == "openai-compatible"
+            var ai: [String: Any] = ["provider": provider, "enabled": false, "model": "custom"]
+            if stored { ai["baseUrl"] = "http://127.0.0.1:9421/v1" }
+            try await seed(ai, values: ["mindwtr-ai-provider-consent-v1": "{\"openai\":true,\"openai-compatible\":true}"])
             let state = ModelDiscoveryState(); ModelDiscoveryHTTP.install { state.record($0.request); $0.reply("{\"data\":[{\"id\":\"chat-discovered\"}]}") }
             let core = host(state); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2(), before = try json(settings())
             let choices = try await core.discoverAITextModels(session: opened.id, expected: opened.options.expected)

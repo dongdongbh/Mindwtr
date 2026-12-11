@@ -395,6 +395,15 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testNativeCalendar…, testNativeAISummary…), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeCalendarSubscriptionAddHostTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeAISettingsProjectionTests.swift`
 - Notes: A hint under the push switch says to turn push on for one device only when calendars sync between devices. Saving a calendar choice never asks for calendar permission. Only the enable action or Grant asks. The AI page is mostly a read-only summary.
 
+## Settings › AI assistant
+
+- Reach: Settings › Advanced › AI assistant › Configure. The page has the switch, the provider, the models and the API key.
+- Selectors: `ai-text-configure`, `ai-text-provider`, `ai-text-credential-input`, `ai-text-credential-compatible-note`, `ai-text-consent-agree`
+- Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/App/CoreModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`, `apps/android-native/bundle/host-entry.ts`, `packages/core/src/native-ai-text-configuration.ts`, `packages/core/src/ai-openai-compatible-migration.ts`
+- Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/AITextConfigurationTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/AIModelDiscoveryTests.swift`, `apps/ios-native/App/UITests/FoundationUITests.swift` (testAITextProvidersSwitchDefaultsConsentAndRestart, testAdvancedAISettingsThinkingAndExtraBodyColdPersistence), `apps/android-native/bundle/host-ios-ai-provider-split.test.ts`, `apps/android-native/bundle/host-ios-task-ai.test.ts`
+- Notes: The providers are OpenAI (the official API), Gemini, Anthropic and OpenAI-compatible (a server at your own base URL, such as llama.cpp, Ollama, LM Studio or OpenRouter). The base URL and Extra request parameters rows show only for OpenAI-compatible. Switching to official OpenAI hides them but keeps the stored base URL. OpenAI-compatible has its own keychain item (`mindwtr-ai-key_openai-compatible`). Speech to text still reads the OpenAI key.
+- Notes: At each start, after the data loads and before the first sync, the app runs core's OpenAI-compatible device step once (`runAIProviderSplitDeviceStep` in `CoreHost.swift`). A device that used OpenAI with a custom base URL moves to OpenAI-compatible and gets its OpenAI key copied into the new item. After a copy, the old device-storage key is removed, and recorded OpenAI consent also counts for OpenAI-compatible. A locked keychain leaves the step for the next start and never blocks startup.
+
 ## About and feedback
 
 - Reach: Settings › About. Send feedback opens a form.

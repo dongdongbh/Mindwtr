@@ -277,7 +277,10 @@ private struct NativeCalendarFileCaptureAdmission: Sendable {
 
 
 public struct NativeAISettingsProjection: Decodable, Sendable, Equatable {
-    public enum Provider: String, Decodable, Sendable { case openai, gemini, anthropic }
+    public enum Provider: String, Decodable, Sendable {
+        case openai, gemini, anthropic, openaiCompatible = "openai-compatible"
+        public var usesReasoningEffort: Bool { self == .openai || self == .openaiCompatible }
+    }
     typealias Effort = NativeAIReasoningEffortSavedValue
     enum SpeechProvider: String, Decodable, Sendable { case openai, gemini, whisper }
     enum SpeechMode: String, Decodable, Sendable { case smart_parse, transcribe_only }
@@ -347,7 +350,7 @@ public struct NativeAIReasoningEffortWitness: Sendable, Equatable {
               let value = try? JSONDecoder().decode(Payload.self, from: JSONSerialization.data(withJSONObject: object)),
               value.aiPresent || (!value.effortPresent && !value.providerPresent),
               value.effortPresent ? value.effort != nil : value.effort == nil,
-              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic"].contains($0) }) == true : value.provider == nil,
+              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic", "openai-compatible"].contains($0) }) == true : value.provider == nil,
               value.stampPresent ? value.stamp != nil : value.stamp == nil else { throw HostFailure("INVALID_INPUT: AI reasoning effort witness is malformed") }
         if let stamp = value.stamp {
             let format = ISO8601DateFormatter(); format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -380,7 +383,7 @@ public struct NativeAIReasoningEffortOptions: Sendable, Equatable {
             throw HostFailure("INVALID_INPUT: AI reasoning effort options are malformed")
         }
         let expected = try NativeAIReasoningEffortWitness.validated(object["expected"])
-        guard value == (expected.effort ?? .low), !expected.providerPresent || expected.provider == "openai" else { throw HostFailure("INVALID_INPUT: AI reasoning effort options disagree with saved controls") }
+        guard value == (expected.effort ?? .low), !expected.providerPresent || expected.provider == "openai" || expected.provider == "openai-compatible" else { throw HostFailure("INVALID_INPUT: AI reasoning effort options disagree with saved controls") }
         return .init(value: value, expected: expected)
     }
 }
@@ -424,7 +427,7 @@ public struct NativeAIGeminiThinkingBudgetWitness: Sendable, Equatable {
               let value = try? JSONDecoder().decode(Payload.self, from: JSONSerialization.data(withJSONObject: object)),
               value.aiPresent || (!value.budgetPresent && !value.providerPresent),
               value.budgetPresent ? value.budget.map({ (0...32768).contains($0) }) == true : value.budget == nil,
-              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic"].contains($0) }) == true : value.provider == nil,
+              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic", "openai-compatible"].contains($0) }) == true : value.provider == nil,
               value.stampPresent ? value.stamp != nil : value.stamp == nil else { throw HostFailure("INVALID_INPUT: AI Gemini thinking budget witness is malformed") }
         if let stamp = value.stamp {
             let format = ISO8601DateFormatter(); format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -719,10 +722,10 @@ public struct NativeAITextConfigurationOptionsV2: Sendable, Equatable {
               var object = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any], Set(object.keys) == Set(["version", "provider", "providerOptions", "enabled", "model", "copilotModel", "modelOptions", "copilotModelOptions", "expected"]),
               let version = object["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(), version.doubleValue == 2,
               let rawProvider = object["provider"] as? String, let provider = NativeAISettingsProjection.Provider(rawValue: rawProvider),
-              let entries = object["providerOptions"] as? [[String: Any]], entries.count == 3,
+              let entries = object["providerOptions"] as? [[String: Any]], entries.count == 4,
               entries.allSatisfy({ Set($0.keys) == Set(["value", "label"]) }),
               let options = try? JSONDecoder().decode([NativeAITextProviderOption].self, from: JSONSerialization.data(withJSONObject: entries)),
-              Set(options.map { $0.value.rawValue }) == Set(["openai", "gemini", "anthropic"]), options.allSatisfy({ !$0.label.isEmpty && $0.label.utf16.count <= 2000 }) else { throw HostFailure("INVALID_INPUT: AI provider options are malformed") }
+              Set(options.map { $0.value.rawValue }) == Set(["openai", "gemini", "anthropic", "openai-compatible"]), options.allSatisfy({ !$0.label.isEmpty && $0.label.utf16.count <= 2000 }) else { throw HostFailure("INVALID_INPUT: AI provider options are malformed") }
         let expected = try NativeAITextConfigurationWitnessV2.validated(object["expected"])
         guard provider == (expected.provider ?? .openai) else { throw HostFailure("INVALID_INPUT: AI provider options disagree") }
         object.removeValue(forKey: "version"); object.removeValue(forKey: "provider"); object.removeValue(forKey: "providerOptions")
@@ -871,7 +874,7 @@ public struct NativeAIRequestTimeoutWitness: Sendable, Equatable {
               let value = try? JSONDecoder().decode(Payload.self, from: JSONSerialization.data(withJSONObject: object)),
               value.aiPresent || (!value.timeoutPresent && !value.providerPresent),
               value.timeoutPresent ? value.timeout.map({ [30, 60, 120, 300].contains($0) }) == true : value.timeout == nil,
-              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic"].contains($0) }) == true : value.provider == nil,
+              value.providerPresent ? value.provider.map({ ["openai", "gemini", "anthropic", "openai-compatible"].contains($0) }) == true : value.provider == nil,
               value.stampPresent ? value.stamp != nil : value.stamp == nil else { throw HostFailure("INVALID_INPUT: AI timeout witness is malformed") }
         if let stamp = value.stamp {
             let format = ISO8601DateFormatter(); format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -2612,6 +2615,9 @@ public final class CoreHost: @unchecked Sendable {
         guard method != "iosAISummaryCheckpointSettled" else { throw CoreHostRejection(message: "INVALID_INPUT: AI summary checkpoint requires fixture authority") }
         guard method != "iosPruneReceipts" else {
             throw CoreHostRejection(message: "INVALID_INPUT: Receipt retention requires startup ownership")
+        }
+        guard method != "iosAIProviderSplitDeviceStep" else {
+            throw CoreHostRejection(message: "INVALID_INPUT: AI provider split requires startup ownership")
         }
         switch HostMethod.registry[method]?.facade {
         case .pomodoro?: throw CoreHostRejection(message: "INVALID_INPUT: Pomodoro requires its explicit facade")
@@ -4694,6 +4700,7 @@ private final class Engine: @unchecked Sendable {
     #endif
     private var lockFD: Int32 = -1
     private var started = false
+    private var aiProviderSplitDeviceStepChecked = false
     private var recoveryActivationPending = false
     private var unresolvedAppLockRecovery = false
     private var closed = false
@@ -5937,6 +5944,18 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    private func runAIProviderSplitDeviceStep() {
+        guard !aiProviderSplitDeviceStepChecked else { return }
+        aiProviderSplitDeviceStepChecked = true
+        guard let raw = try? invoke("iosAIProviderSplitDeviceStep", arguments: []),
+              let object = try? Self.projectObject(raw, maximum: 1024), Set(object.keys) == Set(["credentialCopy"]),
+              let outcome = object["credentialCopy"] as? String, ["copied", "skipped", "kept-for-speech"].contains(outcome),
+              let storage = deviceStorage else { return }
+        if outcome == "copied", (try? storage.readAIProviderDeviceMetadata(provider: .openai).legacyItemPresent) == true {
+            try? storage.retireAILegacyCredential(provider: .openai)
+        }
+        if (try? storage.readAIConsentRecorded(provider: .openai)) == true { try? storage.recordAIConsent(provider: .openaiCompatible) }
+    }
     private func startupWindow(retentionJSON: String) throws -> String {
         if pending?.method == Self.projectDownloadMethod || projectDownloadTurn != nil { throw CoreHostProjectFileAvailabilityRecovery() }
         if pending?.method == Self.projectFileAddMethod || projectFileAddTurn != nil { throw CoreHostProjectFileAddRecovery() }
@@ -5970,6 +5989,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         try resumeActivationIfNeeded()
+        if pending == nil { runAIProviderSplitDeviceStep() }
         _ = try invoke("iosPruneReceipts", arguments: [retentionJSON, (owedAppleReminderRequestID ?? owedPomodoroRequestID).map { $0 as Any } ?? NSNull(), owedInboxRequestIDs])
         let value = try invoke("window", arguments: [0, 50, ""])
         guard let recovery = startupRecovery else { return value }
@@ -8229,11 +8249,11 @@ private final class Engine: @unchecked Sendable {
         let extraBody = op == "read-extra-body" || op == "save-extra-body"
         guard aiConfigurationConsentRetry == nil else { throw HostFailure("NOT_READY: AI consent recording requires its selected retry") }
         let session = try requireAIConfigurationSession(id)
-        guard session.version == version, (op != "read-endpoint" && op != "save-endpoint") || session.provider == .openai else { throw Self.deviceStorageInvalid }
+        guard session.version == version, (op != "read-endpoint" && op != "save-endpoint") || session.provider == .openaiCompatible else { throw Self.deviceStorageInvalid }
         if extraBody {
-            guard version == 2, session.provider == .openai, ((try NativeAITextConfigurationWitnessV2.validated(expected)).provider ?? .openai) == .openai,
+            guard version == 2, session.provider == .openaiCompatible, (try NativeAITextConfigurationWitnessV2.validated(expected)).provider == .openaiCompatible,
                   op == "save-extra-body" ? attempt != nil && value != nil : attempt == nil && value == nil else {
-                throw CoreHostRejection(message: "INVALID_INPUT: OpenAI extra body parameters require their selected configuration session")
+                throw CoreHostRejection(message: "INVALID_INPUT: OpenAI-compatible extra body parameters require their selected configuration session")
             }
             if let value, value.utf16.count > 4000 { throw CoreHostRejection(message: "INVALID_INPUT: AI extra body parameters are too large") }
         } else if attempt != nil { throw Self.deviceStorageInvalid }
@@ -8254,7 +8274,7 @@ private final class Engine: @unchecked Sendable {
             if !extraBody { secrets?.drain() }
             turn.live = false; aiConfigurationTurn = nil
             if confirmed, op == "save-extra-body", changedExtraBody {
-                _ = try? invoke("iosAITextConfigurationAcknowledged", arguments: ["settings-saved", "openai", "extraBodyParams"])
+                _ = try? invoke("iosAITextConfigurationAcknowledged", arguments: ["settings-saved", session.provider.rawValue, "extraBodyParams"])
             } else if confirmed, !extraBody, op != "read-endpoint" {
                 let outcome = op == "save-endpoint" ? "endpoint-saved" : op == "save-credential" ? "credential-saved" : "credential-cleared"
                 _ = try? invoke("iosAITextConfigurationAcknowledged", arguments: [outcome, session.provider.rawValue, op == "save-endpoint" ? "endpoint" : "credential"])
@@ -27130,7 +27150,7 @@ private final class Engine: @unchecked Sendable {
             valid = Set(context.keys) == Set(["releaseCheck", "outcome", "provider", "partCount"])
                 && context["releaseCheck"] as? String == "v1.3.9/ios-capture-copilot"
                 && ["suggested", "empty", "stopped"].contains(context["outcome"] as? String ?? "")
-                && ["openai", "gemini", "anthropic"].contains(context["provider"] as? String ?? "")
+                && ["openai", "gemini", "anthropic", "openai-compatible"].contains(context["provider"] as? String ?? "")
                 && Self.isInteger(context["partCount"])
                 && (context["partCount"] as? NSNumber).map({ (0.0...1002.0).contains($0.doubleValue) }) == true
         case "Native iOS personal intake reopened after container relocation":
@@ -31487,11 +31507,11 @@ private final class Engine: @unchecked Sendable {
         switch change {
         case .configure(let baseURL):
             guard let secrets = secretJobs, let storage = deviceStorage,
-                  try secrets.inspectAIProviderItem(account: "mindwtr-ai-key_openai", cancellation: NativeAttachmentCancellation()) == "absent",
-                  (try storage.readAIProviderDeviceMetadata(provider: .openai)).legacyItemPresent == false else {
+                  try secrets.inspectAIProviderItem(account: "mindwtr-ai-key_openai-compatible", cancellation: NativeAttachmentCancellation()) == "absent",
+                  (try storage.readAIProviderDeviceMetadata(provider: .openaiCompatible)).legacyItemPresent == false else {
                 throw HostFailure("Isolated Capture AI fixture requires an empty selected credential namespace")
             }
-            settings["ai"] = ["enabled": true, "provider": "openai", "model": "capture-ai-fixture", "copilotModel": "capture-ai-fixture",
+            settings["ai"] = ["enabled": true, "provider": "openai-compatible", "model": "capture-ai-fixture", "copilotModel": "capture-ai-fixture",
                               "baseUrl": baseURL, "requestTimeoutSeconds": 30]
             var features = settings["features"] as? [String: Any] ?? [:]; features["timeEstimates"] = true; settings["features"] = features
         case .restore:

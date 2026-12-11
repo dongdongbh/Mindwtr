@@ -199,7 +199,7 @@ final class NativeSecretJobs: @unchecked Sendable {
 
 
     func inspectAIProviderItem(account: String, cancellation: NativeAttachmentCancellation) throws -> String {
-        guard ["mindwtr-ai-key_openai", "mindwtr-ai-key_gemini", "mindwtr-ai-key_anthropic"].contains(account) else {
+        guard ["mindwtr-ai-key_openai", "mindwtr-ai-key_gemini", "mindwtr-ai-key_anthropic", "mindwtr-ai-key_openai-compatible"].contains(account) else {
             throw HostFailure("AI provider device metadata request is invalid")
         }
         try cancellation.check()

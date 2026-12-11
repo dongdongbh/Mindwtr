@@ -37881,7 +37881,7 @@ extension FoundationUITests {
 
     private func aiTextConfigurationChooseProvider(_ app: XCUIApplication, _ provider: String) {
         aiTextConfigurationTap(app, "ai-text-provider")
-        for value in ["openai", "gemini", "anthropic"] {
+        for value in ["openai", "gemini", "anthropic", "openai-compatible"] {
             XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "ai-text-provider-choice-" + value)
                 .firstMatch.waitForExistence(timeout: 5))
         }
@@ -37919,7 +37919,7 @@ extension FoundationUITests {
         continueAfterFailure = false
         let app = try captureCopilotFixtureApp(); defer { app.terminate() }
         aiTextConfigurationOpen(app)
-        aiTextConfigurationProvider(app, label: "OpenAI")
+        aiTextConfigurationProvider(app, label: "OpenAI-compatible")
         XCTAssertTrue(app.buttons["ai-text-endpoint-edit"].exists)
         aiTextConfigurationCredentialIsBlank(app)
 
@@ -37929,7 +37929,7 @@ extension FoundationUITests {
             XCTContext.runActivity(named: "Gemini target consent Cancel and Agree exercised") { _ in
                 XCTAssertTrue(app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Gemini")).firstMatch.exists)
                 boardTap(app, "ai-text-consent-cancel")
-                aiTextConfigurationProvider(app, label: "OpenAI")
+                aiTextConfigurationProvider(app, label: "OpenAI-compatible")
                 XCTAssertEqual(aiTextConfigurationInput(app, "ai-text-model-input").value as? String, "capture-ai-fixture")
                 XCTAssertEqual(app.switches["ai-text-enabled"].value as? String, "1")
                 aiTextConfigurationChooseProvider(app, "gemini")
@@ -39192,6 +39192,8 @@ extension FoundationUITests {
         aiTextConfigurationOpen(app)
         aiTextConfigurationProvider(app, label: "OpenAI")
         passive()
+        XCTAssertFalse(app.buttons["ai-text-extra-body-edit"].exists)
+        XCTAssertFalse(app.buttons["ai-text-endpoint-edit"].exists)
         aiTextConfigurationChooseProvider(app, "anthropic")
         aiTextConfigurationProvider(app, label: "Anthropic (Claude)")
         wait("fresh Anthropic thinking off") { thinking.exists && thinking.isEnabled && thinking.value as? String == "0" }
@@ -39221,8 +39223,8 @@ extension FoundationUITests {
         passive()
         observe("cold thinking off")
 
-        aiTextConfigurationChooseProvider(app, "openai")
-        aiTextConfigurationProvider(app, label: "OpenAI")
+        aiTextConfigurationChooseProvider(app, "openai-compatible")
+        aiTextConfigurationProvider(app, label: "OpenAI-compatible")
         XCTAssertFalse(thinking.exists)
         aiTextConfigurationTap(app, "ai-text-extra-body-edit")
         let blank = aiTextConfigurationInput(app, "ai-text-extra-body-input")
@@ -39250,7 +39252,7 @@ extension FoundationUITests {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         aiTextConfigurationOpen(app)
-        aiTextConfigurationProvider(app, label: "OpenAI")
+        aiTextConfigurationProvider(app, label: "OpenAI-compatible")
         XCTAssertFalse(extraBody.exists)
         aiTextConfigurationTap(app, "ai-text-extra-body-edit")
         XCTAssertEqual(aiTextConfigurationInput(app, "ai-text-extra-body-input").value as? String, formatted)

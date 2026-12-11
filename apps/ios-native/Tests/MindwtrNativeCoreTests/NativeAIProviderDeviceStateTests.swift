@@ -250,7 +250,7 @@ final class NativeAIProviderDeviceStateTests: XCTestCase {
         })();
         """
         try (String(contentsOf: bundle, encoding: .utf8) + suffix).write(to: bundle, atomically: true, encoding: .utf8)
-        for provider in ["openai", "gemini", "anthropic"] {
+        for provider in ["openai", "gemini", "anthropic", "openai-compatible"] {
             for alias in ["no-auth", "auth", "legacy"] {
                 try await seed(["provider": provider, "apiKey": sentinel, "baseUrl": sentinel])
                 try addItem(provider: provider, alias: alias, bytes: alias == "auth" ? Data() : Data(sentinel.utf8))
@@ -288,7 +288,7 @@ final class NativeAIProviderDeviceStateTests: XCTestCase {
     }
 
     func testStrictConsentAndLegacyMembershipPreserveUnknownCellsAndSentinels() async throws {
-        for provider in ["openai", "gemini", "anthropic"] {
+        for provider in ["openai", "gemini", "anthropic", "openai-compatible"] {
             let cases: [(String?, Bool)] = [(nil, false), ("", false), ("not json", false), ("null", false),
                 ("[]", false), ("true", false), ("1", false), ("{}", false), ("{\"\(provider)\":1}", false),
                 ("{\"\(provider)\":\"true\"}", false), ("{\"\(provider)\":false}", false),

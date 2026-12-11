@@ -40545,7 +40545,7 @@ extension CoreHostTests {
         let sqlite = try SQLiteBridge(url: database); defer { sqlite.close() }
         let rows = try referenceMove193SQLRows(sqlite.execute("SELECT data FROM settings WHERE id=1"))
         var settings = try object(XCTUnwrap((rows.firstObject as? [String: Any])?["data"] as? String))
-        var ai: [String: Any] = ["enabled": true, "provider": "openai", "model": "fixture", "copilotModel": "fixture", "requestTimeoutSeconds": 30]
+        var ai: [String: Any] = ["enabled": true, "provider": customEndpoint ? "openai-compatible" : "openai", "model": "fixture", "copilotModel": "fixture", "requestTimeoutSeconds": 30]
         if customEndpoint { ai["baseUrl"] = "http://127.0.0.1:11434/v1" }
         settings["ai"] = ai; settings["features"] = ["timeEstimates": true]
         let at = "2026-10-01T00:00:00.000Z"

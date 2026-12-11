@@ -83,7 +83,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
     override func tearDownWithError() throws {
         if let service {
-            for provider in ["openai", "gemini", "anthropic"] { for alias in ["legacy", "auth", "no-auth"] { _ = SecItemDelete(secretQuery(service, provider: provider, alias: alias) as CFDictionary) } }
+            for provider in ["openai", "gemini", "anthropic", "openai-compatible"] { for alias in ["legacy", "auth", "no-auth"] { _ = SecItemDelete(secretQuery(service, provider: provider, alias: alias) as CFDictionary) } }
         }
         if let root { try FileManager.default.removeItem(at: root) }
     }
@@ -157,7 +157,7 @@ final class AITextConfigurationTests: XCTestCase {
             let core = host(); _ = try await core.start(); let before = try json(rows("SELECT * FROM settings")), initialManifest = try Data(contentsOf: manifest)
             let opened = try await core.beginAITextConfigurationV2()
             XCTAssertEqual(opened.options.provider, provider); XCTAssertEqual(opened.options.model, "custom selected"); XCTAssertTrue(opened.credentialAvailable)
-            XCTAssertEqual(Set(opened.options.providerOptions.map { $0.value.rawValue }), Set(["openai", "gemini", "anthropic"]))
+            XCTAssertEqual(Set(opened.options.providerOptions.map { $0.value.rawValue }), Set(["openai", "gemini", "anthropic", "openai-compatible"]))
             XCTAssertEqual(try json(rows("SELECT * FROM settings")), before); XCTAssertEqual(try Data(contentsOf: manifest), initialManifest)
             await failure { _ = try await core.readAITextEndpoint(session: opened.id, expected: opened.options.expected) }
             await failure { _ = try await core.saveAITextEndpoint(session: opened.id, value: "https://other.invalid", expected: opened.options.expected) }
@@ -417,7 +417,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodyReadSaveAndClearStayPrivateAndLeaveCredentialsPassive() async throws {
-        let original: [String: Any] = ["provider": "openai", "enabled": false, "model": "custom assistant", "baseUrl": "https://fixture.invalid/v1",
+        let original: [String: Any] = ["provider": "openai-compatible", "enabled": false, "model": "custom assistant", "baseUrl": "https://fixture.invalid/v1",
             "thinkingBudget": 17, "speechToText": ["provider": "whisper"], "openAIExtraBodyParams": ["nested": ["private": sentinel]]]
         try await seed(ai: original, legacy: true)
         let faults = HostIOFaults(); var secretOperations: [String] = []
@@ -447,7 +447,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodyInvalidDraftAndFormattingOverflowAreDefiniteAndRemainEditable() async throws {
-        try await seed(ai: ["provider": "openai", "openAIExtraBodyParams": ["retained": sentinel]])
+        try await seed(ai: ["provider": "openai-compatible", "openAIExtraBodyParams": ["retained": sentinel]])
         let core = host(); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2(), before = try json(settings())
         let expansion = String(repeating: "{\"a\":", count: 90) + "1" + String(repeating: "}", count: 90)
         for draft in ["[1]", "null", "true", "1", "{\"private\":\"" + sentinel, String(repeating: " ", count: 4001), expansion] {
@@ -461,7 +461,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodyFailedSaveRetainsExactAttemptWithoutSensitiveJournal() async throws {
-        try await seed(ai: ["provider": "openai", "openAIExtraBodyParams": ["retained": sentinel]])
+        try await seed(ai: ["provider": "openai-compatible", "openAIExtraBodyParams": ["retained": sentinel]])
         let io = AITextConfigurationIO(), core = host(io: io); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2()
         let attempt = UUID(), text = try json(["private": sentinel, "max_tokens": 512]), before = try json(settings())
         io.failCommit(true)
@@ -476,7 +476,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodyLostReplyAndOldAttemptReplayPreserveLaterSave() async throws {
-        try await seed(ai: ["provider": "openai"])
+        try await seed(ai: ["provider": "openai-compatible"])
         let suffix = """
         ;(() => {
             const sensitive = MindwtrHost.iosAITextConfigurationSensitiveV2, poll = MindwtrHost.poll;
@@ -515,18 +515,18 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodySelectedOriginalSessionAndOversizeStoredValueArePreserved() async throws {
-        for provider in ["gemini", "anthropic"] {
+        for provider in ["gemini", "anthropic", "openai"] {
             try await seed(ai: ["provider": provider, "openAIExtraBodyParams": ["retained": sentinel]])
             let core = host(); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2(), before = try json(settings())
             await failure { _ = try await core.readAITextExtraBody(session: opened.id, expected: opened.options.expected) }
             await failure { _ = try await core.saveAITextExtraBody(session: opened.id, attempt: UUID(), value: "{}", expected: opened.options.expected) }
             XCTAssertEqual(try json(settings()), before); await core.close()
         }
-        try await seed(ai: ["provider": "openai", "openAIExtraBodyParams": ["legacy": String(repeating: "x", count: 5000)]])
+        try await seed(ai: ["provider": "openai-compatible", "openAIExtraBodyParams": ["legacy": String(repeating: "x", count: 5000)]])
         let oversized = host(); _ = try await oversized.start(); let page = try await oversized.beginAITextConfigurationV2(), before = try json(settings())
         await failure { _ = try await oversized.readAITextExtraBody(session: page.id, expected: page.options.expected) }
         XCTAssertEqual(try json(settings()), before); await oversized.close()
-        try await seed(ai: ["provider": "openai", "openAIExtraBodyParams": ["private": sentinel]])
+        try await seed(ai: ["provider": "openai-compatible", "openAIExtraBodyParams": ["private": sentinel]])
         let core = host(); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2()
         var changed = try settings(), ai = try XCTUnwrap(changed["ai"] as? [String: Any]); ai["openAIExtraBodyParams"] = ["external": true]; changed["ai"] = ai
         try rows("UPDATE settings SET data=? WHERE id=1", [json(changed)])
@@ -539,7 +539,7 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testOpenAIExtraBodyClosedRepliesAndAcceptedInvalidInputRemainUncertain() async throws {
-        try await seed(ai: ["provider": "openai"])
+        try await seed(ai: ["provider": "openai-compatible"])
         let suffix = """
         ;(() => {
             const sensitive = MindwtrHost.iosAITextConfigurationSensitiveV2, poll = MindwtrHost.poll;
@@ -686,22 +686,23 @@ final class AITextConfigurationTests: XCTestCase {
     }
 
     func testEndpointEditorIsSeparateSensitiveDefaultSaveAndNativeAdmissionNeverPerformsHTTP() async throws {
-        try await seed(ai: ["provider": "openai", "baseUrl": "https://fixture.invalid/" + sentinel])
-        let core = host(); _ = try await core.start(); let opened = try await core.beginAITextConfiguration()
+        try await seed(ai: ["provider": "openai-compatible", "baseUrl": "https://fixture.invalid/" + sentinel])
+        let core = host(); _ = try await core.start(); let opened = try await core.beginAITextConfigurationV2()
         XCTAssertFalse(String(describing: opened.options).contains(sentinel))
         let loaded = try await core.readAITextEndpoint(session: opened.id, expected: opened.options.expected); XCTAssertTrue(loaded.contains(sentinel))
         await failure { _ = try await core.saveAITextEndpoint(session: opened.id, value: "http://public.invalid/v1", expected: opened.options.expected) }
         await failure { _ = try await core.saveAITextEndpoint(session: opened.id, value: "https://name:secret@fixture.invalid/v1", expected: opened.options.expected) }
         let saved = try await core.saveAITextEndpoint(session: opened.id, value: "http://127.0.0.1:9123/v1", expected: opened.options.expected); XCTAssertTrue(saved)
-        let options = try await core.readAITextSetupOptions(session: opened.id)
+        let options = try await core.readAITextSetupOptionsV2(session: opened.id)
         let defaulted = try await core.saveAITextEndpoint(session: opened.id, value: "", expected: options.expected); XCTAssertTrue(defaulted)
         XCTAssertEqual((try settings()["ai"] as? [String: Any])?["baseUrl"] as? String, "")
         XCTAssertTrue(try rows("SELECT * FROM native_request_receipts").isEmpty); try assertPrivateBytesAbsent()
     }
 
     func testEndpointCommitFailureRequiresSameExplicitValueAndRetriesWithoutJournalOrDurableReceipt() async throws {
+        try await seed(ai: ["provider": "openai-compatible"])
         let io = AITextConfigurationIO(), core = host(io: io); _ = try await core.start()
-        let opened = try await core.beginAITextConfiguration(), endpoint = "https://fixture.invalid/" + sentinel
+        let opened = try await core.beginAITextConfigurationV2(), endpoint = "https://fixture.invalid/" + sentinel
         io.failCommit(true)
         await failure { _ = try await core.saveAITextEndpoint(session: opened.id, value: endpoint, expected: opened.options.expected) }
         XCTAssertGreaterThan(io.commits, 0)
@@ -710,7 +711,7 @@ final class AITextConfigurationTests: XCTestCase {
         await failure { _ = try await core.saveAITextEndpoint(session: opened.id, value: "https://other.invalid/v1", expected: opened.options.expected) }
         let retried = try await core.saveAITextEndpoint(session: opened.id, value: endpoint, expected: opened.options.expected)
         XCTAssertTrue(retried)
-        let refreshed = try await core.readAITextSetupOptions(session: opened.id)
+        let refreshed = try await core.readAITextSetupOptionsV2(session: opened.id)
         let stored = try await core.readAITextEndpoint(session: opened.id, expected: refreshed.expected); XCTAssertEqual(stored, endpoint)
         XCTAssertTrue(try rows("SELECT * FROM native_request_receipts").isEmpty); try assertPrivateBytesAbsent()
     }
@@ -743,7 +744,7 @@ final class AITextConfigurationTests: XCTestCase {
         let core = host(); _ = try await core.start()
         for name in ["iosAIAnthropicThinkingOptions", "iosAITextConfiguration", "iosAITextConfigurationOptions", "iosAITextConfigurationPrepare", "iosAITextConfigurationValidate",
                      "iosAITextConfigurationCommit", "iosAITextConfigurationRetryOutcome", "iosAITextConfigurationSensitive", "iosAITextConfigurationAcknowledged",
-                     "iosAITextConfigurationV2", "iosAITextConfigurationOptionsV2", "iosAITextConfigurationPrepareV2", "iosAITextConfigurationValidateV2", "iosAITextConfigurationCommitV2", "iosAITextConfigurationRetryOutcomeV2", "iosAITextConfigurationSensitiveV2", "iosAITextConfigurationConsentTargetV2", "iosAITextConfigurationSessionOpenV2", "iosAITextConfigurationSessionOpen", "iosAITextConfigurationSessionRefresh", "iosAITextConfigurationSessionCheck", "iosAITextConfigurationSessionClose"] {
+                     "iosAITextConfigurationV2", "iosAITextConfigurationOptionsV2", "iosAITextConfigurationPrepareV2", "iosAITextConfigurationValidateV2", "iosAITextConfigurationCommitV2", "iosAITextConfigurationRetryOutcomeV2", "iosAITextConfigurationSensitiveV2", "iosAITextConfigurationConsentTargetV2", "iosAITextConfigurationSessionOpenV2", "iosAITextConfigurationSessionOpen", "iosAITextConfigurationSessionRefresh", "iosAITextConfigurationSessionCheck", "iosAITextConfigurationSessionClose", "iosAIProviderSplitDeviceStep"] {
             await failure { _ = try await core.call(name, argumentsJSON: "[\"{}\"]") }
             await failure { _ = try await core.call("menuCommand", argumentsJSON: json([name, "{}"])) }
         }
@@ -800,5 +801,46 @@ final class AITextConfigurationTests: XCTestCase {
         let foreign = host(); _ = try await foreign.start()
         await failure { _ = try await foreign.beginAITextConfiguration() }
         XCTAssertEqual(try json(settings()), try json(value)); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+    }
+
+    func testOfficialOpenAIRefusesEndpointAndExtraBodyAndKeepsTheStoredValues() async throws {
+        try await seed(ai: ["provider": "openai", "baseUrl": "https://fixture.invalid/" + sentinel, "openAIExtraBodyParams": ["private": sentinel]])
+        let core = host(); _ = try await core.start(); let before = try json(settings())
+        let v1 = try await core.beginAITextConfiguration()
+        await failure { _ = try await core.readAITextEndpoint(session: v1.id, expected: v1.options.expected) }
+        await failure { _ = try await core.saveAITextEndpoint(session: v1.id, value: "", expected: v1.options.expected) }
+        await core.retireAITextConfiguration(session: v1.id)
+        let v2 = try await core.beginAITextConfigurationV2(); XCTAssertEqual(v2.options.provider, .openai)
+        await failure { _ = try await core.readAITextEndpoint(session: v2.id, expected: v2.options.expected) }
+        await failure { _ = try await core.saveAITextEndpoint(session: v2.id, value: "", expected: v2.options.expected) }
+        await failure { _ = try await core.readAITextExtraBody(session: v2.id, expected: v2.options.expected) }
+        await failure { _ = try await core.saveAITextExtraBody(session: v2.id, attempt: UUID(), value: "{}", expected: v2.options.expected) }
+        XCTAssertEqual(try json(settings()), before); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); try assertPrivateBytesAbsent()
+    }
+
+    func testStartupMovesACustomBaseUrlOpenAIKeyAndConsentToOpenAICompatibleOnce() async throws {
+        try await seed(ai: ["provider": "openai", "enabled": true, "baseUrl": "http://127.0.0.1:11434/v1"])
+        var value = try settings(), migrations = value["migrations"] as? [String: Any] ?? [:]
+        migrations.removeValue(forKey: "aiProviderSplit"); value["migrations"] = migrations
+        try rows("UPDATE settings SET data=? WHERE id=1", [json(value)])
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["mindwtr-ai-key:openai": sentinel, "mindwtr-ai-key:gemini": "other-provider",
+            "mindwtr-ai-provider-consent-v1": "{\"openai\":true}"]).utf8).write(to: manifest)
+        let core = host(); _ = try await core.start()
+        let ai = try XCTUnwrap(settings()["ai"] as? [String: Any]), moved = try XCTUnwrap(settings()["migrations"] as? [String: Any])
+        XCTAssertEqual(ai["provider"] as? String, "openai-compatible"); XCTAssertEqual(ai["baseUrl"] as? String, "http://127.0.0.1:11434/v1")
+        XCTAssertEqual(moved["aiProviderSplit"] as? String, "compatible"); XCTAssertEqual(moved["aiCompatibleCredentialCopied"] as? Bool, true)
+        XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8)); XCTAssertNil(try syntheticCredential(provider: .openai))
+        let map = try object(String(contentsOf: manifest))
+        XCTAssertNil(map["mindwtr-ai-key:openai"]); XCTAssertEqual(map["mindwtr-ai-key:gemini"] as? String, "other-provider")
+        let consent = try object(XCTUnwrap(map["mindwtr-ai-provider-consent-v1"] as? String))
+        XCTAssertEqual(consent["openai"] as? Bool, true); XCTAssertEqual(consent["openai-compatible"] as? Bool, true)
+        let opened = try await core.beginAITextConfigurationV2()
+        XCTAssertEqual(opened.options.provider, .openaiCompatible); XCTAssertTrue(opened.credentialAvailable); XCTAssertTrue(opened.consentRecorded)
+        try assertPrivateBytesAbsent(); await core.close()
+        let faults = HostIOFaults(); var secretOperations: [String] = []
+        faults.secretBeforeOperation = { operation, _ in secretOperations.append(operation) }
+        let cold = host(faults); _ = try await cold.start(); XCTAssertTrue(Set(secretOperations).isDisjoint(with: ["set", "update", "delete"]))
+        XCTAssertEqual(try syntheticCredential(provider: .openaiCompatible), Data(sentinel.utf8))
     }
 }

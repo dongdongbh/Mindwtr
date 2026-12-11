@@ -740,6 +740,20 @@ final class NativeAIReadmittedSettingTests: XCTestCase {
         XCTAssertNil((try savedSettings()["ai"] as? [String: Any])?["provider"])
     }
 
+    func testReasoningEffortReadsAndWritesForOpenAICompatibleWithoutChangingProvider() async throws {
+        try prepare()
+        let first = host(); _ = try await first.start(); await first.close()
+        try replaceAI(["provider": "openai-compatible", "baseUrl": "http://127.0.0.1:11434/v1", "reasoningEffort": "minimal", "enabled": false])
+        let core = host(); _ = try await core.start()
+        let edit = try await request(Self.effort, core, "high")
+        XCTAssertEqual(edit.expected.provider, "openai-compatible"); XCTAssertEqual(edit.expected.effort, .minimal)
+        let result = try await core.setAIReadmittedSetting(edit, readmission: { true })
+        XCTAssertEqual(result.value, .high)
+        let ai = try XCTUnwrap(savedSettings()["ai"] as? [String: Any])
+        XCTAssertEqual(ai["provider"] as? String, "openai-compatible"); XCTAssertEqual(ai["reasoningEffort"] as? String, "high")
+        XCTAssertEqual(ai["baseUrl"] as? String, "http://127.0.0.1:11434/v1")
+    }
+
     func testGeminiThinkingBudgetRefusesNonGeminiAndAbsentProvidersWithoutMaterializingDefaults() async throws {
         try prepare(); try await seed(Self.gemini, configured(Self.gemini))
         let first = host(); _ = try await first.start()
