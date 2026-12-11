@@ -199,9 +199,10 @@ const sanitizeAiForSync = (
     localAi?: AiSettings
 ): AiSettings | undefined => {
     if (!ai) return ai;
+    const provider = resolveSyncedAIProvider(ai.provider, localAi);
     const sanitized: AiSettings = {
         ...ai,
-        ...(ai.provider === undefined ? {} : { provider: resolveSyncedAIProvider(ai.provider, localAi) }),
+        ...(provider === undefined ? {} : { provider }),
         apiKey: undefined,
 
 

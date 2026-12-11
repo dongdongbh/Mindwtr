@@ -34,6 +34,29 @@ describe('synced OpenAI resolves by what this device holds', () => {
         expect(mergedProvider(device({ model: 'x', baseUrl: LOCAL_URL }), peerChoosesOpenAI())).toBe('openai-compatible');
     });
 
+    it('an incoming ai with no provider means OpenAI and resolves by this device', () => {
+        const providerless = (): AppData => appData({ ai: { enabled: true, model: 'llama3.3' }, syncPreferences: { ai: true }, syncPreferencesUpdatedAt: { ai: NEW } });
+        const compatible = device({ enabled: true, provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.2' });
+        const merged = mergeAppData(compatible, providerless());
+        expect(merged.settings.ai).toMatchObject({ provider: 'openai-compatible', baseUrl: LOCAL_URL, model: 'llama3.3' });
+        expect(restoreDeviceLocalAiSettings(merged, compatible).settings.ai?.provider).toBe('openai-compatible');
+        expect(restoreDeviceLocalAiSettings(providerless(), compatible).settings.ai?.provider).toBe('openai-compatible');
+        expect(mergedProvider(device({ provider: 'openai' }), providerless())).toBe('openai');
+        expect(mergedProvider(device({ provider: 'gemini', baseUrl: LOCAL_URL }), providerless())).toBe('openai-compatible');
+        expect(mergedProvider(device({ provider: 'gemini' }), providerless())).toBeUndefined();
+
+        const remote = sanitizeAppDataForRemote(merged);
+        expect(remote.settings.ai?.provider).toBe('openai');
+        const peerAfter = mergeAppData(providerless(), remote);
+        const second = mergeAppData(merged, sanitizeAppDataForRemote(peerAfter));
+        expect(second.settings.ai).toEqual(merged.settings.ai);
+        expect(JSON.stringify(sanitizeAppDataForRemote(second).settings.ai)).toBe(JSON.stringify(remote.settings.ai));
+        const secondRemote = JSON.stringify(sanitizeAppDataForRemote(second));
+        const third = mergeAppData(second, JSON.parse(secondRemote) as AppData);
+        expect(third.settings).toEqual(second.settings);
+        expect(JSON.stringify(sanitizeAppDataForRemote(third))).toBe(secondRemote);
+    });
+
     it('keeps a newer choice of another provider from a peer', () => {
         const peer = appData({ ai: { provider: 'gemini' }, syncPreferencesUpdatedAt: { ai: NEW } });
         expect(mergedProvider(device({ provider: 'openai-compatible', baseUrl: LOCAL_URL }), peer)).toBe('gemini');
