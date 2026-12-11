@@ -143,6 +143,13 @@ fun resolveAdaptiveWindow(width: Float, height: Float, fontScale: Float = 1f, in
         feature?.let { actionFrame(safe, it, rtl, expanded) } ?: safe, feature, foreground)
 }
 
+fun insideFrame(bounds: WindowFrame, frame: WindowFrame) = WindowEdges(
+    top = max(0f, frame.y - bounds.y),
+    right = max(0f, bounds.x + bounds.width - frame.x - frame.width),
+    bottom = max(0f, bounds.y + bounds.height - frame.y - frame.height),
+    left = max(0f, frame.x - bounds.x),
+)
+
 fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float): MoreSheetFrame? {
     if (!layout.isExpanded && layout.activeFeature == null) return null
     val frame = layout.navigationActionFrame

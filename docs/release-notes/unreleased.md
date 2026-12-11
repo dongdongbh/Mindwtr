@@ -72,6 +72,8 @@ Changes collected since the latest stable release.
 
 - Android: when one save fails before it reaches the core, such as a backup file that cannot be read, that save now shows its error and the next saves still go through. The failed save does not come back after a restart. Before, every later save, completion and capture waited forever until the app was closed.
 
+- Android: on tablets and unfolded foldable phones, Board now shows its status columns side by side, left to right. Each column scrolls on its own, and the board scrolls sideways and stops at a column edge. Hold a card and drag it to another column; near the edge of the screen the board scrolls for you. In this layout a sideways drag on a card scrolls the board, so it never duplicates or deletes the task. To duplicate or delete a task, open it and use its More menu. When a foldable is half open, no column sits across the fold. Phones and folded screens keep the stacked columns and the card swipes. Before, the columns were always stacked.
+
 - Sync encryption: Change passphrase now finishes when the attachments folder still holds an unencrypted copy that an earlier Disable encryption set aside. Before, it stopped with an "unsupported" error and kept the old passphrase. The set-aside copy is kept as it is.
 
 - Desktop: a long checklist item in an expanded task, such as a URL, now wraps inside the row. The hover highlight covers every line, and the list no longer scrolls sideways. (#1665)
