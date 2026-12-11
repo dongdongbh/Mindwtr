@@ -185,6 +185,144 @@ describe('foreground native CloudKit records adapter', () => {
         expect(calls).toEqual([]);
     });
 
+    describe('uploads only records that changed since the last confirmed save (#1667)', () => {
+        const versioned = (id: string, rev = 1) => ({ ...task(id), rev, revBy: 'phone', updatedAt: `2026-11-${String(rev).padStart(2, '0')}T12:00:00.000Z` });
+        const server = () => {
+            const remote: Record<string, Record<string, unknown>[]> = {};
+            const state = { failSaveFor: null as string | null, conflicts: [] as string[], stored: null as string | null };
+            const lines: Record<string, string>[] = [];
+            const calls: NativeCloudKitRequest[] = [];
+            const call: NativeCloudKitCall = async (request) => {
+                calls.push(request);
+                switch (request.op) {
+                case 'fetchAllRecords': return JSON.stringify(remote[request.recordType] ?? []);
+                case 'saveRecords': {
+                    if (state.failSaveFor === request.recordType) {
+                        throw Object.assign(new Error('CloudKit operation failed'), { code: 'ERR_CLOUDKIT_TRANSIENT', retryAfterSeconds: 78 });
+                    }
+                    const saved = JSON.parse(request.recordsJSON) as Record<string, unknown>[];
+                    const accepted = saved.filter((row) => !state.conflicts.includes(String(row.id)));
+                    remote[request.recordType] = [...(remote[request.recordType] ?? []).filter((row) => !saved.some((next) => next.id === row.id)), ...accepted];
+                    return JSON.stringify(saved.filter((row) => state.conflicts.includes(String(row.id))).map((row) => row.id));
+                }
+                case 'deleteRecords':
+                    remote[request.recordType] = (remote[request.recordType] ?? []).filter((row) => !request.recordIDs.includes(String(row.id)));
+                    return 'null';
+                default: return 'null';
+                }
+            };
+            const port = createNativeCloudKitRecords(call, undefined, {
+                baselineStore: { load: async () => state.stored, save: async (value) => { state.stored = value; } },
+                onWriteCompared: (fields) => { lines.push(fields); },
+            });
+            const cycle = async (value: AppData) => { await port.read(); await port.write(value); };
+            const saves = () => calls.flatMap((request) => request.op === 'saveRecords'
+                ? [{ recordType: request.recordType, ids: (JSON.parse(request.recordsJSON) as { id: string }[]).map((row) => row.id) }] : []);
+            return { remote, state, lines, calls, port, cycle, saves };
+        };
+        const library = (tasks: AppData['tasks'], settings: AppData['settings'] = { gtd: { autoArchiveDays: 7 } }): AppData => ({
+            ...data(), tasks, sections: [], areas: [], people: [], settings,
+        });
+
+        it('makes no save or delete call on a second cycle of aligned data', async () => {
+            const fake = server(), value = library([versioned('a'), { ...versioned('purged', 2), deletedAt: at, purgedAt: at }]);
+            await fake.cycle(value);
+            fake.calls.length = 0; fake.lines.length = 0;
+            await fake.cycle(value);
+            expect(fake.calls.every((request) => request.op === 'fetchAllRecords')).toBe(true);
+            expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'skipped-unchanged', sentRows: '0', totalRows: '4' })]);
+        });
+
+        it('saves one row when one task of 2,400 changed', async () => {
+            const fake = server(), tasks = Array.from({ length: 2_400 }, (_, index) => versioned(`task-${index}`));
+            await fake.cycle(library(tasks));
+            fake.calls.length = 0; fake.lines.length = 0;
+            await fake.cycle(library(tasks.map((row, index) => (index === 7 ? versioned('task-7', 2) : row))));
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['task-7'] }]);
+            expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'written', sentRows: '1', totalRows: '2402' })]);
+        });
+
+        it('sends the records of a conflicted type again on the next write', async () => {
+            const fake = server(), value = library([versioned('a'), versioned('b')]);
+            fake.state.conflicts = ['a'];
+            await expect(fake.cycle(value)).rejects.toThrow('conflicted');
+            fake.state.conflicts = [];
+            fake.calls.length = 0;
+            await fake.cycle(value);
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['a', 'b'] },
+                { recordType: 'MindwtrProject', ids: ['project'] }, { recordType: 'MindwtrSettings', ids: ['settings'] }]);
+        });
+
+        it('keeps a failed type and the types after it for the next write', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            fake.state.failSaveFor = 'MindwtrProject';
+            await expect(fake.cycle(value)).rejects.toThrow('CloudKit operation failed');
+            fake.state.failSaveFor = null;
+            fake.calls.length = 0;
+            await fake.cycle(value);
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrProject', ids: ['project'] }, { recordType: 'MindwtrSettings', ids: ['settings'] }]);
+        });
+
+        it('sends a record again when the read shows another version on the server, and keeps identical rewrites', async () => {
+            const fake = server(), value = library([versioned('a', 3), versioned('b', 3)]);
+            await fake.cycle(value);
+            fake.remote.MindwtrTask = fake.remote.MindwtrTask.map((row) => (row.id === 'a' ? { ...row, rev: 2, revBy: 'desktop' } : row));
+            fake.remote.MindwtrSettings = fake.remote.MindwtrSettings.map((row) => ({ ...row, updatedAt: '2026-12-31T00:00:00.000Z' }));
+            fake.calls.length = 0;
+            await fake.cycle(value);
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['a'] }]);
+        });
+
+        it('saves the settings record only when its payload changed', async () => {
+            const fake = server();
+            await fake.cycle(library([versioned('a')]));
+            fake.calls.length = 0;
+            await fake.cycle(library([versioned('a')]));
+            expect(fake.saves()).toEqual([]);
+            await fake.cycle(library([versioned('a')], { gtd: { autoArchiveDays: 3 } }));
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrSettings', ids: ['settings'] }]);
+        });
+
+        it('deletes a purged record once', async () => {
+            const fake = server(), value = library([versioned('a'), { ...versioned('purged', 2), deletedAt: at, purgedAt: at }]);
+            await fake.cycle(value);
+            expect(fake.calls).toContainEqual({ op: 'deleteRecords', recordType: 'MindwtrTask', recordIDs: ['purged'] });
+            fake.calls.length = 0;
+            await fake.cycle(value);
+            expect(fake.calls.some((request) => request.op === 'deleteRecords' || request.op === 'saveRecords')).toBe(false);
+        });
+
+        it('forgets the baseline instead of keeping an older one when the device store refuses a save', async () => {
+            const stored: { value: string | null } = { value: null };
+            let refuse = false;
+            const calls: NativeCloudKitRequest[] = [];
+            const port = createNativeCloudKitRecords(async (request) => {
+                calls.push(request);
+                return request.op === 'saveRecords' ? '[]' : request.op === 'fetchAllRecords' ? '[]' : 'null';
+            }, undefined, { baselineStore: {
+                load: async () => stored.value,
+                save: async (value) => { if (refuse && value.length > 40) throw new Error('Device settings input is invalid'); stored.value = value; },
+            } });
+            await port.write(library([versioned('a')]));
+            refuse = true;
+            await port.write(library([versioned('a', 2)]));
+            refuse = false;
+            calls.length = 0;
+            await port.write(library([versioned('a', 2)]));
+            expect(calls.filter((request) => request.op === 'saveRecords').map((request) => request.op === 'saveRecords' && request.recordType))
+                .toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
+        });
+
+        it('sends every record after a read finds the zone empty', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            await fake.cycle(value);
+            for (const recordType of Object.keys(fake.remote)) fake.remote[recordType] = [];
+            fake.calls.length = 0;
+            await fake.cycle(value);
+            expect(fake.saves().map((save) => save.recordType)).toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
+        });
+    });
+
     it('rejects an aborted result before any later read, save, delete, or setup call', async () => {
         for (const operation of ['read', 'write', 'ensureReady'] as const) {
             const controller = new AbortController(), reason = new Error('Retired during native call');

@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 1 s sooner.
 
+- iCloud sync: each sync now uploads only the tasks, projects and other items that changed since the last successful upload, and makes no upload at all when nothing changed. Before, each upload downloaded and compared your whole library, and on a Mac every sync uploaded, even when nothing had changed. With a large library this hit iCloud's request limit, and sync kept failing on your Mac and iPhone until the app was closed for a while. This works on macOS and iOS.
+
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.
 
 - Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart or after you change your sync settings. This works on desktop, Android and iOS.

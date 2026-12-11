@@ -309,6 +309,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'repaired', 'ms',
 
     'migrated', 'fossBuild', 'credentialCopy',
+    'sentRows', 'totalRows', 'deletedRows',
 ];
 
 describe('release diagnostics field names', () => {

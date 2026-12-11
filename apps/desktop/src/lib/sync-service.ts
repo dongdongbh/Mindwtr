@@ -130,6 +130,7 @@ import {
     type WebDavConfig,
 } from './sync-attachment-backends';
 import {
+    clearCloudKitWriteBaseline,
     ensureCloudKitReady,
     readRemoteCloudKit,
     writeRemoteCloudKit,
@@ -1210,6 +1211,7 @@ export class SyncService {
         }
 
         SyncService.updateSyncStatus({ backend });
+        if (backend !== 'cloudkit') clearCloudKitWriteBaseline();
         if (backend !== 'off') return;
 
 

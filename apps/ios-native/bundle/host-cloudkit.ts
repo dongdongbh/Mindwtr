@@ -1,5 +1,6 @@
-import { isObjectRecord, isValidTimestamp, parseSyncDocument, toRemoteSyncDocument,
-    type AppData } from '@mindwtr/core';
+import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
+    planCloudKitWrite, reconcileCloudKitWriteBaselineWithFullRead, recordCloudKitRowsDeleted, recordCloudKitRowsSaved,
+    serializeCloudKitWriteBaseline, toRemoteSyncDocument, type AppData, type CloudKitWriteBaseline, type CloudKitWriteComparedFields } from '@mindwtr/core';
 
 export type NativeCloudKitRecordType = 'MindwtrTask' | 'MindwtrProject' | 'MindwtrSection'
     | 'MindwtrArea' | 'MindwtrPerson' | 'MindwtrSettings';
@@ -11,6 +12,15 @@ export type NativeCloudKitRequest =
 export type NativeCloudKitCall = (request: NativeCloudKitRequest, signal: AbortSignal) => Promise<string>;
 export type NativeCloudKitAccountStatus = 'available' | 'noAccount' | 'restricted' | 'temporarilyUnavailable' | 'unknown';
 type Options = { signal?: AbortSignal };
+export type NativeCloudKitBaselineStore = { load(): Promise<string | null>; save(value: string): Promise<void> };
+export type NativeCloudKitRecordsOptions = {
+    baselineStore?: NativeCloudKitBaselineStore;
+    onWriteCompared?: (fields: CloudKitWriteComparedFields) => void;
+};
+const memoryBaselineStore = (): NativeCloudKitBaselineStore => {
+    let stored: string | null = null;
+    return { load: async () => stored, save: async (value) => { stored = value; } };
+};
 const maximumBytes = 16 * 1024 * 1024;
 const maximumRecords = 100_000;
 const types = {
@@ -49,8 +59,15 @@ const document = (value: unknown, source: 'local' | 'remote'): AppData => {
     return parsed.data;
 };
 
-export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscriptionFailure?: (error: unknown) => void) => {
+export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscriptionFailure?: (error: unknown) => void,
+    recordsOptions: NativeCloudKitRecordsOptions = {}) => {
     let subscribed = false;
+    const baselineStore = recordsOptions.baselineStore ?? memoryBaselineStore();
+    const loadBaseline = async () => parseCloudKitWriteBaseline(await baselineStore.load().catch(() => null));
+    const storeBaseline = async (baseline: CloudKitWriteBaseline): Promise<void> => {
+        try { await baselineStore.save(serializeCloudKitWriteBaseline(baseline)); }
+        catch { await baselineStore.save(serializeCloudKitWriteBaseline(emptyCloudKitWriteBaseline())); }
+    };
     const request = async (input: NativeCloudKitRequest, signal: AbortSignal): Promise<unknown> => {
         abort(signal);
         let raw: string;
@@ -98,32 +115,34 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             if (settings && (settings.id !== 'settings' || !isObjectRecord(settings.payload)
                 || !isValidTimestamp(settings.updatedAt)
                 || Object.keys(settings).some((field) => !['id', 'payload', 'updatedAt'].includes(field)))) return invalid();
-            return document({ tasks, projects, sections, areas, people, settings: settings ? settings.payload : {} }, 'remote');
+            const remote = document({ tasks, projects, sections, areas, people, settings: settings ? settings.payload : {} }, 'remote');
+            await storeBaseline(reconcileCloudKitWriteBaselineWithFullRead(await loadBaseline(), {
+                MindwtrTask: tasks, MindwtrProject: projects, MindwtrSection: sections, MindwtrArea: areas, MindwtrPerson: people,
+                MindwtrSettings: settingsRecords,
+            }));
+            return remote;
         },
         write: async (data: AppData, options: Options = {}): Promise<void> => {
             const signal = options.signal ?? new AbortController().signal;
             abort(signal);
             const snapshot = toRemoteSyncDocument(document(JSON.parse(boundedJSON(JSON.stringify(data))), 'local'));
-            const saves: { recordType: NativeCloudKitRecordType; recordsJSON: string; ids: Set<string> }[] = [];
-            for (const surface of ['tasks', 'projects', 'sections', 'areas', 'people'] as const) {
-                const rows = snapshot[surface] ?? [];
-                if (rows.length) saves.push({ recordType: types[surface], recordsJSON: boundedJSON(JSON.stringify(rows)), ids: new Set(rows.map((row) => row.id)) });
-            }
-            if (Object.keys(snapshot.settings).length) saves.push({ recordType: 'MindwtrSettings',
-                recordsJSON: boundedJSON(JSON.stringify([{ id: 'settings', payload: snapshot.settings, updatedAt: new Date().toISOString() }])), ids: new Set(['settings']) });
-            const deletes = [
-                { recordType: types.tasks, recordIDs: snapshot.tasks.filter((row) => row.purgedAt).map((row) => row.id) },
-                { recordType: types.projects, recordIDs: snapshot.projects.filter((row) => row.purgedAt).map((row) => row.id) },
-            ];
-            for (const save of saves) {
-                const conflicts = await request({ op: 'saveRecords', recordType: save.recordType, recordsJSON: save.recordsJSON }, signal);
-                if (!Array.isArray(conflicts) || conflicts.length > save.ids.size
-                    || !conflicts.every((id: unknown) => validID(id) && save.ids.has(id))
+            let baseline = await loadBaseline();
+            const plan = planCloudKitWrite(snapshot, baseline, new Date().toISOString());
+            recordsOptions.onWriteCompared?.(describeCloudKitWritePlan(plan));
+            for (const save of plan.saves) {
+                const ids = new Set(save.rows.map((row) => row.id));
+                const conflicts = await request({ op: 'saveRecords', recordType: save.recordType, recordsJSON: boundedJSON(JSON.stringify(save.rows)) }, signal);
+                if (!Array.isArray(conflicts) || conflicts.length > ids.size
+                    || !conflicts.every((id: unknown) => validID(id) && ids.has(id))
                     || new Set(conflicts).size !== conflicts.length) return invalid();
                 if (conflicts.length) throw new Error('Native CloudKit records conflicted; sync must retry');
+                baseline = recordCloudKitRowsSaved(baseline, save.recordType, save.rows);
+                await storeBaseline(baseline);
             }
-            for (const deletion of deletes) {
-                if (deletion.recordIDs.length) await done({ op: 'deleteRecords', ...deletion }, signal);
+            for (const deletion of plan.deletes) {
+                await done({ op: 'deleteRecords', recordType: deletion.recordType, recordIDs: deletion.ids }, signal);
+                baseline = recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids);
+                await storeBaseline(baseline);
             }
             abort(signal);
         },

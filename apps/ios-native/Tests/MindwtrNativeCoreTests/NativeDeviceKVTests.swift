@@ -895,6 +895,7 @@ final class NativeDeviceKVTests: XCTestCase {
             "@mindwtr_webdav_allow_insecure_http", "@mindwtr_webdav_allow_weak_fingerprint",
             "@mindwtr_cloud_provider", "@mindwtr_cloud_url", "@mindwtr_cloud_allow_insecure_http",
             "@mindwtr_sync_encryption_state_v1", "@mindwtr_fast_sync_state_v1", "@mindwtr_local_sync_status_v1", "@mindwtr_dropbox_last_rev",
+            "@mindwtr_cloudkit_write_baseline_v1",
             "@mindwtr_webdav_capability_proof_v1", "@mindwtr_webdav_legacy_proof_v1",
             "@mindwtr_attachment_presence_reconcile_v1", "mindwtr-external-calendars", "mindwtr-system-calendar-settings",
             "mindwtr-unreachable-attachments", "mindwtr:mobile:first-run-onboarding:v1", "mindwtr:local-user-prompts:v1",

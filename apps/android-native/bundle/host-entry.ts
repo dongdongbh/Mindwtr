@@ -33,6 +33,7 @@ import {
     NATIVE_HOST_CONTRACT_VERSION,
     NativeAttachmentCleanupUnconfirmedError,
     CLOUD_PROVIDER_KEY,
+    CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     SYNC_BACKEND_KEY,
     generateUUID,
     NATIVE_REMINDER_STATE_STORAGE_KEY,
@@ -693,6 +694,16 @@ const iosCloudKitRecords = createNativeCloudKitRecords(iosCloudKitCall, () => {
     void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'warn', scope: 'native-ios',
         message: 'Native iOS CloudKit change subscription setup failed (non-fatal)',
         context: { releaseCheck: 'v1.3.9/ios-cloudkit-push', operation: 'subscribe', outcome: 'failed' } }, { force: true }))().catch(() => {});
+}, {
+    baselineStore: {
+        load: () => keyValue.get(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY),
+        save: (value) => keyValue.set(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, value),
+    },
+    onWriteCompared: (fields) => {
+        void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+            message: 'Native iOS CloudKit upload compared with the last confirmed save',
+            context: { releaseCheck: 'v1.4.0/cloudkit-changed-rows-write', ...fields } }, { force: true }))().catch(() => {});
+    },
 });
 let iosDropboxControl: ((requestJSON: string) => unknown) | null = null;
 let iosDropboxRequestId: string | null = null;

@@ -11,6 +11,7 @@ vi.mock("./runtime", () => ({ isTauriRuntime: () => true }));
 vi.mock("./app-log", () => ({ logInfo, logWarn, logError }));
 
 import {
+  clearCloudKitWriteBaseline,
   CloudKitAttachmentNotFoundError,
   commitCloudKitChangeToken,
   fetchCloudKitAttachmentAsset,
@@ -252,7 +253,11 @@ describe("desktop CloudKit transport", () => {
 
     await readRemoteCloudKit();
     await writeRemoteCloudKit(data);
-    await writeRemoteCloudKit(data);
+    await writeRemoteCloudKit({
+      ...data,
+      tasks: [{ id: "task-1", title: "Edited" }],
+      projects: [{ id: "project-1", title: "Edited" }],
+    } as unknown as AppData);
 
     expect(assumeNewFor(RECORD_TYPES.task)).toEqual([true, false]);
     expect(assumeNewFor(RECORD_TYPES.project)).toEqual([false, false]);
@@ -490,5 +495,221 @@ describe("desktop CloudKit transport", () => {
     await expect(
       fetchCloudKitAttachmentAsset("attachment-1", "/tmp/staged-attachment"),
     ).rejects.toBe(transientError);
+  });
+
+  describe("uploads only records that changed since the last confirmed save (#1667)", () => {
+    const stamp = (rev: number) => `2026-12-${String(rev).padStart(2, "0")}T10:00:00.000Z`;
+    const row = (id: string, rev = 1, extra: Record<string, unknown> = {}) => ({
+      id, title: `Synthetic ${id}`, rev, revBy: "desktop", updatedAt: stamp(rev), ...extra,
+    });
+    const library = (tasks: Array<Record<string, unknown>>, settings: Record<string, unknown> = { theme: "dark" }) => ({
+      tasks, projects: [row("project-1")], sections: [], areas: [], people: [], settings,
+    }) as unknown as AppData;
+    const remoteRows: Record<string, Array<Record<string, unknown>>> = {};
+    let failSaveFor: string | null = null;
+    let conflictIDs: string[] = [];
+    let changesSinceToken: { records: Record<string, Array<Record<string, unknown>>>; deletedIDs: Record<string, string[]> } | null = null;
+    let expireToken = false;
+
+    const installServer = () => {
+      for (const key of Object.keys(remoteRows)) delete remoteRows[key];
+      failSaveFor = null;
+      conflictIDs = [];
+      changesSinceToken = null;
+      expireToken = false;
+      invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+        if (command === "cloudkit_fetch_changes") {
+          if (expireToken && args?.changeToken) return { ...emptyChanges(), tokenExpired: true };
+          const changes = changesSinceToken;
+          changesSinceToken = null;
+          return { ...(changes ?? emptyChanges()), changeToken: "token-current" };
+        }
+        if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
+        if (command === "cloudkit_save_records") {
+          const recordType = String(args?.recordType);
+          if (failSaveFor === recordType) throw new Error("CloudKit error: Request Rate Limited [retryAfter=79]");
+          const saved = JSON.parse(String(args?.recordsJson)) as Array<Record<string, unknown>>;
+          const kept = (remoteRows[recordType] ?? []).filter((existing) => !saved.some((next) => next.id === existing.id));
+          remoteRows[recordType] = [...kept, ...saved.filter((next) => !conflictIDs.includes(String(next.id)))];
+          return { conflictIDs: saved.filter((next) => conflictIDs.includes(String(next.id))).map((next) => next.id), savedCount: saved.length };
+        }
+        if (command === "cloudkit_delete_records") {
+          const ids = args?.recordIds as string[];
+          const recordType = String(args?.recordType);
+          remoteRows[recordType] = (remoteRows[recordType] ?? []).filter((existing) => !ids.includes(String(existing.id)));
+          return true;
+        }
+        throw new Error(`Unexpected CloudKit command: ${command}`);
+      });
+    };
+    const syncWith = async (data: AppData) => {
+      await readRemoteCloudKit();
+      await writeRemoteCloudKit(data);
+      commitCloudKitChangeToken();
+    };
+    const savedRows = () => invoke.mock.calls
+      .filter(([command]) => command === "cloudkit_save_records")
+      .map(([, args]) => ({
+        recordType: args.recordType as string,
+        ids: (JSON.parse(String(args.recordsJson)) as Array<{ id: string }>).map((saved) => saved.id),
+      }));
+    const writeCommands = () => invoke.mock.calls
+      .map(([command]) => command as string)
+      .filter((command) => command !== "cloudkit_fetch_changes" && command !== "cloudkit_fetch_all_records");
+    const changedRowsLines = () => logInfo.mock.calls
+      .filter(([, payload]) => payload?.extra?.releaseCheck === "v1.4.0/cloudkit-changed-rows-write")
+      .map(([, payload]) => payload.extra);
+
+    beforeEach(() => {
+      installServer();
+      localStorage.setItem(CHANGE_TOKEN_KEY, "token-current");
+    });
+
+    it("makes no save, delete, or post-upload call on a second sync of aligned data", async () => {
+      const data = library([row("task-1"), row("task-2", 1, { purgedAt: stamp(1) })]);
+      await syncWith(data);
+      invoke.mockClear();
+      logInfo.mockClear();
+
+      await syncWith(data);
+
+      expect(invoke.mock.calls.map(([command]) => command)).toEqual(["cloudkit_fetch_changes"]);
+      expect(changedRowsLines()).toEqual([
+        expect.objectContaining({ outcome: "skipped-unchanged", sentRows: "0", totalRows: "4" }),
+      ]);
+    });
+
+    it("saves one row when one task of 2,400 changed", async () => {
+      const tasks = Array.from({ length: 2_400 }, (_, index) => row(`task-${index}`));
+      await syncWith(library(tasks));
+      invoke.mockClear();
+      logInfo.mockClear();
+
+      await syncWith(library(tasks.map((task, index) => (index === 1_234 ? row("task-1234", 2) : task))));
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1234"] }]);
+      expect(changedRowsLines()).toEqual([
+        expect.objectContaining({ outcome: "written", sentRows: "1", totalRows: "2402" }),
+      ]);
+    });
+
+    it("sends a conflicted record again on the next write", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      conflictIDs = ["task-1"];
+      await syncWith(data);
+      conflictIDs = [];
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]);
+    });
+
+    it("keeps every record of a type that failed to save, and the types after it, for the next write", async () => {
+      const data = library([row("task-1")]);
+      failSaveFor = RECORD_TYPES.project;
+      await expect(syncWith(data)).rejects.toThrow("retryAfter=79");
+      failSaveFor = null;
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([
+        { recordType: RECORD_TYPES.project, ids: ["project-1"] },
+        { recordType: RECORD_TYPES.settings, ids: ["settings"] },
+      ]);
+    });
+
+    it("sends a record again when a full read shows another version on the server", async () => {
+      const data = library([row("task-1", 3), row("task-2", 3)]);
+      await syncWith(data);
+      remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].map((saved) => (
+        saved.id === "task-1" ? { ...saved, rev: 2, revBy: "phone", updatedAt: stamp(2) } : saved
+      ));
+      changesSinceToken = { records: { [RECORD_TYPES.task]: [remoteRows[RECORD_TYPES.task][0]] }, deletedIDs: {} };
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]);
+    });
+
+    it("keeps its baseline when a peer on the old version rewrites the same records and a new settings stamp", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      await syncWith(data);
+      remoteRows[RECORD_TYPES.settings] = remoteRows[RECORD_TYPES.settings].map((settings) => ({
+        ...settings, updatedAt: "2026-12-31T00:00:00.000Z",
+      }));
+      changesSinceToken = { records: { [RECORD_TYPES.settings]: remoteRows[RECORD_TYPES.settings] }, deletedIDs: {} };
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(writeCommands()).toEqual([]);
+    });
+
+    it("saves the settings record only when its payload changed", async () => {
+      await syncWith(library([row("task-1")], { theme: "dark" }));
+      invoke.mockClear();
+      await syncWith(library([row("task-1")], { theme: "dark" }));
+      expect(savedRows()).toEqual([]);
+
+      await syncWith(library([row("task-1")], { theme: "light" }));
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.settings, ids: ["settings"] }]);
+    });
+
+    it("deletes a purged record once", async () => {
+      const data = library([row("task-1"), row("task-purged", 2, { deletedAt: stamp(1), purgedAt: stamp(2) })]);
+      await syncWith(data);
+      expect(invoke).toHaveBeenCalledWith("cloudkit_delete_records", { recordType: RECORD_TYPES.task, recordIds: ["task-purged"] });
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(invoke.mock.calls.some(([command]) => command === "cloudkit_delete_records")).toBe(false);
+      expect(savedRows()).toEqual([]);
+    });
+
+    it("sends every record after the change token expires", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      await syncWith(data);
+      expireToken = true;
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([
+        { recordType: RECORD_TYPES.task, ids: ["task-1", "task-2"] },
+        { recordType: RECORD_TYPES.project, ids: ["project-1"] },
+        { recordType: RECORD_TYPES.settings, ids: ["settings"] },
+      ]);
+    });
+
+    it("sends every record after the sync backend was switched", async () => {
+      const data = library([row("task-1")]);
+      await syncWith(data);
+      clearCloudKitWriteBaseline();
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows().map((saved) => saved.recordType)).toEqual([
+        RECORD_TYPES.task, RECORD_TYPES.project, RECORD_TYPES.settings,
+      ]);
+    });
+
+    it("sends every record after a full read finds the zone empty", async () => {
+      const data = library([row("task-1")]);
+      await syncWith(data);
+      for (const key of Object.keys(remoteRows)) remoteRows[key] = [];
+      changesSinceToken = { records: {}, deletedIDs: { [RECORD_TYPES.task]: ["task-1"] } };
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows().map((saved) => saved.recordType)).toEqual([
+        RECORD_TYPES.task, RECORD_TYPES.project, RECORD_TYPES.settings,
+      ]);
+    });
   });
 });
