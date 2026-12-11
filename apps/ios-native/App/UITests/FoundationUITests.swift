@@ -8310,6 +8310,278 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(cards.count, 1)
     }
 
+    private let boardStatuses = ["inbox", "next", "waiting", "someday", "done"]
+
+    private var boardOnPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private func boardPadApp(_ tasks: [[String: Any]]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", boardSeedLibrary(app, tasks), "-AppleLanguages", "(en-US)",
+                               "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardSelectAllAreas(app); boardOpen(app)
+        return app
+    }
+
+    private func boardPadTasks(next: Int = 1) -> [[String: Any]] {
+        boardStatuses.filter { $0 != "next" }.map { seedTask("board-pad-" + $0, "Board pad " + $0, status: $0) }
+            + (0..<next).map { seedTask("board-pad-next-\($0)", "Board pad next \($0)", status: "next", ["boardOrder": 1024 * ($0 + 1)]) }
+    }
+
+    private func boardPadOrient(_ app: XCUIApplication, _ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let landscape = orientation.isLandscape
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (app.frame.width > app.frame.height) == landscape
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 10), .completed)
+        boardEnabled(app.buttons["board-filter-open"])
+        let header = app.staticTexts["board-column-inbox"]
+        var previous = CGRect.null
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = header.frame, stable = frame == previous
+            previous = frame
+            return stable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed, "The Board settles after turning")
+    }
+
+    private func boardAssertLayout(_ app: XCUIApplication, sideBySide: Bool, _ step: String) {
+        let headers = boardStatuses.map { app.staticTexts["board-column-" + $0].frame }
+        for (left, right) in zip(headers, headers.dropFirst()) {
+            if sideBySide {
+                XCTAssertGreaterThan(right.minX, left.maxX, step + ": each status column sits right of the one before")
+                XCTAssertEqual(right.minY, left.minY, accuracy: 1, step + ": the column headers share one row")
+            } else {
+                XCTAssertEqual(right.minX, left.minX, accuracy: 1, step + ": stacked columns share one left edge")
+                XCTAssertGreaterThan(right.minY, left.maxY, step + ": each status column sits below the one before")
+            }
+        }
+        for status in boardStatuses {
+            XCTAssertEqual(app.scrollViews["board-column-scroll-" + status].exists, sideBySide,
+                           step + ": the " + status + " column scrolls on its own only when the columns sit side by side")
+        }
+    }
+
+    private func boardShot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    private func boardCounts(_ app: XCUIApplication) -> [String] {
+        boardStatuses.map { app.staticTexts["board-count-" + $0].label }
+    }
+
+    func testBoardColumnsSitSideBySideOnIPadAndStackOnIPhone() {
+        let app = boardPadApp(boardPadTasks()); defer { app.terminate() }
+        if boardOnPad { boardPadOrient(app, .portrait) }
+        boardAssertLayout(app, sideBySide: boardOnPad, "portrait")
+        boardShot(app, boardOnPad ? "board-ipad-portrait" : "board-iphone")
+        guard boardOnPad else { return }
+        let query = app.textFields["board-search"]
+        query.tap(); query.typeText("Board pad\n")
+        boardEnabled(app.buttons["board-filter-open"])
+        XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
+        boardPadOrient(app, .landscapeLeft)
+        boardAssertLayout(app, sideBySide: true, "landscape")
+        XCTAssertEqual(query.value as? String, "Board pad", "Rotation keeps the search")
+        XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
+        boardShot(app, "board-ipad-landscape")
+        boardPadOrient(app, .portrait)
+        boardAssertLayout(app, sideBySide: true, "portrait again")
+        XCTAssertEqual(query.value as? String, "Board pad")
+    }
+
+    func testBoardIPadDragMovesACardToTheColumnUnderTheFinger() throws {
+        guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
+        let app = boardPadApp([seedTask(boardCrossSource, "Board cross source", status: "next"),
+                               seedTask(boardCrossPeer, "Board cross peer", status: "waiting")])
+        defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        boardPadOrient(app, .landscapeLeft)
+        boardCrossAssert(app, status: "next")
+        var source = "next"
+        for destination in ["waiting", "inbox", "someday", "next"] {
+            let handle = app.images["board-drag-" + boardCrossSource]
+            let column = app.scrollViews["board-column-scroll-" + destination]
+            boardEnabled(handle); boardEnabled(column)
+            let board = app.frame.intersection(app.scrollViews["board-scroll"].frame)
+            let point = CGPoint(x: column.frame.midX, y: column.frame.minY + min(160, column.frame.height / 2))
+            XCTAssertTrue(board.contains(handle.frame) && board.contains(point), "Source and " + destination + " are on screen")
+            let start = try task735Coordinate(app, CGPoint(x: handle.frame.midX, y: handle.frame.midY))
+            start.press(forDuration: 0.8, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: 0.2)
+            let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !self.boardCrossBody(app, source).buttons["board-task-" + self.boardCrossSource].exists
+                    && self.boardCrossBody(app, destination).buttons["board-task-" + self.boardCrossSource].exists
+                    && app.buttons["board-filter-open"].isEnabled
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 20), .completed, "The card lands in " + destination)
+            boardCrossAssert(app, status: destination)
+            boardAssertLayout(app, sideBySide: true, "after the drop on " + destination)
+            source = destination
+        }
+        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app); boardCrossAssert(app, status: "next")
+    }
+
+    func testBoardIPadHorizontalPanOnACardScrollsTheBoardAndNeverSwipes() throws {
+        guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
+        let app = boardPadApp(boardPadTasks(next: 30)); defer { app.terminate() }
+        boardPadOrient(app, .portrait)
+        let counts = boardCounts(app)
+        XCTAssertEqual(counts, ["1", "30", "1", "1", "1"])
+        let card = app.buttons["board-task-board-pad-waiting"], header = app.staticTexts["board-column-waiting"]
+        boardEnabled(card)
+        let start = header.frame.minX
+        XCTAssertGreaterThan(app.staticTexts["board-column-done"].frame.maxX, app.frame.maxX, "The fixture needs a sideways scroll range")
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).press(forDuration: 0.05,
+            thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: -0.4, dy: 0.5)))
+        let scrolledLeft = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in header.frame.minX < start - 40 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scrolledLeft], timeout: 10), .completed, "A leftward pan on a card scrolls the Board")
+        boardAssertSnapped(app, "after a leftward pan")
+        XCTAssertTrue(card.exists, "The pan does not trash the card")
+        XCTAssertEqual(boardCounts(app), counts)
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        let scrolled = header.frame.minX
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).press(forDuration: 0.05,
+            thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 1.4, dy: 0.5)))
+        let scrolledRight = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in header.frame.minX > scrolled + 40 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scrolledRight], timeout: 10), .completed, "A rightward pan on a card scrolls the Board back")
+        boardAssertSnapped(app, "after a rightward pan")
+        XCTAssertFalse(app.buttons["task-mode-edit"].exists, "The pan does not duplicate the card")
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        XCTAssertEqual(boardCounts(app), counts)
+
+        let first = app.buttons["board-task-board-pad-next-0"], inbox = app.buttons["board-task-board-pad-inbox"]
+        let middle = app.buttons["board-task-board-pad-next-6"]
+        boardEnabled(first); boardEnabled(middle)
+        XCTAssertGreaterThan(app.buttons["board-task-board-pad-next-29"].frame.maxY, app.scrollViews["board-column-scroll-next"].frame.maxY,
+                             "The fixture needs a vertical scroll range in the Next column")
+        let firstY = first.frame.minY, inboxFrame = inbox.frame
+        middle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05,
+            thenDragTo: middle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -3)))
+        let columnScrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.frame.minY < firstY - 40 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [columnScrolled], timeout: 10), .completed, "A vertical pan on a card scrolls its column")
+        XCTAssertEqual(inbox.frame, inboxFrame, "Other columns keep their place")
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        XCTAssertEqual(boardCounts(app), counts)
+    }
+
+    private func boardWaitStable(_ element: XCUIElement, _ step: String) {
+        var previous = CGRect.null
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = element.frame, stable = frame == previous
+            previous = frame
+            return stable
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed, step + ": the Board settles")
+    }
+
+    private func boardAssertSnapped(_ app: XCUIApplication, _ step: String) {
+        let board = app.scrollViews["board-scroll"].frame
+        let columns = boardStatuses.map { app.scrollViews["board-column-scroll-" + $0] }
+        boardWaitStable(columns[0], step)
+        let leading = columns.contains { abs($0.frame.minX - (board.minX + 16)) <= 1 }
+        let end = abs(columns[columns.count - 1].frame.maxX - (board.maxX - 16)) <= 1
+        XCTAssertTrue(leading || end, step + ": a column edge rests at the Board's leading inset")
+    }
+
+    private func boardPadLongDrag(_ app: XCUIApplication, _ handle: XCUIElement, to point: CGPoint, hold: TimeInterval) throws {
+        boardEnabled(handle)
+        let start = try task735Coordinate(app, CGPoint(x: handle.frame.midX, y: handle.frame.midY))
+        start.press(forDuration: 0.8, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: hold)
+    }
+
+    private func boardPadPlaced(_ app: XCUIApplication, _ id: String, in status: String, counts: [String], _ step: String) {
+        let placed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.boardCrossBody(app, status).buttons["board-task-" + id].exists && self.boardCounts(app) == counts
+                && app.buttons["board-filter-open"].isEnabled
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [placed], timeout: 20), .completed, step)
+        XCTAssertEqual(boardCounts(app), counts, step + ": no other column changes")
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+    }
+
+    func testBoardIPadLongPressDragAutoScrollsToAnOffScreenColumnAndBack() throws {
+        guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
+        let app = boardPadApp(boardPadTasks()); defer { app.terminate() }
+        boardPadOrient(app, .portrait)
+        XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
+        let board = app.scrollViews["board-scroll"].frame
+        let done = app.scrollViews["board-column-scroll-done"]
+        XCTAssertGreaterThan(done.frame.minX, board.maxX - 72, "Done starts off screen")
+        let y = app.scrollViews["board-column-scroll-inbox"].frame.midY
+        try boardPadLongDrag(app, app.images["board-drag-board-pad-inbox"], to: CGPoint(x: board.maxX - 30, y: y), hold: 3)
+        boardPadPlaced(app, "board-pad-inbox", in: "done", counts: ["0", "1", "1", "1", "2"],
+                       "Holding the card at the right edge scrolls the Board and drops it on Done")
+        XCTAssertLessThan(done.frame.maxX, board.maxX, "Done is on screen after the edge scroll")
+        boardAssertSnapped(app, "after the edge scroll")
+        boardShot(app, "board-ipad-edge-scroll")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["task-completion-undo"])
+        waitForExpectations(timeout: 20)
+        boardWaitStable(done, "after the Undo bar closes")
+        try boardPadLongDrag(app, boardCrossBody(app, "done").images["board-drag-board-pad-inbox"],
+                             to: CGPoint(x: board.minX + 30, y: y), hold: 3)
+        boardPadPlaced(app, "board-pad-inbox", in: "inbox", counts: ["1", "1", "1", "1", "1"],
+                       "Holding the card at the left edge scrolls back and drops it on Inbox")
+        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app)
+        XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
+        XCTAssertTrue(boardCrossBody(app, "inbox").buttons["board-task-board-pad-inbox"].exists)
+    }
+
+    func testBoardIPadLongPressDragNearAColumnEdgeScrollsThatColumn() throws {
+        guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
+        let app = boardPadApp(boardPadTasks(next: 30)); defer { app.terminate() }
+        boardPadOrient(app, .portrait)
+        let counts = boardCounts(app)
+        XCTAssertEqual(counts, ["1", "30", "1", "1", "1"])
+        let column = app.scrollViews["board-column-scroll-next"].frame
+        let first = app.buttons["board-task-board-pad-next-0"], twentieth = app.buttons["board-task-board-pad-next-20"]
+        XCTAssertGreaterThan(twentieth.frame.minY, column.maxY, "Next-20 starts below the column")
+        let inbox = app.buttons["board-task-board-pad-inbox"].frame
+        try boardPadLongDrag(app, app.images["board-drag-board-pad-next-0"], to: CGPoint(x: column.midX, y: column.maxY - 50), hold: 4)
+        let reordered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            first.frame.minY > twentieth.frame.minY && app.buttons["board-filter-open"].isEnabled
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [reordered], timeout: 20), .completed,
+                       "Holding near the column bottom scrolls Next so the card lands past Next-20")
+        XCTAssertEqual(boardCounts(app), counts, "The card stays in Next")
+        XCTAssertEqual(app.buttons["board-task-board-pad-inbox"].frame, inbox, "Other columns keep their place")
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+    }
+
+    func testBoardIPadCardMenuKeepsDuplicateAndDeleteWithoutSwipes() throws {
+        guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
+        let app = boardPadApp(boardPadTasks()); defer { app.terminate() }
+        boardPadOrient(app, .portrait)
+        let original = app.buttons["board-task-board-pad-waiting"]
+        let cards = boardCrossBody(app, "waiting").buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "board-task-"))
+        boardEnabled(original)
+        original.press(forDuration: 1.5)
+        let duplicate = app.buttons["Duplicate task"]
+        boardEnabled(duplicate)
+        XCTAssertTrue(app.buttons["Delete"].exists, "The menu keeps Delete")
+        duplicate.tap()
+        boardEnabled(app.buttons["task-mode-edit"])
+        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected, "Duplicate opens the copy in Edit")
+        boardTap(app, "task-editor-save")
+        boardEnabled(app.buttons["board-filter-open"])
+        XCTAssertEqual(boardCounts(app), ["1", "1", "2", "1", "1"])
+        XCTAssertEqual(cards.count, 2)
+        let copy = cards.matching(NSPredicate(format: "identifier != %@", original.identifier)).firstMatch
+        boardEnabled(copy)
+        copy.press(forDuration: 1.5)
+        boardEnabled(app.buttons["Delete"])
+        app.buttons["Delete"].tap()
+        boardEnabled(app.buttons["board-filter-open"])
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: copy)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(original.exists)
+        XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+    }
+
     func testBoardCrossColumnDragNormalAndColdRead() throws {
         try boardCrossColumnRoundTrip("NORMAL")
     }

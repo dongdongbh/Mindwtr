@@ -60,6 +60,8 @@ Changes collected since the latest stable release.
 
 - iOS: in Focus, a long press on a Review Due task now offers Mark reviewed and Review in 1 week, as in the previous Mindwtr app. Before, a long press did nothing, and you could not mark a task reviewed from Focus.
 
+- iOS: on iPad and an unfolded iPhone Duo, Board now shows its status columns side by side, left to right. Each column scrolls on its own, and the board scrolls sideways and stops at a column edge. Hold a card's handle and drag it to another column; near the edge of the screen the board scrolls for you, and near the top or bottom of a column that column scrolls. In this layout a sideways drag on a card scrolls the board, so it never duplicates or deletes the task. To duplicate, delete or move a task, press and hold the card for its menu. On an iPhone Duo, no column sits across the fold. iPhone and a folded Duo keep the stacked columns and the card swipes. Before, the columns were always stacked.
+
 - iOS: with App Lock on, tasks you capture on your Apple Watch are now saved once you unlock Mindwtr. Before, the Watch said Delivered, but the task never reached your Inbox while App Lock stayed on. The Watch also stops showing your Focus tasks while App Lock is on.
 
 - Android: in Weekly Review › AI Insights, the Run button is dimmed while the analysis runs, and Apply is dimmed until you select a suggestion that can be applied, as in the old app and on iOS. Before, both looked ready, a tap did nothing, and TalkBack read them as enabled.

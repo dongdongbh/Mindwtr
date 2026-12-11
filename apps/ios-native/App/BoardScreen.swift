@@ -21,6 +21,8 @@ struct BoardDragInvalidation: Equatable {
 struct BoardDragColumnFrame: Equatable {
     let status: String
     let frame: CGRect
+    var clip: CGRect? = nil
+    var placement: NativeBoardDragGeometry.ColumnPlacement { .init(frame: frame, clip: clip) }
 }
 
 struct BoardDragMeasurements: Equatable {
@@ -31,8 +33,28 @@ struct BoardDragMeasurements: Equatable {
     func geometry(for capture: BoardOrderDragCapture) -> BoardDragGeometry? {
         let areas = columns.filter { $0.status == capture.status }
         guard viewports.count == 1, areas.count == 1 else { return nil }
-        return BoardDragGeometry(viewport: viewports[0], area: areas[0].frame,
+        let viewport: CGRect?
+        switch NativeBoardDragGeometry.visibility(viewport: viewports[0], clip: areas[0].clip) {
+        case .invalid: return nil
+        case .hidden: viewport = nil
+        case .visible(let region): viewport = region
+        }
+        return BoardDragGeometry(viewport: viewport, area: areas[0].frame,
                                  rows: rows.filter { $0.status == capture.status })
+    }
+
+    func columnHit(_ point: CGPoint) -> (status: String, point: CGPoint)? {
+        guard viewports.count == 1,
+              let index = NativeBoardDragGeometry.columnUnder(point, columns: columns.map(\.placement), viewport: viewports[0])
+        else { return nil }
+        let frame = columns[index].frame
+        return (columns[index].status, CGPoint(x: point.x - frame.minX, y: point.y - frame.minY))
+    }
+
+    func globalPoint(_ point: CGPoint, status: String) -> CGPoint? {
+        let areas = columns.filter { $0.status == status }
+        guard areas.count == 1 else { return nil }
+        return CGPoint(x: areas[0].frame.minX + point.x, y: areas[0].frame.minY + point.y)
     }
 
     func moveTarget(at point: CGPoint, status: String, capture: BoardOrderDragCapture) -> BoardDropTarget? {
@@ -42,9 +64,8 @@ struct BoardDragMeasurements: Equatable {
               point.x.isFinite, point.y.isFinite, viewports.count == 1,
               geometry(for: capture)?.canContinue(capture) == true else { return nil }
         let areas = columns.filter { $0.status == status }
-        guard areas.count == 1, BoardDragGeometry.valid(viewports[0]), BoardDragGeometry.valid(areas[0].frame),
-              CGRect(origin: .zero, size: areas[0].frame.size).contains(point),
-              viewports[0].contains(CGPoint(x: areas[0].frame.minX + point.x, y: areas[0].frame.minY + point.y)) else { return nil }
+        guard areas.count == 1, NativeBoardDragGeometry.dropPointVisible(point, area: areas[0].frame, clip: areas[0].clip,
+                                                                          viewport: viewports[0]) else { return nil }
         return status == "done" ? .complete : .move(status: status)
     }
 }
@@ -61,17 +82,14 @@ enum BoardDropTarget: Equatable {
 }
 
 struct BoardDragGeometry: Equatable {
-    let viewport: CGRect
+    let viewport: CGRect?
     let area: CGRect
     let rows: [BoardDragRowFrame]
 
-    static func valid(_ frame: CGRect) -> Bool {
-        [frame.minX, frame.minY, frame.width, frame.height, frame.maxX, frame.maxY].allSatisfy { $0.isFinite }
-            && frame.size.width > 0 && frame.size.height > 0
-    }
+    static func valid(_ frame: CGRect) -> Bool { NativeBoardDragGeometry.valid(frame) }
 
     private func visibleRows(_ capture: BoardOrderDragCapture, inFlight: Bool = false) -> [BoardDragRowFrame]? {
-        guard Self.valid(viewport), Self.valid(area),
+        guard viewport.map(Self.valid) != false, Self.valid(area),
               Set(capture.ids).count == capture.ids.count, rows.count == capture.ids.count,
               Set(rows.map(\.id)).count == rows.count, Set(rows.map(\.id)) == Set(capture.ids),
               rows.allSatisfy({ $0.status == capture.status && Self.valid($0.frame)
@@ -81,9 +99,9 @@ struct BoardDragGeometry: Equatable {
         for pair in zip(ordered, ordered.dropFirst()) {
             guard pair.0.frame.maxY <= pair.1.frame.minY else { return nil }
         }
-        let visible = ordered.filter {
-            viewport.contains($0.frame.offsetBy(dx: area.minX, dy: area.minY))
-        }
+        let visible = viewport.map { viewport in
+            ordered.filter { viewport.contains($0.frame.offsetBy(dx: area.minX, dy: area.minY)) }
+        } ?? []
         guard inFlight || visible.contains(where: { $0.id == capture.taskID }) else { return nil }
         return visible
     }
@@ -140,7 +158,7 @@ struct BoardDragState {
         invalidate(); self.capture = capture; self.measurements = measurements
     }
 
-    mutating func rebaseForVerticalScroll(_ next: BoardDragMeasurements,
+    mutating func rebaseForScroll(_ next: BoardDragMeasurements,
         rejected: (NativeBoardDragGeometry.RebaseRejection, Int?, CGRect?, CGRect?) -> Void = { _, _, _, _ in }) -> Bool {
         func refuse(_ reason: NativeBoardDragGeometry.RebaseRejection, column: Int? = nil,
                     original: CGRect? = nil, current: CGRect? = nil) -> Bool {
@@ -153,22 +171,14 @@ struct BoardDragState {
         guard original.viewports[0] == next.viewports[0] else { return refuse(.viewportChanged) }
         guard BoardDragGeometry.valid(next.viewports[0]) else { return refuse(.viewportInvalid) }
         guard original.columns.count == next.columns.count else { return refuse(.columnCount) }
-        guard let first = original.columns.first, let current = next.columns.first else { return refuse(.columnsUnavailable) }
-        let delta = current.frame.minY - first.frame.minY
-        guard delta.isFinite else { return refuse(.translationNonfinite) }
-        guard delta != 0 else { return refuse(.translationZero) }
-        for (ordinal, pair) in zip(original.columns, next.columns).enumerated() {
-            let (prior, current) = pair
-            guard prior.status.utf8.elementsEqual(current.status.utf8) else {
-                return refuse(.columnIdentity, column: ordinal, original: prior.frame, current: current.frame)
-            }
-            guard BoardDragGeometry.valid(prior.frame), BoardDragGeometry.valid(current.frame) else {
-                return refuse(.columnInvalid, column: ordinal, original: prior.frame, current: current.frame)
-            }
-            let matches = NativeBoardDragGeometry.matchesVerticalTranslation(prior.frame, current.frame, delta: delta,
-                rejected: { rejected($0, ordinal, prior.frame, current.frame) })
-            guard matches else { return false }
+        for (ordinal, pair) in zip(original.columns, next.columns).enumerated()
+        where !pair.0.status.utf8.elementsEqual(pair.1.status.utf8) {
+            return refuse(.columnIdentity, column: ordinal, original: pair.0.frame, current: pair.1.frame)
         }
+        guard NativeBoardDragGeometry.matchesScroll(original.columns.map(\.placement), next.columns.map(\.placement),
+            rejected: { reason, ordinal in
+                rejected(reason, ordinal, ordinal.map { original.columns[$0].frame }, ordinal.map { next.columns[$0].frame })
+            }) else { return false }
         guard original.rows.count == next.rows.count else { return refuse(.rowCount) }
         for (prior, current) in zip(original.rows, next.rows) {
             guard prior.status.utf8.elementsEqual(current.status.utf8) else { return refuse(.rowStatus) }
@@ -250,62 +260,76 @@ struct BoardScreen: View {
     let palette: AppPalette
     @FocusState private var searchFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var trackingAnchor = false
     @State private var drag = BoardDragState()
     @State private var dragMeasurements = BoardDragMeasurements()
     @State private var dropIndicator: BoardDropTarget?
     @State private var dragDiagnostics = BoardDragDiagnostics()
+    @State private var boardLeadingColumn: String?
+    @State private var columnScroll: BoardColumnScroll?
+    @State private var dragPoint: CGPoint?
+    @State private var edgeScrollToken: UUID?
     private static let dragType = "tech.dongdongbh.mindwtr.board-order-drag"
     private var bar: CoreObject { model.boardView.object("bar") }
+    private var columnsSideBySide: Bool {
+        NativeBoardDragGeometry.columnsSideBySide(horizontalRegular: horizontalSizeClass == .regular,
+                                                  verticalRegular: verticalSizeClass == .regular)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             filterBar
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Color.clear.frame(height: 0).id("board-top")
-                        BoardReadFailure(model: model, palette: palette)
-                        let columns = model.boardView.objects("columns")
-                        ForEach(columns.indices, id: \.self) { index in column(columns[index]) }
-                        if model.boardLoading || model.busy {
-                            ProgressView().frame(maxWidth: .infinity).padding(12)
-                                .accessibilityLabel(model.label("common.loading"))
+            if columnsSideBySide {
+                sideBySideBoard
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Color.clear.frame(height: 0).id("board-top")
+                            BoardReadFailure(model: model, palette: palette)
+                            let columns = model.boardView.objects("columns")
+                            ForEach(columns.indices, id: \.self) { index in column(columns[index]) }
+                            if model.boardLoading || model.busy {
+                                ProgressView().frame(maxWidth: .infinity).padding(12)
+                                    .accessibilityLabel(model.label("common.loading"))
+                            }
+                        }
+                        .padding(16)
+                    }
+                    .coordinateSpace(name: "board-scroll")
+                    .accessibilityIdentifier("board-scroll")
+                    .scrollDismissesKeyboard(.interactively)
+                    .background {
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: BoardDragFrames.self,
+                                value: BoardDragMeasurements(viewports: [geometry.frame(in: .global)]))
                         }
                     }
-                    .padding(16)
-                }
-                .coordinateSpace(name: "board-scroll")
-                .accessibilityIdentifier("board-scroll")
-                .scrollDismissesKeyboard(.interactively)
-                .background {
-                    GeometryReader { geometry in
-                        Color.clear.preference(key: BoardDragFrames.self,
-                            value: BoardDragMeasurements(viewports: [geometry.frame(in: .global)]))
-                    }
-                }
-                .refreshable { endInput(); await model.pullToRefresh() }
-                .onPreferenceChange(BoardRowFrames.self) { frames in
-                    guard trackingAnchor, model.boardCurrent, !model.busy, !model.boardFiltersPresented,
-                          !model.taskPresented, !model.areaPickerPresented else { return }
+                    .refreshable { endInput(); await model.pullToRefresh() }
+                    .onPreferenceChange(BoardRowFrames.self) { frames in
+                        guard trackingAnchor, model.boardCurrent, !model.busy, !model.boardFiltersPresented,
+                              !model.taskPresented, !model.areaPickerPresented else { return }
 
 
-                    if let first = frames.filter({ $0.value.minY >= 0 }).min(by: { $0.value.minY < $1.value.minY }) {
-                        model.boardScrollAnchor = first.key
+                        if let first = frames.filter({ $0.value.minY >= 0 }).min(by: { $0.value.minY < $1.value.minY }) {
+                            model.boardScrollAnchor = first.key
+                        }
                     }
+                    .task(id: model.boardCurrent) {
+                        trackingAnchor = false
+                        guard model.boardCurrent else { return }
+                        let anchor = model.boardScrollAnchor
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo(anchor, anchor: .top)
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        trackingAnchor = true
+                    }
+                    .onChange(of: model.boardScrollGeneration) { _ in proxy.scrollTo("board-top", anchor: .top) }
                 }
-                .task(id: model.boardCurrent) {
-                    trackingAnchor = false
-                    guard model.boardCurrent else { return }
-                    let anchor = model.boardScrollAnchor
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    proxy.scrollTo(anchor, anchor: .top)
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    trackingAnchor = true
-                }
-                .onChange(of: model.boardScrollGeneration) { _ in proxy.scrollTo("board-top", anchor: .top) }
             }
         }
         .onChange(of: model.boardFiltersPresented) { if $0 { endInput() } }
@@ -317,15 +341,17 @@ struct BoardScreen: View {
                 var columnOrdinal: Int?
                 var originalColumn: CGRect?
                 var currentColumn: CGRect?
-                if drag.rebaseForVerticalScroll(value, rejected: { reason, ordinal, before, after in
+                if drag.rebaseForScroll(value, rejected: { reason, ordinal, before, after in
                     rebaseReason = reason; columnOrdinal = ordinal
                     originalColumn = before; currentColumn = after
                 }) {
                     if let attempt = dragDiagnostics.attempt, let original,
                        let before = original.columns.first, let after = value.columns.first {
                         let delta = after.frame.minY - before.frame.minY
-                        let rounded = zip(original.columns, value.columns).contains {
-                            $0.1.frame != $0.0.frame.offsetBy(dx: 0, dy: delta)
+                        let dx = (after.clip?.minX ?? 0) - (before.clip?.minX ?? 0)
+                        let rounded = zip(original.columns, value.columns).contains { prior, current in
+                            current.frame != prior.frame.offsetBy(dx: dx,
+                                dy: prior.clip == nil ? delta : current.frame.minY - prior.frame.minY)
                         }
                         let heightRounded = zip(original.columns, value.columns).contains { $0.0.frame.height != $0.1.frame.height }
                         let rebaseReason = heightRounded ? "geometry-scroll-height-roundoff-rebased"
@@ -341,6 +367,7 @@ struct BoardScreen: View {
                                columnOrdinal: columnOrdinal, originalColumn: originalColumn, currentColumn: currentColumn)
                 }
                 dragMeasurements = value
+                if dragPoint != nil { refreshDropHover() }
             }
         }
         .onChange(of: dragInvalidation) { previous, current in
@@ -392,64 +419,165 @@ struct BoardScreen: View {
         .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
     }
 
-    private func column(_ column: CoreObject) -> some View {
-        let status = column.text("status")
-        let color = tone(column.text("tone"))
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(column.text("label")).rnFont(15, .semibold).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("board-column-" + status)
-                Text(String(column.number("count"))).rnFont(12, .semibold)
-                    .padding(.horizontal, 8).padding(.vertical, 2)
-                    .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(color, lineWidth: 1))
-                    .accessibilityIdentifier("board-count-" + status)
+    private var sideBySideBoard: some View {
+        let columns = model.boardView.objects("columns")
+        return VStack(spacing: 0) {
+            if model.boardError != nil {
+                BoardReadFailure(model: model, palette: palette).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding([.horizontal, .top], 16)
             }
-            .padding(12).overlay(alignment: .bottom) { palette.border.frame(height: 1) }
-            .id("board-column-" + status).background(anchor("board-column-" + status))
-            VStack(alignment: .leading, spacing: 10) {
-                let cards = column.objects("cards")
-                ForEach(cards.indices, id: \.self) { index in card(cards[index], column: column) }
-                if cards.count < column.number("count") {
-                    BoardButton(title: model.label("common.more"), palette: palette, enabled: model.boardActionsEnabled,
-                                id: "board-more-" + status) { endInput(); model.loadMoreBoard("cards", status: status) }
-                        .frame(maxWidth: .infinity)
+            GeometryReader { board in
+                let fold = foldRegion(board)
+                let metrics = NativeBoardDragGeometry.sideBySideMetrics(board: board.size, columns: columns.count,
+                                                                        fold: fold?.frame, foldActive: fold?.active == true)
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: metrics.gap) {
+                        ForEach(columns.indices, id: \.self) { index in
+                            sideBySideColumn(columns[index], width: metrics.columnWidth).id(columns[index].text("status"))
+                        }
+                    }
+                    .scrollTargetLayout()
+                    .padding(.vertical, metrics.inset)
                 }
-                if !column.text("empty").isEmpty {
-                    Text(column.text("empty")).rnFont(13).foregroundStyle(palette.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 16)
-                }
-            }.padding(10)
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("board-drop-" + status)
-                .background((dropIndicator == .move(status: status) || status == "done" && dropIndicator == .complete)
-                    ? palette.tint.opacity(0.12) : Color.clear)
-                .coordinateSpace(name: "board-drag-" + status)
+                .contentMargins(.horizontal, metrics.inset, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $boardLeadingColumn)
+                .accessibilityIdentifier("board-scroll")
                 .background {
                     GeometryReader { geometry in
-                        Color.clear.preference(key: BoardDragFrames.self, value: BoardDragMeasurements(
-                            columns: [BoardDragColumnFrame(status: status, frame: geometry.frame(in: .global))]))
+                        Color.clear.preference(key: BoardDragFrames.self,
+                            value: BoardDragMeasurements(viewports: [geometry.frame(in: .global)]))
                     }
                 }
-                .overlay(alignment: .topLeading) {
-                    if drag.capture?.status == status, case .order(let indicator)? = dropIndicator {
-                        Rectangle().fill(palette.tint).frame(height: 2).offset(y: indicator.y)
-                            .allowsHitTesting(false).accessibilityHidden(true)
+                .padding(.top, metrics.top).padding(.bottom, metrics.bottom)
+            }
+            .overlay(alignment: .bottom) {
+                if model.boardLoading || model.busy {
+                    ProgressView().padding(12).background(palette.card, in: Capsule()).padding(12)
+                        .accessibilityLabel(model.label("common.loading"))
+                }
+            }
+        }
+    }
+
+    private func foldRegion(_ board: GeometryProxy) -> (frame: CGRect, active: Bool)? {
+        guard #available(iOS 27.1, *),
+              let region = board.reservedRegions(kind: .division, options: .includeInactive).first else { return nil }
+        return (region.frame, region.isActive)
+    }
+
+    private func sideBySideColumn(_ column: CoreObject, width: CGFloat) -> some View {
+        let status = column.text("status")
+        let clipSpace = "board-clip-" + status
+        return VStack(alignment: .leading, spacing: 0) {
+            columnHeader(column)
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        columnBody(column, clipSpace: clipSpace, minHeight: geometry.size.height)
+                    }
+                    .coordinateSpace(.named(clipSpace))
+                    .accessibilityIdentifier("board-column-scroll-" + status)
+                    .scrollDismissesKeyboard(.interactively)
+                    .refreshable { endInput(); await model.pullToRefresh() }
+                    .onChange(of: columnScroll) { _, request in
+                        guard let request, request.status == status else { return }
+                        withAnimation { proxy.scrollTo(request.id, anchor: request.down ? .bottom : .top) }
                     }
                 }
-                .onDrop(of: [Self.dragType], delegate: BoardCardDropDelegate(
-                    type: Self.dragType, active: { acceptsDrag(status: status) },
-                    validated: { conforms, active in
-                        traceDrag(.validate, reason: !active ? dragAdmissionReason(status: status)
-                            : conforms ? "ready" : "provider-types")
-                    },
-                    target: { dragTarget($0, status: status) },
-                    hover: { dropIndicator = $0 },
-                    updated: { traceDrag(.hover, reason: $0 ? "ready" : "position-rejected") },
-                    perform: { performDrop($0, status: status) }))
+                .id(model.boardScrollGeneration)
+            }
+        }
+        .frame(width: width)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(alignment: .top) { tone(column.text("tone")).frame(height: 4).clipShape(RoundedRectangle(cornerRadius: 2)) }
+    }
+
+    private func column(_ column: CoreObject) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            columnHeader(column)
+            columnBody(column)
         }
         .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(alignment: .top) { color.frame(height: 4).clipShape(RoundedRectangle(cornerRadius: 2)) }
+        .overlay(alignment: .top) { tone(column.text("tone")).frame(height: 4).clipShape(RoundedRectangle(cornerRadius: 2)) }
+    }
+
+    private func columnHeader(_ column: CoreObject) -> some View {
+        let status = column.text("status")
+        let color = tone(column.text("tone"))
+        return HStack(spacing: 8) {
+            Text(column.text("label")).rnFont(15, .semibold).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("board-column-" + status)
+            Text(String(column.number("count"))).rnFont(12, .semibold)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(palette.filter, in: Capsule()).overlay(Capsule().stroke(color, lineWidth: 1))
+                .accessibilityIdentifier("board-count-" + status)
+        }
+        .padding(12).overlay(alignment: .bottom) { palette.border.frame(height: 1) }
+        .id("board-column-" + status).background(anchor("board-column-" + status))
+    }
+
+    private func columnBody(_ column: CoreObject, clipSpace: String? = nil, minHeight: CGFloat? = nil) -> some View {
+        let status = column.text("status")
+        return VStack(alignment: .leading, spacing: 10) {
+            let cards = column.objects("cards")
+            ForEach(cards.indices, id: \.self) { index in card(cards[index], column: column) }
+            if cards.count < column.number("count") {
+                BoardButton(title: model.label("common.more"), palette: palette, enabled: model.boardActionsEnabled,
+                            id: "board-more-" + status) { endInput(); model.loadMoreBoard("cards", status: status) }
+                    .frame(maxWidth: .infinity)
+            }
+            if !column.text("empty").isEmpty {
+                Text(column.text("empty")).rnFont(13).foregroundStyle(palette.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+            }
+        }.padding(10)
+            .frame(minHeight: minHeight, alignment: .top)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("board-drop-" + status)
+            .background((dropIndicator == .move(status: status) || status == "done" && dropIndicator == .complete)
+                ? palette.tint.opacity(0.12) : Color.clear)
+            .overlay {
+                if clipSpace != nil, dropIndicator == .move(status: status) || status == "done" && dropIndicator == .complete {
+                    RoundedRectangle(cornerRadius: 8).stroke(tone(column.text("tone")), lineWidth: 2)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .coordinateSpace(name: "board-drag-" + status)
+            .background {
+                GeometryReader { geometry in
+                    let frame = geometry.frame(in: .global)
+                    Color.clear.preference(key: BoardDragFrames.self, value: BoardDragMeasurements(
+                        columns: [BoardDragColumnFrame(status: status, frame: frame, clip: clipSpace.map {
+                            geometry.bounds(of: .named($0))?.offsetBy(dx: frame.minX, dy: frame.minY) ?? .null
+                        })]))
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if drag.capture?.status == status, case .order(let indicator)? = dropIndicator {
+                    Rectangle().fill(palette.tint).frame(height: 2).offset(y: indicator.y)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .onDrop(of: [Self.dragType], delegate: BoardCardDropDelegate(
+                type: Self.dragType, active: { acceptsDrag(status: status) },
+                validated: { conforms, active in
+                    traceDrag(.validate, reason: !active ? dragAdmissionReason(status: status)
+                        : conforms ? "ready" : "provider-types")
+                },
+                target: { point in
+                    let hit = dropHit(point, status: status)
+                    trackDrag(point, status: status)
+                    return dragTarget(hit.point, status: hit.status)
+                },
+                hover: { dropIndicator = $0 },
+                exited: { point in
+                    dropIndicator = nil
+                    if dragMeasurements.globalPoint(point, status: status).flatMap(dragMeasurements.columnHit) == nil { stopEdgeScroll() }
+                },
+                updated: { traceDrag(.hover, reason: $0 ? "ready" : "position-rejected") },
+                perform: { performDrop($0, status: status) }))
     }
 
     private func card(_ item: CoreObject, column: CoreObject) -> some View {
@@ -461,8 +589,10 @@ struct BoardScreen: View {
         let complete = model.boardView.object("cardActions").object("complete")
         let filters = model.boardView.object("filters")
         let orderActions = model.boardOrderActions(item, column: column, filters: filters)
+        let available = model.boardDragAvailable(item, column: column, filters: filters)
         let actionCard = SwipeActionCard(
-            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, id: "board-task-" + id,
+            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, swipes: !columnsSideBySide,
+            id: "board-task-" + id,
             leftLabel: model.boardSwipeAction("left") == nil ? "" : swipes.object("left").text("label"),
             rightLabel: model.boardSwipeAction("right") == nil ? "" : swipes.object("right").text("label"),
             leftSystemImage: "doc.on.doc",
@@ -497,7 +627,7 @@ struct BoardScreen: View {
         )
         return HStack(spacing: 0) {
             actionCard
-            dragHandle(item: item, column: column, filters: filters, available: model.boardDragAvailable(item, column: column, filters: filters))
+            dragHandle(item: item, column: column, filters: filters, available: available)
         }
             .frame(maxWidth: .infinity)
             .id("board-task-" + id).background(anchor("board-task-" + id))
@@ -583,6 +713,7 @@ struct BoardScreen: View {
     private func cancelDrag(reason: String, next: BoardDragMeasurements? = nil,
                             rebaseReason: NativeBoardDragGeometry.RebaseRejection? = nil, columnOrdinal: Int? = nil,
                             originalColumn: CGRect? = nil, currentColumn: CGRect? = nil) {
+        stopEdgeScroll()
         guard drag.capture != nil || drag.claim != nil || dropIndicator != nil else { return }
         let original = drag.measurements, capture = drag.capture
         drag.invalidate(); dropIndicator = nil
@@ -646,11 +777,72 @@ struct BoardScreen: View {
         return "ready"
     }
 
-    private func performDrop(_ info: DropInfo, status: String) -> Bool {
+    private func dropHit(_ point: CGPoint, status: String) -> (status: String, point: CGPoint) {
+        guard columnsSideBySide, let hit = dragMeasurements.globalPoint(point, status: status).flatMap(dragMeasurements.columnHit)
+        else { return (status, point) }
+        return hit
+    }
+
+    private func trackDrag(_ point: CGPoint, status: String) {
+        guard columnsSideBySide, let global = dragMeasurements.globalPoint(point, status: status) else { return }
+        dragPoint = global
+        guard edgeScrollToken == nil else { return }
+        let token = UUID()
+        edgeScrollToken = token
+        Task { @MainActor in
+            while edgeScrollToken == token {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard edgeScrollToken == token, edgeScrollStep() else { break }
+            }
+            if edgeScrollToken == token { edgeScrollToken = nil }
+        }
+    }
+
+    private func stopEdgeScroll() {
+        edgeScrollToken = nil; dragPoint = nil
+    }
+
+    private func edgeScrollStep() -> Bool {
+        guard columnsSideBySide, let point = dragPoint, drag.capture != nil, drag.claim == nil,
+              dragMeasurements == drag.measurements, dragMeasurements.viewports.count == 1 else { return false }
+        let viewport = dragMeasurements.viewports[0], columns = dragMeasurements.columns
+        let inset = NativeBoardDragGeometry.sideBySideSpacing
+        let sideways = NativeBoardDragGeometry.edgeScrollDirection(point.x, low: viewport.minX, high: viewport.maxX)
+        if sideways != 0, let first = columns.first, let last = columns.last {
+            guard sideways > 0 ? last.frame.maxX > viewport.maxX - inset + 1 : first.frame.minX < viewport.minX + inset - 1 else { return false }
+            let leading = columns.firstIndex { $0.frame.minX >= viewport.minX + 1 } ?? columns.count - 1
+            let aligned = columns[leading].frame.minX <= viewport.minX + inset + 1
+            let target = sideways > 0 ? (aligned ? leading + 1 : leading) : leading - 1
+            withAnimation { boardLeadingColumn = columns[max(0, min(columns.count - 1, target))].status }
+            return true
+        }
+        guard let hit = dragMeasurements.columnHit(point),
+              let column = columns.first(where: { $0.status == hit.status }), let clip = column.clip else { return false }
+        let vertical = NativeBoardDragGeometry.edgeScrollDirection(point.y, low: clip.minY, high: clip.maxY)
+        let rows = dragMeasurements.rows.filter { $0.status == hit.status }
+            .map { (id: $0.id, frame: $0.frame.offsetBy(dx: column.frame.minX, dy: column.frame.minY)) }
+            .sorted { $0.frame.minY < $1.frame.minY }
+        let hidden = vertical > 0 ? rows.firstIndex(where: { $0.frame.maxY > clip.maxY + 1 })
+            : vertical < 0 ? rows.lastIndex(where: { $0.frame.minY < clip.minY - 1 }) : nil
+        guard let hidden else { return false }
+        let next = rows[max(0, min(rows.count - 1, hidden + 2 * vertical))]
+        columnScroll = BoardColumnScroll(status: hit.status, id: "board-task-" + next.id, down: vertical > 0)
+        return true
+    }
+
+    private func refreshDropHover() {
+        guard let point = dragPoint else { return }
+        guard let hit = dragMeasurements.columnHit(point) else { dropIndicator = nil; return }
+        dropIndicator = dragTarget(hit.point, status: hit.status)
+    }
+
+    private func performDrop(_ info: DropInfo, status column: String) -> Bool {
+        stopEdgeScroll()
         let providers = info.itemProviders(for: [Self.dragType])
+        let (status, location) = dropHit(info.location, status: column)
         guard BoardDragState.acceptsProviderTypes(providers.map(\.registeredTypeIdentifiers), type: Self.dragType),
-              dragTarget(info.location, status: status) != nil,
-              let claim = drag.claim(at: info.location, status: status), let capture = drag.capture else {
+              dragTarget(location, status: status) != nil,
+              let claim = drag.claim(at: location, status: status), let capture = drag.capture else {
             traceDrag(.drop, reason: providers.count != 1 ? "provider-count"
                 : providers[0].registeredTypeIdentifiers != [Self.dragType] ? "provider-types"
                 : !acceptsDrag(status: status) ? dragAdmissionReason(status: status) : "position-or-claim")
@@ -733,6 +925,7 @@ struct SwipeActionCard<Content: View>: View {
     let palette: AppPalette
     let enabled: Bool
     var busy: Bool = false
+    var swipes = true
     let id: String
     let leftLabel: String
     let rightLabel: String
@@ -838,7 +1031,7 @@ struct SwipeActionCard<Content: View>: View {
                     guard !(side == "left" ? leftLabel : rightLabel).isEmpty else { return }
                     swipe(side)
                 },
-            including: enabled ? .all : .none
+            including: enabled && swipes ? .all : .none
         )
     }
 
@@ -1136,12 +1329,20 @@ private struct BoardButton: View {
     }
 }
 
+struct BoardColumnScroll: Equatable {
+    let status: String
+    let id: String
+    let down: Bool
+    let serial = UUID()
+}
+
 private struct BoardCardDropDelegate: DropDelegate {
     let type: String
     let active: () -> Bool
     let validated: (Bool, Bool) -> Void
     let target: (CGPoint) -> BoardDropTarget?
     let hover: (BoardDropTarget?) -> Void
+    let exited: (CGPoint) -> Void
     let updated: (Bool) -> Void
     let perform: (DropInfo) -> Bool
 
@@ -1160,7 +1361,7 @@ private struct BoardCardDropDelegate: DropDelegate {
         return DropProposal(operation: position == nil ? .forbidden : .move)
     }
 
-    func dropExited(info: DropInfo) { hover(nil) }
+    func dropExited(info: DropInfo) { exited(info.location) }
     func performDrop(info: DropInfo) -> Bool { perform(info) }
 }
 

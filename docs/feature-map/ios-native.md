@@ -282,11 +282,12 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Board
 
 - Reach: Menu › Board. Columns follow task status.
-- Shortcuts: Drag a card by its handle to another column. Swipe a card sideways for Duplicate or Trash.
-- Selectors: `board-scroll`, `board-search`, `board-search-clear`, `board-filter-title`, `board-filter-due`, `board-filter-taskDates`, `board-dates-any`, `board-dates-` (+ preset), `board-picker-search`
+- Layout: on iPad full screen and an unfolded iPhone Duo (regular width and height), the status columns sit left to right. Columns are 260 pt wide with 16 pt gaps. When all five fit, or fit by shrinking at most 10%, they share the width and the Board does not scroll sideways. Each column scrolls on its own, and the Board scrolls sideways and stops with a column edge at the leading inset. On a Duo, each half of the inner screen holds one column and the fold sits in the gap; folded like a tent on a table, the Board stays in the larger half. iPhone, iPhone landscape, the folded Duo, Slide Over and narrow Split View keep the vertical stack. This differs from RN by dd's choice (2026-12-11).
+- Shortcuts: Drag a card by its handle to another column. Side by side, press and hold the handle to lift a card; the column under your finger takes it. Hold it near the Board's left or right edge to scroll the Board, or near a column's top or bottom to scroll that column. Swipe a card sideways for Duplicate or Trash. Side by side, a sideways pan scrolls the Board instead, and Duplicate and Trash stay in the card's long-press menu and VoiceOver actions.
+- Selectors: `board-scroll` (side by side: the sideways scroll), `board-column-scroll-` (+ status, side by side only), `board-drop-` (+ status), `board-search`, `board-search-clear`, `board-filter-title`, `board-filter-due`, `board-filter-taskDates`, `board-dates-any`, `board-dates-` (+ preset), `board-picker-search`
 - Filters: Task dates (Any time, Overdue, Today, Next 7 days, Overdue + next 7 days, Next 14 days, Next 30 days, Upcoming) sits under Due, as in RN; Due and Task dates chips fill equal columns.
 - Code: `apps/ios-native/App/BoardScreen.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testBoardCrossColumnDrag…, testBoardDoneCrossDrop…, testBoardSwipe…, testBoardTaskDatesFilterKeepsOnlyDatedTasksAndAnyTimeClearsIt), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardMoveTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testBoardPureFiltersAreaAndStaleRevisionAfterSupportedCompletion)
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testBoardCrossColumnDrag…, testBoardDoneCrossDrop…, testBoardSwipe…, testBoardTaskDatesFilterKeepsOnlyDatedTasksAndAnyTimeClearsIt, testBoardColumnsSitSideBySideOnIPadAndStackOnIPhone, testBoardIPad… on an iPad simulator), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardMoveTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBoardSideBySideTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testBoardPureFiltersAreaAndStaleRevisionAfterSupportedCompletion)
 
 ## Calendar
 
