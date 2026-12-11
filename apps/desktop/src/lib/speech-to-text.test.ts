@@ -155,6 +155,14 @@ describe('resolveSpeechCapture', () => {
         });
         expect(matched.config.parseModel).toBe('gpt-5-main');
 
+        const compatible = await resolveSpeechCapture({
+            provider: 'openai-compatible',
+            model: 'qwen3:8b',
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            speechToText: { enabled: true, provider: 'openai', baseUrl: 'http://127.0.0.1:11434/v1' },
+        });
+        expect(compatible.config.parseModel).toBe('qwen3:8b');
+
         const mismatched = await resolveSpeechCapture({
             provider: 'gemini',
             model: 'gemini-main',

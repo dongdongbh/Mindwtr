@@ -5,6 +5,7 @@ import { resolveOpenAITranscribeModel } from '../../../packages/core/src/ai-conf
 import {
     buildRemoteOpenAISpeechTranscriptionRequest, decodeRemoteOpenAISpeechTranscriptionResponse,
     buildRemoteOpenAISpeechParseRequest, decodeRemoteOpenAISpeechParseResponse, resolveOpenAIParseModel, normalizeSpeechLanguage,
+    selectOpenAISpeechParseModel,
 } from '../../../packages/core/src/speech-to-task';
 
 const invalid = () => new Error('INVALID_INPUT: Native OpenAI speech input is invalid');
@@ -25,7 +26,7 @@ export function readWatchOpenAIRuntime(settings: AppSettings) {
     const language = normalizeSpeechLanguage(options.language);
     if (!field(model, 2000) || !field(options.language, 200)) throw invalid();
     const request = buildRemoteOpenAISpeechTranscriptionRequest({ model, language, baseUrl });
-    const selectedParseModel = settings.ai?.provider === 'openai' ? settings.ai.model : undefined;
+    const selectedParseModel = selectOpenAISpeechParseModel('openai', settings.ai);
     if (selectedParseModel !== undefined && !field(selectedParseModel, 2000)) throw invalid();
     return { version: 1, provider: 'openai', enabled: options.enabled, model, language,
         mode: options.mode, fieldStrategy: options.fieldStrategy, endpoint: request.url,

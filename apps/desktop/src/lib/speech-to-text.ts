@@ -10,6 +10,7 @@ import {
     resolveOpenAIParseModel,
     runRemoteSpeechToTaskCapture,
     runSpeechToTaskCapture,
+    selectOpenAISpeechParseModel,
 } from '@mindwtr/core';
 
 import { loadAIKey } from './ai-config';
@@ -60,7 +61,7 @@ export async function resolveSpeechCapture(settings: AiSettings | undefined): Pr
         language: speech?.language,
         mode: speech?.mode ?? 'smart_parse',
         fieldStrategy: speech?.fieldStrategy ?? 'smart',
-        parseModel: provider === 'openai' && settings?.provider === 'openai' ? settings?.model : undefined,
+        parseModel: selectOpenAISpeechParseModel(provider, settings),
     };
     if (!speech?.enabled) {
 

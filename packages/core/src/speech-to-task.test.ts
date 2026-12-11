@@ -8,6 +8,7 @@ import {
     resolveOpenAIParseModel,
     runRemoteSpeechToTaskCapture,
     runSpeechToTaskCapture,
+    selectOpenAISpeechParseModel,
     type SpeechToTaskResult,
 } from './speech-to-task';
 import { OPENAI_DEFAULT_MODEL } from './ai/catalog';
@@ -78,6 +79,13 @@ describe('credential-free OpenAI speech projections', () => {
             expect(body.model).toBe(model);
             expect(body.temperature).toBeUndefined();
         }
+    });
+    it('parses OpenAI speech with the assistant model for official OpenAI and OpenAI-compatible, as before the provider split', () => {
+        expect(selectOpenAISpeechParseModel('openai', { provider: 'openai', model: 'gpt-6-luna' })).toBe('gpt-6-luna');
+        expect(selectOpenAISpeechParseModel('openai', { provider: 'openai-compatible', model: 'qwen3:8b' })).toBe('qwen3:8b');
+        expect(selectOpenAISpeechParseModel('openai', { provider: 'gemini', model: 'gemini-3.5-flash' })).toBeUndefined();
+        expect(selectOpenAISpeechParseModel('gemini', { provider: 'openai-compatible', model: 'qwen3:8b' })).toBeUndefined();
+        expect(selectOpenAISpeechParseModel('openai', undefined)).toBeUndefined();
     });
     it('resolves a retired parse model to its replacement unless a custom endpoint is set', () => {
         expect(resolveOpenAIParseModel('gpt-5-nano')).toBe('gpt-6-luna');

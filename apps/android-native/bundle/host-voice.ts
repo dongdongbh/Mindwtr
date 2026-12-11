@@ -13,6 +13,7 @@ import {
     REMOTE_SPEECH_TO_TEXT_FOSS_ERROR,
     resolveQuickCaptureAudioFormat,
     resolveSpeechToTextRuntimeSettings,
+    selectOpenAISpeechParseModel,
     shouldSaveQuickCaptureAudio,
     type AIProviderId,
     type AppSettings,
@@ -113,7 +114,7 @@ export const speechConfigFor = (runtime: ResolvedSpeechToTextRuntimeSettings, ap
     language: runtime.language,
     mode: runtime.mode,
     fieldStrategy: runtime.fieldStrategy,
-    parseModel: runtime.provider === 'openai' && settings.ai?.provider === 'openai' ? settings.ai?.model : undefined,
+    parseModel: selectOpenAISpeechParseModel(runtime.provider, settings.ai),
     now,
     timeZone: typeof Intl === 'object' && typeof Intl.DateTimeFormat === 'function' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
 });

@@ -74,6 +74,14 @@ export type OpenAISpeechParseRequestConfig = Pick<RemoteSpeechToTaskCaptureConfi
 export type OpenAISpeechParseAPI = 'responses' | 'chat';
 export type OpenAISpeechParseRequest = { url: string; method: 'POST'; headers: [string, string][]; body: string; timeoutMs: number };
 
+export function selectOpenAISpeechParseModel(
+    speechProvider: string | undefined,
+    ai: { provider?: string; model?: string } | undefined,
+): string | undefined {
+    if (speechProvider !== 'openai') return undefined;
+    return ai?.provider === 'openai' || ai?.provider === 'openai-compatible' ? ai.model : undefined;
+}
+
 export function resolveOpenAIParseModel(value?: string, baseUrl?: string): string {
     if (baseUrl?.trim() && value) return value;
     if (!value || value.toLowerCase().startsWith('gpt-4o')) return OPENAI_DEFAULT_MODEL;
