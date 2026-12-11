@@ -2,11 +2,20 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 DEFAULT_LANGUAGE = "en-US"
 ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+LOCALE_PATTERN = re.compile(r"^[a-z]{2,3}(?:-[A-Z][A-Za-z0-9]{1,8})?$")
+MANUAL_PLAY_CONSOLE_DIRECTORIES = {
+    "foldable",
+    "foldables",
+    "foldable-screenshots",
+    "foldablescreenshots",
+    "foldable_screenshots",
+}
 GOOGLE_PLAY_IMAGE_CONSTRAINTS = {
     "tenInchScreenshots": {
         "min_side": 1080,
@@ -211,6 +220,14 @@ def collect_assets(root: Path) -> list[dict[str, str]]:
         add_assets(assets, DEFAULT_LANGUAGE, "phoneScreenshots", direct_root_files)
 
     for child in sorted(path for path in root.iterdir() if path.is_dir()):
+        normalized_name = child.name.strip().lower()
+        if normalized_name in MANUAL_PLAY_CONSOLE_DIRECTORIES:
+            print(
+                f"Skipping {child}: uploaded manually in Google Play Console.",
+                file=sys.stderr,
+            )
+            continue
+
         root_image_types = normalize_image_types(child.name)
         if root_image_types:
             files = image_files(child)
@@ -219,11 +236,24 @@ def collect_assets(root: Path) -> list[dict[str, str]]:
             continue
 
         locale = child.name
+        if not LOCALE_PATTERN.fullmatch(locale):
+            print(
+                f"Skipping {child}: unrecognized Google Play image type or locale directory.",
+                file=sys.stderr,
+            )
+            continue
+
         locale_root_files = image_files(child)
         if locale_root_files:
             add_assets(assets, locale, "phoneScreenshots", locale_root_files)
 
         for grandchild in sorted(path for path in child.iterdir() if path.is_dir()):
+            if grandchild.name.strip().lower() in MANUAL_PLAY_CONSOLE_DIRECTORIES:
+                print(
+                    f"Skipping {grandchild}: uploaded manually in Google Play Console.",
+                    file=sys.stderr,
+                )
+                continue
             image_types = normalize_image_types(grandchild.name)
             if image_types:
                 files = image_files(grandchild)
