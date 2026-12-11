@@ -538,7 +538,10 @@ export function SettingsAiPage({
                                         placeholder={t.aiApiKey}
                                         className="w-full text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-2 focus:outline-none focus:ring-2 focus:ring-primary/40"
                                     />
-                                    <div className="text-xs text-muted-foreground">{isOpenAICompatible ? t.aiApiKeyCompatibleHint : t.aiApiKeyHint}</div>
+                                    <div className="text-xs text-muted-foreground">{t.aiApiKeyHint}</div>
+                                    {isOpenAICompatible && (
+                                        <div className="text-xs text-muted-foreground">{t.aiApiKeyCompatibleHint}</div>
+                                    )}
                                 </>
                             )}
                         </SettingField>

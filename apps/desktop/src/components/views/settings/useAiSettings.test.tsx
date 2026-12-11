@@ -590,6 +590,30 @@ describe('useAiSettings live model lists', () => {
         expect(read().model).toEqual(['my-local-model', ...getModelOptions('openai-compatible')]);
     });
 
+    it('fetches transcription models from a self-hosted speech server while the assistant uses OpenAI-compatible', async () => {
+        coreMocks.fetchProviderModelsCached.mockResolvedValue(['live-whisper']);
+
+        await renderOptions(localOpenAiSettings({
+            speechToText: { provider: 'openai', model: 'whisper-1', baseUrl: 'http://localhost:9000/v1' },
+        }));
+
+        expect(read().speech).toEqual(['whisper-1', 'live-whisper']);
+        expect(coreMocks.fetchProviderModelsCached).toHaveBeenCalledWith('openai', {
+            apiKey: '',
+            baseUrl: 'http://localhost:9000/v1',
+            kind: 'transcription',
+        });
+    });
+
+    it('does not ask official OpenAI for speech models while the assistant uses OpenAI-compatible', async () => {
+        aiConfigMocks.loadAIKey.mockImplementation(async (provider: string) => (provider === 'openai' ? 'sk-official' : ''));
+        await renderOptions(localOpenAiSettings({
+            speechToText: { provider: 'openai', model: 'whisper-1' },
+        }));
+
+        expect(coreMocks.fetchProviderModelsCached).not.toHaveBeenCalledWith('openai', expect.objectContaining({ kind: 'transcription' }));
+    });
+
     it('fetches transcription models for a self-hosted speech server', async () => {
         coreMocks.fetchProviderModelsCached.mockResolvedValue(['live-whisper']);
 

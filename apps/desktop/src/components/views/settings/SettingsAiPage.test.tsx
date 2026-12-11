@@ -210,15 +210,19 @@ describe('SettingsAiPage', () => {
         expect(compatible.getByLabelText('Reasoning effort')).toBeInTheDocument();
     });
 
-    it('notes that OpenAI-compatible servers may not need an API key', () => {
-        const { getByRole, getByText, queryByText } = render(
+    it('keeps the stored-locally key hint and notes that OpenAI-compatible servers may not need an API key', () => {
+        const compatible = render(
             <SettingsAiPage {...baseProps} aiProvider="openai-compatible" />
         );
+        fireEvent.click(compatible.getByRole('button', { name: /Enable AI assistant/i }));
+        expect(compatible.getByText(t.aiApiKeyHint)).toBeInTheDocument();
+        expect(compatible.getByText(t.aiApiKeyCompatibleHint)).toBeInTheDocument();
+        compatible.unmount();
 
-        fireEvent.click(getByRole('button', { name: /Enable AI assistant/i }));
-
-        expect(getByText(t.aiApiKeyCompatibleHint)).toBeInTheDocument();
-        expect(queryByText(t.aiApiKeyHint)).not.toBeInTheDocument();
+        const official = render(<SettingsAiPage {...baseProps} aiProvider="openai" />);
+        fireEvent.click(official.getByRole('button', { name: /Enable AI assistant/i }));
+        expect(official.getByText(t.aiApiKeyHint)).toBeInTheDocument();
+        expect(official.queryByText(t.aiApiKeyCompatibleHint)).not.toBeInTheDocument();
     });
 
     it('asks consent for the configured OpenAI-compatible endpoint instead of a named provider', async () => {

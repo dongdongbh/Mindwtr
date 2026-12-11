@@ -9,6 +9,7 @@ import {
     DEFAULT_REASONING_EFFORT,
     fetchProviderModelsCached,
     getAIProviderDefaultsPatch,
+    isOfficialOpenAIBaseUrl,
     getDefaultAIConfig,
     getDefaultCopilotModel,
     getCopilotModelOptions,
@@ -292,7 +293,9 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
         const baseUrl = speechBaseUrl.trim();
         const remote = speechProvider === 'openai' || speechProvider === 'gemini';
         if (!enabled || !remote || (!apiKey && !(speechProvider === 'openai' && baseUrl))) return;
-        if (!canDiscoverAIModels({ provider: speechProvider, consent: NO_STORED_CONSENT, aiEnabled, aiProvider })) return;
+        const speechServerIsCompatible = speechProvider === 'openai' && !isOfficialOpenAIBaseUrl(baseUrl);
+        const discoveryProvider = speechServerIsCompatible && aiProvider === 'openai-compatible' ? aiProvider : speechProvider;
+        if (!canDiscoverAIModels({ provider: discoveryProvider, consent: NO_STORED_CONSENT, aiEnabled, aiProvider })) return;
         let cancelled = false;
         const timer = setTimeout(() => {
             fetchProviderModelsCached(speechProvider, {
