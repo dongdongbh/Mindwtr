@@ -140,6 +140,16 @@ describe('moving the OpenAI key to the OpenAI-compatible slot', () => {
         expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
     });
 
+    it('never writes an OpenAI-compatible slot it could not read, and retries on the next start', async () => {
+        const { ports, stored, settings } = setup(migrated, { openai: 'sk-local', 'openai-compatible': 'sk-kept' });
+        const read = ports.keys.read;
+        ports.keys.read = vi.fn(async (slot) => { if (slot === 'openai-compatible') throw new Error('keyring locked'); return read(slot); });
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('failed');
+        expect(stored).toEqual({ openai: 'sk-local', 'openai-compatible': 'sk-kept' });
+        expect(ports.keys.write).not.toHaveBeenCalled();
+        expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
+    });
+
     it('counts a cleared OpenAI slot that can no longer be read as cleared', async () => {
         const { ports, settings } = setup(migrated, {});
         const plaintext = new Map<string, string>([['openai', 'sk-plain']]);
