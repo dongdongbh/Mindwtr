@@ -72,6 +72,11 @@ export async function loadAppLockState(): Promise<void> {
     }
 }
 
+export async function loadWithAppLockState<T>(load: () => Promise<T>): Promise<T> {
+    const [loaded] = await Promise.all([load(), loadAppLockState()]);
+    return loaded;
+}
+
 export const isAppLocked = (): boolean => useAppLockStore.getState().locked;
 
 export function lockApp(trigger: Exclude<AppLockTrigger, 'startup'>): void {

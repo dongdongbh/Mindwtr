@@ -13,6 +13,7 @@ import {
     createAppLockIdleTracker,
     installAppLockKeyboardGuard,
     loadAppLockState,
+    loadWithAppLockState,
     resetAppLockStoreForTests,
     setAppLockEnabled,
     turnOffAppLockWhenUnavailable,
@@ -79,6 +80,53 @@ describe('startup', () => {
         });
         await loadAppLockState();
         expect(state()).toMatchObject({ locked: true, trigger: 'startup' });
+    });
+
+    const holdLockState = (reply: () => unknown) => {
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        setNativeInvokeTransport(async <T,>(command: string) => {
+            calls.push([command, undefined]);
+            await held;
+            return reply() as T;
+        });
+        return () => release();
+    };
+    const settle = () => vi.waitFor(() => undefined);
+
+    it('starts loading the app while the lock state is read and returns it only after the lock state is applied', async () => {
+        resetAppLockStoreForTests();
+        const release = holdLockState(() => ({ enabled: true, relockDelayMinutes: 1, locked: true }));
+        const load = vi.fn(async () => 'app');
+        let returned = false;
+        const loading = loadWithAppLockState(load).then((value) => {
+            returned = true;
+            expect(state()).toMatchObject({ enabled: true, locked: true, trigger: 'startup' });
+            return value;
+        });
+        await settle();
+        expect(calls.map(([command]) => command)).toEqual(['get_app_lock_state']);
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(returned).toBe(false);
+        release();
+        await expect(loading).resolves.toBe('app');
+    });
+
+    it('returns the app locked when the lock state read fails', async () => {
+        resetAppLockStoreForTests();
+        setNativeInvokeTransport(async () => {
+            throw new Error('ipc down');
+        });
+        await expect(loadWithAppLockState(async () => 'app')).resolves.toBe('app');
+        expect(state()).toMatchObject({ enabled: true, locked: true, trigger: 'startup' });
+    });
+
+    it('rejects when the app fails to load', async () => {
+        resetAppLockStoreForTests();
+        answer = () => ({ enabled: false, relockDelayMinutes: 0, locked: false });
+        await expect(loadWithAppLockState(async () => {
+            throw new Error('chunk failed');
+        })).rejects.toThrow('chunk failed');
     });
 });
 

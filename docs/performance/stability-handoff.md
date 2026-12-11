@@ -1,5 +1,14 @@
 # Performance and stability handoff
 
+## Desktop warm reload at 10k, December 11
+
+[Evidence](desktop-reload-2026-12-11.md): Linux host, release Benchmark builds of `2317159ca`, 10k fixture, A/B/B/A.
+Startup now starts the App chunk import and the app lock state read at the same time; render still waits for both.
+Warm reload to canonical readiness **1123.5 → 1067 ms** (n = 20 per build; September binary 1046 ms). App lock cannot be
+enabled on Linux, so only unit tests cover the locked path.
+**Next:** `shell_ready` to `local_data_ready` is about 740 ms, mostly the `get_data` round trip at 10k. Windows has a second
+serial wait at the same spot (`loadWindowsRegionalDate`).
+
 ## Desktop capture at 10k, December 11
 
 [Evidence](desktop-capture-2026-12-11.md): Linux host, release Benchmark builds of `2317159ca`, 10k fixture, idle-save, A/B/B/A.

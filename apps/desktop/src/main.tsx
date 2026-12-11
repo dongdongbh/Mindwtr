@@ -43,7 +43,7 @@ import {
     sendDesktopDailyHeartbeat,
 } from './lib/analytics-heartbeat';
 import { consumeDesktopSandboxBootRequest } from './lib/sandbox-session';
-import { installAppLockKeyboardGuard, loadAppLockState } from './lib/app-lock';
+import { installAppLockKeyboardGuard, loadWithAppLockState } from './lib/app-lock';
 import { AppLockGate } from './components/AppLockGate';
 
 let coreLoggerBridgeInstalled = false;
@@ -285,10 +285,9 @@ async function bootstrap() {
             extra: { releaseCheck: 'v1.3.10/windows-regional-date', outcome: getSystemShortDatePattern() ? 'native' : 'fallback' },
         });
     }
-    if (!isQuickAddWindow) await loadAppLockState();
     const RootApp = isQuickAddWindow
         ? (await import('./QuickAddWindowApp.tsx')).QuickAddWindowApp
-        : (await import('./App.tsx')).default;
+        : await loadWithAppLockState(async () => (await import('./App.tsx')).default);
 
     const initialLanguage = sandboxSettings?.language && sandboxSettings.language !== 'system'
         ? sandboxSettings.language as Language
