@@ -20,7 +20,7 @@ const future = '2090-10-11T00:00:00.000Z';
 const sentinel = 'PRIVATE_SENTINEL_590';
 const seedData = (): AppData => ({ tasks: [{ id: 'raw', title: 'Raw', status: 'done', tags: ['keep'], contexts: ['@raw'],
     focusOrder: 9, deletedAt: AT, createdAt: AT, updatedAt: AT, rev: 7 }], projects: [], sections: [], areas: [], people: [],
-    settings: { deviceId: 'device', ai: { provider: 'openai', model: 'custom-assistant', copilotModel: 'custom-copilot', baseUrl: sentinel,
+    settings: { deviceId: 'device', ai: { provider: 'openai-compatible', model: 'custom-assistant', copilotModel: 'custom-copilot', baseUrl: sentinel,
         openAIExtraBodyParams: { nested: sentinel }, speechToText: { enabled: true, provider: 'gemini', offlineModelPath: sentinel, baseUrl: sentinel, unknown: sentinel },
         unknown: { nested: sentinel } }, unknown: sentinel,
         syncPreferencesUpdatedAt: { ai: future, language: AT } } as unknown as AppData['settings'] });

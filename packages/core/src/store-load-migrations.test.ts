@@ -22,6 +22,7 @@ const settledSettings = (): AppSettings => ({
         version: MIGRATION_VERSION,
         lastAutoArchiveAt: NOW_ISO,
         lastTombstoneCleanupAt: NOW_ISO,
+        aiProviderSplit: 'unchanged',
     },
     gtd: {
         taskEditor: { defaultsVersion: 9999 },

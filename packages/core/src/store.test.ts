@@ -2630,6 +2630,7 @@ describe('TaskStore', () => {
                     version: 9999,
                     lastAutoArchiveAt: nowIso,
                     lastTombstoneCleanupAt: nowIso,
+                    aiProviderSplit: 'unchanged',
                 },
                 gtd: {
                     taskEditor: { defaultsVersion: 9999 },
@@ -2680,6 +2681,7 @@ describe('TaskStore', () => {
                     version: 9999,
                     lastAutoArchiveAt: nowIso,
                     lastTombstoneCleanupAt: nowIso,
+                    aiProviderSplit: 'unchanged',
                 },
                 gtd: {
                     taskEditor: { defaultsVersion: 9999 },
@@ -2723,6 +2725,7 @@ describe('TaskStore', () => {
                 version: 9999,
                 lastAutoArchiveAt: nowIso,
                 lastTombstoneCleanupAt: nowIso,
+                aiProviderSplit: 'unchanged',
             },
             gtd: {
                 taskEditor: { defaultsVersion: 9999 },
@@ -2780,6 +2783,7 @@ describe('TaskStore', () => {
                     version: 9999,
                     lastAutoArchiveAt: nowIso,
                     lastTombstoneCleanupAt: nowIso,
+                    aiProviderSplit: 'unchanged',
                 },
                 gtd: {
                     defaultAreaId: 'area-b',
@@ -2812,7 +2816,7 @@ describe('TaskStore', () => {
         const source = { tasks: [{ id: 'capped', title: 'Task', status: 'next' as const, contexts: [], tags: [],
             createdAt: at, updatedAt: at, rev: 2_147_483_647, revBy: 'device-a', timeSpentMinutes: 4 }],
             projects: [], sections: [], areas: [], people: [], settings: { deviceId: 'device-a', analyticsProfileId: 'profile-a',
-                migrations: { version: 9999, lastAutoArchiveAt: at, lastTombstoneCleanupAt: at },
+                migrations: { version: 9999, lastAutoArchiveAt: at, lastTombstoneCleanupAt: at, aiProviderSplit: 'unchanged' },
                 gtd: { taskEditor: { defaultsVersion: 9999 }, focusGroupByDefaultsVersion: 1 } } };
         mockStorage.getData = vi.fn().mockImplementation(async () => structuredClone(source));
         await useTaskStore.getState().fetchData({ silent: true, recoveryLoad: true });
@@ -2854,6 +2858,7 @@ describe('TaskStore', () => {
                     version: 9999,
                     lastAutoArchiveAt: nowIso,
                     lastTombstoneCleanupAt: nowIso,
+                    aiProviderSplit: 'unchanged',
                 },
                 gtd: {
                     taskEditor: { defaultsVersion: 9999 },
@@ -2947,6 +2952,7 @@ describe('TaskStore', () => {
                     version: 9999,
                     lastAutoArchiveAt: nowIso,
                     lastTombstoneCleanupAt: nowIso,
+                    aiProviderSplit: 'unchanged',
                 },
                 gtd: {
                     taskEditor: { defaultsVersion: 9999 },
@@ -2998,7 +3004,7 @@ describe('TaskStore', () => {
             sections: [], areas: [], people: [],
             settings: {
                 deviceId: 'device-a', analyticsProfileId: 'profile-a',
-                migrations: { version: 9999, lastAutoArchiveAt: nowIso, lastTombstoneCleanupAt: nowIso },
+                migrations: { version: 9999, lastAutoArchiveAt: nowIso, lastTombstoneCleanupAt: nowIso, aiProviderSplit: 'unchanged' },
                 gtd: { taskEditor: { defaultsVersion: 9999 }, focusGroupByDefaultsVersion: 1 },
             },
         };
@@ -3132,6 +3138,7 @@ describe('TaskStore', () => {
                 version: 9999,
                 lastAutoArchiveAt: nowIso,
                 lastTombstoneCleanupAt: nowIso,
+                aiProviderSplit: 'unchanged',
             },
             gtd: {
                 taskEditor: { defaultsVersion: 9999 },
@@ -3177,7 +3184,7 @@ describe('TaskStore', () => {
         const settledSettings = {
             deviceId: 'device-a',
             analyticsProfileId: 'profile-a',
-            migrations: { version: 9999, lastAutoArchiveAt: nowIso, lastTombstoneCleanupAt: nowIso },
+            migrations: { version: 9999, lastAutoArchiveAt: nowIso, lastTombstoneCleanupAt: nowIso, aiProviderSplit: 'unchanged' },
             gtd: { taskEditor: { defaultsVersion: 9999 }, focusGroupByDefaultsVersion: 1 },
         };
         const library = (tasks: Task[]): AppData => ({ tasks, projects: [], sections: [], areas: [], people: [], settings: settledSettings });
