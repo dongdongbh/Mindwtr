@@ -133,8 +133,8 @@ const anthropicChangeAllowed = (expected: AITextConfigurationWitnessV2, change: 
         || anthropicBudget(expected) > 0 && getAnthropicThinkingBudgetPresets().includes(change.value));
 };
 
-const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic'];
-const provider = (value: unknown): value is AIProviderId => value === 'openai' || value === 'gemini' || value === 'anthropic';
+const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic', 'openai-compatible'];
+const provider = (value: unknown): value is AIProviderId => providers.some(entry => entry === value);
 const effort = (value: unknown): value is AIReasoningEffort => value === 'minimal' || value === 'low' || value === 'medium' || value === 'high';
 const budget = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 32768;
 

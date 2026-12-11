@@ -42,6 +42,9 @@ describe('private Gemini thinking-budget boundary', () => {
     it('refuses malformed saved budgets and preserves exact preference stamp authority', () => {
         for (const value of [-1, 32769, 1.5, NaN, Infinity, '128', null, false])
             expect(nativeAIGeminiThinkingBudgetWitness({ ai: { thinkingBudget: value } } as unknown as AppSettings)).toBeNull();
+        const compatible = { ...absent, aiPresent: true, providerPresent: true, provider: 'openai-compatible' };
+        expect(readNativeAIGeminiThinkingBudgetRequest({ requestId: ID, value: 128, expected: compatible })?.expected).toEqual(compatible);
+        expect(nativeAIGeminiThinkingBudgetWitness({ ai: { provider: 'openai-compatible' } })).toMatchObject({ providerPresent: true, provider: 'openai-compatible' });
         for (const ai of [null, [], false, { provider: 'future' }])
             expect(nativeAIGeminiThinkingBudgetWitness({ ai } as unknown as AppSettings)).toBeNull();
         expect(nativeAIGeminiThinkingBudgetWitness({ syncPreferencesUpdatedAt: { ai: '2026-10-13T00:00:00.000Z' } }))

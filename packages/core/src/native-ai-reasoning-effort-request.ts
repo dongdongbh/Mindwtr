@@ -4,7 +4,7 @@ import type { AppSettings } from './types';
 export type AIReasoningEffortValue = 'low' | 'medium' | 'high';
 export type AIReasoningEffortSavedValue = AIReasoningEffortValue | 'minimal';
 export type AIReasoningEffortWitness = { aiPresent: boolean; effortPresent: boolean; effort: AIReasoningEffortSavedValue | null;
-    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | null; stampPresent: boolean; stamp: string | null };
+    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | 'openai-compatible' | null; stampPresent: boolean; stamp: string | null };
 export type AIReasoningEffortRequest = { requestId: string; value: AIReasoningEffortValue; expected: AIReasoningEffortWitness };
 export type AIReasoningEffortResult = { value: AIReasoningEffortValue; changed: boolean };
 export type PreparedAIReasoningEffort = { version: 1; request: AIReasoningEffortRequest };
@@ -13,7 +13,8 @@ const effort = (value: unknown): value is AIReasoningEffortValue => value === 'l
 const savedEffort = (value: unknown): value is AIReasoningEffortSavedValue => value === 'minimal' || effort(value);
 const stamp = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
-const provider = (value: unknown): value is AIReasoningEffortWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic';
+const provider = (value: unknown): value is AIReasoningEffortWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic'
+    || value === 'openai-compatible';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function nativeAIReasoningEffortWitness(settings: AppSettings): AIReasoningEffortWitness | null {

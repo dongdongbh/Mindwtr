@@ -4,7 +4,7 @@ import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
 
 export type AIRequestTimeoutValue = typeof AI_REQUEST_TIMEOUT_OPTIONS[number];
 export type AIRequestTimeoutWitness = { aiPresent: boolean; timeoutPresent: boolean; timeout: AIRequestTimeoutValue | null;
-    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | null; stampPresent: boolean; stamp: string | null };
+    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | 'openai-compatible' | null; stampPresent: boolean; stamp: string | null };
 export type AIRequestTimeoutRequest = { requestId: string; value: AIRequestTimeoutValue; expected: AIRequestTimeoutWitness };
 export type AIRequestTimeoutResult = { value: AIRequestTimeoutValue; changed: boolean };
 export type PreparedAIRequestTimeout = { version: 1; request: AIRequestTimeoutRequest };
@@ -12,7 +12,8 @@ const owns = (value: object, field: string) => Object.prototype.hasOwnProperty.c
 const timeout = (value: unknown): value is AIRequestTimeoutValue => AI_REQUEST_TIMEOUT_OPTIONS.some(option => option === value);
 const stamp = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
-const provider = (value: unknown): value is AIRequestTimeoutWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic';
+const provider = (value: unknown): value is AIRequestTimeoutWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic'
+    || value === 'openai-compatible';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function nativeAIRequestTimeoutWitness(settings: AppSettings): AIRequestTimeoutWitness | null {

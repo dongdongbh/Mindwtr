@@ -5,7 +5,7 @@ import { readNativeAIProviderDeviceState } from './native-ai-provider-device-sta
 import type { AppSettings } from './types';
 
 describe('private selected AI provider device metadata', () => {
-    it.each(['openai', 'gemini', 'anthropic'] as const)('uses only the saved %s identity and exact existing names', async (provider) => {
+    it.each(['openai', 'gemini', 'anthropic', 'openai-compatible'] as const)('uses only the saved %s identity and exact existing names', async (provider) => {
         const settings: AppSettings = { ai: { provider } }, before = JSON.stringify(settings);
         const calls: unknown[] = [];
         for (const secureItem of ['present', 'absent', 'unavailable'] as const) {

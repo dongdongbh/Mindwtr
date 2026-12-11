@@ -79,6 +79,13 @@ const settings = (db: Database) => db.prepare('SELECT data FROM settings WHERE i
 const receipts = (db: Database) => db.prepare('SELECT * FROM native_request_receipts').all();
 
 describe('private AI timeout actual SQLite and store ownership', () => {
+    it('writes the timeout for a device that the split migration moved from OpenAI with a custom base URL to OpenAI-compatible', async () => {
+        const env = await open(newPath(), true);
+        const { request, envelope } = await plan(env, 120);
+        expect(request.expected).toMatchObject({ providerPresent: true, provider: 'openai-compatible' });
+        expect(await env.methods.commit(envelope)).toEqual({ ok: true, value: { value: 120, changed: true } });
+        expect((await env.adapter.getData({ rawTasks: true })).settings.ai).toMatchObject({ provider: 'openai-compatible', requestTimeoutSeconds: 120 });
+    });
     it('writes an absent default explicitly, skips an explicit no-op and advances a future group stamp under clock rollback', async () => {
         const env = await open(newPath(), true), raw = rows(env.db), before = (await env.adapter.getData({ rawTasks: true })).settings;
         const { request, envelope } = await plan(env, 30);

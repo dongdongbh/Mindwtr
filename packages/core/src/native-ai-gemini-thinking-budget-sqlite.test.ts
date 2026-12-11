@@ -124,7 +124,7 @@ describe('private AI Gemini thinking budget actual SQLite and store ownership', 
         expect(settings(env.db)).toEqual(before); expect(domainRows(env.db)).toEqual(domain);
         expect(env.fault.attempts).toBe(attempts); expect(receipts(env.db)).toEqual([]);
     });
-    it.each(['openai', 'anthropic'] as const)('refuses explicitly saved %s options, preparation and commit without writes', async provider => {
+    it.each(['openai', 'anthropic', 'openai-compatible'] as const)('refuses explicitly saved %s options, preparation and commit without writes', async provider => {
         const env = await open(newPath(), true), { envelope } = await plan(env);
         await reloadSettings(env, raw => { raw.ai!.provider = provider; });
         const before = settings(env.db), domain = domainRows(env.db), attempts = env.fault.attempts;

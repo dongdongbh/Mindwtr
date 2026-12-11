@@ -123,6 +123,19 @@ describe('private AI reasoning effort actual SQLite and store ownership', () => 
         expect(after.ai?.reasoningEffort).toBe('low'); expect(Object.hasOwn(after.ai!, 'provider')).toBe(false);
         expect(domainRows(env.db)).toEqual(domain); expect(receipts(env.db)).toHaveLength(1);
     });
+    it.each(['openai', 'openai-compatible'] as const)('reads and writes effort for a saved %s provider without changing the provider', async provider => {
+        const env = await open(newPath(), true);
+        await reloadSettings(env, raw => { raw.ai!.provider = provider; });
+        expect(await env.methods.options({})).toMatchObject({ ok: true, value: { value: 'low',
+            expected: { providerPresent: true, provider } } });
+        const { envelope } = await plan(env, 'high');
+        expect(await env.methods.commit(envelope)).toEqual({ ok: true, value: { value: 'high', changed: true } });
+        expect((await env.adapter.getData({ rawTasks: true })).settings.ai).toMatchObject({ provider, reasoningEffort: 'high' });
+    });
+    it('reads a device that the split migration moved from OpenAI with a custom base URL as OpenAI-compatible', async () => {
+        const env = await open(newPath(), true);
+        expect(await env.methods.options({})).toMatchObject({ ok: true, value: { expected: { providerPresent: true, provider: 'openai-compatible' } } });
+    });
     it.each(['gemini', 'anthropic'] as const)('refuses explicitly saved %s options, preparation and commit without writes', async provider => {
         const env = await open(newPath(), true), { envelope } = await plan(env);
         await reloadSettings(env, raw => { raw.ai!.provider = provider; });

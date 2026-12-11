@@ -54,8 +54,8 @@ export function createNativeAIReasoningEffortMethods(deps: { readiness: () => Na
             if (!baseline) throw new Error('STALE_REVISION');
             const witness = nativeAIReasoningEffortWitness(baseline.settings);
             if (!witness) return fail('INVALID_INPUT', 'Saved AI reasoning effort controls are malformed');
-            if (witness.providerPresent && witness.provider !== 'openai')
-                return fail('ACTION_FAILED', 'Reasoning effort is available for OpenAI only');
+            if (witness.providerPresent && witness.provider !== 'openai' && witness.provider !== 'openai-compatible')
+                return fail('ACTION_FAILED', 'Reasoning effort is available for OpenAI and OpenAI-compatible only');
             if (!taskEditValuesEqual(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
             frozen = JSON.parse(JSON.stringify(references));
             fullReadStarted = true;

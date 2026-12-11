@@ -34,6 +34,9 @@ describe('private AI timeout boundary', () => {
             { ...request, expected: { ...absent, stampPresent: true, stamp: 'not-a-date' } },
             { ...request, expected: { ...absent, extra: true } }])
             expect(readNativeAIRequestTimeoutRequest(bad)).toBeNull();
+        const compatible = { ...absent, aiPresent: true, providerPresent: true, provider: 'openai-compatible' };
+        expect(readNativeAIRequestTimeoutRequest({ ...request, expected: compatible })?.expected).toEqual(compatible);
+        expect(nativeAIRequestTimeoutWitness({ ai: { provider: 'openai-compatible' } })).toMatchObject({ providerPresent: true, provider: 'openai-compatible' });
         for (const ai of [null, [], false, { requestTimeoutSeconds: 31 }, { provider: 'future' }])
             expect(nativeAIRequestTimeoutWitness({ ai } as unknown as AppSettings)).toBeNull();
         expect(nativeAIRequestTimeoutWitness({ syncPreferencesUpdatedAt: { ai: '2026-10-11T00:00:00.000Z' } }))

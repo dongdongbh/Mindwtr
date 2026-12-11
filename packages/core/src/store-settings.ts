@@ -1474,7 +1474,7 @@ export const createSettingsActions = ({
             const validated = readNativeAIReasoningEffortRequest(request);
             if (!validated) return memory;
             const current = nativeAIReasoningEffortWitness(durable.settings);
-            if (!current || current.providerPresent && current.provider !== 'openai'
+            if (!current || current.providerPresent && current.provider !== 'openai' && current.provider !== 'openai-compatible'
                 || !taskEditValuesEqual(current, request.expected)
                 || current.effortPresent && current.effort === request.value) return memory;
             const settings = { ...durable.settings, ai: { ...(durable.settings.ai ?? {}), reasoningEffort: request.value },

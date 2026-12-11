@@ -64,7 +64,7 @@ describe('private AI text configuration boundary', () => {
     });
 });
 
-const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic'];
+const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic', 'openai-compatible'];
 const absentV2 = { ...absent, effortPresent: false, effort: null, budgetPresent: false, budget: null };
 
 describe('version 2 selected-provider AI text configuration boundary', () => {

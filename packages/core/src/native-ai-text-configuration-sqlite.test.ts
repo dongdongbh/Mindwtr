@@ -25,7 +25,7 @@ const seedData = (): AppData => ({ tasks: [{ id: 'raw', title: 'Raw', status: 'd
     focusOrder: 9, deletedAt: AT, createdAt: AT, updatedAt: AT, rev: 7 }], projects: [], sections: [], areas: [], people: [],
     settings: { deviceId: 'device', ai: { provider: 'openai', model: 'custom-assistant', copilotModel: 'custom-copilot', baseUrl: sentinel,
         openAIExtraBodyParams: { nested: sentinel }, speechToText: { offlineModelPath: sentinel, baseUrl: sentinel, unknown: sentinel },
-        unknown: { nested: sentinel } }, unknown: sentinel,
+        unknown: { nested: sentinel } }, unknown: sentinel, migrations: { aiProviderSplit: 'unchanged' },
         syncPreferencesUpdatedAt: { ai: future, language: AT } } as unknown as AppData['settings'] });
 const tempRoot = join(process.cwd(), '.orchestrator/tmp/ai-text-configuration');
 mkdirSync(tempRoot, { recursive: true });
@@ -185,7 +185,7 @@ describe('private AI text setup actual SQLite ownership', () => {
 });
 
 
-const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic'];
+const providers: AIProviderId[] = ['openai', 'gemini', 'anthropic', 'openai-compatible'];
 const requestV2 = async (env: Env, change: AITextConfigurationChangeV2, id = ID, consent = false): Promise<AITextConfigurationRequestV2> => {
     const options = await env.methods.optionsV2({}); if (!options.ok) throw new Error(JSON.stringify(options));
     return { version: 2, requestId: id, change, expected: options.value.expected, consent };
@@ -254,6 +254,20 @@ describe('version 2 AI provider setup through production SQLite/store ownership'
         const after = (await env.adapter.getData({ rawTasks: true })).settings;
         expect(after.ai).toMatchObject({ provider, enabled: false, model: 'saved-custom' });
         expect(Object.keys(after)).not.toContain('consent');
+    });
+
+    it('opens a device the split migration moved from OpenAI with a custom base URL as OpenAI-compatible, and switching to official OpenAI keeps the base URL stored', async () => {
+        const data = seedData(); delete data.settings.migrations;
+        const env = await open(newPath(), true, data);
+        expect(await env.methods.optionsV2({})).toMatchObject({ ok: true, value: { provider: 'openai-compatible',
+            expected: { providerPresent: true, provider: 'openai-compatible' } } });
+        expect(await env.methods.options({})).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        const { envelope } = await planV2(env, { type: 'provider', value: 'openai' });
+        expect(await env.methods.commitV2(envelope)).toMatchObject({ ok: true });
+        const after = (await env.adapter.getData({ rawTasks: true })).settings;
+        expect(after.ai).toMatchObject({ provider: 'openai', baseUrl: sentinel, openAIExtraBodyParams: { nested: sentinel } });
+        expect(after.migrations).toMatchObject({ aiProviderSplit: 'compatible' });
+        expect(JSON.stringify(envelope)).not.toContain(sentinel);
     });
 
     it('retries every default as one failed snapshot and recovers its cold receipt without resetting later custom models', async () => {

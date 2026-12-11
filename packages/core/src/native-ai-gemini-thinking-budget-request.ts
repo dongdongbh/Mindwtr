@@ -3,7 +3,7 @@ import type { AppSettings } from './types';
 
 export type AIGeminiThinkingBudgetValue = 0 | 128 | 256 | 512;
 export type AIGeminiThinkingBudgetWitness = { aiPresent: boolean; budgetPresent: boolean; budget: number | null;
-    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | null; stampPresent: boolean; stamp: string | null };
+    providerPresent: boolean; provider: 'openai' | 'gemini' | 'anthropic' | 'openai-compatible' | null; stampPresent: boolean; stamp: string | null };
 export type AIGeminiThinkingBudgetRequest = { requestId: string; value: AIGeminiThinkingBudgetValue; expected: AIGeminiThinkingBudgetWitness };
 export type AIGeminiThinkingBudgetResult = { value: AIGeminiThinkingBudgetValue; changed: boolean };
 export type PreparedAIGeminiThinkingBudget = { version: 1; request: AIGeminiThinkingBudgetRequest };
@@ -12,7 +12,8 @@ const budget = (value: unknown): value is AIGeminiThinkingBudgetValue => value =
 const savedBudget = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 32768;
 const stamp = (value: unknown): value is string => typeof value === 'string' && value.length <= 40
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
-const provider = (value: unknown): value is AIGeminiThinkingBudgetWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic';
+const provider = (value: unknown): value is AIGeminiThinkingBudgetWitness['provider'] => value === 'openai' || value === 'gemini' || value === 'anthropic'
+    || value === 'openai-compatible';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function nativeAIGeminiThinkingBudgetWitness(settings: AppSettings): AIGeminiThinkingBudgetWitness | null {

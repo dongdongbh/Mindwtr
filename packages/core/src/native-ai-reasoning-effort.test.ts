@@ -41,6 +41,9 @@ describe('private AI reasoning effort boundary', () => {
             { ...request, expected: { ...absent, stampPresent: true, stamp: 'not-a-date' } },
             { ...request, expected: { ...absent, extra: true } }])
             expect(readNativeAIReasoningEffortRequest(bad)).toBeNull();
+        const compatible = { ...absent, aiPresent: true, providerPresent: true, provider: 'openai-compatible' };
+        expect(readNativeAIReasoningEffortRequest({ ...request, expected: compatible })?.expected).toEqual(compatible);
+        expect(nativeAIReasoningEffortWitness({ ai: { provider: 'openai-compatible' } })).toMatchObject({ providerPresent: true, provider: 'openai-compatible' });
         for (const ai of [null, [], false, { reasoningEffort: 31 }, { provider: 'future' }])
             expect(nativeAIReasoningEffortWitness({ ai } as unknown as AppSettings)).toBeNull();
         expect(nativeAIReasoningEffortWitness({ syncPreferencesUpdatedAt: { ai: '2026-10-11T00:00:00.000Z' } }))
