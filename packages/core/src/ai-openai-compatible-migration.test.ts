@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrateOpenAICompatibleSettings, runOpenAICompatibleDeviceStep, type OpenAICompatibleDeviceStepPorts } from './ai-openai-compatible-migration';
+import { createAIKeyStore } from './ai-config';
 import { AI_PROVIDER_CONSENT_KEY } from './ai-settings-model';
 import { setLogger } from './logger';
 import { buildLoadContext, runLoadMigrations } from './store-load-migrations';
@@ -130,6 +131,60 @@ describe('moving the OpenAI key to the OpenAI-compatible slot', () => {
             expect(retry.stored).toEqual({ 'openai-compatible': 'sk-local' });
         },
     );
+
+    it('reports failed and leaves the marker unset when the OpenAI key is still readable after it was cleared', async () => {
+        const { ports, settings } = setup(migrated, { openai: 'sk-local' });
+        ports.keys.write = vi.fn(async () => undefined);
+        ports.keys.read = vi.fn(async (slot) => (slot === 'openai' ? 'sk-local' : slot === 'openai-compatible' ? 'sk-local' : ''));
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('failed');
+        expect(settings().migrations?.aiCompatibleCredentialCopied).toBeUndefined();
+    });
+
+    it('counts a cleared OpenAI slot that can no longer be read as cleared', async () => {
+        const { ports, settings } = setup(migrated, {});
+        const plaintext = new Map<string, string>([['openai', 'sk-plain']]);
+        ports.keys = {
+            read: async (slot) => {
+                const value = plaintext.get(slot);
+                if (value) return value;
+                if (slot === 'openai-compatible') return '';
+                throw new Error('keyring unavailable');
+            },
+            write: async (slot, value) => { if (value) plaintext.set(slot, value); else plaintext.delete(slot); },
+        };
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('copied');
+        expect(Object.fromEntries(plaintext)).toEqual({ 'openai-compatible': 'sk-plain' });
+        expect(settings().migrations?.aiCompatibleCredentialCopied).toBe(true);
+    });
+
+    it('leaves no legacy plain OpenAI copy behind with the shared key store', async () => {
+        const storage = new Map<string, string>([['mindwtr-ai-key:openai', 'sk-legacy']]);
+        const secrets = new Map<string, string>();
+        const keyStore = createAIKeyStore({
+            storage: {
+                getItem: async (key) => storage.get(key) ?? null,
+                setItem: async (key, value) => { storage.set(key, value); },
+                removeItem: async (key) => { storage.delete(key); },
+            },
+            secrets: {
+                getItem: async (key) => secrets.get(key) ?? null,
+                setItem: async (key, value) => { secrets.set(key, value); },
+                deleteItem: async (key) => { secrets.delete(key); },
+            },
+            vault: {
+                isSecureStoreAvailable: async () => true,
+                getSessionSecret: () => null,
+                setSessionSecret: () => undefined,
+                deleteSessionSecret: () => undefined,
+                evacuateLegacySecretToSession: async () => undefined,
+            },
+        });
+        const { ports } = setup(migrated, {});
+        ports.keys = { read: (slot) => keyStore.load(slot), write: (slot, value) => keyStore.save(slot, value) };
+        expect(await runOpenAICompatibleDeviceStep(ports)).toBe('copied');
+        expect(storage.has('mindwtr-ai-key:openai')).toBe(false);
+        expect(Object.fromEntries(secrets)).toEqual({ 'mindwtr-ai-key_openai-compatible': 'sk-legacy' });
+    });
 
     it('moves a FOSS build on OpenAI to OpenAI-compatible, keeping its model, and then moves the key', async () => {
         const { ports, stored, settings } = setup({ ai: { provider: 'openai', model: 'qwen2.5' }, migrations: { aiProviderSplit: 'unchanged' } }, { openai: 'sk' }, { isFossBuild: true });

@@ -12,7 +12,10 @@ export async function startOpenAICompatibleDeviceStep(): Promise<void> {
             settings: () => useTaskStore.getState().settings,
             updateSettings: (updates) => useTaskStore.getState().updateSettings(updates),
             isFossBuild: false,
-            keys: { read: readAIKeyStrict, write: writeAIKeyStrict },
+            keys: {
+                read: (slot) => (slot === 'openai-compatible' ? readAIKeyStrict(slot).catch(() => '') : readAIKeyStrict(slot)),
+                write: writeAIKeyStrict,
+            },
         });
     } catch {
         await logWarn('OpenAI-compatible device step failed', { scope: 'ai' }).catch(() => undefined);

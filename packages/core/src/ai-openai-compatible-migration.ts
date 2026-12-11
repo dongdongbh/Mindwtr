@@ -50,7 +50,7 @@ async function copyOpenAIKeyToCompatible(
         }
         if (speechUsesOpenAI) return 'kept-for-speech';
         await keys.write('openai', '');
-        return 'copied';
+        return await keys.read('openai').catch(() => '') === official ? 'failed' : 'copied';
     } catch {
         return 'failed';
     }

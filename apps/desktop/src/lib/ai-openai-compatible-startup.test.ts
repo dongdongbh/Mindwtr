@@ -36,8 +36,20 @@ describe('startOpenAICompatibleDeviceStep', () => {
         const ports = stepMock.mock.calls[0][0] as OpenAICompatibleDeviceStepPorts;
         expect(ports.isFossBuild).toBe(false);
         expect(ports.consent).toBeUndefined();
-        expect(ports.keys.read).toBe(keyMocks.readAIKeyStrict);
         expect(ports.keys.write).toBe(keyMocks.writeAIKeyStrict);
+        keyMocks.readAIKeyStrict.mockResolvedValue('sk-plain');
+        await expect(ports.keys.read('openai')).resolves.toBe('sk-plain');
+        expect(keyMocks.readAIKeyStrict).toHaveBeenLastCalledWith('openai');
+    });
+
+    it('reads an unreadable OpenAI-compatible slot as empty, but never an unreadable OpenAI slot', async () => {
+        const { startOpenAICompatibleDeviceStep } = await loadStartup();
+        await startOpenAICompatibleDeviceStep();
+        const ports = stepMock.mock.calls[0][0] as OpenAICompatibleDeviceStepPorts;
+        keyMocks.readAIKeyStrict.mockRejectedValue(new Error('keyring unavailable'));
+
+        await expect(ports.keys.read('openai-compatible')).resolves.toBe('');
+        await expect(ports.keys.read('openai')).rejects.toThrow('keyring unavailable');
     });
 
     it('never rejects when the step fails, and logs no error message', async () => {

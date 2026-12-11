@@ -2318,10 +2318,14 @@ where
 {
     let mut config = read_config_files_verified(config_path, secrets_path)?;
     let (key_name, plaintext) = ai_key_storage(&mut config, provider)?;
-    if let Some(value) = read_secret(key_name)? {
-        return Ok(value);
+    match read_secret(key_name) {
+        Ok(Some(value)) => Ok(value),
+        Ok(None) => Ok(plaintext.clone().unwrap_or_default()),
+        Err(error) => plaintext
+            .clone()
+            .filter(|value| !value.is_empty())
+            .ok_or(error),
     }
-    Ok(plaintext.clone().unwrap_or_default())
 }
 
 fn write_ai_key_strict_paths_with<WriteSecret>(
@@ -2331,7 +2335,7 @@ fn write_ai_key_strict_paths_with<WriteSecret>(
     value: Option<String>,
     keyring_available: bool,
     write_secret: WriteSecret,
-) -> Result<(), String>
+) -> Result<bool, String>
 where
     WriteSecret: FnOnce(&str, Option<String>) -> Result<(), String>,
 {
@@ -2340,13 +2344,11 @@ where
         .filter(|value| !value.is_empty());
     let mut config = read_config_files_verified(config_path, secrets_path)?;
     let (key_name, plaintext) = ai_key_storage(&mut config, provider)?;
-    if keyring_available {
-        write_secret(key_name, value)?;
-        *plaintext = None;
-    } else {
-        *plaintext = value;
-    }
-    write_config_files(config_path, secrets_path, &config)
+    let stored_in_keyring = keyring_available && write_secret(key_name, value.clone()).is_ok();
+    let plaintext_fallback = keyring_available && !stored_in_keyring && value.is_some();
+    *plaintext = if stored_in_keyring { None } else { value };
+    write_config_files(config_path, secrets_path, &config)?;
+    Ok(plaintext_fallback)
 }
 
 #[tauri::command(async)]
@@ -2367,14 +2369,18 @@ pub(crate) fn set_ai_key_strict(
     value: Option<String>,
 ) -> Result<(), String> {
     let _config_guard = lock_config_read_modify_write()?;
-    write_ai_key_strict_paths_with(
+    let plaintext_fallback = write_ai_key_strict_paths_with(
         &get_config_path(&app),
         &get_secrets_path(&app),
         &provider,
         value,
         keyring_enabled(),
         |key, secret| set_keyring_secret(&app, key, secret),
-    )
+    )?;
+    if plaintext_fallback {
+        emit_keyring_fallback_warning(&app, ai_key_label(&provider));
+    }
+    Ok(())
 }
 
 fn normalize_backend(value: &str) -> Option<&str> {
@@ -6053,17 +6059,23 @@ mod tests {
     }
 
     #[test]
-    fn strict_ai_key_read_fails_on_a_keyring_error_even_with_a_plaintext_value() {
+    fn strict_ai_key_read_falls_back_to_plaintext_on_a_keyring_error_and_fails_without_one() {
         let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml {
             ai_key_openai: Some("sk-plaintext".to_string()),
             ..AppConfigToml::default()
         });
 
-        let result = read_ai_key_strict_paths_with(&config_path, &secrets_path, "openai", |_| {
-            Err("keyring locked".to_string())
-        });
+        let with_plaintext =
+            read_ai_key_strict_paths_with(&config_path, &secrets_path, "openai", |_| {
+                Err("keyring locked".to_string())
+            });
+        let without_plaintext =
+            read_ai_key_strict_paths_with(&config_path, &secrets_path, "openai-compatible", |_| {
+                Err("keyring locked".to_string())
+            });
 
-        assert_eq!(result, Err("keyring locked".to_string()));
+        assert_eq!(with_plaintext, Ok("sk-plaintext".to_string()));
+        assert_eq!(without_plaintext, Err("keyring locked".to_string()));
     }
 
     #[test]
@@ -6136,21 +6148,34 @@ mod tests {
     }
 
     #[test]
-    fn strict_ai_key_write_fails_on_a_keyring_error_without_a_plaintext_fallback() {
-        let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml::default());
+    fn strict_ai_key_write_falls_back_to_plaintext_on_a_keyring_error() {
+        let (_dir, config_path, secrets_path) = seeded_ai_key_paths(AppConfigToml {
+            ai_key_openai: Some("sk-official".to_string()),
+            ..AppConfigToml::default()
+        });
 
-        let result = write_ai_key_strict_paths_with(
+        write_ai_key_strict_paths_with(
             &config_path,
             &secrets_path,
             "openai-compatible",
             Some("sk-local".to_string()),
             true,
             |_, _| Err("keyring locked".to_string()),
-        );
+        )
+        .expect("plaintext fallback");
+        write_ai_key_strict_paths_with(
+            &config_path,
+            &secrets_path,
+            "openai",
+            None,
+            true,
+            |_, _| Err("keyring locked".to_string()),
+        )
+        .expect("plaintext clear");
 
-        assert_eq!(result, Err("keyring locked".to_string()));
         let config = read_config_files_verified(&config_path, &secrets_path).expect("read");
-        assert!(config.ai_key_openai_compatible.is_none());
+        assert_eq!(config.ai_key_openai_compatible.as_deref(), Some("sk-local"));
+        assert!(config.ai_key_openai.is_none());
     }
 
     #[test]
