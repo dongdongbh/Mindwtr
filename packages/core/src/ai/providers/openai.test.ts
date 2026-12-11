@@ -322,6 +322,18 @@ describe('openai structured outputs', () => {
         );
     });
 
+    it('treats the official endpoint written with another case or a trailing slash as official', async () => {
+        const fetchMock = vi.fn(async () => mockOpenAiSuccess());
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+        const provider = createOpenAIProvider({ provider: 'openai', endpoint: 'https://API.openai.com/v1/chat/completions/', apiKey: 'test-key', model: 'gpt-5.4-mini' });
+        await provider.clarifyTask({ title: 'Plan trip' });
+
+        expect(readBody(fetchMock).response_format).toEqual(expect.objectContaining({ type: 'json_schema' }));
+        await expect(createOpenAIProvider({ provider: 'openai', endpoint: 'https://api.openai.com/v1/chat/completions/', apiKey: '', model: 'gpt-5.4-mini' })
+            .clarifyTask({ title: 'Plan trip' })).rejects.toThrow('OpenAI API key is required.');
+    });
+
     it('uses json_object first on custom OpenAI-compatible endpoints', async () => {
         const fetchMock = vi.fn(async () => mockOpenAiSuccess());
         globalThis.fetch = fetchMock as unknown as typeof fetch;

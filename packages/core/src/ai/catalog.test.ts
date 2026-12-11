@@ -9,6 +9,7 @@ import {
     OPENAI_COPILOT_DEFAULT_MODEL,
     OPENAI_DEFAULT_MODEL,
     OPENAI_MODEL_OPTIONS,
+    isOfficialOpenAIBaseUrl,
     isOpenAIReasoningModel,
     resolveAnthropicModel,
     resolveGeminiModel,
@@ -100,6 +101,24 @@ describe('OpenAI reasoning model detection', () => {
         }
         for (const model of ['gpt-4o-mini', 'gpt-4.1', 'llama3.2', 'gpt-oss-20b']) {
             expect(isOpenAIReasoningModel(model)).toBe(false);
+        }
+    });
+});
+
+describe('isOfficialOpenAIBaseUrl', () => {
+    it('accepts a blank base URL and the official host with an empty, /v1 or chat completions path', () => {
+        for (const url of [undefined, null, '', '   ', 'https://api.openai.com', 'https://API.OpenAI.com/', 'https://api.openai.com/v1',
+            ' https://api.openai.com/v1/ ', 'https://api.openai.com/v1//', 'https://api.openai.com/v1/chat/completions',
+            'HTTPS://api.openai.com/v1/chat/completions/']) {
+            expect(isOfficialOpenAIBaseUrl(url)).toBe(true);
+        }
+    });
+
+    it('rejects every other host, scheme, port or path', () => {
+        for (const url of ['http://api.openai.com/v1', 'https://api.openai.com:443/v1', 'https://api.openai.com.evil.test/v1',
+            'https://eu.api.openai.com/v1', 'https://api.openai.com/v2', 'https://api.openai.com/v1/models',
+            'https://api.openai.com/v1?x=1', 'http://localhost:11434/v1', 'https://openrouter.ai/api/v1', 'api.openai.com/v1']) {
+            expect(isOfficialOpenAIBaseUrl(url)).toBe(false);
         }
     });
 });

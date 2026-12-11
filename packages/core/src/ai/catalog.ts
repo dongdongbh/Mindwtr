@@ -129,6 +129,17 @@ export function resolveAnthropicModel(model?: string | null): string {
     return RETIRED_ANTHROPIC_MODELS[id.toLowerCase()] ?? id;
 }
 
+const OFFICIAL_OPENAI_ORIGIN = 'https://api.openai.com';
+const OFFICIAL_OPENAI_PATHS = new Set(['', '/v1', '/v1/chat/completions']);
+
+export function isOfficialOpenAIBaseUrl(baseUrl?: string | null): boolean {
+    const trimmed = String(baseUrl ?? '').trim().replace(/\/+$/, '');
+    if (!trimmed) return true;
+    const origin = trimmed.slice(0, OFFICIAL_OPENAI_ORIGIN.length);
+    return origin.toLowerCase() === OFFICIAL_OPENAI_ORIGIN
+        && OFFICIAL_OPENAI_PATHS.has(trimmed.slice(OFFICIAL_OPENAI_ORIGIN.length));
+}
+
 export const DEFAULT_REASONING_EFFORT: AIReasoningEffort = 'low';
 
 

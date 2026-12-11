@@ -1,6 +1,7 @@
 
 
 
+import { isOfficialOpenAIBaseUrl } from './catalog';
 import { fetchTextWithTimeout } from './utils';
 
 export type ModelListProviderId = 'openai' | 'gemini' | 'anthropic';
@@ -51,11 +52,12 @@ const OPENAI_CHAT_EXCLUDE = /(embed|tts|audio|whisper|transcribe|realtime|image|
 const OPENAI_TRANSCRIBE_INCLUDE = /(whisper|transcribe)/i;
 
 async function fetchOpenAIModels(options: ResolvedOptions): Promise<string[]> {
-    const root = String(options.baseUrl || '').trim().replace(/\/+$/, '') || OPENAI_DEFAULT_ROOT;
+    const official = isOfficialOpenAIBaseUrl(options.baseUrl);
+    const root = official ? OPENAI_DEFAULT_ROOT : String(options.baseUrl).trim().replace(/\/+$/, '');
     const apiKey = String(options.apiKey || '').trim();
 
 
-    if (!apiKey && root === OPENAI_DEFAULT_ROOT) {
+    if (!apiKey && official) {
         throw new Error('OpenAI models request needs an API key or a base URL.');
     }
     const response = await fetchTextWithTimeout(

@@ -93,6 +93,12 @@ describe('fetchProviderModels: openai', () => {
         expect(calls[0].url).toBe('http://localhost:1234/v1/models');
     });
 
+    it('treats the official base URL written out in full as needing an API key', async () => {
+        const { fetchImpl, calls } = captureFetch(() => jsonResponse({ data: [] }));
+        await expect(fetchProviderModels('openai', { baseUrl: 'https://API.openai.com/v1/', fetchImpl })).rejects.toThrow(/API key/);
+        expect(calls).toHaveLength(0);
+    });
+
     it('throws without fetching when there is neither an API key nor a base URL', async () => {
         const { fetchImpl } = captureFetch(() => jsonResponse({ data: [] }));
 
