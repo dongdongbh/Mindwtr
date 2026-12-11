@@ -71,7 +71,7 @@ async function discoverModels<Result extends ModelChoices>(gate: DiscoveryGate,
         current();
         const credential = (await dependencies.readCredential() ?? '').trim();
         current();
-        const baseUrl = gate.provider === 'openai' ? gate.baseUrl?.trim() ?? '' : '';
+        const baseUrl = gate.provider === 'openai' || gate.provider === 'openai-compatible' ? gate.baseUrl?.trim() ?? '' : '';
         const kind = gate.kind(credential, baseUrl);
         if (!kind) return { ...fallback, status: 'unavailable' };
         const fetched = await fetchProviderModels(gate.provider, { apiKey: credential, baseUrl, kind,
@@ -88,7 +88,7 @@ async function discoverModels<Result extends ModelChoices>(gate: DiscoveryGate,
 
 export async function discoverNativeAITextModels(input: NativeAITextModelDiscoveryInput,
     dependencies: NativeAITextModelDiscoveryDependencies): Promise<NativeAITextModelDiscoveryResult> {
-    return discoverModels({ provider: input.provider, baseUrl: input.baseUrl, consent: input.consent,
+    return discoverModels({ provider: input.provider, baseUrl: input.provider === 'openai-compatible' ? input.baseUrl : undefined, consent: input.consent,
         aiEnabled: input.enabled, aiProvider: input.provider,
         kind: (credential, baseUrl) => canFetchAIChatModels({ isFossBuild: input.isFossBuild,
             provider: input.provider, apiKey: credential, baseUrl }) ? 'chat' : null,

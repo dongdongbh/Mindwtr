@@ -1,6 +1,6 @@
 import type { Area, TimeEstimate } from '../types';
 
-export type AIProviderId = 'gemini' | 'openai' | 'anthropic';
+export type AIProviderId = 'gemini' | 'openai' | 'anthropic' | 'openai-compatible';
 
 
 export type AIReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';

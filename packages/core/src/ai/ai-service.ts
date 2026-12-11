@@ -8,6 +8,7 @@ export function createAIProvider(config: AIProviderConfig): AIProvider {
         case 'gemini':
             return createGeminiProvider(config);
         case 'openai':
+        case 'openai-compatible':
             return createOpenAIProvider(config);
         case 'anthropic':
             return createAnthropicProvider(config);

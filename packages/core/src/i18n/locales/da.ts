@@ -1785,7 +1785,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiModel': 'Model',
     'settings.aiBaseUrl': 'Brugerdefineret OpenAI-kompatibel base URL',
     'settings.aiBaseUrlHint':
-        "Efterlad tom for officielle OpenAI. Indstil dette til lokale eller tredjeparts OpenAI-kompatible API'er såsom llama.cpp, Ollama, LM Studio, GLM eller vLLM.",
+        "Basis-URL til din OpenAI-kompatible server, f.eks. llama.cpp, Ollama, LM Studio, OpenRouter, GLM eller vLLM.",
     'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
     'settings.aiExtraBodyParams': 'Ekstra anmodningsparametre',
     'settings.aiExtraBodyParamsDesc': 'Valgfrit JSON-objekt flettet ind i OpenAI-kompatible anmodninger.',
@@ -1833,6 +1833,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiReasoningHint': 'Anvendes af GPT-5 modeller.',
     'settings.aiReasoningHintFoss': 'Anvendes af understøttede modeller.',
     'settings.aiProviderOpenAI': 'OpenAI',
+    'settings.aiProviderOpenAICompatible': 'OpenAI-kompatibel',
     'settings.aiProviderGemini': 'Gemini',
     'settings.aiProviderAnthropic': 'Antropisk (Claude)',
     'settings.aiEffortMinimalSaved': 'Gemt: Minimal',

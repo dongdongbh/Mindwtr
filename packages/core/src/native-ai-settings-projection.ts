@@ -27,7 +27,7 @@ export function buildNativeAISettingsProjection(settings: AppSettings) {
     if (timeout !== undefined && !AI_REQUEST_TIMEOUT_OPTIONS.some(option => option === timeout)) throw malformed();
 
     const state = resolveAISettingsScreenState({ ai: {
-        enabled: boolean(ai.enabled), provider: choice(ai.provider, ['openai', 'gemini', 'anthropic']),
+        enabled: boolean(ai.enabled), provider: choice(ai.provider, ['openai', 'gemini', 'anthropic', 'openai-compatible']),
         reasoningEffort: choice(ai.reasoningEffort, ['minimal', 'low', 'medium', 'high']),
         thinkingBudget: thinkingBudget as number | undefined, requestTimeoutSeconds: timeout as number | undefined,
         speechToText: { enabled: boolean(speech.enabled), provider: choice(speech.provider, ['openai', 'gemini', 'whisper', 'parakeet']),

@@ -14,6 +14,9 @@ export const ANTHROPIC_COPILOT_DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_GEMINI_THINKING_BUDGET = 0;
 export const DEFAULT_ANTHROPIC_THINKING_BUDGET = 0;
 
+export const OPENAI_COMPATIBLE_MODEL_OPTIONS = ['llama3.2', 'qwen2.5', 'mistral', 'phi-4-mini'];
+export const OPENAI_COMPATIBLE_DEFAULT_MODEL = OPENAI_COMPATIBLE_MODEL_OPTIONS[0];
+
 export const OPENAI_MODEL_OPTIONS = [
     OPENAI_FLAGSHIP_MODEL,
     OPENAI_SMART_MODEL,
@@ -152,9 +155,11 @@ export function getDefaultAIConfig(provider: AIProviderId): AIProviderConfig {
         model:
             provider === 'openai'
                 ? OPENAI_DEFAULT_MODEL
-                : provider === 'anthropic'
-                    ? ANTHROPIC_DEFAULT_MODEL
-                    : GEMINI_DEFAULT_MODEL,
+                : provider === 'openai-compatible'
+                    ? OPENAI_COMPATIBLE_DEFAULT_MODEL
+                    : provider === 'anthropic'
+                        ? ANTHROPIC_DEFAULT_MODEL
+                        : GEMINI_DEFAULT_MODEL,
         reasoningEffort: DEFAULT_REASONING_EFFORT,
         ...(provider === 'gemini' ? { thinkingBudget: DEFAULT_GEMINI_THINKING_BUDGET } : {}),
         ...(provider === 'anthropic' ? { thinkingBudget: DEFAULT_ANTHROPIC_THINKING_BUDGET } : {}),
@@ -163,12 +168,14 @@ export function getDefaultAIConfig(provider: AIProviderId): AIProviderConfig {
 
 export function getModelOptions(provider: AIProviderId): string[] {
     if (provider === 'openai') return OPENAI_MODEL_OPTIONS;
+    if (provider === 'openai-compatible') return OPENAI_COMPATIBLE_MODEL_OPTIONS;
     if (provider === 'anthropic') return ANTHROPIC_MODEL_OPTIONS;
     return GEMINI_MODEL_OPTIONS;
 }
 
 export function getDefaultCopilotModel(provider: AIProviderId): string {
     if (provider === 'openai') return OPENAI_COPILOT_DEFAULT_MODEL;
+    if (provider === 'openai-compatible') return OPENAI_COMPATIBLE_DEFAULT_MODEL;
     if (provider === 'anthropic') return ANTHROPIC_COPILOT_DEFAULT_MODEL;
     return GEMINI_COPILOT_DEFAULT_MODEL;
 }

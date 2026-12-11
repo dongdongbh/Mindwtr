@@ -4,6 +4,7 @@ import {
     buildAIConfig,
     buildCopilotConfig,
     formatOpenAIExtraBodyParams,
+    isAIKeyRequired,
     openAITranscribeLanguageFieldName,
     parseOpenAIExtraBodyParamsInput,
     resolveAIRequestTimeoutSeconds,
@@ -36,7 +37,7 @@ describe('ai-config endpoint mapping', () => {
     it('maps OpenAI base URL to chat completions endpoint', () => {
         const config = buildAIConfig(
             createSettings({
-                provider: 'openai',
+                provider: 'openai-compatible',
                 model: 'gpt-4o-mini',
                 baseUrl: 'http://localhost:11434/v1',
             }),
@@ -48,7 +49,7 @@ describe('ai-config endpoint mapping', () => {
     it('maps llama.cpp OpenAI-compatible base URL to chat completions endpoint', () => {
         const config = buildAIConfig(
             createSettings({
-                provider: 'openai',
+                provider: 'openai-compatible',
                 model: 'llama-3.2',
                 baseUrl: 'http://localhost:8080/v1',
             }),
@@ -60,7 +61,7 @@ describe('ai-config endpoint mapping', () => {
     it('keeps chat completions endpoint unchanged', () => {
         const config = buildAIConfig(
             createSettings({
-                provider: 'openai',
+                provider: 'openai-compatible',
                 model: 'gpt-4o-mini',
                 baseUrl: 'http://localhost:11434/v1/chat/completions/',
             }),
@@ -84,7 +85,7 @@ describe('ai-config endpoint mapping', () => {
     it('applies OpenAI endpoint mapping to copilot config', () => {
         const config = buildCopilotConfig(
             createSettings({
-                provider: 'openai',
+                provider: 'openai-compatible',
                 copilotModel: 'gpt-4o-mini',
                 baseUrl: 'http://localhost:1234/v1',
                 openAIExtraBodyParams: {
@@ -107,10 +108,10 @@ describe('ai-config endpoint mapping', () => {
         expect(config.reasoningEffort).toBe('low');
     });
 
-    it('passes OpenAI-compatible extra body params only for OpenAI provider configs', () => {
+    it('passes extra body params only for OpenAI-compatible provider configs', () => {
         const openAIConfig = buildAIConfig(
             createSettings({
-                provider: 'openai',
+                provider: 'openai-compatible',
                 model: 'glm-4.5-flash',
                 openAIExtraBodyParams: {
                     thinking: { type: 'disabled' },
@@ -133,6 +134,28 @@ describe('ai-config endpoint mapping', () => {
             'test-key',
         );
         expect(geminiConfig.extraBodyParams).toBeUndefined();
+    });
+
+    it('sends official OpenAI to the official endpoint and ignores a stored base URL and extra params', () => {
+        const ai: AiSettings = {
+            provider: 'openai',
+            model: 'gpt-6.1-terra',
+            copilotModel: 'gpt-6-luna',
+            baseUrl: 'http://localhost:11434/v1',
+            openAIExtraBodyParams: { thinking: { type: 'disabled' } },
+        };
+        for (const config of [buildAIConfig(createSettings(ai), 'test-key'), buildCopilotConfig(createSettings(ai), 'test-key')]) {
+            expect(config.provider).toBe('openai');
+            expect(config.endpoint).toBeUndefined();
+            expect(config.extraBodyParams).toBeUndefined();
+        }
+        expect(isAIKeyRequired(createSettings(ai))).toBe(true);
+    });
+
+    it('needs no API key only for an OpenAI-compatible provider with a base URL', () => {
+        expect(isAIKeyRequired(createSettings({ provider: 'openai-compatible', baseUrl: 'http://localhost:11434/v1' }))).toBe(false);
+        expect(isAIKeyRequired(createSettings({ provider: 'openai-compatible' }))).toBe(true);
+        expect(isAIKeyRequired(createSettings({ provider: 'gemini', baseUrl: 'http://localhost:11434/v1' }))).toBe(true);
     });
 
     it('parses OpenAI-compatible extra body params from JSON object input', () => {

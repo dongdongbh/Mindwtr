@@ -8,7 +8,7 @@ const fields = ['aiProvider', 'aiEnabled', 'staticAiModelOptions', 'aiReasoningE
     'speechProvider', 'speechMode', 'speechFieldStrategy', 'staticSpeechModelOptions'] as const;
 
 describe('private saved AI configuration projection', () => {
-    it.each(['openai', 'gemini', 'anthropic'] as const)('matches shared defaults and controls for %s without persisting them', (provider) => {
+    it.each(['openai', 'gemini', 'anthropic', 'openai-compatible'] as const)('matches shared defaults and controls for %s without persisting them', (provider) => {
         for (const settings of [{}, { ai: { provider, enabled: true, reasoningEffort: 'high', thinkingBudget: 2048,
             requestTimeoutSeconds: 120, speechToText: { enabled: true, provider: 'parakeet', mode: 'transcribe_only', fieldStrategy: 'title_only' } } }] as AppSettings[]) {
             const before = JSON.stringify(settings), shared = resolveAISettingsScreenState(settings, false);
@@ -48,7 +48,7 @@ describe('private saved AI configuration projection', () => {
     });
 
     it('bounds and copies every static catalog choice', () => {
-        for (const provider of ['openai', 'gemini', 'anthropic'] as const) {
+        for (const provider of ['openai', 'gemini', 'anthropic', 'openai-compatible'] as const) {
             const projection = buildNativeAISettingsProjection({ ai: { provider, thinkingBudget: 32768 } });
             expect(projection.aiThinkingBudget).toBe(32768);
             expect(JSON.stringify(projection).length).toBeLessThan(8192);

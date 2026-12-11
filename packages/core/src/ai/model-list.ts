@@ -4,7 +4,7 @@
 import { isOfficialOpenAIBaseUrl } from './catalog';
 import { fetchTextWithTimeout } from './utils';
 
-export type ModelListProviderId = 'openai' | 'gemini' | 'anthropic';
+export type ModelListProviderId = 'openai' | 'openai-compatible' | 'gemini' | 'anthropic';
 export type ModelListKind = 'chat' | 'transcription';
 
 export type FetchProviderModelsOptions = {
@@ -174,7 +174,7 @@ export function fetchProviderModels(
     options: FetchProviderModelsOptions = {}
 ): Promise<string[]> {
     const resolved = resolveOptions(options);
-    if (provider === 'openai') return fetchOpenAIModels(resolved);
+    if (provider === 'openai' || provider === 'openai-compatible') return fetchOpenAIModels(resolved);
     if (provider === 'gemini') return fetchGeminiModels(resolved);
     return fetchAnthropicModels(resolved);
 }

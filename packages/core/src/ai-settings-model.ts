@@ -11,6 +11,7 @@ import {
     getDefaultAIConfig,
     getDefaultCopilotModel,
     getModelOptions,
+    OPENAI_COMPATIBLE_MODEL_OPTIONS,
 } from './ai/catalog';
 import { DEFAULT_OPENAI_TRANSCRIBE_MODEL, resolveAIRequestTimeoutSeconds } from './ai-config';
 import { resolveI18nText, type I18nTemplateValues } from './i18n';
@@ -24,8 +25,8 @@ type Translate = (key: string) => string;
 export const AI_PROVIDER_CONSENT_KEY = 'mindwtr-ai-provider-consent-v1';
 
 
-export const FOSS_LOCAL_LLM_MODEL_OPTIONS = ['llama3.2', 'qwen2.5', 'mistral', 'phi-4-mini'];
-export const FOSS_LOCAL_LLM_COPILOT_OPTIONS = ['llama3.2', 'qwen2.5', 'mistral', 'phi-4-mini'];
+export const FOSS_LOCAL_LLM_MODEL_OPTIONS = [...OPENAI_COMPATIBLE_MODEL_OPTIONS];
+export const FOSS_LOCAL_LLM_COPILOT_OPTIONS = [...OPENAI_COMPATIBLE_MODEL_OPTIONS];
 
 
 const MOBILE_WHISPER_MODEL_IDS = new Set(['whisper-tiny', 'whisper-tiny.en', 'whisper-base', 'whisper-base.en']);
@@ -46,7 +47,7 @@ export type SpeechProviderChoice = 'openai' | 'gemini' | 'whisper';
 
 export function resolveAISettingsScreenState(settings: AppSettings, isFossBuild: boolean) {
     const ai = settings.ai;
-    const aiProvider = (isFossBuild ? 'openai' : (ai?.provider ?? 'openai')) as AIProviderId;
+    const aiProvider = (isFossBuild && ai?.provider !== 'openai-compatible' ? 'openai' : (ai?.provider ?? 'openai')) as AIProviderId;
     const aiModel = ai?.model ?? (isFossBuild ? FOSS_LOCAL_LLM_MODEL_OPTIONS[0] : getDefaultAIConfig(aiProvider).model);
     const aiThinkingBudget = ai?.thinkingBudget ?? getDefaultAIConfig(aiProvider).thinkingBudget ?? 0;
     const speech = ai?.speechToText ?? {};
@@ -101,18 +102,24 @@ type AISettingsTranslators = { t: Translate; tr: (key: string, values?: I18nTemp
 
 export const createAISettingsTranslator = (t: Translate) => (key: string, values?: I18nTemplateValues) => resolveI18nText(t, key, { values });
 
+const isLocalOpenAIProvider = (provider: AIProviderId, isFossBuild: boolean): boolean => (
+    provider === 'openai-compatible' || (isFossBuild && provider === 'openai')
+);
+
 export function getAIProviderLabel(provider: AIProviderId, isFossBuild: boolean, { t, tr }: AISettingsTranslators): string {
-    return isFossBuild && provider === 'openai'
-        ? tr('settings.aiMobile.localCustomOpenaiCompatible')
-        : provider === 'openai'
-            ? t('settings.aiProviderOpenAI')
-            : provider === 'gemini'
-                ? t('settings.aiProviderGemini')
-                : t('settings.aiProviderAnthropic');
+    return provider === 'openai-compatible'
+        ? t('settings.aiProviderOpenAICompatible')
+        : isFossBuild && provider === 'openai'
+            ? tr('settings.aiMobile.localCustomOpenaiCompatible')
+            : provider === 'openai'
+                ? t('settings.aiProviderOpenAI')
+                : provider === 'gemini'
+                    ? t('settings.aiProviderGemini')
+                    : t('settings.aiProviderAnthropic');
 }
 
 export function getAIProviderPolicyUrl(provider: AIProviderId, isFossBuild: boolean): string {
-    return isFossBuild && provider === 'openai'
+    return isLocalOpenAIProvider(provider, isFossBuild)
         ? ''
         : provider === 'openai'
             ? 'https://openai.com/policies/privacy-policy'
@@ -128,7 +135,7 @@ export function getAIConsentPrompt(provider: AIProviderId, isFossBuild: boolean,
     const { tr } = translators;
     return {
         title: tr('settings.aiMobile.enableAiFeatures'),
-        message: isFossBuild && provider === 'openai'
+        message: isLocalOpenAIProvider(provider, isFossBuild)
             ? tr('settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes')
             : tr('settings.aiMobile.aiAssistantPrivacyPromptForProvider', {
                 provider: getAIProviderLabel(provider, isFossBuild, translators),
@@ -225,6 +232,13 @@ export const needsFossAIProviderReset = (provider: string | undefined, isFossBui
     isFossBuild && ((provider ?? 'openai') as AIProviderId) !== 'openai'
 );
 
+export function getFossAIProviderCorrection(provider: AIProviderId | undefined, isFossBuild: boolean): Partial<AISettings> | null {
+    if (!isFossBuild || provider === 'openai-compatible') return null;
+    return (provider ?? 'openai') === 'openai'
+        ? { provider: 'openai-compatible' }
+        : getAIProviderDefaultsPatch('openai-compatible', isFossBuild);
+}
+
 
 export function getFossSpeechCorrection(stored: Pick<SpeechSettings, 'provider' | 'model'> | undefined, isFossBuild: boolean): Partial<SpeechSettings> | null {
     if (!isFossBuild) return null;
@@ -243,7 +257,7 @@ export function getFossSpeechCorrection(stored: Pick<SpeechSettings, 'provider' 
 export const canFetchAIChatModels = (input: { isFossBuild: boolean; provider: AIProviderId; apiKey: string; baseUrl: string }): boolean => (
     input.isFossBuild
         ? Boolean(input.baseUrl)
-        : Boolean(input.apiKey) || (input.provider === 'openai' && Boolean(input.baseUrl))
+        : Boolean(input.apiKey) || ((input.provider === 'openai' || input.provider === 'openai-compatible') && Boolean(input.baseUrl))
 );
 
 

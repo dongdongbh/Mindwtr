@@ -39,9 +39,18 @@ describe('native selected assistant model discovery', () => {
         expect(deps.readCredential).toHaveBeenCalledTimes(1); expect(deps.fetch).not.toHaveBeenCalled();
     });
 
-    it('uses a keyless custom OpenAI root without a Bearer header and refreshes uncached', async () => {
+    it('ignores a stored base URL for official OpenAI and asks the official root only with a credential', async () => {
         const deps = { ...fixture(), readCredential: vi.fn(async () => null) };
-        const selected = input({ baseUrl: '  http://localhost:8123/v1/  ' });
+        expect((await discoverNativeAITextModels(input({ baseUrl: 'http://localhost:8123/v1' }), deps)).status).toBe('unavailable');
+        expect(deps.fetch).not.toHaveBeenCalled();
+        const keyed = fixture();
+        expect((await discoverNativeAITextModels(input({ baseUrl: 'http://localhost:8123/v1' }), keyed)).status).toBe('loaded');
+        expect(keyed.fetch.mock.calls[0][0]).toBe('https://api.openai.com/v1/models');
+    });
+
+    it('uses a keyless OpenAI-compatible root without a Bearer header and refreshes uncached', async () => {
+        const deps = { ...fixture(), readCredential: vi.fn(async () => null) };
+        const selected = input({ provider: 'openai-compatible', baseUrl: '  http://localhost:8123/v1/  ' });
         expect((await discoverNativeAITextModels(selected, deps)).status).toBe('loaded');
         expect((await discoverNativeAITextModels(selected, deps)).status).toBe('loaded');
         expect(deps.fetch).toHaveBeenCalledTimes(2);

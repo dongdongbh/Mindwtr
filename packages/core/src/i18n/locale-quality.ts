@@ -62,6 +62,7 @@ export const allowedEnglishMirrorTerms = [
     'llama.cpp',
     'Ollama',
     'LM Studio',
+    'OpenRouter',
     'GLM',
     'vLLM',
     'Whisper',

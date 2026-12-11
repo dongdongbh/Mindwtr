@@ -202,15 +202,16 @@ export const parseOpenAIExtraBodyParamsInput = (input: string): OpenAIExtraBodyP
     }
 };
 
+const resolveCompatibleRequestFields = (settings: AppData['settings'], provider: AIProviderId) => (
+    provider === 'openai-compatible'
+        ? { endpoint: resolveOpenAIEndpoint(settings.ai?.baseUrl), extraBodyParams: normalizeOpenAIExtraBodyParams(settings.ai?.openAIExtraBodyParams) }
+        : { endpoint: undefined, extraBodyParams: undefined }
+);
+
 export function buildAIConfig(settings: AppData['settings'], apiKey: string): AIProviderConfig {
     const provider = (settings.ai?.provider ?? 'openai') as AIProviderId;
     const defaults = getDefaultAIConfig(provider);
-    const endpoint = provider === 'openai'
-        ? resolveOpenAIEndpoint(settings.ai?.baseUrl)
-        : undefined;
-    const extraBodyParams = provider === 'openai'
-        ? normalizeOpenAIExtraBodyParams(settings.ai?.openAIExtraBodyParams)
-        : undefined;
+    const { endpoint, extraBodyParams } = resolveCompatibleRequestFields(settings, provider);
     return {
         provider,
         apiKey,
@@ -227,17 +228,12 @@ export function buildAIConfig(settings: AppData['settings'], apiKey: string): AI
 export function isAIKeyRequired(settings: AppData['settings'] | undefined): boolean {
     if (isSandboxMode()) return false;
     const config = buildAIConfig(settings ?? {}, '');
-    return !(config.provider === 'openai' && Boolean(config.endpoint));
+    return !(config.provider === 'openai-compatible' && Boolean(config.endpoint));
 }
 
 export function buildCopilotConfig(settings: AppData['settings'], apiKey: string): AIProviderConfig {
     const provider = (settings.ai?.provider ?? 'openai') as AIProviderId;
-    const endpoint = provider === 'openai'
-        ? resolveOpenAIEndpoint(settings.ai?.baseUrl)
-        : undefined;
-    const extraBodyParams = provider === 'openai'
-        ? normalizeOpenAIExtraBodyParams(settings.ai?.openAIExtraBodyParams)
-        : undefined;
+    const { endpoint, extraBodyParams } = resolveCompatibleRequestFields(settings, provider);
     return {
         provider,
         apiKey,

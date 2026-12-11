@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createAIKeyStore } from './ai-config';
 import {
+    canFetchAIChatModels,
+    getAIConsentPrompt,
     getAIProviderDefaultsPatch,
+    getAIProviderLabel,
+    getAIProviderPolicyUrl,
+    getFossAIProviderCorrection,
     getFossSpeechCorrection,
     getSpeechModelListKind,
     readAIProviderConsent,
@@ -81,9 +86,37 @@ describe('AI settings screen rules', () => {
         const state = resolveAISettingsScreenState({ ai: { provider: 'gemini', speechToText: { provider: 'openai' } } }, true);
         expect(state.aiProvider).toBe('openai');
         expect(state.aiModel).toBe('llama3.2');
+        expect(resolveAISettingsScreenState({ ai: { provider: 'openai-compatible' } }, true).aiProvider).toBe('openai-compatible');
         expect(state.speechProvider).toBe('whisper');
         expect(getFossSpeechCorrection({ provider: 'openai' }, true)).toEqual({ provider: 'whisper', model: 'whisper-tiny' });
         expect(getFossSpeechCorrection({ provider: 'whisper', model: 'whisper-base' }, true)).toBeNull();
+    });
+
+    it('moves a FOSS build to OpenAI-compatible, keeping the model of a stored OpenAI provider', () => {
+        expect(getFossAIProviderCorrection('openai', true)).toEqual({ provider: 'openai-compatible' });
+        expect(getFossAIProviderCorrection(undefined, true)).toEqual({ provider: 'openai-compatible' });
+        expect(getFossAIProviderCorrection('openai-compatible', true)).toBeNull();
+        expect(getFossAIProviderCorrection('gemini', true)).toEqual({
+            provider: 'openai-compatible', model: 'llama3.2', copilotModel: 'llama3.2', reasoningEffort: 'low', thinkingBudget: 0,
+        });
+        expect(getFossAIProviderCorrection('gemini', false)).toBeNull();
+    });
+
+    it('names OpenAI-compatible apart from official OpenAI, with no provider policy link', () => {
+        const t = (key: string) => key;
+        const translators = { t, tr: t };
+        expect(getAIProviderLabel('openai-compatible', false, translators)).toBe('settings.aiProviderOpenAICompatible');
+        expect(getAIProviderLabel('openai', false, translators)).toBe('settings.aiProviderOpenAI');
+        expect(getAIProviderLabel('openai', true, translators)).toBe('settings.aiMobile.localCustomOpenaiCompatible');
+        expect(getAIProviderPolicyUrl('openai-compatible', false)).toBe('');
+        expect(getAIProviderPolicyUrl('openai', false)).toBe('https://openai.com/policies/privacy-policy');
+        expect(getAIConsentPrompt('openai-compatible', false, translators).message).toBe('settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes');
+    });
+
+    it('fetches chat models without a key only for an OpenAI request with a base URL', () => {
+        expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai-compatible', apiKey: '', baseUrl: 'http://x' })).toBe(true);
+        expect(canFetchAIChatModels({ isFossBuild: false, provider: 'gemini', apiKey: '', baseUrl: 'http://x' })).toBe(false);
+        expect(canFetchAIChatModels({ isFossBuild: false, provider: 'openai', apiKey: 'k', baseUrl: '' })).toBe(true);
     });
 
     it('gives a provider its defaults', () => {

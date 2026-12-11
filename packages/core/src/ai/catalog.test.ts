@@ -9,6 +9,9 @@ import {
     OPENAI_COPILOT_DEFAULT_MODEL,
     OPENAI_DEFAULT_MODEL,
     OPENAI_MODEL_OPTIONS,
+    getDefaultAIConfig,
+    getDefaultCopilotModel,
+    getModelOptions,
     isOfficialOpenAIBaseUrl,
     isOpenAIReasoningModel,
     resolveAnthropicModel,
@@ -120,5 +123,13 @@ describe('isOfficialOpenAIBaseUrl', () => {
             'https://api.openai.com/v1?x=1', 'http://localhost:11434/v1', 'https://openrouter.ai/api/v1', 'api.openai.com/v1']) {
             expect(isOfficialOpenAIBaseUrl(url)).toBe(false);
         }
+    });
+});
+
+describe('OpenAI-compatible catalog', () => {
+    it('suggests local model ids instead of the official OpenAI lineup', () => {
+        expect(getModelOptions('openai-compatible')).toEqual(['llama3.2', 'qwen2.5', 'mistral', 'phi-4-mini']);
+        expect(getDefaultAIConfig('openai-compatible')).toEqual({ provider: 'openai-compatible', apiKey: '', model: 'llama3.2', reasoningEffort: 'low' });
+        expect(getDefaultCopilotModel('openai-compatible')).toBe('llama3.2');
     });
 });
