@@ -214,6 +214,10 @@ const compactBackupSettings = (settings: AppData['settings']): AppData['settings
     if (settings.ai?.provider === 'openai-compatible') {
         settings = { ...settings, ai: { ...settings.ai, provider: toSyncedAIProvider(settings.ai.provider) } };
     }
+    if (settings.migrations && ('aiProviderSplit' in settings.migrations || 'aiCompatibleCredentialCopied' in settings.migrations)) {
+        const { aiProviderSplit: _split, aiCompatibleCredentialCopied: _copied, ...migrations } = settings.migrations;
+        settings = { ...settings, migrations };
+    }
     const pendingRemoteDeletes = settings.attachments?.pendingRemoteDeletes;
     if (!pendingRemoteDeletes?.length) return settings;
     return {

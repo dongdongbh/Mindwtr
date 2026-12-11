@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { migrateOpenAICompatibleSettings } from './ai-openai-compatible-migration';
 import { prepareRestoredBackupDataForSync, serializeBackupData } from './backup-transfer';
 import { normalizeAiSettingsForSync } from './store-helpers';
 import { mergeAppData } from './sync';
@@ -107,6 +108,19 @@ describe('OpenAI-compatible never leaves the device', () => {
         const third = mergeAppData(second, JSON.parse(secondRemote) as AppData);
         expect(third.settings).toEqual(second.settings);
         expect(JSON.stringify(sanitizeAppDataForRemote(third))).toBe(secondRemote);
+    });
+
+    it('a backup carries no split markers, so a device that restores it on an old version still migrates after the upgrade', () => {
+        const backupText = serializeBackupData(appData({
+            ai: { provider: 'openai', baseUrl: LOCAL_URL },
+            migrations: { aiProviderSplit: 'unchanged', aiCompatibleCredentialCopied: true, version: 1 },
+        }));
+        const restoredByOldVersion = JSON.parse(backupText) as AppData;
+        expect(restoredByOldVersion.settings.migrations).toEqual({ version: 1 });
+        expect(migrateOpenAICompatibleSettings(restoredByOldVersion.settings)).toMatchObject({
+            ai: { provider: 'openai-compatible', baseUrl: LOCAL_URL },
+            migrations: { version: 1, aiProviderSplit: 'compatible' },
+        });
     });
 
     it('a restored backup resolves its provider on this device and keeps this device\'s split markers', () => {
