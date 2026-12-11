@@ -88,12 +88,12 @@ use audio::{
 use attachment_installer::install_attachment_download;
 use autostart::{get_launch_at_startup_enabled, set_launch_at_startup_enabled};
 use config::{
-    check_obsidian_vault_marker, expand_obsidian_vault_scope, get_ai_key, get_cloud_config,
-    get_external_calendars, get_obsidian_config, get_sync_backend, get_sync_cloud_provider,
-    get_sync_cloud_provider_state, get_sync_configuration_snapshot, get_webdav_config,
-    get_webdav_password, list_obsidian_vaults, read_external_calendar_file, set_ai_key,
-    set_cloud_config, set_external_calendars, set_network_proxy, set_obsidian_config,
-    set_sync_backend, set_sync_cloud_provider, set_webdav_config,
+    check_obsidian_vault_marker, expand_obsidian_vault_scope, get_ai_key, get_ai_key_strict,
+    get_cloud_config, get_external_calendars, get_obsidian_config, get_sync_backend,
+    get_sync_cloud_provider, get_sync_cloud_provider_state, get_sync_configuration_snapshot,
+    get_webdav_config, get_webdav_password, list_obsidian_vaults, read_external_calendar_file,
+    set_ai_key, set_ai_key_strict, set_cloud_config, set_external_calendars, set_network_proxy,
+    set_obsidian_config, set_sync_backend, set_sync_cloud_provider, set_webdav_config,
 };
 use email_capture::{
     email_capture_commit, email_capture_poll, get_email_capture_config, set_email_capture_config,
@@ -210,6 +210,7 @@ const KEYRING_WEB_DAV_PASSWORD: &str = "webdav_password";
 const KEYRING_CLOUD_TOKEN: &str = "cloud_token";
 const KEYRING_DROPBOX_TOKENS: &str = "dropbox_tokens";
 const KEYRING_AI_OPENAI: &str = "ai_key_openai";
+const KEYRING_AI_OPENAI_COMPATIBLE: &str = "ai_key_openai_compatible";
 const KEYRING_AI_ANTHROPIC: &str = "ai_key_anthropic";
 const KEYRING_AI_GEMINI: &str = "ai_key_gemini";
 const KEYRING_EMAIL_CAPTURE_PASSWORD: &str = "email_capture_password";
@@ -611,6 +612,8 @@ struct AppConfigToml {
     external_calendars: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     ai_key_openai: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ai_key_openai_compatible: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     ai_key_anthropic: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2337,6 +2340,8 @@ pub fn run() {
             acknowledge_close_request,
             get_ai_key,
             set_ai_key,
+            get_ai_key_strict,
+            set_ai_key_strict,
             get_sync_path,
             clear_sync_path,
             set_sync_path,

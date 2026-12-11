@@ -10464,6 +10464,7 @@ mod tests {
         let functions: &[(&str, &str, &str)] = &[
             ("config.rs", config_source, "get_ai_key"),
             ("config.rs", config_source, "set_ai_key"),
+            ("config.rs", config_source, "set_ai_key_strict"),
             ("config.rs", config_source, "get_sync_backend"),
             ("config.rs", config_source, "get_sync_cloud_provider"),
             ("config.rs", config_source, "get_sync_cloud_provider_state"),
