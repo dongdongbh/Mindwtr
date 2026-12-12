@@ -62,7 +62,15 @@ const relativeTasks = [
     task(57, 'Started six days ago', { startTime: '2026-09-29T14:00:00.000Z' }),
     task(58, 'Starts in six days', { startTime: '2026-10-11T14:00:00.000Z' }),
 ];
-const taskSets = { text: textTasks, metadata: metadataTasks, dates: dateTasks, lifecycle: lifecycleTasks, relative: relativeTasks };
+const unicodeTasks = [
+    task(60, '\u{1D683}\u{1D68A}\u{1D69C}\u{1D694} list'),
+    task(61, 'Task list'),
+    task(62, '\uFF34\uFF41\uFF53\uFF4B board', { location: '\uFF2F\uFF46\uFF46\uFF49\uFF43\uFF45' }),
+    task(63, 'Review \uFB01le'),
+    task(64, '\u660E\u5929\u4F1A\u8BAE'),
+    task(65, 'Caf\u00E9 menu'),
+];
+const taskSets = { text: textTasks, metadata: metadataTasks, dates: dateTasks, lifecycle: lifecycleTasks, relative: relativeTasks, unicode: unicodeTasks };
 const cases: { name: string; query: string; taskSet: keyof typeof taskSets; expectedIds: string[] }[] = [];
 const add = (name: string, query: string, taskSet: keyof typeof taskSets) => {
     cases.push({ name, query, taskSet,
@@ -136,6 +144,15 @@ for (const [name, query] of [
     ['dates-yesterday', 'date:yesterday'],
     ['dates-signed-past-years', 'date:>=-1y'],
 ]) add(name, query, 'relative');
+for (const [name, query] of [
+    ['styled-text-plain-query', 'task'],
+    ['plain-text-styled-query', '\u{1D683}\u{1D68A}\u{1D69C}\u{1D694}'],
+    ['plain-text-fullwidth-query', '\uFF34\uFF41\uFF53\uFF4B'],
+    ['ligature-text-plain-query', 'file'],
+    ['fullwidth-location', 'where:office'],
+    ['cjk-text', '\u4F1A\u8BAE'],
+    ['accent-kept-distinct', 'cafe'],
+]) add(name, query, 'unicode');
 add('deleted-exclusion-empty-query', '', 'lifecycle');
 add('deleted-exclusion-status', 'status:inbox', 'lifecycle');
 add('deleted-exclusion-negation', '-status:done', 'lifecycle');

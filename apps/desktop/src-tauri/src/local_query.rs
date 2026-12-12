@@ -2,6 +2,7 @@ use crate::local_api::valid_iso_date_like;
 use serde_json::{Map, Value};
 use time::format_description::well_known::Rfc3339;
 use time::{Date, Duration, Month, OffsetDateTime, PrimitiveDateTime, Time};
+use unicode_normalization::UnicodeNormalization;
 
 pub(crate) const TASK_QUERY_FIELDS: &[&str] = &[
     "status",
@@ -63,8 +64,11 @@ fn text<'a>(value: &'a Value, field: &str) -> &'a str {
 fn present(value: &Value, field: &str) -> bool {
     !text(value, field).is_empty()
 }
+fn search_text(value: &str) -> String {
+    value.nfkc().collect::<String>().to_lowercase()
+}
 fn contains(haystack: &str, needle: &str) -> bool {
-    !haystack.is_empty() && haystack.to_lowercase().contains(&needle.to_lowercase())
+    !haystack.is_empty() && search_text(haystack).contains(&search_text(needle))
 }
 fn truthy(value: &Value) -> bool {
     match value {

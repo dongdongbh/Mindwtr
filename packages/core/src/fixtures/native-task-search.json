@@ -401,6 +401,63 @@
         "updatedAt": "2026-10-01T12:00:00.000Z",
         "startTime": "2026-10-11T14:00:00.000Z"
       }
+    ],
+    "unicode": [
+      {
+        "id": "10000000-0000-4000-8000-000000000060",
+        "title": "𝚃𝚊𝚜𝚔 list",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000061",
+        "title": "Task list",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000062",
+        "title": "Ｔａｓｋ board",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z",
+        "location": "Ｏｆｆｉｃｅ"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000063",
+        "title": "Review ﬁle",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000064",
+        "title": "明天会议",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "10000000-0000-4000-8000-000000000065",
+        "title": "Café menu",
+        "status": "next",
+        "tags": [],
+        "contexts": [],
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "updatedAt": "2026-10-01T12:00:00.000Z"
+      }
     ]
   },
   "cases": [
@@ -967,6 +1024,66 @@
         "10000000-0000-4000-8000-000000000057",
         "10000000-0000-4000-8000-000000000058"
       ]
+    },
+    {
+      "name": "styled-text-plain-query",
+      "query": "task",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000060",
+        "10000000-0000-4000-8000-000000000061",
+        "10000000-0000-4000-8000-000000000062"
+      ]
+    },
+    {
+      "name": "plain-text-styled-query",
+      "query": "𝚃𝚊𝚜𝚔",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000060",
+        "10000000-0000-4000-8000-000000000061",
+        "10000000-0000-4000-8000-000000000062"
+      ]
+    },
+    {
+      "name": "plain-text-fullwidth-query",
+      "query": "Ｔａｓｋ",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000060",
+        "10000000-0000-4000-8000-000000000061",
+        "10000000-0000-4000-8000-000000000062"
+      ]
+    },
+    {
+      "name": "ligature-text-plain-query",
+      "query": "file",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000063"
+      ]
+    },
+    {
+      "name": "fullwidth-location",
+      "query": "where:office",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000062"
+      ]
+    },
+    {
+      "name": "cjk-text",
+      "query": "会议",
+      "taskSet": "unicode",
+      "expectedIds": [
+        "10000000-0000-4000-8000-000000000064"
+      ]
+    },
+    {
+      "name": "accent-kept-distinct",
+      "query": "cafe",
+      "taskSet": "unicode",
+      "expectedIds": []
     },
     {
       "name": "deleted-exclusion-empty-query",
