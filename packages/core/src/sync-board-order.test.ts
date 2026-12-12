@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeAppData, mergeAppDataWithStats } from './sync';
 import { createMockTask, mockAppData } from './sync-test-utils';
+import { compactPurgedTaskTombstone } from './tombstone-compaction';
 import type { Task } from './types';
 
 const updatedAt = '2026-12-01T10:00:00.000Z';
@@ -31,6 +32,20 @@ describe('Board order across a peer that dropped the field', () => {
             const ordered = boardTask({ title, boardOrder: 1000 });
             const stripped = boardTask({ title });
             expect(mergeAppData(mockAppData([ordered]), mockAppData([stripped])).tasks[0].boardOrder).toBe(1000);
+        }
+    });
+
+    it('never puts a Board order back on a purged task from a deleted twin of the same revision', () => {
+        const deletedAt = '2026-12-01T10:00:00.000Z';
+        const purged = compactPurgedTaskTombstone(boardTask({ deletedAt, purgedAt: deletedAt }));
+        const deleted = boardTask({ deletedAt, boardOrder: 3000 });
+
+        for (const merged of [
+            mergeAppData(mockAppData([purged]), mockAppData([deleted])).tasks[0],
+            mergeAppData(mockAppData([deleted]), mockAppData([purged])).tasks[0],
+        ]) {
+            expect(merged.purgedAt).toBe(deletedAt);
+            expect(merged.boardOrder).toBeUndefined();
         }
     });
 
