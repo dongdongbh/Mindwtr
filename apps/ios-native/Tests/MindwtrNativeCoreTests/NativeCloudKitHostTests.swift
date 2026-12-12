@@ -41,6 +41,9 @@ private actor CloudKitHostSDK {
             if type == .section, readFault == .failed { throw HostFailure("Synthetic partial CloudKit query failure") }
             if type == .section, readFault == .malformed { return "{\"records\":[],\"partial\":true}" }
             return records[type.rawValue] ?? "[]"
+        case .fetchChanges:
+            calls.append("fetchChanges")
+            return #"{"changeToken":null,"deletedIDs":{},"records":{},"tokenExpired":false}"#
         case .saveRecords(let type, let json):
             calls.append("save:" + type.rawValue); writes.append(raw); records[type.rawValue] = json; return "[]"
         case .deleteRecords(let type, _): calls.append("delete:" + type.rawValue); writes.append(raw); return "null"

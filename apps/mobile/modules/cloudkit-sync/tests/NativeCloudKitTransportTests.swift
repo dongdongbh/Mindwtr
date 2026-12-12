@@ -19,6 +19,7 @@ final class NativeCloudKitTransportTests: XCTestCase {
         else if let op = operation as? CKFetchRecordsOperation { op.fetchRecordsResultBlock?(.failure(error)) }
         else if let op = operation as? CKModifyRecordsOperation { op.modifyRecordsResultBlock?(.failure(error)) }
         else if let op = operation as? CKModifyRecordZonesOperation { op.modifyRecordZonesResultBlock?(.failure(error)) }
+        else if let op = operation as? CKFetchRecordZoneChangesOperation { op.fetchRecordZoneChangesResultBlock?(.failure(error)) }
         else { XCTFail("Unexpected SDK operation") }
     }
 
@@ -123,6 +124,70 @@ final class NativeCloudKitTransportTests: XCTestCase {
                 XCTAssertTrue(records.isEmpty)
             } catch { XCTAssertTrue(matchedFailure) }
         }
+    }
+
+    func testChangeReadMapsDocumentRecordsAndDeletionsThroughTheOwnedRegistry() async throws {
+        let zone = CKRecordZone.ID(zoneName: "SyntheticZone", ownerName: CKCurrentUserDefaultName)
+        var scheduled = 0
+        let original = manager { operation in
+            scheduled += 1
+            DispatchQueue.global().async {
+                guard let op = operation as? CKFetchRecordZoneChangesOperation else {
+                    XCTFail("Zone change operation expected"); return
+                }
+                let task = CKRecord(recordType: "MindwtrTask", recordID: CKRecord.ID(recordName: "task-1", zoneID: zone))
+                task["title"] = "Synthetic" as CKRecordValue
+                task["rev"] = 4 as CKRecordValue
+                let asset = CKRecord(recordType: "MindwtrAttachment", recordID: CKRecord.ID(recordName: "asset-1", zoneID: zone))
+                op.recordWasChangedBlock?(task.recordID, .success(task))
+                op.recordWasChangedBlock?(asset.recordID, .success(asset))
+                op.recordWithIDWasDeletedBlock?(CKRecord.ID(recordName: "gone", zoneID: zone), "MindwtrProject")
+                op.fetchRecordZoneChangesResultBlock?(.success(()))
+            }
+        }
+        let transport = NativeCloudKitTransport(manager: original)
+        let raw = try await transport.fetchChanges(changeToken: nil)
+        let value = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(scheduled, 1)
+        XCTAssertEqual(original.operations.count, 0)
+        XCTAssertEqual(value["tokenExpired"] as? Bool, false)
+        XCTAssertTrue(value["changeToken"] is NSNull)
+        let records = try XCTUnwrap(value["records"] as? [String: [[String: Any]]])
+        XCTAssertEqual(records["MindwtrTask"]?.first?["id"] as? String, "task-1")
+        XCTAssertEqual(records["MindwtrTask"]?.first?["title"] as? String, "Synthetic")
+        XCTAssertEqual(records["MindwtrAttachment"]?.map { $0.keys.sorted() }, [["id"]])
+        XCTAssertEqual((value["deletedIDs"] as? [String: [String]])?["MindwtrProject"], ["gone"])
+    }
+
+    func testExpiredReadPositionAnswersTokenExpiredAndBadPositionsRefuseBeforeSDKAdmission() async throws {
+        var scheduled = 0
+        let original = manager { operation in
+            scheduled += 1
+            DispatchQueue.global().async {
+                guard let op = operation as? CKFetchRecordZoneChangesOperation else { XCTFail("Zone change operation expected"); return }
+                op.fetchRecordZoneChangesResultBlock?(.failure(self.ck(.changeTokenExpired)))
+            }
+        }
+        let transport = NativeCloudKitTransport(manager: original)
+        let raw = try await transport.fetchChanges(changeToken: nil)
+        let value = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(value["tokenExpired"] as? Bool, true)
+        for bad in ["not base64!", String(repeating: "A", count: 65_540)] {
+            do { _ = try await transport.fetchChanges(changeToken: bad); XCTFail("A bad read position must refuse") }
+            catch { XCTAssertEqual((error as? NativeCloudKitTransportError)?.code, .invalidInput) }
+        }
+        XCTAssertEqual(scheduled, 1)
+    }
+
+    func testZoneGoneDuringChangeReadKeepsTheStableZoneGoneCode() async throws {
+        let original = manager { operation in
+            DispatchQueue.global().async {
+                guard let op = operation as? CKFetchRecordZoneChangesOperation else { XCTFail("Zone change operation expected"); return }
+                op.fetchRecordZoneChangesResultBlock?(.failure(self.ck(.zoneNotFound)))
+            }
+        }
+        do { _ = try await NativeCloudKitTransport(manager: original).fetchChanges(changeToken: nil); XCTFail("A missing zone must fail") }
+        catch { XCTAssertEqual((error as? NativeCloudKitTransportError)?.code, .zoneGone) }
     }
 
     func testRegistryRetirementCancelsOwnedOperationsAndRefusesFurtherAdmission() throws {

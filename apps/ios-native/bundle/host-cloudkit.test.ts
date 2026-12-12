@@ -36,11 +36,12 @@ const fixture = (remote: Record<string, unknown> = snapshot(),
 const recordTypes = ['MindwtrTask', 'MindwtrProject', 'MindwtrSection', 'MindwtrArea', 'MindwtrPerson', 'MindwtrSettings'];
 
 describe('foreground native CloudKit records adapter', () => {
-    it('reads all six types every cycle and retains imported record identities and settings', async () => {
+    it('reads all six types until a read position is committed and retains imported record identities and settings', async () => {
         const { port, calls, signals } = fixture(), controller = new AbortController();
         expect(await port.read({ signal: controller.signal })).toEqual(data());
         expect(await port.read({ signal: controller.signal })).toEqual(data());
-        expect(calls).toEqual([...recordTypes, ...recordTypes].map((recordType) => ({ op: 'fetchAllRecords', recordType })));
+        const fullRead = [{ op: 'fetchChanges', changeToken: null }, ...recordTypes.map((recordType) => ({ op: 'fetchAllRecords', recordType }))];
+        expect(calls).toEqual([...fullRead, ...fullRead]);
         expect(signals.every((signal) => signal === controller.signal)).toBe(true);
     });
 
@@ -116,12 +117,14 @@ describe('foreground native CloudKit records adapter', () => {
         const failure = new Error('Synthetic partial query failure'), calls: NativeCloudKitRequest[] = [];
         const port = createNativeCloudKitRecords(async (request) => {
             calls.push(request);
+            if (request.op === 'fetchChanges') return JSON.stringify({ tokenExpired: false, changeToken: null, records: {}, deletedIDs: {} });
             if (request.op !== 'fetchAllRecords') throw new Error('Unexpected write');
             if (request.recordType === 'MindwtrSection') throw failure;
             return JSON.stringify(snapshot()[request.recordType]);
         });
         await expect(port.read()).rejects.toBe(failure);
-        expect(calls).toEqual(recordTypes.slice(0, 3).map((recordType) => ({ op: 'fetchAllRecords', recordType })));
+        expect(calls).toEqual([{ op: 'fetchChanges', changeToken: null },
+            ...recordTypes.slice(0, 3).map((recordType) => ({ op: 'fetchAllRecords', recordType }))]);
         await expect(createNativeCloudKitRecords(async () => '{').read()).rejects.toThrow();
         await expect(createNativeCloudKitRecords(async () => ' '.repeat(16 * 1024 * 1024 + 1)).read()).rejects.toThrow('invalid');
     });
@@ -229,7 +232,7 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(value);
             fake.calls.length = 0; fake.lines.length = 0;
             await fake.cycle(value);
-            expect(fake.calls.every((request) => request.op === 'fetchAllRecords')).toBe(true);
+            expect(fake.calls.every((request) => request.op === 'fetchAllRecords' || request.op === 'fetchChanges')).toBe(true);
             expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'skipped-unchanged', sentRows: '0', totalRows: '4' })]);
         });
 
@@ -249,7 +252,7 @@ describe('foreground native CloudKit records adapter', () => {
             fake.state.conflicts = [];
             fake.calls.length = 0;
             await fake.cycle(value);
-            expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['a', 'b'] },
+            expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['a'] },
                 { recordType: 'MindwtrProject', ids: ['project'] }, { recordType: 'MindwtrSettings', ids: ['settings'] }]);
         });
 
@@ -329,6 +332,151 @@ describe('foreground native CloudKit records adapter', () => {
             fake.calls.length = 0;
             await fake.cycle(value);
             expect(fake.saves().map((save) => save.recordType)).toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
+        });
+    });
+
+    describe('reads only what changed since the last committed read position (#1667)', () => {
+        const versioned = (id: string, rev = 1) => ({ ...task(id), rev, revBy: 'phone', updatedAt: `2026-11-${String(rev).padStart(2, '0')}T12:00:00.000Z` });
+        const library = (tasks: AppData['tasks']): AppData => ({
+            ...data(), tasks, sections: [], areas: [], people: [], settings: { gtd: { autoArchiveDays: 7 } },
+        });
+        const server = () => {
+            const remote: Record<string, Record<string, unknown>[]> = {};
+            const log: { serial: number; recordType: string; id: string; deleted: boolean }[] = [];
+            const state = { serial: 0, expired: false, zoneGone: false, baseline: null as string | null, position: null as string | null };
+            const calls: NativeCloudKitRequest[] = [];
+            const reads: Record<string, string>[] = [];
+            const change = (recordType: string, id: string, deleted: boolean) => { state.serial += 1; log.push({ serial: state.serial, recordType, id, deleted }); };
+            const peerSave = (recordType: string, row: Record<string, unknown>) => {
+                remote[recordType] = [...(remote[recordType] ?? []).filter((item) => item.id !== row.id), row];
+                change(recordType, String(row.id), false);
+            };
+            const call: NativeCloudKitCall = async (request) => {
+                calls.push(request);
+                switch (request.op) {
+                case 'fetchAllRecords': return JSON.stringify(remote[request.recordType] ?? []);
+                case 'fetchChanges': {
+                    if (state.zoneGone) throw Object.assign(new Error('The CloudKit zone is unavailable.'), { code: 'ERR_CLOUDKIT_ZONE_GONE' });
+                    if (request.changeToken !== null && state.expired) {
+                        return JSON.stringify({ tokenExpired: true, changeToken: null, records: {}, deletedIDs: {} });
+                    }
+                    const since = request.changeToken === null ? 0 : Number(atob(request.changeToken));
+                    const records: Record<string, Record<string, unknown>[]> = {};
+                    const deletedIDs: Record<string, string[]> = {};
+                    const latest = new Map(log.filter((entry) => entry.serial > since).map((entry) => [`${entry.recordType}/${entry.id}`, entry]));
+                    for (const entry of latest.values()) {
+                        const row = (remote[entry.recordType] ?? []).find((item) => item.id === entry.id);
+                        if (entry.deleted || !row) (deletedIDs[entry.recordType] ??= []).push(entry.id);
+                        else (records[entry.recordType] ??= []).push(row);
+                    }
+                    return JSON.stringify({ tokenExpired: false, changeToken: btoa(String(state.serial)), records, deletedIDs });
+                }
+                case 'saveRecords': {
+                    for (const row of JSON.parse(request.recordsJSON) as Record<string, unknown>[]) peerSave(request.recordType, row);
+                    return '[]';
+                }
+                case 'deleteRecords':
+                    remote[request.recordType] = (remote[request.recordType] ?? []).filter((row) => !request.recordIDs.includes(String(row.id)));
+                    for (const id of request.recordIDs) change(request.recordType, id, true);
+                    return 'null';
+                default: return 'null';
+                }
+            };
+            const port = createNativeCloudKitRecords(call, undefined, {
+                baselineStore: { load: async () => state.baseline, save: async (value) => { state.baseline = value; } },
+                readPositionStore: {
+                    load: async () => state.position,
+                    save: async (value) => { state.position = value; },
+                    clear: async () => { state.position = null; },
+                },
+                onReadChecked: (fields) => { reads.push(fields); },
+            });
+            const cycle = async (value: AppData, commit = true) => {
+                const read = await port.read();
+                await port.write(value);
+                if (commit) await port.commitReadPosition();
+                return read;
+            };
+            const ops = () => calls.map((request) => request.op);
+            const saves = () => calls.flatMap((request) => request.op === 'saveRecords' ? [request.recordType] : []);
+            const reset = () => { calls.length = 0; reads.length = 0; };
+            return { remote, state, calls, reads, port, cycle, ops, saves, reset, peerSave };
+        };
+
+        it('makes one change check and no full read on an idle cycle', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            await fake.cycle(value);
+            fake.reset();
+            expect(await fake.cycle(value)).toBeNull();
+            expect(fake.ops()).toEqual(['fetchChanges']);
+            expect(fake.reads).toEqual([{ outcome: 'unchanged' }]);
+        });
+
+        it('does not read its own upload back in full on the next cycle', async () => {
+            const fake = server();
+            await fake.cycle(library([versioned('a')]));
+            await fake.cycle(library([versioned('a', 2)]));
+            fake.reset();
+            expect(await fake.cycle(library([versioned('a', 2)]))).toBeNull();
+            expect(fake.ops()).toEqual(['fetchChanges']);
+        });
+
+        it('reads everything once when another device changed a record, and sends nothing back', async () => {
+            const fake = server();
+            await fake.cycle(library([versioned('a')]));
+            fake.peerSave('MindwtrTask', versioned('b', 3));
+            fake.reset();
+            const read = await fake.cycle(library([versioned('a'), versioned('b', 3)]));
+            expect(read?.tasks.map((row) => row.id).sort()).toEqual(['a', 'b']);
+            expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
+            expect(fake.saves()).toEqual([]);
+            expect(fake.reads).toEqual([{ outcome: 'changed' }]);
+        });
+
+        it('keeps the read position until the cycle commits it', async () => {
+            const fake = server();
+            await fake.cycle(library([versioned('a')]));
+            fake.peerSave('MindwtrTask', versioned('b', 3));
+            await fake.cycle(library([versioned('a'), versioned('b', 3)]), false);
+            fake.reset();
+            await fake.port.read();
+            expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
+        });
+
+        it('forgets what it sent and learns the server again from a full read after the read position expires', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            await fake.cycle(value);
+            fake.state.expired = true;
+            fake.reset();
+            await fake.port.read();
+            fake.state.expired = false;
+            await fake.port.write(value);
+            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: btoa('3') });
+            expect(fake.calls[1]).toEqual({ op: 'fetchChanges', changeToken: null });
+            expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
+            expect(fake.saves()).toEqual([]);
+            expect(fake.reads).toEqual([{ outcome: 'token-expired' }]);
+        });
+
+        it('recreates a deleted zone, forgets what it sent, and sends every record again', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            await fake.cycle(value);
+            for (const recordType of Object.keys(fake.remote)) fake.remote[recordType] = [];
+            fake.state.zoneGone = true;
+            fake.reset();
+            expect((await fake.port.read())?.tasks).toEqual([]);
+            fake.state.zoneGone = false;
+            await fake.port.write(value);
+            expect(fake.ops()).toContain('ensureZone');
+            expect(fake.saves()).toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
+            expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
+        });
+
+        it('checks for changes before its first full read so nothing between them is missed', async () => {
+            const fake = server();
+            await fake.cycle(library([versioned('a')]));
+            expect(fake.calls.slice(0, 2).map((request) => request.op)).toEqual(['fetchChanges', 'fetchAllRecords']);
+            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: null });
         });
     });
 

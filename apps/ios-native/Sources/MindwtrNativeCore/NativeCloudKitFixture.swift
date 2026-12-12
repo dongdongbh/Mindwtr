@@ -17,6 +17,8 @@ actor NativeCloudKitFixture {
             return "null"
         case .fetchAllRecords(let type):
             return records[type.rawValue] ?? "[]"
+        case .fetchChanges:
+            return #"{"changeToken":null,"deletedIDs":{},"records":{},"tokenExpired":false}"#
         case .saveRecords(let type, let value):
             records[type.rawValue] = value
             return "[]"

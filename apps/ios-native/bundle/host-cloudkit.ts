@@ -1,4 +1,4 @@
-import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
+import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, isCloudKitChangeSetOwnUpload, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
     planCloudKitWrite, reconcileCloudKitWriteBaselineWithFullRead, recordCloudKitRowsDeleted, recordCloudKitRowsSaved,
     serializeCloudKitWriteBaseline, toRemoteSyncDocument, type AppData, type CloudKitWriteBaseline, type CloudKitWriteComparedFields } from '@mindwtr/core';
 
@@ -7,20 +7,47 @@ export type NativeCloudKitRecordType = 'MindwtrTask' | 'MindwtrProject' | 'Mindw
 export type NativeCloudKitRequest =
     | { op: 'accountStatus' | 'ensureZone' | 'ensureSubscription' }
     | { op: 'fetchAllRecords'; recordType: NativeCloudKitRecordType }
+    | { op: 'fetchChanges'; changeToken: string | null }
     | { op: 'saveRecords'; recordType: NativeCloudKitRecordType; recordsJSON: string }
     | { op: 'deleteRecords'; recordType: NativeCloudKitRecordType; recordIDs: string[] };
 export type NativeCloudKitCall = (request: NativeCloudKitRequest, signal: AbortSignal) => Promise<string>;
 export type NativeCloudKitAccountStatus = 'available' | 'noAccount' | 'restricted' | 'temporarilyUnavailable' | 'unknown';
 type Options = { signal?: AbortSignal };
 export type NativeCloudKitBaselineStore = { load(): Promise<string | null>; save(value: string): Promise<void> };
+export type NativeCloudKitReadPositionStore = NativeCloudKitBaselineStore & { clear(): Promise<void> };
+export type NativeCloudKitReadOutcome = 'first-read' | 'unchanged' | 'changed' | 'token-expired' | 'zone-gone';
 export type NativeCloudKitRecordsOptions = {
     baselineStore?: NativeCloudKitBaselineStore;
+    readPositionStore?: NativeCloudKitReadPositionStore;
     onWriteCompared?: (fields: CloudKitWriteComparedFields) => void;
+    onReadChecked?: (fields: { outcome: NativeCloudKitReadOutcome }) => void;
 };
-const memoryBaselineStore = (): NativeCloudKitBaselineStore => {
+const memoryStore = (): NativeCloudKitReadPositionStore => {
     let stored: string | null = null;
-    return { load: async () => stored, save: async (value) => { stored = value; } };
+    return { load: async () => stored, save: async (value) => { stored = value; }, clear: async () => { stored = null; } };
 };
+type ChangeSet = {
+    tokenExpired: boolean;
+    changeToken: string | null;
+    records: Record<string, Record<string, unknown>[]>;
+    deletedIDs: Record<string, string[]>;
+};
+const changeSet = (value: unknown): ChangeSet => {
+    if (!isObjectRecord(value) || typeof value.tokenExpired !== 'boolean'
+        || (value.changeToken !== null && (typeof value.changeToken !== 'string' || !value.changeToken))
+        || !isObjectRecord(value.records) || !isObjectRecord(value.deletedIDs)) return invalid();
+    const changed: Record<string, Record<string, unknown>[]> = {};
+    for (const [recordType, rows] of Object.entries(value.records)) changed[recordType] = records(rows);
+    const deletedIDs: Record<string, string[]> = {};
+    for (const [recordType, ids] of Object.entries(value.deletedIDs)) {
+        if (!Array.isArray(ids) || ids.length > maximumRecords || !ids.every(validID)) return invalid();
+        deletedIDs[recordType] = ids;
+    }
+    return { tokenExpired: value.tokenExpired, changeToken: value.changeToken, records: changed, deletedIDs };
+};
+const hasChanges = (changes: ChangeSet): boolean =>
+    Object.values(changes.records).some((rows) => rows.length > 0)
+    || Object.values(changes.deletedIDs).some((ids) => ids.length > 0);
 const maximumBytes = 16 * 1024 * 1024;
 const maximumRecords = 100_000;
 const types = {
@@ -70,7 +97,9 @@ const withRetryAfterInMessage = (error: unknown): unknown => {
 export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscriptionFailure?: (error: unknown) => void,
     recordsOptions: NativeCloudKitRecordsOptions = {}) => {
     let subscribed = false;
-    const baselineStore = recordsOptions.baselineStore ?? memoryBaselineStore();
+    let uncommittedPosition: string | undefined;
+    const baselineStore = recordsOptions.baselineStore ?? memoryStore();
+    const positionStore = recordsOptions.readPositionStore ?? memoryStore();
     const loadBaseline = async () => parseCloudKitWriteBaseline(await baselineStore.load().catch(() => null));
     const storeBaseline = async (baseline: CloudKitWriteBaseline): Promise<void> => {
         try { await baselineStore.save(serializeCloudKitWriteBaseline(baseline)); }
@@ -95,6 +124,55 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
         default: return invalid();
         }
     };
+    const fullRead = async (signal: AbortSignal): Promise<AppData> => {
+        const tasks = records(await request({ op: 'fetchAllRecords', recordType: types.tasks }, signal));
+        const projects = records(await request({ op: 'fetchAllRecords', recordType: types.projects }, signal));
+        const sections = records(await request({ op: 'fetchAllRecords', recordType: types.sections }, signal));
+        const areas = records(await request({ op: 'fetchAllRecords', recordType: types.areas }, signal));
+        const people = records(await request({ op: 'fetchAllRecords', recordType: types.people }, signal));
+        const settingsRecords = records(await request({ op: 'fetchAllRecords', recordType: 'MindwtrSettings' }, signal));
+        if (settingsRecords.length > 1) return invalid();
+        const settings = settingsRecords[0];
+        if (settings && (settings.id !== 'settings' || !isObjectRecord(settings.payload)
+            || !isValidTimestamp(settings.updatedAt)
+            || Object.keys(settings).some((field) => !['id', 'payload', 'updatedAt'].includes(field)))) return invalid();
+        const remote = document({ tasks, projects, sections, areas, people, settings: settings ? settings.payload : {} }, 'remote');
+        await storeBaseline(reconcileCloudKitWriteBaselineWithFullRead(await loadBaseline(), {
+            MindwtrTask: tasks, MindwtrProject: projects, MindwtrSection: sections, MindwtrArea: areas, MindwtrPerson: people,
+            MindwtrSettings: settingsRecords,
+        }));
+        return remote;
+    };
+    const forgetServerState = async (): Promise<void> => {
+        uncommittedPosition = undefined;
+        await positionStore.clear();
+        await storeBaseline(emptyCloudKitWriteBaseline());
+    };
+    const startingPosition = async (signal: AbortSignal): Promise<string | undefined> => {
+        try {
+            return changeSet(await request({ op: 'fetchChanges', changeToken: null }, signal)).changeToken ?? undefined;
+        } catch {
+            abort(signal);
+            return undefined;
+        }
+    };
+    const readEverything = async (signal: AbortSignal, outcome: NativeCloudKitReadOutcome): Promise<AppData> => {
+        const position = await startingPosition(signal);
+        recordsOptions.onReadChecked?.({ outcome });
+        const remote = await fullRead(signal);
+        uncommittedPosition = position;
+        return remote;
+    };
+    const adoptOwnUploadPosition = async (baseline: CloudKitWriteBaseline, signal: AbortSignal): Promise<void> => {
+        const position = uncommittedPosition ?? await positionStore.load().catch(() => null);
+        if (!position) return;
+        let changes: ChangeSet;
+        try { changes = changeSet(await request({ op: 'fetchChanges', changeToken: position }, signal)); }
+        catch { abort(signal); return; }
+        if (!changes.tokenExpired && changes.changeToken && isCloudKitChangeSetOwnUpload(baseline, changes)) {
+            uncommittedPosition = changes.changeToken;
+        }
+    };
     return {
         accountStatus,
         ensureReady: async (options: Options = {}): Promise<void> => {
@@ -110,25 +188,36 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
                 onSubscriptionFailure?.(error);
             }
         },
-        read: async (options: Options = {}): Promise<AppData> => {
+        read: async (options: Options = {}): Promise<AppData | null> => {
             const signal = options.signal ?? new AbortController().signal;
-            const tasks = records(await request({ op: 'fetchAllRecords', recordType: types.tasks }, signal));
-            const projects = records(await request({ op: 'fetchAllRecords', recordType: types.projects }, signal));
-            const sections = records(await request({ op: 'fetchAllRecords', recordType: types.sections }, signal));
-            const areas = records(await request({ op: 'fetchAllRecords', recordType: types.areas }, signal));
-            const people = records(await request({ op: 'fetchAllRecords', recordType: types.people }, signal));
-            const settingsRecords = records(await request({ op: 'fetchAllRecords', recordType: 'MindwtrSettings' }, signal));
-            if (settingsRecords.length > 1) return invalid();
-            const settings = settingsRecords[0];
-            if (settings && (settings.id !== 'settings' || !isObjectRecord(settings.payload)
-                || !isValidTimestamp(settings.updatedAt)
-                || Object.keys(settings).some((field) => !['id', 'payload', 'updatedAt'].includes(field)))) return invalid();
-            const remote = document({ tasks, projects, sections, areas, people, settings: settings ? settings.payload : {} }, 'remote');
-            await storeBaseline(reconcileCloudKitWriteBaselineWithFullRead(await loadBaseline(), {
-                MindwtrTask: tasks, MindwtrProject: projects, MindwtrSection: sections, MindwtrArea: areas, MindwtrPerson: people,
-                MindwtrSettings: settingsRecords,
-            }));
-            return remote;
+            uncommittedPosition = undefined;
+            const saved = await positionStore.load().catch(() => null);
+            if (!saved) return readEverything(signal, 'first-read');
+            let changes: ChangeSet;
+            try {
+                changes = changeSet(await request({ op: 'fetchChanges', changeToken: saved }, signal));
+            } catch (error) {
+                if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
+                await forgetServerState();
+                await done({ op: 'ensureZone' }, signal);
+                return readEverything(signal, 'zone-gone');
+            }
+            if (changes.tokenExpired) {
+                await forgetServerState();
+                return readEverything(signal, 'token-expired');
+            }
+            if (changes.changeToken) uncommittedPosition = changes.changeToken;
+            if (changes.changeToken && !hasChanges(changes)) {
+                recordsOptions.onReadChecked?.({ outcome: 'unchanged' });
+                return null;
+            }
+            recordsOptions.onReadChecked?.({ outcome: 'changed' });
+            return fullRead(signal);
+        },
+        commitReadPosition: async (): Promise<void> => {
+            const position = uncommittedPosition;
+            uncommittedPosition = undefined;
+            if (position) await positionStore.save(position);
         },
         write: async (data: AppData, options: Options = {}): Promise<void> => {
             const signal = options.signal ?? new AbortController().signal;
@@ -152,6 +241,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
                 baseline = recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids);
                 await storeBaseline(baseline);
             }
+            if (plan.saves.length > 0 || plan.deletes.length > 0) await adoptOwnUploadPosition(baseline, signal);
             abort(signal);
         },
     };

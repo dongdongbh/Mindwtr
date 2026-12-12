@@ -1,6 +1,7 @@
 import { fingerprintStableSyncJson } from './sync-helpers';
 
 export const CLOUDKIT_WRITE_BASELINE_STORAGE_KEY = '@mindwtr_cloudkit_write_baseline_v1';
+export const CLOUDKIT_READ_POSITION_STORAGE_KEY = '@mindwtr_cloudkit_read_position_v1';
 export const CLOUDKIT_SETTINGS_RECORD_TYPE = 'MindwtrSettings';
 export const CLOUDKIT_SETTINGS_RECORD_ID = 'settings';
 
@@ -212,9 +213,9 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
         for (const row of remote[recordType].filter(isRow)) {
             present.add(row.id);
             const entry = known[row.id];
-            if (entry && entry !== CONFIRMED_DELETED && storedVersion(entry) === remoteVersionOf(recordType, row)) {
-                next[row.id] = entry;
-            }
+            next[row.id] = entry && entry !== CONFIRMED_DELETED && storedVersion(entry) === remoteVersionOf(recordType, row)
+                ? entry
+                : entryFor(recordType, row);
         }
         for (const [id, entry] of Object.entries(known)) {
             if (entry === CONFIRMED_DELETED && !present.has(id)) next[id] = entry;
@@ -222,4 +223,26 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
         entries[recordType] = next;
     }
     return { entries };
+};
+
+export const isCloudKitChangeSetOwnUpload = (
+    baseline: CloudKitWriteBaseline,
+    changes: {
+        records: Readonly<Record<string, readonly unknown[]>>;
+        deletedIDs: Readonly<Record<string, readonly string[]>>;
+    },
+): boolean => {
+    for (const [recordType, rows] of Object.entries(changes.records)) {
+        const known = baseline.entries[recordType] ?? {};
+        for (const row of rows) {
+            if (!isRow(row)) return false;
+            const entry = known[row.id];
+            if (!entry || entry === CONFIRMED_DELETED || storedVersion(entry) !== remoteVersionOf(recordType, row)) return false;
+        }
+    }
+    for (const [recordType, ids] of Object.entries(changes.deletedIDs)) {
+        const known = baseline.entries[recordType] ?? {};
+        if (!ids.every((id) => known[id] === CONFIRMED_DELETED)) return false;
+    }
+    return true;
 };

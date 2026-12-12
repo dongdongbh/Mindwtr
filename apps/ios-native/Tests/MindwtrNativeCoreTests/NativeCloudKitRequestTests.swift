@@ -34,6 +34,22 @@ final class NativeCloudKitRequestTests: XCTestCase {
         XCTAssertNoThrow(try parse(["op": "deleteRecords", "recordType": "MindwtrAttachment", "recordIDs": []]))
     }
 
+    func testChangeRequestsCarryOnlyANullOrBase64ReadPosition() throws {
+        guard case .fetchChanges(let first) = try parse(["op": "fetchChanges", "changeToken": NSNull()]) else {
+            return XCTFail("Wrong first change request")
+        }
+        XCTAssertNil(first)
+        guard case .fetchChanges(let next) = try parse(["op": "fetchChanges", "changeToken": "c2VydmVy"]) else {
+            return XCTFail("Wrong change request")
+        }
+        XCTAssertEqual(next, "c2VydmVy")
+        for bad: Any in ["", "not base64!", String(repeating: "A", count: 65_540), 7, true, [String]()] {
+            XCTAssertThrowsError(try parse(["op": "fetchChanges", "changeToken": bad]))
+        }
+        XCTAssertThrowsError(try parse(["op": "fetchChanges"]))
+        XCTAssertThrowsError(try parse(["op": "fetchChanges", "changeToken": NSNull(), "recordType": "MindwtrTask"]))
+    }
+
     func testClosedFieldsUnknownTypesAndMalformedNestedJSONRefuse() throws {
         let valid: [[String: Any]] = [
             ["op": "accountStatus"], ["op": "ensureZone"], ["op": "ensureSubscription"],

@@ -74,6 +74,8 @@ final class NativeCloudKitBridge: @unchecked Sendable {
             try await transport.ensureSubscription(); result = "null"
         case .fetchAllRecords(let type):
             result = try await transport.fetchAllRecords(recordType: type.rawValue)
+        case .fetchChanges(let token):
+            result = try await transport.fetchChanges(changeToken: token)
         case .saveRecords(let type, let records):
             result = try Self.encode(await transport.saveRecords(recordType: type.rawValue, recordsJSON: records))
         case .deleteRecords(let type, let ids):

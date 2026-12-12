@@ -3,6 +3,7 @@ import { toRemoteSyncDocument } from './sync-document';
 import type { AppData } from './types';
 import {
     emptyCloudKitWriteBaseline,
+    isCloudKitChangeSetOwnUpload,
     isCloudKitWritePlanEmpty,
     parseCloudKitWriteBaseline,
     planCloudKitWrite,
@@ -43,7 +44,28 @@ describe('CloudKit write baseline (#1667)', () => {
     it('keeps a confirmed delete only while a full read does not show the record', () => {
         const deleted = recordCloudKitRowsDeleted(emptyCloudKitWriteBaseline(), 'MindwtrTask', ['a']);
         expect(reconcileCloudKitWriteBaselineWithFullRead(deleted, noRemote).entries.MindwtrTask).toEqual({ a: 'deleted' });
-        expect(reconcileCloudKitWriteBaselineWithFullRead(deleted, { ...noRemote, MindwtrTask: [row('a')] }).entries.MindwtrTask).toEqual({});
+        const reread = reconcileCloudKitWriteBaselineWithFullRead(deleted, { ...noRemote, MindwtrTask: [row('a', 2)] });
+        expect(planCloudKitWrite({ tasks: [row('a', 2)] }, reread, at).saves).toEqual([]);
+        expect(planCloudKitWrite({ tasks: [row('a', 3)] }, reread, at).saves).toHaveLength(1);
+    });
+
+    it('learns what a full read shows, so a record another device wrote is not sent back', () => {
+        const learned = reconcileCloudKitWriteBaselineWithFullRead(emptyCloudKitWriteBaseline(), {
+            ...noRemote,
+            MindwtrTask: [row('peer', 4)],
+            MindwtrSettings: [{ id: 'settings', payload: { language: 'en' }, updatedAt: at }],
+        });
+        expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [row('peer', 4)], settings: { language: 'en' } }, learned, at))).toBe(true);
+        expect(planCloudKitWrite({ tasks: [row('peer', 4, { title: 'local edit' })] }, learned, at).saves).toHaveLength(1);
+    });
+
+    it('treats a change set as its own upload only when every record matches what it sent', () => {
+        const sent = recordCloudKitRowsDeleted(recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a', 2)]), 'MindwtrTask', ['gone']);
+        expect(isCloudKitChangeSetOwnUpload(sent, { records: { MindwtrTask: [row('a', 2)] }, deletedIDs: { MindwtrTask: ['gone'] } })).toBe(true);
+        expect(isCloudKitChangeSetOwnUpload(sent, { records: { MindwtrTask: [row('a', 3)] }, deletedIDs: {} })).toBe(false);
+        expect(isCloudKitChangeSetOwnUpload(sent, { records: { MindwtrTask: [row('b', 1)] }, deletedIDs: {} })).toBe(false);
+        expect(isCloudKitChangeSetOwnUpload(sent, { records: {}, deletedIDs: { MindwtrTask: ['a'] } })).toBe(false);
+        expect(isCloudKitChangeSetOwnUpload(sent, { records: { MindwtrAttachment: [{ id: 'asset' }] }, deletedIDs: {} })).toBe(false);
     });
 
     it('drops conflicted rows so the next write sends them', () => {

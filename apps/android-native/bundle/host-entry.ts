@@ -33,6 +33,7 @@ import {
     NATIVE_HOST_CONTRACT_VERSION,
     NativeAttachmentCleanupUnconfirmedError,
     CLOUD_PROVIDER_KEY,
+    CLOUDKIT_READ_POSITION_STORAGE_KEY,
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     SYNC_BACKEND_KEY,
     generateUUID,
@@ -698,6 +699,16 @@ const iosCloudKitRecords = createNativeCloudKitRecords(iosCloudKitCall, () => {
     baselineStore: {
         load: () => keyValue.get(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY),
         save: (value) => keyValue.set(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, value),
+    },
+    readPositionStore: {
+        load: () => keyValue.get(CLOUDKIT_READ_POSITION_STORAGE_KEY),
+        save: (value) => keyValue.set(CLOUDKIT_READ_POSITION_STORAGE_KEY, value),
+        clear: () => keyValue.remove(CLOUDKIT_READ_POSITION_STORAGE_KEY),
+    },
+    onReadChecked: (fields) => {
+        void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+            message: 'Native iOS CloudKit read checked for changes since the last sync',
+            context: { releaseCheck: 'v1.4.0/ios-cloudkit-changes-read', ...fields } }, { force: true }))().catch(() => {});
     },
     onWriteCompared: (fields) => {
         void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',

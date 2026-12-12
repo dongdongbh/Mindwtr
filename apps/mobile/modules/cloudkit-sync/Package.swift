@@ -20,13 +20,13 @@ let package = Package(
             name: "CloudKitAttachmentErrorClassifier",
             path: "ios",
             exclude: [
-                "CloudKitChangeTracker.swift",
                 "CloudKitSync.podspec",
                 "CloudKitSyncAppDelegateSubscriber.swift",
                 "CloudKitSyncModule.swift",
             ],
             sources: [
                 "CloudKitAttachmentErrorClassifier.swift",
+                "CloudKitChangeTracker.swift",
                 "CloudKitOperationTimeouts.swift",
                 "CloudKitRecordMapper.swift",
                 "CloudKitSyncManager.swift",

@@ -10,6 +10,7 @@ enum NativeCloudKitRequest: Sendable {
     case ensureZone
     case ensureSubscription
     case fetchAllRecords(recordType: RecordType)
+    case fetchChanges(changeToken: String?)
     case saveRecords(recordType: RecordType, recordsJSON: String)
     case deleteRecords(recordType: RecordType, recordIDs: [String])
     case saveAttachmentAsset(recordName: String, filePath: String, metadataJSON: String)
@@ -35,6 +36,12 @@ enum NativeCloudKitRequest: Sendable {
         case "fetchAllRecords":
             guard fields == ["op", "recordType"], let type = Self.recordType(input["recordType"]), type != .attachment else { throw Self.invalid }
             self = .fetchAllRecords(recordType: type)
+        case "fetchChanges":
+            guard fields == ["op", "changeToken"] else { throw Self.invalid }
+            if input["changeToken"] is NSNull { self = .fetchChanges(changeToken: nil); return }
+            guard let token = input["changeToken"] as? String, !token.isEmpty, token.utf8.count <= 65_536,
+                  Data(base64Encoded: token) != nil else { throw Self.invalid }
+            self = .fetchChanges(changeToken: token)
         case "saveRecords":
             guard fields == ["op", "recordType", "recordsJSON"],
                   let type = Self.recordType(input["recordType"]), type != .attachment,

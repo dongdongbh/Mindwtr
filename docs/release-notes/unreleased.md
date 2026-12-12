@@ -4,6 +4,8 @@ Changes collected since the latest stable release.
 
 - Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 1 s sooner.
 
+- iCloud sync on iPhone and iPad: a sync now asks iCloud only for what changed since the last sync, and downloads your whole library only when another device changed something. Before, every sync downloaded every task, project and setting, which used many iCloud requests and could hit iCloud's limit with a large library.
+
 - iCloud sync: when iCloud asks the app to slow down, the next upload now waits at least as long as iCloud asked, and longer on each repeat. Before, the app tried again after a few seconds, so the limit never cleared and sync kept failing.
 
 - iCloud sync: each sync now uploads only the tasks, projects and other items that changed since the last successful upload, and makes no upload at all when nothing changed. Before, each upload downloaded and compared your whole library, and on a Mac every sync uploaded, even when nothing had changed. With a large library this hit iCloud's request limit, and sync kept failing on your Mac and iPhone until the app was closed for a while. This works on macOS and iOS.

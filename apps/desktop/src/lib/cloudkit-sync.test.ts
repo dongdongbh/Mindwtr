@@ -441,7 +441,7 @@ describe("desktop CloudKit transport", () => {
         records: { [RECORD_TYPES.task]: [writtenTask, { id: "foreign-task", rev: 1 }] },
         changeToken: "token-3",
       },
-    }, [writtenTask]);
+    }, []);
 
     await readRemoteCloudKit();
     await writeRemoteCloudKit(documentWith([writtenTask]));
@@ -670,19 +670,16 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows()).toEqual([]);
     });
 
-    it("sends every record after the change token expires", async () => {
+    it("forgets what it sent after the change token expires and sends what the full read does not show", async () => {
       const data = library([row("task-1"), row("task-2")]);
       await syncWith(data);
       expireToken = true;
+      remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
       invoke.mockClear();
 
       await syncWith(data);
 
-      expect(savedRows()).toEqual([
-        { recordType: RECORD_TYPES.task, ids: ["task-1", "task-2"] },
-        { recordType: RECORD_TYPES.project, ids: ["project-1"] },
-        { recordType: RECORD_TYPES.settings, ids: ["settings"] },
-      ]);
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
     });
 
     it("sends every record after the sync backend was switched", async () => {
