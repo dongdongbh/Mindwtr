@@ -57,7 +57,9 @@ const canonical = (value: unknown): unknown => {
     const record = value as Record<string, unknown>;
     const sorted: Record<string, unknown> = {};
     for (const key of Object.keys(record).sort()) {
-        if (record[key] !== undefined && record[key] !== null) sorted[key] = canonical(record[key]);
+        const field = record[key];
+        if (field === undefined || field === null || (Array.isArray(field) && field.length === 0)) continue;
+        sorted[key] = canonical(field);
     }
     return sorted;
 };

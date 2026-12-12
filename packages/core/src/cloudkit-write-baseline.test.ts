@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toRemoteSyncDocument } from './sync-document';
+import { mergeAppData } from './sync';
 import type { AppData } from './types';
 import {
     emptyCloudKitWriteBaseline,
@@ -141,5 +142,50 @@ describe('CloudKit write baseline (#1667)', () => {
         expect(plan.saves.map((save) => save.rows.length)).toEqual([...Array(12).fill(200), 1]);
         expect(plan.saves.flatMap((save) => save.rows.map((saved) => saved.id))).toEqual(tasks.map((task) => task.id));
         expect(plan.sentRows).toBe(2_401);
+    });
+
+    it('stops sending after two devices with the same version but other content sync in turn (#1667 review A)', () => {
+        const task = (description: string) => ({
+            id: 'a', title: 'Synthetic', status: 'inbox', createdAt: at, updatedAt: at, rev: 2, revBy: 'phone', description,
+        });
+        const libraryOf = (tasks: unknown[]) => ({ tasks, projects: [], sections: [], areas: [], people: [], settings: {} }) as unknown as AppData;
+        const server: Record<string, Record<string, unknown>> = { a: task('theirs') };
+        const devices = [
+            { data: libraryOf([task('mine')]), baseline: recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [task('mine')]) },
+            { data: libraryOf([task('theirs')]), baseline: recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [task('theirs')]) },
+        ];
+        const sends: number[] = [];
+        for (let turn = 0; turn < 8; turn += 1) {
+            const device = devices[turn % 2]!;
+            const remoteRows = Object.values(server);
+            device.baseline = reconcileCloudKitWriteBaselineWithFullRead(device.baseline, { ...noRemote, MindwtrTask: remoteRows });
+            device.data = mergeAppData(device.data, libraryOf(remoteRows));
+            const plan = planCloudKitWrite({ tasks: device.data.tasks as never }, device.baseline, at);
+            sends.push(plan.sentRows);
+            for (const save of plan.saves) {
+                for (const saved of save.rows) server[saved.id] = saved;
+                device.baseline = recordCloudKitRowsSaved(device.baseline, save.recordType, save.rows);
+            }
+        }
+        expect(sends.slice(-4)).toEqual([0, 0, 0, 0]);
+        expect(devices[0]!.data.tasks[0]!.description).toBe(devices[1]!.data.tasks[0]!.description);
+        expect(server.a!.description).toBe(devices[0]!.data.tasks[0]!.description);
+    });
+
+    it('sends a row again when a read after a resend shows another version (#1667 review A)', () => {
+        const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a', 2, { description: 'mine' })]);
+        const differs = reconcileCloudKitWriteBaselineWithFullRead(sent, { ...noRemote, MindwtrTask: [row('a', 2, { description: 'theirs' })] });
+        const resent = recordCloudKitRowsSaved(differs, 'MindwtrTask', [row('a', 2, { description: 'mine' })]);
+        const storedOtherwise = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 2, { description: 'mine', boardOrder: 1 })] });
+        expect(planCloudKitWrite({ tasks: [row('a', 2, { description: 'mine' })] }, storedOtherwise, at).saves).toEqual([]);
+        const newerElsewhere = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 3, { description: 'mine', boardOrder: 1 })] });
+        expect(planCloudKitWrite({ tasks: [row('a', 2, { description: 'mine' })] }, newerElsewhere, at).sentRows).toBe(1);
+    });
+
+    it('accepts a server row that leaves out an empty list it was sent (#1667 review A)', () => {
+        const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a', 2, { tags: [], contexts: [] })]);
+        const reread = reconcileCloudKitWriteBaselineWithFullRead(sent, { ...noRemote, MindwtrTask: [row('a', 2)] });
+        expect(planCloudKitWrite({ tasks: [row('a', 2, { tags: [], contexts: [] })] }, reread, at).saves).toEqual([]);
+        expect(planCloudKitWrite({ tasks: [row('a', 2, { tags: ['x'], contexts: [] })] }, reread, at).sentRows).toBe(1);
     });
 });
