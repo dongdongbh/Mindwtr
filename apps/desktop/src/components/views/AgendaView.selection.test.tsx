@@ -254,6 +254,51 @@ describe('Focus reveals the highlighted task (#1668)', () => {
         await waitFor(() => expect(targetRow(view)).not.toBeNull());
     });
 
+    it('keeps the saved section fold state, so the section is folded again on the next visit', async () => {
+        seedFocusViewState({ expandedSections: { nextActions: false } });
+        const firstVisit = renderAgenda();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(firstVisit)).not.toBeNull());
+        act(() => { useTaskStore.getState().setHighlightTask(null); });
+        expect(targetRow(firstVisit)).not.toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('mindwtr:view:focus:v1') ?? '{}').expandedSections.nextActions).toBe(false);
+        firstVisit.unmount();
+        const secondVisit = renderAgenda();
+        expect(targetRow(secondVisit)).toBeNull();
+    });
+
+    it('folds a revealed section on a header click and keeps it folded', async () => {
+        seedFocusViewState({ expandedSections: { nextActions: false } });
+        const view = renderAgenda();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+        fireEvent.click(view.getByRole('button', { name: /^Next Actions\(2\)$/ }));
+        expect(targetRow(view)).toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('mindwtr:view:focus:v1') ?? '{}').expandedSections.nextActions).toBe(false);
+    });
+
+    it('keeps the saved group fold state, so the group is collapsed again on the next visit', async () => {
+        const firstVisit = renderAgenda();
+        selectToolbarOption('Group', 'Context', firstVisit);
+        fireEvent.click(firstVisit.getByRole('button', { name: /@closed\s*1/i }));
+        highlightTarget();
+        await waitFor(() => expect(targetRow(firstVisit)).not.toBeNull());
+        firstVisit.unmount();
+        act(() => { useTaskStore.getState().setHighlightTask(null); });
+        const secondVisit = renderAgenda();
+        expect(targetRow(secondVisit)).toBeNull();
+    });
+
+    it('collapses a revealed group on a header click', async () => {
+        const view = renderAgenda();
+        selectToolbarOption('Group', 'Context', view);
+        fireEvent.click(view.getByRole('button', { name: /@closed\s*1/i }));
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+        fireEvent.click(view.getByRole('button', { name: /@closed\s*1/i }));
+        expect(targetRow(view)).toBeNull();
+    });
+
     it('clears Focus filters that hide the row', async () => {
         const view = renderAgenda();
         fireEvent.click(view.getByRole('button', { name: 'Filters' }));

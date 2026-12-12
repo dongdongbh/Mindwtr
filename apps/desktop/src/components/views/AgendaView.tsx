@@ -70,6 +70,11 @@ type SetFocusCollapsedGroups = (
     updater: (current: CollapsedGroups<NextGroupBy>) => CollapsedGroups<NextGroupBy>,
 ) => void;
 
+type FocusHighlightReveal = {
+    section: FocusSectionKey | null;
+    groupId: string | null;
+};
+
 type FocusPersistedViewState = {
     expandedSections: Record<FocusSectionKey, boolean>;
     collapsedGroups: CollapsedGroups<NextGroupBy>;
@@ -896,19 +901,37 @@ export function AgendaView() {
             collapsedGroups: updater(current.collapsedGroups),
         }));
     }, [setPersistedViewState]);
+    const [highlightReveal, setHighlightReveal] = useState<FocusHighlightReveal | null>(null);
+    const revealedHighlightTaskIdRef = useRef<string | null>(null);
+    const shownCollapsedGroups = useMemo(() => {
+        const revealedGroupId = highlightReveal?.groupId;
+        const saved = persistedViewState.collapsedGroups;
+        if (!revealedGroupId) return saved;
+        return Object.fromEntries(Object.entries(saved).map(([axis, groupIds]) => [
+            axis,
+            groupIds.filter((groupId) => groupId !== revealedGroupId),
+        ])) as CollapsedGroups<NextGroupBy>;
+    }, [highlightReveal?.groupId, persistedViewState.collapsedGroups]);
     const {
         collapsedGroupIds: collapsedNextActionGroupIds,
         getSectionDomId: getNextActionSectionDomId,
-        toggleGroup: toggleNextActionGroup,
+        toggleGroup: toggleSavedNextActionGroup,
         visibleTasks: visibleNextActions,
     } = useTaskGroupCollapse({
         axis: effectiveNextGroupBy,
         groups: nextActionGroups,
         tasks: sections.nextActions,
         idPrefix: 'agenda-next-group',
-        collapsedGroups: persistedViewState.collapsedGroups,
+        collapsedGroups: shownCollapsedGroups,
         setCollapsedGroups,
     });
+    const toggleNextActionGroup = useCallback((groupId: string) => {
+        if (highlightReveal?.groupId === groupId) {
+            setHighlightReveal({ ...highlightReveal, groupId: null });
+            return;
+        }
+        toggleSavedNextActionGroup(groupId);
+    }, [highlightReveal, toggleSavedNextActionGroup]);
     const getProjectDeadlineLabel = useCallback((taskId: string) => (
         getProjectDeadlineBoostLabel(sections.projectDeadlineBoosts.get(taskId), resolveText)
     ), [resolveText, sections.projectDeadlineBoosts]);
@@ -924,10 +947,13 @@ export function AgendaView() {
         return new Set<FocusSectionKey>((['schedule', 'reviewDue', 'nextActions', 'upcoming'] as const)
             .filter((sectionKey) => holdsOverdueOrDueTodayWork(sections[sectionKey], now)));
     }, [localDayKey, sections]);
-    const expandedSections = useMemo(() => (focusOnly
+    const savedExpandedSections = useMemo(() => (focusOnly
         ? Object.fromEntries(Object.entries(storedExpandedSections)
             .map(([sectionKey, open]) => [sectionKey, open || sectionsKeptOpen.has(sectionKey as FocusSectionKey)])) as Record<FocusSectionKey, boolean>
         : storedExpandedSections), [focusOnly, sectionsKeptOpen, storedExpandedSections]);
+    const expandedSections = useMemo(() => (highlightReveal?.section
+        ? { ...savedExpandedSections, [highlightReveal.section]: true }
+        : savedExpandedSections), [highlightReveal?.section, savedExpandedSections]);
     const canToggleOtherSections = visibleOtherSectionKeys.length > 0;
     const collapseOtherSections = !focusOnly;
 
@@ -953,7 +979,11 @@ export function AgendaView() {
     const highlightedTaskVisible = highlightTaskId !== null && visibleTaskIds.includes(highlightTaskId);
 
     useEffect(() => {
-        if (!highlightTaskId || highlightedTaskVisible) return;
+        if (!highlightTaskId) {
+            revealedHighlightTaskIdRef.current = null;
+            return;
+        }
+        if (highlightedTaskVisible || revealedHighlightTaskIdRef.current === highlightTaskId) return;
         const holdsHighlight = (tasks: readonly Task[]) => tasks.some((task) => task.id === highlightTaskId);
         const sectionTasks: [FocusSectionKey, readonly Task[]][] = [
             ['focus', focusedTasks],
@@ -967,30 +997,20 @@ export function AgendaView() {
             if (hasTaskFilters && holdsHighlight(activeTasks)) clearAllFilters();
             return;
         }
-        if (!expandedSections[sectionKey]) {
-            setPersistedViewState((current) => ({
-                ...current,
-                expandedSections: { ...current.expandedSections, [sectionKey]: true },
-            }));
-            return;
-        }
-        const collapsedGroup = nextActionGroups.find((group) => (
-            collapsedNextActionGroupIds.has(group.id) && holdsHighlight(group.tasks)
-        ));
-        if (sectionKey === 'nextActions' && collapsedGroup) toggleNextActionGroup(collapsedGroup.id);
+        revealedHighlightTaskIdRef.current = highlightTaskId;
+        const holdingGroup = sectionKey === 'nextActions'
+            ? nextActionGroups.find((group) => holdsHighlight(group.tasks))
+            : undefined;
+        setHighlightReveal({ section: sectionKey, groupId: holdingGroup?.id ?? null });
     }, [
         activeTasks,
         clearAllFilters,
-        collapsedNextActionGroupIds,
-        expandedSections,
         focusedTasks,
         hasTaskFilters,
         highlightTaskId,
         highlightedTaskVisible,
         nextActionGroups,
         sections,
-        setPersistedViewState,
-        toggleNextActionGroup,
     ]);
 
     useEffect(() => {
@@ -1091,16 +1111,18 @@ export function AgendaView() {
     }, [buildFocusToggle, focusTaskLimit, t]);
 
     const toggleSection = useCallback((sectionKey: FocusSectionKey) => {
+        if (highlightReveal?.section === sectionKey) setHighlightReveal({ ...highlightReveal, section: null });
         setPersistedViewState((current) => ({
             ...current,
             focusOnly: false,
             expandedSections: {
-                ...expandedSections,
+                ...savedExpandedSections,
                 [sectionKey]: !expandedSections[sectionKey],
             },
         }));
-    }, [expandedSections, setPersistedViewState]);
+    }, [expandedSections, highlightReveal, savedExpandedSections, setPersistedViewState]);
     const toggleOtherSections = useCallback(() => {
+        setHighlightReveal(null);
         setPersistedViewState((current) => ({
             ...current,
             focusOnly: !current.focusOnly,
