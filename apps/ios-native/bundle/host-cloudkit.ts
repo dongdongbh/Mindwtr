@@ -59,6 +59,14 @@ const document = (value: unknown, source: 'local' | 'remote'): AppData => {
     return parsed.data;
 };
 
+const withRetryAfterInMessage = (error: unknown): unknown => {
+    if (!(error instanceof Error)) return error;
+    const seconds = (error as Error & { retryAfterSeconds?: unknown }).retryAfterSeconds;
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0 || /\[retryAfter=/.test(error.message)) return error;
+    error.message = `${error.message} [retryAfter=${seconds}]`;
+    return error;
+};
+
 export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscriptionFailure?: (error: unknown) => void,
     recordsOptions: NativeCloudKitRecordsOptions = {}) => {
     let subscribed = false;
@@ -72,7 +80,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
         abort(signal);
         let raw: string;
         try { raw = await call(input, signal); }
-        catch (error) { abort(signal); throw error; }
+        catch (error) { abort(signal); throw withRetryAfterInMessage(error); }
         abort(signal);
         if (typeof raw !== 'string') return invalid();
         return JSON.parse(boundedJSON(raw));

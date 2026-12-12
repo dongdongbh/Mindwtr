@@ -4,6 +4,7 @@ import { resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 type SyncResult = {
     success: boolean;
     error?: string;
+    skipped?: string;
 };
 
 
@@ -380,7 +381,10 @@ export const createAutoSyncController = (
             const ignorableFailure = result.success
                 ? false
                 : (options.isIgnorableFailure?.(result.error) ?? false);
-            if (result.success) {
+            const onlyWaitedOutUploadBackoff = result.success && result.skipped === 'pendingRemoteWriteBackoff';
+            if (onlyWaitedOutUploadBackoff) {
+                clearSyncThrottle();
+            } else if (result.success) {
                 autoSyncRetryAfter = 0;
                 consecutiveAutoSyncFailures = 0;
 

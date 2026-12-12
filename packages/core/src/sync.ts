@@ -1,5 +1,6 @@
 import type { AppData, Attachment, Area, Person, Project, Section, Task } from './types';
 import { logInfo, logWarn } from './logger';
+import { parseCloudKitRetryAfterMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import {
     PREPARED_UNCHANGED,
     type ClockSkewWarning,
@@ -1403,10 +1404,25 @@ const withPendingRemoteWriteRetry = (data: AppData, nowIso: string, error?: unkn
     const rawNextAttempts = getPendingRemoteWriteAttemptCount(data) + 1;
     const nextAttempts = Math.min(rawNextAttempts, PENDING_REMOTE_WRITE_MAX_ATTEMPTS);
     const reachedAttemptCeiling = rawNextAttempts >= PENDING_REMOTE_WRITE_MAX_ATTEMPTS;
-    const backoffMs = Math.min(
-        PENDING_REMOTE_WRITE_RETRY_MAX_MS,
-        PENDING_REMOTE_WRITE_RETRY_BASE_MS * (2 ** Math.max(0, nextAttempts - 1))
-    );
+    const backoffMs = resolveSyncFailureCooldownMs({
+        error,
+        consecutiveFailures: nextAttempts,
+        baseMs: PENDING_REMOTE_WRITE_RETRY_BASE_MS,
+        maxMs: PENDING_REMOTE_WRITE_RETRY_MAX_MS,
+    });
+    const retryAfterMs = parseCloudKitRetryAfterMs(error);
+    if (retryAfterMs !== null) {
+        logInfo('Sync upload waits for the interval iCloud asked for', {
+            scope: 'sync',
+            force: true,
+            context: {
+                releaseCheck: 'v1.4.0/cloudkit-retry-after-honoured',
+                retryAfterMs,
+                nextRetryMs: backoffMs,
+                attempts: nextAttempts,
+            },
+        });
+    }
     const baseMs = Date.parse(nowIso);
     const retryAt = Number.isFinite(baseMs)
         ? new Date(baseMs + backoffMs).toISOString()

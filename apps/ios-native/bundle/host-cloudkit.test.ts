@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { AppData } from '@mindwtr/core';
+import { parseCloudKitRetryAfterMs, type AppData } from '@mindwtr/core';
 import { createNativeCloudKitRecords, type NativeCloudKitCall, type NativeCloudKitRequest } from './host-cloudkit';
 
 const at = '2026-10-30T12:00:00.000Z';
@@ -251,6 +251,15 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(value);
             expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['a', 'b'] },
                 { recordType: 'MindwtrProject', ids: ['project'] }, { recordType: 'MindwtrSettings', ids: ['settings'] }]);
+        });
+
+        it('carries the iCloud retry interval into the error message the sync cooldown reads', async () => {
+            const fake = server();
+            fake.state.failSaveFor = 'MindwtrTask';
+            const failure = await fake.port.write(library([versioned('a')])).then(() => null, (error: unknown) => error);
+            expect(failure).toBeInstanceOf(Error);
+            expect((failure as Error).message).toBe('CloudKit operation failed [retryAfter=78]');
+            expect(parseCloudKitRetryAfterMs(failure)).toBe(78_000);
         });
 
         it('keeps a failed type and the types after it for the next write', async () => {

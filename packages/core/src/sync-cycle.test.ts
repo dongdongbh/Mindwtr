@@ -973,6 +973,43 @@ describe('performSyncCycle', () => {
         expect(localWrites[1].settings.pendingRemoteWriteAttempts).toBe(1);
     });
 
+    it('waits at least the CloudKit retry interval before the next upload attempt, doubling it on repeat (#1667)', async () => {
+        const localWrites: AppData[] = [];
+        const throttled = () => new Error('CloudKit error: Request Rate Limited [retryAfter=79]');
+
+        await expect(performSyncCycle({
+            readLocal: async () => mockAppData([createMockTask('1', '2024-01-01T00:00:00.000Z')]),
+            readRemote: async () => mockAppData(),
+            writeLocal: async (data) => {
+                localWrites.push(data);
+            },
+            writeRemote: async () => {
+                throw throttled();
+            },
+            now: () => '2026-01-01T00:00:00.000Z',
+        })).rejects.toThrow('retryAfter=79');
+
+        expect(localWrites[1].settings.pendingRemoteWriteRetryAt).toBe('2026-01-01T00:01:19.000Z');
+        expect(localWrites[1].settings.pendingRemoteWriteAttempts).toBe(1);
+
+        const afterFirstFailure = localWrites[1];
+        const secondWrites: AppData[] = [];
+        await expect(performSyncCycle({
+            readLocal: async () => afterFirstFailure,
+            readRemote: async () => mockAppData(),
+            writeLocal: async (data) => {
+                secondWrites.push(data);
+            },
+            writeRemote: async () => {
+                throw throttled();
+            },
+            now: () => '2026-01-01T00:01:20.000Z',
+        })).rejects.toThrow('retryAfter=79');
+
+        expect(secondWrites.at(-1)?.settings.pendingRemoteWriteRetryAt).toBe('2026-01-01T00:03:58.000Z');
+        expect(secondWrites.at(-1)?.settings.pendingRemoteWriteAttempts).toBe(2);
+    });
+
     it('keeps the pending remote write marker without retry backoff when a local abort requeues sync', async () => {
         const localWrites: AppData[] = [];
         const abort = new Error('Local changes detected during sync');

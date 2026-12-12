@@ -287,6 +287,46 @@ describe('createAutoSyncController', () => {
         controller.dispose();
     });
 
+    it('keeps counting throttled failures when a run in between only waited out the upload backoff (#1667)', async () => {
+        const scheduler = createManualScheduler();
+        const logInfo = vi.fn();
+        const performSync = vi.fn()
+            .mockResolvedValueOnce({ success: false, error: 'CloudKit error: Request Rate Limited [retryAfter=10]' })
+            .mockResolvedValueOnce({ success: true, skipped: 'pendingRemoteWriteBackoff' })
+            .mockResolvedValueOnce({ success: false, error: 'CloudKit error: Request Rate Limited [retryAfter=10]' });
+        const controller = createAutoSyncController({
+            canSync: async () => true,
+            performSync,
+            flushPendingSave: async () => undefined,
+            reportError: vi.fn(),
+            isRuntimeActive: () => true,
+            logInfo,
+            now: scheduler.now,
+            setTimer: scheduler.setTimer,
+            clearTimer: scheduler.clearTimer,
+            minIntervalMs: 0,
+            periodicSyncIntervalMs: 0,
+        });
+
+        controller.handleDataChange();
+        await scheduler.advanceBy(2_000);
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(1));
+        await scheduler.advanceBy(10_000);
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(2));
+        controller.handleDataChange();
+        await scheduler.advanceBy(2_000);
+        await waitForAssertion(() => expect(performSync).toHaveBeenCalledTimes(3));
+
+        const cooldowns = logInfo.mock.calls
+            .filter(([message]) => message === 'Auto sync cooldown')
+            .map(([, extra]) => extra);
+        expect(cooldowns).toEqual([
+            { cooldownMs: '10000', consecutiveFailures: '1' },
+            { cooldownMs: '20000', consecutiveFailures: '2' },
+        ]);
+        controller.dispose();
+    });
+
     it('cancels a pending automatic retry after a successful manual recovery (#948)', async () => {
         const scheduler = createManualScheduler();
         const performSync = vi.fn()
