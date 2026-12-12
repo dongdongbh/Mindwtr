@@ -1378,7 +1378,7 @@ export class SqliteAdapter {
 
     private async searchAllNow(query: string): Promise<SearchResults> {
         await this.ensureSchemaNow();
-        const safeQuery = typeof query === 'string' ? query : '';
+        const safeQuery = typeof query === 'string' ? query.normalize('NFKC') : '';
         const cleaned = safeQuery
             .replace(/[^\p{L}\p{N}#@]+/gu, ' ')
             .trim();

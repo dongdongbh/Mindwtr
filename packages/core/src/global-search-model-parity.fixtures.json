@@ -901,6 +901,187 @@
       "totalResults": 55,
       "totalResultsLabel": "55",
       "isTruncated": true
+    },
+    "unicode": {
+      "tasks": [
+        {
+          "id": "styled-monospace",
+          "title": "𝚃𝚊𝚜𝚔 list",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        },
+        {
+          "id": "styled-plain",
+          "title": "Task list",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        },
+        {
+          "id": "styled-fullwidth",
+          "title": "Ｔａｓｋ board",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        },
+        {
+          "id": "styled-ligature",
+          "title": "Review ﬁle",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        },
+        {
+          "id": "styled-cjk",
+          "title": "明天会议",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        },
+        {
+          "id": "styled-accent",
+          "title": "Café menu",
+          "status": "next",
+          "tags": [],
+          "contexts": [],
+          "createdAt": "2026-06-01T12:00:00.000Z",
+          "updatedAt": "2026-06-01T12:00:00.000Z"
+        }
+      ],
+      "queries": [
+        {
+          "query": "Task",
+          "ids": [
+            "task:styled-monospace",
+            "task:styled-plain",
+            "task:styled-fullwidth"
+          ],
+          "highlights": [
+            [
+              {
+                "text": "𝚃𝚊𝚜𝚔",
+                "highlighted": true
+              },
+              {
+                "text": " list",
+                "highlighted": false
+              }
+            ],
+            [
+              {
+                "text": "Task",
+                "highlighted": true
+              },
+              {
+                "text": " list",
+                "highlighted": false
+              }
+            ],
+            [
+              {
+                "text": "Ｔａｓｋ",
+                "highlighted": true
+              },
+              {
+                "text": " board",
+                "highlighted": false
+              }
+            ]
+          ]
+        },
+        {
+          "query": "𝚃𝚊𝚜𝚔",
+          "ids": [
+            "task:styled-monospace",
+            "task:styled-plain",
+            "task:styled-fullwidth"
+          ],
+          "highlights": [
+            [
+              {
+                "text": "𝚃𝚊𝚜𝚔",
+                "highlighted": true
+              },
+              {
+                "text": " list",
+                "highlighted": false
+              }
+            ],
+            [
+              {
+                "text": "Task",
+                "highlighted": true
+              },
+              {
+                "text": " list",
+                "highlighted": false
+              }
+            ],
+            [
+              {
+                "text": "Ｔａｓｋ",
+                "highlighted": true
+              },
+              {
+                "text": " board",
+                "highlighted": false
+              }
+            ]
+          ]
+        },
+        {
+          "query": "file",
+          "ids": [
+            "task:styled-ligature"
+          ],
+          "highlights": [
+            [
+              {
+                "text": "Review ",
+                "highlighted": false
+              },
+              {
+                "text": "ﬁle",
+                "highlighted": true
+              }
+            ]
+          ]
+        },
+        {
+          "query": "会议",
+          "ids": [
+            "task:styled-cjk"
+          ],
+          "highlights": [
+            [
+              {
+                "text": "明天",
+                "highlighted": false
+              },
+              {
+                "text": "会议",
+                "highlighted": true
+              }
+            ]
+          ]
+        },
+        {
+          "query": "cafe",
+          "ids": [],
+          "highlights": []
+        }
+      ]
     }
   }
 }

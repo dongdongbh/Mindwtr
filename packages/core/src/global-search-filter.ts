@@ -1,6 +1,6 @@
 import { getWeekStartsOnIndex, safeParseDueDate } from './date';
 import { matchesHierarchicalToken } from './hierarchy-utils';
-import { parseSearchQuery, searchAll } from './search';
+import { normalizeSearchText, parseSearchQuery, searchAll } from './search';
 import { SEARCH_RESULT_LIMIT, type SearchProjectResult, type SearchResults, type SearchTaskResult } from './storage';
 import { shouldShowTaskForStart } from './task-utils';
 import { isTaskCompleted } from './task-status';
@@ -234,7 +234,7 @@ export const computeGlobalSearchResults = ({
 
     const hasStatusFilter = selectedStatuses.length > 0;
     const shouldBypassDefaultStatusHiding = hasPositiveTaskIdLookup(trimmedQuery);
-    const normalizedLocationQuery = locationQuery.trim().toLowerCase();
+    const normalizedLocationQuery = normalizeSearchText(locationQuery.trim());
     const areaById = new Map(areas.map((area) => [area.id, area]));
 
     const matchesArea = (areaId?: string | null) => {
@@ -261,7 +261,7 @@ export const computeGlobalSearchResults = ({
     };
     const matchesLocation = (task: SearchTaskResult) => {
         if (!normalizedLocationQuery) return true;
-        return String(task.location ?? '').toLowerCase().includes(normalizedLocationQuery);
+        return normalizeSearchText(String(task.location ?? '')).includes(normalizedLocationQuery);
     };
 
     const matchesDue = buildDueMatcher(duePreset, getWeekStartsOnIndex(weekStart));

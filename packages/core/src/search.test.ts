@@ -750,4 +750,36 @@ describe('search', () => {
         expect(filterTasksBySearch(tasks, projects, 'due:<=7d', now).map((t) => t.id)).toEqual(['fresh', 'yesterday', 'week']);
         expect(filterTasksBySearch(tasks, projects, 'due:>=-7d due:<today', now).map((t) => t.id)).toEqual(['yesterday']);
     });
+
+    it('matches styled Unicode letters and plain letters in both directions', () => {
+        const task = (id: string, title: string, extra: Partial<Task> = {}): Task => ({
+            id, title, status: 'next', tags: [], contexts: [],
+            createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...extra,
+        });
+        const tasks = [
+            task('monospace', '\u{1D683}\u{1D68A}\u{1D69C}\u{1D694} list'),
+            task('plain', 'Task list'),
+            task('fullwidth', 'Ｔａｓｋ board'),
+            task('ligature', 'Review ﬁle', { description: '\u{1D401}\u{1D428}\u{1D425}\u{1D41D} note' }),
+            task('cjk', '明天会议'),
+            task('accent', 'Café menu'),
+            task('decomposed', 'Café order'),
+        ];
+        const ids = (query: string) => filterTasksBySearch(tasks, [], query).map((item) => item.id);
+
+        expect(ids('Task')).toEqual(['monospace', 'plain', 'fullwidth']);
+        expect(ids('task')).toEqual(['monospace', 'plain', 'fullwidth']);
+        expect(ids('\u{1D683}\u{1D68A}\u{1D69C}\u{1D694}')).toEqual(['monospace', 'plain', 'fullwidth']);
+        expect(ids('Ｔａｓｋ')).toEqual(['monospace', 'plain', 'fullwidth']);
+        expect(ids('file')).toEqual(['ligature']);
+        expect(ids('bold')).toEqual(['ligature']);
+        expect(ids('\u{1D683}ask ｌｉｓｔ')).toEqual(['monospace', 'plain']);
+        expect(ids('会议')).toEqual(['cjk']);
+        expect(ids('café')).toEqual(['accent', 'decomposed']);
+        expect(ids('cafe')).toEqual([]);
+        expect(filterProjectsBySearch([{
+            id: 'p', title: 'Ｐｌａｎ', status: 'active', color: '#000000', order: 0, tagIds: [],
+            createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+        }], 'plan').map((item) => item.id)).toEqual(['p']);
+    });
 });

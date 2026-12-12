@@ -162,3 +162,16 @@ it('matches the extended HEAD RN fixture for adapter order, presets, scopes, chi
     expect({ ids: bulk.results.map((entry) => entry.item.id), totalResults: bulk.totalResults,
         totalResultsLabel: bulk.totalResultsLabel, isTruncated: bulk.isTruncated }).toEqual(captured.overFifty);
 });
+
+it('matches the Unicode parity fixture for styled text, CJK, and accents', () => {
+    const { tasks, queries } = fixture.extendedCases.unicode as {
+        tasks: Task[];
+        queries: { query: string; ids: string[]; highlights: unknown[] }[];
+    };
+    for (const { query, ids, highlights } of queries) {
+        const found = computeGlobalSearchResults({ query, tasks, projects: [], areas: [], ...filters() }).results;
+        const highlight = createSearchHighlighter(query);
+        expect({ query, ids: found.map((entry) => `${entry.type}:${entry.item.id}`),
+            highlights: found.map((entry) => highlight(entry.item.title)) }).toEqual({ query, ids, highlights });
+    }
+});

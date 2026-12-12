@@ -130,6 +130,20 @@ describe('computeGlobalSearchResults', () => {
     });
 
 
+    it('finds styled titles and locations that full-text results miss', () => {
+        const styled = { ...task('task-styled', '\u{1D683}\u{1D68A}\u{1D69C}\u{1D694} review'), location: 'Ｏｆｆｉｃｅ' };
+        const result = run({
+            query: 'Task',
+            tasks: [task('task-plain', 'Task plan'), styled],
+            ftsResults: { tasks: [task('task-plain', 'Task plan')], projects: [] },
+            ftsQuery: 'Task',
+        });
+
+        expect(result.results.map((item) => item.item.id)).toEqual(['task-plain', 'task-styled']);
+        expect(run({ query: '', tasks: [styled], locationQuery: 'office' }).results.map((item) => item.item.id))
+            .toEqual(['task-styled']);
+    });
+
     it('ignores full-text results fetched for a different query', () => {
         const result = run({
             query: 'Needle work',

@@ -1909,6 +1909,21 @@ describeSqlite('SqliteAdapter', () => {
         expect(results.tasks[0]?.location).toBe('Main Office');
     });
 
+    it('finds plain titles in full text search for a styled Unicode query', async () => {
+        const now = new Date().toISOString();
+        await adapter.saveData({
+            tasks: [{ id: 'task-plain', title: 'Task list', status: 'next', contexts: [], tags: [], createdAt: now, updatedAt: now }],
+            projects: [],
+            areas: [],
+            sections: [],
+            settings: {},
+        });
+
+        for (const query of ['\u{1D683}\u{1D68A}\u{1D69C}\u{1D694}', 'Ｔａｓｋ']) {
+            expect((await adapter.searchAll(query)).tasks.map((task) => task.id)).toEqual(['task-plain']);
+        }
+    });
+
     it('keeps a negated word excluding results after the global search merges full-text hits', async () => {
         const now = new Date().toISOString();
         const task = (id: string, title: string): Task => ({

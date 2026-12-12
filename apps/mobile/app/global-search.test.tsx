@@ -242,6 +242,21 @@ describe('SearchScreen task results', () => {
             .toEqual(fixture.extendedCases.adapter.ids);
     });
 
+    it('replays the Unicode parity fixture for styled text, CJK, and accents', async () => {
+        const fixture = JSON.parse(readFileSync(
+            new URL('../../../packages/core/src/global-search-model-parity.fixtures.json', import.meta.url).pathname, 'utf8',
+        ));
+        storeState._allTasks = fixture.extendedCases.unicode.tasks;
+        for (const { query, ids } of fixture.extendedCases.unicode.queries) {
+            routeParams.q = query;
+            let tree!: ReturnType<typeof create>;
+            await act(async () => { tree = trackTree(create(<SearchScreen />)); });
+            expect({ query, ids: tree.root.findByType(FlatList).props.data
+                .map((result: any) => `${result.type}:${result.item.id}`) }).toEqual({ query, ids });
+            act(() => { tree.unmount(); });
+        }
+    });
+
     it.each([undefined, '2099-12-10'])('opens the task editor directly for a result with start date %s', (startTime) => {
         storeState._allTasks = [makeTask('task-1', 'Launch checklist', { startTime })];
         let tree!: ReturnType<typeof create>;

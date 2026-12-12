@@ -1,4 +1,4 @@
-import { parseSearchQuery } from './search';
+import { normalizeSearchText, parseSearchQuery } from './search';
 
 export interface SearchHighlightSegment {
     text: string;
@@ -29,8 +29,8 @@ const getHighlightTerms = (query: string): string[] => {
     const terms: string[] = [];
     for (const clause of parsed.clauses) {
         for (const term of clause.terms) {
-            const value = term.value.trim();
-            const normalized = value.toLowerCase();
+            const value = term.value.normalize('NFKC').trim();
+            const normalized = normalizeSearchText(value);
             if (term.negated || value === '' || seen.has(normalized)) {
                 continue;
             }
@@ -53,7 +53,10 @@ const findMatchRanges = (text: string, matchers: RegExp[]): MatchRange[] => {
             });
         }
     }
+    return ranges;
+};
 
+const mergeMatchRanges = (ranges: MatchRange[]): MatchRange[] => {
     ranges.sort(
         (left, right) => left.start - right.start || right.end - left.end,
     );
@@ -69,6 +72,25 @@ const findMatchRanges = (text: string, matchers: RegExp[]): MatchRange[] => {
     return merged;
 };
 
+const findNormalizedMatchRanges = (text: string, matchers: RegExp[]): MatchRange[] => {
+    const normalized = text.normalize('NFKC');
+    if (normalized === text) return findMatchRanges(text, matchers);
+
+    let pieced = '';
+    const sources: MatchRange[] = [];
+    for (const piece of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+        const part = piece[0].normalize('NFKC');
+        const source = { start: piece.index ?? 0, end: (piece.index ?? 0) + piece[0].length };
+        pieced += part;
+        for (let index = 0; index < part.length; index += 1) sources.push(source);
+    }
+    if (pieced !== normalized) return findMatchRanges(text, matchers);
+
+    return findMatchRanges(normalized, matchers).map((range) => ({
+        start: sources[range.start].start,
+        end: sources[range.end - 1].end,
+    }));
+};
 
 export const createSearchHighlighter = (query: string): SearchHighlighter => {
     const terms = getHighlightTerms(query);
@@ -78,7 +100,7 @@ export const createSearchHighlighter = (query: string): SearchHighlighter => {
 
     return (text: string) => {
         if (text === '') return [];
-        const ranges = findMatchRanges(text, matchers);
+        const ranges = mergeMatchRanges(findNormalizedMatchRanges(text, matchers));
         if (ranges.length === 0) return [{ text, highlighted: false }];
 
         const segments: SearchHighlightSegment[] = [];

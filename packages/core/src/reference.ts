@@ -1,4 +1,5 @@
 import { isTaskInActiveProject } from './project-utils';
+import { normalizeSearchText } from './search';
 import type { Project, Task, TaskEditorFieldId } from './types';
 
 
@@ -7,14 +8,12 @@ export const REFERENCE_HIDDEN_TASK_FIELDS = [
     'energyLevel', 'timeEstimate', 'location',
 ] as const satisfies readonly TaskEditorFieldId[];
 
-const normalizeReferenceText = (value: string): string => value.normalize('NFKC').toLowerCase();
-
 
 export function createReferenceSearchPredicate(query: string): (task: Pick<Task, 'title' | 'description'>) => boolean {
-    const terms = [...new Set(normalizeReferenceText(query).trim().split(/\s+/u).filter(Boolean))];
+    const terms = [...new Set(normalizeSearchText(query).trim().split(/\s+/u).filter(Boolean))];
     if (terms.length === 0) return () => true;
     return (task) => {
-        const text = normalizeReferenceText(`${task.title}\n${task.description ?? ''}`);
+        const text = normalizeSearchText(`${task.title}\n${task.description ?? ''}`);
         return terms.every((term) => text.includes(term));
     };
 }
