@@ -2,7 +2,7 @@
 
 Changes collected since the latest stable release.
 
-- Desktop: the task editor shows the Status choices as one-click buttons again. When there is room, each button shows its name. In narrower places, such as the right column of the Pop-up editor, the buttons show only their icons, with the name of the selected status, and the status name appears when you point at an icon. Only very narrow layouts keep the menu. The selected button shows its status color.
+- Desktop: the task editor shows the Status choices as one-click buttons again. When there is room, each button shows its name. In narrower places, such as the right column of the Pop-up editor, the buttons show only their icons, with the name of the selected status, and the status name appears when you point at an icon. If you drag the Pop-up divider to make the right column wide enough, the names come back, on the line under "Status". Only very narrow layouts keep the menu. The selected button shows its status color.
 
 - Search: searching "Task" now finds a task written in styled letters such as "𝚃𝚊𝚜𝚔" or fullwidth "Ｔａｓｋ", and searching "𝚃𝚊𝚜𝚔" finds "Task". The matching letters are highlighted. Ligatures such as "ﬁ" match "fi" too. This works on desktop, Android and iOS.
 

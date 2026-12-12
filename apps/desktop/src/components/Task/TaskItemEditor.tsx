@@ -610,6 +610,7 @@ export function TaskItemEditor({
     );
     const statusButtonTiers = [
         { name: 'labeled', render: () => renderStatusButtons(false, false) },
+        { name: 'labeled-stacked', stacked: true, render: () => renderStatusButtons(false, false) },
         { name: 'compact', render: (measuring: boolean) => renderStatusButtons(true, measuring) },
         { name: 'compact-stacked', stacked: true, render: (measuring: boolean) => renderStatusButtons(true, measuring) },
     ];

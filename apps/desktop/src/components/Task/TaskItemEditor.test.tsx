@@ -979,7 +979,7 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
 });
 
 describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
-    const widths = { row: 0, labeled: 600, compact: 300, stacked: 250 };
+    const widths = { row: 0, labeled: 600, labeledStacked: 450, compact: 300, stacked: 250 };
     let resizeCallbacks: Array<() => void> = [];
 
     beforeEach(() => {
@@ -994,7 +994,7 @@ describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
         });
         vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
             const tier = this.getAttribute('data-fit-measure');
-            const tierWidth = [widths.labeled, widths.compact, widths.stacked][Number(tier)];
+            const tierWidth = [widths.labeled, widths.labeledStacked, widths.compact, widths.stacked][Number(tier)];
             const width = tier !== null ? tierWidth : this.hasAttribute('data-fit-row') ? widths.row : 0;
             return { width, height: 36, top: 0, left: 0, right: width, bottom: 36, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
         });
@@ -1112,6 +1112,23 @@ describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
         expect(setField).toHaveBeenCalledWith('status', 'waiting');
         fireEvent.contextMenu(within(group).getByRole('button', { name: 'Done' }));
         expect(onRequestBackdatedComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows labeled buttons under the Status label when they fit there but not beside it', () => {
+        widths.row = 500;
+        const { container, getByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} />
+        );
+
+        const group = getByRole('group', { name: 'task.aria.status' });
+        expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual([
+            'status.inbox', 'Next', 'Waiting', 'Someday', 'status.reference', 'Done', 'status.archived',
+        ]);
+        expect(within(group).getByRole('button', { name: 'Next' })).toHaveAttribute('aria-pressed', 'true');
+        expect(container.querySelector('[data-fit-row="status"]')).toHaveAttribute('data-fit-mode', 'labeled-stacked');
+
+        resizeRow(400);
+        expect(container.querySelector('[data-fit-row="status"]')).toHaveAttribute('data-fit-mode', 'compact');
     });
 
     it('keeps the menu row before the editor has a measured width', () => {

@@ -260,7 +260,7 @@ test('Status shows labeled buttons when the row has room and icon buttons when i
     await expect(statusButtons.getByRole('button', { name: 'Next', exact: true })).toHaveText('Next');
 });
 
-test('the Pop-up right column shows Status as icon buttons with the selected label (#1302)', async ({ page }) => {
+test('the Pop-up right column shows Status as icon buttons, and labeled buttons once the divider widens it (#1302)', async ({ page }) => {
     await dismissOnboarding(page);
     await seedAppData(page, {
         tasks: [{ id: 'status-icons', title: 'Water the beds', status: 'waiting' }],
@@ -278,4 +278,14 @@ test('the Pop-up right column shows Status as icon buttons with the selected lab
     await expect(next).toHaveAttribute('aria-pressed', 'true');
     await expect(next).toHaveText('Next');
     await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toHaveText('');
+
+    const divider = page.getByTestId('task-editor-column-divider');
+    const box = (await divider.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 400, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('[data-fit-row="status"]')).toHaveAttribute('data-fit-mode', 'labeled-stacked');
+    await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toHaveText('Waiting');
+    await expect(next).toHaveAttribute('aria-pressed', 'true');
 });
