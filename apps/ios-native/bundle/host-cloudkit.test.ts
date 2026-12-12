@@ -428,6 +428,9 @@ describe('foreground native CloudKit records adapter', () => {
                     remote[request.recordType] = (remote[request.recordType] ?? []).filter((row) => !request.recordIDs.includes(String(row.id)));
                     for (const id of request.recordIDs) change(request.recordType, id, true);
                     return 'null';
+                case 'ensureZone':
+                    state.zoneGone = false;
+                    return 'null';
                 default: return 'null';
                 }
             };
@@ -555,7 +558,7 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.port.write(value);
             expect(fake.ops()).toContain('ensureZone');
             expect(fake.saves()).toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
-            expect(fake.reads).toEqual([{ outcome: 'zone-gone', readPosition: 'unavailable' }]);
+            expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
         });
 
         it('checks for changes before its first full read so nothing between them is missed', async () => {
