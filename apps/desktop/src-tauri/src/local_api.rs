@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use tauri::Emitter;
 use time::format_description::well_known::Rfc3339;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime};
 
@@ -34,6 +35,7 @@ const MAX_LOCAL_API_CONNECTIONS: usize = 32;
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 const LOCAL_API_TOKEN_BYTES: usize = 32;
 const LOCAL_API_REV_BY: &str = "desktop-local-api";
+const LOCAL_API_DATA_CHANGED_EVENT: &str = "local-api-data-changed";
 const MAX_SYNC_REVISION: i64 = 2_147_483_647;
 const MAX_TASK_TITLE_LENGTH: usize = 500;
 const MAX_AREA_NAME_LENGTH: usize = 200;
@@ -340,19 +342,52 @@ fn start_runtime_with_access(
 ) -> Result<LocalApiHandle, String> {
     ensure_data_file(&app)?;
     start_http_listener(port, allow_write, move |access, port, request| {
-        if let Some(permissions) = mcp_permissions {
-            crate::mcp_server::handle_mcp_request(
-                &token,
-                access,
-                permissions,
-                port,
-                request,
-                |operation| execute_operation(&app, &write_lock, access, operation),
-            )
-        } else {
-            handle_api_request(&app, &token, &write_lock, access, request)
-        }
+        dispatch_local_request(
+            &token,
+            access,
+            mcp_permissions,
+            port,
+            request,
+            |operation| execute_operation(&app, &write_lock, access, operation),
+            || notify_main_window_of_local_api_write(&app),
+        )
     })
+}
+
+fn dispatch_local_request(
+    token: &str,
+    access: &LocalApiAccess,
+    mcp_permissions: Option<crate::mcp_server::McpPermissions>,
+    port: u16,
+    request: ApiRequest,
+    execute: impl Fn(LocalOperation) -> Result<Value, String>,
+    notify_write: impl Fn(),
+) -> ApiResponse {
+    let execute_and_notify = |operation: LocalOperation| {
+        let writes = operation.writes();
+        let result = execute(operation);
+        if writes && result.is_ok() {
+            notify_write();
+        }
+        result
+    };
+    match mcp_permissions {
+        Some(permissions) => crate::mcp_server::handle_mcp_request(
+            token,
+            access,
+            permissions,
+            port,
+            request,
+            execute_and_notify,
+        ),
+        None => handle_api_operation(token, access, request, execute_and_notify),
+    }
+}
+
+fn notify_main_window_of_local_api_write(app: &tauri::AppHandle) {
+    if let Err(error) = app.emit_to("main", LOCAL_API_DATA_CHANGED_EVENT, ()) {
+        log::warn!("Local API write notification failed: {error}");
+    }
 }
 
 pub(crate) fn start_http_listener(
@@ -766,18 +801,6 @@ fn http_response(response: &ApiResponse) -> String {
 
 fn serialized_json_body(body: &Value) -> String {
     serde_json::to_string_pretty(body).unwrap_or_else(|_| "{}".to_string())
-}
-
-fn handle_api_request(
-    app: &tauri::AppHandle,
-    token: &str,
-    write_lock: &Arc<Mutex<()>>,
-    access: &LocalApiAccess,
-    request: ApiRequest,
-) -> ApiResponse {
-    handle_api_operation(token, access, request, |operation| {
-        execute_operation(app, write_lock, access, operation)
-    })
 }
 
 fn handle_api_operation(
@@ -6738,6 +6761,125 @@ fn hex_value(value: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
+    fn window_notifications_after_request(
+        mcp_permissions: Option<crate::mcp_server::McpPermissions>,
+        request: ApiRequest,
+        outcome: Result<Value, String>,
+    ) -> usize {
+        let notifications = std::cell::Cell::new(0);
+        let access = LocalApiAccess {
+            allow_write: true,
+            shutdown: Arc::new(AtomicBool::new(false)),
+        };
+        let outcome = std::cell::RefCell::new(Some(outcome));
+        dispatch_local_request(
+            "secret",
+            &access,
+            mcp_permissions,
+            8722,
+            request,
+            |_| {
+                outcome
+                    .borrow_mut()
+                    .take()
+                    .expect("one execution per request")
+            },
+            || notifications.set(notifications.get() + 1),
+        );
+        notifications.get()
+    }
+
+    fn mcp_tool_request(name: &str, arguments: Value) -> ApiRequest {
+        ApiRequest {
+            method: "POST".into(),
+            path: "/mcp".into(),
+            query: HashMap::new(),
+            headers: HashMap::from([
+                ("host".into(), "127.0.0.1:8722".into()),
+                ("authorization".into(), "Bearer secret".into()),
+                ("content-type".into(), "application/json".into()),
+                (
+                    "accept".into(),
+                    "application/json, text/event-stream".into(),
+                ),
+            ]),
+            body: serde_json::to_vec(&json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            }))
+            .unwrap(),
+        }
+    }
+
+    fn rest_request(method: &str, path: &str, body: Value) -> ApiRequest {
+        ApiRequest {
+            method: method.into(),
+            path: path.into(),
+            query: HashMap::new(),
+            headers: HashMap::from([("authorization".into(), "Bearer secret".into())]),
+            body: if body.is_null() {
+                Vec::new()
+            } else {
+                serde_json::to_vec(&body).unwrap()
+            },
+        }
+    }
+
+    #[test]
+    fn committed_local_api_and_mcp_writes_notify_the_window_once() {
+        let mcp = Some(crate::mcp_server::McpPermissions {
+            allow_write: true,
+            allow_archive: true,
+            allow_delete: true,
+        });
+        let task = json!({"task": {"id": "task", "title": "Task"}});
+        let add_task = || mcp_tool_request("mindwtr_add_task", json!({"title": "Task"}));
+        let create_task = || rest_request("POST", "/tasks", json!({"title": "Task"}));
+
+        assert_eq!(
+            window_notifications_after_request(mcp, add_task(), Ok(task.clone())),
+            1
+        );
+        assert_eq!(
+            window_notifications_after_request(None, create_task(), Ok(task.clone())),
+            1
+        );
+        assert_eq!(
+            window_notifications_after_request(
+                mcp,
+                mcp_tool_request("mindwtr_get_task", json!({"id": "task"})),
+                Ok(task.clone()),
+            ),
+            0
+        );
+        assert_eq!(
+            window_notifications_after_request(
+                None,
+                rest_request("GET", "/tasks", Value::Null),
+                Ok(json!({"tasks": []})),
+            ),
+            0
+        );
+        assert_eq!(
+            window_notifications_after_request(mcp, add_task(), Err("Task not found".into())),
+            0
+        );
+        assert_eq!(
+            window_notifications_after_request(None, create_task(), Err("Task not found".into())),
+            0
+        );
+        assert_eq!(
+            window_notifications_after_request(
+                Some(crate::mcp_server::McpPermissions::default()),
+                add_task(),
+                Ok(task),
+            ),
+            0
+        );
+    }
+
     fn reliability_create(
         conn: &rusqlite::Connection,
         token: &str,

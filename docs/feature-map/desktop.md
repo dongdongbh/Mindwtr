@@ -463,8 +463,8 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 - Reach: Settings › Integrations › Local MCP server (advanced). Enable local MCP server, MCP port, Allow task and project edits, Allow archiving, Allow deletion, Copy connection details, Copy for Codex, Regenerate access token.
 - Code: `apps/desktop/src/components/views/settings/SettingsMcpSection.tsx`, `apps/desktop/src/lib/mcp-server.ts`, `apps/desktop/src-tauri/src/mcp_server.rs`, `apps/desktop/src-tauri/src/mcp_tools.rs`
-- Checks: `apps/desktop/src/components/views/settings/SettingsMcpSection.test.tsx`
-- Notes: Default port is 8722 on 127.0.0.1 with a bearer token. Native app only, outside the sandbox. Regenerating the token revokes every old connection.
+- Checks: `apps/desktop/src/components/views/settings/SettingsMcpSection.test.tsx`, `apps/desktop/src/components/views/CalendarView.external-refresh.test.tsx`
+- Notes: Default port is 8722 on 127.0.0.1 with a bearer token. Native app only, outside the sandbox. Regenerating the token revokes every old connection. Each successful write sends the `local-api-data-changed` event, so the open window shows the edit right away.
 
 ## Settings › AI assistant
 
