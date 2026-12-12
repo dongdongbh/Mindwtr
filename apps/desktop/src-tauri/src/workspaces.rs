@@ -435,6 +435,7 @@ pub(crate) fn delete_workspace(app: tauri::AppHandle, id: String) -> Result<(), 
         remove_workspace_entry(registry, &id, active_workspace_id())
     })?;
     crate::config::delete_workspace_keyring_entries(&app, &id);
+    crate::storage::release_sqlite_data_version_reader();
     let mut failed = false;
     for root in [
         crate::storage::get_device_config_dir(&app),

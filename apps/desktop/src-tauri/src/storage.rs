@@ -6473,6 +6473,59 @@ pub(crate) fn get_db_path_cmd(app: tauri::AppHandle) -> String {
     get_db_path(&app).to_string_lossy().to_string()
 }
 
+struct DataVersionReader {
+    db_path: PathBuf,
+    identity: SqliteFileIdentity,
+    connection: Connection,
+}
+
+static DATA_VERSION_READER: OnceLock<Mutex<Option<DataVersionReader>>> = OnceLock::new();
+
+fn lock_data_version_reader() -> std::sync::MutexGuard<'static, Option<DataVersionReader>> {
+    DATA_VERSION_READER
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn read_data_version_from(
+    reader: &mut Option<DataVersionReader>,
+    db_path: &Path,
+) -> Result<i64, String> {
+    let identity = storage_file_identity(db_path)
+        .ok_or_else(|| "canonical SQLite database is unavailable".to_string())?;
+    let reusable = reader
+        .as_ref()
+        .is_some_and(|current| current.db_path == db_path && current.identity == identity);
+    if !reusable {
+        *reader = None;
+        let connection =
+            Connection::open_with_flags(db_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .map_err(|error| error.to_string())?;
+        *reader = Some(DataVersionReader {
+            db_path: db_path.to_path_buf(),
+            identity,
+            connection,
+        });
+    }
+    let Some(current) = reader.as_ref() else {
+        return Err("SQLite data_version reader is unavailable".into());
+    };
+    current
+        .connection
+        .query_row("PRAGMA data_version", [], |row| row.get(0))
+        .map_err(|error| error.to_string())
+}
+
+pub(crate) fn release_sqlite_data_version_reader() {
+    *lock_data_version_reader() = None;
+}
+
+#[tauri::command(async)]
+pub(crate) fn get_sqlite_data_version(app: tauri::AppHandle) -> Result<i64, String> {
+    read_data_version_from(&mut lock_data_version_reader(), &get_db_path(&app))
+}
+
 fn sanitize_json_text(raw: &str) -> String {
     let mut text = raw.trim_start_matches('\u{FEFF}').trim_end().to_string();
     while text.ends_with('\u{0}') {
@@ -6503,6 +6556,62 @@ fn parse_json_relaxed(raw: &str) -> Result<Value, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn data_version_changes_only_when_another_connection_commits() {
+        let temporary = tempfile::tempdir().unwrap();
+        let db_path = temporary.path().join(DB_FILE_NAME);
+        let writer = open_sqlite_path(&db_path).expect("initialize the database");
+        let mut reader = None;
+
+        let initial = read_data_version_from(&mut reader, &db_path).unwrap();
+        assert_eq!(
+            read_data_version_from(&mut reader, &db_path).unwrap(),
+            initial
+        );
+
+        writer
+            .execute(
+                "INSERT INTO tasks (id, title, status, tags, contexts, createdAt, updatedAt) VALUES ('t1', 'Renamed by MCP', 'next', '[]', '[]', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+                [],
+            )
+            .unwrap();
+        let after_external_commit = read_data_version_from(&mut reader, &db_path).unwrap();
+        assert_ne!(after_external_commit, initial);
+        assert_eq!(
+            read_data_version_from(&mut reader, &db_path).unwrap(),
+            after_external_commit
+        );
+
+        let own_version = |connection: &Connection| -> i64 {
+            connection
+                .query_row("PRAGMA data_version", [], |row| row.get(0))
+                .unwrap()
+        };
+        let before_own_commit = own_version(&writer);
+        writer
+            .execute(
+                "UPDATE tasks SET title = 'Renamed here' WHERE id = 't1'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(own_version(&writer), before_own_commit);
+    }
+
+    #[test]
+    fn released_data_version_reader_lets_the_database_folder_be_removed() {
+        let temporary = tempfile::tempdir().unwrap();
+        let workspace_dir = temporary.path().join("workspace");
+        let db_path = workspace_dir.join(DB_FILE_NAME);
+        drop(open_sqlite_path(&db_path).expect("initialize the database"));
+        read_data_version_from(&mut lock_data_version_reader(), &db_path).unwrap();
+        assert!(lock_data_version_reader().is_some());
+
+        release_sqlite_data_version_reader();
+
+        assert!(lock_data_version_reader().is_none());
+        fs::remove_dir_all(&workspace_dir).expect("remove the released database folder");
+    }
 
     #[test]
     fn missing_config_bootstrap_keeps_existing_secrets() {

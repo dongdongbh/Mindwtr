@@ -180,6 +180,7 @@ beforeEach(() => {
         },
         schedule: scheduleMock,
         cancelSchedule: cancelScheduleMock,
+        startDataVersionPoll: () => () => undefined,
         hashPayload: async (payload) => payload,
         logInfo: () => undefined,
         logWarn: () => undefined,

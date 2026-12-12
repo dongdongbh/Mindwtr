@@ -144,9 +144,10 @@ use platform::{
 use storage::{
     create_data_snapshot, delete_calendar_sync_entry, get_all_calendar_sync_entries,
     get_calendar_sync_entry, get_data, get_data_path_cmd, get_db_path_cmd,
-    get_device_config_path_for_startup, list_data_snapshots, query_tasks, read_data_json,
-    read_data_snapshot, read_sync_encryption_trusted_local, remove_unreferenced_managed_attachment,
-    save_data, save_task, search_fts, upsert_calendar_sync_entry,
+    get_device_config_path_for_startup, get_sqlite_data_version, list_data_snapshots, query_tasks,
+    read_data_json, read_data_snapshot, read_sync_encryption_trusted_local,
+    remove_unreferenced_managed_attachment, save_data, save_task, search_fts,
+    upsert_calendar_sync_entry,
 };
 use sync::{
     acquire_file_sync_lease, clear_sync_path, cloud_get_json, cloud_put_json, connect_dropbox,
@@ -2337,6 +2338,7 @@ pub fn run() {
             search_fts,
             get_data_path_cmd,
             get_db_path_cmd,
+            get_sqlite_data_version,
             acknowledge_close_request,
             get_ai_key,
             set_ai_key,

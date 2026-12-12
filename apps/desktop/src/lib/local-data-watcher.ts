@@ -29,6 +29,8 @@ const MAX_DELAYED_SQLITE_REFRESH_RETRIES = 2;
 const SQLITE_REFRESH_RETRY_COOLDOWN_MS = 1_000;
 const MAX_WATCH_REGISTRATION_RETRIES = 2;
 const WATCH_REGISTRATION_RETRY_COOLDOWN_MS = 1_000;
+const DATA_VERSION_POLL_INTERVAL_MS = 2_000;
+const DATA_VERSION_DETECTION_LOG_INTERVAL_MS = 10 * 60_000;
 const timerHost = getDesktopTimerHost();
 
 type FsEvent = {
@@ -44,6 +46,9 @@ export type LocalDataWatcherDependencies = {
     readStorageSnapshot: () => Promise<AppData>;
     refreshStorageData: (isResultStillRelevant?: () => boolean) => Promise<void>;
     watchFile: (path: string, callback: (event: FsEvent) => void) => Promise<unknown>;
+    readDataVersion: () => Promise<number>;
+    isWindowVisible: () => boolean;
+    startDataVersionPoll: (onTick: () => void, intervalMs: number) => () => void;
     now: () => number;
     schedule: typeof setTimeout;
     cancelSchedule: typeof clearTimeout;
@@ -59,6 +64,7 @@ export type LocalDataWatcherDependencies = {
     ) => Promise<AppData | void>;
     logInfo: (message: string, extra?: Record<string, unknown>) => void;
     logWarn: (message: string, extra?: Record<string, unknown>) => void;
+    logReleaseCheck: (message: string, extra: Record<string, unknown>) => void;
 };
 
 const persistMergedDataThroughStore = async (
@@ -101,6 +107,12 @@ const createDefaultDependencies = (now: () => number): LocalDataWatcherDependenc
         const { watch } = await import('@tauri-apps/plugin-fs');
         return watch(path, callback);
     },
+    readDataVersion: () => invokeNative<number>('get_sqlite_data_version'),
+    isWindowVisible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
+    startDataVersionPoll: (onTick, intervalMs) => {
+        const interval = window.setInterval(onTick, intervalMs);
+        return () => window.clearInterval(interval);
+    },
     now: () => Date.now(),
     schedule: timerHost.setTimeout,
     cancelSchedule: timerHost.clearTimeout,
@@ -118,6 +130,9 @@ const createDefaultDependencies = (now: () => number): LocalDataWatcherDependenc
     },
     logWarn: (message, extra) => {
         void logWarn(message, extra ? { extra } : undefined);
+    },
+    logReleaseCheck: (message, extra) => {
+        void logInfo(message, { extra, force: true });
     },
 });
 
@@ -212,6 +227,11 @@ export const createLocalDataWatcherController = (
     let deferredSqliteChangePaths: string[] = [];
     let watcherGeneration = 0;
     let sqliteEditUnlockUnsubscribe: (() => void) | null = null;
+    let stopDataVersionPoll: (() => void) | null = null;
+    let dataVersionPollInFlight = false;
+    let knownDataVersion: number | null = null;
+    let lastDataVersionDetectionLoggedAt: number | null = null;
+    let dataVersionDetectedChange = false;
 
     const isCurrentWatcherGeneration = (generation: number): boolean => generation === watcherGeneration;
 
@@ -754,6 +774,7 @@ export const createLocalDataWatcherController = (
                 }
                 await flushPendingSave();
                 if (!isCurrentWatcherGeneration(generation)) return;
+                if (stopDataVersionPoll) void recordCurrentDataVersion();
                 const beforeSummary = await buildSnapshotTraceSummary(localDataWatcherDependencies.getSnapshot());
                 if (!isCurrentWatcherGeneration(generation)) return;
                 localDataWatcherDependencies.logInfo(
@@ -804,6 +825,7 @@ export const createLocalDataWatcherController = (
                     changeExtra,
                 );
                 localDataWatcherDependencies.logInfo('[local-data-watcher] Refreshed after SQLite change');
+                if (dataVersionDetectedChange) logDataVersionDetection();
             } catch (error) {
                 if (!isCurrentWatcherGeneration(generation)) return;
                 scheduleSqliteRefreshRetry(error);
@@ -813,6 +835,7 @@ export const createLocalDataWatcherController = (
                 );
             }
         }).finally(() => {
+            dataVersionDetectedChange = false;
             if (sqliteRefreshInFlight === trackedRefresh) {
                 sqliteRefreshInFlight = null;
                 sqliteRefreshInFlightGeneration = null;
@@ -924,6 +947,73 @@ export const createLocalDataWatcherController = (
             }),
         );
     }
+
+    async function readDataVersionOrNull(): Promise<number | null> {
+        try {
+            const version = await localDataWatcherDependencies.readDataVersion();
+            return typeof version === 'number' && Number.isFinite(version) ? version : null;
+        } catch {
+            return null;
+        }
+    }
+
+    async function recordCurrentDataVersion(): Promise<void> {
+        const version = await readDataVersionOrNull();
+        if (version !== null) knownDataVersion = version;
+    }
+
+    const isDataVersionPollPaused = (): boolean => (
+        isWorkspaceTransitionActive()
+        || localDataWatcherDependencies.getEditLockCount() > 0
+        || sqliteRefreshInFlight !== null
+        || localDataWatcherDependencies.now() < sqliteIgnoreUntil
+    );
+
+    function logDataVersionDetection(): void {
+        const now = localDataWatcherDependencies.now();
+        if (
+            lastDataVersionDetectionLoggedAt !== null
+            && now - lastDataVersionDetectionLoggedAt < DATA_VERSION_DETECTION_LOG_INTERVAL_MS
+        ) return;
+        lastDataVersionDetectionLoggedAt = now;
+        localDataWatcherDependencies.logReleaseCheck('[local-data-watcher] External SQLite change detected by poll', {
+            releaseCheck: 'v1.4.0/external-db-change-poll',
+            detectedBy: 'data_version',
+        });
+    }
+
+    async function pollDataVersion(generation: number): Promise<void> {
+        if (dataVersionPollInFlight || !localDataWatcherDependencies.isWindowVisible() || isDataVersionPollPaused()) return;
+        dataVersionPollInFlight = true;
+        try {
+            const version = await readDataVersionOrNull();
+            if (version === null || !isCurrentWatcherGeneration(generation) || isDataVersionPollPaused()) return;
+            const previous = knownDataVersion;
+            knownDataVersion = version;
+            if (previous === null || previous === version) return;
+            if (sqliteDebounceTimer || hasPendingSqliteChangeDuringSelfWrite) return;
+            dataVersionDetectedChange = true;
+            await handleSqliteChange();
+        } finally {
+            dataVersionPollInFlight = false;
+        }
+    }
+
+    const startDataVersionPolling = (): void => {
+        if (stopDataVersionPoll) return;
+        const generation = watcherGeneration;
+        stopDataVersionPoll = localDataWatcherDependencies.startDataVersionPoll(() => {
+            if (!isCurrentWatcherGeneration(generation)) return;
+            void pollDataVersion(generation);
+        }, DATA_VERSION_POLL_INTERVAL_MS);
+    };
+
+    const stopDataVersionPolling = (): void => {
+        const stopPoll = stopDataVersionPoll;
+        stopDataVersionPoll = null;
+        knownDataVersion = null;
+        runWatcherCleanupSafely(stopPoll, 'stop SQLite data_version poll');
+    };
 
     async function handleExternalChange(
         options: { immediate?: boolean; ignoreSelfWindow?: boolean } = {},
@@ -1152,6 +1242,7 @@ export const createLocalDataWatcherController = (
 
     async function start(dataPath: string, dbPath?: string): Promise<void> {
         if (!isTauriRuntime()) return;
+        const startGeneration = watcherGeneration;
         const registrations: Array<Promise<void>> = [
             startWatchChannel(
                 dataWatchChannel,
@@ -1196,9 +1287,11 @@ export const createLocalDataWatcherController = (
             );
         } else {
             disposeWatchChannel(sqliteWatchChannel);
+            stopDataVersionPolling();
         }
 
         await Promise.all(registrations);
+        if (dbPath && isCurrentWatcherGeneration(startGeneration)) startDataVersionPolling();
 
 
         if (droppedPendingChangeAtStop) {
@@ -1224,6 +1317,7 @@ export const createLocalDataWatcherController = (
         );
         disposeWatchChannel(dataWatchChannel);
         disposeWatchChannel(sqliteWatchChannel);
+        stopDataVersionPolling();
         if (debounceTimer) {
             const timer = debounceTimer;
             debounceTimer = null;
@@ -1322,6 +1416,9 @@ export const createLocalDataWatcherController = (
             delayedSqliteRefreshRetryCount = 0;
             dataWatchChannel = createWatchChannelState();
             sqliteWatchChannel = createWatchChannelState();
+            dataVersionPollInFlight = false;
+            dataVersionDetectedChange = false;
+            lastDataVersionDetectionLoggedAt = null;
         },
         getPendingSelfWritePayloadLengthForTests() {
             return pendingSelfWrites.reduce((total, entry) => total + entry.payload.length, 0);
