@@ -229,6 +229,39 @@ describe('native Project task filters', () => {
         expect(saveData).not.toHaveBeenCalled();
     });
 
+    it('keeps a section visible after its last task is deleted until a filter hides it (#1669)', async () => {
+        const host = createNativeHostContract();
+        expect(await host.activate({ writeSafetyReady: true })).toMatchObject({ ok: true });
+        const store = useTaskStore.getState();
+        const created = await store.addProject('Plan', '#123456');
+        if (!created) throw new Error('project not created');
+        const partition = await store.addSection(created.id, 'Partition');
+        if (!partition) throw new Error('section not created');
+        const added = await store.addTask('Only task', { projectId: created.id, sectionId: partition.id, status: 'next' });
+        if (!added.id) throw new Error('task not created');
+        expect((await store.deleteTask(added.id)).success).toBe(true);
+        const sectionRow = (params: Partial<Parameters<typeof host.getProjectDetailFilterView>[0]> = {}) => {
+            const result = host.getProjectDetailFilterView({ projectId: created.id, offset: 0, limit: 100,
+                showCompleted: false, completedCollapsed: false, filters: {}, collapsedSectionIds: [], ...params });
+            if (!result.ok) throw new Error(result.error.code);
+            return result.value.items.find((item) => item.type === 'section' && item.id === partition.id);
+        };
+        expect(sectionRow()).toMatchObject({ title: 'Partition', count: 0, sectionId: partition.id, collapsible: true, collapsed: false });
+        expect(sectionRow({ showCompleted: true })).toMatchObject({ count: 0 });
+        expect(sectionRow({ filters: { searchQuery: 'anything' } })).toBeUndefined();
+        const finished = await store.addTask('Finished', { projectId: created.id, sectionId: partition.id, status: 'done', completedAt: stamp });
+        if (!finished.id) throw new Error('done task not created');
+        expect(sectionRow()).toMatchObject({ count: 0 });
+        expect(sectionRow({ showCompleted: true })).toMatchObject({ count: 1 });
+        await store.updateProject(created.id, { isSequential: true });
+        expect(sectionRow()).toMatchObject({ count: 0 });
+        await store.updateProject(created.id, { isSequential: false, perSectionFlow: true });
+        expect(sectionRow()).toMatchObject({ count: 0, flowLabel: 'Parallel' });
+        await store.deleteTask(finished.id);
+        await store.updateProject(created.id, { status: 'archived' });
+        expect(sectionRow()).toBeUndefined();
+    });
+
     it('pages more than 100 token choices under exact view and query revisions', async () => {
         const host = createNativeHostContract();
         expect(await host.activate({ writeSafetyReady: true })).toMatchObject({ ok: true });
