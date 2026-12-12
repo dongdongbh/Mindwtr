@@ -17,12 +17,12 @@ and the full save merge (`3898ecd01`, capture durable 1043 → 777 ms). Together
 - **Windows regional-date wait, skipped, not rejected.** `loadWindowsRegionalDate` in `main.tsx` is a serial wait before
   the App import on Windows only. This Linux host cannot measure it; it needs a Windows machine.
 
-**Small follow-ups from review** (no timing needed):
-- `query_tasks`, `search_fts` and `append_scoped_task_rows` could reuse one column map per query instead of one per row.
-- The `Desktop data read` line also fires on the `data.json` fallback, where `elapsedMs` times the fallback. Skip it there
-  or tag the source.
-- The row-mapping guard test cannot catch a swap of columns that hold equal values in the shared fixture (for example
-  `completedAt` and `updatedAt`). Give those fields distinct values.
+**Review follow-ups, done in `f6c56257d`:**
+- `query_tasks`, `search_fts` and `append_scoped_task_rows` now reuse one column map per query (`task_rows_mapper`).
+- The `Desktop data read` line now names its `source`: `sqlite`, `data-json` or `data-json-backup`.
+- The shared Task fixture now gives `completedAt`, `archivedAt`, `focusOrder` and `repeatReminderMinutes` values that no
+  other field has, so the mapper test catches a swap of those columns. Two limits remain: `order` and `orderNum` come from
+  one column and must stay equal, and four boolean fields can hold only two values, so two boolean pairs still match.
 
 ## Desktop full save at 10k, December 12
 
