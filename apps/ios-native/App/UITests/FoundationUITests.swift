@@ -43804,6 +43804,42 @@ extension FoundationUITests {
         boardEnabled(app.buttons["FileSync error still editable"], timeout: 30)
         task337NoRestartGate(app, timeout: 3)
     }
+
+    func testAutomaticFileSyncRunsWhileTheSyncScreenStaysOpenWithNoEdits() throws {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), file = folder.appendingPathComponent("data.json")
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("filesync-open-screen-local", "FileSync open screen local")]), folder: folder)
+        app.launchArguments += ["--native-sync-change-delay-once"]
+        app.launch(); defer { app.terminate() }
+        fileSyncPickFolder(app)
+        XCTAssertNotNil(fileSyncWait(file) { String(decoding: $0, as: UTF8.self).contains("FileSync open screen local") })
+        fileSyncLeaveToInbox(app)
+        let title = "FileSync change while Sync is open"
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture); capture.tap(); capture.typeText(title)
+        boardTap(app, "capture-save")
+        boardEnabled(app.buttons[title], timeout: 30)
+        task322OpenSync(app, expectsOff: false)
+        XCTAssertNotNil(fileSyncWait(file, timeout: 90) { String(decoding: $0, as: UTF8.self).contains(title) },
+            "The held change sync runs while Settings › Sync stays open with no edits")
+        XCTAssertTrue(app.buttons["sync-back"].exists, "Settings › Sync is still open")
+        task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testSyncScreenReloadsItselfAfterTheAppReturnsWithNoEdits() {
+        continueAfterFailure = false
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        task322OpenSync(app)
+        task344BackgroundAndActivate(app)
+        expectation(for: NSPredicate(format: "exists == true AND selected == true AND enabled == true"), evaluatedWith: app.buttons["sync-option-off"])
+        waitForExpectations(timeout: 30)
+        XCTAssertFalse(app.staticTexts["Reload saved settings to review them before trying again."].exists,
+            "Returning to the app with no edits reloads the saved settings without a tap")
+        task337NoRestartGate(app, timeout: 3)
+    }
 }
 
 extension FoundationUITests {

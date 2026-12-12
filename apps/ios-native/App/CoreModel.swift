@@ -846,6 +846,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsSyncStatus: String?
     private(set) var settingsSyncChecking = false
     private(set) var settingsSyncNeedsReload = false
+    private var settingsSyncReopenOwed = false
+    private var settingsSyncDraftLost = false
     private(set) var settingsSyncRestartRequired = false
     private var nativeDropboxAuthorization: NativeDropboxAuthorization?
     @ObservationIgnored private weak var nativeDropboxAuthorizationHost: CoreHost?
@@ -2339,6 +2341,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsSyncReadDeferred = false
             if settingsSyncPresented { scheduleSettingsSyncRead(); families.append(("settingsSync", "rerun")) }
         }
+        reopenSyncSettingsIfOwed()
         if calendarComposerPresented, !calendarComposerEdits.isEmpty { Task { await pumpCalendarComposerEdits() } }
         for family in families {
             Task {
@@ -8709,7 +8712,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var operationContextClean: Bool { operationContextIsClean() }
     private func operationContextIsClean(allowingEntityPreview: Bool = false, allowingProjectNotes: Bool = false,
                                          allowingRowTaskBackdate: Bool = false, allowingTaskChecklistMove: Bool = false,
-                                         allowingRowTaskDestination: Bool = false, allowingRowTaskDates: Bool = false) -> Bool {
+                                         allowingRowTaskDestination: Bool = false, allowingRowTaskDates: Bool = false,
+                                         allowingSettingsPages: Bool = false) -> Bool {
         (!rowTaskDatesPresented || allowingRowTaskDates) && (!rowTaskDestinationPresented || allowingRowTaskDestination) && (!taskChecklistMovePresented || allowingTaskChecklistMove) && (!rowTaskBackdatePresented || allowingRowTaskBackdate) && !capturePresented && !capturePending && draft.isEmpty && noteDraft.isEmpty
             && !inboxGroupPresented && !inboxFiltersPresented && !inboxFilterWorkPending && !contextsSortPresented && !contextsFiltersPresented && !reviewProjectTaskPresented
             && !inboxSelectionMode && !projectSelectionMode && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked
@@ -8733,18 +8737,43 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && projectFileImporterID == nil && !projectFileImporterPresented
             && projectAttachmentDownloadOwner == nil
             && (!projectNotesEditMode || allowingProjectNotes) && !projectNotesDirty && !projectNotesWritePending && projectNotesFlushTask == nil
-            && !projectFlowModePresented && !savedSearchWritePresented && !settingsSyncPresented && !settingsManagePresented
-            && !settingsAboutPresented && !settingsCalendarPresented && !settingsNotificationsPresented && !settingsGeneralPresented && !settingsDataPresented && !settingsGtdPresented
+            && !projectFlowModePresented && !savedSearchWritePresented
+            && (allowingSettingsPages || !settingsSyncPresented && !settingsManagePresented
+                && !settingsAboutPresented && !settingsCalendarPresented && !settingsNotificationsPresented && !settingsGeneralPresented && !settingsDataPresented && !settingsGtdPresented)
     }
 
     var notificationResponseContextClean: Bool { notificationResponseContextIsClean() }
+    var automaticSyncContextClean: Bool {
+        notificationResponseContextIsClean(allowingSettingsPages: true) && surfaceRefreshAllowed && !settingsPageHoldsUnsavedEdits
+    }
+    private var settingsPageHoldsUnsavedEdits: Bool {
+        settingsSyncPresented && (settingsSyncDraftDirty || settingsSyncPassphraseTyped || settingsSyncChecking
+            || settingsSyncEncryptionOwner != nil || settingsSyncDirectoryOwner != nil || settingsDropboxOwner != nil)
+            || settingsGtdPresented && gtdWorkflowDraftDirty
+            || settingsDataPresented && archiveRetentionDaysDraft != archiveRetentionStoredDaysText
+    }
+    private var settingsSyncPassphraseTyped: Bool { settingsSyncPassphrases.values.contains { !$0.isEmpty } }
+    private var archiveRetentionStoredDaysText: String {
+        let days = archiveRetentionCard.number("days")
+        return days > 0 ? String(days) : ""
+    }
+    private var settingsPageOpen: Bool {
+        settingsSyncPresented || settingsManagePresented || settingsAboutPresented || settingsCalendarPresented
+            || settingsNotificationsPresented || settingsGeneralPresented || settingsDataPresented || settingsGtdPresented
+    }
+    func automaticSyncContextBecameClean() {
+        admitCloudKitPushSync()
+        observeChangeSync()
+    }
     private func notificationResponseContextIsClean(allowingEntityPreview: Bool = false, allowingProjectNextAction: Bool = false,
                                                        allowingReviewGuide: Bool = false, allowingProjectNotes: Bool = false, allowingTaskStatusMenu: Bool = false,
                                                        allowingRowTaskBackdate: Bool = false, allowingTaskChecklistMove: Bool = false,
-                                                       allowingRowTaskDestination: Bool = false, allowingRowTaskDates: Bool = false) -> Bool {
+                                                       allowingRowTaskDestination: Bool = false, allowingRowTaskDates: Bool = false,
+                                                       allowingSettingsPages: Bool = false) -> Bool {
         operationContextIsClean(allowingEntityPreview: allowingEntityPreview, allowingProjectNotes: allowingProjectNotes,
                                 allowingRowTaskBackdate: allowingRowTaskBackdate, allowingTaskChecklistMove: allowingTaskChecklistMove,
-                                allowingRowTaskDestination: allowingRowTaskDestination, allowingRowTaskDates: allowingRowTaskDates)
+                                allowingRowTaskDestination: allowingRowTaskDestination, allowingRowTaskDates: allowingRowTaskDates,
+                                allowingSettingsPages: allowingSettingsPages)
             && shareCaptureOwner?.outcome == nil && (!reviewGuidePresented || allowingReviewGuide) && !reviewPickerPresented && !reviewFinishPending
             && !boardFiltersPresented && !calendarItemPresented && !calendarComposerPresented
             && !focusOrderPresented && !focusSavedFilterPresented && !contextPickerPresented
@@ -11601,7 +11630,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             foreground: foregroundSyncSceneActive && applicationActive,
             locked: appLockConcealed || appLockActive || appLockRecoveryPending,
             busy: busy || reminderCaptureHandoverOwner != nil,
-            contextClean: notificationResponseContextClean && surfaceRefreshAllowed,
+            contextClean: automaticSyncContextClean,
             syncRunning: syncChangeTask != nil || foregroundSyncIntent != nil || foregroundSyncOwner != nil || foregroundSyncTask != nil,
             ready: ready && !retryNeeded && !settingsSyncRestartRequired && completedStartupToken != nil)
     }
@@ -11646,6 +11675,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func startAutomaticSync(_ command: String, host currentHost: CoreHost, requeue: ForegroundSyncReason? = nil) {
         guard let token = completedStartupToken else { return }
+        if selectedSurface == .settings && settingsPageOpen {
+            let page = settingsSyncPresented ? "sync" : "other"
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS automatic Sync ran with a Settings page open",
+                    try self.json(["releaseCheck": "v1.4.0/ios-settings-page-auto-sync", "operation": command, "page": page]),
+                ]))
+            }
+        }
         syncChangeTask = Task { [weak self] in
             guard let self else { return }
             var synced = false, deferred = false
@@ -14109,6 +14147,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsSyncValidatedURL = settingsSyncURL
             settingsSyncValidatedTokenDraft = nil
             settingsSyncNeedsReload = false
+            settingsSyncDraftLost = false
+            settingsSyncReopenOwed = false
         }
         return true
     }
@@ -14411,6 +14451,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncError = nil
         settingsSyncStatus = nil
         settingsSyncNeedsReload = false
+        settingsSyncDraftLost = false
         guard settingsSyncAvailable, let capturedHost = host else { return }
         let session = settingsSyncSession
         busy = true
@@ -14457,7 +14498,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
-    func clearSettingsSyncForPrivacy() {
+    func clearSettingsSyncForPrivacy(reopeningOnReturn: Bool = false) {
+        if reopeningOnReturn && settingsSyncPresented && (settingsSyncDraftDirty || settingsSyncPassphraseTyped) { settingsSyncDraftLost = true }
+        let reopen = reopeningOnReturn && settingsSyncPresented && !settingsSyncDraftLost && !settingsSyncRestartRequired
         nativeDropboxAuthorization?.cancelAuthorization(); settingsDropboxTask?.cancel()
         settingsSyncEncryptionTask?.cancel()
         settingsSyncDirectoryTask?.cancel()
@@ -14489,6 +14532,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncError = nil
         settingsSyncErrorToast = nil
         if settingsSyncPresented { settingsSyncNeedsReload = true }
+        settingsSyncReopenOwed = reopen
+    }
+
+    private func reopenSyncSettingsIfOwed() {
+        guard settingsSyncReopenOwed, settingsSyncPresented, settingsSyncNeedsReload, settingsSyncCanClose, settingsSyncAvailable,
+              applicationActive, !appLock.concealed, !appLockActive, let capturedHost = host else { return }
+        Task {
+            guard self.settingsSyncReopenOwed else { return }
+            await self.reloadSyncSettings()
+            guard self.host === capturedHost, !self.settingsSyncReopenOwed else { return }
+            _ = try? await capturedHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS Sync settings reloaded after the app returned",
+                try self.json(["releaseCheck": "v1.4.0/ios-sync-settings-reopen",
+                               "outcome": self.settingsSyncNeedsReload ? "needs-reload" : "reloaded"]),
+            ]))
+        }
     }
 
     private func settingsSyncWireBool(_ value: Any?) -> Bool? {
@@ -49291,6 +49350,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         if selectedSurface == .settings && settingsSyncPresented {
             if !settingsSyncNeedsReload && !settingsSyncChecking { await readSettingsSyncModel() }
+            reopenSyncSettingsIfOwed()
             return
         }
         if selectedSurface == .board {

@@ -1648,7 +1648,7 @@ private struct AppLockRoot: View {
             model.cancelCalendarPushLifecycle()
             model.cancelSearchLifecycle()
             model.cancelProjectAttachmentDownload()
-            if !dropboxBrowser { model.clearSettingsSyncForPrivacy() }
+            if !dropboxBrowser { model.clearSettingsSyncForPrivacy(reopeningOnReturn: true) }
             model.stopTaskAudioForBackground()
             model.cancelTaskFileImport()
             model.cancelProjectFileImport()
@@ -1683,7 +1683,7 @@ private struct AppLockRoot: View {
                 model.cancelSearchLifecycle()
                 model.cancelProjectAttachmentDownload()
                 model.cancelProjectFileAvailabilityRecovery()
-                if !dropboxBrowser { model.clearSettingsSyncForPrivacy() }
+                if !dropboxBrowser { model.clearSettingsSyncForPrivacy(reopeningOnReturn: true) }
                 model.stopTaskAudioForBackground()
                 model.cancelTaskFileImport()
                 model.cancelProjectFileImport()
@@ -1719,7 +1719,7 @@ private struct AppLockRoot: View {
                 model.cancelSearchLifecycle()
                 model.cancelProjectAttachmentDownload()
                 model.cancelProjectFileAvailabilityRecovery()
-                model.clearSettingsSyncForPrivacy()
+                model.clearSettingsSyncForPrivacy(reopeningOnReturn: true)
                 model.cancelTaskFileImport()
                 model.cancelProjectFileImport()
                 model.dismissTaskShare()
@@ -1743,6 +1743,9 @@ private struct AppLockRoot: View {
         }
         .onChange(of: model.notificationResponseContextClean) { clean in
             if clean { model.externalContextBecameClean() }
+        }
+        .onChange(of: model.automaticSyncContextClean) { clean in
+            if clean { model.automaticSyncContextBecameClean() }
         }
         #if DEBUG && targetEnvironment(simulator)
         .overlay(alignment: .bottom) {
