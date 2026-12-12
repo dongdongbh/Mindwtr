@@ -247,6 +247,11 @@ describe('foreground native CloudKit records adapter', () => {
 
         it('uploads a first sync of 2,400 records in calls of at most 200 records, and resumes a throttled upload where it stopped', async () => {
             const fake = server(), tasks = Array.from({ length: 2_400 }, (_, index) => versioned(`task-${index}`));
+            const clean = server();
+            await clean.cycle(library(tasks));
+            const firstSync = clean.saves().filter((save) => save.recordType === 'MindwtrTask');
+            expect(firstSync).toHaveLength(12);
+            expect(firstSync.every((save) => save.ids.length <= 200)).toBe(true);
             let taskCalls = 0;
             const original = fake.state;
             const failing = createNativeCloudKitRecords(async (request, signal) => {
@@ -363,7 +368,7 @@ describe('foreground native CloudKit records adapter', () => {
         const server = () => {
             const remote: Record<string, Record<string, unknown>[]> = {};
             const log: { serial: number; recordType: string; id: string; deleted: boolean }[] = [];
-            const state = { serial: 0, expired: false, zoneGone: false, baseline: null as string | null, position: null as string | null };
+            const state = { serial: 0, expired: false, zoneGone: false, failDeletes: false, baseline: null as string | null, position: null as string | null };
             const calls: NativeCloudKitRequest[] = [];
             const reads: Record<string, string>[] = [];
             const change = (recordType: string, id: string, deleted: boolean) => { state.serial += 1; log.push({ serial: state.serial, recordType, id, deleted }); };
@@ -396,6 +401,7 @@ describe('foreground native CloudKit records adapter', () => {
                     return '[]';
                 }
                 case 'deleteRecords':
+                    if (state.failDeletes) throw Object.assign(new Error('CloudKit operation failed'), { code: 'ERR_CLOUDKIT_TRANSIENT', retryAfterSeconds: 78 });
                     remote[request.recordType] = (remote[request.recordType] ?? []).filter((row) => !request.recordIDs.includes(String(row.id)));
                     for (const id of request.recordIDs) change(request.recordType, id, true);
                     return 'null';
@@ -463,6 +469,18 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
         });
 
+        it('deletes a purged record again on the next write when the delete failed', async () => {
+            const fake = server(), value = library([versioned('a'), { ...versioned('gone'), purgedAt: '2026-12-01T00:00:00.000Z' }]);
+            await fake.cycle(library([versioned('a'), versioned('gone')]));
+            fake.state.failDeletes = true;
+            await expect(fake.cycle(value)).rejects.toThrow('retryAfter=78');
+            expect(JSON.parse(fake.state.baseline ?? '{}').entries.MindwtrTask.gone).not.toBe('deleted');
+            fake.state.failDeletes = false;
+            fake.reset();
+            await fake.cycle(value);
+            expect(fake.calls.flatMap((request) => request.op === 'deleteRecords' ? [request.recordIDs] : [])).toEqual([['gone']]);
+        });
+
         it('keeps what it sent and learns the server again from a full read after the read position expires', async () => {
             const fake = server(), value = library([versioned('a'), { ...versioned('gone'), purgedAt: '2026-12-01T00:00:00.000Z' }]);
             await fake.cycle(value);
@@ -480,7 +498,7 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.reads).toEqual([{ outcome: 'token-expired' }]);
         });
 
-        it('recreates a deleted zone, forgets what it sent, and sends every record again', async () => {
+        it('recreates a deleted zone and sends every record again', async () => {
             const fake = server(), value = library([versioned('a')]);
             await fake.cycle(value);
             for (const recordType of Object.keys(fake.remote)) fake.remote[recordType] = [];

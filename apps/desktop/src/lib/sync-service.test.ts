@@ -11,6 +11,7 @@ import {
     useTaskStore,
     isNeverUploadedAttachmentRefusedHere,
     recordNeverUploadedAttachmentRefusal,
+    CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     type AppData,
     type Attachment,
 } from '@mindwtr/core';
@@ -151,6 +152,17 @@ afterEach(async () => {
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
+});
+
+describe('CloudKit write baseline across backend switches (#1667)', () => {
+    it('forgets what iCloud last confirmed once another backend is saved, and keeps it while iCloud stays', async () => {
+        localStorage.setItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, '{"v":1,"entries":{}}');
+        await SyncService.noteSyncBackendPersisted('cloudkit');
+        expect(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY)).not.toBeNull();
+
+        await SyncService.noteSyncBackendPersisted('webdav');
+        expect(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY)).toBeNull();
+    });
 });
 
 describe('covered local snapshot', () => {

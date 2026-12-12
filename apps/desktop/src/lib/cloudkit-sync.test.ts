@@ -511,10 +511,12 @@ describe("desktop CloudKit transport", () => {
     let changesSinceToken: { records: Record<string, Array<Record<string, unknown>>>; deletedIDs: Record<string, string[]> } | null = null;
     let expireToken = false;
     let failTaskSaveCall: number | null = null;
+    let failDeletes = false;
     let taskSaveCalls = 0;
 
     const installServer = () => {
       failTaskSaveCall = null;
+      failDeletes = false;
       taskSaveCalls = 0;
       for (const key of Object.keys(remoteRows)) delete remoteRows[key];
       failSaveFor = null;
@@ -544,6 +546,7 @@ describe("desktop CloudKit transport", () => {
         if (command === "cloudkit_delete_records") {
           const ids = args?.recordIds as string[];
           const recordType = String(args?.recordType);
+          if (failDeletes) throw new Error("CloudKit error: Request Rate Limited [retryAfter=79]");
           remoteRows[recordType] = (remoteRows[recordType] ?? []).filter((existing) => !ids.includes(String(existing.id)));
           return true;
         }
@@ -620,6 +623,19 @@ describe("desktop CloudKit transport", () => {
 
       const resent = savedRows().filter((saved) => saved.recordType === RECORD_TYPES.task).flatMap((saved) => saved.ids);
       expect(resent).toEqual(tasks.slice(400).map((task) => task.id));
+    });
+
+    it("deletes a purged record again on the next write when the delete failed", async () => {
+      const data = library([row("task-1"), row("task-2", 1, { purgedAt: stamp(1) })]);
+      failDeletes = true;
+      await expect(syncWith(data)).rejects.toThrow("Rate Limited");
+      failDeletes = false;
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(invoke.mock.calls.filter(([command]) => command === "cloudkit_delete_records").map(([, args]) => args.recordIds))
+        .toEqual([["task-2"]]);
     });
 
     it("sends a conflicted record again on the next write", async () => {
