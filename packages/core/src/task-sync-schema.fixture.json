@@ -90,13 +90,13 @@
         "timeSpentMinutes": 45,
         "suppressMindwtrReminders": false,
         "reminderPolicy": "inherit",
-        "repeatReminderMinutes": 15,
+        "repeatReminderMinutes": 10,
         "dueReminderLeadMinutes": 1440,
         "startReminderLeadMinutes": 15,
         "reviewAt": "2026-07-20T12:00:00.000Z",
-        "completedAt": "2026-07-14T11:00:00.000Z",
+        "completedAt": "2026-07-14T10:45:00.000Z",
         "cancelledAt": "2026-07-14T11:15:00.000Z",
-        "archivedAt": "2026-07-14T11:15:00.000Z",
+        "archivedAt": "2026-07-14T11:20:00.000Z",
         "statusBeforeProjectArchive": "next",
         "completedAtBeforeProjectArchive": "2026-07-13T11:00:00.000Z",
         "isFocusedTodayBeforeProjectArchive": false,
@@ -110,6 +110,6 @@
         "order": 12,
         "orderNum": 12,
         "boardOrder": 3,
-        "focusOrder": 2
+        "focusOrder": 4
     }
 }

@@ -2126,6 +2126,14 @@ fn row_to_task_value(row: &rusqlite::Row<'_>) -> Result<Value, rusqlite::Error> 
     })
 }
 
+fn task_rows_mapper() -> impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<Value> {
+    let mut columns = None;
+    move |row| {
+        let columns = columns.get_or_insert_with(|| ColumnPositions::of(row.as_ref()));
+        task_value_from_row(&PositionedRow { row, columns })
+    }
+}
+
 fn task_value_from_row(row: &PositionedRow<'_, '_>) -> Result<Value, rusqlite::Error> {
     let mut map = serde_json::Map::new();
     map.insert("id".to_string(), Value::String(row.get::<_, String>("id")?));
@@ -4047,12 +4055,8 @@ fn read_sqlite_data_with_settings_validation(
     let mut tasks_stmt = conn
         .prepare("SELECT * FROM tasks")
         .map_err(|e| e.to_string())?;
-    let mut task_columns = None;
     let task_rows = tasks_stmt
-        .query_map([], |row| {
-            let columns = task_columns.get_or_insert_with(|| ColumnPositions::of(row.as_ref()));
-            task_value_from_row(&PositionedRow { row, columns })
-        })
+        .query_map([], task_rows_mapper())
         .map_err(|e| e.to_string())?;
     let mut tasks: Vec<Value> = Vec::new();
     for row in task_rows {
@@ -4356,11 +4360,11 @@ pub(crate) async fn get_data(
         } else {
             static FIRST_READ_LOGGED: std::sync::Once = std::sync::Once::new();
             let started = std::time::Instant::now();
-            let data = load_data_snapshot(&app)?;
+            let (data, source) = load_data_snapshot_with_source(&app)?;
             FIRST_READ_LOGGED.call_once(|| {
                 let tasks = data["tasks"].as_array().map_or(0, Vec::len);
                 log::info!(
-                    "Desktop data read extra.releaseCheck=v1.4.0/desktop-data-read-columns tasks={tasks} elapsedMs={}",
+                    "Desktop data read extra.releaseCheck=v1.4.0/desktop-data-read-columns source={source} tasks={tasks} elapsedMs={}",
                     started.elapsed().as_millis()
                 );
             });
@@ -4407,6 +4411,10 @@ pub(crate) async fn read_sync_encryption_trusted_local(
 }
 
 pub(crate) fn load_data_snapshot(app: &tauri::AppHandle) -> Result<Value, String> {
+    load_data_snapshot_with_source(app).map(|(data, _)| data)
+}
+
+fn load_data_snapshot_with_source(app: &tauri::AppHandle) -> Result<(Value, &'static str), String> {
     ensure_data_file(app)?;
     let data_path = get_data_path(app);
     let backup_path = data_json_backup_path(&data_path);
@@ -4420,23 +4428,23 @@ pub(crate) fn load_data_snapshot(app: &tauri::AppHandle) -> Result<Value, String
                 log::warn!(
                     "First-load JSON->SQLite migration failed, using JSON directly: {error}"
                 );
-                return Ok(value);
+                return Ok((value, "data-json"));
             }
             rebuild_fts_atomically(&mut conn)?;
         }
     }
 
     match read_sqlite_snapshot(&conn) {
-        Ok(value) => Ok(value),
+        Ok(value) => Ok((value, "sqlite")),
         Err(primary_err) => {
             if data_path.exists() {
                 if let Ok(value) = read_json_with_retries(&data_path, 2) {
-                    return Ok(value);
+                    return Ok((value, "data-json"));
                 }
             }
             if backup_path.exists() {
                 if let Ok(value) = read_json_with_retries(&backup_path, 2) {
-                    return Ok(value);
+                    return Ok((value, "data-json-backup"));
                 }
             }
             Err(primary_err)
@@ -4811,7 +4819,7 @@ where
     stats.statements += 1;
     let mut statement = conn.prepare(sql).map_err(|e| e.to_string())?;
     let rows = statement
-        .query_map(params, row_to_task_value)
+        .query_map(params, task_rows_mapper())
         .map_err(|e| e.to_string())?;
     for row in rows {
         stats.rows += 1;
@@ -6382,9 +6390,10 @@ fn query_tasks_with_connection(
 
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(params_from_iter(params.iter().map(|p| p.as_ref())), |row| {
-            row_to_task_value(row)
-        })
+        .query_map(
+            params_from_iter(params.iter().map(|p| p.as_ref())),
+            task_rows_mapper(),
+        )
         .map_err(|e| e.to_string())?;
 
     let mut tasks: Vec<Value> = Vec::new();
@@ -6416,7 +6425,7 @@ fn search_fts_with_connection(conn: &mut Connection, query: &str) -> Result<Valu
     let task_rows = task_stmt
         .query_map(
             params![fts_query.clone(), SEARCH_RESULT_QUERY_LIMIT],
-            |row| row_to_task_value(row),
+            task_rows_mapper(),
         )
         .map_err(|e| e.to_string())?;
     for row in task_rows {
