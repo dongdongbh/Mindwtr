@@ -511,6 +511,7 @@ describe("desktop CloudKit transport", () => {
     let conflictIDs: string[] = [];
     let changesSinceToken: { records: Record<string, Array<Record<string, unknown>>>; deletedIDs: Record<string, string[]> } | null = null;
     let expireToken = false;
+    let zoneGone = false;
     let failTaskSaveCall: number | null = null;
     let failDeletes = false;
     let taskSaveCalls = 0;
@@ -524,12 +525,18 @@ describe("desktop CloudKit transport", () => {
       conflictIDs = [];
       changesSinceToken = null;
       expireToken = false;
+      zoneGone = false;
       invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
         if (command === "cloudkit_fetch_changes") {
           if (expireToken && args?.changeToken) return { ...emptyChanges(), tokenExpired: true };
+          if (zoneGone && args?.changeToken) return { ...emptyChanges(), tokenExpired: false, zoneGone: true };
           const changes = changesSinceToken;
           changesSinceToken = null;
           return { ...(changes ?? emptyChanges()), changeToken: "token-current" };
+        }
+        if (command === "cloudkit_ensure_zone") {
+          zoneGone = false;
+          return null;
         }
         if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
         if (command === "cloudkit_save_records") {
@@ -805,6 +812,29 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows().map((saved) => saved.recordType)).toEqual([
         RECORD_TYPES.task, RECORD_TYPES.project, RECORD_TYPES.settings,
       ]);
+    });
+
+    it("recreates a deleted zone and sends every record again, even when another device already wrote into the new zone", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      await syncWith(data);
+      for (const key of Object.keys(remoteRows)) remoteRows[key] = [];
+      zoneGone = true;
+      remoteRows[RECORD_TYPES.settings] = [{ id: "settings", payload: { theme: "light" }, updatedAt: stamp(9) }];
+      remoteRows[RECORD_TYPES.task] = [row("task-2")];
+      invoke.mockClear();
+      logInfo.mockClear();
+
+      await syncWith(data);
+
+      expect(invoke).toHaveBeenCalledWith("cloudkit_ensure_zone");
+      expect(savedRows()).toEqual(expect.arrayContaining([
+        { recordType: RECORD_TYPES.task, ids: ["task-1"] },
+        { recordType: RECORD_TYPES.project, ids: ["project-1"] },
+      ]));
+      expect(logInfo.mock.calls.map(([, payload]) => payload?.extra)).toContainEqual(
+        expect.objectContaining({ releaseCheck: "v1.4.0/cloudkit-zone-gone-resend", outcome: "zone-gone" }),
+      );
+      expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-current");
     });
 
     it("sends every record after a full read finds the zone empty", async () => {

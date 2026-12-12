@@ -720,6 +720,10 @@ char *mindwtr_cloudkit_fetch_changes(const char *change_token_base64_cstr) {
             return ck_copy_json(@{@"error": @"timeout"});
         }
         if (tokenExpired) return ck_copy_json(@{@"tokenExpired": @YES, @"records": @{}, @"deletedIDs": @{}});
+        if (zoneError && [zoneError.domain isEqualToString:CKErrorDomain]
+            && (zoneError.code == CKErrorZoneNotFound || zoneError.code == CKErrorUserDeletedZone)) {
+            return ck_copy_json(@{@"zoneGone": @YES, @"tokenExpired": @NO, @"records": @{}, @"deletedIDs": @{}});
+        }
         if (zoneError) return ck_error_json(zoneError);
 
         NSMutableDictionary *result = [NSMutableDictionary dictionary];

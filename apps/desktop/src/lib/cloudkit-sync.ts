@@ -46,6 +46,7 @@ type ChangeResult = {
     deletedIDs: Record<string, string[]>;
     changeToken?: string;
     tokenExpired?: boolean;
+    zoneGone?: boolean;
 };
 
 type AccountStatus = 'available' | 'noAccount' | 'restricted' | 'temporarilyUnavailable' | 'unknown' | 'unsupported';
@@ -242,6 +243,17 @@ export const readRemoteCloudKit = async (): Promise<AppData | null> => {
                 return await fullFetch(true);
             }
 
+            if (result.zoneGone) {
+                void logInfo('CloudKit zone was deleted; recreating it and sending every record again', {
+                    scope: 'cloudkit',
+                    force: true,
+                    extra: { releaseCheck: 'v1.4.0/cloudkit-zone-gone-resend', outcome: 'zone-gone' },
+                });
+                localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY);
+                clearCloudKitWriteBaseline();
+                await invokeNative('cloudkit_ensure_zone');
+                return await fullFetch(true);
+            }
 
             if (result.changeToken) {
                 uncommittedChangeToken = result.changeToken;

@@ -12,6 +12,8 @@ Changes collected since the latest stable release.
 
 - iCloud sync: when Mindwtr 1.3.x on another device or app permanently deletes a task, this version no longer uploads and deletes that task again. Before, the two apps kept syncing each other about every 20 seconds while both were open. If this version was closed during that delete, it keeps its copy of the task and does not upload it again unless you edit it.
 
+- iCloud sync on Mac: after you delete Mindwtr's iCloud data, the Mac recreates it and uploads your tasks again. Before, every sync on the Mac failed with an iCloud error.
+
 - iCloud sync: a task you permanently delete in this version no longer comes back from a device that runs Mindwtr 1.3.x. iCloud now keeps a small deletion record for up to 90 days, so older versions learn about the delete. A 1.3.x device removes that record on its next upload, after it has seen it. Before, the record was removed at once, and an older device could upload its copy of the task again.
 
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.

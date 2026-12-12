@@ -563,6 +563,21 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
         });
 
+        it('sends every record again after its zone was deleted, even when another device already wrote into the new zone', async () => {
+            const fake = server(), value = library([versioned('a'), versioned('b')]);
+            await fake.cycle(value);
+            for (const recordType of Object.keys(fake.remote)) fake.remote[recordType] = [];
+            fake.state.zoneGone = true;
+            fake.peerSave('MindwtrSettings', { id: 'settings', payload: { gtd: { autoArchiveDays: 7 } }, updatedAt: '2026-10-30T12:00:00.000Z' });
+            fake.peerSave('MindwtrTask', versioned('b'));
+            fake.reset();
+            await fake.cycle(value);
+            expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
+            expect(fake.calls.flatMap((request) => request.op === 'saveRecords' ? (JSON.parse(request.recordsJSON) as { id: string }[]).map((row) => `${request.recordType}/${row.id}`) : []))
+                .toEqual(expect.arrayContaining(['MindwtrTask/a', 'MindwtrProject/project']));
+            expect(fake.remote.MindwtrTask?.map((row) => row.id).sort()).toEqual(['a', 'b']);
+        });
+
         it('checks for changes before its first full read so nothing between them is missed', async () => {
             const fake = server();
             await fake.cycle(library([versioned('a')]));

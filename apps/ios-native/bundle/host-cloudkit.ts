@@ -205,6 +205,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             } catch (error) {
                 if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
                 await forgetReadPosition();
+                await baselineStore.save(serializeCloudKitWriteBaseline(emptyCloudKitWriteBaseline()));
                 await done({ op: 'ensureZone' }, signal);
                 return readEverything(signal, 'zone-gone');
             }
