@@ -25070,6 +25070,30 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testAppLockColdLaunchConcealsLibraryAfterStartupFinishes() {
+        let app = uiApp()
+        let title = "App lock cold launch fixture"
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("app-lock-cold-launch-fixture", title)]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "success"]
+        app.launch(); task97Open(app); task102LockToggle(app).tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "1"), evaluatedWith: app.switches["general-app-lock"])
+        waitForExpectations(timeout: 20)
+        app.terminate()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-app-lock-auth", "cancel,success"]
+        app.launch(); task102Gate(app)
+        let fixture = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", title, title)).firstMatch
+        let shown = expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: fixture)
+        shown.isInverted = true
+        wait(for: [shown], timeout: 5)
+        XCTAssertFalse(app.buttons["tab-menu"].exists)
+        XCTAssertFalse(app.buttons["capture-open"].exists)
+        boardTap(app, "app-lock-unlock")
+        XCTAssertTrue(fixture.waitForExistence(timeout: 20))
+        task97Open(app); task102LockToggle(app).tap()
+        XCTAssertEqual(task102LockToggle(app).value as? String, "0")
+        app.terminate()
+    }
+
     func testAppLockLifecycle() { task102Lifecycle() }
     func testAppLockLargest() { task102Lifecycle() }
 
