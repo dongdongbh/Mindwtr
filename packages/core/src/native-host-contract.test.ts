@@ -127,6 +127,21 @@ describe('native host contract', () => {
         return host;
     };
 
+    it('returns the Unicode parity fixture ids and title highlights from the native search read', async () => {
+        freezeClock();
+        const { tasks, queries } = JSON.parse(readFileSync(
+            new URL('./global-search-model-parity.fixtures.json', import.meta.url), 'utf8',
+        )).extendedCases.unicode as { tasks: Task[]; queries: { query: string; ids: string[]; highlights: unknown[] }[] };
+        const host = await activateWith(tasks);
+        for (const { query, ids, highlights } of queries) {
+            const found = await host.searchTasks({ query, filters: DEFAULT_GLOBAL_SEARCH_FILTERS, limit: 10 });
+            expect(found.ok).toBe(true);
+            if (!found.ok) return;
+            expect({ query, ids: found.value.tasks.map(({ id }) => `task:${id}`),
+                highlights: found.value.tasks.map(({ titleSegments }) => titleSegments) }).toEqual({ query, ids, highlights });
+        }
+    });
+
     it('returns the core search order, options and row meta with changing task and settings revisions', async () => {
         freezeClock();
         const tasks = [
