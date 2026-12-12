@@ -329,7 +329,7 @@ describe('GlobalSearch', () => {
             'Switched to All Areas so the selected item is visible.',
             'info',
         );
-        expect(onNavigate).toHaveBeenCalledWith('next', 'task-home', { highlightTaskId: 'task-home' });
+        expect(onNavigate).toHaveBeenCalledWith('agenda', 'task-home', { highlightTaskId: 'task-home' });
     });
 
     it('waits for the edit-exit decision before selecting a search project', async () => {

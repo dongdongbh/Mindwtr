@@ -854,18 +854,6 @@ export function AgendaView() {
         void updateSettingsFromLatest((latest) => planFocusFilterMove(latest.savedFilters, filter.id, direction)).catch(() => undefined);
     }, []);
 
-    useEffect(() => {
-        if (!highlightTaskId) return;
-        const el = document.querySelector(`[data-task-id="${highlightTaskId}"]`) as HTMLElement | null;
-        if (el && typeof (el as any).scrollIntoView === 'function') {
-            el.scrollIntoView({ block: 'center' });
-        }
-        focusTaskRowWhenMounted(highlightTaskId);
-        const timer = window.setTimeout(() => setHighlightTask(null), 4000);
-        return () => window.clearTimeout(timer);
-    }, [highlightTaskId, setHighlightTask]);
-
-
     const focusDragEnabled = effectiveFocusSortBy === DEFAULT_FOCUS_SORT_BY && !hasTaskFilters;
 
 
@@ -962,6 +950,59 @@ export function AgendaView() {
         tasksById,
     ]);
     const visibleTaskIds = useMemo(() => visibleTasks.map((task) => task.id), [visibleTasks]);
+    const highlightedTaskVisible = highlightTaskId !== null && visibleTaskIds.includes(highlightTaskId);
+
+    useEffect(() => {
+        if (!highlightTaskId || highlightedTaskVisible) return;
+        const holdsHighlight = (tasks: readonly Task[]) => tasks.some((task) => task.id === highlightTaskId);
+        const sectionTasks: [FocusSectionKey, readonly Task[]][] = [
+            ['focus', focusedTasks],
+            ['schedule', sections.schedule],
+            ['reviewDue', sections.reviewDue],
+            ['nextActions', sections.nextActions],
+            ['upcoming', sections.upcoming],
+        ];
+        const sectionKey = sectionTasks.find(([, tasks]) => holdsHighlight(tasks))?.[0];
+        if (!sectionKey) {
+            if (hasTaskFilters && holdsHighlight(activeTasks)) clearAllFilters();
+            return;
+        }
+        if (!expandedSections[sectionKey]) {
+            setPersistedViewState((current) => ({
+                ...current,
+                expandedSections: { ...current.expandedSections, [sectionKey]: true },
+            }));
+            return;
+        }
+        const collapsedGroup = nextActionGroups.find((group) => (
+            collapsedNextActionGroupIds.has(group.id) && holdsHighlight(group.tasks)
+        ));
+        if (sectionKey === 'nextActions' && collapsedGroup) toggleNextActionGroup(collapsedGroup.id);
+    }, [
+        activeTasks,
+        clearAllFilters,
+        collapsedNextActionGroupIds,
+        expandedSections,
+        focusedTasks,
+        hasTaskFilters,
+        highlightTaskId,
+        highlightedTaskVisible,
+        nextActionGroups,
+        sections,
+        setPersistedViewState,
+        toggleNextActionGroup,
+    ]);
+
+    useEffect(() => {
+        if (!highlightTaskId) return;
+        const el = document.querySelector(`[data-task-id="${highlightTaskId}"]`) as HTMLElement | null;
+        if (el && typeof (el as any).scrollIntoView === 'function') {
+            el.scrollIntoView({ block: 'center' });
+        }
+        focusTaskRowWhenMounted(highlightTaskId);
+        const timer = window.setTimeout(() => setHighlightTask(null), 4000);
+        return () => window.clearTimeout(timer);
+    }, [highlightTaskId, highlightedTaskVisible, setHighlightTask]);
     const {
         activeAction,
         allVisibleTasksSelected,

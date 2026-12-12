@@ -221,9 +221,9 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Sidebar › Search. Results cover tasks, projects, and people. Save Search adds an entry under Sidebar › Saved Searches. Date operators support `date:none`, `due:none`, `start:none`, and `review:none` (plus `-date:none`, etc.) for undated task views such as `status:inbox date:none` (#1642), and `project:none` / `-project:none` isolate tasks without or with a project such as `status:inbox project:none` (#1652).
 - Shortcuts: `Ctrl+K` (`⌘K` on macOS) toggles search in every style. Also `/` (Vim, Standard) and `Ctrl+S` (Emacs). `Up`/`Down`/`Enter` pick a result.
 - Selectors: `virtualized-task-list`
-- Code: `apps/desktop/src/components/GlobalSearch.tsx`, `apps/desktop/src/components/views/SearchView.tsx`
-- Checks: `e2e/global-search-highlights.spec.ts`, `apps/desktop/src/components/GlobalSearch.test.tsx`, `apps/desktop/src/components/views/SearchView.test.tsx`, `apps/desktop/src/App.search-highlight.test.tsx`
-- Notes: Opening a result outside the current area filter switches the filter to All areas. The query accepts operators such as `status:`, `context:`, `tag:`, `project:`, and `due:<=7d`. When a search has hidden Done or Archived matches, a button above the results includes them in one click.
+- Code: `apps/desktop/src/components/GlobalSearch.tsx`, `apps/desktop/src/components/views/SearchView.tsx`, `apps/desktop/src/lib/task-navigation.ts`
+- Checks: `e2e/global-search-highlights.spec.ts`, `apps/desktop/src/components/GlobalSearch.test.tsx`, `apps/desktop/src/components/views/SearchView.test.tsx`, `apps/desktop/src/App.search-highlight.test.tsx`, `apps/desktop/src/lib/task-navigation.test.ts`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`
+- Notes: Opening a result outside the current area filter switches the filter to All areas. A next action without a project opens in Focus, unless the Next Actions sidebar item is on or Focus is hidden; then it opens Next Actions. A deferred next action opens in Review. Task links and the follow after Quick Add use the same rule (`resolveTaskNavigationView`). Focus opens the folded section or group that holds the highlighted task and clears its own filters when they hide it (#1668). The query accepts operators such as `status:`, `context:`, `tag:`, `project:`, and `due:<=7d`. When a search has hidden Done or Archived matches, a button above the results includes them in one click.
 
 ## Filters and saved filters
 

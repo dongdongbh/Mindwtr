@@ -26,14 +26,14 @@ describe('resolveGlobalSearchTaskView', () => {
     });
 
 
-    it('falls back to review for a timed start later today, then next once started', () => {
+    it('falls back to review for a timed start later today, then Focus once started', () => {
         const task = {
             ...baseTask,
             status: 'next' as const,
             startTime: '2026-02-27T10:00:00.000Z',
         };
         expect(resolveGlobalSearchTaskView(task, new Date('2026-02-27T09:00:00.000Z'))).toBe('review');
-        expect(resolveGlobalSearchTaskView(task, new Date('2026-02-27T11:00:00.000Z'))).toBe('next');
+        expect(resolveGlobalSearchTaskView(task, new Date('2026-02-27T11:00:00.000Z'))).toBe('agenda');
     });
 
 
@@ -51,7 +51,7 @@ describe('resolveGlobalSearchTaskView', () => {
     });
 
 
-    it('keeps next view for a non-recurring task with a future due date', () => {
+    it('opens Focus for a non-recurring task with a future due date', () => {
         const result = resolveGlobalSearchTaskView(
             {
                 ...baseTask,
@@ -59,6 +59,15 @@ describe('resolveGlobalSearchTaskView', () => {
                 dueDate: '2026-03-07',
             },
             new Date('2026-02-27T09:00:00.000Z')
+        );
+        expect(result).toBe('agenda');
+    });
+
+    it('opens the Next Actions list for a next task when that sidebar row is shown', () => {
+        const result = resolveGlobalSearchTaskView(
+            baseTask,
+            new Date('2026-02-27T09:00:00.000Z'),
+            { hiddenSidebarViews: [], shownOptInSidebarViews: ['next'] },
         );
         expect(result).toBe('next');
     });

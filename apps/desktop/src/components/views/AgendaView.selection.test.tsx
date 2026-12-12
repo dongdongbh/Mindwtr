@@ -203,3 +203,64 @@ describe('Focus bulk selection', () => {
         expect(view.getAllByRole('button', { name: 'Reorder' })).toHaveLength(3);
     });
 });
+
+describe('Focus reveals the highlighted task (#1668)', () => {
+    const targetRow = (view: ReturnType<typeof renderAgenda>) => view.container.querySelector('[data-task-id="target"]');
+    const highlightTarget = () => act(() => { useTaskStore.getState().setHighlightTask('target'); });
+    const seedFocusViewState = (state: Record<string, unknown>) => {
+        window.localStorage.setItem('mindwtr:view:focus:v1', JSON.stringify(state));
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers({ now: new Date(nowIso), toFake: ['Date'] });
+        window.localStorage.removeItem('mindwtr:view:focus:v1');
+        useTaskStore.setState(initialTaskState, true);
+        useUiStore.setState(initialUiState, true);
+        useTaskStore.setState({
+            tasks: [], _allTasks: [], projects: [], _allProjects: [],
+            sections: [], _allSections: [], areas: [], _allAreas: [], settings: { language: 'en', keybindingStyle: 'standard' },
+            error: null, highlightTaskId: null,
+        });
+        setTasks([makeTask('other', { title: 'Other task' }), makeTask('target', { title: 'Searched task', contexts: ['@closed'] })]);
+    });
+    afterEach(() => {
+        window.localStorage.removeItem('mindwtr:view:focus:v1');
+        vi.useRealTimers();
+    });
+
+    it('opens a collapsed Next Actions section and highlights the row', async () => {
+        seedFocusViewState({ expandedSections: { nextActions: false } });
+        const view = renderAgenda();
+        expect(targetRow(view)).toBeNull();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+        expect(targetRow(view)?.className).toContain('ring-primary/70');
+    });
+
+    it('opens the Next Actions section in focus-only mode', async () => {
+        seedFocusViewState({ focusOnly: true, expandedSections: { nextActions: false } });
+        const view = renderAgenda();
+        expect(targetRow(view)).toBeNull();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+    });
+
+    it('opens the collapsed group that holds the row', async () => {
+        const view = renderAgenda();
+        selectToolbarOption('Group', 'Context', view);
+        fireEvent.click(view.getByRole('button', { name: /@closed\s*1/i }));
+        expect(targetRow(view)).toBeNull();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+    });
+
+    it('clears Focus filters that hide the row', async () => {
+        const view = renderAgenda();
+        fireEvent.click(view.getByRole('button', { name: 'Filters' }));
+        fireEvent.change(view.getByRole('searchbox', { name: 'Search task titles' }), { target: { value: 'Other' } });
+        expect(targetRow(view)).toBeNull();
+        highlightTarget();
+        await waitFor(() => expect(targetRow(view)).not.toBeNull());
+        expect(view.getByRole('searchbox', { name: 'Search task titles' })).toHaveValue('');
+    });
+});

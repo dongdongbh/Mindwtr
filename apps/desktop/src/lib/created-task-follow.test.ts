@@ -59,7 +59,7 @@ describe('followCreatedTaskAfterEdit (#1243)', () => {
 
         useUiStore.setState({ editingTaskId: null });
 
-        expect(navigated).toEqual(['next']);
+        expect(navigated).toEqual(['agenda']);
         expect(taskStoreState.setHighlightTask).toHaveBeenCalledWith('task-1');
     });
 
@@ -93,6 +93,6 @@ describe('followCreatedTaskAfterEdit (#1243)', () => {
         useUiStore.setState({ editingTaskId: null });
 
 
-        expect(navigated).toEqual(['next']);
+        expect(navigated).toEqual(['agenda']);
     });
 });
