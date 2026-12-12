@@ -26935,6 +26935,15 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS startup prompts read":
             valid = Set(context.keys) == ["releaseCheck", "outcome"] && context["releaseCheck"] as? String == "v1.3.9/ios-startup-prompts"
                 && ["onboarding", "donation", "announcement", "none", "held", "failed"].contains(context["outcome"] as? String ?? "")
+        case "Native iOS automatic Sync ran with a Settings page open":
+            valid = Set(context.keys) == ["releaseCheck", "operation", "page"]
+                && context["releaseCheck"] as? String == "v1.4.0/ios-settings-page-auto-sync"
+                && ["sync", "other"].contains(context["page"] as? String ?? "")
+                && (context["operation"] as? String).map { $0.range(of: "^[A-Za-z]{1,40}$", options: .regularExpression) != nil } == true
+        case "Native iOS Sync settings reloaded after the app returned":
+            valid = Set(context.keys) == ["releaseCheck", "outcome"]
+                && context["releaseCheck"] as? String == "v1.4.0/ios-sync-settings-reopen"
+                && ["reloaded", "needs-reload"].contains(context["outcome"] as? String ?? "")
         case "Native iOS legacy Shortcuts snapshot removed":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-legacy-shortcuts-snapshot", "outcome": "removed"])
         case "Native iOS Contexts filter saved":
