@@ -540,6 +540,7 @@ describe("desktop CloudKit transport", () => {
         }
         if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
         if (command === "cloudkit_save_records") {
+          if (zoneGone) throw new Error("CloudKit error: Zone does not exist");
           const recordType = String(args?.recordType);
           if (failSaveFor === recordType) throw new Error("CloudKit error: Request Rate Limited [retryAfter=79]");
           if (recordType === RECORD_TYPES.task) {
@@ -856,6 +857,21 @@ describe("desktop CloudKit transport", () => {
       await syncWith(data);
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
+    });
+
+    it("fails a save that finds its zone deleted, then recreates the zone and sends every record on the next sync", async () => {
+      await syncWith(library([row("task-1")]));
+      expect(await readRemoteCloudKit()).toBeNull();
+      for (const key of Object.keys(remoteRows)) remoteRows[key] = [];
+      zoneGone = true;
+      await expect(writeRemoteCloudKit(library([row("task-1", 2)]))).rejects.toThrow("Zone does not exist");
+      remoteRows[RECORD_TYPES.settings] = [{ id: "settings", payload: { theme: "light" }, updatedAt: stamp(9) }];
+      invoke.mockClear();
+
+      await syncWith(library([row("task-1", 2)]));
+
+      expect(invoke).toHaveBeenCalledWith("cloudkit_ensure_zone");
+      expect(savedRows().map((saved) => saved.recordType)).toEqual(expect.arrayContaining([RECORD_TYPES.task, RECORD_TYPES.project]));
     });
 
     it("sends every record after a full read finds the zone empty", async () => {

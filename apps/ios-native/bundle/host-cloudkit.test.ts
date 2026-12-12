@@ -422,6 +422,7 @@ describe('foreground native CloudKit records adapter', () => {
                     return JSON.stringify({ tokenExpired: false, changeToken: btoa(String(state.serial)), records, deletedIDs });
                 }
                 case 'saveRecords': {
+                    if (state.zoneGone) throw Object.assign(new Error('The CloudKit zone is unavailable.'), { code: 'ERR_CLOUDKIT_ZONE_GONE' });
                     for (const row of JSON.parse(request.recordsJSON) as Record<string, unknown>[]) peerSave(request.recordType, row);
                     return '[]';
                 }
@@ -577,6 +578,20 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.port.write(value);
             expect(fake.reads).toEqual([{ outcome: 'token-expired' }]);
             expect(fake.remote.MindwtrTask?.map((row) => row.id).sort()).toEqual(['a', 'b']);
+        });
+
+        it('fails a save that finds its zone deleted, then recreates the zone and sends every record on the next sync', async () => {
+            const fake = server(), value = library([versioned('a')]);
+            await fake.cycle(value);
+            expect(await fake.port.read()).toBeNull();
+            for (const recordType of Object.keys(fake.remote)) fake.remote[recordType] = [];
+            fake.state.zoneGone = true;
+            await expect(fake.port.write(library([versioned('a', 2)]))).rejects.toMatchObject({ code: 'ERR_CLOUDKIT_ZONE_GONE' });
+            fake.peerSave('MindwtrSettings', { id: 'settings', payload: { gtd: { autoArchiveDays: 7 } }, updatedAt: '2026-10-30T12:00:00.000Z' });
+            fake.reset();
+            await fake.cycle(library([versioned('a', 2)]));
+            expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
+            expect(fake.saves()).toEqual(expect.arrayContaining(['MindwtrTask', 'MindwtrProject']));
         });
 
         it('sends every record again after its zone was deleted, even when another device already wrote into the new zone', async () => {
