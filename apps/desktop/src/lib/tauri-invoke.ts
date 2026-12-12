@@ -14,7 +14,9 @@ const SANDBOX_NATIVE_COMMAND_ALLOWLIST = new Set([
     'get_system_theme_preference',
     'get_windows_regional_date',
     'notify_ui_ready',
+    'plugin:window|set_background_color',
     'quit_app',
+    'set_window_decorations',
 ]);
 
 export const isSandboxNativeCommandAllowed = (command: string): boolean => (

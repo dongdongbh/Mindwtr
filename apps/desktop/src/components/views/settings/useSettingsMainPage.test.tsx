@@ -1,5 +1,5 @@
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSettingsMainPage } from './useSettingsMainPage';
 
@@ -44,6 +44,7 @@ function Harness({ isFlatpak, isTauri, settings = { window: { launchAtStartup: t
         globalQuickAddShortcut: 'Control+Alt+M',
         isFlatpak,
         isLinux: true,
+        isMac: false,
         isTauri,
         keybindingStyle: 'vim',
         language: 'en',
@@ -142,7 +143,7 @@ describe('useSettingsMainPage appearance writes', () => {
     it('sends only the changed appearance key', async () => {
         const updateSettings = vi.fn().mockResolvedValue(undefined);
         const { result } = renderHook(() => useSettingsMainPage({
-            globalQuickAddShortcut: 'Control+Alt+M', isFlatpak: false, isLinux: true, isTauri: false, keybindingStyle: 'vim',
+            globalQuickAddShortcut: 'Control+Alt+M', isFlatpak: false, isLinux: true, isMac: false, isTauri: false, keybindingStyle: 'vim',
             language: 'en', openHelp: vi.fn(), setGlobalQuickAddShortcut: vi.fn(), setKeybindingStyle: vi.fn(), setLanguage: vi.fn(),
             settings: { appearance: { density: 'compact', textSize: 'large', showTaskAge: true } },
             showSaved: vi.fn(), updateSettings,
@@ -157,5 +158,43 @@ describe('useSettingsMainPage appearance writes', () => {
             { appearance: { fontFamily: undefined } },
             { appearance: { showTaskAge: false } },
         ]);
+    });
+});
+
+describe('useSettingsMainPage window decorations', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        getLaunchAtStartupEnabled.mockResolvedValue(false);
+        (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    });
+
+    afterEach(() => {
+        delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    });
+
+    it.each([
+        ['Linux', true, false],
+        ['macOS', false, true],
+    ])('offers the switch on %s and applies it to the current window', async (_platform, isLinux, isMac) => {
+        const updateSettings = vi.fn().mockResolvedValue(undefined);
+        const { result } = renderHook(() => useSettingsMainPage({
+            globalQuickAddShortcut: 'Control+Alt+M', isFlatpak: false, isLinux, isMac, isTauri: true, keybindingStyle: 'vim',
+            language: 'en', openHelp: vi.fn(), setGlobalQuickAddShortcut: vi.fn(), setKeybindingStyle: vi.fn(), setLanguage: vi.fn(),
+            settings: {}, showSaved: vi.fn(), updateSettings,
+        }));
+        expect(result.current.showWindowDecorations).toBe(true);
+        await waitFor(() => expect(tauriCoreMock.invoke).toHaveBeenCalledWith('get_system_theme_preference'));
+        result.current.onWindowDecorationsChange?.(false);
+        await waitFor(() => expect(tauriCoreMock.invoke).toHaveBeenCalledWith('set_window_decorations', { enabled: false }));
+        expect(updateSettings).toHaveBeenCalledWith({ window: { decorations: false } });
+    });
+
+    it('hides the switch on Windows', () => {
+        const { result } = renderHook(() => useSettingsMainPage({
+            globalQuickAddShortcut: 'Control+Alt+M', isFlatpak: false, isLinux: false, isMac: false, isTauri: true, keybindingStyle: 'vim',
+            language: 'en', openHelp: vi.fn(), setGlobalQuickAddShortcut: vi.fn(), setKeybindingStyle: vi.fn(), setLanguage: vi.fn(),
+            settings: {}, showSaved: vi.fn(), updateSettings: vi.fn().mockResolvedValue(undefined),
+        }));
+        expect(result.current.showWindowDecorations).toBe(false);
     });
 });

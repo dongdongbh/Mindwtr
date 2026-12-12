@@ -10793,6 +10793,10 @@ mod tests {
                 "window hide + foreground-window restore, OS window API only",
             ),
             (
+                "set_window_decorations",
+                "window decorations and title-bar button visibility, OS window API only",
+            ),
+            (
                 "cloudkit_consume_pending_remote_change",
                 "only flips an in-process flag set by the CloudKit callback",
             ),

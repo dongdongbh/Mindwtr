@@ -330,6 +330,7 @@ export function SettingsView({ initialPage, onboardingHintPage, onResumeOnboardi
     globalQuickAddShortcut,
     isFlatpak,
     isLinux,
+    isMac,
     isTauri,
     keybindingStyle,
     language,

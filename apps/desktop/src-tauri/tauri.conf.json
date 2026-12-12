@@ -20,6 +20,7 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
+        "titleBarStyle": "Transparent",
         "zoomHotkeysEnabled": false,
         "dragDropEnabled": false
       }

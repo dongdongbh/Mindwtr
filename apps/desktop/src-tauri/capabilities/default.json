@@ -11,6 +11,7 @@
     "core:app:allow-set-app-theme",
     "core:window:allow-close",
     "core:window:allow-set-decorations",
+    "core:window:allow-set-background-color",
     "core:window:allow-set-theme",
     "core:window:allow-set-skip-taskbar",
     "core:window:allow-hide",

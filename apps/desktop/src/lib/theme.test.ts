@@ -13,6 +13,7 @@ import {
     watchSystemThemePortalPreference,
     watchNativeSystemThemePreference,
     watchSystemThemePreference,
+    watchThemeBackgroundColor,
 } from './theme';
 import { setNativeInvokeTransport } from './tauri-invoke';
 
@@ -465,5 +466,40 @@ describe('watchNativeSystemThemePreference', () => {
 
         expect(onChange).toHaveBeenCalledWith('dark');
         expect(unlisten).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('watchThemeBackgroundColor', () => {
+    let style: HTMLStyleElement;
+
+    beforeEach(() => {
+        document.documentElement.className = '';
+        style = document.createElement('style');
+        style.textContent = 'body { background-color: rgb(250, 250, 250); } html.dark body { background-color: rgb(30, 34, 42); }';
+        document.head.appendChild(style);
+    });
+
+    afterEach(() => {
+        style.remove();
+        document.documentElement.className = '';
+    });
+
+    it('reports the page background now and after each theme class change that alters it', async () => {
+        const onChange = vi.fn();
+        const stop = watchThemeBackgroundColor(onChange);
+        expect(onChange).toHaveBeenLastCalledWith([250, 250, 250]);
+
+        document.documentElement.classList.add('dark');
+        await Promise.resolve();
+        expect(onChange).toHaveBeenLastCalledWith([30, 34, 42]);
+
+        document.documentElement.classList.add('theme-nord');
+        await Promise.resolve();
+        expect(onChange).toHaveBeenCalledTimes(2);
+
+        stop();
+        document.documentElement.classList.remove('dark');
+        await Promise.resolve();
+        expect(onChange).toHaveBeenCalledTimes(2);
     });
 });

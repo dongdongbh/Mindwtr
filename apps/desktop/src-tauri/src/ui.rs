@@ -909,6 +909,51 @@ fn focus_quick_add_window(window: &tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct WindowChrome {
+    decorations: bool,
+    title_bar_contents_hidden: bool,
+}
+
+fn window_chrome_for(os: &str, decorations_enabled: bool) -> WindowChrome {
+    if os == "macos" {
+        return WindowChrome {
+            decorations: true,
+            title_bar_contents_hidden: !decorations_enabled,
+        };
+    }
+    WindowChrome {
+        decorations: decorations_enabled,
+        title_bar_contents_hidden: false,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn set_title_bar_contents_hidden(window: &tauri::WebviewWindow, hidden: bool) {
+    let applied = window.ns_window().ok().is_some_and(|ns_window| unsafe {
+        mindwtr_macos_set_title_bar_contents_hidden(ns_window, hidden)
+    });
+    if !applied {
+        log::warn!("Could not change the macOS title bar buttons");
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_title_bar_contents_hidden(_window: &tauri::WebviewWindow, _hidden: bool) {}
+
+#[tauri::command]
+pub(crate) fn set_window_decorations(
+    window: tauri::WebviewWindow,
+    enabled: bool,
+) -> Result<(), String> {
+    let chrome = window_chrome_for(std::env::consts::OS, enabled);
+    window
+        .set_decorations(chrome.decorations)
+        .map_err(|error| format!("Failed to set window decorations: {error}"))?;
+    set_title_bar_contents_hidden(&window, chrome.title_bar_contents_hidden);
+    Ok(())
+}
+
 pub(crate) fn create_quick_add_window(app: &tauri::AppHandle) -> Result<(), String> {
     if app.get_webview_window(QUICK_ADD_WINDOW_LABEL).is_some() {
         return Ok(());
@@ -1088,6 +1133,39 @@ pub(crate) fn show_macos_widget_quick_add_window(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn macos_hides_title_bar_contents_instead_of_removing_decorations() {
+        assert_eq!(
+            window_chrome_for("macos", false),
+            WindowChrome {
+                decorations: true,
+                title_bar_contents_hidden: true,
+            }
+        );
+        assert_eq!(
+            window_chrome_for("macos", true),
+            WindowChrome {
+                decorations: true,
+                title_bar_contents_hidden: false,
+            }
+        );
+    }
+
+    #[test]
+    fn linux_and_windows_toggle_real_decorations() {
+        for os in ["linux", "windows"] {
+            for enabled in [true, false] {
+                assert_eq!(
+                    window_chrome_for(os, enabled),
+                    WindowChrome {
+                        decorations: enabled,
+                        title_bar_contents_hidden: false,
+                    }
+                );
+            }
+        }
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

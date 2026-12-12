@@ -175,11 +175,12 @@ use sync_encryption::{
     mark_sync_encryption_transition_incomplete, set_sync_encryption_key_material,
 };
 use ui::{
-    acknowledge_close_request, apply_global_quick_add_shortcut, build_tray_menu, consume_quick_add_pending,
-    create_quick_add_window, get_system_theme_preference, hide_quick_add_window,
-    hide_quick_add_window_for_app, notify_ui_ready, quit_app, reveal_main_window_after_timeout,
-    set_global_quick_add_shortcut, set_tray_labels, set_tray_tooltip, set_tray_visible,
-    show_macos_widget_quick_add_window, show_main, show_quick_add_window, MainWindowReveal,
+    acknowledge_close_request, apply_global_quick_add_shortcut, build_tray_menu,
+    consume_quick_add_pending, create_quick_add_window, get_system_theme_preference,
+    hide_quick_add_window, hide_quick_add_window_for_app, notify_ui_ready, quit_app,
+    reveal_main_window_after_timeout, set_global_quick_add_shortcut, set_tray_labels,
+    set_tray_tooltip, set_tray_visible, set_window_decorations, show_macos_widget_quick_add_window,
+    show_main, show_quick_add_window, MainWindowReveal,
 };
 
 mod app_lock;
@@ -856,6 +857,10 @@ unsafe extern "C" {
     ) -> i32;
     fn mindwtr_macos_make_quick_add_panel(ns_window: *mut std::ffi::c_void) -> bool;
     fn mindwtr_macos_present_quick_add_panel(ns_window: *mut std::ffi::c_void) -> bool;
+    fn mindwtr_macos_set_title_bar_contents_hidden(
+        ns_window: *mut std::ffi::c_void,
+        hidden: bool,
+    ) -> bool;
     fn mindwtr_macos_send_replacing_notification(
         title: *const c_char,
         body: *const c_char,
@@ -2323,6 +2328,7 @@ pub fn run() {
         .manage(ObsidianWatcherState::default())
         .invoke_handler(tauri::generate_handler![
             notify_ui_ready,
+            set_window_decorations,
             list_system_fonts,
             check_microsoft_store_update,
             get_data,

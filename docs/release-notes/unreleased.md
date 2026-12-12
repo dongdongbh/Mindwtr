@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- macOS: the title bar now takes the color of your Mindwtr theme and changes with it, so a dark or colored theme no longer sits under a grey system bar. Settings › Advanced › Window decorations is now on macOS too: turn it off to hide the window title and the close, minimize and zoom buttons, which suits tiling window managers. Cmd+W, Cmd+M, resizing and dragging the top of the window keep working.
+
 - Desktop: edits from the MCP server or another app now appear within a few seconds while Mindwtr is open, without leaving the view. Before, on Windows, the Calendar and other views could keep showing the old task title until you opened another view and came back.
 
 - Desktop: Focus mode (`Ctrl+Shift+\`, `Cmd+Shift+\` on macOS) now shows only the view title, its task count and the list. It hides the toolbars, search boxes, the Inbox Process Inbox button and add-task bar, the Projects list beside a project, and the project buttons, details and notes. A project keeps one line with its progress under the title. If a filter or search still narrows the list, a small chip shows it with a Clear button. Press the shortcut again to get every control back.

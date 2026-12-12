@@ -214,6 +214,28 @@ export const applyThemeMode = (mode: DesktopThemeMode | null, systemTheme?: Syst
     if (themeClass) root.classList.add(themeClass);
 };
 
+export type RgbColor = [number, number, number];
+
+const parseRgbColor = (value: string): RgbColor | null => {
+    const match = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(value.trim());
+    return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+};
+
+export const watchThemeBackgroundColor = (onChange: (color: RgbColor) => void): (() => void) => {
+    let reported = '';
+    const report = () => {
+        const value = getComputedStyle(document.body).backgroundColor;
+        const color = parseRgbColor(value);
+        if (!color || value === reported) return;
+        reported = value;
+        onChange(color);
+    };
+    report();
+    const observer = new MutationObserver(report);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+};
+
 export const applySystemThemeChange = (
     mode: DesktopThemeMode | null,
     theme: NativeThemePreference,

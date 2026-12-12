@@ -77,7 +77,7 @@ import { logDesktopStartupContext } from './lib/startup-context';
 import * as LocalDataWatcher from './lib/local-data-watcher';
 import { invokeNative } from './lib/tauri-invoke';
 import { syncDesktopDateFormatting } from './lib/system-locale';
-import { getInstallSourceOrFallback, isFlatpakRuntime, isLinuxRuntime, isTauriRuntime } from './lib/runtime';
+import { getInstallSourceOrFallback, isFlatpakRuntime, isLinuxRuntime, isMacRuntime, isTauriRuntime } from './lib/runtime';
 import { useDesktopShellSync } from './lib/desktop-shell-sync';
 import { useAppLockStore } from './lib/app-lock';
 import { reportError as reportAppError } from './lib/report-error';
@@ -108,6 +108,7 @@ import {
     watchSystemThemePortalPreference,
     watchNativeSystemThemePreference,
     watchSystemThemePreference,
+    watchThemeBackgroundColor,
 } from './lib/theme';
 import {
     DEFAULT_DESKTOP_TEXT_SIZE_MODE,
@@ -1168,19 +1169,19 @@ function App() {
     }, [hideToTray, isFlatpak, quitApp, sandboxMode, setClosePromptOpenValue, setClosePromptRememberValue, setError]);
 
     useEffect(() => {
+        if (!isTauriRuntime() || !isMacRuntime()) return;
+        return watchThemeBackgroundColor((color) => {
+            invokeNative('plugin:window|set_background_color', { value: color })
+                .catch((error) => void logError(error, { scope: 'window', step: 'setBackgroundColor' }));
+        });
+    }, []);
+
+    useEffect(() => {
         if (!isTauriRuntime()) return;
         if (windowDecorations === undefined) return;
-        if (!/linux/i.test(navigator.userAgent || '')) return;
-        let cancelled = false;
-        import('@tauri-apps/api/window')
-            .then(({ getCurrentWindow }) => {
-                if (cancelled) return;
-                return getCurrentWindow().setDecorations(windowDecorations);
-            })
+        if (!/linux/i.test(navigator.userAgent || '') && !isMacRuntime()) return;
+        invokeNative('set_window_decorations', { enabled: windowDecorations })
             .catch((error) => void logError(error, { scope: 'window', step: 'setDecorations' }));
-        return () => {
-            cancelled = true;
-        };
     }, [windowDecorations]);
 
     useEffect(() => {

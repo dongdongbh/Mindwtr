@@ -32,6 +32,7 @@ import {
 import { coerceDesktopTextSize } from '../../../lib/text-size';
 import { coerceDesktopFontFamily } from '../../../lib/font-family';
 import { resolveCloseBehavior } from '../../../lib/window-behavior';
+import { invokeNative } from '../../../lib/tauri-invoke';
 import type { SettingsKeyboardWindowProps, SettingsMainPageProps } from './SettingsMainPage';
 
 type MainPageProps = Omit<SettingsMainPageProps, 'languages' | 't' | 'translate'> & SettingsKeyboardWindowProps;
@@ -40,6 +41,7 @@ type UseSettingsMainPageOptions = {
     globalQuickAddShortcut: GlobalQuickAddShortcutSetting;
     isFlatpak: boolean;
     isLinux: boolean;
+    isMac: boolean;
     isTauri: boolean;
     keybindingStyle: 'vim' | 'emacs' | 'standard';
     language: Language;
@@ -56,6 +58,7 @@ export function useSettingsMainPage({
     globalQuickAddShortcut,
     isFlatpak,
     isLinux,
+    isMac,
     isTauri,
     keybindingStyle,
     language,
@@ -98,6 +101,7 @@ export function useSettingsMainPage({
     const showCalendarSystem = canUseJalaliCalendar({ language, systemLocale });
     const calendarSystem = resolveCalendarSystemSetting(settings?.calendarSystem, { language, systemLocale });
     const windowDecorationsEnabled = windowSettings?.decorations !== false;
+    const showWindowDecorations = isLinux || isMac;
     const closeBehavior = resolveCloseBehavior(windowSettings?.closeBehavior, isFlatpak);
     const trayVisible = windowSettings?.showTray !== false;
 
@@ -258,15 +262,12 @@ export function useSettingsMainPage({
                 reportError('Failed to update window decorations', error),
             );
 
-        if (!isTauri || !isLinux) return;
-        import('@tauri-apps/api/window')
-            .then(({ getCurrentWindow }) =>
-                getCurrentWindow().setDecorations(enabled),
-            )
+        if (!isTauri || !showWindowDecorations) return;
+        invokeNative('set_window_decorations', { enabled })
             .catch((error) =>
                 reportError('Failed to set window decorations', error),
             );
-    }, [isLinux, isTauri, settings?.window, showSaved, updateSettings]);
+    }, [isTauri, settings?.window, showSaved, showWindowDecorations, updateSettings]);
 
     const onCloseBehaviorChange = useCallback((behavior: 'ask' | 'tray' | 'quit') => {
         updateSettings({
@@ -373,7 +374,7 @@ export function useSettingsMainPage({
         showLaunchAtStartup: isTauri,
         showTaskAge,
         showTrayToggle: isTauri,
-        showWindowDecorations: isLinux,
+        showWindowDecorations,
         textSizeMode,
         themeMode,
         timeFormat,

@@ -18,6 +18,10 @@ fn main() {
             .flag("-fobjc-arc")
             .compile("mindwtr_macos_quick_add_focus_bridge");
         cc::Build::new()
+            .file("src/macos_window_chrome_bridge.m")
+            .flag("-fobjc-arc")
+            .compile("mindwtr_macos_window_chrome_bridge");
+        cc::Build::new()
             .file("src/macos_renderer_recovery_bridge.m")
             .flag("-fobjc-arc")
             .compile("mindwtr_macos_renderer_recovery_bridge");
@@ -44,6 +48,7 @@ fn main() {
         println!("cargo:rerun-if-changed=src/macos_sandbox_bridge.m");
         println!("cargo:rerun-if-changed=src/macos_cloudkit_bridge.m");
         println!("cargo:rerun-if-changed=src/macos_quick_add_focus_bridge.m");
+        println!("cargo:rerun-if-changed=src/macos_window_chrome_bridge.m");
         println!("cargo:rerun-if-changed=src/macos_renderer_recovery_bridge.m");
         println!("cargo:rerun-if-changed=src/macos_widget_bridge.m");
         println!("cargo:rerun-if-changed=src/macos_notification_bridge.m");
