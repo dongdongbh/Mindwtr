@@ -390,27 +390,36 @@ describe('native host contract: Settings › About against RN\'s frozen fixture'
         expect(optOuts()).toHaveLength(2);
     });
 
-    it('asks for the store review when RN would, recording the attempt first', async () => {
+    it('asks for the store review when RN would, recording the attempt first, on Android and iOS', async () => {
         const rn = fixture.observations.storeReviews as { name: string; requested: boolean; storage: Record<string, string> }[];
         const day = 24 * 60 * 60 * 1000;
         const days = (count: number) => Array.from({ length: count }, (_, index) => new Date(NOW - index * day).toISOString().slice(0, 10));
         const state = (extra: Record<string, unknown> = {}) => JSON.stringify({ firstSeenAt: new Date(NOW - 20 * day).toISOString(), activeDayKeys: days(8), ...extra });
         const cases: { name: string; stored?: string; foss?: boolean; hasAction?: boolean }[] = [
             { name: 'eligible', stored: state() },
+            { name: 'no state yet' },
+            { name: 'unreadable state', stored: '{' },
+            { name: 'too new', stored: state({ firstSeenAt: new Date(NOW - 3 * day).toISOString() }) },
             { name: 'too few active days', stored: state({ activeDayKeys: days(3) }) },
             { name: 'recent attempt', stored: state({ storeReview: { lastAttemptAt: new Date(NOW - 30 * day).toISOString(), attemptCount: 1 } }) },
+            { name: 'old attempt', stored: state({ storeReview: { lastAttemptAt: new Date(NOW - 100 * day).toISOString(), attemptCount: 1 } }) },
+            { name: 'recent other prompt', stored: state({ lastInterruptivePromptAt: new Date(NOW - 2 * day).toISOString() }) },
             { name: 'no review action', stored: state(), hasAction: false },
             { name: 'foss build', stored: state(), foss: true },
         ];
+        expect(cases.map((entry) => entry.name)).toEqual(rn.map((item) => item.name));
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(NOW);
-        for (const entry of cases) {
-            const bound = device({ foss: entry.foss, storage: entry.stored === undefined ? {} : { 'mindwtr:local-user-prompts:v1': entry.stored } });
-            const contract = await openContract(bound);
-            const answer = value(await contract.attemptAboutStoreReview({ storeReviewAvailable: entry.hasAction ?? true }));
-            const expected = rn.find((item) => item.name === entry.name)!;
-            expect(answer.request, entry.name).toBe(expected.requested);
-            expect(Object.fromEntries(bound.storage.entries()), entry.name).toEqual(expected.storage);
+        for (const platform of ['android', 'ios'] as const) {
+            for (const entry of cases) {
+                const bound = device({ foss: entry.foss, storage: entry.stored === undefined ? {} : { 'mindwtr:local-user-prompts:v1': entry.stored } });
+                bound.host.app = { ...bound.host.app, platform };
+                const contract = await openContract(bound);
+                const answer = value(await contract.attemptAboutStoreReview({ storeReviewAvailable: entry.hasAction ?? true }));
+                const expected = rn.find((item) => item.name === entry.name)!;
+                expect(answer.request, `${platform} ${entry.name}`).toBe(expected.requested);
+                expect(Object.fromEntries(bound.storage.entries()), `${platform} ${entry.name}`).toEqual(expected.storage);
+            }
         }
     });
 
