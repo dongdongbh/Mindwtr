@@ -8,6 +8,7 @@ import { StoreTaskItem } from './list/StoreTaskItem';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { useTaskListScope } from './list/task-list-scope';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
+import { FocusModeFilterChip, ViewChrome } from './list/ViewChrome';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
 import { DailyReviewGuideModal } from './review/DailyReviewModal';
 import { WeeklyReviewGuideModal } from './review/WeeklyReviewModal';
@@ -26,7 +27,7 @@ import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import { CONTEXTS_AXES, groupTasks, sanitizeAxis, type ContextsGroupBy, type TaskGroup } from './list/next-grouping';
 import { GroupedTaskSections } from './list/GroupedTaskSections';
 import { useTaskSelection } from './list/useTaskSelection';
-import { resolveNonDoneTaskSortBy } from '@mindwtr/core';
+import { formatListItemCount, resolveNonDoneTaskSortBy } from '@mindwtr/core';
 
 const STATUS_OPTIONS: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'done'];
 const REVIEW_VIEW_STATE_STORAGE_KEY = 'mindwtr:view:review:v1';
@@ -353,7 +354,7 @@ export function ReviewView() {
             <div className={`space-y-5 ${LIST_END_GAP}`} data-list-end>
                 <ReviewHeader
                     title={t('review.title')}
-                    taskCountLabel={`${filteredTasks.length} ${t('common.tasks')}`}
+                    taskCountLabel={formatListItemCount(filteredTasks.length, 'task', t)}
                     onShowDailyGuide={() => setShowDailyGuide(true)}
                     onShowGuide={() => setShowGuide(true)}
                     labels={{
@@ -383,44 +384,54 @@ export function ReviewView() {
                         {t('common.retry')}
                     </button>
                 )}
-                <div className="review-toolbar relative z-10 flex flex-col gap-2 lg:flex-row lg:items-center">
-                    <input
-                        type="text"
-                        data-view-filter-input
-                        placeholder={t('common.search')}
-                        aria-label={t('common.search')}
-                        value={searchQuery}
-                        onChange={(event) => setSearchQuery(event.target.value)}
+                <FocusModeFilterChip
+                    active={searchQuery.trim() !== '' || filterStatus !== 'all'}
+                    onClear={() => {
+                        setSearchQuery('');
+                        setFilterStatus('all');
+                    }}
+                    t={t}
+                />
+                <ViewChrome>
+                    <div className="review-toolbar relative z-10 flex flex-col gap-2 lg:flex-row lg:items-center">
+                        <input
+                            type="text"
+                            data-view-filter-input
+                            placeholder={t('common.search')}
+                            aria-label={t('common.search')}
+                            value={searchQuery}
+                            onChange={(event) => setSearchQuery(event.target.value)}
 
 
-                        className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 lg:min-w-48"
-                    />
-                    <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                        {scope === 'all' && <ReviewFiltersBar
-                            filterStatus={filterStatus}
-                            statusOptions={statusOptions}
-                            statusCounts={statusCounts}
-                            onSelect={setFilterStatus}
-                            t={t}
-                        />}
-                        <ReviewListControls
-                            selectionMode={selectionMode}
-                            onToggleSelection={toggleSelectionMode}
-                            sortBy={sortBy}
-                            onChangeSortBy={(value) => updateSettings({ taskSortBy: value })}
-                            groupBy={groupBy}
-                            onChangeGroupBy={setGroupBy}
-                            showListDetails={showListDetails}
-                            onToggleDetails={handleToggleDetails}
-                            disableStatusGrouping={filterStatus !== 'all'}
-                            t={t}
-                            labels={{
-                                select: t('bulk.select'),
-                                exitSelect: t('bulk.exitSelect'),
-                            }}
+                            className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 lg:min-w-48"
                         />
+                        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+                            {scope === 'all' && <ReviewFiltersBar
+                                filterStatus={filterStatus}
+                                statusOptions={statusOptions}
+                                statusCounts={statusCounts}
+                                onSelect={setFilterStatus}
+                                t={t}
+                            />}
+                            <ReviewListControls
+                                selectionMode={selectionMode}
+                                onToggleSelection={toggleSelectionMode}
+                                sortBy={sortBy}
+                                onChangeSortBy={(value) => updateSettings({ taskSortBy: value })}
+                                groupBy={groupBy}
+                                onChangeGroupBy={setGroupBy}
+                                showListDetails={showListDetails}
+                                onToggleDetails={handleToggleDetails}
+                                disableStatusGrouping={filterStatus !== 'all'}
+                                t={t}
+                                labels={{
+                                    select: t('bulk.select'),
+                                    exitSelect: t('bulk.exitSelect'),
+                                }}
+                            />
+                        </div>
                     </div>
-                </div>
+                </ViewChrome>
 
                 {selectionMode && (
                     <div className="space-y-3">

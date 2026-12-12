@@ -654,7 +654,7 @@ describe('ContextsView', () => {
         fireEvent.click(view.getByRole('button', { name: 'Select' }));
         fireEvent.click(view.getByRole('button', { name: 'Select All' }));
 
-        expect(view.getByText('1 selected - 1 tasks')).toBeInTheDocument();
+        expect(view.getByText('1 selected - 1 task')).toBeInTheDocument();
 
         expect(view.getAllByRole('checkbox', { name: 'Select task' }).map((checkbox) => (
             (checkbox as HTMLInputElement).checked
@@ -963,5 +963,37 @@ describe('ContextsView', () => {
         expect(exportedTasks).not.toContainEqual(expect.objectContaining({ id: 'home-customer' }));
         expect(exportedTasks).not.toContainEqual(expect.objectContaining({ id: 'work-other' }));
         exportDesktopCsv.mockRestore();
+    });
+});
+
+describe('ContextsView in Focus mode', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        useTaskStore.setState(initialTaskState, true);
+        const tasks = [
+            makeTask('task-1', { title: 'Plan launch', contexts: ['@Office'] }),
+            makeTask('task-2', { title: 'Write brief', contexts: ['@Home'] }),
+        ];
+        useTaskStore.setState({ tasks, _allTasks: tasks, projects: [], areas: [], settings: {} });
+        useUiStore.setState({ isFocusMode: false });
+    });
+
+    it('hides the toolbar, status pills and search, keeping a Clear chip for a hidden search (#1302)', () => {
+        const view = renderContextsView();
+        fireEvent.change(view.getByRole('textbox', { name: 'Search...' }), { target: { value: 'brief' } });
+        expect(view.queryByText('Plan launch')).not.toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(true));
+
+        expect(view.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+        expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
+        fireEvent.click(within(view.getByTestId('focus-mode-filter-chip')).getByRole('button', { name: /^Clear: / }));
+        expect(view.getByText('Plan launch')).toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(false));
+
+        expect(view.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+        expect(view.getByRole('textbox', { name: 'Search...' })).toHaveValue('');
     });
 });

@@ -1023,7 +1023,7 @@ describe('ListView', () => {
 
     await waitFor(() => expect(view.getByText('Unprioritized task')).toBeInTheDocument());
     expect(view.queryByText('No tasks match these filters.')).not.toBeInTheDocument();
-    const summaryRow = view.getByText('1 tasks').parentElement as HTMLElement;
+    const summaryRow = view.getByText('1 task').parentElement as HTMLElement;
     expect(within(summaryRow).queryByText(/High/)).toBeNull();
 
 
@@ -1929,5 +1929,108 @@ describe('ListView', () => {
       expect(queryByText('Work done task')).toBeInTheDocument();
       expect(queryByText('Home done task')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('ListView in Focus mode', () => {
+  beforeEach(() => {
+    useTaskStore.setState(initialTaskState, true);
+    useUiStore.setState(initialUiState, true);
+    useTaskStore.setState({
+      _allTasks: [
+        makeTask('inbox-a', { title: 'Reply to Sam', status: 'inbox' }),
+        makeTask('inbox-b', { title: 'Buy milk', status: 'inbox' }),
+      ],
+      _allProjects: [],
+      _allAreas: [],
+      settings: {},
+      lastDataChangeAt: 1,
+    });
+  });
+
+  const setFocusMode = (value: boolean) => act(() => useUiStore.getState().setFocusMode(value));
+
+  it('shows only the Inbox title, count and list, then restores every control on exit (#1302)', () => {
+    const view = renderListView('inbox', 'Inbox');
+    expect(view.getByRole('button', { name: /Process Inbox/ })).toBeInTheDocument();
+
+    setFocusMode(true);
+
+    expect(view.getByRole('heading', { name: 'Inbox' })).toBeInTheDocument();
+    expect(view.getByText('Reply to Sam')).toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+    expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: /Process Inbox/ })).not.toBeInTheDocument();
+    expect(view.queryByRole('button', { name: /Mind Sweep/ })).not.toBeInTheDocument();
+    expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
+    expect(view.queryByPlaceholderText(/^Add Task\.\.\./)).not.toBeInTheDocument();
+    expect(view.queryByText('Try: Call mom /due:tomorrow 5pm @phone #family')).not.toBeInTheDocument();
+
+    setFocusMode(false);
+
+    expect(view.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+    expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: /Process Inbox/ })).toBeInTheDocument();
+    expect(view.getByRole('textbox', { name: 'Search...' })).toBeInTheDocument();
+    expect(view.getByPlaceholderText(/^Add Task\.\.\./)).toBeInTheDocument();
+  });
+
+  it('keeps a filtered chip with Clear while a hidden search narrows the list (#1302)', () => {
+    const view = renderListView('inbox', 'Inbox');
+    fireEvent.change(view.getByRole('textbox', { name: 'Search...' }), { target: { value: 'milk' } });
+    expect(view.queryByText('Reply to Sam')).not.toBeInTheDocument();
+
+    setFocusMode(true);
+
+    const chip = view.getByTestId('focus-mode-filter-chip');
+    expect(chip).toHaveTextContent('milk');
+    fireEvent.click(within(chip).getByRole('button', { name: /^Clear: / }));
+    expect(view.getByText('Reply to Sam')).toBeInTheDocument();
+    expect(view.queryByTestId('focus-mode-filter-chip')).not.toBeInTheDocument();
+
+    setFocusMode(false);
+    expect(view.getByRole('textbox', { name: 'Search...' })).toHaveValue('');
+  });
+
+  it('counts one task in the singular and hides the All areas pill in Focus mode (#1302)', () => {
+    useTaskStore.setState({ _allTasks: [makeTask('inbox-a', { title: 'Reply to Sam', status: 'inbox' })], lastDataChangeAt: 2 });
+    const view = renderListView('inbox', 'Inbox');
+    expect(view.getByText('1 task')).toBeInTheDocument();
+    expect(view.getByText('All areas')).toBeInTheDocument();
+    setFocusMode(true);
+    expect(view.queryByText('All areas')).not.toBeInTheDocument();
+    setFocusMode(false);
+    expect(view.getByText('All areas')).toBeInTheDocument();
+  });
+
+  it('shows no filtered chip when nothing narrows the list (#1302)', () => {
+    const view = renderListView('inbox', 'Inbox');
+    setFocusMode(true);
+    expect(view.queryByTestId('focus-mode-filter-chip')).not.toBeInTheDocument();
+  });
+
+  it('keeps j/k selection and opens the quick-add dialog from the a key (#1302)', () => {
+    const quickAdd = vi.fn();
+    window.addEventListener('mindwtr:quick-add', quickAdd);
+    try {
+      const view = renderListView('inbox', 'Inbox');
+      setFocusMode(true);
+      const selectedTaskId = () => Array.from(view.container.querySelectorAll<HTMLElement>('[data-task-id]'))
+        .find((row) => [row, ...Array.from(row.querySelectorAll('*'))].some((element) => element.classList.contains('ring-2')))
+        ?.dataset.taskId;
+      const first = selectedTaskId();
+      expect(first).toBeDefined();
+      fireEvent.keyDown(window, { key: 'j' });
+      expect(selectedTaskId()).toBeDefined();
+      expect(selectedTaskId()).not.toBe(first);
+      fireEvent.keyDown(window, { key: 'k' });
+      expect(selectedTaskId()).toBe(first);
+      fireEvent.keyDown(window, { key: 'a', code: 'KeyA' });
+      expect(quickAdd).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('mindwtr:quick-add', quickAdd);
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { safeFormatDate, useTaskStore, type Project, type SavedFilter, type Task } from '@mindwtr/core';
 import { LanguageProvider } from '../../contexts/language-context';
 import { KeybindingProvider } from '../../contexts/keybinding-context';
@@ -3100,5 +3100,55 @@ describe('AgendaView', () => {
         await waitFor(() => {
             expect(useUiStore.getState().toasts.map((toast) => toast.message)).toContain('Disk full');
         });
+    });
+});
+
+describe('AgendaView in Focus mode', () => {
+    const otherTask = makeAgendaTask('other-task', 'Other task');
+    const initialUiState = useUiStore.getState();
+
+    beforeEach(() => {
+        window.localStorage.removeItem(focusViewStateStorageKey);
+        setAgendaTasks([focusedTask, otherTask]);
+    });
+
+    afterEach(() => {
+        useUiStore.setState(initialUiState, true);
+    });
+
+    const setFocusMode = (value: boolean) => act(() => useUiStore.getState().setFocusMode(value));
+
+    it('shows only the Focus title, count and sections, then restores the toolbar on exit (#1302)', () => {
+        const view = renderAgenda();
+        setFocusMode(true);
+
+        expect(view.getByRole('heading', { name: 'Focus' })).toBeInTheDocument();
+        expect(view.getByText('Focused task')).toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: 'Group' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /^(Show|Hide) details$/ })).not.toBeInTheDocument();
+
+        setFocusMode(false);
+
+        expect(view.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
+        expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+        expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+    });
+
+    it('hides the filter panel but keeps a Clear chip while a search narrows Focus (#1302)', () => {
+        const view = renderAgenda();
+        fireEvent.click(view.getByRole('button', { name: /^Filters$/i }));
+        fireEvent.change(view.getByPlaceholderText('Search task titles'), { target: { value: 'Focused' } });
+        expect(view.queryByText('Other task')).not.toBeInTheDocument();
+
+        setFocusMode(true);
+
+        expect(view.queryByPlaceholderText('Search task titles')).not.toBeInTheDocument();
+        const chip = view.getByTestId('focus-mode-filter-chip');
+        fireEvent.click(within(chip).getByRole('button', { name: /^Clear: / }));
+        expect(view.getByText('Other task')).toBeInTheDocument();
+        expect(view.queryByTestId('focus-mode-filter-chip')).not.toBeInTheDocument();
     });
 });

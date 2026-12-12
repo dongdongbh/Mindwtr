@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, render, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, fireEvent, waitFor, within } from '@testing-library/react';
 import { useTaskStore, type Project, type Task } from '@mindwtr/core';
 import { ReviewView } from './ReviewView';
 import { LanguageProvider } from '../../contexts/language-context';
@@ -137,7 +137,7 @@ describe('ReviewView', () => {
         fireEvent.click(getByRole('button', { name: 'All open tasks' }));
         fireEvent.click(getByRole('button', { name: 'Select' }));
         fireEvent.click(getByRole('button', { name: 'Select All' }));
-        expect(getByText('1 selected - 1 tasks')).toBeInTheDocument();
+        expect(getByText('1 selected - 1 task')).toBeInTheDocument();
         expect(getByRole('button', { name: 'Select All' })).toBeDisabled();
         fireEvent.click(getByRole('button', { name: 'Later in sequence (2)' }));
         expect(Array.from(container.querySelectorAll('[data-task-id]')).map((row) => row.getAttribute('data-task-id'))).toEqual(['head', 'zulu', 'alpha']);
@@ -575,5 +575,40 @@ describe('ReviewView', () => {
                 }),
             );
         });
+    });
+});
+
+describe('ReviewView in Focus mode', () => {
+    const makeTask = (id: string, title: string): Task => ({
+        id, title, status: 'next', tags: [], contexts: [], reviewAt: '2020-01-01',
+        createdAt: '2026-04-19T12:00:00.000Z', updatedAt: '2026-04-19T12:00:00.000Z',
+    });
+
+    beforeEach(() => {
+        window.localStorage.removeItem('mindwtr:view:review:v1');
+        useTaskStore.setState(initialTaskState, true);
+        useUiStore.setState(initialUiState, true);
+        const tasks = [makeTask('a', 'Review budget'), makeTask('b', 'Review garden')];
+        useTaskStore.setState({ tasks, _allTasks: tasks, projects: [], _allProjects: [], areas: [], _allAreas: [], settings: {} });
+    });
+
+    it('hides the review toolbar and start buttons, keeping a Clear chip for a hidden search (#1302)', () => {
+        const view = renderWithProviders(<ReviewView />);
+        fireEvent.change(view.getByRole('textbox', { name: 'Search...' }), { target: { value: 'garden' } });
+        expect(view.queryByText('Review budget')).not.toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(true));
+
+        expect(view.getByRole('heading', { name: 'Review' })).toBeInTheDocument();
+        expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /Weekly Review/i })).not.toBeInTheDocument();
+        fireEvent.click(within(view.getByTestId('focus-mode-filter-chip')).getByRole('button', { name: /^Clear: / }));
+        expect(view.getByText('Review budget')).toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(false));
+
+        expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+        expect(view.getByRole('button', { name: /Weekly Review/i })).toBeInTheDocument();
     });
 });

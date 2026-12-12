@@ -1,4 +1,4 @@
-import { tFallback } from '@mindwtr/core';
+import { formatListItemCount, tFallback } from '@mindwtr/core';
 
 type BulkSelectionToolbarProps = {
     selectionCount: number;
@@ -23,7 +23,7 @@ export function BulkSelectionToolbar({
     return (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-xs font-medium text-muted-foreground">
-                {selectionCount} {t('bulk.selected')} - {totalCount} {t('common.tasks')}
+                {selectionCount} {t('bulk.selected')} - {formatListItemCount(totalCount, 'task', t)}
             </div>
             <div className="flex flex-wrap gap-2">
                 <button

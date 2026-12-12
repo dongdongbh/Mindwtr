@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Project } from '@mindwtr/core';
 
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
 import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
+import { useUiStore } from '../../../store/ui-store';
 
 const translations: Record<string, string> = {
     'common.delete': 'Delete',
@@ -406,5 +407,36 @@ describe('ProjectDetailsHeader', () => {
         expect(title).toHaveClass('break-words');
         expect(title).not.toHaveClass('truncate');
         expect(actions).not.toBeNull();
+    });
+});
+
+describe('ProjectDetailsHeader in Focus mode', () => {
+    afterEach(() => {
+        useUiStore.setState({ isFocusMode: false });
+    });
+
+    it('keeps only the project title and restores actions and progress on exit (#1302)', () => {
+        const view = render(<ProjectDetailsHeader
+            project={buildProject()} projectColor="#2563eb" isSequential={false}
+            editTitle="Launch site" onEditTitleChange={vi.fn()} onCommitTitle={vi.fn()} onResetTitle={vi.fn()}
+            detailsExpanded={false} onToggleDetails={vi.fn()} onDuplicate={vi.fn()}
+            onArchive={vi.fn()} onReactivate={vi.fn()} onDelete={vi.fn()} t={t}
+            primaryAction={<button type="button">Add Task</button>}
+            projectProgress={{ doneCount: 1, remainingCount: 2, total: 3, isArchived: false }}
+        />);
+        act(() => useUiStore.getState().setFocusMode(true));
+
+        expect(view.getByRole('textbox', { name: 'Project title' })).toHaveValue('Launch site');
+        expect(view.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /^More options: / })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: 'Add Task' })).not.toBeInTheDocument();
+        expect(view.queryByRole('progressbar')).not.toBeInTheDocument();
+        expect(view.getByText('1/3 Done • 2 remaining')).toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(false));
+
+        expect(view.getByRole('button', { name: 'Details' })).toBeInTheDocument();
+        expect(view.getByRole('button', { name: 'Add Task' })).toBeInTheDocument();
+        expect(view.getByRole('progressbar')).toBeInTheDocument();
     });
 });

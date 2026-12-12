@@ -1,4 +1,4 @@
-import { getProjectAccentColor } from '@mindwtr/core';
+import { formatListItemCount, getProjectAccentColor } from '@mindwtr/core';
 import React from 'react';
 import {
     DndContext,
@@ -677,7 +677,7 @@ export function BoardView() {
                         <div className="flex items-center gap-3">
                             <h2 className="text-2xl font-bold tracking-tight">{t('board.title')}</h2>
                             <span className="text-xs text-muted-foreground">
-                                {filteredTasks.length} {t('common.tasks')}
+                                {formatListItemCount(filteredTasks.length, 'task', t)}
                             </span>
                         </div>
                         <div className="flex items-center gap-2">

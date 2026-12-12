@@ -41,6 +41,7 @@ import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { DONE_TASK_LIST_SORT_OPTIONS, LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { ViewControls } from './list/ViewControls';
 import { ViewHeaderActions } from './list/ViewHeaderActions';
+import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from './list/ViewChrome';
 import {
     PRIORITY_FILTER_OPTIONS,
     useListFilterControls,
@@ -57,7 +58,7 @@ import { useTaskSelection } from './list/useTaskSelection';
 import { useUiStore } from '../../store/ui-store';
 import { useLocalDayKey } from '../../hooks/useLocalDayKey';
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
-import { resolveDoneTaskSortBy } from '@mindwtr/core';
+import { formatListItemCount, resolveDoneTaskSortBy } from '@mindwtr/core';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
 
 type ArchiveProjectRowProps = {
@@ -444,6 +445,11 @@ export function ArchiveView() {
 
 
     const hasFilters = filterSummary.length > 0;
+    const isFocusMode = useIsFocusMode();
+    const clearArchiveFilters = () => {
+        clearFilters();
+        setSearchQuery('');
+    };
     const hasFilterChips = activeFilterChips.length > 0;
     const filterSummaryLabel = filterSummary.slice(0, 3).join(', ');
     const filterSummarySuffix = filterSummary.length > 3 ? ` +${filterSummary.length - 3}` : '';
@@ -599,10 +605,16 @@ export function ArchiveView() {
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
                     <span>
                         {segment === 'tasks'
-                            ? `${archivedTasks.length} ${t('common.tasks')}`
+                            ? formatListItemCount(archivedTasks.length, 'task', t)
                             : `${archivedProjects.length} ${t('projects.title')}`}
                     </span>
-                    {segment === 'tasks' && hasFilters && (
+                    <FocusModeFilterChip
+                        active={searchQuery.trim() !== '' || (segment === 'tasks' && hasFilters)}
+                        label={segment === 'tasks' && hasFilters ? `${filterSummaryLabel}${filterSummarySuffix}` : undefined}
+                        onClear={clearArchiveFilters}
+                        t={t}
+                    />
+                    {segment === 'tasks' && hasFilters && !isFocusMode && (
                         <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
                             <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>
@@ -649,39 +661,38 @@ export function ArchiveView() {
                 )}
             </header>
 
-            {segment === 'tasks' && (filtersOpen || hasFilterChips) && (
-                <ListFiltersPanel
-                    anyDateRange={listFilterCriteria.anyDateRange}
-                    onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
-                    t={t}
-                    activeFilterChips={activeFilterChips}
-                    hasFilters={hasFilterChips}
-                    showFiltersPanel={filtersOpen}
-                    onClose={() => setFiltersOpen(false)}
-                    onClearFilters={() => {
-                        clearFilters();
-                        setSearchQuery('');
-                    }}
-                    allTokens={allTokens}
-                    selectedTokens={selectedTokens}
-                    excludedTokens={excludedTokens}
-                    tokenCounts={tokenCounts}
-                    onToggleToken={toggleToken}
-                    contextMatchMode={contextMatchMode}
-                    tagMatchMode={tagMatchMode}
-                    onContextMatchModeChange={(mode) => setMatchMode('context', mode)}
-                    onTagMatchModeChange={(mode) => setMatchMode('tag', mode)}
-                    showPriorityFilters={showPriorityFilters}
-                    priorityOptions={PRIORITY_FILTER_OPTIONS}
-                    selectedPriorities={selectedPriorities}
-                    onTogglePriority={togglePriority}
-                    showTimeEstimateFilters={showTimeEstimateFilters}
-                    timeEstimateOptions={TIME_ESTIMATE_FILTER_OPTIONS}
-                    selectedTimeEstimates={selectedTimeEstimates}
-                    onToggleEstimate={toggleEstimate}
-                    formatEstimate={formatEstimate}
-                />
-            )}
+            <ViewChrome>
+                {segment === 'tasks' && (filtersOpen || hasFilterChips) && (
+                    <ListFiltersPanel
+                        anyDateRange={listFilterCriteria.anyDateRange}
+                        onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
+                        t={t}
+                        activeFilterChips={activeFilterChips}
+                        hasFilters={hasFilterChips}
+                        showFiltersPanel={filtersOpen}
+                        onClose={() => setFiltersOpen(false)}
+                        onClearFilters={clearArchiveFilters}
+                        allTokens={allTokens}
+                        selectedTokens={selectedTokens}
+                        excludedTokens={excludedTokens}
+                        tokenCounts={tokenCounts}
+                        onToggleToken={toggleToken}
+                        contextMatchMode={contextMatchMode}
+                        tagMatchMode={tagMatchMode}
+                        onContextMatchModeChange={(mode) => setMatchMode('context', mode)}
+                        onTagMatchModeChange={(mode) => setMatchMode('tag', mode)}
+                        showPriorityFilters={showPriorityFilters}
+                        priorityOptions={PRIORITY_FILTER_OPTIONS}
+                        selectedPriorities={selectedPriorities}
+                        onTogglePriority={togglePriority}
+                        showTimeEstimateFilters={showTimeEstimateFilters}
+                        timeEstimateOptions={TIME_ESTIMATE_FILTER_OPTIONS}
+                        selectedTimeEstimates={selectedTimeEstimates}
+                        onToggleEstimate={toggleEstimate}
+                        formatEstimate={formatEstimate}
+                    />
+                )}
+            </ViewChrome>
 
             {segment === 'tasks' && selectionMode && (
                 <div className="space-y-2">
@@ -716,20 +727,22 @@ export function ArchiveView() {
                 </div>
             )}
 
-            <div className="relative">
-                <input
-                    type="text"
+            <ViewChrome>
+                <div className="relative">
+                    <input
+                        type="text"
 
 
-                    data-view-filter-input
-                    placeholder={segment === 'projects'
-                        ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
-                        : t('archived.searchPlaceholder')}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={VIEW_FILTER_INPUT}
-                />
-            </div>
+                        data-view-filter-input
+                        placeholder={segment === 'projects'
+                            ? tFallback(t, 'archived.searchProjectsPlaceholder', 'Search archived projects...')
+                            : t('archived.searchPlaceholder')}
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className={VIEW_FILTER_INPUT}
+                    />
+                </div>
+            </ViewChrome>
 
             {segment === 'projects' ? (
                 <div className={shouldVirtualizeFlatTasks ? "flex-1 min-h-0 overflow-y-auto" : undefined}>

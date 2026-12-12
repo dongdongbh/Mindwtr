@@ -23,6 +23,7 @@ export type TaskListScopeDeps = {
     setSelectedIndex: (index: number) => void;
     t: TranslateFn;
     addInputRef?: RefObject<HTMLElement | null>;
+    openAddTask?: () => boolean;
 
 
     revealSelected?: (task: Task) => void;
@@ -263,7 +264,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         },
         focusAddInput: () => {
             const input = deps.addInputRef?.current;
-            if (!input) return false;
+            if (!input) return deps.openAddTask?.() ?? false;
             input.focus();
             return true;
         },
@@ -296,6 +297,7 @@ export function useRegisteredTaskListScope(
         setSelectedIndex: (index) => depsRef.current.setSelectedIndex(index),
         t: (key) => depsRef.current.t(key),
         addInputRef: depsRef.current.addInputRef,
+        openAddTask: () => depsRef.current.openAddTask?.() ?? false,
         revealSelected: depsRef.current.revealSelected && ((task) => depsRef.current.revealSelected?.(task)),
         focusSelected: depsRef.current.focusSelected && (() => depsRef.current.focusSelected?.() ?? false),
         toggleSelect: depsRef.current.toggleSelect && ((task) => depsRef.current.toggleSelect?.(task)),

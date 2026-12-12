@@ -3,6 +3,7 @@ import { tFallback, type TaskSortBy } from '@mindwtr/core';
 import { cn } from '../../../lib/utils';
 import { CONTEXTS_AXES, type ContextsGroupBy } from '../list/next-grouping';
 import { GroupBySelect } from '../list/GroupBySelect';
+import { ViewChrome } from '../list/ViewChrome';
 import {
     SortBySelect,
     ToolbarButton,
@@ -35,24 +36,26 @@ export function ReviewHeader({
                 <h2 className="text-3xl font-bold tracking-tight">{title}</h2>
                 <p className="text-sm text-muted-foreground">{taskCountLabel}</p>
             </div>
-            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end">
-                <button
-                    type="button"
-                    onClick={onShowDailyGuide}
-                    title={labels.dailyReview}
-                    className={cn(TOOLBAR_CONTROL_BASE, TOOLBAR_CONTROL_MUTED, 'inline-flex min-w-0 max-w-full items-center justify-center rounded-lg px-3 font-medium')}
-                >
-                    <span className="truncate">{labels.dailyReview}</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={onShowGuide}
-                    title={labels.weeklyReview}
-                    className={cn(TOOLBAR_CONTROL_BASE, 'inline-flex min-w-0 max-w-full items-center justify-center rounded-lg border-primary bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90')}
-                >
-                    <span className="truncate">{labels.weeklyReview}</span>
-                </button>
-            </div>
+            <ViewChrome>
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end">
+                    <button
+                        type="button"
+                        onClick={onShowDailyGuide}
+                        title={labels.dailyReview}
+                        className={cn(TOOLBAR_CONTROL_BASE, TOOLBAR_CONTROL_MUTED, 'inline-flex min-w-0 max-w-full items-center justify-center rounded-lg px-3 font-medium')}
+                    >
+                        <span className="truncate">{labels.dailyReview}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onShowGuide}
+                        title={labels.weeklyReview}
+                        className={cn(TOOLBAR_CONTROL_BASE, 'inline-flex min-w-0 max-w-full items-center justify-center rounded-lg border-primary bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90')}
+                    >
+                        <span className="truncate">{labels.weeklyReview}</span>
+                    </button>
+                </div>
+            </ViewChrome>
         </header>
     );
 }

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
 import { ErrorBoundary } from '../ErrorBoundary';
 import {
+    formatListItemCount,
     buildTrashTimeline,
     DEFAULT_TOMBSTONE_RETENTION_DAYS,
     formatI18nTemplate,
@@ -196,7 +197,7 @@ export function TrashView() {
                 title: t('trash.deleteConfirm'),
 
 
-                description: `${scope.taskIds.length} ${t('common.tasks')} · ${scope.projectIds.length} ${t('projects.title')}\n${t('trash.deleteConfirmBody')}`,
+                description: `${formatListItemCount(scope.taskIds.length, 'task', t)} · ${scope.projectIds.length} ${t('projects.title')}\n${t('trash.deleteConfirmBody')}`,
                 confirmLabel: t('trash.clearAll'),
                 destructive: true,
                 cancelLabel: tFallback(t, 'common.cancel', 'Cancel'),
@@ -318,7 +319,7 @@ export function TrashView() {
                 <h2 className="text-3xl font-bold tracking-tight">{t('trash.title')}</h2>
                 <div className="flex items-center gap-3">
                     <div className="text-sm text-muted-foreground">
-                        {trashedTasks.length} {t('common.tasks')} · {trashedProjects.length} {t('projects.title')}
+                        {formatListItemCount(trashedTasks.length, 'task', t)} · {trashedProjects.length} {t('projects.title')}
                     </div>
                     {trashedItemCount > 0 && (
                         <button

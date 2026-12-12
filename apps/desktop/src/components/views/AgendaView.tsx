@@ -46,6 +46,7 @@ import { GroupedTaskSectionHeader } from './list/GroupedTaskSections';
 import { useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { focusTaskRowWhenMounted, useTaskListScope } from './list/task-list-scope';
+import { ViewChrome } from './list/ViewChrome';
 import {
     emptyCollapsedGroups,
     FOCUS_AXES,
@@ -1287,6 +1288,7 @@ export function AgendaView() {
                 collapseOtherSections={collapseOtherSections}
                 onChangeGroupBy={updateFocusGroupBy}
                 onChangeSortBy={updateFocusSortBy}
+                onClearFilters={clearAllFilters}
                 onToggleFilters={() => setFiltersOpen((prev) => !prev)}
                 onToggleDetails={handleToggleDetails}
                 onToggleOtherSections={toggleOtherSections}
@@ -1329,100 +1331,105 @@ export function AgendaView() {
                     />
                 </div>
             )}
-            {savedFocusFilters.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                    <button
-                        type="button"
-                        onClick={clearAllFilters}
-                        aria-pressed={isDefaultFocusPerspective}
-                        className={cn(
-                            'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                            isDefaultFocusPerspective
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
-                        )}
-                    >
-                        {resolveText('common.all', 'All')}
-                    </button>
-                    {savedFocusFilters.map((filter, index) => {
-                        const isActive = activeSavedFilterId === filter.id;
-                        return (
-                            <SavedFocusFilterChip
-                                key={filter.id}
-                                filter={filter}
-                                isActive={isActive}
-                                canMoveEarlier={index > 0}
-                                canMoveLater={index < savedFocusFilters.length - 1}
-                                onApply={applySavedFocusFilter}
-                                onDelete={handleDeleteSavedFilter}
-                                onMove={handleMoveSavedFilter}
-                                resolveText={resolveText}
-                            />
-                        );
-                    })}
-                </div>
-            )}
+            <ViewChrome>
+                {savedFocusFilters.length > 0 && (
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                        <button
+                            type="button"
+                            onClick={clearAllFilters}
+                            aria-pressed={isDefaultFocusPerspective}
+                            className={cn(
+                                'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                                isDefaultFocusPerspective
+                                    ? 'border-primary bg-primary text-primary-foreground'
+                                    : 'border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground',
+                            )}
+                        >
+                            {resolveText('common.all', 'All')}
+                        </button>
+                        {savedFocusFilters.map((filter, index) => {
+                            const isActive = activeSavedFilterId === filter.id;
+                            return (
+                                <SavedFocusFilterChip
+                                    key={filter.id}
+                                    filter={filter}
+                                    isActive={isActive}
+                                    canMoveEarlier={index > 0}
+                                    canMoveLater={index < savedFocusFilters.length - 1}
+                                    onApply={applySavedFocusFilter}
+                                    onDelete={handleDeleteSavedFilter}
+                                    onMove={handleMoveSavedFilter}
+                                    resolveText={resolveText}
+                                />
+                            );
+                        })}
+                    </div>
+                )}
+
+            </ViewChrome>
 
             {pomodoroEnabled && <PomodoroPanel tasks={pomodoroTasks} />}
 
-            {shouldRenderFiltersPanel && (
-                <AgendaFiltersPanel
-                    anyDateRange={anyDateRange}
-                    onAnyDateRangeChange={setAnyDateRange}
-                    allTokens={allTokens}
-                    activeFilterChips={activeFilterChips}
-                    canSaveFilter={canSaveFocusPerspective}
-                    contextMatchMode={effectiveContextMatchMode}
-                    contextMatchModeLabels={{
-                        title: resolveText('filters.contextMatchMode', 'Context match'),
-                        any: resolveText('filters.matchAny', 'Any'),
-                        all: resolveText('common.all', 'All'),
-                    }}
-                    tagMatchMode={effectiveTagMatchMode}
-                    tagMatchModeLabels={{
-                        title: resolveText('filters.tagMatchMode', 'Tag match'),
-                        any: resolveText('filters.matchAny', 'Any'),
-                        all: resolveText('common.all', 'All'),
-                    }}
-                    energyLevelOptions={energyLevelOptions}
-                    formatEstimate={formatEstimate}
-                    hasFilters={activeFilterCount > 0}
-                    locationFilter={locationFilter}
-                    showEnergyLevelFilters={showEnergyLevelFilters}
-                    showLocationFilter={showLocationFilter}
-                    onClearFilters={clearAllFilters}
-                    onLocationChange={updateLocationFilter}
-                    onSaveFilter={() => setSaveFilterPromptOpen(true)}
-                    onContextMatchModeChange={updateContextMatchMode}
-                    onTagMatchModeChange={updateTagMatchMode}
-                    onSearchChange={setSearchQuery}
-                    onToggleEnergy={toggleEnergyFilter}
-                    onToggleFiltersOpen={() => setFiltersOpen((prev) => !prev)}
-                    onToggleProject={toggleProjectFilter}
-                    onTogglePriority={togglePriorityFilter}
-                    onToggleTime={toggleTimeFilter}
-                    onToggleToken={toggleTokenFilter}
-                    showPriorityFilters={showPriorityFilters}
-                    projectOptions={projectOptions}
-                    priorityOptions={priorityOptions}
-                    searchInputRef={filterInputRef}
-                    searchQuery={searchQuery}
-                    saveFilterLabel={resolveText('savedFilters.save', 'Save')}
-                    selectedEnergyLevels={selectedEnergyLevels}
-                    selectedProjects={selectedProjects}
-                    excludedProjects={filterSelections.excludedProjects}
-                    selectedPriorities={selectedPriorities}
-                    selectedTimeEstimates={selectedTimeEstimates}
-                    selectedTokens={selectedTokens}
-                    excludedTokens={excludedTokens}
-                    excludedStateLabel={resolveText('filters.excluded', 'Excluded')}
-                    showNoProjectOption={showNoProjectOption}
-                    showFiltersPanel={showFiltersPanel}
-                    t={t}
-                    timeEstimateOptions={timeEstimateOptions}
-                    showTimeEstimateFilters={showTimeEstimateFilters}
-                />
-            )}
+            <ViewChrome>
+                {shouldRenderFiltersPanel && (
+                    <AgendaFiltersPanel
+                        anyDateRange={anyDateRange}
+                        onAnyDateRangeChange={setAnyDateRange}
+                        allTokens={allTokens}
+                        activeFilterChips={activeFilterChips}
+                        canSaveFilter={canSaveFocusPerspective}
+                        contextMatchMode={effectiveContextMatchMode}
+                        contextMatchModeLabels={{
+                            title: resolveText('filters.contextMatchMode', 'Context match'),
+                            any: resolveText('filters.matchAny', 'Any'),
+                            all: resolveText('common.all', 'All'),
+                        }}
+                        tagMatchMode={effectiveTagMatchMode}
+                        tagMatchModeLabels={{
+                            title: resolveText('filters.tagMatchMode', 'Tag match'),
+                            any: resolveText('filters.matchAny', 'Any'),
+                            all: resolveText('common.all', 'All'),
+                        }}
+                        energyLevelOptions={energyLevelOptions}
+                        formatEstimate={formatEstimate}
+                        hasFilters={activeFilterCount > 0}
+                        locationFilter={locationFilter}
+                        showEnergyLevelFilters={showEnergyLevelFilters}
+                        showLocationFilter={showLocationFilter}
+                        onClearFilters={clearAllFilters}
+                        onLocationChange={updateLocationFilter}
+                        onSaveFilter={() => setSaveFilterPromptOpen(true)}
+                        onContextMatchModeChange={updateContextMatchMode}
+                        onTagMatchModeChange={updateTagMatchMode}
+                        onSearchChange={setSearchQuery}
+                        onToggleEnergy={toggleEnergyFilter}
+                        onToggleFiltersOpen={() => setFiltersOpen((prev) => !prev)}
+                        onToggleProject={toggleProjectFilter}
+                        onTogglePriority={togglePriorityFilter}
+                        onToggleTime={toggleTimeFilter}
+                        onToggleToken={toggleTokenFilter}
+                        showPriorityFilters={showPriorityFilters}
+                        projectOptions={projectOptions}
+                        priorityOptions={priorityOptions}
+                        searchInputRef={filterInputRef}
+                        searchQuery={searchQuery}
+                        saveFilterLabel={resolveText('savedFilters.save', 'Save')}
+                        selectedEnergyLevels={selectedEnergyLevels}
+                        selectedProjects={selectedProjects}
+                        excludedProjects={filterSelections.excludedProjects}
+                        selectedPriorities={selectedPriorities}
+                        selectedTimeEstimates={selectedTimeEstimates}
+                        selectedTokens={selectedTokens}
+                        excludedTokens={excludedTokens}
+                        excludedStateLabel={resolveText('filters.excluded', 'Excluded')}
+                        showNoProjectOption={showNoProjectOption}
+                        showFiltersPanel={showFiltersPanel}
+                        t={t}
+                        timeEstimateOptions={timeEstimateOptions}
+                        showTimeEstimateFilters={showTimeEstimateFilters}
+                    />
+                )}
+            </ViewChrome>
 
             {error && (
                 <div

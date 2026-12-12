@@ -61,6 +61,7 @@ import {
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useTaskListScope } from './list/task-list-scope';
+import { FocusModeFilterChip, ViewChrome } from './list/ViewChrome';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import {
     CONTEXTS_VIEW_STATE_STORAGE_KEY,
@@ -77,7 +78,7 @@ import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTas
 import { LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { ViewControls } from './list/ViewControls';
 import { useUiStore } from '../../store/ui-store';
-import { resolveNonDoneTaskSortBy } from '@mindwtr/core';
+import { formatListItemCount, resolveNonDoneTaskSortBy } from '@mindwtr/core';
 import { CALENDAR_TASK_DRAG_MIME, getCalendarTaskDragTaskId } from '../../lib/calendar-task-drag';
 import { showUndoToast } from '../../lib/undo-registry';
 
@@ -756,8 +757,18 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     {noContextSelected ? t('contexts.none') : (selectedContexts.length ? selectedContexts.join(matchMode === 'any' ? ' / ' : ' + ') : allTokensLabel)}
                                 </h2>
                                 <p className="text-muted-foreground text-sm">
-                                    {filteredTasks.length} {t('common.tasks')}
+                                    {formatListItemCount(filteredTasks.length, 'task', t)}
                                 </p>
+                                <FocusModeFilterChip
+                                    active={countActiveFilterCriteria(contextCriteria) > 0 || searchQuery.trim() !== ''}
+                                    onClear={() => {
+                                        filterSelections.clear();
+                                        clearStatusFilters();
+                                        setSearchQuery('');
+                                    }}
+                                    t={t}
+                                    className="mt-1"
+                                />
                             </div>
                             <div hidden={!isCompactLayout} className={cn("order-3 w-full", !isCompactLayout && "hidden")}>
                                 <label htmlFor="contexts-token-select" className="sr-only">{allTokensLabel}</label>
@@ -817,118 +828,122 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                     </div>
                                 </div>
                             )}
-                            <div className="order-4 w-full lg:order-none lg:ml-auto lg:w-auto">
-                                <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
-                                    <ToolbarButton active={filtersOpen} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
-                                        if (!filtersOpen && statusFilters.length === 0 && !filterSelections.activeSavedFilter) {
-                                            filterSelections.setStatusSelection([...CONTEXTS_FILTER_STATUSES]);
-                                            setStatusFilters(() => [...CONTEXTS_FILTER_STATUSES]);
-                                        }
-                                        setFiltersOpen((open) => !open);
-                                    }}>{t('filters.label')}</ToolbarButton>
-                                    <ToolbarButton
-                                        active={selectionMode}
-                                        data-task-selection-toggle
-                                        onClick={toggleSelectionMode}
-                                        aria-pressed={selectionMode}
-                                        icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
-                                    >
-                                        {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
-                                    </ToolbarButton>
-                                    <ViewControls
-                                        sortBy={sortBy}
-                                        defaultSortBy="default"
-                                        onChangeSortBy={(value) => updateSettings({ taskSortBy: value })}
-                                        groupBy={groupBy}
-                                        defaultGroupBy={DEFAULT_CONTEXTS_VIEW_STATE.groupBy}
-                                        groupByOptions={CONTEXTS_AXES}
-                                        onChangeGroupBy={setGroupBy}
-                                        t={t}
-                                    />
-                                    <ToolbarButton
-                                        active={showListDetails}
-                                        onClick={handleToggleDetails}
-                                        title={showListDetails
-                                            ? tFallback(t, 'list.hideDetails', 'Hide details')
-                                            : tFallback(t, 'list.showDetails', 'Show details')}
-                                        icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
-                                    >
-                                        {showListDetails
-                                            ? tFallback(t, 'list.hideDetails', 'Hide details')
-                                            : tFallback(t, 'list.showDetails', 'Show details')}
-                                    </ToolbarButton>
+                            <ViewChrome>
+                                <div className="order-4 w-full lg:order-none lg:ml-auto lg:w-auto">
+                                    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                                        <ToolbarButton active={filtersOpen} icon={<Filter className="h-3.5 w-3.5" />} onClick={() => {
+                                            if (!filtersOpen && statusFilters.length === 0 && !filterSelections.activeSavedFilter) {
+                                                filterSelections.setStatusSelection([...CONTEXTS_FILTER_STATUSES]);
+                                                setStatusFilters(() => [...CONTEXTS_FILTER_STATUSES]);
+                                            }
+                                            setFiltersOpen((open) => !open);
+                                        }}>{t('filters.label')}</ToolbarButton>
+                                        <ToolbarButton
+                                            active={selectionMode}
+                                            data-task-selection-toggle
+                                            onClick={toggleSelectionMode}
+                                            aria-pressed={selectionMode}
+                                            icon={<CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />}
+                                        >
+                                            {selectionMode ? t('bulk.exitSelect') : t('bulk.select')}
+                                        </ToolbarButton>
+                                        <ViewControls
+                                            sortBy={sortBy}
+                                            defaultSortBy="default"
+                                            onChangeSortBy={(value) => updateSettings({ taskSortBy: value })}
+                                            groupBy={groupBy}
+                                            defaultGroupBy={DEFAULT_CONTEXTS_VIEW_STATE.groupBy}
+                                            groupByOptions={CONTEXTS_AXES}
+                                            onChangeGroupBy={setGroupBy}
+                                            t={t}
+                                        />
+                                        <ToolbarButton
+                                            active={showListDetails}
+                                            onClick={handleToggleDetails}
+                                            title={showListDetails
+                                                ? tFallback(t, 'list.hideDetails', 'Hide details')
+                                                : tFallback(t, 'list.showDetails', 'Show details')}
+                                            icon={<List className="h-3.5 w-3.5" aria-hidden="true" />}
+                                        >
+                                            {showListDetails
+                                                ? tFallback(t, 'list.hideDetails', 'Hide details')
+                                                : tFallback(t, 'list.showDetails', 'Show details')}
+                                        </ToolbarButton>
+                                    </div>
                                 </div>
-                            </div>
+                            </ViewChrome>
                         </header>
-                        {savedContextFilters.length > 0 && <div className="mb-3 flex flex-wrap gap-2">
-                            {savedContextFilters.map((filter) => <button key={filter.id} type="button" aria-pressed={filterSelections.activeSavedFilterId === filter.id}
-                                className={cn('rounded-full border px-3 py-1.5 text-sm', filterSelections.activeSavedFilterId === filter.id ? 'bg-primary text-primary-foreground' : 'bg-muted')}
-                                onClick={() => {
-                                    if (filterSelections.activeSavedFilterId === filter.id) {
-                                        filterSelections.clear(); clearStatusFilters(); setSelectedContext(null);
-                                    } else applyContextSavedFilter(filter);
-                                }}>{filter.name}</button>)}
-                        </div>}
-                        {filtersOpen && <AgendaFiltersPanel t={t} showFiltersPanel={filtersOpen} onToggleFiltersOpen={() => setFiltersOpen(false)}
-                            activeFilterChips={[
-                                ...filterSelections.chips.filter((chip) => !chip.id.startsWith('status:')).map((chip) => ({ ...chip, onRemove: chip.onPress })),
-                                ...statusFilters.map((status) => ({ id: `status:${status}`, label: t(`status.${status}`),
-                                    onRemove: () => changeContextStatus(status) })),
-                            ]}
-                            hasFilters={countActiveFilterCriteria(contextCriteria) > 0} onClearFilters={() => { filterSelections.clear(); clearStatusFilters(); }}
-                            allTokens={[]} showTokenFilters={false} selectedTokens={[]} excludedTokens={[]} onToggleToken={filterSelections.toggleToken}
-                            contextMatchMode={filterSelections.contextMatchMode} tagMatchMode={filterSelections.tagMatchMode}
-                            contextMatchModeLabels={{ title: '', any: '', all: '' }} tagMatchModeLabels={{ title: '', any: '', all: '' }}
-                            onContextMatchModeChange={(mode) => filterSelections.setMatchMode('context', mode)} onTagMatchModeChange={(mode) => filterSelections.setMatchMode('tag', mode)}
-                            projectOptions={projectFilterOptions.filter((project) => project.id !== SAVED_FILTER_NO_PROJECT_ID)}
-                            showNoProjectOption={projectFilterOptions.some((project) => project.id === SAVED_FILTER_NO_PROJECT_ID)}
-                            selectedProjects={filterSelections.projects} excludedProjects={filterSelections.excludedProjects} onToggleProject={filterSelections.cycleProject}
-                            showPriorityFilters={filterVisibility.priority} priorityOptions={['low', 'medium', 'high', 'urgent']}
-                            selectedPriorities={filterSelections.priorities} onTogglePriority={filterSelections.togglePriority}
-                            showEnergyLevelFilters={filterVisibility.energyLevel} energyLevelOptions={['low', 'medium', 'high']}
-                            selectedEnergyLevels={filterSelections.energyLevels} onToggleEnergy={filterSelections.toggleEnergyLevel}
-                            showTimeEstimateFilters={filterVisibility.timeEstimate} timeEstimateOptions={TIME_ESTIMATE_FILTER_OPTIONS}
-                            selectedTimeEstimates={filterSelections.timeEstimates} onToggleTime={filterSelections.toggleTimeEstimate}
-                            formatEstimate={(value) => formatTimeEstimateFilterLabel(value, { t })}
-                            showLocationFilter={filterVisibility.location} locationFilter={filterSelections.locationQuery} onLocationChange={filterSelections.setLocation}
-                            searchQuery={searchQuery} onSearchChange={setSearchQuery} excludedStateLabel={t('filters.excluded')}
-                            anyDateRange={filterSelections.anyDateRange} onAnyDateRangeChange={filterSelections.setAnyDateRange}
-                            canSaveFilter={canSaveContextFilter} onSaveFilter={() => setSaveFilterOpen(true)} saveFilterLabel={t('common.save')} />}
-                        <div className="mb-4 flex flex-wrap gap-2">
-                            {statusOptions.map((option) => {
-                                const isActive = option.value === 'all'
-                                    ? statusFilters.length === 0
-                                    : selectedStatusSet.has(option.value);
-                                return (
-                                    <button
-                                        key={option.value}
-                                        onClick={() => {
-                                            changeContextStatus(option.value);
-                                        }}
-                                        className={cn(
-                                            'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                                            isActive
-                                                ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                                                : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
-                                        )}
-                                        aria-pressed={isActive}
-                                    >
-                                        {option.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        {!filtersOpen && <div className="mb-4">
-                            <input
-                                type="text"
-                                data-view-filter-input
-                                placeholder={t('common.search')}
-                                aria-label={t('common.search')}
-                                value={searchQuery}
-                                onChange={(event) => setSearchQuery(event.target.value)}
-                                className={VIEW_FILTER_INPUT}
-                            />
-                        </div>}
+                        <ViewChrome>
+                            {savedContextFilters.length > 0 && <div className="mb-3 flex flex-wrap gap-2">
+                                {savedContextFilters.map((filter) => <button key={filter.id} type="button" aria-pressed={filterSelections.activeSavedFilterId === filter.id}
+                                    className={cn('rounded-full border px-3 py-1.5 text-sm', filterSelections.activeSavedFilterId === filter.id ? 'bg-primary text-primary-foreground' : 'bg-muted')}
+                                    onClick={() => {
+                                        if (filterSelections.activeSavedFilterId === filter.id) {
+                                            filterSelections.clear(); clearStatusFilters(); setSelectedContext(null);
+                                        } else applyContextSavedFilter(filter);
+                                    }}>{filter.name}</button>)}
+                            </div>}
+                            {filtersOpen && <AgendaFiltersPanel t={t} showFiltersPanel={filtersOpen} onToggleFiltersOpen={() => setFiltersOpen(false)}
+                                activeFilterChips={[
+                                    ...filterSelections.chips.filter((chip) => !chip.id.startsWith('status:')).map((chip) => ({ ...chip, onRemove: chip.onPress })),
+                                    ...statusFilters.map((status) => ({ id: `status:${status}`, label: t(`status.${status}`),
+                                        onRemove: () => changeContextStatus(status) })),
+                                ]}
+                                hasFilters={countActiveFilterCriteria(contextCriteria) > 0} onClearFilters={() => { filterSelections.clear(); clearStatusFilters(); }}
+                                allTokens={[]} showTokenFilters={false} selectedTokens={[]} excludedTokens={[]} onToggleToken={filterSelections.toggleToken}
+                                contextMatchMode={filterSelections.contextMatchMode} tagMatchMode={filterSelections.tagMatchMode}
+                                contextMatchModeLabels={{ title: '', any: '', all: '' }} tagMatchModeLabels={{ title: '', any: '', all: '' }}
+                                onContextMatchModeChange={(mode) => filterSelections.setMatchMode('context', mode)} onTagMatchModeChange={(mode) => filterSelections.setMatchMode('tag', mode)}
+                                projectOptions={projectFilterOptions.filter((project) => project.id !== SAVED_FILTER_NO_PROJECT_ID)}
+                                showNoProjectOption={projectFilterOptions.some((project) => project.id === SAVED_FILTER_NO_PROJECT_ID)}
+                                selectedProjects={filterSelections.projects} excludedProjects={filterSelections.excludedProjects} onToggleProject={filterSelections.cycleProject}
+                                showPriorityFilters={filterVisibility.priority} priorityOptions={['low', 'medium', 'high', 'urgent']}
+                                selectedPriorities={filterSelections.priorities} onTogglePriority={filterSelections.togglePriority}
+                                showEnergyLevelFilters={filterVisibility.energyLevel} energyLevelOptions={['low', 'medium', 'high']}
+                                selectedEnergyLevels={filterSelections.energyLevels} onToggleEnergy={filterSelections.toggleEnergyLevel}
+                                showTimeEstimateFilters={filterVisibility.timeEstimate} timeEstimateOptions={TIME_ESTIMATE_FILTER_OPTIONS}
+                                selectedTimeEstimates={filterSelections.timeEstimates} onToggleTime={filterSelections.toggleTimeEstimate}
+                                formatEstimate={(value) => formatTimeEstimateFilterLabel(value, { t })}
+                                showLocationFilter={filterVisibility.location} locationFilter={filterSelections.locationQuery} onLocationChange={filterSelections.setLocation}
+                                searchQuery={searchQuery} onSearchChange={setSearchQuery} excludedStateLabel={t('filters.excluded')}
+                                anyDateRange={filterSelections.anyDateRange} onAnyDateRangeChange={filterSelections.setAnyDateRange}
+                                canSaveFilter={canSaveContextFilter} onSaveFilter={() => setSaveFilterOpen(true)} saveFilterLabel={t('common.save')} />}
+                            <div className="mb-4 flex flex-wrap gap-2">
+                                {statusOptions.map((option) => {
+                                    const isActive = option.value === 'all'
+                                        ? statusFilters.length === 0
+                                        : selectedStatusSet.has(option.value);
+                                    return (
+                                        <button
+                                            key={option.value}
+                                            onClick={() => {
+                                                changeContextStatus(option.value);
+                                            }}
+                                            className={cn(
+                                                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                                                isActive
+                                                    ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                                                    : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+                                            )}
+                                            aria-pressed={isActive}
+                                        >
+                                            {option.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            {!filtersOpen && <div className="mb-4">
+                                <input
+                                    type="text"
+                                    data-view-filter-input
+                                    placeholder={t('common.search')}
+                                    aria-label={t('common.search')}
+                                    value={searchQuery}
+                                    onChange={(event) => setSearchQuery(event.target.value)}
+                                    className={VIEW_FILTER_INPUT}
+                                />
+                            </div>}
+                        </ViewChrome>
 
                         {selectionMode && (
                             <div className="mb-4">

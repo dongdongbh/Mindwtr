@@ -68,7 +68,7 @@ describe('Focus bulk selection', () => {
         expect(view.getByText('2 selected - 2 tasks')).toBeInTheDocument();
         expect(view.getByRole('button', { name: 'Select All' })).toBeDisabled();
         fireEvent.change(view.getByRole('searchbox', { name: 'Search task titles' }), { target: { value: 'Match one' } });
-        await waitFor(() => expect(view.getByText('1 selected - 1 tasks')).toBeInTheDocument());
+        await waitFor(() => expect(view.getByText('1 selected - 1 task')).toBeInTheDocument());
         fireEvent.change(view.getByRole('combobox', { name: 'Move to' }), { target: { value: 'someday' } });
         await waitFor(() => expect(useTaskStore.getState()._tasksById.get('one')?.status).toBe('someday'));
         expect(useTaskStore.getState()._tasksById.get('two')?.status).toBe('next');
@@ -83,11 +83,11 @@ describe('Focus bulk selection', () => {
         fireEvent.click(view.getByRole('button', { name: /@closed\s*1/i }));
         fireEvent.click(view.getByRole('button', { name: 'Select' }));
         fireEvent.click(view.getByRole('button', { name: 'Select All' }));
-        expect(view.getByText('1 selected - 1 tasks')).toBeInTheDocument();
+        expect(view.getByText('1 selected - 1 task')).toBeInTheDocument();
         expect(view.getAllByRole('checkbox', { name: 'Select task' }).every((checkbox) => checkbox instanceof HTMLInputElement && checkbox.checked)).toBe(true);
         expect(view.getByRole('button', { name: 'Select All' })).toBeDisabled();
         fireEvent.click(view.getByRole('button', { name: /@work\s*1/i }));
-        expect(view.getByText('1 selected - 1 tasks')).toBeInTheDocument();
+        expect(view.getByText('1 selected - 1 task')).toBeInTheDocument();
         fireEvent.click(view.getByRole('button', { name: /@home\s*1/i }));
         expect(view.getByText('0 selected - 0 tasks')).toBeInTheDocument();
     });

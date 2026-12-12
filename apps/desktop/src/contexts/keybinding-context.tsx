@@ -183,6 +183,13 @@ function focusMainContent(): boolean {
     return true;
 }
 
+function refocusMainContentWhenFocusDropped(): void {
+    window.setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        focusMainContent();
+    }, 0);
+}
+
 function triggerGlobalSearch() {
     const isMacPlatform = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent);
     const event = new KeyboardEvent('keydown', {
@@ -1054,6 +1061,7 @@ export function KeybindingProvider({
                 if (e.code === 'Backslash') {
                     e.preventDefault();
                     toggleFocusMode();
+                    refocusMainContentWhenFocusDropped();
                     return;
                 }
                 if (e.code === 'KeyD') {

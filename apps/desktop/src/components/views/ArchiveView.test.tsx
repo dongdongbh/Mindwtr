@@ -484,7 +484,7 @@ describe('ArchiveView', () => {
 
             expect(screen.getByText('Tidy the garage')).toBeInTheDocument();
             expect(screen.queryByText('Archived task')).not.toBeInTheDocument();
-            expect(screen.getByText('1 tasks')).toBeInTheDocument();
+            expect(screen.getByText('1 task')).toBeInTheDocument();
         });
 
 
@@ -879,5 +879,40 @@ describe('ArchiveView', () => {
 
         expect(screen.getByText('Second archived project')).toBeInTheDocument();
         expect(screen.queryByText('Archived project')).not.toBeInTheDocument();
+    });
+});
+
+describe('ArchiveView in Focus mode', () => {
+    beforeEach(() => {
+        useUiStore.setState(initialUiState, true);
+        useTaskStore.setState(initialTaskState, true);
+        window.localStorage.removeItem('mindwtr:view:archive:v1');
+        useTaskStore.setState({
+            tasks: [],
+            _allTasks: [archivedTask],
+            _tasksById: new Map([[archivedTask.id, archivedTask]]),
+            projects: [],
+            _allProjects: [],
+            settings: {},
+        });
+    });
+
+    it('hides the toolbar, filter chips and search, keeping one Clear chip for the hidden search (#1302)', () => {
+        render(<LanguageProvider><ArchiveView /></LanguageProvider>);
+        fireEvent.change(screen.getByPlaceholderText('Search archived tasks...'), { target: { value: 'nothing matches' } });
+        expect(screen.queryByText('Archived task')).not.toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(true));
+
+        expect(screen.queryByPlaceholderText('Search archived tasks...')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument();
+        expect(screen.getAllByText(/Search: nothing matches/)).toHaveLength(1);
+        fireEvent.click(within(screen.getByTestId('focus-mode-filter-chip')).getByRole('button', { name: /^Clear: / }));
+        expect(screen.getByText('Archived task')).toBeInTheDocument();
+
+        act(() => useUiStore.getState().setFocusMode(false));
+
+        expect(screen.getByPlaceholderText('Search archived tasks...')).toHaveValue('');
+        expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
     });
 });

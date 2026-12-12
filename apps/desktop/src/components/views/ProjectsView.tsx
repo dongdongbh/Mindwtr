@@ -79,6 +79,7 @@ import {
 } from '../../constants/layout';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
+import { useIsFocusMode } from './list/ViewChrome';
 import { getWorkspaceCache } from '../../lib/workspace-cache';
 import { runAfterTaskEditExit } from '../Task/task-edit-session';
 
@@ -244,9 +245,15 @@ export function ProjectsView() {
     }, [setPersistedViewState]);
     const fallbackProjectsWidth = typeof window === 'undefined' ? PROJECTS_VIEW_DEFAULT_MAX_WIDTH : window.innerWidth;
     const isCompactProjectsLayout = (availableProjectsWidth ?? fallbackProjectsWidth) < 760;
+    const isFocusMode = useIsFocusMode();
+    const [focusModeSidebarOpen, setFocusModeSidebarOpen] = useState(false);
+    useEffect(() => { setFocusModeSidebarOpen(false); }, [isFocusMode]);
+    const focusModeOwnsSidebar = isFocusMode && Boolean(selectedProjectId) && !isCompactProjectsLayout;
     const projectsSidebarVisible = isCompactProjectsLayout
         ? compactSidebarOpen
-        : !projectsSidebarCollapsed;
+        : focusModeOwnsSidebar
+            ? focusModeSidebarOpen
+            : !projectsSidebarCollapsed;
     const projectsSidebarEffectivelyCollapsed = !projectsSidebarVisible;
 
     const toggleProjectsSidebarCollapsed = useCallback(() => {
@@ -254,11 +261,15 @@ export function ProjectsView() {
             setCompactSidebarOpen((current) => !current);
             return;
         }
+        if (focusModeOwnsSidebar) {
+            setFocusModeSidebarOpen((current) => !current);
+            return;
+        }
         setPersistedViewState((current) => ({
             ...current,
             projectsSidebarCollapsed: !current.projectsSidebarCollapsed,
         }));
-    }, [isCompactProjectsLayout, setPersistedViewState]);
+    }, [focusModeOwnsSidebar, isCompactProjectsLayout, setPersistedViewState]);
 
     useEffect(() => {
         if (!isCompactProjectsLayout) setCompactSidebarOpen(false);

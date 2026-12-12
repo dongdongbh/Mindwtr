@@ -4,6 +4,10 @@ Changes collected since the latest stable release.
 
 - Desktop: edits from the MCP server or another app now appear within a few seconds while Mindwtr is open, without leaving the view. Before, on Windows, the Calendar and other views could keep showing the old task title until you opened another view and came back.
 
+- Desktop: Focus mode (`Ctrl+Shift+\`, `Cmd+Shift+\` on macOS) now shows only the view title, its task count and the list. It hides the toolbars, search boxes, the Inbox Process Inbox button and add-task bar, the Projects list beside a project, and the project buttons, details and notes. A project keeps one line with its progress under the title. If a filter or search still narrows the list, a small chip shows it with a Clear button. Press the shortcut again to get every control back.
+
+- Desktop: a list with one task now says "1 task" instead of "1 tasks". This covers the list headers, the selection bar, Board View, Timeline and Trash.
+
 - Desktop: the task editor shows the Status choices as one-click buttons again. When there is room, each button shows its name. In narrower places, such as the right column of the Pop-up editor, the buttons show only their icons, with the name of the selected status, and the status name appears when you point at an icon. If you drag the Pop-up divider to make the right column wide enough, the names come back, on the line under "Status". Only very narrow layouts keep the menu. The selected button shows its status color.
 
 - Search: searching "Task" now finds a task written in styled letters such as "𝚃𝚊𝚜𝚔" or fullwidth "Ｔａｓｋ", and searching "𝚃𝚊𝚜𝚔" finds "Task". The matching letters are highlighted. Ligatures such as "ﬁ" match "fi" too. This works on desktop, Android and iOS.

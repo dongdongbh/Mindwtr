@@ -55,6 +55,7 @@ import { ListBulkActions } from './list/ListBulkActions';
 import { ListFiltersPanel } from './list/ListFiltersPanel';
 import type { DesktopActiveFilterChip } from './list/FilterDisclosure';
 import { ListQuickAdd } from './list/ListQuickAdd';
+import { ViewChrome } from './list/ViewChrome';
 import { QuickAddPreview } from '../QuickAddPreview';
 import { PromptModal } from '../PromptModal';
 import { SomedaySectionMoveDialog } from './list/SomedaySectionMoveDialog';
@@ -1129,6 +1130,12 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
 
     const hasFilters = filterSummary.length > 0;
+    const clearListFilters = () => {
+        clearFilters();
+        setSearchQuery('');
+        setSelectedWaitingPerson('');
+        setIncludeArchivedReferenceProjects(false);
+    };
 
 
     const hasFilterChips = activeFilterChips.length > 0;
@@ -1243,6 +1250,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         hasFilters={hasFilters}
                         filterSummaryLabel={filterSummaryLabel}
                         filterSummarySuffix={filterSummarySuffix}
+                        onClearFilters={clearListFilters}
                         sortBy={sortBy}
                         defaultSortBy="default"
                         onChangeSortBy={(value) => {
@@ -1371,92 +1379,89 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         onOpenMindSweep={openMindSweep}
                     />
 
-                    {!isProcessing && (
-                        <input
-                            type="text"
-                            data-view-filter-input
-                            placeholder={t('common.search')}
-                            aria-label={t('common.search')}
-                            value={searchQuery}
-                            onChange={(event) => setSearchQuery(event.target.value)}
-                            className={VIEW_FILTER_INPUT}
-                        />
-                    )}
+                    <ViewChrome>
+                        {!isProcessing && (
+                            <input
+                                type="text"
+                                data-view-filter-input
+                                placeholder={t('common.search')}
+                                aria-label={t('common.search')}
+                                value={searchQuery}
+                                onChange={(event) => setSearchQuery(event.target.value)}
+                                className={VIEW_FILTER_INPUT}
+                            />
+                        )}
 
-                    {isWaitingView && !isProcessing && (
-                        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
-                            <span className="text-xs font-medium text-muted-foreground">{t('process.delegateWhoLabel')}</span>
-                            <div className="relative max-w-full">
-                                <select
-                                    aria-label={t('process.delegateWhoLabel')}
-                                    value={selectedWaitingPerson}
-                                    onChange={(event) => setSelectedWaitingPerson(event.target.value)}
-                                    className={`max-w-full appearance-none rounded border border-border/50 bg-transparent py-1 pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
-                                >
-                                    <option value="">{t('common.all')}</option>
-                                    {waitingPeople.map((person) => (
-                                        <option key={person} value={person}>
-                                            {person}
-                                        </option>
-                                    ))}
-                                </select>
-                                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                        {isWaitingView && !isProcessing && (
+                            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2">
+                                <span className="text-xs font-medium text-muted-foreground">{t('process.delegateWhoLabel')}</span>
+                                <div className="relative max-w-full">
+                                    <select
+                                        aria-label={t('process.delegateWhoLabel')}
+                                        value={selectedWaitingPerson}
+                                        onChange={(event) => setSelectedWaitingPerson(event.target.value)}
+                                        className={`max-w-full appearance-none rounded border border-border/50 bg-transparent py-1 pl-2 pr-7 text-xs hover:border-border focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 ${selectedWaitingPerson ? 'text-foreground' : 'text-muted-foreground'}`}
+                                    >
+                                        <option value="">{t('common.all')}</option>
+                                        {waitingPeople.map((person) => (
+                                            <option key={person} value={person}>
+                                                {person}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                                </div>
+                                {selectedWaitingPerson && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedWaitingPerson('')}
+                                        className="rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                                    >
+                                        {t('common.clear')}
+                                    </button>
+                                )}
                             </div>
-                            {selectedWaitingPerson && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedWaitingPerson('')}
-                                    className="rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                                >
-                                    {t('common.clear')}
-                                </button>
-                            )}
-                        </div>
-                    )}
+                        )}
 
-                    {showFilters && (showFiltersPanel || hasFilterChips) && !isProcessing && (
-                        <ListFiltersPanel
-                            anyDateRange={listFilterCriteria.anyDateRange}
-                            onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
-                            t={t}
-                            activeFilterChips={activeFilterChips}
-                            hasFilters={hasFilterChips}
-                            showFiltersPanel={showFiltersPanel}
-                            onClose={() => setFiltersOpen(false)}
-                            onClearFilters={() => {
-                                clearFilters();
-                                setSearchQuery('');
-                                setSelectedWaitingPerson('');
-                                setIncludeArchivedReferenceProjects(false);
-                            }}
-                            allTokens={filterTokens}
-                            selectedTokens={selectedTokens}
-                            excludedTokens={excludedTokens}
-                            tokenCounts={tokenCounts}
-                            onToggleToken={toggleTokenFilter}
-                            contextMatchMode={contextMatchMode}
-                            tagMatchMode={tagMatchMode}
-                            onContextMatchModeChange={(mode) => setMatchMode('context', mode)}
-                            onTagMatchModeChange={(mode) => setMatchMode('tag', mode)}
-                            showPriorityFilters={showPriorityFilters}
-                            priorityOptions={priorityOptions}
-                            selectedPriorities={selectedPriorities}
-                            onTogglePriority={togglePriorityFilter}
-                            showTimeEstimateFilters={showTimeEstimateFilters}
-                            timeEstimateOptions={timeEstimateOptions}
-                            selectedTimeEstimates={selectedTimeEstimates}
-                            onToggleEstimate={toggleTimeFilter}
-                            formatEstimate={formatEstimate}
-                            showIncludeArchivedProjects={isReferenceView}
-                            includeArchivedProjects={includeArchivedReferenceProjects}
-                            onToggleIncludeArchivedProjects={() => {
-                                setIncludeArchivedReferenceProjects((include) => !include);
-                            }}
-                        />
-                    )}
+                        {showFilters && (showFiltersPanel || hasFilterChips) && !isProcessing && (
+                            <ListFiltersPanel
+                                anyDateRange={listFilterCriteria.anyDateRange}
+                                onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
+                                t={t}
+                                activeFilterChips={activeFilterChips}
+                                hasFilters={hasFilterChips}
+                                showFiltersPanel={showFiltersPanel}
+                                onClose={() => setFiltersOpen(false)}
+                                onClearFilters={clearListFilters}
+                                allTokens={filterTokens}
+                                selectedTokens={selectedTokens}
+                                excludedTokens={excludedTokens}
+                                tokenCounts={tokenCounts}
+                                onToggleToken={toggleTokenFilter}
+                                contextMatchMode={contextMatchMode}
+                                tagMatchMode={tagMatchMode}
+                                onContextMatchModeChange={(mode) => setMatchMode('context', mode)}
+                                onTagMatchModeChange={(mode) => setMatchMode('tag', mode)}
+                                showPriorityFilters={showPriorityFilters}
+                                priorityOptions={priorityOptions}
+                                selectedPriorities={selectedPriorities}
+                                onTogglePriority={togglePriorityFilter}
+                                showTimeEstimateFilters={showTimeEstimateFilters}
+                                timeEstimateOptions={timeEstimateOptions}
+                                selectedTimeEstimates={selectedTimeEstimates}
+                                onToggleEstimate={toggleTimeFilter}
+                                formatEstimate={formatEstimate}
+                                showIncludeArchivedProjects={isReferenceView}
+                                includeArchivedProjects={includeArchivedReferenceProjects}
+                                onToggleIncludeArchivedProjects={() => {
+                                    setIncludeArchivedReferenceProjects((include) => !include);
+                                }}
+                            />
+                        )}
+                    </ViewChrome>
 
                     {showQuickAdd && (
-                        <>
+                        <ViewChrome>
                             <ListQuickAdd
                                 value={newTaskTitle}
                                 inputRef={addInputRef}
@@ -1542,7 +1547,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                                     )}
                                 </div>
                             )}
-                        </>
+                        </ViewChrome>
                     )}
                 </div>
             <div

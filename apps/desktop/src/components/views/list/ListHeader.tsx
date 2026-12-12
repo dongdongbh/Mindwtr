@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckSquare, Filter, List, MoreHorizontal, Plus, SlidersHorizontal } from 'lucide-react';
-import { tFallback, type TaskSortBy } from '@mindwtr/core';
+import { formatListItemCount, tFallback, type TaskSortBy } from '@mindwtr/core';
 import { FOCUS_AXES, type TaskListGroupBy } from './next-grouping';
 import { ToolbarButton } from './list-toolbar';
 import { ViewControls } from './ViewControls';
 import { ViewHeaderActions } from './ViewHeaderActions';
+import { FocusModeFilterChip, useIsFocusMode } from './ViewChrome';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 
 type ListHeaderProps = {
@@ -16,6 +17,7 @@ type ListHeaderProps = {
     hasFilters: boolean;
     filterSummaryLabel: string;
     filterSummarySuffix: string;
+    onClearFilters?: () => void;
     sortBy: TaskSortBy;
     defaultSortBy?: TaskSortBy;
     sortByOptions?: readonly TaskSortBy[];
@@ -46,6 +48,7 @@ export function ListHeader({
     hasFilters,
     filterSummaryLabel,
     filterSummarySuffix,
+    onClearFilters,
     sortBy,
     defaultSortBy = 'default',
     sortByOptions,
@@ -66,6 +69,7 @@ export function ListHeader({
     onNewSomedaySection,
     t,
 }: ListHeaderProps) {
+    const isFocusMode = useIsFocusMode();
     const [overflowOpen, setOverflowOpen] = useState(false);
     const overflowRef = useRef<HTMLDivElement | null>(null);
     const overflowTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -104,13 +108,21 @@ export function ListHeader({
                     )}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                    <span>{taskCount} {t('common.tasks')}</span>
-                    {scopeLabel && (
+                    <span>{formatListItemCount(taskCount, 'task', t)}</span>
+                    {scopeLabel && !isFocusMode && (
                         <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium">
                             {scopeLabel}
                         </span>
                     )}
-                    {hasFilters && (
+                    {onClearFilters && (
+                        <FocusModeFilterChip
+                            active={hasFilters}
+                            label={`${filterSummaryLabel}${filterSummarySuffix}`}
+                            onClear={onClearFilters}
+                            t={t}
+                        />
+                    )}
+                    {hasFilters && !(isFocusMode && onClearFilters) && (
                         <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary sm:max-w-[420px]">
                             <SlidersHorizontal className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">{filterSummaryLabel}{filterSummarySuffix}</span>

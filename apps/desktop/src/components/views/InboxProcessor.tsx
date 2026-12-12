@@ -8,6 +8,7 @@ import { InboxProcessingQuickPanel } from '../InboxProcessingQuickPanel';
 import { InboxProcessingWizard } from '../InboxProcessingWizard';
 import { MindSweepLauncher, MindSweepTrigger } from '../MindSweepModal';
 import { useInboxProcessingController } from './inbox/useInboxProcessingController';
+import { ViewChrome } from './list/ViewChrome';
 
 type InboxProcessorProps = {
     t: (key: string) => string;
@@ -70,25 +71,27 @@ export function InboxProcessor({
 
     return (
         <>
-            {showStartButton && (
-                <div className="flex flex-wrap items-stretch gap-2">
-                    <button
-                        onClick={() => {
-                            dismissDesktopOnboardingHint('inbox-project');
-                            startProcessing();
-                        }}
-                        className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap bg-primary px-4 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 rounded-lg"
-                    >
-                        <Play className="w-4 h-4" />
-                        {t('process.btn')} ({inboxCount})
-                    </button>
-                    {onOpenMindSweep ? (
-                        <MindSweepTrigger t={t} onOpen={onOpenMindSweep} variant="secondary" />
-                    ) : (
-                        <MindSweepLauncher t={t} addTask={addTask} variant="secondary" />
-                    )}
-                </div>
-            )}
+            <ViewChrome>
+                {showStartButton && (
+                    <div className="flex flex-wrap items-stretch gap-2">
+                        <button
+                            onClick={() => {
+                                dismissDesktopOnboardingHint('inbox-project');
+                                startProcessing();
+                            }}
+                            className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap bg-primary px-4 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/90 rounded-lg"
+                        >
+                            <Play className="w-4 h-4" />
+                            {t('process.btn')} ({inboxCount})
+                        </button>
+                        {onOpenMindSweep ? (
+                            <MindSweepTrigger t={t} onOpen={onOpenMindSweep} variant="secondary" />
+                        ) : (
+                            <MindSweepLauncher t={t} addTask={addTask} variant="secondary" />
+                        )}
+                    </div>
+                )}
+            </ViewChrome>
 
             {quickPanelProps ? (
                 <InboxProcessingQuickPanel {...quickPanelProps} />

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archiveSectionForProjectArchive, useTaskStore, type Project, type Section, type Task } from '@mindwtr/core';
 
 import { useUiStore } from '../../../store/ui-store';
@@ -1112,5 +1112,91 @@ describe('ProjectWorkspace Select mode', () => {
         expect(taskTitles()).toEqual(['Soon due', 'Later due', 'No due']);
         expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Due date');
         expect(getByRole('combobox', { name: 'Sort' })).toHaveClass('bg-primary/10');
+    });
+});
+
+describe('ProjectWorkspace in Focus mode', () => {
+    const setFocusMode = (value: boolean) => act(() => useUiStore.getState().setFocusMode(value));
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        seedStore();
+        useUiStore.setState({ editingTaskId: null, isFocusMode: false });
+    });
+
+    afterEach(() => {
+        useUiStore.setState({ isFocusMode: false });
+    });
+
+    it('hides notes, search, sort and select above the project tasks, then restores them (#1302)', () => {
+        const tasks = [task('task-a', 'Draft outline')];
+        const view = renderWorkspace({ allTasks: tasks, selectedProjectTasks: tasks });
+        setFocusMode(true);
+
+        expect(view.getByTestId('project-title-input')).toHaveValue('Launch');
+        expect(view.getByText('Draft outline')).toBeInTheDocument();
+        expect(view.queryByRole('button', { name: /Project notes/ })).not.toBeInTheDocument();
+        expect(view.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
+        expect(view.queryByRole('combobox', { name: 'Sort' })).not.toBeInTheDocument();
+        expect(view.queryByRole('button', { name: 'Select' })).not.toBeInTheDocument();
+
+        setFocusMode(false);
+
+        expect(view.getByRole('button', { name: /Project notes/ })).toBeInTheDocument();
+        expect(view.getByRole('textbox', { name: 'Search...' })).toBeInTheDocument();
+        expect(view.getByRole('combobox', { name: 'Sort' })).toBeInTheDocument();
+        expect(view.getByRole('button', { name: 'Select' })).toBeInTheDocument();
+    });
+
+    it('keeps a Clear chip while a hidden project search narrows the tasks (#1302)', () => {
+        const tasks = [task('task-a', 'Draft outline'), task('task-b', 'Book venue')];
+        const view = renderWorkspace({ allTasks: tasks, selectedProjectTasks: tasks });
+        fireEvent.change(view.getByRole('textbox', { name: 'Search...' }), { target: { value: 'venue' } });
+        expect(view.queryByText('Draft outline')).not.toBeInTheDocument();
+
+        setFocusMode(true);
+
+        const chip = view.getByTestId('focus-mode-filter-chip');
+        fireEvent.click(within(chip).getByRole('button', { name: /^filters\.clear: / }));
+        expect(view.getByText('Draft outline')).toBeInTheDocument();
+        expect(view.queryByTestId('focus-mode-filter-chip')).not.toBeInTheDocument();
+    });
+
+    it('adds to the open project from the a key while its Add Task button is hidden (#1302)', () => {
+        const quickAddListener = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAddListener);
+        try {
+            renderWorkspaceWithKeybindings();
+            setFocusMode(true);
+            fireEvent.keyDown(window, { key: 'a' });
+            expect(quickAddListener).toHaveBeenCalledTimes(1);
+            expect((quickAddListener.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
+                initialProps: { projectId: project.id, status: 'next' },
+            });
+        } finally {
+            window.removeEventListener('mindwtr:quick-add', quickAddListener);
+        }
+    });
+
+    it('falls back to the plain quick add from the a key when no project is selected (#1302)', () => {
+        const quickAddListener = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAddListener);
+        try {
+            renderWorkspaceWithKeybindings({ selectedProjectId: null, projects: [] });
+            fireEvent.keyDown(window, { key: 'a' });
+            expect(quickAddListener).toHaveBeenCalledTimes(1);
+            expect((quickAddListener.mock.calls[0]?.[0] as Event & { detail?: unknown }).detail).toBeUndefined();
+        } finally {
+            window.removeEventListener('mindwtr:quick-add', quickAddListener);
+        }
+    });
+
+    it('keeps the bulk selection bar visible in Focus mode while selecting (#1302)', () => {
+        const tasks = [task('task-a', 'Draft outline')];
+        const view = renderWorkspace({ allTasks: tasks, selectedProjectTasks: tasks });
+        fireEvent.click(view.getByRole('button', { name: 'Select' }));
+        setFocusMode(true);
+        expect(view.getByRole('checkbox', { name: 'Select task' })).toBeInTheDocument();
+        expect(view.getByText(/0 selected/)).toBeInTheDocument();
     });
 });

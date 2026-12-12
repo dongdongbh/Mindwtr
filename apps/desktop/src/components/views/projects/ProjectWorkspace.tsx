@@ -44,6 +44,7 @@ import { BulkSelectionToolbar } from '../list/BulkSelectionToolbar';
 import { LIST_END_GAP, SortBySelect, VIEW_FILTER_INPUT } from '../list/list-toolbar';
 import { sortDoneTasksForListView } from '../list/done-sort';
 import { focusTaskRowWhenMounted, useTaskListScope } from '../list/task-list-scope';
+import { FocusModeFilterChip, ViewChrome, useIsFocusMode } from '../list/ViewChrome';
 import { useTaskSelection } from '../list/useTaskSelection';
 import { ListBulkActions } from '../list/ListBulkActions';
 import { TaskBulkOrganizeModal } from '../list/TaskBulkOrganizeModal';
@@ -482,6 +483,7 @@ export function ProjectWorkspace({
 
     const tagDraftBaseRef = useRef<Project | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const hasProjectSearch = searchQuery.trim() !== '';
     const [editProjectTitle, setEditProjectTitle] = useState('');
 
 
@@ -497,6 +499,7 @@ export function ProjectWorkspace({
     const [completedTasksCollapsed, setCompletedTasksCollapsed] = useState(true);
     const [projectTaskToolbarCompact, setProjectTaskToolbarCompact] = useState(false);
     const editingTaskId = useUiStore((state) => state.editingTaskId);
+    const isFocusMode = useIsFocusMode();
     const projectScrollRef = useRef<HTMLDivElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const lastProjectScrollTopRef = useRef(0);
@@ -569,9 +572,9 @@ export function ProjectWorkspace({
         searchInputRef.current?.focus();
     }, []);
 
-    const openProjectQuickAdd = useCallback((sectionId?: string | null) => {
+    const openProjectQuickAdd = useCallback((sectionId?: string | null): boolean => {
         const current = getMutableSelectedProject();
-        if (!current) return;
+        if (!current) return false;
         window.dispatchEvent(new CustomEvent('mindwtr:quick-add', {
             detail: {
                 initialProps: {
@@ -581,6 +584,7 @@ export function ProjectWorkspace({
                 },
             },
         }));
+        return true;
     }, [getMutableSelectedProject]);
 
     const {
@@ -985,6 +989,7 @@ export function ProjectWorkspace({
         setSelectedIndex: setSelectedTaskIndex,
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
+        openAddTask: isArchivedProject ? undefined : () => openProjectQuickAdd(),
     });
 
     useEffect(() => {
@@ -1936,153 +1941,159 @@ export function ProjectWorkspace({
                                 projectProgress={selectedProject.cancelledAt ? null : projectProgress}
                                 t={t}
                             />
-                            {isGettingStartedProject(selectedProject, allTasks) && <GettingStartedActions t={t} />}
+                            <ViewChrome>
+                                {isGettingStartedProject(selectedProject, allTasks) && <GettingStartedActions t={t} />}
 
-                            {projectDetailsExpanded && (
-                                <ProjectDetailsFields
-                                        project={selectedProject}
-                                        selectedAreaId={
-                                            selectedProject.areaId && areaById.has(selectedProject.areaId)
-                                                ? selectedProject.areaId
-                                                : noAreaId
-                                        }
-                                        sortedAreas={sortedAreas}
-                                        noAreaId={noAreaId}
-                                        t={t}
-                                        tagDraft={tagDraft}
-                                        tagSuggestions={addTagOptions}
-                                        onTagDraftChange={setTagDraft}
-                                        onCommitTags={() => {
-
-
-                                            const current = getMutableSelectedProject();
-                                            if (!current) return;
-                                            const base = tagDraftBaseRef.current?.id === current.id ? tagDraftBaseRef.current : current;
-                                            void updateProjectFromDraft(current.id, base, { tagIds: parseTagInput(tagDraft) });
-                                        }}
-                                        onNewArea={() => {
-                                            const current = getMutableSelectedProject();
-                                            if (current) onRequestQuickArea(current.id);
-                                        }}
-                                        onAreaChange={(value) => {
-                                            updateMutableSelectedProject({ areaId: value === noAreaId ? undefined : value });
-                                        }}
-                                        onColorChange={async (colorOverride) => {
-                                            const state = useTaskStore.getState();
-                                            if (state.persistenceFailure) await state.retryPersistence();
-                                            return updateMutableSelectedProject({ colorOverride });
-                                        }}
-                                        flowMode={getProjectFlowMode(selectedProject)}
-                                        onFlowModeChange={(mode) => {
-                                            const current = getMutableSelectedProject();
-                                            if (current) void useTaskStore.getState().setProjectFlowMode(current.id, mode);
-                                        }}
-                                        sequentialScope={selectedProject.sequentialScope ?? 'project'}
-                                        onSequentialScopeChange={(sequentialScope) => updateMutableSelectedProject({ sequentialScope })}
-                                        status={selectedProject.status}
-                                        onChangeStatus={(status) => updateMutableSelectedProject({ status })}
-                                        startDateValue={toDateInputValue(selectedProject.startDate)}
-                                        onStartDateChange={(value) => updateMutableSelectedProject({ startDate: value || undefined })}
-                                        dueDateValue={toDateInputValue(selectedProject.dueDate)}
-                                        onDueDateChange={(value) => updateMutableSelectedProject({ dueDate: value || undefined })}
-                                        onRepeatAfterChange={async (updates) => {
-                                            const current = getMutableSelectedProject();
-                                            if (!current) return { success: false };
-                                            const state = useTaskStore.getState();
-                                            if (state.persistenceFailure) {
-                                                await state.retryPersistence();
-                                                if (getMutableSelectedProject()?.id !== current.id) return { success: false };
-                                                const latest = useTaskStore.getState();
-                                                const saved = latest._projectsById.get(current.id);
-                                                if (!latest.persistenceFailure && saved
-                                                    && saved.repeatAfterCount === updates.repeatAfterCount
-                                                    && saved.repeatAfterUnit === updates.repeatAfterUnit) {
-                                                    return { success: true };
-                                                }
+                                {projectDetailsExpanded && (
+                                    <ProjectDetailsFields
+                                            project={selectedProject}
+                                            selectedAreaId={
+                                                selectedProject.areaId && areaById.has(selectedProject.areaId)
+                                                    ? selectedProject.areaId
+                                                    : noAreaId
                                             }
-                                            return updateProject(current.id, updates);
-                                        }}
-                                        reviewAtValue={toDateTimeLocalValue(selectedProject.reviewAt)}
-                                        onReviewAtChange={(value) => updateMutableSelectedProject({ reviewAt: value || undefined })}
-                                        readOnly={isArchivedProject}
-                                        readOnlyHint={archivedReadOnlyHint}
-                                />
-                            )}
+                                            sortedAreas={sortedAreas}
+                                            noAreaId={noAreaId}
+                                            t={t}
+                                            tagDraft={tagDraft}
+                                            tagSuggestions={addTagOptions}
+                                            onTagDraftChange={setTagDraft}
+                                            onCommitTags={() => {
 
-                            <button
-                                type="button"
-                                data-project-notes-disclosure
-                                aria-expanded={projectNotesExpanded}
-                                onClick={() => setProjectNotesExpanded((value) => !value)}
-                                className="flex h-12 w-full items-center justify-between border-b border-border/50 px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                            >
-                                <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
-                                {projectNotesExpanded
-                                    ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                                    : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
-                            </button>
-                            {projectNotesExpanded && (
-                                <ProjectNotesSection
-                                        project={selectedProject}
-                                        showNotesPreview={showNotesPreview}
-                                        onTogglePreview={() => setShowNotesPreview((value) => !value)}
-                                        onAddFile={addProjectFileAttachment}
-                                        onAddLink={addProjectLinkAttachment}
-                                        onLinkFolder={isTauriRuntime() ? addProjectFolderLinkAttachment : undefined}
-                                        attachmentsBusy={isProjectAttachmentBusy}
-                                        visibleAttachments={visibleAttachments}
-                                        attachmentError={attachmentError}
-                                        onOpenAttachment={openAttachment}
-                                        onRemoveAttachment={removeProjectAttachment}
-                                        onUpdateNotes={(value) => updateMutableSelectedProject({ supportNotes: value })}
-                                        t={t}
-                                        language={language}
-                                        readOnly={isArchivedProject}
-                                        readOnlyHint={archivedReadOnlyHint}
-                                        showHeading={false}
-                                />
-                            )}
 
-                            <section className="py-4">
+                                                const current = getMutableSelectedProject();
+                                                if (!current) return;
+                                                const base = tagDraftBaseRef.current?.id === current.id ? tagDraftBaseRef.current : current;
+                                                void updateProjectFromDraft(current.id, base, { tagIds: parseTagInput(tagDraft) });
+                                            }}
+                                            onNewArea={() => {
+                                                const current = getMutableSelectedProject();
+                                                if (current) onRequestQuickArea(current.id);
+                                            }}
+                                            onAreaChange={(value) => {
+                                                updateMutableSelectedProject({ areaId: value === noAreaId ? undefined : value });
+                                            }}
+                                            onColorChange={async (colorOverride) => {
+                                                const state = useTaskStore.getState();
+                                                if (state.persistenceFailure) await state.retryPersistence();
+                                                return updateMutableSelectedProject({ colorOverride });
+                                            }}
+                                            flowMode={getProjectFlowMode(selectedProject)}
+                                            onFlowModeChange={(mode) => {
+                                                const current = getMutableSelectedProject();
+                                                if (current) void useTaskStore.getState().setProjectFlowMode(current.id, mode);
+                                            }}
+                                            sequentialScope={selectedProject.sequentialScope ?? 'project'}
+                                            onSequentialScopeChange={(sequentialScope) => updateMutableSelectedProject({ sequentialScope })}
+                                            status={selectedProject.status}
+                                            onChangeStatus={(status) => updateMutableSelectedProject({ status })}
+                                            startDateValue={toDateInputValue(selectedProject.startDate)}
+                                            onStartDateChange={(value) => updateMutableSelectedProject({ startDate: value || undefined })}
+                                            dueDateValue={toDateInputValue(selectedProject.dueDate)}
+                                            onDueDateChange={(value) => updateMutableSelectedProject({ dueDate: value || undefined })}
+                                            onRepeatAfterChange={async (updates) => {
+                                                const current = getMutableSelectedProject();
+                                                if (!current) return { success: false };
+                                                const state = useTaskStore.getState();
+                                                if (state.persistenceFailure) {
+                                                    await state.retryPersistence();
+                                                    if (getMutableSelectedProject()?.id !== current.id) return { success: false };
+                                                    const latest = useTaskStore.getState();
+                                                    const saved = latest._projectsById.get(current.id);
+                                                    if (!latest.persistenceFailure && saved
+                                                        && saved.repeatAfterCount === updates.repeatAfterCount
+                                                        && saved.repeatAfterUnit === updates.repeatAfterUnit) {
+                                                        return { success: true };
+                                                    }
+                                                }
+                                                return updateProject(current.id, updates);
+                                            }}
+                                            reviewAtValue={toDateTimeLocalValue(selectedProject.reviewAt)}
+                                            onReviewAtChange={(value) => updateMutableSelectedProject({ reviewAt: value || undefined })}
+                                            readOnly={isArchivedProject}
+                                            readOnlyHint={archivedReadOnlyHint}
+                                    />
+                                )}
+
+                                <button
+                                    type="button"
+                                    data-project-notes-disclosure
+                                    aria-expanded={projectNotesExpanded}
+                                    onClick={() => setProjectNotesExpanded((value) => !value)}
+                                    className="flex h-12 w-full items-center justify-between border-b border-border/50 px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                >
+                                    <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
+                                    {projectNotesExpanded
+                                        ? <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                        : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                                </button>
+                                {projectNotesExpanded && (
+                                    <ProjectNotesSection
+                                            project={selectedProject}
+                                            showNotesPreview={showNotesPreview}
+                                            onTogglePreview={() => setShowNotesPreview((value) => !value)}
+                                            onAddFile={addProjectFileAttachment}
+                                            onAddLink={addProjectLinkAttachment}
+                                            onLinkFolder={isTauriRuntime() ? addProjectFolderLinkAttachment : undefined}
+                                            attachmentsBusy={isProjectAttachmentBusy}
+                                            visibleAttachments={visibleAttachments}
+                                            attachmentError={attachmentError}
+                                            onOpenAttachment={openAttachment}
+                                            onRemoveAttachment={removeProjectAttachment}
+                                            onUpdateNotes={(value) => updateMutableSelectedProject({ supportNotes: value })}
+                                            t={t}
+                                            language={language}
+                                            readOnly={isArchivedProject}
+                                            readOnlyHint={archivedReadOnlyHint}
+                                            showHeading={false}
+                                    />
+                                )}
+                            </ViewChrome>
+
+                            <section className={isFocusMode ? 'pb-4 pt-3' : 'py-4'}>
                                 <div
                                     data-project-task-toolbar
                                     data-compact={projectTaskToolbarCompact ? 'true' : 'false'}
+                                    hidden={isFocusMode && !selectionMode && !hasProjectSearch}
                                     className={cn(
                                         'sticky top-0 z-20 -mx-2 mb-4 bg-background/95 px-2 shadow-sm backdrop-blur transition-[padding] duration-150 supports-[backdrop-filter]:bg-background/85',
                                         projectTaskToolbarCompact ? 'py-2' : 'py-3',
                                     )}
                                 >
-                                    <div
-                                        className="flex flex-wrap items-center justify-between gap-3"
-                                        data-project-task-toolbar-row
-                                    >
+                                    <FocusModeFilterChip active={hasProjectSearch} onClear={() => setSearchQuery('')} t={t} />
+                                    <ViewChrome>
                                         <div
-                                            className="flex min-w-[160px] flex-1 items-center gap-3"
-                                            data-project-task-primary-controls
+                                            className="flex flex-wrap items-center justify-between gap-3"
+                                            data-project-task-toolbar-row
                                         >
-                                            {projectSearch}
-                                        </div>
-                                        <div
-                                            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
-                                            data-project-task-secondary-controls
-                                        >
-                                            <fieldset
-                                                className="m-0 min-w-0 border-0 p-0 disabled:cursor-not-allowed disabled:opacity-60"
-                                                disabled={isArchivedProject}
-                                                title={isArchivedProject ? archivedReadOnlyHint : undefined}
+                                            <div
+                                                className="flex min-w-[160px] flex-1 items-center gap-3"
+                                                data-project-task-primary-controls
                                             >
-                                                <SortBySelect
-                                                    value={projectTaskSortBy}
-                                                    defaultValue="default"
-                                                    options={PROJECT_TASK_SORT_OPTIONS}
-                                                    onChange={handleProjectTaskSortByChange}
-                                                    t={t}
-                                                />
-                                            </fieldset>
-                                            {selectProjectTasksButton}
-                                            {projectTaskToolbarMenu}
+                                                {projectSearch}
+                                            </div>
+                                            <div
+                                                className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
+                                                data-project-task-secondary-controls
+                                            >
+                                                <fieldset
+                                                    className="m-0 min-w-0 border-0 p-0 disabled:cursor-not-allowed disabled:opacity-60"
+                                                    disabled={isArchivedProject}
+                                                    title={isArchivedProject ? archivedReadOnlyHint : undefined}
+                                                >
+                                                    <SortBySelect
+                                                        value={projectTaskSortBy}
+                                                        defaultValue="default"
+                                                        options={PROJECT_TASK_SORT_OPTIONS}
+                                                        onChange={handleProjectTaskSortByChange}
+                                                        t={t}
+                                                    />
+                                                </fieldset>
+                                                {selectProjectTasksButton}
+                                                {projectTaskToolbarMenu}
+                                            </div>
                                         </div>
-                                    </div>
+                                    </ViewChrome>
                                     {selectionMode && (
                                         <div className="mt-3 space-y-3">
                                             <BulkSelectionToolbar

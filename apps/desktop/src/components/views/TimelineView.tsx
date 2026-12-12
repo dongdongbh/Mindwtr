@@ -6,6 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { DndContext, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core';
 import { SortableContext } from '@dnd-kit/sortable';
 import {
+    formatListItemCount,
     buildProjectTaskListModel,
     compareAreasByOrder,
     DEFAULT_AREA_COLOR,
@@ -1047,7 +1048,7 @@ export function TimelineView() {
                     <div className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden">
                         <h2 className="shrink-0 whitespace-nowrap text-2xl font-bold tracking-tight">{tFallback(t, 'nav.timeline', 'Timeline')}</h2>
                         <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                            {taskRowCount} {t('common.tasks')}
+                            {formatListItemCount(taskRowCount, 'task', t)}
                         </span>
                         {dateEditing.preview && (
                             <div role="status" data-testid="timeline-date-preview" className="min-w-0 truncate text-xs text-muted-foreground">
