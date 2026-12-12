@@ -6,6 +6,7 @@ import {
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     describeCloudKitWritePlan,
     fitCloudKitWriteBaseline,
+    isCloudKitChangeSetOwnUpload,
     isCloudKitWritePlanEmpty,
     parseCloudKitRetryAfterMs,
     parseCloudKitWriteBaseline,
@@ -199,24 +200,8 @@ export const commitCloudKitChangeToken = (): void => {
 
 const DOCUMENT_RECORD_TYPES: ReadonlySet<string> = new Set(Object.values(RECORD_TYPES));
 
-const isOwnUploadEcho = (
-    result: ChangeResult,
-    written: Map<string, Map<string, Record<string, unknown>>>,
-    purged: Map<string, Set<string>>,
-): boolean => {
-    for (const [recordType, records] of Object.entries(result.records ?? {})) {
-        if (!DOCUMENT_RECORD_TYPES.has(recordType)) continue;
-        for (const record of records) {
-            const own = typeof record.id === 'string' ? written.get(recordType)?.get(record.id) : undefined;
-            if (!own || own.updatedAt !== record.updatedAt || (own.rev ?? null) !== (record.rev ?? null)) return false;
-        }
-    }
-    for (const [recordType, ids] of Object.entries(result.deletedIDs ?? {})) {
-        if (!DOCUMENT_RECORD_TYPES.has(recordType)) continue;
-        if (!ids.every((id) => purged.get(recordType)?.has(id))) return false;
-    }
-    return true;
-};
+const documentChangesOnly = <T>(byType: Record<string, T[]> | undefined): Record<string, T[]> =>
+    Object.fromEntries(Object.entries(byType ?? {}).filter(([recordType]) => DOCUMENT_RECORD_TYPES.has(recordType)));
 
 export const readRemoteCloudKit = async (): Promise<AppData | null> => {
     if (!isCloudKitAvailable()) return null;
@@ -347,7 +332,6 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
         } finally {
             reportWriteBaselineTrimmed(trimmed);
         }
-        const settingsRecord = plan.saves.find((save) => save.recordType === RECORD_TYPES.settings)?.rows[0] ?? null;
 
         const allConflicts = saveResults.flatMap((r) => r.conflictIDs ?? []);
         const savedCount = saveResults.reduce((sum, r) => sum + (r.savedCount ?? 0), 0);
@@ -372,19 +356,10 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
                 changeToken: uncommittedChangeToken ?? localStorage.getItem(CLOUDKIT_CHANGE_TOKEN_KEY) ?? null,
             });
             if (changeResult.changeToken && !changeResult.tokenExpired) {
-                const written = new Map<string, Map<string, Record<string, unknown>>>([
-                    [RECORD_TYPES.task, new Map(allTasks.map((row) => [row.id, row as unknown as Record<string, unknown>]))],
-                    [RECORD_TYPES.project, new Map(allProjects.map((row) => [row.id, row as unknown as Record<string, unknown>]))],
-                    [RECORD_TYPES.section, new Map(allSections.map((row) => [row.id, row as unknown as Record<string, unknown>]))],
-                    [RECORD_TYPES.area, new Map(allAreas.map((row) => [row.id, row as unknown as Record<string, unknown>]))],
-                    [RECORD_TYPES.person, new Map(allPeople.map((row) => [row.id, row as unknown as Record<string, unknown>]))],
-                    [RECORD_TYPES.settings, new Map(settingsRecord ? [['settings', settingsRecord]] : [])],
-                ]);
-                const purged = new Map<string, Set<string>>([
-                    [RECORD_TYPES.task, new Set(allTasks.filter((row) => row.purgedAt).map((row) => row.id))],
-                    [RECORD_TYPES.project, new Set(allProjects.filter((row) => row.purgedAt).map((row) => row.id))],
-                ]);
-                if (isOwnUploadEcho(changeResult, written, purged)) {
+                if (isCloudKitChangeSetOwnUpload(baseline, {
+                    records: documentChangesOnly(changeResult.records),
+                    deletedIDs: documentChangesOnly(changeResult.deletedIDs),
+                })) {
                     uncommittedChangeToken = changeResult.changeToken;
                 } else {
                     void logInfo('CloudKit kept unread changes from another device for the next sync', {

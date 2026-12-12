@@ -368,9 +368,9 @@ describe("desktop CloudKit transport", () => {
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-3");
   });
 
-  it("keeps the read token when another device saved settings between the read and the upload", async () => {
+  it("keeps the read token when another device saved other settings between the read and the upload", async () => {
     localStorage.setItem(CHANGE_TOKEN_KEY, "token-1");
-    installSettingsEchoMock(() => ({ ...savedSettingsRecord(), updatedAt: "2000-01-01T00:00:00.000Z" }));
+    installSettingsEchoMock(() => ({ ...savedSettingsRecord(), payload: { theme: "light" } }));
 
     await readRemoteCloudKit();
     await writeRemoteCloudKit({ ...documentWith([]), settings: { theme: "dark" } } as unknown as AppData);
@@ -672,6 +672,37 @@ describe("desktop CloudKit transport", () => {
         { recordType: RECORD_TYPES.project, ids: ["project-1"] },
         { recordType: RECORD_TYPES.settings, ids: ["settings"] },
       ]);
+    });
+
+    it("reads a record again when another device saves other content under our version right after our upload", async () => {
+      await syncWith(library([row("task-1", 2, { description: "first" })]));
+      const ours = row("task-1", 3, { description: "ours" });
+      const mixed = { ...ours, description: "theirs" };
+      const base = invoke.getMockImplementation()!;
+      let fetches = 0;
+      invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+        if (command === "cloudkit_save_records") {
+          const result = await base(command, args);
+          remoteRows[RECORD_TYPES.task] = [mixed];
+          return result;
+        }
+        if (command === "cloudkit_fetch_changes") {
+          fetches += 1;
+          if (args?.changeToken === "token-after-peer") return { ...emptyChanges(), changeToken: "token-after-peer" };
+          return {
+            records: fetches === 1 ? {} : { [RECORD_TYPES.task]: [mixed] },
+            deletedIDs: {},
+            changeToken: fetches === 2 ? "token-after-peer" : "token-before-peer",
+          };
+        }
+        return base(command, args);
+      });
+      await syncWith(library([ours]));
+      invoke.mockClear();
+
+      await syncWith(library([ours]));
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]);
     });
 
     it("sends a record again when a full read shows another version on the server", async () => {
