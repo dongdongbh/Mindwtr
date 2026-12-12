@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::path::BaseDirectory;
 use tauri::Manager;
 use time::OffsetDateTime;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::config::write_config_files;
 use crate::sync::is_icloud_evicted;
@@ -2073,7 +2074,7 @@ fn parse_json_array(raw: Option<String>) -> Value {
 
 fn build_fts_query(input: &str) -> Option<String> {
     let mut cleaned = String::new();
-    for ch in input.chars() {
+    for ch in input.nfkc() {
         if ch.is_alphanumeric() || ch == '#' || ch == '@' {
             cleaned.push(ch);
         } else {
@@ -9395,6 +9396,41 @@ mod tests {
         assert_eq!(stale["tasks"], serde_json::json!([]));
         let fresh = search_fts_with_connection(&mut conn, "freshword").expect("search new title");
         assert_eq!(fresh["tasks"][0]["id"], "b");
+    }
+
+    #[test]
+    fn styled_unicode_query_finds_plain_titles_through_full_text_search() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let mut conn = open_sqlite_path(&temp.path().join("styled-fts.sqlite")).expect("open");
+        let task = |id: &str, title: &str| {
+            serde_json::json!({"id": id, "title": title, "status": "next",
+                "createdAt": "2026-12-10T00:00:00.000Z", "updatedAt": "2026-12-10T00:00:00.000Z"})
+        };
+        let data = serde_json::json!({
+            "tasks": [task("plain", "Task list"), task("ligature", "Review file"), task("cjk", "明天会议")],
+            "projects": [], "sections": [], "areas": [], "people": [], "settings": {}
+        });
+        replace_json_in_sqlite(&mut conn, &data).expect("seed tasks");
+
+        let ids = |conn: &mut Connection, query: &str| -> Vec<Value> {
+            let found = search_fts_with_connection(conn, query).expect("search");
+            found["tasks"]
+                .as_array()
+                .expect("task list")
+                .iter()
+                .map(|task| task["id"].clone())
+                .collect()
+        };
+        assert_eq!(
+            ids(&mut conn, "\u{1D683}\u{1D68A}\u{1D69C}\u{1D694}"),
+            vec!["plain"]
+        );
+        assert_eq!(
+            ids(&mut conn, "\u{FF34}\u{FF41}\u{FF53}\u{FF4B}"),
+            vec!["plain"]
+        );
+        assert_eq!(ids(&mut conn, "\u{FB01}le"), vec!["ligature"]);
+        assert_eq!(ids(&mut conn, "明天会议"), vec!["cjk"]);
     }
 
     fn stored_checklist(conn: &Connection, id: &str) -> Option<String> {
