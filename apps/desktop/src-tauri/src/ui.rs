@@ -1003,12 +1003,12 @@ fn quick_add_window_physical_size(scale_factor: f64) -> tauri::PhysicalSize<u32>
         .to_physical(scale_factor)
 }
 
-fn centered_quick_add_position(
+fn quick_add_window_position(
     work_area: &tauri::PhysicalRect<i32, u32>,
     window_size: &tauri::PhysicalSize<u32>,
 ) -> tauri::PhysicalPosition<i32> {
     let x_offset = work_area.size.width.saturating_sub(window_size.width) / 2;
-    let y_offset = work_area.size.height.saturating_sub(window_size.height) / 2;
+    let y_offset = work_area.size.height.saturating_sub(window_size.height) / 3;
     tauri::PhysicalPosition::new(
         work_area.position.x + x_offset as i32,
         work_area.position.y + y_offset as i32,
@@ -1030,7 +1030,7 @@ fn quick_add_target_monitor(
         .or_else(|| app.primary_monitor().ok().flatten())
 }
 
-fn center_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+fn place_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
     let Some(monitor) = quick_add_target_monitor(app, window) else {
         if let Err(error) = window.center() {
             log::warn!("Failed to center quick add window: {error}");
@@ -1038,7 +1038,7 @@ fn center_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow
         return;
     };
     let window_size = quick_add_window_physical_size(monitor.scale_factor());
-    let position = centered_quick_add_position(monitor.work_area(), &window_size);
+    let position = quick_add_window_position(monitor.work_area(), &window_size);
     if let Err(error) = window.set_position(position) {
         log::warn!("Failed to position quick add window: {error}");
     }
@@ -1090,7 +1090,7 @@ fn show_quick_add_window_for_source(app: &tauri::AppHandle, source: QuickAddRequ
         remember_quick_add_focus(app, &window);
         let _ = window.set_skip_taskbar(true);
         let _ = window.unminimize();
-        center_quick_add_window(app, &window);
+        place_quick_add_window(app, &window);
         let _ = window.show();
         let panel_presented = present_quick_add_panel(&window);
         if quick_add_requires_nonactivating_panel(source, std::env::consts::OS) && !panel_presented
@@ -1264,7 +1264,7 @@ mod tests {
     }
 
     #[test]
-    fn centered_quick_add_position_uses_monitor_work_area() {
+    fn quick_add_position_sits_in_upper_third_of_monitor_work_area() {
         let work_area = tauri::PhysicalRect {
             position: tauri::PhysicalPosition::new(100, -20),
             size: tauri::PhysicalSize::new(1200, 800),
@@ -1272,13 +1272,13 @@ mod tests {
         let window_size = tauri::PhysicalSize::new(620, 420);
 
         assert_eq!(
-            centered_quick_add_position(&work_area, &window_size),
-            tauri::PhysicalPosition::new(390, 170)
+            quick_add_window_position(&work_area, &window_size),
+            tauri::PhysicalPosition::new(390, 106)
         );
     }
 
     #[test]
-    fn centered_quick_add_position_clamps_to_work_area_when_window_is_larger() {
+    fn quick_add_position_clamps_to_work_area_when_window_is_larger() {
         let work_area = tauri::PhysicalRect {
             position: tauri::PhysicalPosition::new(-1280, 0),
             size: tauri::PhysicalSize::new(500, 300),
@@ -1286,7 +1286,7 @@ mod tests {
         let window_size = tauri::PhysicalSize::new(620, 420);
 
         assert_eq!(
-            centered_quick_add_position(&work_area, &window_size),
+            quick_add_window_position(&work_area, &window_size),
             tauri::PhysicalPosition::new(-1280, 0)
         );
     }

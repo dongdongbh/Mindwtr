@@ -4,6 +4,9 @@
 #import <stdbool.h>
 
 
+static const CGFloat MindwtrQuickAddCornerRadius = 12.0;
+
+
 @interface MindwtrQuickAddPanel : NSPanel
 @end
 
@@ -49,6 +52,15 @@ bool mindwtr_macos_make_quick_add_panel(void *ns_window) {
         [window setCollectionBehavior:[window collectionBehavior] |
                                       NSWindowCollectionBehaviorCanJoinAllSpaces |
                                       NSWindowCollectionBehaviorFullScreenAuxiliary];
+
+        [window setOpaque:NO];
+        [window setBackgroundColor:[NSColor clearColor]];
+        NSView *contentView = [window contentView];
+        [contentView setWantsLayer:YES];
+        contentView.layer.cornerRadius = MindwtrQuickAddCornerRadius;
+        contentView.layer.masksToBounds = YES;
+        [window setHasShadow:YES];
+        [window invalidateShadow];
     });
 
     return true;

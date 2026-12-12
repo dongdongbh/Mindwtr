@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: the global Quick Add window now opens in the upper third of the screen, like Spotlight, instead of in the middle. On macOS it also has rounded corners and a shadow.
+
 - macOS: the title bar now takes the color of your Mindwtr theme and changes with it, so a dark or colored theme no longer sits under a grey system bar. Settings › Advanced › Window decorations is now on macOS too: turn it off to hide the window title and the close, minimize and zoom buttons, which suits tiling window managers. Cmd+W, Cmd+M, resizing and dragging the top of the window keep working.
 
 - Desktop: edits from the MCP server or another app now appear within a few seconds while Mindwtr is open, without leaving the view. Before, on Windows, the Calendar and other views could keep showing the old task title until you opened another view and came back.
