@@ -3329,6 +3329,7 @@ fn merge_entity_snapshots(
             .is_some_and(|baseline| *baseline == canonical);
 
         match incoming_by_id.get(id) {
+            Some(target) if *target == canonical => merged.push(canonical.clone()),
             Some(target) if baseline_matches => {
                 if entity_revision(target) >= entity_revision(canonical) {
                     merged.push((*target).clone());
@@ -4465,7 +4466,18 @@ pub(crate) async fn save_data(
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || match mode.as_deref() {
         None | Some("merge") => {
-            persist_data_snapshot_with_retries(&app, &data, baseline_entities.as_ref())
+            static FIRST_SAVE_LOGGED: std::sync::Once = std::sync::Once::new();
+            let started = std::time::Instant::now();
+            let canonical =
+                persist_data_snapshot_with_retries(&app, &data, baseline_entities.as_ref())?;
+            FIRST_SAVE_LOGGED.call_once(|| {
+                let tasks = canonical["tasks"].as_array().map_or(0, Vec::len);
+                log::info!(
+                    "Desktop data saved extra.releaseCheck=v1.4.0/desktop-save-unchanged-rows tasks={tasks} elapsedMs={}",
+                    started.elapsed().as_millis()
+                );
+            });
+            Ok(canonical)
         }
         Some("exact") => {
             persist_data_snapshot_exact_with_retries(&app, &data, expected_data.as_ref())
@@ -10239,6 +10251,64 @@ mod tests {
 
         let persisted = read_sqlite_data(&conn).expect("should read merged data");
         assert_eq!(persisted["tasks"][0]["title"], "Newer content");
+    }
+
+    #[test]
+    fn unchanged_entities_keep_stored_rows_while_changed_ones_follow_arbitration() {
+        let task = |id: &str, title: &str, rev: i64, updated_at: &str| {
+            serde_json::json!({
+                "id": id, "title": title, "status": "next", "tags": [], "contexts": [],
+                "rev": rev, "revBy": "writer-a",
+                "createdAt": "2026-07-31T10:00:00Z", "updatedAt": updated_at
+            })
+        };
+        let mut tombstone = task("deleted", "Gone", 4, "2026-07-31T11:00:00Z");
+        tombstone["deletedAt"] = Value::String("2026-07-31T11:00:00Z".to_string());
+        let unchanged = vec![
+            task("plain", "Plain", 2, "2026-07-31T11:00:00Z"),
+            task("future", "Future", 1, "2999-01-01T00:00:00Z"),
+            serde_json::json!({
+                "id": "revisionless", "title": "Old", "status": "inbox", "tags": [], "contexts": [],
+                "createdAt": "2026-07-31T10:00:00Z", "updatedAt": "2026-07-31T10:00:00Z"
+            }),
+            tombstone,
+        ];
+        let snapshot = |extra: Vec<Value>| {
+            let mut tasks = unchanged.clone();
+            tasks.extend(extra);
+            serde_json::json!({
+                "tasks": tasks, "projects": [], "areas": [], "sections": [], "people": [], "settings": {}
+            })
+        };
+        let current = snapshot(vec![
+            task("stale-incoming", "Stored newer", 5, "2026-07-31T12:00:00Z"),
+            task("newer-incoming", "Stored older", 1, "2026-07-31T12:00:00Z"),
+        ]);
+        let incoming = snapshot(vec![
+            task(
+                "stale-incoming",
+                "Incoming older",
+                4,
+                "2026-07-31T13:00:00Z",
+            ),
+            task(
+                "newer-incoming",
+                "Incoming newer",
+                2,
+                "2026-07-31T11:00:00Z",
+            ),
+        ]);
+        let now = 1_785_000_000_000_000_000;
+
+        assert_eq!(
+            merge_data_snapshots_at(&current, &current, None, now),
+            current
+        );
+        let merged = merge_data_snapshots_at(&current, &incoming, None, now);
+        let tasks = merged["tasks"].as_array().expect("merged tasks");
+        assert_eq!(tasks[..unchanged.len()], unchanged[..]);
+        assert_eq!(tasks[unchanged.len()]["title"], "Stored newer");
+        assert_eq!(tasks[unchanged.len() + 1]["title"], "Incoming newer");
     }
 
     #[test]

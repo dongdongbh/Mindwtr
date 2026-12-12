@@ -2,7 +2,7 @@
 
 Changes collected since the latest stable release.
 
-- Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 0.75 s sooner.
+- Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 1 s sooner.
 
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.
 

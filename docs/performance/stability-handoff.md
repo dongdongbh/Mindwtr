@@ -1,5 +1,18 @@
 # Performance and stability handoff
 
+## Desktop full save at 10k, December 12
+
+[Evidence](desktop-save-2026-12-12.md): Linux host, release Benchmark builds of `b6541ffa4`, 10k fixture, A/B/B/A.
+The save merge ran the full winner rules for every unchanged item, and the final tie-break serialized both copies to JSON.
+The merge step took 338 ms of a ~1,000 ms native save and now takes 62 ms. An item identical to its stored copy is now
+kept as stored; changed items use the same rules. Capture durable **1043 → 777 ms**, save settled **1420 → 1142 ms** (n = 20 per build); startup unchanged; saved data
+equal after masking launch stamps.
+**Skipped, not rejected:** the Windows regional-date wait (`loadWindowsRegionalDate`), because this Linux host cannot
+measure it.
+**Next:** each save still reads every row twice more (about 150 ms each: after the append, and for the `data.json`
+refresh) and rewrites `data.json` with fsync (about 140 ms). A shortcut needs an explicit fallback when another process
+wrote in between.
+
 ## Desktop startup data read at 10k, December 11
 
 [Evidence](desktop-getdata-2026-12-11.md): Linux host, release Benchmark builds of `77768cbe0`, 10k fixture, A/B/B/A.
