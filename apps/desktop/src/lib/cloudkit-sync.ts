@@ -136,15 +136,30 @@ export const getCloudKitAccountStatus = async (): Promise<AccountStatus> => {
 };
 
 
+const createZone = async (): Promise<void> => {
+    await invokeNative('cloudkit_ensure_zone');
+    localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY);
+    clearCloudKitWriteBaseline();
+    localStorage.setItem(CLOUDKIT_ZONE_CREATED_KEY, '1');
+};
+
+const recreateDeletedZone = async (): Promise<void> => {
+    void logInfo('CloudKit zone was deleted; recreating it and sending every record again', {
+        scope: 'cloudkit',
+        force: true,
+        extra: { releaseCheck: 'v1.4.0/cloudkit-zone-gone-resend', outcome: 'zone-gone' },
+    });
+    localStorage.removeItem(CLOUDKIT_ZONE_CREATED_KEY);
+    await createZone();
+};
+
 export const ensureCloudKitReady = async (): Promise<void> => {
     if (!isCloudKitAvailable()) {
         throw new Error('CloudKit is not available on this platform');
     }
 
-    const zoneCreated = localStorage.getItem(CLOUDKIT_ZONE_CREATED_KEY);
-    if (!zoneCreated) {
-        await invokeNative('cloudkit_ensure_zone');
-        localStorage.setItem(CLOUDKIT_ZONE_CREATED_KEY, '1');
+    if (!localStorage.getItem(CLOUDKIT_ZONE_CREATED_KEY)) {
+        await createZone();
         void logInfo('CloudKit zone created', { scope: 'cloudkit' });
     }
 
@@ -247,14 +262,7 @@ export const readRemoteCloudKit = async (): Promise<AppData | null> => {
             }
 
             if (result.zoneGone) {
-                void logInfo('CloudKit zone was deleted; recreating it and sending every record again', {
-                    scope: 'cloudkit',
-                    force: true,
-                    extra: { releaseCheck: 'v1.4.0/cloudkit-zone-gone-resend', outcome: 'zone-gone' },
-                });
-                localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY);
-                clearCloudKitWriteBaseline();
-                await invokeNative('cloudkit_ensure_zone');
+                await recreateDeletedZone();
                 return await fullFetch(true);
             }
 
@@ -477,8 +485,14 @@ export const consumePendingRemoteChange = async (): Promise<boolean> => {
 
 async function fullFetch(needsBaselineToken = false): Promise<AppData> {
     if (needsBaselineToken) {
-        uncommittedChangeToken = await invokeNative<ChangeResult>('cloudkit_fetch_changes', { changeToken: null })
-            .then((result) => result.changeToken || undefined, () => undefined);
+        const startingPosition = () => invokeNative<ChangeResult>('cloudkit_fetch_changes', { changeToken: null })
+            .catch(() => undefined);
+        let start = await startingPosition();
+        if (start?.zoneGone) {
+            await recreateDeletedZone();
+            start = await startingPosition();
+        }
+        uncommittedChangeToken = start?.changeToken || undefined;
     }
     const [tasks, projects, sections, areas, people, settingsRecords] = await Promise.all([
         invokeNative<Array<Record<string, unknown>>>('cloudkit_fetch_all_records', { recordType: RECORD_TYPES.task }),

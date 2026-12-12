@@ -14,6 +14,7 @@ import {
   clearCloudKitWriteBaseline,
   CloudKitAttachmentNotFoundError,
   commitCloudKitChangeToken,
+  ensureCloudKitReady,
   fetchCloudKitAttachmentAsset,
   readRemoteCloudKit,
   writeRemoteCloudKit,
@@ -512,6 +513,7 @@ describe("desktop CloudKit transport", () => {
     let changesSinceToken: { records: Record<string, Array<Record<string, unknown>>>; deletedIDs: Record<string, string[]> } | null = null;
     let expireToken = false;
     let zoneGone = false;
+    let ensureZoneFailures = 0;
     let failTaskSaveCall: number | null = null;
     let failDeletes = false;
     let taskSaveCalls = 0;
@@ -526,18 +528,25 @@ describe("desktop CloudKit transport", () => {
       changesSinceToken = null;
       expireToken = false;
       zoneGone = false;
+      ensureZoneFailures = 0;
       invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
         if (command === "cloudkit_fetch_changes") {
           if (expireToken && args?.changeToken) return { ...emptyChanges(), tokenExpired: true };
-          if (zoneGone && args?.changeToken) return { ...emptyChanges(), tokenExpired: false, zoneGone: true };
+          if (zoneGone) return { ...emptyChanges(), tokenExpired: false, zoneGone: true };
           const changes = changesSinceToken;
           changesSinceToken = null;
           return { ...(changes ?? emptyChanges()), changeToken: "token-current" };
         }
         if (command === "cloudkit_ensure_zone") {
+          if (ensureZoneFailures > 0) {
+            ensureZoneFailures -= 1;
+            throw new Error("CloudKit error: Request Rate Limited [retryAfter=30]");
+          }
           zoneGone = false;
           return null;
         }
+        if (command === "cloudkit_ensure_subscription" || command === "cloudkit_register_for_notifications") return null;
+        if (command === "cloudkit_fetch_all_records" && zoneGone) throw new Error("CloudKit error: Zone does not exist");
         if (command === "cloudkit_fetch_all_records") return remoteRows[String(args?.recordType)] ?? [];
         if (command === "cloudkit_save_records") {
           if (zoneGone) throw new Error("CloudKit error: Zone does not exist");
@@ -857,6 +866,46 @@ describe("desktop CloudKit transport", () => {
       await syncWith(data);
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
+    });
+
+    it("recreates a deleted zone on a later sync when recreating it failed once, and sends every record again", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      await ensureCloudKitReady();
+      await syncWith(data);
+      for (const key of Object.keys(remoteRows)) remoteRows[key] = [];
+      zoneGone = true;
+      ensureZoneFailures = 1;
+      await expect(syncWith(data)).rejects.toThrow("Request Rate Limited");
+      invoke.mockClear();
+
+      await ensureCloudKitReady();
+      await syncWith(data);
+
+      expect(savedRows()).toEqual(expect.arrayContaining([
+        { recordType: RECORD_TYPES.task, ids: ["task-1", "task-2"] },
+        { recordType: RECORD_TYPES.project, ids: ["project-1"] },
+      ]));
+      invoke.mockClear();
+
+      await ensureCloudKitReady();
+      await syncWith(data);
+
+      expect(writeCommands()).toEqual(["cloudkit_ensure_subscription", "cloudkit_register_for_notifications"]);
+    });
+
+    it("recreates a deleted zone found by a read without a change token, and sends every record again", async () => {
+      const data = library([row("task-1")]);
+      await ensureCloudKitReady();
+      await syncWith(data);
+      localStorage.removeItem(CHANGE_TOKEN_KEY);
+      for (const key of Object.keys(remoteRows)) remoteRows[key] = [];
+      zoneGone = true;
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(invoke).toHaveBeenCalledWith("cloudkit_ensure_zone");
+      expect(savedRows()).toEqual(expect.arrayContaining([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]));
     });
 
     it("fails a save that finds its zone deleted, then recreates the zone and sends every record on the next sync", async () => {
