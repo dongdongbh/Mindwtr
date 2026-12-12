@@ -78,4 +78,13 @@ class ProjectSectionFoldsTest {
 
         assertEquals(emptyList<String>(), list(projectSectionFolds(prefs, "p1")))
     }
+
+    @Test fun anEmptiedSectionKeepsItsHeadingAndAddTarget() {
+        val window = JSONObject().put("version", 1).put("revision", "r").put("projectId", "p1").put("readOnly", false).put("total", 1)
+            .put("items", JSONArray().put(JSONObject().put("type", "section").put("id", "s1").put("title", "Partition")
+                .put("count", 0).put("muted", false).put("collapsible", true).put("collapsed", false).put("sectionId", "s1")))
+
+        assertEquals(listOf(DetailSection("s1", "Partition", 0, false, collapsible = true, sectionId = "s1")),
+            ProjectDetail.parse(window).items)
+    }
 }
