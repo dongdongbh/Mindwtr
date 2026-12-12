@@ -617,10 +617,10 @@ final class CloudKitSyncManager {
 
     private static let ckServerErrorUnknownRecordType = 2003
 
-    func fetchChanges(changeTokenBase64: String?) async throws -> CloudKitChangeTracker.ChangeResult {
+    func fetchChanges(changeTokenBase64: String?, desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> CloudKitChangeTracker.ChangeResult {
         try operations.checkActive()
         let result = try await CloudKitChangeTracker.fetchChanges(
-            database: privateDB, zoneID: zoneID, changeTokenBase64: changeTokenBase64,
+            database: privateDB, zoneID: zoneID, changeTokenBase64: changeTokenBase64, desiredKeys: desiredKeys,
             schedule: { operation, onFailure in self.schedule(operation, onFailure: onFailure) },
             complete: { self.operations.complete($0) })
         try operations.checkActive()

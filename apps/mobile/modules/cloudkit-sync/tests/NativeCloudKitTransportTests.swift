@@ -159,6 +159,26 @@ final class NativeCloudKitTransportTests: XCTestCase {
         XCTAssertEqual((value["deletedIDs"] as? [String: [String]])?["MindwtrProject"], ["gone"])
     }
 
+    func testIDOnlyChangeReadAsksCloudKitForNoFieldsAndAnswersOnlyIDs() async throws {
+        let zone = CKRecordZone.ID(zoneName: "SyntheticZone", ownerName: CKCurrentUserDefaultName)
+        var desiredKeys: [[CKRecord.FieldKey]?] = []
+        let original = manager { operation in
+            DispatchQueue.global().async {
+                guard let op = operation as? CKFetchRecordZoneChangesOperation else { XCTFail("Zone change operation expected"); return }
+                desiredKeys = op.configurationsByRecordZoneID?.values.map(\.desiredKeys) ?? []
+                let task = CKRecord(recordType: "MindwtrTask", recordID: CKRecord.ID(recordName: "task-1", zoneID: zone))
+                task["title"] = "Synthetic" as CKRecordValue
+                op.recordWasChangedBlock?(task.recordID, .success(task))
+                op.fetchRecordZoneChangesResultBlock?(.success(()))
+            }
+        }
+        let raw = try await NativeCloudKitTransport(manager: original).fetchChanges(changeToken: nil, idsOnly: true)
+        let value = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(desiredKeys.count, 1)
+        XCTAssertEqual(desiredKeys.first ?? nil, [])
+        XCTAssertEqual((value["records"] as? [String: [[String: String]]])?["MindwtrTask"], [["id": "task-1"]])
+    }
+
     func testExpiredReadPositionAnswersTokenExpiredAndBadPositionsRefuseBeforeSDKAdmission() async throws {
         var scheduled = 0
         let original = manager { operation in

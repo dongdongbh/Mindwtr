@@ -8,7 +8,7 @@ export type NativeCloudKitRecordType = 'MindwtrTask' | 'MindwtrProject' | 'Mindw
 export type NativeCloudKitRequest =
     | { op: 'accountStatus' | 'ensureZone' | 'ensureSubscription' }
     | { op: 'fetchAllRecords'; recordType: NativeCloudKitRecordType }
-    | { op: 'fetchChanges'; changeToken: string | null }
+    | { op: 'fetchChanges' | 'fetchChangedIDs'; changeToken: string | null }
     | { op: 'saveRecords'; recordType: NativeCloudKitRecordType; recordsJSON: string }
     | { op: 'deleteRecords'; recordType: NativeCloudKitRecordType; recordIDs: string[] };
 export type NativeCloudKitCall = (request: NativeCloudKitRequest, signal: AbortSignal) => Promise<string>;
@@ -22,7 +22,7 @@ export type NativeCloudKitRecordsOptions = {
     readPositionStore?: NativeCloudKitReadPositionStore;
     onWriteCompared?: (fields: CloudKitWriteComparedFields) => void;
     onBaselineTrimmed?: (fields: { baselineTrimmed: string }) => void;
-    onReadChecked?: (fields: { outcome: NativeCloudKitReadOutcome }) => void;
+    onReadChecked?: (fields: { outcome: NativeCloudKitReadOutcome; readPosition?: 'unavailable' }) => void;
 };
 const memoryStore = (): NativeCloudKitReadPositionStore => {
     let stored: string | null = null;
@@ -156,7 +156,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
     };
     const startingPosition = async (signal: AbortSignal): Promise<string | undefined> => {
         try {
-            return changeSet(await request({ op: 'fetchChanges', changeToken: null }, signal)).changeToken ?? undefined;
+            return changeSet(await request({ op: 'fetchChangedIDs', changeToken: null }, signal)).changeToken ?? undefined;
         } catch {
             abort(signal);
             return undefined;
@@ -164,7 +164,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
     };
     const readEverything = async (signal: AbortSignal, outcome: NativeCloudKitReadOutcome): Promise<AppData> => {
         const position = await startingPosition(signal);
-        recordsOptions.onReadChecked?.({ outcome });
+        recordsOptions.onReadChecked?.(position ? { outcome } : { outcome, readPosition: 'unavailable' });
         const remote = await fullRead(signal);
         uncommittedPosition = position;
         return remote;
@@ -201,7 +201,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             if (!saved) return readEverything(signal, 'first-read');
             let changes: ChangeSet;
             try {
-                changes = changeSet(await request({ op: 'fetchChanges', changeToken: saved }, signal));
+                changes = changeSet(await request({ op: 'fetchChangedIDs', changeToken: saved }, signal));
             } catch (error) {
                 if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
                 await forgetReadPosition();

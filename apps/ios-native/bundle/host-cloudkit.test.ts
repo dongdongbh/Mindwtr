@@ -40,7 +40,7 @@ describe('foreground native CloudKit records adapter', () => {
         const { port, calls, signals } = fixture(), controller = new AbortController();
         expect(await port.read({ signal: controller.signal })).toEqual(data());
         expect(await port.read({ signal: controller.signal })).toEqual(data());
-        const fullRead = [{ op: 'fetchChanges', changeToken: null }, ...recordTypes.map((recordType) => ({ op: 'fetchAllRecords', recordType }))];
+        const fullRead = [{ op: 'fetchChangedIDs', changeToken: null }, ...recordTypes.map((recordType) => ({ op: 'fetchAllRecords', recordType }))];
         expect(calls).toEqual([...fullRead, ...fullRead]);
         expect(signals.every((signal) => signal === controller.signal)).toBe(true);
     });
@@ -117,13 +117,13 @@ describe('foreground native CloudKit records adapter', () => {
         const failure = new Error('Synthetic partial query failure'), calls: NativeCloudKitRequest[] = [];
         const port = createNativeCloudKitRecords(async (request) => {
             calls.push(request);
-            if (request.op === 'fetchChanges') return JSON.stringify({ tokenExpired: false, changeToken: null, records: {}, deletedIDs: {} });
+            if (request.op === 'fetchChangedIDs') return JSON.stringify({ tokenExpired: false, changeToken: null, records: {}, deletedIDs: {} });
             if (request.op !== 'fetchAllRecords') throw new Error('Unexpected write');
             if (request.recordType === 'MindwtrSection') throw failure;
             return JSON.stringify(snapshot()[request.recordType]);
         });
         await expect(port.read()).rejects.toBe(failure);
-        expect(calls).toEqual([{ op: 'fetchChanges', changeToken: null },
+        expect(calls).toEqual([{ op: 'fetchChangedIDs', changeToken: null },
             ...recordTypes.slice(0, 3).map((recordType) => ({ op: 'fetchAllRecords', recordType }))]);
         await expect(createNativeCloudKitRecords(async () => '{').read()).rejects.toThrow();
         await expect(createNativeCloudKitRecords(async () => ' '.repeat(16 * 1024 * 1024 + 1)).read()).rejects.toThrow('invalid');
@@ -233,7 +233,7 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(value);
             fake.calls.length = 0; fake.lines.length = 0;
             await fake.cycle(value);
-            expect(fake.calls.every((request) => request.op === 'fetchAllRecords' || request.op === 'fetchChanges')).toBe(true);
+            expect(fake.calls.every((request) => request.op === 'fetchAllRecords' || request.op === 'fetchChangedIDs' || request.op === 'fetchChanges')).toBe(true);
             expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'skipped-unchanged', sentRows: '0', totalRows: '4' })]);
         });
 
@@ -390,7 +390,7 @@ describe('foreground native CloudKit records adapter', () => {
         const server = () => {
             const remote: Record<string, Record<string, unknown>[]> = {};
             const log: { serial: number; recordType: string; id: string; deleted: boolean }[] = [];
-            const state = { serial: 0, expired: false, zoneGone: false, failDeletes: false, baseline: null as string | null, position: null as string | null };
+            const state = { serial: 0, expired: false, zoneGone: false, failDeletes: false, failStartingPosition: false, baseline: null as string | null, position: null as string | null };
             const calls: NativeCloudKitRequest[] = [];
             const reads: Record<string, string>[] = [];
             const change = (recordType: string, id: string, deleted: boolean) => { state.serial += 1; log.push({ serial: state.serial, recordType, id, deleted }); };
@@ -402,7 +402,7 @@ describe('foreground native CloudKit records adapter', () => {
                 calls.push(request);
                 switch (request.op) {
                 case 'fetchAllRecords': return JSON.stringify(remote[request.recordType] ?? []);
-                case 'fetchChanges': {
+                case 'fetchChanges': case 'fetchChangedIDs': {
                     if (state.zoneGone) throw Object.assign(new Error('The CloudKit zone is unavailable.'), { code: 'ERR_CLOUDKIT_ZONE_GONE' });
                     if (request.changeToken !== null && state.expired) {
                         return JSON.stringify({ tokenExpired: true, changeToken: null, records: {}, deletedIDs: {} });
@@ -414,8 +414,9 @@ describe('foreground native CloudKit records adapter', () => {
                     for (const entry of latest.values()) {
                         const row = (remote[entry.recordType] ?? []).find((item) => item.id === entry.id);
                         if (entry.deleted || !row) (deletedIDs[entry.recordType] ??= []).push(entry.id);
-                        else (records[entry.recordType] ??= []).push(row);
+                        else (records[entry.recordType] ??= []).push(request.op === 'fetchChangedIDs' ? { id: row.id } : row);
                     }
+                    if (request.changeToken === null && state.failStartingPosition) throw new Error('CloudKit operation failed');
                     return JSON.stringify({ tokenExpired: false, changeToken: btoa(String(state.serial)), records, deletedIDs });
                 }
                 case 'saveRecords': {
@@ -451,12 +452,35 @@ describe('foreground native CloudKit records adapter', () => {
             return { remote, state, calls, reads, port, cycle, ops, saves, reset, peerSave };
         };
 
+        it('finishes a sync and moves its read position when the changed records are larger than one reply can carry', async () => {
+            const fake = server(), filler = 'x'.repeat(3_000);
+            await fake.cycle(library([versioned('a')]));
+            for (let index = 0; index < 3_000; index += 1) {
+                fake.peerSave('MindwtrTask', { ...versioned(`peer-task-${index}`, 2), description: filler });
+                fake.peerSave('MindwtrProject', { ...versioned(`peer-project-${index}`, 2), status: 'active', color: '#94a3b8', order: index, tagIds: [], supportNotes: filler });
+            }
+            fake.reset();
+            const read = await fake.port.read();
+            expect(read?.tasks).toHaveLength(3_001);
+            await fake.port.commitReadPosition();
+            expect(fake.state.position).toBe(btoa(String(fake.state.serial)));
+            expect(fake.reads).toEqual([{ outcome: 'changed' }]);
+        });
+
+        it('logs that it has no read position when the first position check fails', async () => {
+            const fake = server();
+            fake.state.failStartingPosition = true;
+            await fake.cycle(library([versioned('a')]));
+            expect(fake.reads).toEqual([{ outcome: 'first-read', readPosition: 'unavailable' }]);
+            expect(fake.state.position).toBeNull();
+        });
+
         it('makes one change check and no full read on an idle cycle', async () => {
             const fake = server(), value = library([versioned('a')]);
             await fake.cycle(value);
             fake.reset();
             expect(await fake.cycle(value)).toBeNull();
-            expect(fake.ops()).toEqual(['fetchChanges']);
+            expect(fake.ops()).toEqual(['fetchChangedIDs']);
             expect(fake.reads).toEqual([{ outcome: 'unchanged' }]);
         });
 
@@ -466,7 +490,7 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(library([versioned('a', 2)]));
             fake.reset();
             expect(await fake.cycle(library([versioned('a', 2)]))).toBeNull();
-            expect(fake.ops()).toEqual(['fetchChanges']);
+            expect(fake.ops()).toEqual(['fetchChangedIDs']);
         });
 
         it('reads everything once when another device changed a record, and sends nothing back', async () => {
@@ -512,8 +536,8 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.port.read();
             fake.state.expired = false;
             await fake.port.write(value);
-            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: position });
-            expect(fake.calls[1]).toEqual({ op: 'fetchChanges', changeToken: null });
+            expect(fake.calls[0]).toEqual({ op: 'fetchChangedIDs', changeToken: position });
+            expect(fake.calls[1]).toEqual({ op: 'fetchChangedIDs', changeToken: null });
             expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
             expect(fake.saves()).toEqual([]);
             expect(fake.ops()).not.toContain('deleteRecords');
@@ -531,14 +555,14 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.port.write(value);
             expect(fake.ops()).toContain('ensureZone');
             expect(fake.saves()).toEqual(['MindwtrTask', 'MindwtrProject', 'MindwtrSettings']);
-            expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
+            expect(fake.reads).toEqual([{ outcome: 'zone-gone', readPosition: 'unavailable' }]);
         });
 
         it('checks for changes before its first full read so nothing between them is missed', async () => {
             const fake = server();
             await fake.cycle(library([versioned('a')]));
-            expect(fake.calls.slice(0, 2).map((request) => request.op)).toEqual(['fetchChanges', 'fetchAllRecords']);
-            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: null });
+            expect(fake.calls.slice(0, 2).map((request) => request.op)).toEqual(['fetchChangedIDs', 'fetchAllRecords']);
+            expect(fake.calls[0]).toEqual({ op: 'fetchChangedIDs', changeToken: null });
         });
     });
 

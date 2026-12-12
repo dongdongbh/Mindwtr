@@ -112,13 +112,13 @@ public actor NativeCloudKitTransport {
             return try Self.encode(records.map { Self.mappedRecord($0) })
         }
     }
-    public func fetchChanges(changeToken: String?) async throws -> String {
+    public func fetchChanges(changeToken: String?, idsOnly: Bool = false) async throws -> String {
         if let changeToken {
             guard changeToken.utf8.count <= 65_536, Data(base64Encoded: changeToken) != nil else { throw NativeCloudKitTransportError(.invalidInput) }
         }
         return try await run {
             let result: CloudKitChangeTracker.ChangeResult
-            do { result = try await self.manager.fetchChanges(changeTokenBase64: changeToken) }
+            do { result = try await self.manager.fetchChanges(changeTokenBase64: changeToken, desiredKeys: idsOnly ? [] : nil) }
             catch is ChangeTokenExpiredError {
                 return try Self.encode(["tokenExpired": true, "changeToken": NSNull(), "records": [String: Any](), "deletedIDs": [String: Any]()])
             }
@@ -127,7 +127,7 @@ public actor NativeCloudKitTransport {
             }
             var records: [String: [[String: Any]]] = [:]
             for record in result.changedRecords {
-                records[record.recordType, default: []].append(CloudKitRecordMapper.allTypes.contains(record.recordType)
+                records[record.recordType, default: []].append(!idsOnly && CloudKitRecordMapper.allTypes.contains(record.recordType)
                     ? Self.mappedRecord(record) : ["id": record.recordID.recordName])
             }
             var deletedIDs: [String: [String]] = [:]
