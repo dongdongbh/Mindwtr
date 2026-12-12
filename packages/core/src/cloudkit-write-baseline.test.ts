@@ -6,6 +6,7 @@ import {
     emptyCloudKitWriteBaseline,
     fitCloudKitWriteBaseline,
     isCloudKitChangeSetOwnUpload,
+    describeCloudKitWritePlan,
     isCloudKitWritePlanEmpty,
     parseCloudKitWriteBaseline,
     planCloudKitWrite,
@@ -56,7 +57,7 @@ describe('CloudKit write baseline (#1667)', () => {
         const purged = row('a', 2, { deletedAt: at, purgedAt: at });
         for (const before of [emptyCloudKitWriteBaseline(), recordCloudKitRowsDeleted(emptyCloudKitWriteBaseline(), 'MindwtrTask', ['a'])]) {
             const peerSaved = reconcileCloudKitWriteBaselineWithFullRead(before, { ...noRemote, MindwtrTask: [purged] });
-            const peerDeleted = reconcileCloudKitWriteBaselineWithFullRead(peerSaved, noRemote);
+            const peerDeleted = reconcileCloudKitWriteBaselineWithFullRead(peerSaved, { ...noRemote, MindwtrTask: [row('b')] });
             expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [purged] }, peerDeleted, at))).toBe(true);
             expect(planCloudKitWrite({ tasks: [row('a', 3)] }, peerDeleted, at).saves).toHaveLength(1);
         }
@@ -86,11 +87,34 @@ describe('CloudKit write baseline (#1667)', () => {
         expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [] }, live, expired))).toBe(true);
     });
 
-    it('sends a live row again after a full read no longer finds its record', () => {
-        const saved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a')]);
-        const gone = reconcileCloudKitWriteBaselineWithFullRead(saved, noRemote);
-        expect(planCloudKitWrite({ tasks: [row('a')] }, gone, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a')] }]);
-        expect(isCloudKitChangeSetOwnUpload(gone, { records: { MindwtrTask: [row('a')] }, deletedIDs: {} })).toBe(false);
+    it('deletes a tombstone record exactly 90 days after the purge, not a millisecond earlier', () => {
+        const purged = row('a', 2, { deletedAt: at, purgedAt: at });
+        const tombstoneSaved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [purged]);
+        expect(planCloudKitWrite({ tasks: [purged] }, tombstoneSaved, '2027-03-10T23:59:59.999Z').deletes).toEqual([]);
+        expect(planCloudKitWrite({ tasks: [purged] }, tombstoneSaved, '2027-03-11T00:00:00.000Z').deletes).toEqual([{ recordType: 'MindwtrTask', ids: ['a'] }]);
+        expect(planCloudKitWrite({ tasks: [] }, tombstoneSaved, '2027-03-10T23:59:59.999Z').deletes).toEqual([]);
+        expect(planCloudKitWrite({ tasks: [] }, tombstoneSaved, '2027-03-11T00:00:00.000Z').deletes).toEqual([{ recordType: 'MindwtrTask', ids: ['a'] }]);
+    });
+
+    it('keeps an unchanged live row here and sends nothing when another device removed its record, and sends it once edited', () => {
+        const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a'), row('b')]);
+        const learned = reconcileCloudKitWriteBaselineWithFullRead(emptyCloudKitWriteBaseline(), { ...noRemote, MindwtrTask: [row('a'), row('b')] });
+        for (const before of [sent, learned]) {
+            const gone = reconcileCloudKitWriteBaselineWithFullRead(before, { ...noRemote, MindwtrTask: [row('b')] });
+            const quiet = planCloudKitWrite({ tasks: [row('a'), row('b')] }, gone, at);
+            expect(isCloudKitWritePlanEmpty(quiet)).toBe(true);
+            expect(describeCloudKitWritePlan(quiet).vanishedLiveRows).toBe('1');
+            const fitted = fitCloudKitWriteBaseline(gone, { tasks: [row('a'), row('b')] }).baseline;
+            expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [row('a'), row('b')] }, fitted, at))).toBe(true);
+            expect(planCloudKitWrite({ tasks: [row('a', 2), row('b')] }, fitted, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a', 2)] }]);
+            expect(isCloudKitChangeSetOwnUpload(gone, { records: { MindwtrTask: [row('a')] }, deletedIDs: {} })).toBe(false);
+        }
+    });
+
+    it('sends every row again after a full read finds iCloud empty', () => {
+        const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a'), row('b')]);
+        const wiped = reconcileCloudKitWriteBaselineWithFullRead(sent, noRemote);
+        expect(planCloudKitWrite({ tasks: [row('a'), row('b')] }, wiped, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a'), row('b')] }]);
     });
 
     it('learns what a full read shows, so a record another device wrote is not sent back', () => {
@@ -239,6 +263,19 @@ describe('CloudKit write baseline (#1667)', () => {
         const dated = (index: number) => ({
             ...row(uuid(index), 3, { revBy: uuid(index + 1) }),
             updatedAt: new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString(),
+        });
+
+        it('keeps removed-record marks and tombstone marks ahead of plain entries when it trims', () => {
+            const tasks = Array.from({ length: 20 }, (_, index) => dated(index + 10));
+            const vanished = dated(1), tombstone = { ...dated(2), deletedAt: at, purgedAt: at };
+            let baseline = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [vanished, tombstone, ...tasks]);
+            baseline = reconcileCloudKitWriteBaselineWithFullRead(baseline, { ...noRemote, MindwtrTask: [tombstone, ...tasks] });
+            const local = [vanished, tombstone, ...tasks];
+            const full = bytes(serializeCloudKitWriteBaseline(baseline));
+            const fitted = fitCloudKitWriteBaseline(baseline, { tasks: local }, Math.floor(full / 2));
+            expect(fitted.trimmed).toBeGreaterThan(0);
+            expect(Object.keys(fitted.baseline.entries.MindwtrTask ?? {})).toEqual(expect.arrayContaining([vanished.id, tombstone.id]));
+            expect(planCloudKitWrite({ tasks: local }, fitted.baseline, at).saves.flatMap((save) => save.rows.map((saved) => saved.id))).not.toContain(vanished.id);
         });
 
         it('forgets a confirmed delete once the record is no longer purged here, and records that are gone', () => {

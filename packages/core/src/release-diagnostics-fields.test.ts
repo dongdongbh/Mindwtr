@@ -309,7 +309,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'repaired', 'ms',
 
     'migrated', 'fossBuild', 'credentialCopy',
-    'sentRows', 'totalRows', 'deletedRows', 'purgedGoneRows',
+    'sentRows', 'totalRows', 'deletedRows', 'purgedGoneRows', 'vanishedLiveRows',
     'retryAfterMs', 'nextRetryMs', 'baselineTrimmed', 'readPosition',
 ];
 

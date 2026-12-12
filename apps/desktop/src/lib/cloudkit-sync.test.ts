@@ -774,17 +774,24 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows()).toEqual([]);
     });
 
-    it("keeps what it sent after the change token expires and sends only what the full read does not show", async () => {
+    it("keeps what it sent after the change token expires, keeps an unchanged task another device removed, and sends it once edited", async () => {
       const data = library([row("task-1"), row("task-2"), row("task-3", 1, { purgedAt: stamp(1) })]);
       await syncWith(data);
       expireToken = true;
       remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
       invoke.mockClear();
+      logInfo.mockClear();
 
       await syncWith(data);
 
+      expect(writeCommands()).toEqual([]);
+      expect(changedRowsLines()).toEqual([expect.objectContaining({ outcome: "skipped-unchanged", vanishedLiveRows: "1" })]);
+      expireToken = false;
+      invoke.mockClear();
+
+      await syncWith(library([row("task-1"), row("task-2", 2), row("task-3", 1, { purgedAt: stamp(1) })]));
+
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
-      expect(writeCommands()).toEqual(["cloudkit_save_records"]);
     });
 
     it("sends every record after the sync backend was switched", async () => {

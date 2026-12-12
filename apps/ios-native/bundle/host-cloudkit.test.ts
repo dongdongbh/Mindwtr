@@ -830,6 +830,34 @@ describe('foreground native CloudKit records adapter', () => {
             expect(server.table('MindwtrTask').has('doomed')).toBe(false);
         });
 
+        it('keeps the task here and sends nothing when native reads only after RN 1.3.8 saved and deleted its purge', async () => {
+            const { server, native, rn, settle } = await pair('current', false);
+            rn.state.local = purgeDoomed(rn.state.local);
+            await rn.cycle(true);
+            const rounds = await settle(10);
+            expect(server.ops.filter((op) => op.startsWith('native'))).toEqual([]);
+            expect(native.compared.map((fields) => fields.outcome)).not.toContain('written');
+            expect(native.compared.at(-1)).toMatchObject({ outcome: 'skipped-unchanged', sentRows: '0', vanishedLiveRows: '1' });
+            expect(rounds).toBeLessThanOrEqual(1);
+            expect(server.pending).toEqual({ native: false, rn: false });
+            expect(native.state.local.tasks.find((item) => item.id === 'doomed')?.deletedAt).toBeUndefined();
+            expect(server.table('MindwtrTask').has('doomed')).toBe(false);
+            native.state.local = { ...native.state.local, tasks: native.state.local.tasks.map((item) => (
+                item.id === 'a' ? { ...item, rev: 5, updatedAt: nowIso } : item
+            )) };
+            await native.cycle();
+            expect(await settle(10)).toBeLessThanOrEqual(2);
+            expect(server.ops.filter((op) => op.startsWith('native'))).toEqual(['native save a']);
+            expect(server.pending).toEqual({ native: false, rn: false });
+            native.state.local = { ...native.state.local, tasks: native.state.local.tasks.map((item) => (
+                item.id === 'doomed' ? { ...item, title: 'Edited here', rev: 6, updatedAt: '2026-12-12T12:16:00.000Z' } : item
+            )) };
+            await native.cycle();
+            expect(await settle(10)).toBeLessThanOrEqual(3);
+            expect(server.ops.filter((op) => op === 'native save doomed')).toHaveLength(1);
+            expect(native.state.local.tasks.find((item) => item.id === 'doomed')?.title).toBe('Edited here');
+            expect(server.pending).toEqual({ native: false, rn: false });
+        });
     });
 
     it('rejects an aborted result before any later read, save, delete, or setup call', async () => {

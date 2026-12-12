@@ -47,6 +47,7 @@ export type CloudKitWritePlan = {
     sentRows: number;
     totalRows: number;
     purgedGoneRows: number;
+    vanishedLiveRows: number;
 };
 
 export type CloudKitWriteComparedFields = {
@@ -55,6 +56,7 @@ export type CloudKitWriteComparedFields = {
     totalRows: string;
     deletedRows: string;
     purgedGoneRows: string;
+    vanishedLiveRows: string;
 };
 
 const canonical = (value: unknown): unknown => {
@@ -85,7 +87,7 @@ const versionOf = (row: Record<string, unknown>): string => {
 };
 
 const purgedAtOfEntry = (entry: string): string | undefined => (
-    entry === CONFIRMED_DELETED ? undefined : parseEntry(entry).version.split(PURGED_AT_MARK)[1]
+    isGone(entry) ? undefined : parseEntry(entry).version.split(PURGED_AT_MARK)[1]
 );
 
 const contentOf = (recordType: string, row: Record<string, unknown>): string => (
@@ -110,6 +112,19 @@ const parseEntry = (entry: string): ParsedEntry => {
 const formatEntry = ({ sent, version, server }: ParsedEntry): string =>
     server === undefined ? `${sent}|${version}` : `${sent}|${version}|${server}`;
 
+const isGone = (entry: string | undefined): entry is string => (
+    entry === CONFIRMED_DELETED || entry?.startsWith(`${CONFIRMED_DELETED}|`) === true
+);
+
+const goneMarkFor = (entry: string): string => {
+    if (isGone(entry)) return entry;
+    const { sent, server } = parseEntry(entry);
+    const confirmed = [sent, server].filter((hash): hash is string => !!hash && ![SERVER_MATCHES_SENT, RESEND_ONCE, ACCEPT_SERVER_FORM].includes(hash));
+    return [CONFIRMED_DELETED, ...confirmed].join('|');
+};
+
+const isUnchangedSinceGone = (entry: string, content: string): boolean => entry.split('|').slice(1).includes(content);
+
 const entryFor = (recordType: string, row: Record<string, unknown>, server?: string): string =>
     formatEntry({ sent: contentOf(recordType, row), version: versionFor(recordType, row), server });
 
@@ -117,7 +132,7 @@ const serverEntryFor = (recordType: string, row: Record<string, unknown>): strin
     entryFor(recordType, row, SERVER_MATCHES_SENT);
 
 const reconcileEntry = (recordType: string, entry: string | undefined, row: CloudKitRow): string => {
-    if (!entry || entry === CONFIRMED_DELETED) return serverEntryFor(recordType, row);
+    if (!entry || isGone(entry)) return serverEntryFor(recordType, row);
     const parsed = parseEntry(entry);
     const content = contentOf(recordType, row);
     const sameVersion = parsed.version === versionFor(recordType, row);
@@ -132,7 +147,7 @@ const reconcileEntry = (recordType: string, entry: string | undefined, row: Clou
 };
 
 const matchesSent = (recordType: string, entry: string | undefined, row: CloudKitRow): boolean => {
-    if (!entry || entry === CONFIRMED_DELETED) return false;
+    if (!entry || isGone(entry)) return false;
     const parsed = parseEntry(entry);
     const content = contentOf(recordType, row);
     if (content === parsed.sent || content === parsed.server) return true;
@@ -180,6 +195,7 @@ export const planCloudKitWrite = (
     const deletes: CloudKitWritePlan['deletes'] = [];
     let totalRows = 0;
     let purgedGoneRows = 0;
+    let vanishedLiveRows = 0;
     const expiredBeforeMs = Date.parse(nowIso) - TOMBSTONE_RETENTION_MS;
     const isExpired = (purgedAt: unknown) => typeof purgedAt === 'string' && Date.parse(purgedAt) <= expiredBeforeMs;
     for (const [surface, recordType] of ENTITY_RECORD_TYPES) {
@@ -192,8 +208,12 @@ export const planCloudKitWrite = (
         for (const row of rows) {
             local.add(row.id);
             const entry = known[row.id];
-            if (entry === CONFIRMED_DELETED && row.purgedAt) {
+            if (isGone(entry) && row.purgedAt) {
                 purgedGoneRows += 1;
+                continue;
+            }
+            if (isGone(entry) && isUnchangedSinceGone(entry, contentOf(recordType, row))) {
+                vanishedLiveRows += 1;
                 continue;
             }
             if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType) && isExpired(row.purgedAt)) purged.push(row.id);
@@ -224,6 +244,7 @@ export const planCloudKitWrite = (
         sentRows: saves.reduce((sum, save) => sum + save.rows.length, 0),
         totalRows,
         purgedGoneRows,
+        vanishedLiveRows,
     };
 };
 
@@ -236,6 +257,7 @@ export const describeCloudKitWritePlan = (plan: CloudKitWritePlan): CloudKitWrit
     totalRows: String(plan.totalRows),
     deletedRows: String(plan.deletes.reduce((sum, deletion) => sum + deletion.ids.length, 0)),
     purgedGoneRows: String(plan.purgedGoneRows),
+    vanishedLiveRows: String(plan.vanishedLiveRows),
 });
 
 const withEntries = (
@@ -276,6 +298,7 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
     remote: Readonly<Record<CloudKitDocumentRecordType, readonly unknown[]>>,
 ): CloudKitWriteBaseline => {
     const entries: BaselineEntries = {};
+    const wiped = Object.values(remote).every((rows) => rows.length === 0);
     for (const recordType of Object.keys(remote) as CloudKitDocumentRecordType[]) {
         const known = baseline.entries[recordType] ?? {};
         const next: Record<string, string> = {};
@@ -284,8 +307,10 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
             present.add(row.id);
             next[row.id] = reconcileEntry(recordType, known[row.id], row);
         }
-        for (const id of Object.keys(known)) {
-            if (!present.has(id)) next[id] = CONFIRMED_DELETED;
+        for (const [id, entry] of Object.entries(known)) {
+            if (present.has(id)) continue;
+            if (isGone(entry)) next[id] = entry;
+            else if (!wiped) next[id] = goneMarkFor(entry);
         }
         entries[recordType] = next;
     }
@@ -308,7 +333,7 @@ export const isCloudKitChangeSetOwnUpload = (
     }
     for (const [recordType, ids] of Object.entries(changes.deletedIDs)) {
         const known = baseline.entries[recordType] ?? {};
-        if (!ids.every((id) => known[id] === CONFIRMED_DELETED)) return false;
+        if (!ids.every((id) => isGone(known[id]))) return false;
     }
     return true;
 };
@@ -334,7 +359,7 @@ const SERVER_MATCH_MARK_BYTES = 2;
 const SERVER_FORM_MARK_BYTES = 24;
 
 const roomForServerMark = (entry: string): number => {
-    if (entry === CONFIRMED_DELETED) return 0;
+    if (isGone(entry)) return 0;
     const { server } = parseEntry(entry);
     if (server === undefined) return SERVER_MATCH_MARK_BYTES;
     return server === ACCEPT_SERVER_FORM ? SERVER_FORM_MARK_BYTES : 0;
@@ -378,7 +403,11 @@ export const trimCloudKitWriteBaseline = (
             }
         }
     }
-    candidates.sort((left, right) => (left.updatedAt! < right.updatedAt! ? 1 : left.updatedAt! > right.updatedAt! ? -1 : 0));
+    const isMark = (entry: string) => isGone(entry) || purgedAtOfEntry(entry) !== undefined;
+    candidates.sort((left, right) => (
+        Number(isMark(right.entry)) - Number(isMark(left.entry))
+        || (left.updatedAt! < right.updatedAt! ? 1 : left.updatedAt! > right.updatedAt! ? -1 : 0)
+    ));
     let trimmed = 0;
     for (const candidate of candidates) {
         const cost = entryBytes(candidate.id, candidate.entry);
