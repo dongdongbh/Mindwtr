@@ -1,5 +1,16 @@
 # Performance and stability handoff
 
+## Desktop startup data read at 10k, December 11
+
+[Evidence](desktop-getdata-2026-12-11.md): Linux host, release Benchmark builds of `77768cbe0`, 10k fixture, A/B/B/A.
+Converting task rows looked up each field by name, and rusqlite checks every column name for each lookup: 1,225 checks per
+row, about 455 of the 585 ms `get_data` call. The task read now finds column positions once per query. Warm readiness
+**1069 → 701.5 ms**, `shell_ready` to `local_data_ready` **749.5 → 371 ms**, capture durable **1816 → 1062 ms** and save
+settled **2572 → 1439 ms** (n = 20 per build). Returned tasks hash equal after masking launch stamps.
+**Next:** the save path is the largest lead: each save still reads every task and rewrites `data.json`, and save settled
+is still 1439 ms. About 200 ms of `get_data` remains (about 85 ms is the 3 MB transfer floor). The Windows regional-date
+wait cannot be measured on Linux. The calendar push subscriber diffs every task on each change (about 10 ms per capture).
+
 ## Native iOS host start at scene connection, December 11 (rejected; iOS loop stopped)
 
 [Evidence](native-ios-host-at-launch-2026-12-11.md): starting the core host at scene connection instead of from the root

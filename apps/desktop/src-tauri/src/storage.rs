@@ -2092,7 +2092,41 @@ fn build_fts_query(input: &str) -> Option<String> {
     }
 }
 
+struct ColumnPositions(HashMap<String, usize>);
+
+impl ColumnPositions {
+    fn of(statement: &rusqlite::Statement<'_>) -> Self {
+        let mut positions = HashMap::new();
+        for (position, name) in statement.column_names().into_iter().enumerate() {
+            positions.entry(name.to_string()).or_insert(position);
+        }
+        Self(positions)
+    }
+}
+
+struct PositionedRow<'a, 'stmt> {
+    row: &'a rusqlite::Row<'stmt>,
+    columns: &'a ColumnPositions,
+}
+
+impl PositionedRow<'_, '_> {
+    fn get<N: AsRef<str>, T: rusqlite::types::FromSql>(&self, name: N) -> rusqlite::Result<T> {
+        let name = name.as_ref();
+        match self.columns.0.get(name) {
+            Some(&position) => self.row.get(position),
+            None => self.row.get(name),
+        }
+    }
+}
+
 fn row_to_task_value(row: &rusqlite::Row<'_>) -> Result<Value, rusqlite::Error> {
+    task_value_from_row(&PositionedRow {
+        row,
+        columns: &ColumnPositions::of(row.as_ref()),
+    })
+}
+
+fn task_value_from_row(row: &PositionedRow<'_, '_>) -> Result<Value, rusqlite::Error> {
     let mut map = serde_json::Map::new();
     map.insert("id".to_string(), Value::String(row.get::<_, String>("id")?));
     map.insert(
@@ -4012,8 +4046,12 @@ fn read_sqlite_data_with_settings_validation(
     let mut tasks_stmt = conn
         .prepare("SELECT * FROM tasks")
         .map_err(|e| e.to_string())?;
+    let mut task_columns = None;
     let task_rows = tasks_stmt
-        .query_map([], |row| row_to_task_value(row))
+        .query_map([], |row| {
+            let columns = task_columns.get_or_insert_with(|| ColumnPositions::of(row.as_ref()));
+            task_value_from_row(&PositionedRow { row, columns })
+        })
         .map_err(|e| e.to_string())?;
     let mut tasks: Vec<Value> = Vec::new();
     for row in task_rows {
@@ -4315,7 +4353,17 @@ pub(crate) async fn get_data(
         if require_canonical == Some(true) {
             read_canonical_sqlite_snapshot(&get_db_path(&app))
         } else {
-            load_data_snapshot(&app)
+            static FIRST_READ_LOGGED: std::sync::Once = std::sync::Once::new();
+            let started = std::time::Instant::now();
+            let data = load_data_snapshot(&app)?;
+            FIRST_READ_LOGGED.call_once(|| {
+                let tasks = data["tasks"].as_array().map_or(0, Vec::len);
+                log::info!(
+                    "Desktop data read extra.releaseCheck=v1.4.0/desktop-data-read-columns tasks={tasks} elapsedMs={}",
+                    started.elapsed().as_millis()
+                );
+            });
+            Ok(data)
         }
     })
     .await
@@ -7708,6 +7756,117 @@ mod tests {
             Some(Value::String("2026-06-04T10:00:00.000Z".to_string()))
         );
         assert_eq!(read("ca-next"), None);
+    }
+
+    #[test]
+    fn snapshot_task_rows_map_like_single_row_reads() {
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/task-sync-schema.fixture.json"
+        ))
+        .expect("valid Task schema fixture");
+        let fixture = schema
+            .get("fixture")
+            .and_then(Value::as_object)
+            .expect("Task schema payload")
+            .clone();
+
+        let conn = Connection::open_in_memory().expect("should open in-memory db");
+        conn.execute_batch(SQLITE_SCHEMA)
+            .expect("should create schema");
+        conn.execute_batch("PRAGMA foreign_keys = OFF;")
+            .expect("should disable fixture foreign keys");
+        let full_id = fixture["id"].as_str().expect("fixture id").to_string();
+        upsert_task_row(&conn, &Value::Object(fixture.clone())).expect("full row");
+        upsert_task_row(
+            &conn,
+            &serde_json::json!({
+                "id": "minimal", "title": "Minimal", "status": "inbox",
+                "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"
+            }),
+        )
+        .expect("minimal row");
+        let mut mistyped = fixture.clone();
+        mistyped.insert("id".to_string(), Value::String("mistyped".to_string()));
+        upsert_task_row(&conn, &Value::Object(mistyped)).expect("mistyped row");
+        conn.execute(
+            "UPDATE tasks SET priority = x'00', pushCount = 'many', orderNum = 'first' WHERE id = 'mistyped'",
+            [],
+        )
+        .expect("store values of the wrong type");
+
+        let snapshot = read_sqlite_snapshot(&conn).expect("snapshot read");
+        let snapshot_tasks = snapshot["tasks"].as_array().expect("snapshot tasks");
+        assert_eq!(snapshot_tasks.len(), 3);
+        for task in snapshot_tasks {
+            let id = task["id"].as_str().expect("task id");
+            let single = conn
+                .query_row("SELECT * FROM tasks WHERE id = ?1", [id], row_to_task_value)
+                .expect("single row read");
+            assert_eq!(
+                task, &single,
+                "snapshot and single-row reads differ for {id}"
+            );
+        }
+        let by_id = |id: &str| {
+            snapshot_tasks
+                .iter()
+                .find(|task| task["id"] == id)
+                .expect("task in snapshot")
+                .clone()
+        };
+        assert_eq!(by_id(&full_id), Value::Object(fixture.clone()));
+        let mistyped = by_id("mistyped");
+        for skipped in ["priority", "pushCount", "order", "orderNum"] {
+            assert!(mistyped.get(skipped).is_none(), "{skipped} must be skipped");
+        }
+        assert_eq!(mistyped["title"], fixture["title"]);
+
+        let strict_columns =
+            "id, title, status, relativeStartOffset, recurrence, tags, contexts, checklist, attachments, viewSectionIds, createdAt, updatedAt";
+        let narrowed = conn
+            .query_row(
+                &format!("SELECT {strict_columns} FROM tasks WHERE id = 'minimal'"),
+                [],
+                row_to_task_value,
+            )
+            .expect("narrowed read keeps every strict column");
+        let minimal = by_id("minimal");
+        let mut narrowed_keys: Vec<&String> =
+            narrowed.as_object().expect("narrowed").keys().collect();
+        narrowed_keys.sort();
+        assert_eq!(
+            narrowed_keys,
+            [
+                "contexts",
+                "createdAt",
+                "id",
+                "status",
+                "tags",
+                "title",
+                "updatedAt"
+            ]
+        );
+        for key in narrowed_keys {
+            assert_eq!(narrowed[key], minimal[key]);
+        }
+        assert_eq!(minimal["isFocusedToday"], Value::Bool(false));
+        let uppercase = conn
+            .query_row(
+                "SELECT id AS ID, title AS TITLE, status AS STATUS, relativeStartOffset AS RELATIVESTARTOFFSET, recurrence AS RECURRENCE, tags AS TAGS, contexts AS CONTEXTS, checklist AS CHECKLIST, attachments AS ATTACHMENTS, viewSectionIds AS VIEWSECTIONIDS, createdAt AS CREATEDAT, updatedAt AS UPDATEDAT, priority AS PRIORITY FROM tasks WHERE id = ?1",
+                [&full_id],
+                row_to_task_value,
+            )
+            .expect("column names match without case");
+        assert_eq!(uppercase["priority"], fixture["priority"]);
+        let missing_strict = conn.query_row(
+            "SELECT id, title, status, createdAt, updatedAt FROM tasks WHERE id = 'minimal'",
+            [],
+            row_to_task_value,
+        );
+        assert!(matches!(
+            missing_strict,
+            Err(rusqlite::Error::InvalidColumnName(name)) if name == "relativeStartOffset"
+        ));
     }
 
     #[test]
