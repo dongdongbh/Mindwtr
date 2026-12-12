@@ -239,7 +239,6 @@ export const readRemoteCloudKit = async (): Promise<AppData | null> => {
                     scope: 'cloudkit',
                 });
                 localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY);
-                clearCloudKitWriteBaseline();
                 return await fullFetch(true);
             }
 
@@ -276,14 +275,13 @@ const remoteEmptyRecordTypes = new Set<string>();
 const saveRecordsOfType = async (
     recordType: string,
     records: unknown[],
-): Promise<{ conflictIDs: string[]; savedCount?: number }> => {
-    const assumeNew = remoteEmptyRecordTypes.delete(recordType);
-    return await invokeNative<{ conflictIDs: string[]; savedCount?: number }>('cloudkit_save_records', {
+    assumeNew: boolean,
+): Promise<{ conflictIDs: string[]; savedCount?: number }> =>
+    await invokeNative<{ conflictIDs: string[]; savedCount?: number }>('cloudkit_save_records', {
         recordType,
         recordsJson: JSON.stringify(records),
         assumeNew,
     });
-};
 
 export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
     if (!isCloudKitAvailable()) return;
@@ -308,9 +306,11 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
         });
         if (isCloudKitWritePlanEmpty(plan)) return;
 
+        const typesFoundEmpty = new Set(remoteEmptyRecordTypes);
+        remoteEmptyRecordTypes.clear();
         const saveResults: { conflictIDs: string[]; savedCount?: number }[] = [];
         for (const save of plan.saves) {
-            const result = await saveRecordsOfType(save.recordType, save.rows);
+            const result = await saveRecordsOfType(save.recordType, save.rows, typesFoundEmpty.has(save.recordType));
             saveResults.push(result);
             baseline = recordCloudKitRowsSaved(baseline, save.recordType, save.rows, result.conflictIDs ?? []);
             storeWriteBaseline(baseline);

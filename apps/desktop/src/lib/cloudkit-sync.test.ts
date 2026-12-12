@@ -510,8 +510,12 @@ describe("desktop CloudKit transport", () => {
     let conflictIDs: string[] = [];
     let changesSinceToken: { records: Record<string, Array<Record<string, unknown>>>; deletedIDs: Record<string, string[]> } | null = null;
     let expireToken = false;
+    let failTaskSaveCall: number | null = null;
+    let taskSaveCalls = 0;
 
     const installServer = () => {
+      failTaskSaveCall = null;
+      taskSaveCalls = 0;
       for (const key of Object.keys(remoteRows)) delete remoteRows[key];
       failSaveFor = null;
       conflictIDs = [];
@@ -528,6 +532,10 @@ describe("desktop CloudKit transport", () => {
         if (command === "cloudkit_save_records") {
           const recordType = String(args?.recordType);
           if (failSaveFor === recordType) throw new Error("CloudKit error: Request Rate Limited [retryAfter=79]");
+          if (recordType === RECORD_TYPES.task) {
+            taskSaveCalls += 1;
+            if (taskSaveCalls === failTaskSaveCall) throw new Error("CloudKit error: Request Rate Limited [retryAfter=79]");
+          }
           const saved = JSON.parse(String(args?.recordsJson)) as Array<Record<string, unknown>>;
           const kept = (remoteRows[recordType] ?? []).filter((existing) => !saved.some((next) => next.id === existing.id));
           remoteRows[recordType] = [...kept, ...saved.filter((next) => !conflictIDs.includes(String(next.id)))];
@@ -591,6 +599,27 @@ describe("desktop CloudKit transport", () => {
       expect(changedRowsLines()).toEqual([
         expect.objectContaining({ outcome: "written", sentRows: "1", totalRows: "2402" }),
       ]);
+    });
+
+    it("uploads a first sync of 2,400 records in calls of at most 200 records", async () => {
+      await syncWith(library(Array.from({ length: 2_400 }, (_, index) => row(`task-${index}`))));
+
+      const taskCalls = savedRows().filter((saved) => saved.recordType === RECORD_TYPES.task);
+      expect(taskCalls).toHaveLength(12);
+      expect(taskCalls.every((saved) => saved.ids.length <= 200)).toBe(true);
+    });
+
+    it("resumes a throttled first upload at the chunk that failed", async () => {
+      const tasks = Array.from({ length: 2_400 }, (_, index) => row(`task-${index}`));
+      failTaskSaveCall = 3;
+      await expect(syncWith(library(tasks))).rejects.toThrow("Rate Limited");
+      failTaskSaveCall = null;
+      invoke.mockClear();
+
+      await syncWith(library(tasks));
+
+      const resent = savedRows().filter((saved) => saved.recordType === RECORD_TYPES.task).flatMap((saved) => saved.ids);
+      expect(resent).toEqual(tasks.slice(400).map((task) => task.id));
     });
 
     it("sends a conflicted record again on the next write", async () => {
@@ -670,8 +699,8 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows()).toEqual([]);
     });
 
-    it("forgets what it sent after the change token expires and sends what the full read does not show", async () => {
-      const data = library([row("task-1"), row("task-2")]);
+    it("keeps what it sent after the change token expires and sends only what the full read does not show", async () => {
+      const data = library([row("task-1"), row("task-2"), row("task-3", 1, { purgedAt: stamp(1) })]);
       await syncWith(data);
       expireToken = true;
       remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
@@ -680,6 +709,7 @@ describe("desktop CloudKit transport", () => {
       await syncWith(data);
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
+      expect(writeCommands()).toEqual(["cloudkit_save_records"]);
     });
 
     it("sends every record after the sync backend was switched", async () => {

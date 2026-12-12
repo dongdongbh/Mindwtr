@@ -221,7 +221,7 @@ describe('foreground native CloudKit records adapter', () => {
             const cycle = async (value: AppData) => { await port.read(); await port.write(value); };
             const saves = () => calls.flatMap((request) => request.op === 'saveRecords'
                 ? [{ recordType: request.recordType, ids: (JSON.parse(request.recordsJSON) as { id: string }[]).map((row) => row.id) }] : []);
-            return { remote, state, lines, calls, port, cycle, saves };
+            return { remote, state, lines, calls, port, cycle, saves, call };
         };
         const library = (tasks: AppData['tasks'], settings: AppData['settings'] = { gtd: { autoArchiveDays: 7 } }): AppData => ({
             ...data(), tasks, sections: [], areas: [], people: [], settings,
@@ -243,6 +243,26 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(library(tasks.map((row, index) => (index === 7 ? versioned('task-7', 2) : row))));
             expect(fake.saves()).toEqual([{ recordType: 'MindwtrTask', ids: ['task-7'] }]);
             expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'written', sentRows: '1', totalRows: '2402' })]);
+        });
+
+        it('uploads a first sync of 2,400 records in calls of at most 200 records, and resumes a throttled upload where it stopped', async () => {
+            const fake = server(), tasks = Array.from({ length: 2_400 }, (_, index) => versioned(`task-${index}`));
+            let taskCalls = 0;
+            const original = fake.state;
+            const failing = createNativeCloudKitRecords(async (request, signal) => {
+                if (request.op === 'saveRecords' && request.recordType === 'MindwtrTask' && ++taskCalls === 3) {
+                    throw Object.assign(new Error('CloudKit operation failed'), { retryAfterSeconds: 30 });
+                }
+                return fake.call(request, signal);
+            }, undefined, { baselineStore: { load: async () => original.stored, save: async (value) => { original.stored = value; } } });
+            await failing.read();
+            await expect(failing.write(library(tasks))).rejects.toThrow('retryAfter=30');
+            fake.calls.length = 0;
+            await fake.cycle(library(tasks));
+            const taskSaves = fake.saves().filter((save) => save.recordType === 'MindwtrTask');
+            expect(taskSaves.every((save) => save.ids.length <= 200)).toBe(true);
+            expect(taskSaves.flatMap((save) => save.ids)).toEqual(tasks.slice(400).map((row) => row.id));
+            expect(taskSaves).toHaveLength(10);
         });
 
         it('sends the records of a conflicted type again on the next write', async () => {
@@ -443,18 +463,20 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
         });
 
-        it('forgets what it sent and learns the server again from a full read after the read position expires', async () => {
-            const fake = server(), value = library([versioned('a')]);
+        it('keeps what it sent and learns the server again from a full read after the read position expires', async () => {
+            const fake = server(), value = library([versioned('a'), { ...versioned('gone'), purgedAt: '2026-12-01T00:00:00.000Z' }]);
             await fake.cycle(value);
+            const position = fake.state.position;
             fake.state.expired = true;
             fake.reset();
             await fake.port.read();
             fake.state.expired = false;
             await fake.port.write(value);
-            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: btoa('3') });
+            expect(fake.calls[0]).toEqual({ op: 'fetchChanges', changeToken: position });
             expect(fake.calls[1]).toEqual({ op: 'fetchChanges', changeToken: null });
             expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
             expect(fake.saves()).toEqual([]);
+            expect(fake.ops()).not.toContain('deleteRecords');
             expect(fake.reads).toEqual([{ outcome: 'token-expired' }]);
         });
 

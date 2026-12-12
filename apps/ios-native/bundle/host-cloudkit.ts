@@ -143,10 +143,9 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
         }));
         return remote;
     };
-    const forgetServerState = async (): Promise<void> => {
+    const forgetReadPosition = async (): Promise<void> => {
         uncommittedPosition = undefined;
         await positionStore.clear();
-        await storeBaseline(emptyCloudKitWriteBaseline());
     };
     const startingPosition = async (signal: AbortSignal): Promise<string | undefined> => {
         try {
@@ -198,12 +197,12 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
                 changes = changeSet(await request({ op: 'fetchChanges', changeToken: saved }, signal));
             } catch (error) {
                 if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
-                await forgetServerState();
+                await forgetReadPosition();
                 await done({ op: 'ensureZone' }, signal);
                 return readEverything(signal, 'zone-gone');
             }
             if (changes.tokenExpired) {
-                await forgetServerState();
+                await forgetReadPosition();
                 return readEverything(signal, 'token-expired');
             }
             if (changes.changeToken) uncommittedPosition = changes.changeToken;

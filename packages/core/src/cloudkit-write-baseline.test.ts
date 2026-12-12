@@ -134,4 +134,12 @@ describe('CloudKit write baseline (#1667)', () => {
             })).toBe(true);
         });
     });
+
+    it('plans saves in chunks of at most 200 records so each confirmed chunk can be recorded (#1667 review B)', () => {
+        const tasks = Array.from({ length: 2_401 }, (_, index) => row(`t-${index}`));
+        const plan = planCloudKitWrite({ tasks }, emptyCloudKitWriteBaseline(), at);
+        expect(plan.saves.map((save) => save.rows.length)).toEqual([...Array(12).fill(200), 1]);
+        expect(plan.saves.flatMap((save) => save.rows.map((saved) => saved.id))).toEqual(tasks.map((task) => task.id));
+        expect(plan.sentRows).toBe(2_401);
+    });
 });

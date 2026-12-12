@@ -14,6 +14,7 @@ const ENTITY_RECORD_TYPES = [
 ] as const;
 const PURGE_DELETED_RECORD_TYPES = new Set<string>(['MindwtrTask', 'MindwtrProject']);
 const CONFIRMED_DELETED = 'deleted';
+export const CLOUDKIT_SAVE_CHUNK_ROWS = 200;
 const BASELINE_FORMAT_VERSION = 1;
 
 export type CloudKitEntityRecordType = typeof ENTITY_RECORD_TYPES[number][1];
@@ -175,7 +176,9 @@ export const planCloudKitWrite = (
             if (!entry || parseEntry(entry).sent !== contentOf(recordType, row)) changed.push(row);
             if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType)) purged.push(row.id);
         }
-        if (changed.length) saves.push({ recordType, rows: changed });
+        for (let start = 0; start < changed.length; start += CLOUDKIT_SAVE_CHUNK_ROWS) {
+            saves.push({ recordType, rows: changed.slice(start, start + CLOUDKIT_SAVE_CHUNK_ROWS) });
+        }
         if (purged.length) deletes.push({ recordType, ids: purged });
     }
     const settings = document.settings;
