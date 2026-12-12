@@ -52,6 +52,23 @@ describe('CloudKit write baseline (#1667)', () => {
         expect(planCloudKitWrite({ tasks: [row('a', 3)] }, reread, at).saves).toHaveLength(1);
     });
 
+    it('does not save and delete a purged record again after another device saved and deleted it', () => {
+        const purged = row('a', 2, { deletedAt: at, purgedAt: at });
+        for (const before of [emptyCloudKitWriteBaseline(), recordCloudKitRowsDeleted(emptyCloudKitWriteBaseline(), 'MindwtrTask', ['a'])]) {
+            const peerSaved = reconcileCloudKitWriteBaselineWithFullRead(before, { ...noRemote, MindwtrTask: [purged] });
+            const peerDeleted = reconcileCloudKitWriteBaselineWithFullRead(peerSaved, noRemote);
+            expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [purged] }, peerDeleted, at))).toBe(true);
+            expect(planCloudKitWrite({ tasks: [row('a', 3)] }, peerDeleted, at).saves).toHaveLength(1);
+        }
+    });
+
+    it('sends a live row again after a full read no longer finds its record', () => {
+        const saved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a')]);
+        const gone = reconcileCloudKitWriteBaselineWithFullRead(saved, noRemote);
+        expect(planCloudKitWrite({ tasks: [row('a')] }, gone, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a')] }]);
+        expect(isCloudKitChangeSetOwnUpload(gone, { records: { MindwtrTask: [row('a')] }, deletedIDs: {} })).toBe(false);
+    });
+
     it('learns what a full read shows, so a record another device wrote is not sent back', () => {
         const learned = reconcileCloudKitWriteBaselineWithFullRead(emptyCloudKitWriteBaseline(), {
             ...noRemote,

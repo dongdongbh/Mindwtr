@@ -43,6 +43,7 @@ export type CloudKitWritePlan = {
     deletes: { recordType: CloudKitEntityRecordType; ids: string[] }[];
     sentRows: number;
     totalRows: number;
+    purgedGoneRows: number;
 };
 
 export type CloudKitWriteComparedFields = {
@@ -50,6 +51,7 @@ export type CloudKitWriteComparedFields = {
     sentRows: string;
     totalRows: string;
     deletedRows: string;
+    purgedGoneRows: string;
 };
 
 const canonical = (value: unknown): unknown => {
@@ -167,6 +169,7 @@ export const planCloudKitWrite = (
     const saves: CloudKitWritePlan['saves'] = [];
     const deletes: CloudKitWritePlan['deletes'] = [];
     let totalRows = 0;
+    let purgedGoneRows = 0;
     for (const [surface, recordType] of ENTITY_RECORD_TYPES) {
         const known = baseline.entries[recordType] ?? {};
         const rows = (document[surface] ?? []).filter(isRow);
@@ -175,7 +178,10 @@ export const planCloudKitWrite = (
         const purged: string[] = [];
         for (const row of rows) {
             const entry = known[row.id];
-            if (entry === CONFIRMED_DELETED && row.purgedAt) continue;
+            if (entry === CONFIRMED_DELETED && row.purgedAt) {
+                purgedGoneRows += 1;
+                continue;
+            }
             if (!entry || parseEntry(entry).sent !== contentOf(recordType, row)) changed.push(row);
             if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType)) purged.push(row.id);
         }
@@ -198,6 +204,7 @@ export const planCloudKitWrite = (
         deletes,
         sentRows: saves.reduce((sum, save) => sum + save.rows.length, 0),
         totalRows,
+        purgedGoneRows,
     };
 };
 
@@ -209,6 +216,7 @@ export const describeCloudKitWritePlan = (plan: CloudKitWritePlan): CloudKitWrit
     sentRows: String(plan.sentRows),
     totalRows: String(plan.totalRows),
     deletedRows: String(plan.deletes.reduce((sum, deletion) => sum + deletion.ids.length, 0)),
+    purgedGoneRows: String(plan.purgedGoneRows),
 });
 
 const withEntries = (
@@ -257,8 +265,8 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
             present.add(row.id);
             next[row.id] = reconcileEntry(recordType, known[row.id], row);
         }
-        for (const [id, entry] of Object.entries(known)) {
-            if (entry === CONFIRMED_DELETED && !present.has(id)) next[id] = entry;
+        for (const id of Object.keys(known)) {
+            if (!present.has(id)) next[id] = CONFIRMED_DELETED;
         }
         entries[recordType] = next;
     }

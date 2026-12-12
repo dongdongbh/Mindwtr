@@ -647,6 +647,24 @@ describe("desktop CloudKit transport", () => {
         .toEqual([["task-2"]]);
     });
 
+    it("sends nothing back after an older device saves a purged record and then deletes it", async () => {
+      await syncWith(library([row("task-1"), row("task-2")]));
+      const tombstone = row("task-2", 2, { deletedAt: stamp(2), purgedAt: stamp(2) });
+      remoteRows[RECORD_TYPES.task] = [row("task-1"), tombstone];
+      changesSinceToken = { records: { [RECORD_TYPES.task]: [tombstone] }, deletedIDs: {} };
+      await readRemoteCloudKit();
+      commitCloudKitChangeToken();
+      remoteRows[RECORD_TYPES.task] = [row("task-1")];
+      changesSinceToken = { records: {}, deletedIDs: { [RECORD_TYPES.task]: ["task-2"] } };
+      invoke.mockClear();
+      logInfo.mockClear();
+
+      await syncWith(library([row("task-1"), tombstone]));
+
+      expect(writeCommands()).toEqual([]);
+      expect(changedRowsLines()).toEqual([expect.objectContaining({ outcome: "skipped-unchanged", sentRows: "0", deletedRows: "0", purgedGoneRows: "1" })]);
+    });
+
     it("sends a conflicted record again on the next write", async () => {
       const data = library([row("task-1"), row("task-2")]);
       conflictIDs = ["task-1"];
