@@ -772,6 +772,7 @@ export const frOverrides: Record<string, string> = {
         'board.dragTask': 'Déplacer la tâche',
         'board.delete': 'Supprimer',
         'board.showColumn': 'Afficher la colonne {column} ({count} tâches)',
+        'board.showColumnSingular': 'Afficher la colonne {column} ({count} tâche)',
         'board.hideColumn': 'Masquer la colonne {column}',
 
 
@@ -2571,6 +2572,7 @@ export const frOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Déplacer vers un projet…",
     "projects.moveSectionTitle": "Déplacer la section vers un projet",
     "projects.moveSectionSummary": "Déplacer « {{section}} » ({{count}} tâches) vers {{destination}}.",
+    "projects.moveSectionSummarySingular": "Déplacer « {{section}} » ({{count}} tâche) vers {{destination}}.",
     "projects.moveSectionSuccess": "« {{section}} » déplacée vers {{destination}}",
     "projects.moveSectionNoDestinations": "Aucun autre projet disponible.",
     "projects.moveSectionFailed": "Impossible de déplacer la section.",

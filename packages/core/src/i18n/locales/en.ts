@@ -142,7 +142,7 @@ export const en: Record<string, string> = {
     'settings.archiveRetentionConfirmTitle': "Change archive retention?",
     'settings.archiveRetentionConfirmDescription': 'After {days} days, eligible archived items will be permanently removed from this library. The final selection is checked again when cleanup runs.',
     'settings.archiveRetentionConfirmAction': "Apply retention",
-    'settings.archiveRetentionCounts': 'Eligible now: {tasks} tasks, {projects} projects, {sections} sections.',
+    'settings.archiveRetentionCounts': 'Eligible now: tasks {tasks}, projects {projects}, sections {sections}.',
     'settings.archiveRetentionLegacyCount': '{count} older archived tasks or projects without a date will start a fresh full period.',
     'settings.archiveRetentionCandidates': 'Currently eligible items:',
     'settings.archiveRetentionNoCandidates': 'No items are eligible now.',
@@ -910,6 +910,7 @@ export const en: Record<string, string> = {
         'board.dragTask': 'Drag task',
         'board.delete': 'Delete',
         'board.showColumn': 'Show {column} column ({count} tasks)',
+        'board.showColumnSingular': 'Show {column} column ({count} task)',
         'board.hideColumn': 'Hide {column} column',
 
 
@@ -1099,6 +1100,7 @@ export const en: Record<string, string> = {
         'projects.convertChooseDestination': 'Choose a project',
         'projects.convertSectionName': 'Section name',
         'projects.convertSummary': 'Move {{count}} tasks ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.',
+        'projects.convertSummarySingular': 'Move {{count}} task ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.',
         'projects.convertNotes': 'Project notes become section notes.',
         'projects.convertArea': 'Moved tasks use the destination Area: {{area}}.',
         'projects.convertColor': 'The source project color is not carried to the section.',
@@ -3219,6 +3221,7 @@ export const en: Record<string, string> = {
     "projects.moveSectionToProject": "Move to project…",
     "projects.moveSectionTitle": "Move section to project",
     "projects.moveSectionSummary": "Move \"{{section}}\" ({{count}} tasks) to {{destination}}.",
+    "projects.moveSectionSummarySingular": "Move \"{{section}}\" ({{count}} task) to {{destination}}.",
     "projects.moveSectionSuccess": "Moved \"{{section}}\" to {{destination}}",
     "projects.moveSectionNoDestinations": "No other projects available.",
     "projects.moveSectionFailed": "Could not move section.",

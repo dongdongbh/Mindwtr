@@ -806,6 +806,7 @@ export const viOverrides: Record<string, string> = {
         'board.dragTask': 'Kéo nhiệm vụ',
         'board.delete': 'Xóa',
         'board.showColumn': 'Hiện cột {column} ({count} nhiệm vụ)',
+        'board.showColumnSingular': 'Hiện cột {column} ({count} nhiệm vụ)',
         'board.hideColumn': 'Ẩn cột {column}',
 
 
@@ -2747,6 +2748,7 @@ export const viOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Chuyển sang dự án…",
     "projects.moveSectionTitle": "Chuyển phần sang dự án",
     "projects.moveSectionSummary": "Chuyển \"{{section}}\" ({{count}} tác vụ) sang {{destination}}.",
+    "projects.moveSectionSummarySingular": "Chuyển \"{{section}}\" ({{count}} tác vụ) sang {{destination}}.",
     "projects.moveSectionSuccess": "Đã chuyển \"{{section}}\" sang {{destination}}",
     "projects.moveSectionNoDestinations": "Không có dự án nào khác.",
     "projects.moveSectionFailed": "Không thể chuyển phần.",

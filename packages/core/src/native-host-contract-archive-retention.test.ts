@@ -234,7 +234,7 @@ describe('native host contract: separate Archive retention card', () => {
         expect(value(host.getArchiveRetentionReview({ days: 30 })).review).toEqual({
             days: 30, title: t('settings.archiveRetentionConfirmTitle'),
             description: t('settings.archiveRetentionConfirmDescription').replace('{days}', '30'),
-            counts: 'Eligible now: 1 tasks, 0 projects, 0 sections.',
+            counts: 'Eligible now: tasks 1, projects 0, sections 0.',
             legacy: t('settings.archiveRetentionLegacyCount').replace('{count}', '0'),
             heading: t('settings.archiveRetentionCandidates'), lines: [`${t('calendar.tasks')}: Title old`],
             cancel: t('common.cancel'), confirm: t('settings.archiveRetentionConfirmAction'),

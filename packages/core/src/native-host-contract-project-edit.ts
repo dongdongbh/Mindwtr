@@ -593,7 +593,7 @@ export function createProjectEditMethods(deps: {
                 destinations,
                 preview: preview?.ok && destination ? {
                     named: word('projects.convertNamedSection', { name: input.title.trim() }),
-                    lines: [word('projects.convertSummary', { count: preview.taskCount, completed: preview.completedCount, archived: preview.archivedCount,
+                    lines: [word(preview.taskCount === 1 ? 'projects.convertSummarySingular' : 'projects.convertSummary', { count: preview.taskCount, completed: preview.completedCount, archived: preview.archivedCount,
                         source: preview.sourceTitle, destination: preview.destinationTitle }),
                     ...(source?.supportNotes ? [word('projects.convertNotes')] : []),
                     word('projects.convertArea', { area: area?.name ?? word('projects.noArea') }),
@@ -636,7 +636,7 @@ export function createProjectEditMethods(deps: {
                 },
                 destinations,
                 preview: preview?.ok && input.destinationId ? {
-                    summary: word('projects.moveSectionSummary', {
+                    summary: word(preview.taskCount === 1 ? 'projects.moveSectionSummarySingular' : 'projects.moveSectionSummary', {
                         section: preview.sectionTitle,
                         count: preview.taskCount,
                         destination: preview.destinationTitle,

@@ -892,6 +892,7 @@ export const idOverrides: Record<string, string> = {
     'board.dragTask': 'Seret tugas',
     'board.delete': 'Hapus',
     'board.showColumn': 'Tampilkan kolom {column} ({count} tugas)',
+    'board.showColumnSingular': 'Tampilkan kolom {column} ({count} tugas)',
     'board.hideColumn': 'Sembunyikan kolom {column}',
 
     'calendar.title': 'Kalender',
@@ -1079,6 +1080,7 @@ export const idOverrides: Record<string, string> = {
     'projects.convertChooseDestination': 'Pilih proyek',
     'projects.convertSectionName': 'Nama bagian',
     'projects.convertSummary': 'Pindahkan {{count}} tugas ({{completed}} selesai, {{archived}} diarsipkan) dari {{source}} ke {{destination}}.',
+    'projects.convertSummarySingular': 'Pindahkan {{count}} tugas ({{completed}} selesai, {{archived}} diarsipkan) dari {{source}} ke {{destination}}.',
     'projects.convertNotes': 'Catatan proyek berubah menjadi catatan bagian.',
     'projects.convertArea': 'Tugas yang dipindahkan mengikuti Area tujuan: {{area}}.',
     'projects.convertColor': 'Warna proyek asal tidak dibawa ke bagian.',
@@ -3182,6 +3184,7 @@ export const idOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Pindahkan ke proyek…",
     "projects.moveSectionTitle": "Pindahkan bagian ke proyek",
     "projects.moveSectionSummary": "Pindahkan \"{{section}}\" ({{count}} tugas) ke {{destination}}.",
+    "projects.moveSectionSummarySingular": "Pindahkan \"{{section}}\" ({{count}} tugas) ke {{destination}}.",
     "projects.moveSectionSuccess": "\"{{section}}\" dipindahkan ke {{destination}}",
     "projects.moveSectionNoDestinations": "Tidak ada proyek lain yang tersedia.",
     "projects.moveSectionFailed": "Gagal memindahkan bagian.",

@@ -188,6 +188,15 @@ describe('native project to section conversion (UI-18)', () => {
         expect(options.destinations.map((row) => row.id)).toEqual(['destination']);
         expect(options.destinations[0]).toMatchObject({ summary: 'Move 2 tasks (1 done, 0 archived) from Source into Destination.',
             areaLine: 'Moved tasks use the destination Area: No area.', revision: destinationRevision('destination') });
+        const single = await open({ ...sectionFixture(), tasks: [task('b', { projectId: 'source', order: 0 })] });
+        const singleSummary = () => unwrap(single.host.getProjectToSectionConversionOptions({ projectId: 'source', projectRevision: destinationRevision('source') })).destinations[0].summary;
+        expect(singleSummary()).toBe('Move 1 task (0 done, 0 archived) from Source into Destination.');
+        unwrap(await single.host.setLanguage({ storedLanguage: 'uk', systemLocale: 'uk-UA' }));
+        expect(singleSummary()).toBe('Перемістіть 1 завдання (0 виконано, 0 заархівовано) із Source у Destination.');
+        const five = await open({ ...sectionFixture(), tasks: [0, 1, 2, 3, 4].map((order) => task(`t${order}`, { projectId: 'source', order })) });
+        unwrap(await five.host.setLanguage({ storedLanguage: 'uk', systemLocale: 'uk-UA' }));
+        expect(unwrap(five.host.getProjectToSectionConversionOptions({ projectId: 'source', projectRevision: destinationRevision('source') })).destinations[0].summary)
+            .toBe('Перемістіть 5 завдань (0 виконано, 0 заархівовано) із Source у Destination.');
         const blocked = await open(sectionFixture({ tagIds: ['#tag'] }));
         expect(unwrap(blocked.host.getProjectToSectionConversionOptions({ projectId: 'source', projectRevision: destinationRevision('source') })))
             .toMatchObject({ blockedMessage: 'Remove this project’s tags first.', destinations: [] });

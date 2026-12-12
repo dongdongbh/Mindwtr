@@ -107,7 +107,9 @@ export function ProjectToSectionModal({ visible, source, projects, onClose, onSu
                             style={[styles.linkModalInput, { color: tc.text, borderColor: tc.border, backgroundColor: tc.inputBg }]} />
                     </> : null}
                     {shownPreview && <View style={{ gap: 8, paddingVertical: 12 }}>
-                        <Text style={{ color: tc.text }}>{formatI18nTemplate(tFallback(t, 'projects.convertSummary', 'Move {{count}} tasks ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.'), {
+                        <Text style={{ color: tc.text }}>{formatI18nTemplate(shownPreview.taskCount === 1
+                            ? tFallback(t, 'projects.convertSummarySingular', 'Move {{count}} task ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.')
+                            : tFallback(t, 'projects.convertSummary', 'Move {{count}} tasks ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.'), {
                             count: shownPreview.taskCount, completed: shownPreview.completedCount, archived: shownPreview.archivedCount,
                             source: shownPreview.sourceTitle, destination: shownPreview.destinationTitle,
                         })}</Text>

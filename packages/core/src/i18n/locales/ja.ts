@@ -912,6 +912,7 @@ export const jaOverrides: Record<string, string> = {
         'board.dragTask': 'タスクをドラッグ',
         'board.delete': '削除',
         'board.showColumn': '{column}列を表示（{count}件のタスク）',
+        'board.showColumnSingular': '{column}列を表示（{count}件のタスク）',
         'board.hideColumn': '{column}列を非表示',
 
 
@@ -1101,6 +1102,7 @@ export const jaOverrides: Record<string, string> = {
         "projects.convertChooseDestination": "プロジェクトを選択してください",
         "projects.convertSectionName": "セクション名",
         "projects.convertSummary": "{{count}} タスク ({{completed}} 完了、{{archived}} アーカイブ済み) を {{source}} から {{destination}} に移動します。",
+        "projects.convertSummarySingular": "{{count}} タスク ({{completed}} 完了、{{archived}} アーカイブ済み) を {{source}} から {{destination}} に移動します。",
         "projects.convertNotes": "プロジェクト ノートはセクション ノートになります。",
         "projects.convertArea": "移動されたタスクは、宛先エリア: {{area}} を使用します。",
         "projects.convertColor": "ソース プロジェクトの色はセクションには引き継がれません。",
@@ -3211,6 +3213,7 @@ export const jaOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "プロジェクトへ移動…",
     "projects.moveSectionTitle": "セクションをプロジェクトへ移動",
     "projects.moveSectionSummary": "「{{section}}」（{{count}}件のタスク）を{{destination}}へ移動します。",
+    "projects.moveSectionSummarySingular": "「{{section}}」（{{count}}件のタスク）を{{destination}}へ移動します。",
     "projects.moveSectionSuccess": "「{{section}}」を{{destination}}へ移動しました",
     "projects.moveSectionNoDestinations": "他に利用可能なプロジェクトがありません。",
     "projects.moveSectionFailed": "セクションを移動できませんでした。",

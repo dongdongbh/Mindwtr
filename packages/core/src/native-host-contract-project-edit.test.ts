@@ -208,7 +208,7 @@ describe('project to section', () => {
             destinations: [{ id: 'd', title: 'Home' }], preview: null, blocked: null } });
         const picked = host.getProjectToSectionOptions({ projectId: 'p', destinationId: 'd', title: ' Kitchen ' });
         expect(picked).toMatchObject({ ok: true, value: { blocked: null, preview: { named: 'New section: Kitchen',
-            lines: expect.arrayContaining(['Move 1 tasks (0 done, 0 archived) from Kitchen into Home.', 'The source project moves to Trash. Already-deleted tasks stay in Trash.']) } } });
+            lines: expect.arrayContaining(['Move 1 task (0 done, 0 archived) from Kitchen into Home.', 'The source project moves to Trash. Already-deleted tasks stay in Trash.']) } } });
         const { host: tagged } = await open({ projects: [project('p'), project('d')] });
         expect(tagged.getProjectToSectionOptions({ projectId: 'p', destinationId: null, title: 'Kitchen' }))
             .toMatchObject({ ok: true, value: { row: { eligible: false, blocked: 'Remove this project’s tags first.' }, destinations: [] } });
@@ -576,5 +576,24 @@ describe('Manage areas sheet Delete (#1263 review 2a)', () => {
         expect(await host.deleteManageItem({ requestId: uuid(201), target: row.delete, ifUnused: true })).toEqual({ ok: true, value: { changed: true } });
         await flushPendingSave();
         expect(data().areas.find((item) => item.id === 'a')?.deletedAt).toBeDefined();
+    });
+});
+
+describe('section move to project', () => {
+    const tasks = (count: number) => Array.from({ length: count }, (_, index) => ({
+        id: `t${index}`, title: 'Wash', status: 'next', projectId: 'p', sectionId: 's1', tags: [], contexts: [], createdAt: at, updatedAt: at,
+    }));
+    const summary = async (count: number, language: string) => {
+        const { host } = await open({ projects: [project('p'), project('d', { title: 'Home' })], sections: [section('s1', 0)], tasks: tasks(count) as never });
+        expect(await host.setLanguage({ storedLanguage: language, systemLocale: language })).toMatchObject({ ok: true });
+        const options = host.getSectionMoveToProjectOptions({ projectId: 'p', sectionId: 's1', destinationId: 'd' }) as { value: { preview: { summary: string } } };
+        return options.value.preview.summary;
+    };
+
+    it('counts one task in the singular and keeps every other count as before', async () => {
+        expect(await summary(1, 'en')).toBe('Move "s1" (1 task) to Home.');
+        expect(await summary(2, 'en')).toBe('Move "s1" (2 tasks) to Home.');
+        expect(await summary(1, 'ru')).toBe('Переместить «s1» (1 задача) в Home.');
+        expect(await summary(5, 'ru')).toBe('Переместить «s1» (5 задач) в Home.');
     });
 });

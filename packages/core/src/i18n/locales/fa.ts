@@ -899,6 +899,7 @@ export const faOverrides: Record<string, string> = {
         'board.dragTask': 'کشیدن کار',
         'board.delete': 'حذف',
         'board.showColumn': 'نمایش ستون {column} ({count} کار)',
+        'board.showColumnSingular': 'نمایش ستون {column} ({count} کار)',
         'board.hideColumn': 'پنهان کردن ستون {column}',
 
         'calendar.title': 'تقویم',
@@ -1086,6 +1087,7 @@ export const faOverrides: Record<string, string> = {
         "projects.convertChooseDestination": "یک پروژه را انتخاب کنید",
         "projects.convertSectionName": "نام بخش",
         "projects.convertSummary": "{{count}} کار ({{completed}} انجام شد، {{archived}} بایگانی شد) را از {{source}} به {{destination}} منتقل کنید.",
+        "projects.convertSummarySingular": "{{count}} کار ({{completed}} انجام شد، {{archived}} بایگانی شد) را از {{source}} به {{destination}} منتقل کنید.",
         "projects.convertNotes": "یادداشت های پروژه به یادداشت های بخش تبدیل می شوند.",
         "projects.convertArea": "کارهای جابجا شده از ناحیه مقصد استفاده می کنند: {{area}}.",
         "projects.convertColor": "رنگ پروژه منبع به بخش منتقل نمی شود.",
@@ -3178,6 +3180,7 @@ export const faOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "انتقال به پروژه…",
     "projects.moveSectionTitle": "انتقال بخش به پروژه",
     "projects.moveSectionSummary": "انتقال «{{section}}» ({{count}} کار) به {{destination}}.",
+    "projects.moveSectionSummarySingular": "انتقال «{{section}}» ({{count}} کار) به {{destination}}.",
     "projects.moveSectionSuccess": "«{{section}}» به {{destination}} منتقل شد",
     "projects.moveSectionNoDestinations": "پروژه دیگری در دسترس نیست.",
     "projects.moveSectionFailed": "انتقال بخش ناموفق بود.",

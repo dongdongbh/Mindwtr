@@ -626,7 +626,7 @@ describe('BoardView', () => {
             const hideButton = getByRole('button', { name: 'Hide Next Actions column' });
             hideButton.focus();
             fireEvent.click(hideButton);
-            const strip = getByRole('button', { name: 'Show Next Actions column (1 tasks)' });
+            const strip = getByRole('button', { name: 'Show Next Actions column (1 task)' });
             expect(strip).toHaveAttribute('aria-expanded', 'false');
             expect(strip).toHaveFocus();
             expect(queryByText('Write report')).not.toBeInTheDocument();
@@ -647,7 +647,7 @@ describe('BoardView', () => {
             const second = renderWithProviders();
             expect(second.getByRole('button', { name: 'Hide Completed column' })).toHaveAttribute('aria-expanded', 'true');
             expect(second.getByText('Alpha finished')).toBeInTheDocument();
-            expect(second.getByRole('button', { name: 'Show Next Actions column (1 tasks)' })).toBeInTheDocument();
+            expect(second.getByRole('button', { name: 'Show Next Actions column (1 task)' })).toBeInTheDocument();
         });
 
         it('keeps fold choices when the filters panel is toggled', () => {
@@ -681,7 +681,7 @@ describe('BoardView', () => {
 
             fireEvent.change(getByRole('textbox', { name: /search task titles/i }), { target: { value: 'alpha' } });
 
-            expect(getByRole('button', { name: 'Show Completed column (1 tasks)' })).toBeInTheDocument();
+            expect(getByRole('button', { name: 'Show Completed column (1 task)' })).toBeInTheDocument();
         });
 
         it('preserves folded column count badge and renders boardOrder-sorted cards once unfolded', () => {

@@ -87,7 +87,9 @@ export function ProjectToSectionDialog({ source, projects, onCancel, onSuccess, 
                 </label>
             </> : null}
             {shownPreview && <div className="space-y-2 text-sm">
-                <p>{formatI18nTemplate(tFallback(t, 'projects.convertSummary', 'Move {{count}} tasks ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.'), {
+                <p>{formatI18nTemplate(shownPreview.taskCount === 1
+                    ? tFallback(t, 'projects.convertSummarySingular', 'Move {{count}} task ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.')
+                    : tFallback(t, 'projects.convertSummary', 'Move {{count}} tasks ({{completed}} done, {{archived}} archived) from {{source}} into {{destination}}.'), {
                     count: shownPreview.taskCount,
                     completed: shownPreview.completedCount,
                     archived: shownPreview.archivedCount,

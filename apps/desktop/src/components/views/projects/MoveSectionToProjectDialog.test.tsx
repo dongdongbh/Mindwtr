@@ -48,7 +48,7 @@ describe('MoveSectionToProjectDialog', () => {
         expect(screen.getByRole('option', { name: 'Destination' })).toBeInTheDocument();
 
         fireEvent.change(select, { target: { value: 'p-dst' } });
-        expect(screen.getByText('Move "Phase 2" (1 tasks) to Destination.')).toBeInTheDocument();
+        expect(screen.getByText('Move "Phase 2" (1 task) to Destination.')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Move to project…' }));
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
@@ -67,7 +67,7 @@ describe('MoveSectionToProjectDialog', () => {
         );
 
         fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p-dst' } });
-        expect(screen.getByText('Move "Phase 2" (1 tasks) to Destination.')).toBeInTheDocument();
+        expect(screen.getByText('Move "Phase 2" (1 task) to Destination.')).toBeInTheDocument();
 
         const extraTask: Task = { ...task, id: 't-2', title: 'Verify' };
         act(() => {

@@ -766,7 +766,9 @@ export function BoardView() {
                                         folded={foldedColumnSet.has(col.id)}
                                         onToggleFold={toggleColumnFold}
                                         showColumnLabel={formatI18nTemplate(
-                                            tFallback(t, 'board.showColumn', 'Show {column} column ({count} tasks)'),
+                                            columnCount === 1
+                                                ? tFallback(t, 'board.showColumnSingular', 'Show {column} column ({count} task)')
+                                                : tFallback(t, 'board.showColumn', 'Show {column} column ({count} tasks)'),
                                             { column: col.label, count: columnCount },
                                         )}
                                         hideColumnLabel={formatI18nTemplate(

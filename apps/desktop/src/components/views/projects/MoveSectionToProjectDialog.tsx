@@ -108,7 +108,9 @@ export function MoveSectionToProjectDialog({ section, projects, onCancel, onSucc
                 {shownPreview && (
                     <p className="text-sm text-muted-foreground">
                         {formatI18nTemplate(
-                            tFallback(t, 'projects.moveSectionSummary', 'Move "{{section}}" ({{count}} tasks) to {{destination}}.'),
+                            shownPreview.taskCount === 1
+                                ? tFallback(t, 'projects.moveSectionSummarySingular', 'Move "{{section}}" ({{count}} task) to {{destination}}.')
+                                : tFallback(t, 'projects.moveSectionSummary', 'Move "{{section}}" ({{count}} tasks) to {{destination}}.'),
                             {
                                 section: shownPreview.sectionTitle,
                                 count: shownPreview.taskCount,

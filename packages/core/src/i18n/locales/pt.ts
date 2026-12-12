@@ -682,6 +682,7 @@ export const ptOverrides: Record<string, string> = {
         'board.dragTask': 'Arrastar tarefa',
         'board.delete': 'Excluir',
         'board.showColumn': 'Mostrar coluna {column} ({count} tarefas)',
+        'board.showColumnSingular': 'Mostrar coluna {column} ({count} tarefa)',
         'board.hideColumn': 'Ocultar coluna {column}',
 
 
@@ -1965,6 +1966,7 @@ export const ptOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Mover para projeto…",
     "projects.moveSectionTitle": "Mover seção para projeto",
     "projects.moveSectionSummary": "Mover \"{{section}}\" ({{count}} tarefas) para {{destination}}.",
+    "projects.moveSectionSummarySingular": "Mover \"{{section}}\" ({{count}} tarefa) para {{destination}}.",
     "projects.moveSectionSuccess": "\"{{section}}\" movida para {{destination}}",
     "projects.moveSectionNoDestinations": "Nenhum outro projeto disponível.",
     "projects.moveSectionFailed": "Não foi possível mover a seção.",

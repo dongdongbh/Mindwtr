@@ -745,6 +745,7 @@ export const deOverrides: Record<string, string> = {
         'board.dragTask': 'Aufgabe verschieben',
         'board.delete': 'Löschen',
         'board.showColumn': 'Spalte {column} anzeigen ({count} Aufgaben)',
+        'board.showColumnSingular': 'Spalte {column} anzeigen ({count} Aufgabe)',
         'board.hideColumn': 'Spalte {column} ausblenden',
 
 
@@ -3004,6 +3005,7 @@ export const deOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "In Projekt verschieben…",
     "projects.moveSectionTitle": "Abschnitt in Projekt verschieben",
     "projects.moveSectionSummary": "\"{{section}}\" ({{count}} Aufgaben) nach {{destination}} verschieben.",
+    "projects.moveSectionSummarySingular": "\"{{section}}\" ({{count}} Aufgabe) nach {{destination}} verschieben.",
     "projects.moveSectionSuccess": "\"{{section}}\" nach {{destination}} verschoben",
     "projects.moveSectionNoDestinations": "Keine anderen Projekte verfügbar.",
     "projects.moveSectionFailed": "Abschnitt konnte nicht verschoben werden.",

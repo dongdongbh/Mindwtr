@@ -125,7 +125,7 @@ export function createProjectToSectionMethods(deps: {
                 if (!shown.ok) return [];
                 const area = project.areaId ? areas.get(project.areaId) : undefined;
                 return [{ id: project.id, title: project.title, revision: revisionOf(project),
-                    summary: formatI18nTemplate(t('projects.convertSummary'), { count: shown.taskCount,
+                    summary: formatI18nTemplate(shown.taskCount === 1 ? t('projects.convertSummarySingular') : t('projects.convertSummary'), { count: shown.taskCount,
                         completed: shown.completedCount, archived: shown.archivedCount,
                         source: shown.sourceTitle, destination: shown.destinationTitle }),
                     areaLine: formatI18nTemplate(t('projects.convertArea'),

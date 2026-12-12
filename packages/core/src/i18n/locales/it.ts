@@ -960,6 +960,7 @@ export const itOverrides: Record<string, string> = {
         'board.dragTask': 'Trascina attività',
         'board.delete': 'Elimina',
         'board.showColumn': 'Mostra colonna {column} ({count} attività)',
+        'board.showColumnSingular': 'Mostra colonna {column} ({count} attività)',
         'board.hideColumn': 'Nascondi colonna {column}',
 
 
@@ -1112,6 +1113,7 @@ export const itOverrides: Record<string, string> = {
     "projects.convertChooseDestination": "Scegli un progetto",
     "projects.convertSectionName": "Nome della sezione",
     "projects.convertSummary": "Sposta {{count}} attività ({{completed}} completate, {{archived}} archiviate) da {{source}} a {{destination}}.",
+    "projects.convertSummarySingular": "Sposta {{count}} attività ({{completed}} completate, {{archived}} archiviate) da {{source}} a {{destination}}.",
     "projects.convertNotes": "Le note del progetto diventano note della sezione.",
     "projects.convertArea": "Le attività spostate usano l’ambito di destinazione: {{area}}.",
     "projects.convertColor": "Il colore del progetto di origine non viene trasferito alla sezione.",
@@ -3204,6 +3206,7 @@ export const itOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Sposta in un progetto…",
     "projects.moveSectionTitle": "Sposta sezione in un progetto",
     "projects.moveSectionSummary": "Sposta \"{{section}}\" ({{count}} attività) in {{destination}}.",
+    "projects.moveSectionSummarySingular": "Sposta \"{{section}}\" ({{count}} attività) in {{destination}}.",
     "projects.moveSectionSuccess": "\"{{section}}\" spostata in {{destination}}",
     "projects.moveSectionNoDestinations": "Nessun altro progetto disponibile.",
     "projects.moveSectionFailed": "Impossibile spostare la sezione.",

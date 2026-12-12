@@ -894,6 +894,7 @@ export const svOverrides: Record<string, string> = {
         'board.dragTask': 'Dra uppgift',
         'board.delete': 'Ta bort',
         'board.showColumn': 'Visa kolumnen {column} ({count} uppgifter)',
+        'board.showColumnSingular': 'Visa kolumnen {column} ({count} uppgift)',
         'board.hideColumn': 'Dölj kolumnen {column}',
 
         'calendar.title': 'Kalender',
@@ -1081,6 +1082,7 @@ export const svOverrides: Record<string, string> = {
         "projects.convertChooseDestination": "Välj ett projekt",
         "projects.convertSectionName": "Sektionens namn",
         "projects.convertSummary": "Flytta {{count}} uppgifter ({{completed}} klar, {{archived}} arkiverade) från {{source}} till {{destination}}.",
+        "projects.convertSummarySingular": "Flytta {{count}} uppgift ({{completed}} klar, {{archived}} arkiverade) från {{source}} till {{destination}}.",
         "projects.convertNotes": "Projektanteckningar blir avsnittsanteckningar.",
         "projects.convertArea": "Flyttade uppgifter använder destinationsområdet: {{area}}.",
         "projects.convertColor": "Källprojektets färg överförs inte till sektionen.",
@@ -3177,6 +3179,7 @@ export const svOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "Flytta till projekt…",
     "projects.moveSectionTitle": "Flytta sektion till projekt",
     "projects.moveSectionSummary": "Flytta \"{{section}}\" ({{count}} uppgifter) till {{destination}}.",
+    "projects.moveSectionSummarySingular": "Flytta \"{{section}}\" ({{count}} uppgift) till {{destination}}.",
     "projects.moveSectionSuccess": "Flyttade \"{{section}}\" till {{destination}}",
     "projects.moveSectionNoDestinations": "Inga andra projekt tillgängliga.",
     "projects.moveSectionFailed": "Kunde inte flytta sektionen.",

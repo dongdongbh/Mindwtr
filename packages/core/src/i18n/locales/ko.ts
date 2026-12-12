@@ -878,6 +878,7 @@ export const koOverrides: Record<string, string> = {
         'board.dragTask': '드래그 할 일',
         'board.delete': '삭제',
         'board.showColumn': '{column} 열 표시 (작업 {count}개)',
+        'board.showColumnSingular': '{column} 열 표시 (작업 {count}개)',
         'board.hideColumn': '{column} 열 숨기기',
 
 
@@ -1051,6 +1052,7 @@ export const koOverrides: Record<string, string> = {
         "projects.convertChooseDestination": "프로젝트를 선택하세요",
         "projects.convertSectionName": "섹션 이름",
         "projects.convertSummary": "{{count}} 작업({{completed}} 완료, {{archived}} 보관됨)을 {{source}}에서 {{destination}}로 이동합니다.",
+        "projects.convertSummarySingular": "{{count}} 작업({{completed}} 완료, {{archived}} 보관됨)을 {{source}}에서 {{destination}}로 이동합니다.",
         "projects.convertNotes": "프로젝트 노트는 섹션 노트가 됩니다.",
         "projects.convertArea": "이동된 작업은 대상 영역: {{area}}을 사용합니다.",
         "projects.convertColor": "소스 프로젝트 색상은 섹션에 전달되지 않습니다.",
@@ -2881,6 +2883,7 @@ export const koOverrides: Record<string, string> = {
     "projects.moveSectionToProject": "프로젝트로 이동…",
     "projects.moveSectionTitle": "섹션을 프로젝트로 이동",
     "projects.moveSectionSummary": "\"{{section}}\"({{count}}개 작업)을 {{destination}}(으)로 이동합니다.",
+    "projects.moveSectionSummarySingular": "\"{{section}}\"({{count}}개 작업)을 {{destination}}(으)로 이동합니다.",
     "projects.moveSectionSuccess": "\"{{section}}\"을 {{destination}}(으)로 이동했습니다",
     "projects.moveSectionNoDestinations": "다른 프로젝트가 없습니다.",
     "projects.moveSectionFailed": "섹션을 이동할 수 없습니다.",

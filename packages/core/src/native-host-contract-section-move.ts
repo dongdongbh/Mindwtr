@@ -188,7 +188,7 @@ export function createSectionMoveToProjectMethods(deps: {
                     id: project.id,
                     title: project.title,
                     revision: revisionOf(project),
-                    summary: formatI18nTemplate(t('projects.moveSectionSummary'), {
+                    summary: formatI18nTemplate(shown.taskCount === 1 ? t('projects.moveSectionSummarySingular') : t('projects.moveSectionSummary'), {
                         section: shown.sectionTitle,
                         count: shown.taskCount,
                         destination: shown.destinationTitle,
