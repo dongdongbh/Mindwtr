@@ -310,7 +310,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'migrated', 'fossBuild', 'credentialCopy',
     'sentRows', 'totalRows', 'deletedRows',
-    'retryAfterMs', 'nextRetryMs',
+    'retryAfterMs', 'nextRetryMs', 'baselineTrimmed',
 ];
 
 describe('release diagnostics field names', () => {

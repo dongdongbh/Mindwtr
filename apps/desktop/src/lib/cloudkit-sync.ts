@@ -5,6 +5,7 @@ import {
     CLOUDKIT_ATTACHMENT_RECORD_TYPE,
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     describeCloudKitWritePlan,
+    fitCloudKitWriteBaseline,
     isCloudKitWritePlanEmpty,
     parseCloudKitRetryAfterMs,
     parseCloudKitWriteBaseline,
@@ -13,8 +14,10 @@ import {
     recordCloudKitRowsDeleted,
     recordCloudKitRowsSaved,
     serializeCloudKitWriteBaseline,
+    trimCloudKitWriteBaseline,
     type AppData,
     type CloudKitWriteBaseline,
+    type CloudKitWriteBaselineFit,
 } from '@mindwtr/core';
 import { isTauriRuntime } from './runtime';
 import { logInfo, logWarn, logError } from './app-log';
@@ -158,12 +161,24 @@ export const ensureCloudKitReady = async (): Promise<void> => {
 const loadWriteBaseline = (): CloudKitWriteBaseline =>
     parseCloudKitWriteBaseline(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY));
 
-const storeWriteBaseline = (baseline: CloudKitWriteBaseline): void => {
+const WRITE_BASELINE_MAX_BYTES = 2 * 1024 * 1024;
+
+const storeWriteBaseline = ({ baseline, trimmed }: CloudKitWriteBaselineFit): number => {
     try {
         localStorage.setItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, serializeCloudKitWriteBaseline(baseline));
     } catch {
         localStorage.removeItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY);
     }
+    return trimmed;
+};
+
+const reportWriteBaselineTrimmed = (trimmed: number): void => {
+    if (trimmed === 0) return;
+    void logWarn('CloudKit upload list trimmed to fit device storage', {
+        scope: 'cloudkit',
+        force: true,
+        extra: { releaseCheck: 'v1.4.0/cloudkit-changed-rows-write', baselineTrimmed: String(trimmed) },
+    });
 };
 
 export const clearCloudKitWriteBaseline = (): void => {
@@ -308,12 +323,29 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
 
         const typesFoundEmpty = new Set(remoteEmptyRecordTypes);
         remoteEmptyRecordTypes.clear();
+        const document = { tasks: allTasks, projects: allProjects, sections: allSections, areas: allAreas, people: allPeople };
+        let trimmed = 0;
+        const keep = (next: CloudKitWriteBaseline): CloudKitWriteBaseline => {
+            const fit = fitCloudKitWriteBaseline(next, document, WRITE_BASELINE_MAX_BYTES);
+            trimmed += storeWriteBaseline(fit);
+            return fit.baseline;
+        };
         const saveResults: { conflictIDs: string[]; savedCount?: number }[] = [];
-        for (const save of plan.saves) {
-            const result = await saveRecordsOfType(save.recordType, save.rows, typesFoundEmpty.has(save.recordType));
-            saveResults.push(result);
-            baseline = recordCloudKitRowsSaved(baseline, save.recordType, save.rows, result.conflictIDs ?? []);
-            storeWriteBaseline(baseline);
+        try {
+            for (const save of plan.saves) {
+                const result = await saveRecordsOfType(save.recordType, save.rows, typesFoundEmpty.has(save.recordType));
+                saveResults.push(result);
+                baseline = keep(recordCloudKitRowsSaved(baseline, save.recordType, save.rows, result.conflictIDs ?? []));
+            }
+            await Promise.all(plan.deletes.map(async (deletion) => {
+                await invokeNative('cloudkit_delete_records', {
+                    recordType: deletion.recordType,
+                    recordIds: deletion.ids,
+                });
+                baseline = keep(recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids));
+            }));
+        } finally {
+            reportWriteBaselineTrimmed(trimmed);
         }
         const settingsRecord = plan.saves.find((save) => save.recordType === RECORD_TYPES.settings)?.rows[0] ?? null;
 
@@ -333,16 +365,6 @@ export const writeRemoteCloudKit = async (data: AppData): Promise<void> => {
                 extra: { conflictIDs: allConflicts.slice(0, 10).join(',') },
             });
         }
-
-
-        await Promise.all(plan.deletes.map(async (deletion) => {
-            await invokeNative('cloudkit_delete_records', {
-                recordType: deletion.recordType,
-                recordIds: deletion.ids,
-            });
-            baseline = recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids);
-            storeWriteBaseline(baseline);
-        }));
 
 
         if (allConflicts.length === 0) {
@@ -489,14 +511,19 @@ async function fullFetch(needsBaselineToken = false): Promise<AppData> {
 
 
     const asRows = (records: unknown): unknown[] => (Array.isArray(records) ? records : []);
-    storeWriteBaseline(reconcileCloudKitWriteBaselineWithFullRead(loadWriteBaseline(), {
+    const remoteRows = {
         [RECORD_TYPES.task]: asRows(tasks),
         [RECORD_TYPES.project]: asRows(projects),
         [RECORD_TYPES.section]: asRows(sections),
         [RECORD_TYPES.area]: asRows(areas),
         [RECORD_TYPES.person]: asRows(people),
         [RECORD_TYPES.settings]: asRows(settingsRecords),
-    }));
+    };
+    reportWriteBaselineTrimmed(storeWriteBaseline(trimCloudKitWriteBaseline(
+        reconcileCloudKitWriteBaselineWithFullRead(loadWriteBaseline(), remoteRows),
+        remoteRows,
+        WRITE_BASELINE_MAX_BYTES,
+    )));
 
     let settings: Record<string, unknown> = {};
     if (Array.isArray(settingsRecords) && settingsRecords.length > 0) {

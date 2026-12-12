@@ -4,6 +4,7 @@ import { mergeAppData } from './sync';
 import type { AppData } from './types';
 import {
     emptyCloudKitWriteBaseline,
+    fitCloudKitWriteBaseline,
     isCloudKitChangeSetOwnUpload,
     isCloudKitWritePlanEmpty,
     parseCloudKitWriteBaseline,
@@ -12,6 +13,7 @@ import {
     recordCloudKitRowsDeleted,
     recordCloudKitRowsSaved,
     serializeCloudKitWriteBaseline,
+    trimCloudKitWriteBaseline,
 } from './cloudkit-write-baseline';
 
 const at = '2026-12-11T00:00:00.000Z';
@@ -187,5 +189,53 @@ describe('CloudKit write baseline (#1667)', () => {
         const reread = reconcileCloudKitWriteBaselineWithFullRead(sent, { ...noRemote, MindwtrTask: [row('a', 2)] });
         expect(planCloudKitWrite({ tasks: [row('a', 2, { tags: [], contexts: [] })] }, reread, at).saves).toEqual([]);
         expect(planCloudKitWrite({ tasks: [row('a', 2, { tags: ['x'], contexts: [] })] }, reread, at).sentRows).toBe(1);
+    });
+
+    describe('stays within the device storage limit (#1667 review C)', () => {
+        const ONE_MIB = 1024 * 1024;
+        const bytes = (value: string) => new TextEncoder().encode(value).length;
+        const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+        const dated = (index: number) => ({
+            ...row(uuid(index), 3, { revBy: uuid(index + 1) }),
+            updatedAt: new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString(),
+        });
+
+        it('forgets a confirmed delete once the record is no longer purged here, and records that are gone', () => {
+            const purged = row('purged', 2, { purgedAt: at });
+            let baseline = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('kept'), row('removed'), purged, row('expired', 2, { purgedAt: at })]);
+            baseline = recordCloudKitRowsDeleted(baseline, 'MindwtrTask', ['purged', 'expired']);
+            const fitted = fitCloudKitWriteBaseline(baseline, { tasks: [row('kept'), purged] });
+            expect(Object.keys(fitted.baseline.entries.MindwtrTask ?? {}).sort()).toEqual(['kept', 'purged']);
+            expect(fitted.baseline.entries.MindwtrTask?.purged).toBe('deleted');
+            expect(fitted.trimmed).toBe(0);
+            expect(planCloudKitWrite({ tasks: [row('kept'), purged] }, fitted.baseline, at)).toMatchObject({ saves: [], deletes: [] });
+        });
+
+        it('keeps the newest records of a 13,000-record library under 1 MiB instead of forgetting them all', () => {
+            const tasks = Array.from({ length: 13_000 }, (_, index) => dated(index));
+            const saved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', tasks);
+            expect(bytes(serializeCloudKitWriteBaseline(saved))).toBeGreaterThan(ONE_MIB);
+
+            const fitted = fitCloudKitWriteBaseline(saved, { tasks });
+            const stored = serializeCloudKitWriteBaseline(fitted.baseline);
+            expect(bytes(stored)).toBeLessThan(ONE_MIB);
+            expect(fitted.trimmed).toBeGreaterThan(0);
+            const kept = Object.keys(fitted.baseline.entries.MindwtrTask ?? {}).length;
+            expect(kept + fitted.trimmed).toBe(13_000);
+            expect(kept).toBeGreaterThan(10_000);
+            const resent = planCloudKitWrite({ tasks }, fitted.baseline, at).saves.flatMap((save) => save.rows.map((sent) => sent.id));
+            expect(resent).toEqual(tasks.slice(0, fitted.trimmed).map((task) => task.id));
+        });
+
+        it('keeps a full read of 13,000 records under 1 MiB and keeps confirmed deletes', () => {
+            const tasks = Array.from({ length: 13_000 }, (_, index) => dated(index));
+            const deleted = recordCloudKitRowsDeleted(emptyCloudKitWriteBaseline(), 'MindwtrTask', ['gone']);
+            const remote = { ...noRemote, MindwtrTask: tasks };
+            const fitted = trimCloudKitWriteBaseline(reconcileCloudKitWriteBaselineWithFullRead(deleted, remote), remote);
+            expect(bytes(serializeCloudKitWriteBaseline(fitted.baseline))).toBeLessThan(ONE_MIB);
+            expect(fitted.baseline.entries.MindwtrTask?.gone).toBe('deleted');
+            expect(fitted.baseline.entries.MindwtrTask?.[uuid(12_999)]).toBeDefined();
+            expect(fitted.baseline.entries.MindwtrTask?.[uuid(0)]).toBeUndefined();
+        });
     });
 });

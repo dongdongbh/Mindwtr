@@ -217,6 +217,7 @@ describe('foreground native CloudKit records adapter', () => {
             const port = createNativeCloudKitRecords(call, undefined, {
                 baselineStore: { load: async () => state.stored, save: async (value) => { state.stored = value; } },
                 onWriteCompared: (fields) => { lines.push(fields); },
+                onBaselineTrimmed: (fields) => { lines.push(fields); },
             });
             const cycle = async (value: AppData) => { await port.read(); await port.write(value); };
             const saves = () => calls.flatMap((request) => request.op === 'saveRecords'
@@ -234,6 +235,27 @@ describe('foreground native CloudKit records adapter', () => {
             await fake.cycle(value);
             expect(fake.calls.every((request) => request.op === 'fetchAllRecords' || request.op === 'fetchChanges')).toBe(true);
             expect(fake.lines).toEqual([expect.objectContaining({ outcome: 'skipped-unchanged', sentRows: '0', totalRows: '4' })]);
+        });
+
+        it('keeps the upload list of 13,000 records under 1 MiB and sends only the records it had to drop', async () => {
+            const fake = server();
+            const tasks = Array.from({ length: 13_000 }, (_, index) => ({
+                ...versioned(`00000000-0000-4000-8000-${String(index).padStart(12, '0')}`),
+                updatedAt: new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString(),
+            }));
+            await fake.cycle(library(tasks));
+            const stored = fake.state.stored ?? '';
+            expect(new TextEncoder().encode(stored).length).toBeLessThan(1024 * 1024);
+            const kept = Object.keys(JSON.parse(stored).entries.MindwtrTask).length;
+            expect(kept).toBeGreaterThan(10_000);
+            const trimmed = fake.lines.find((line) => 'baselineTrimmed' in line);
+            expect(Number(trimmed?.baselineTrimmed)).toBe(13_000 - kept);
+            fake.calls.length = 0; fake.lines.length = 0;
+            await fake.cycle(library(tasks));
+            const droppedByRead = Number(fake.lines.find((line) => 'baselineTrimmed' in line)?.baselineTrimmed);
+            const resent = fake.saves().flatMap((save) => save.ids);
+            expect(resent).toEqual(tasks.slice(0, droppedByRead).map((row) => row.id));
+            expect(resent.length).toBeLessThan(1_500);
         });
 
         it('saves one row when one task of 2,400 changed', async () => {

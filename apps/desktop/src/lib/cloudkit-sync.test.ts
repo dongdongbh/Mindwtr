@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppData } from "@mindwtr/core";
+import { CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, type AppData } from "@mindwtr/core";
 
 const invoke = vi.hoisted(() => vi.fn());
 const logInfo = vi.hoisted(() => vi.fn());
@@ -623,6 +623,15 @@ describe("desktop CloudKit transport", () => {
 
       const resent = savedRows().filter((saved) => saved.recordType === RECORD_TYPES.task).flatMap((saved) => saved.ids);
       expect(resent).toEqual(tasks.slice(400).map((task) => task.id));
+    });
+
+    it("forgets a confirmed delete once the purged record is gone from this device", async () => {
+      await syncWith(library([row("task-1"), row("task-2", 1, { purgedAt: stamp(1) })]));
+      expect(JSON.parse(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY) ?? "{}").entries[RECORD_TYPES.task]["task-2"]).toBe("deleted");
+
+      await syncWith(library([row("task-1", 2)]));
+
+      expect(Object.keys(JSON.parse(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY) ?? "{}").entries[RECORD_TYPES.task])).toEqual(["task-1"]);
     });
 
     it("deletes a purged record again on the next write when the delete failed", async () => {

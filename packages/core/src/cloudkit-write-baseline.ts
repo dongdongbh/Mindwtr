@@ -15,6 +15,7 @@ const ENTITY_RECORD_TYPES = [
 const PURGE_DELETED_RECORD_TYPES = new Set<string>(['MindwtrTask', 'MindwtrProject']);
 const CONFIRMED_DELETED = 'deleted';
 export const CLOUDKIT_SAVE_CHUNK_ROWS = 200;
+export const CLOUDKIT_WRITE_BASELINE_MAX_BYTES = 960 * 1024;
 const BASELINE_FORMAT_VERSION = 1;
 
 export type CloudKitEntityRecordType = typeof ENTITY_RECORD_TYPES[number][1];
@@ -283,4 +284,107 @@ export const isCloudKitChangeSetOwnUpload = (
         if (!ids.every((id) => known[id] === CONFIRMED_DELETED)) return false;
     }
     return true;
+};
+
+export type CloudKitWriteBaselineFit = {
+    baseline: CloudKitWriteBaseline;
+    trimmed: number;
+};
+
+const utf8Length = (value: string): number => {
+    let length = 0;
+    for (let index = 0; index < value.length; index += 1) {
+        const code = value.charCodeAt(index);
+        if (code < 0x80) length += 1;
+        else if (code < 0x800) length += 2;
+        else if (code >= 0xd800 && code <= 0xdbff) { length += 4; index += 1; }
+        else length += 3;
+    }
+    return length;
+};
+
+const SERVER_MATCH_MARK_BYTES = 2;
+const SERVER_FORM_MARK_BYTES = 24;
+
+const roomForServerMark = (entry: string): number => {
+    if (entry === CONFIRMED_DELETED) return 0;
+    const { server } = parseEntry(entry);
+    if (server === undefined) return SERVER_MATCH_MARK_BYTES;
+    return server === ACCEPT_SERVER_FORM ? SERVER_FORM_MARK_BYTES : 0;
+};
+
+const entryBytes = (id: string, entry: string): number =>
+    utf8Length(JSON.stringify(id)) + utf8Length(JSON.stringify(entry)) + 2 + roomForServerMark(entry);
+
+const updatedAtOf = (row: unknown): string => {
+    const updatedAt = isRow(row) ? row.updatedAt : undefined;
+    return typeof updatedAt === 'string' ? updatedAt : '';
+};
+
+export const trimCloudKitWriteBaseline = (
+    baseline: CloudKitWriteBaseline,
+    rowsByRecordType: Readonly<Partial<Record<string, readonly unknown[]>>>,
+    maxBytes: number = CLOUDKIT_WRITE_BASELINE_MAX_BYTES,
+): CloudKitWriteBaselineFit => {
+    const emptyBytes = utf8Length(serializeCloudKitWriteBaseline({ entries: Object.fromEntries(Object.keys(baseline.entries).map((recordType) => [recordType, {}])) }));
+    let neededBytes = emptyBytes;
+    for (const ids of Object.values(baseline.entries)) {
+        for (const [id, entry] of Object.entries(ids)) neededBytes += entryBytes(id, entry);
+    }
+    if (neededBytes <= maxBytes) return { baseline, trimmed: 0 };
+    const updatedAt = new Map<string, string>();
+    for (const [recordType, rows] of Object.entries(rowsByRecordType)) {
+        for (const row of rows ?? []) if (isRow(row)) updatedAt.set(`${recordType}/${row.id}`, updatedAtOf(row));
+    }
+    const kept: BaselineEntries = {};
+    const candidates: { recordType: string; id: string; entry: string; updatedAt: string | undefined }[] = [];
+    let budget = maxBytes - emptyBytes;
+    for (const [recordType, ids] of Object.entries(baseline.entries)) {
+        kept[recordType] = {};
+        for (const [id, entry] of Object.entries(ids)) {
+            const known = updatedAt.get(`${recordType}/${id}`);
+            if (recordType === CLOUDKIT_SETTINGS_RECORD_TYPE || known === undefined) {
+                kept[recordType]![id] = entry;
+                budget -= entryBytes(id, entry);
+            } else {
+                candidates.push({ recordType, id, entry, updatedAt: known });
+            }
+        }
+    }
+    candidates.sort((left, right) => (left.updatedAt! < right.updatedAt! ? 1 : left.updatedAt! > right.updatedAt! ? -1 : 0));
+    let trimmed = 0;
+    for (const candidate of candidates) {
+        const cost = entryBytes(candidate.id, candidate.entry);
+        if (cost <= budget) {
+            kept[candidate.recordType]![candidate.id] = candidate.entry;
+            budget -= cost;
+        } else {
+            trimmed += 1;
+        }
+    }
+    return { baseline: { entries: kept }, trimmed };
+};
+
+export const fitCloudKitWriteBaseline = (
+    baseline: CloudKitWriteBaseline,
+    document: CloudKitWriteDocument,
+    maxBytes: number = CLOUDKIT_WRITE_BASELINE_MAX_BYTES,
+): CloudKitWriteBaselineFit => {
+    const entries: BaselineEntries = { ...baseline.entries };
+    const rowsByRecordType: Record<string, readonly unknown[]> = {};
+    for (const [surface, recordType] of ENTITY_RECORD_TYPES) {
+        const rows = (document[surface] ?? []).filter(isRow);
+        rowsByRecordType[recordType] = rows;
+        const known = baseline.entries[recordType];
+        if (!known) continue;
+        const local = new Map(rows.map((row) => [row.id, row]));
+        const next: Record<string, string> = {};
+        for (const [id, entry] of Object.entries(known)) {
+            const row = local.get(id);
+            if (!row || (entry === CONFIRMED_DELETED && !row.purgedAt)) continue;
+            next[id] = entry;
+        }
+        entries[recordType] = next;
+    }
+    return trimCloudKitWriteBaseline({ entries }, rowsByRecordType, maxBytes);
 };

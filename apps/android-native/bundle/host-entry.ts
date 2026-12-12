@@ -715,6 +715,11 @@ const iosCloudKitRecords = createNativeCloudKitRecords(iosCloudKitCall, () => {
             message: 'Native iOS CloudKit upload compared with the last confirmed save',
             context: { releaseCheck: 'v1.4.0/cloudkit-changed-rows-write', ...fields } }, { force: true }))().catch(() => {});
     },
+    onBaselineTrimmed: (fields) => {
+        void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'warn', scope: 'native-ios',
+            message: 'Native iOS CloudKit upload list trimmed to fit device storage',
+            context: { releaseCheck: 'v1.4.0/cloudkit-changed-rows-write', ...fields } }, { force: true }))().catch(() => {});
+    },
 });
 let iosDropboxControl: ((requestJSON: string) => unknown) | null = null;
 let iosDropboxRequestId: string | null = null;

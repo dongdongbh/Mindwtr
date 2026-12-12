@@ -1,6 +1,7 @@
-import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, isCloudKitChangeSetOwnUpload, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
+import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, fitCloudKitWriteBaseline, isCloudKitChangeSetOwnUpload, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
     planCloudKitWrite, reconcileCloudKitWriteBaselineWithFullRead, recordCloudKitRowsDeleted, recordCloudKitRowsSaved,
-    serializeCloudKitWriteBaseline, toRemoteSyncDocument, type AppData, type CloudKitWriteBaseline, type CloudKitWriteComparedFields } from '@mindwtr/core';
+    serializeCloudKitWriteBaseline, toRemoteSyncDocument, trimCloudKitWriteBaseline, type AppData, type CloudKitWriteBaseline,
+    type CloudKitWriteBaselineFit, type CloudKitWriteComparedFields } from '@mindwtr/core';
 
 export type NativeCloudKitRecordType = 'MindwtrTask' | 'MindwtrProject' | 'MindwtrSection'
     | 'MindwtrArea' | 'MindwtrPerson' | 'MindwtrSettings';
@@ -20,6 +21,7 @@ export type NativeCloudKitRecordsOptions = {
     baselineStore?: NativeCloudKitBaselineStore;
     readPositionStore?: NativeCloudKitReadPositionStore;
     onWriteCompared?: (fields: CloudKitWriteComparedFields) => void;
+    onBaselineTrimmed?: (fields: { baselineTrimmed: string }) => void;
     onReadChecked?: (fields: { outcome: NativeCloudKitReadOutcome }) => void;
 };
 const memoryStore = (): NativeCloudKitReadPositionStore => {
@@ -101,9 +103,13 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
     const baselineStore = recordsOptions.baselineStore ?? memoryStore();
     const positionStore = recordsOptions.readPositionStore ?? memoryStore();
     const loadBaseline = async () => parseCloudKitWriteBaseline(await baselineStore.load().catch(() => null));
-    const storeBaseline = async (baseline: CloudKitWriteBaseline): Promise<void> => {
+    const storeBaseline = async ({ baseline, trimmed }: CloudKitWriteBaselineFit): Promise<number> => {
         try { await baselineStore.save(serializeCloudKitWriteBaseline(baseline)); }
         catch { await baselineStore.save(serializeCloudKitWriteBaseline(emptyCloudKitWriteBaseline())); }
+        return trimmed;
+    };
+    const reportTrimmed = (trimmed: number): void => {
+        if (trimmed > 0) recordsOptions.onBaselineTrimmed?.({ baselineTrimmed: String(trimmed) });
     };
     const request = async (input: NativeCloudKitRequest, signal: AbortSignal): Promise<unknown> => {
         abort(signal);
@@ -137,10 +143,11 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             || !isValidTimestamp(settings.updatedAt)
             || Object.keys(settings).some((field) => !['id', 'payload', 'updatedAt'].includes(field)))) return invalid();
         const remote = document({ tasks, projects, sections, areas, people, settings: settings ? settings.payload : {} }, 'remote');
-        await storeBaseline(reconcileCloudKitWriteBaselineWithFullRead(await loadBaseline(), {
+        const remoteRows = {
             MindwtrTask: tasks, MindwtrProject: projects, MindwtrSection: sections, MindwtrArea: areas, MindwtrPerson: people,
             MindwtrSettings: settingsRecords,
-        }));
+        };
+        reportTrimmed(await storeBaseline(trimCloudKitWriteBaseline(reconcileCloudKitWriteBaselineWithFullRead(await loadBaseline(), remoteRows), remoteRows)));
         return remote;
     };
     const forgetReadPosition = async (): Promise<void> => {
@@ -225,22 +232,30 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             let baseline = await loadBaseline();
             const plan = planCloudKitWrite(snapshot, baseline, new Date().toISOString());
             recordsOptions.onWriteCompared?.(describeCloudKitWritePlan(plan));
-            for (const save of plan.saves) {
-                const ids = new Set(save.rows.map((row) => row.id));
-                const conflicts = await request({ op: 'saveRecords', recordType: save.recordType, recordsJSON: boundedJSON(JSON.stringify(save.rows)) }, signal);
-                if (!Array.isArray(conflicts) || conflicts.length > ids.size
-                    || !conflicts.every((id: unknown) => validID(id) && ids.has(id))
-                    || new Set(conflicts).size !== conflicts.length) return invalid();
-                if (conflicts.length) throw new Error('Native CloudKit records conflicted; sync must retry');
-                baseline = recordCloudKitRowsSaved(baseline, save.recordType, save.rows);
-                await storeBaseline(baseline);
+            let trimmed = 0;
+            const keep = async (next: CloudKitWriteBaseline): Promise<CloudKitWriteBaseline> => {
+                const fit = fitCloudKitWriteBaseline(next, snapshot);
+                trimmed += await storeBaseline(fit);
+                return fit.baseline;
+            };
+            try {
+                for (const save of plan.saves) {
+                    const ids = new Set(save.rows.map((row) => row.id));
+                    const conflicts = await request({ op: 'saveRecords', recordType: save.recordType, recordsJSON: boundedJSON(JSON.stringify(save.rows)) }, signal);
+                    if (!Array.isArray(conflicts) || conflicts.length > ids.size
+                        || !conflicts.every((id: unknown) => validID(id) && ids.has(id))
+                        || new Set(conflicts).size !== conflicts.length) return invalid();
+                    if (conflicts.length) throw new Error('Native CloudKit records conflicted; sync must retry');
+                    baseline = await keep(recordCloudKitRowsSaved(baseline, save.recordType, save.rows));
+                }
+                for (const deletion of plan.deletes) {
+                    await done({ op: 'deleteRecords', recordType: deletion.recordType, recordIDs: deletion.ids }, signal);
+                    baseline = await keep(recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids));
+                }
+                if (plan.saves.length > 0 || plan.deletes.length > 0) await adoptOwnUploadPosition(baseline, signal);
+            } finally {
+                reportTrimmed(trimmed);
             }
-            for (const deletion of plan.deletes) {
-                await done({ op: 'deleteRecords', recordType: deletion.recordType, recordIDs: deletion.ids }, signal);
-                baseline = recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids);
-                await storeBaseline(baseline);
-            }
-            if (plan.saves.length > 0 || plan.deletes.length > 0) await adoptOwnUploadPosition(baseline, signal);
             abort(signal);
         },
     };
