@@ -56,7 +56,7 @@ const canonical = (value: unknown): unknown => {
     const record = value as Record<string, unknown>;
     const sorted: Record<string, unknown> = {};
     for (const key of Object.keys(record).sort()) {
-        if (record[key] !== undefined) sorted[key] = canonical(record[key]);
+        if (record[key] !== undefined && record[key] !== null) sorted[key] = canonical(record[key]);
     }
     return sorted;
 };
@@ -72,19 +72,56 @@ const versionOf = (row: Record<string, unknown>): string => hashOf({
     purgedAt: row.purgedAt ?? null,
 });
 
-const entryFor = (recordType: string, row: Record<string, unknown>): string => {
-    if (recordType === CLOUDKIT_SETTINGS_RECORD_TYPE) {
-        const payloadHash = hashOf(row.payload ?? null);
-        return `${payloadHash}|${payloadHash}`;
-    }
-    return `${hashOf(row)}|${versionOf(row)}`;
-};
-
-const remoteVersionOf = (recordType: string, row: Record<string, unknown>): string => (
-    recordType === CLOUDKIT_SETTINGS_RECORD_TYPE ? hashOf(row.payload ?? null) : versionOf(row)
+const contentOf = (recordType: string, row: Record<string, unknown>): string => (
+    recordType === CLOUDKIT_SETTINGS_RECORD_TYPE ? hashOf(row.payload ?? null) : hashOf(row)
 );
 
-const storedVersion = (entry: string): string => entry.slice(entry.indexOf('|') + 1);
+const versionFor = (recordType: string, row: Record<string, unknown>): string => (
+    recordType === CLOUDKIT_SETTINGS_RECORD_TYPE ? contentOf(recordType, row) : versionOf(row)
+);
+
+const SERVER_MATCHES_SENT = '=';
+const RESEND_ONCE = '!';
+const ACCEPT_SERVER_FORM = '~';
+
+type ParsedEntry = { sent: string; version: string; server: string | undefined };
+
+const parseEntry = (entry: string): ParsedEntry => {
+    const [sent = '', version = '', server] = entry.split('|');
+    return { sent, version, server };
+};
+
+const formatEntry = ({ sent, version, server }: ParsedEntry): string =>
+    server === undefined ? `${sent}|${version}` : `${sent}|${version}|${server}`;
+
+const entryFor = (recordType: string, row: Record<string, unknown>, server?: string): string =>
+    formatEntry({ sent: contentOf(recordType, row), version: versionFor(recordType, row), server });
+
+const serverEntryFor = (recordType: string, row: Record<string, unknown>): string =>
+    entryFor(recordType, row, SERVER_MATCHES_SENT);
+
+const reconcileEntry = (recordType: string, entry: string | undefined, row: CloudKitRow): string => {
+    if (!entry || entry === CONFIRMED_DELETED) return serverEntryFor(recordType, row);
+    const parsed = parseEntry(entry);
+    const content = contentOf(recordType, row);
+    const sameVersion = parsed.version === versionFor(recordType, row);
+    if (parsed.sent === RESEND_ONCE) return entry;
+    if (parsed.server === SERVER_MATCHES_SENT) return content === parsed.sent ? entry : serverEntryFor(recordType, row);
+    if (parsed.server === ACCEPT_SERVER_FORM) {
+        return sameVersion ? formatEntry({ ...parsed, server: content === parsed.sent ? SERVER_MATCHES_SENT : content }) : serverEntryFor(recordType, row);
+    }
+    if (parsed.server !== undefined) return content === parsed.server ? entry : serverEntryFor(recordType, row);
+    if (content === parsed.sent) return formatEntry({ ...parsed, server: SERVER_MATCHES_SENT });
+    return sameVersion ? formatEntry({ sent: RESEND_ONCE, version: parsed.version, server: RESEND_ONCE }) : serverEntryFor(recordType, row);
+};
+
+const matchesSent = (recordType: string, entry: string | undefined, row: CloudKitRow): boolean => {
+    if (!entry || entry === CONFIRMED_DELETED) return false;
+    const parsed = parseEntry(entry);
+    const content = contentOf(recordType, row);
+    if (content === parsed.sent || content === parsed.server) return true;
+    return parsed.server === ACCEPT_SERVER_FORM && parsed.version === versionFor(recordType, row);
+};
 
 const isRow = (value: unknown): value is CloudKitRow => (
     !!value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string'
@@ -135,7 +172,7 @@ export const planCloudKitWrite = (
         for (const row of rows) {
             const entry = known[row.id];
             if (entry === CONFIRMED_DELETED && row.purgedAt) continue;
-            if (entry !== entryFor(recordType, row)) changed.push(row);
+            if (!entry || parseEntry(entry).sent !== contentOf(recordType, row)) changed.push(row);
             if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType)) purged.push(row.id);
         }
         if (changed.length) saves.push({ recordType, rows: changed });
@@ -146,7 +183,7 @@ export const planCloudKitWrite = (
         totalRows += 1;
         const settingsRow: CloudKitRow = { id: CLOUDKIT_SETTINGS_RECORD_ID, payload: settings, updatedAt: nowIso };
         const known = baseline.entries[CLOUDKIT_SETTINGS_RECORD_TYPE]?.[CLOUDKIT_SETTINGS_RECORD_ID];
-        if (known !== entryFor(CLOUDKIT_SETTINGS_RECORD_TYPE, settingsRow)) {
+        if (!known || parseEntry(known).sent !== contentOf(CLOUDKIT_SETTINGS_RECORD_TYPE, settingsRow)) {
             saves.push({ recordType: CLOUDKIT_SETTINGS_RECORD_TYPE, rows: [settingsRow] });
         }
     }
@@ -188,7 +225,7 @@ export const recordCloudKitRowsSaved = (
     return withEntries(baseline, recordType, (entries) => {
         for (const row of rows) {
             if (conflicted.has(row.id)) delete entries[row.id];
-            else entries[row.id] = entryFor(recordType, row);
+            else entries[row.id] = entryFor(recordType, row, entries[row.id]?.endsWith(`|${RESEND_ONCE}`) ? ACCEPT_SERVER_FORM : undefined);
         }
     });
 };
@@ -212,10 +249,7 @@ export const reconcileCloudKitWriteBaselineWithFullRead = (
         const present = new Set<string>();
         for (const row of remote[recordType].filter(isRow)) {
             present.add(row.id);
-            const entry = known[row.id];
-            next[row.id] = entry && entry !== CONFIRMED_DELETED && storedVersion(entry) === remoteVersionOf(recordType, row)
-                ? entry
-                : entryFor(recordType, row);
+            next[row.id] = reconcileEntry(recordType, known[row.id], row);
         }
         for (const [id, entry] of Object.entries(known)) {
             if (entry === CONFIRMED_DELETED && !present.has(id)) next[id] = entry;
@@ -236,8 +270,7 @@ export const isCloudKitChangeSetOwnUpload = (
         const known = baseline.entries[recordType] ?? {};
         for (const row of rows) {
             if (!isRow(row)) return false;
-            const entry = known[row.id];
-            if (!entry || entry === CONFIRMED_DELETED || storedVersion(entry) !== remoteVersionOf(recordType, row)) return false;
+            if (!matchesSent(recordType, known[row.id], row)) return false;
         }
     }
     for (const [recordType, ids] of Object.entries(changes.deletedIDs)) {

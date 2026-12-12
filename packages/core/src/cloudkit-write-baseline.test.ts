@@ -92,4 +92,46 @@ describe('CloudKit write baseline (#1667)', () => {
         });
         expect(isCloudKitWritePlanEmpty(planCloudKitWrite(afterSync, baseline, '2026-12-11T00:05:00.000Z'))).toBe(true);
     });
+
+    describe('trusts a sent row only while the server holds the same content (#1667 review A)', () => {
+        const sentA = (extra: Record<string, unknown> = {}) => recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a', 2, extra)]);
+        const reread = (baseline: ReturnType<typeof emptyCloudKitWriteBaseline>, remoteRow: Record<string, unknown>) =>
+            reconcileCloudKitWriteBaselineWithFullRead(baseline, { ...noRemote, MindwtrTask: [remoteRow] });
+        const resent = (baseline: ReturnType<typeof emptyCloudKitWriteBaseline>, extra: Record<string, unknown> = {}) =>
+            planCloudKitWrite({ tasks: [row('a', 2, extra)] }, baseline, at).saves.length > 0;
+
+        it('sends the row again when the server has the same version but other content', () => {
+            expect(resent(reread(sentA({ description: 'mine' }), row('a', 2, { description: 'theirs' })), { description: 'mine' })).toBe(true);
+        });
+
+        it('sends the row again when only the version differs', () => {
+            expect(resent(reread(sentA(), row('a', 3)))).toBe(true);
+        });
+
+        it('keeps the row when the server holds exactly what was sent, treating null as missing', () => {
+            expect(resent(reread(sentA({ description: null }), row('a', 2)), { description: null })).toBe(false);
+        });
+
+        it('sends a row the server stores differently once, then accepts the server form', () => {
+            const first = reread(sentA({ boardOrder: 4 }), row('a', 2));
+            expect(resent(first, { boardOrder: 4 })).toBe(true);
+            const again = recordCloudKitRowsSaved(first, 'MindwtrTask', [row('a', 2, { boardOrder: 4 })]);
+            expect(resent(reread(again, row('a', 2)), { boardOrder: 4 })).toBe(false);
+        });
+
+        it('sends the row again when a later read shows the server content changed without a new version', () => {
+            const observed = reread(sentA({ description: 'mine' }), row('a', 2, { description: 'mine' }));
+            expect(resent(observed, { description: 'mine' })).toBe(false);
+            expect(resent(reread(observed, row('a', 2, { description: 'edited elsewhere' })), { description: 'mine' })).toBe(true);
+        });
+
+        it('does not treat a change with the same version but other content as its own upload', () => {
+            expect(isCloudKitChangeSetOwnUpload(sentA({ description: 'mine' }), {
+                records: { MindwtrTask: [row('a', 2, { description: 'theirs' })] }, deletedIDs: {},
+            })).toBe(false);
+            expect(isCloudKitChangeSetOwnUpload(sentA({ description: 'mine' }), {
+                records: { MindwtrTask: [row('a', 2, { description: 'mine' })] }, deletedIDs: {},
+            })).toBe(true);
+        });
+    });
 });
