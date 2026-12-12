@@ -844,6 +844,38 @@ test("RC validation checks the committed FOSS version before platform builds sta
   expect(versionCheckIndex).toBeLessThan(tagCommitCheckIndex);
 });
 
+test("RC validation refuses to build while a CloudKit field is pending Production deployment", () => {
+  const workflow = parse(readFileSync(".github/workflows/release-rc.yml", "utf8"));
+  const steps = workflow.jobs.validate.steps;
+  const gateIndex = steps.findIndex(
+    (step) => step.name === "Verify CloudKit production schema is fully deployed",
+  );
+
+  expect(gateIndex).toBeGreaterThan(-1);
+  expect(steps[gateIndex].run).toBe("bun run schema:check -- --release-gate");
+  expect(steps.slice(0, gateIndex).some((step) => String(step.uses).startsWith("oven-sh/setup-bun@"))).toBe(true);
+  for (const job of ["ios-appstore", "macos-appstore", "macos", "android", "prerelease"]) {
+    expect(asNeedsList(workflow.jobs[job].needs)).toContain("validate");
+  }
+});
+
+test("App Store and TestFlight builds refuse to start while a CloudKit field is pending Production deployment", () => {
+  for (const [workflow, job] of [[readIosRelease(), "ios-appstore"], [readMacosRelease(), "macos-appstore"]]) {
+    const steps = workflow.jobs[job].steps;
+    const gateIndex = steps.findIndex(
+      (step) => step.name === "Verify CloudKit production schema is fully deployed",
+    );
+    const bunIndex = steps.findIndex((step) => String(step.uses).startsWith("oven-sh/setup-bun@"));
+    const installIndex = steps.findIndex((step) => step.name === "Install dependencies");
+
+    expect(bunIndex).toBeGreaterThan(-1);
+    expect(installIndex).toBeGreaterThan(bunIndex);
+    expect(steps[gateIndex].run).toBe("bun run schema:check -- --release-gate");
+    expect(gateIndex).toBeGreaterThan(installIndex);
+    expect(steps.slice(0, gateIndex).some((step) => /build|archive|upload/i.test(String(step.name)))).toBe(false);
+  }
+});
+
 test("existing RC releases stay immutable while dispatch can retry beta channels", () => {
   const text = readFileSync(".github/workflows/release-rc.yml", "utf8");
   const workflow = parse(text);

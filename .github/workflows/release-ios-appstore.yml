@@ -279,6 +279,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Verify CloudKit production schema is fully deployed
+        run: bun run schema:check -- --release-gate
+
       - name: Validate iOS App Intents availability
         run: node scripts/ci/validate-ios-app-intents-availability.js
 
