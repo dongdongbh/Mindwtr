@@ -8,7 +8,7 @@ Changes collected since the latest stable release.
 
 - iCloud sync: when iCloud asks the app to slow down, the next upload now waits at least as long as iCloud asked, and longer on each repeat. Before, the app tried again after a few seconds, so the limit never cleared and sync kept failing.
 
-- iCloud sync: each sync now uploads only the tasks, projects and other items that changed since the last successful upload, and makes no upload at all when nothing changed. Before, each upload downloaded and compared your whole library, and on a Mac every sync uploaded, even when nothing had changed. With a large library this hit iCloud's request limit, and sync kept failing on your Mac and iPhone until the app was closed for a while. This works on macOS and iOS.
+- iCloud sync: each sync now uploads only the tasks, projects and other items that changed since the last successful upload, and makes no upload at all when nothing changed. Before, each upload downloaded and compared your whole library, and on a Mac every sync uploaded, even when nothing had changed. With a large library this hit iCloud's request limit, and sync kept failing on your Mac and iPhone until the app was closed for a while. The first upload of a large library now goes in batches of 200 items, and if iCloud asks the app to wait, the next try continues where it stopped. This works on macOS and iOS. On iPhone and iPad, a library of more than about 11,700 items still uploads its oldest items again on each sync.
 
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.
 
