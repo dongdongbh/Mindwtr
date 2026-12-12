@@ -15,13 +15,17 @@ beforeAll(async () => {
 });
 afterEach(() => { for (const database of databases.splice(0)) database.close(); });
 
-const fixture = (platform: 'ios' | 'android') => {
+const IOS_APP_INFO = JSON.stringify({ appName: 'Mindwtr', version: '1.4.0', releaseVersion: '', build: '1', packageName: 'tech.dongdongbh.mindwtr',
+    isFossBuild: false, isDev: false, platform: 'ios', platformVersion: '17.5.1', osRelease: '17.5.1', feedbackEndpointUrl: '',
+    analyticsHeartbeatUrl: '', analyticsHeartbeatChannel: '' });
+
+const fixture = (platform: 'ios' | 'android', appInfo?: string) => {
     const database = new Database(':memory:'); databases.push(database);
     const kv = new Map<string, string>([['@mindwtr_sync_backend', 'off']]);
     const requests: string[] = [];
     const state: Record<string, any> = {
         AbortController, URL, TextEncoder, TextDecoder, setTimeout, clearTimeout,
-        __mindwtrHostPlatform: platform, console: { info() {}, warn() {}, error() {}, log() {} },
+        __mindwtrHostPlatform: platform, ...(appInfo ? { __mindwtrAppInfo: appInfo } : {}), console: { info() {}, warn() {}, error() {}, log() {} },
         fetch: (input: RequestInfo | URL) => { requests.push(String(input)); throw new Error('Unexpected network'); },
         __mindwtrNative: {
             sqlExec: (sql: string) => { database.exec(sql); return null; },
@@ -70,5 +74,21 @@ describe('iOS startup prompt host', () => {
         const answer = await f.begin();
         expect(answer.ok).toBe(false);
         expect(f.kv.has('mindwtr:local-user-prompts:v1')).toBe(false);
+    });
+
+    it('asks core\'s store review gate on iOS and records the attempt only when the store can review', async () => {
+        const f = fixture('ios', IOS_APP_INFO); await f.boot();
+        const day = 24 * 60 * 60 * 1000;
+        const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+        const now = Date.now();
+        const activeDayKeys = Array.from({ length: 8 }, (_, index) => dayKey(now - (20 - index) * day));
+        f.kv.set('mindwtr:local-user-prompts:v1', JSON.stringify({ firstSeenAt: new Date(now - 20 * day).toISOString(), firstSeenDayKey: activeDayKeys[0], activeDayKeys }));
+        const ask = (storeReviewAvailable: boolean) => f.poll(f.state.MindwtrHost.attemptAboutStoreReview(JSON.stringify({ storeReviewAvailable })));
+        expect(await ask(false)).toEqual({ ok: true, value: { request: false } });
+        expect(JSON.parse(f.kv.get('mindwtr:local-user-prompts:v1')!).storeReview).toBeUndefined();
+        expect(await ask(true)).toEqual({ ok: true, value: { request: true } });
+        expect(JSON.parse(f.kv.get('mindwtr:local-user-prompts:v1')!).storeReview.lastAttemptAt).toEqual(expect.any(String));
+        expect(await ask(true)).toEqual({ ok: true, value: { request: false } });
+        expect(f.requests).toEqual([]);
     });
 });

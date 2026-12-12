@@ -112,4 +112,29 @@ final class StartupPromptsHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual((try settings()["supportPrompt"] as? [String: Any])?["lastShownAt"] as? String, at)
     }
+
+    func testStoreReviewAsksCoresGateAndRecordsOnlyARequestedReview() async throws {
+        NativeAppInfo.install(NativeAppInfo.encode(info: ["CFBundleShortVersionString": "1.4.0"], bundleIdentifier: "tech.dongdongbh.mindwtr",
+            systemVersion: "17.5.1", isPad: false, isDev: false))
+        addTeardownBlock { NativeAppInfo.install("") }
+        let format = DateFormatter(); format.calendar = Calendar(identifier: .gregorian); format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = .current; format.dateFormat = "yyyy-MM-dd"
+        let day = { (offset: Int) in format.string(from: Date().addingTimeInterval(-Double(offset) * 86_400)) }
+        let state = try json(["firstSeenAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(-20 * 86_400)), "firstSeenDayKey": day(20),
+                              "activeDayKeys": (13...20).reversed().map(day)])
+        try Data(json(["@mindwtr_sync_backend": "off", "mindwtr:mobile:first-run-onboarding:v1": "dismissed", "mindwtr:local-user-prompts:v1": state]).utf8).write(to: manifest)
+        let core = host(); _ = try await core.start()
+        let ask = { (available: Bool) async throws -> Bool? in
+            try self.object(await core.call("attemptAboutStoreReview", argumentsJSON: self.json([self.json(["storeReviewAvailable": available])])))["request"] as? Bool
+        }
+        let unavailable = try await ask(false)
+        XCTAssertEqual(unavailable, false)
+        XCTAssertNil(try object(XCTUnwrap(device()["mindwtr:local-user-prompts:v1"] as? String))["storeReview"])
+        let requested = try await ask(true)
+        XCTAssertEqual(requested, true)
+        XCTAssertNotNil((try object(XCTUnwrap(device()["mindwtr:local-user-prompts:v1"] as? String))["storeReview"] as? [String: Any])?["lastAttemptAt"] as? String)
+        let cooled = try await ask(true)
+        XCTAssertEqual(cooled, false)
+        await failure { _ = try await core.call("attemptAboutStoreReview", argumentsJSON: self.json([String(repeating: " ", count: 2_049)])) }
+    }
 }

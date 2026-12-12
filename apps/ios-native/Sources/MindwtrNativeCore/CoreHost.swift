@@ -26944,6 +26944,9 @@ private final class Engine: @unchecked Sendable {
             valid = Set(context.keys) == ["releaseCheck", "outcome"]
                 && context["releaseCheck"] as? String == "v1.4.0/ios-sync-settings-reopen"
                 && ["reloaded", "needs-reload"].contains(context["outcome"] as? String ?? "")
+        case "Native iOS store review requested":
+            valid = Set(context.keys) == ["releaseCheck", "outcome"] && context["releaseCheck"] as? String == "v1.4.0/ios-store-review"
+                && ["requested", "no-scene"].contains(context["outcome"] as? String ?? "")
         case "Native iOS legacy Shortcuts snapshot removed":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-legacy-shortcuts-snapshot", "outcome": "removed"])
         case "Native iOS Contexts filter saved":
@@ -27301,7 +27304,7 @@ private final class Engine: @unchecked Sendable {
         }
         if method == "dataSetting", json.utf8.count > 2_048 { throw HostFailure("INVALID_INPUT: Data setting request is too large") }
         if method == "gettingStarted", json.utf8.count > 2_048 { throw HostFailure("INVALID_INPUT: Getting Started request is too large") }
-        if ["beginStartupPrompts", "startupPromptAction", "supportPromptShown"].contains(method), json.utf8.count > 2_048 {
+        if ["beginStartupPrompts", "startupPromptAction", "supportPromptShown", "attemptAboutStoreReview"].contains(method), json.utf8.count > 2_048 {
             throw HostFailure("INVALID_INPUT: Startup prompt request is too large")
         }
         if ["archiveRetentionOptions", "archiveRetentionReview"].contains(method), json.utf8.count > 2_048 {

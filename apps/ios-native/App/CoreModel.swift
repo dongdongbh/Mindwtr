@@ -8,6 +8,7 @@ import Combine
 import AVFoundation
 import UniformTypeIdentifiers
 import WidgetKit
+import StoreKit
 
 enum NativeVoiceDraftPlan {
     static func isSingleTask(_ text: String) -> Bool {
@@ -27841,11 +27842,28 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             reviewExpandedProject = nil
             reviewGuidePresented = false
             reviewFinishPending = false
+            if reviewKind == "weekly" { requestStoreReviewAfterWeeklyReview() }
             await readReview()
         } catch {
             reviewFinishPending = true
             reviewCurrent = false
             reviewError = error.localizedDescription
+        }
+    }
+
+    private func requestStoreReviewAfterWeeklyReview() {
+        guard NativeStartupPrompts.enabled else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: 650_000_000)
+            guard let reply = try? await query("attemptAboutStoreReview", [json(["storeReviewAvailable": !NativeStoreReview.runningFromTestFlight])]),
+                  reply.flag("request") else { return }
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first { $0.activationState == .foregroundInactive }
+            if let scene { AppStore.requestReview(in: scene) }
+            _ = try? await host?.call("logLine", argumentsJSON: json([
+                "Native iOS store review requested",
+                try json(["releaseCheck": "v1.4.0/ios-store-review", "outcome": scene == nil ? "no-scene" : "requested"]),
+            ]))
         }
     }
 

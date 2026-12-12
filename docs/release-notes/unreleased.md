@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- iPhone and iPad: after you finish a Weekly Review, the app may ask you to rate Mindwtr, as the earlier app did. It asks at most once every 90 days, only after two weeks of use, and never in TestFlight builds.
+
 - Desktop: the global Quick Add window now opens in the upper third of the screen, like Spotlight, instead of in the middle. On macOS it also has rounded corners and a shadow.
 
 - macOS: the title bar now takes the color of your Mindwtr theme and changes with it, so a dark or colored theme no longer sits under a grey system bar. Settings › Advanced › Window decorations is now on macOS too: turn it off to hide the window title and the close, minimize and zoom buttons, which suits tiling window managers. Cmd+W, Cmd+M, resizing and dragging the top of the window keep working.
