@@ -343,6 +343,20 @@ const preserveTaskCancellationFromStrippedPeer = (
     return { ...winner, cancelledAt, completedAt: undefined };
 };
 
+const preserveTaskBoardOrderFromStrippedPeer = (
+    localTask: Task,
+    incomingTask: Task,
+    winner: Task,
+): Task => {
+    if (
+        Number.isFinite(winner.boardOrder)
+        || winner.purgedAt
+        || !hasSamePersistedOperationIdentity(localTask, incomingTask)
+    ) return winner;
+    const boardOrder = Number.isFinite(localTask.boardOrder) ? localTask.boardOrder : incomingTask.boardOrder;
+    return Number.isFinite(boardOrder) ? { ...winner, boardOrder } : winner;
+};
+
 const preserveProjectCancellationFromStrippedPeer = (
     localProject: Project,
     incomingProject: Project,
@@ -1212,10 +1226,14 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             return repairTaskRecurrenceSeriesIdentity(
                 localTask,
                 incomingTask,
-                preserveTaskCancellationFromStrippedPeer(
+                preserveTaskBoardOrderFromStrippedPeer(
                     localTask,
                     incomingTask,
-                    withMergedAttachments(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), attachments),
+                    preserveTaskCancellationFromStrippedPeer(
+                        localTask,
+                        incomingTask,
+                        withMergedAttachments(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), attachments),
+                    ),
                 ),
             );
         },

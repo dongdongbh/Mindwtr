@@ -171,6 +171,7 @@ static const MWFieldSpec kTaskFields[] = {
     {"isFocusedToday", "isFocusedToday",  MWFieldKindBool},
     {"timeEstimate",   "timeEstimate",    MWFieldKindString},
     {"timeSpentMinutes", "timeSpentMinutes", MWFieldKindInt},
+    {"boardOrder",       "boardOrder",       MWFieldKindInt},
     {"focusOrder",       "focusOrder",       MWFieldKindInt},
     {"suppressMindwtrReminders", "suppressMindwtrReminders", MWFieldKindBool},
     {"reminderPolicy", "reminderPolicy", MWFieldKindString},

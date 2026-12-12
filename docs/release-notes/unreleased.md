@@ -20,6 +20,8 @@ Changes collected since the latest stable release.
 
 - iCloud sync: a task you permanently delete in this version no longer comes back from a device that runs Mindwtr 1.3.x. iCloud now keeps a small deletion record for up to 90 days, so older versions learn about the delete. A 1.3.x device removes that record on its next upload, after it has seen it. Before, the record was removed at once, and an older device could upload its copy of the task again.
 
+- iCloud sync now keeps Board card order across devices. Before, a card you dragged to a new place in a Board column stayed in its old place on your other devices.
+
 - iCloud sync: a new file attachment now appears on your other devices only after its upload finishes. Before, another device could see it before the file arrived, and its next sync could delete the attachment on every device, including the one that had the file.
 
 - Sync: on WebDAV and Dropbox, an attachment the server always refuses, for example a file larger than the server allows, no longer stops your other changes from syncing. After 3 refused tries the app stops trying, keeps the attachment on this device, and syncs everything else. Before, no change from that device reached the server and the sync error never cleared. The attachment does not appear on your other devices; the app tries it again after a restart or after you change your sync settings. This works on desktop, Android and iOS.

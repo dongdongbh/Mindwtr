@@ -148,6 +148,20 @@ describe('Task sync schema contract', () => {
         expect(normalizeTaskForSyncMerge(normalized, malformed.updatedAt)).toEqual(normalized);
     });
 
+    it('maps every task field except id to a CloudKit key', () => {
+        const unmapped = TASK_SYNC_FIELD_SCHEMA
+            .filter((field) => field.sync !== 'identity' && field.cloudKit === null)
+            .map((field) => field.name);
+        expect(unmapped).toEqual([]);
+    });
+
+    it('lists boardOrder as a CloudKit Int64 task key that production must receive', () => {
+        expect(TASK_SYNC_FIELD_SCHEMA.find((field) => field.name === 'boardOrder')?.cloudKit)
+            .toEqual({ key: 'boardOrder', kind: 'integer' });
+        const record = cloudKitProductionSchema.records.MindwtrTask;
+        expect([...record.deployed, ...record.pendingProduction]).toContain('boardOrder');
+    });
+
     it('records reminderPolicy as deployed to CloudKit production', () => {
         expect(cloudKitProductionSchema.records.MindwtrTask.deployed).toContain('reminderPolicy');
         expect(cloudKitProductionSchema.records.MindwtrTask.pendingProduction).not.toContain('reminderPolicy');

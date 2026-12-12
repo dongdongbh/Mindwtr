@@ -71,6 +71,28 @@ final class NativeCloudKitTransportTests: XCTestCase {
         XCTAssertTrue(CloudKitRecordMapper.json(from: record)["calendarReference"] is NSNull)
     }
 
+    func testTaskBoardOrderRoundTripsAndClearsOnlyWhenTheTaskDropsIt() throws {
+        let zone = CKRecordZone.ID(zoneName: "SyntheticZone", ownerName: CKCurrentUserDefaultName)
+        let values = try NativeCloudKitTransport.records(#"[{"id":"board","title":"Card","boardOrder":3072}]"#, recordType: "MindwtrTask")
+        let record = try XCTUnwrap(CloudKitRecordMapper.record(from: values[0], recordType: "MindwtrTask", zoneID: zone))
+        XCTAssertEqual(record["boardOrder"] as? Int64, 3072)
+        XCTAssertEqual(NativeCloudKitTransport.mappedRecord(record)["boardOrder"] as? Int64, 3072)
+        CloudKitRecordMapper.updateRecord(record, from: ["id": "board", "title": "Card", "boardOrder": 1024], recordType: "MindwtrTask")
+        XCTAssertEqual(record["boardOrder"] as? Int64, 1024)
+        CloudKitRecordMapper.updateRecord(record, from: ["id": "board", "title": "Card"], recordType: "MindwtrTask")
+        XCTAssertNil(record["boardOrder"])
+        XCTAssertThrowsError(try NativeCloudKitTransport.records(#"[{"id":"board","boardOrder":1.5}]"#, recordType: "MindwtrTask"))
+    }
+
+    func testRecordUpdateLeavesKeysOutsideTheMapperUntouched() throws {
+        let zone = CKRecordZone.ID(zoneName: "SyntheticZone", ownerName: CKCurrentUserDefaultName)
+        let record = try XCTUnwrap(CloudKitRecordMapper.record(from: ["id": "board", "title": "Card"], recordType: "MindwtrTask", zoneID: zone))
+        record["futureClientField"] = Int64(3072) as CKRecordValue
+        CloudKitRecordMapper.updateRecord(record, from: ["id": "board", "title": "Renamed"], recordType: "MindwtrTask")
+        XCTAssertEqual(record["futureClientField"] as? Int64, 3072)
+        XCTAssertEqual(record["title"] as? String, "Renamed")
+    }
+
     func testCanonicalMapperRoundtripPreservesBOMNestedAttachmentAndDistinctUnicodeIDs() throws {
         let raw = #"[{"id":"\uFEFFfirst","title":"\uFEFFtitle","status":"next","rev":3,"isFocusedToday":true,"description":"note","contexts":["@home"],"attachments":[{"id":"asset","title":"\uFEFFasset"}]},{"id":"é","title":"Composed"},{"id":"e\u0301","title":"Decomposed"}]"#
         let values = try NativeCloudKitTransport.records(raw, recordType: "MindwtrTask")

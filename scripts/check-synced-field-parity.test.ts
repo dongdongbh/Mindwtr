@@ -7,11 +7,13 @@ import { spawnSync } from 'child_process';
 const REPO_ROOT = join(import.meta.dir, '..');
 const SCHEMA_PATH = join(REPO_ROOT, 'packages/core/src/cloudkit-production-schema.json');
 const DESKTOP_RUST_STORAGE_PATH = join(REPO_ROOT, 'apps/desktop/src-tauri/src/storage.rs');
+const TASK_SCHEMA_FIXTURE_PATH = join(REPO_ROOT, 'packages/core/src/task-sync-schema.fixture.json');
 const SCRIPT_PATH = join(REPO_ROOT, 'scripts/check-synced-field-parity.ts');
 const BUN_BIN = Bun.which('bun') || process.execPath;
 
 const originalSchema = readFileSync(SCHEMA_PATH, 'utf8');
 const originalDesktopRustStorage = readFileSync(DESKTOP_RUST_STORAGE_PATH, 'utf8');
+const originalTaskSchemaFixture = readFileSync(TASK_SCHEMA_FIXTURE_PATH, 'utf8');
 type ProductionRecord = { deployed: string[]; pendingProduction: string[] };
 type ProductionSchema = { records: Record<string, ProductionRecord> };
 
@@ -19,6 +21,7 @@ type ProductionSchema = { records: Record<string, ProductionRecord> };
 afterEach(() => {
     writeFileSync(SCHEMA_PATH, originalSchema);
     writeFileSync(DESKTOP_RUST_STORAGE_PATH, originalDesktopRustStorage);
+    writeFileSync(TASK_SCHEMA_FIXTURE_PATH, originalTaskSchemaFixture);
 });
 
 const runCheck = (args: string[] = []) => (
@@ -56,6 +59,18 @@ describe('CloudKit production schema gate', () => {
     test('passes on the current repo state without --release-gate', () => {
         const result = runCheck();
         expect(result.status).toBe(0);
+    });
+
+    test('fails when a synced task field has no CloudKit key', () => {
+        const unmapped = originalTaskSchemaFixture.replace(
+            '"sqliteColumn": "focusOrder", "cloudKit": { "key": "focusOrder", "kind": "integer" }',
+            '"sqliteColumn": "focusOrder", "cloudKit": null',
+        );
+        expect(unmapped).not.toBe(originalTaskSchemaFixture);
+        writeFileSync(TASK_SCHEMA_FIXTURE_PATH, unmapped);
+        const result = runCheck();
+        expect(result.status).toBe(1);
+        expect(result.stdout + result.stderr).toContain('focusOrder has no CloudKit key');
     });
 
     test('fails when a CloudKit-mapped field is listed in neither deployed nor pendingProduction', () => {

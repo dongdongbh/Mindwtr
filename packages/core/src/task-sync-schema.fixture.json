@@ -50,7 +50,7 @@
         { "name": "purgedAt", "sync": "tombstone", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "purgedAt", "cloudKit": { "key": "purgedAt", "kind": "date" }, "cloudWrite": "managed", "sqliteOrder": 42, "sqliteType": "TEXT" },
         { "name": "order", "sync": "order", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "orderNum", "cloudKit": { "key": "sortOrder", "kind": "integer" }, "cloudWrite": "patch", "sqliteOrder": 24, "sqliteType": "INTEGER" },
         { "name": "orderNum", "sync": "legacy-alias", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "orderNum", "cloudKit": { "key": "orderNum", "kind": "integer" }, "cloudWrite": "patch", "sqliteOrder": 24, "sqliteType": "INTEGER" },
-        { "name": "boardOrder", "sync": "order", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "boardOrder", "cloudKit": null, "cloudWrite": "patch", "sqliteOrder": 25, "sqliteType": "INTEGER" },
+        { "name": "boardOrder", "sync": "order", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "boardOrder", "cloudKit": { "key": "boardOrder", "kind": "integer" }, "cloudWrite": "patch", "sqliteOrder": 25, "sqliteType": "INTEGER" },
         { "name": "focusOrder", "sync": "order", "nullability": "optional", "sinceVersion": 1, "signature": "ignored", "sqliteColumn": "focusOrder", "cloudKit": { "key": "focusOrder", "kind": "integer" }, "cloudWrite": "patch", "sqliteOrder": 26, "sqliteType": "INTEGER" }
     ],
     "fixture": {

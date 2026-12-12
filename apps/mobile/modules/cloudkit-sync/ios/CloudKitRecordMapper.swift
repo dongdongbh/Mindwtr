@@ -130,6 +130,7 @@ enum CloudKitRecordMapper {
         FieldSpec(jsKey: "isFocusedToday", ckKey: "isFocusedToday", kind: .bool),
         FieldSpec(jsKey: "timeEstimate", ckKey: "timeEstimate", kind: .string),
         FieldSpec(jsKey: "timeSpentMinutes", ckKey: "timeSpentMinutes", kind: .int),
+        FieldSpec(jsKey: "boardOrder", ckKey: "boardOrder", kind: .int),
         FieldSpec(jsKey: "focusOrder", ckKey: "focusOrder", kind: .int),
         FieldSpec(jsKey: "suppressMindwtrReminders", ckKey: "suppressMindwtrReminders", kind: .bool),
         FieldSpec(jsKey: "reminderPolicy", ckKey: "reminderPolicy", kind: .string),

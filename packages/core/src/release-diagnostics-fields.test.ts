@@ -39,6 +39,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'restored',
 
     'held', 'attempts',
+    'tasksWithBoardOrder',
 
     'job', 'reminders',
 

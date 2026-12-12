@@ -169,6 +169,7 @@ const computeAttachmentIdentityDigest = (data: AppData): string => {
 
 
 let idleCycleSnapshot: { scope: string; changeAt: number; data: AppData; fingerprint: string; token?: SqliteReadToken } | null = null;
+let lastLoggedCloudKitBoardOrderCount: number | undefined;
 
 
 const takeIdleCycleSnapshot = (): typeof idleCycleSnapshot => {
@@ -1154,6 +1155,18 @@ class SharedSyncRunMachine {
 
     private rememberRemoteForCompare(data: AppData | null): void {
         this.state.remoteDataForCompare = data ? purgeExpiredTombstones(data, this.nowIso()).data : null;
+        if (data && this.backend === 'cloudkit') this.logCloudKitBoardOrder(data);
+    }
+
+    private logCloudKitBoardOrder(data: AppData): void {
+        const tasksWithBoardOrder = data.tasks.filter((task) => Number.isFinite(task.boardOrder)).length;
+        if (tasksWithBoardOrder === lastLoggedCloudKitBoardOrderCount) return;
+        lastLoggedCloudKitBoardOrderCount = tasksWithBoardOrder;
+        this.notifier.logInfo('CloudKit read tasks with a Board order', {
+            backend: this.backend,
+            tasksWithBoardOrder: String(tasksWithBoardOrder),
+            releaseCheck: 'v1.4.0/cloudkit-board-order',
+        });
     }
 
     private async readRemoteForCycle(requireMutationFence = false): Promise<AppData | null> {

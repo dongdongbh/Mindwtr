@@ -530,6 +530,61 @@ describe('runSharedSyncCycle', () => {
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
     });
 
+    it('uploads a Board order that the CloudKit copy of the same revision lacks, then stops writing', async () => {
+        const stamped = { ...createTask('t-board-up', 'Board up'), rev: 3, revBy: 'device-a' } as Task;
+        const { harness, io, run } = createHarness({
+            local: createData([{ ...stamped, boardOrder: 2048 }]),
+            remote: createData([stamped]),
+            backend: 'cloudkit',
+        });
+
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        expect(harness.remote?.tasks[0]?.boardOrder).toBe(2048);
+        expect(harness.persisted.tasks[0]?.boardOrder).toBe(2048);
+
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a Board order read from CloudKit on a device whose copy of the same revision lacks it', async () => {
+        const stamped = { ...createTask('t-board-down', 'Board down'), rev: 3, revBy: 'device-a' } as Task;
+        const { harness, run } = createHarness({
+            local: createData([stamped]),
+            remote: createData([{ ...stamped, boardOrder: 2048 }]),
+            backend: 'cloudkit',
+        });
+
+        expect((await run()).success).toBe(true);
+        expect(harness.persisted.tasks[0]?.boardOrder).toBe(2048);
+        expect(harness.remote?.tasks[0]?.boardOrder).toBe(2048);
+    });
+
+    it('logs how many CloudKit tasks carry a Board order when that count changes', async () => {
+        const ordered = [
+            { ...createTask('t-board-1', 'Board one'), boardOrder: 1024 },
+            { ...createTask('t-board-2', 'Board two'), boardOrder: 2048 },
+            { ...createTask('t-board-3', 'Board three'), boardOrder: 3072 },
+        ];
+        const boardLines = (infos: { message: string; extra?: Record<string, string> }[]) => infos
+            .filter((entry) => entry.extra?.releaseCheck === 'v1.4.0/cloudkit-board-order');
+
+        const first = createHarness({ local: createData(ordered), remote: createData(ordered), backend: 'cloudkit' });
+        expect((await first.run()).success).toBe(true);
+        expect(boardLines(first.harness.infos)).toEqual([{
+            message: 'CloudKit read tasks with a Board order',
+            extra: expect.objectContaining({ backend: 'cloudkit', tasksWithBoardOrder: '3' }),
+        }]);
+
+        const repeat = createHarness({ local: createData(ordered), remote: createData(ordered), backend: 'cloudkit' });
+        expect((await repeat.run()).success).toBe(true);
+        expect(boardLines(repeat.harness.infos)).toEqual([]);
+
+        const webdav = createHarness({ local: createData(ordered.slice(1)), remote: createData(ordered.slice(1)), backend: 'webdav' });
+        expect((await webdav.run()).success).toBe(true);
+        expect(boardLines(webdav.harness.infos)).toEqual([]);
+    });
+
     it('holds a CloudKit file attachment out of the published records until its asset has uploaded', async () => {
         const localTask = createTask('t-cloudkit-held', 'CloudKit held');
         localTask.attachments = [{
