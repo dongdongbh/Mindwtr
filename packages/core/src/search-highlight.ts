@@ -1,4 +1,5 @@
 import { normalizeSearchText, parseSearchQuery } from './search';
+import { NFKC_STABLE_TEXT } from './search-nfkc-gate';
 
 export interface SearchHighlightSegment {
     text: string;
@@ -73,8 +74,8 @@ const mergeMatchRanges = (ranges: MatchRange[]): MatchRange[] => {
 };
 
 const findNormalizedMatchRanges = (text: string, matchers: RegExp[]): MatchRange[] => {
+    if (NFKC_STABLE_TEXT.test(text)) return findMatchRanges(text, matchers);
     const normalized = text.normalize('NFKC');
-    if (normalized === text) return findMatchRanges(text, matchers);
 
     let pieced = '';
     const sources: MatchRange[] = [];

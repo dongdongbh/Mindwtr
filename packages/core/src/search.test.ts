@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { buildPersonSearchQuery } from './people';
-import { filterProjectsBySearch, filterTasksBySearch, parseSearchQuery, searchAll } from './search';
+import { filterProjectsBySearch, filterTasksBySearch, normalizeSearchText, parseSearchQuery, searchAll } from './search';
+import { NFKC_STABLE_TEXT } from './search-nfkc-gate';
 import type { Project, Task } from './types';
 
 describe('search', () => {
@@ -781,5 +782,34 @@ describe('search', () => {
             id: 'p', title: 'Ｐｌａｎ', status: 'active', color: '#000000', order: 0, tagIds: [],
             createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
         }], 'plan').map((item) => item.id)).toEqual(['p']);
+    });
+
+    it('skips Unicode normalization for text that normalization cannot change', () => {
+        const normalize = vi.spyOn(String.prototype, 'normalize');
+        try {
+            for (const text of ['Task list', '明天会议', 'Café', '가나', '明天，会议。　？']) {
+                expect(normalizeSearchText(text)).toBe(text.toLowerCase());
+            }
+            expect(normalize).not.toHaveBeenCalled();
+            for (const text of ['\u{1D683}ask', 'Café', 'ﬁle', '가', '각', '豈']) {
+                expect(normalizeSearchText(text)).toBe(text.normalize('NFKC').toLowerCase());
+            }
+            expect(normalize).toHaveBeenCalledTimes(12);
+        } finally {
+            normalize.mockRestore();
+        }
+    });
+
+    it('treats every letter, digit and symbol that normalization changes as unstable', () => {
+        const missed: string[] = [];
+        for (let codePoint = 0; codePoint <= 0x10ffff; codePoint += 1) {
+            if (codePoint >= 0xd800 && codePoint <= 0xdfff) continue;
+            const character = String.fromCodePoint(codePoint);
+            if (/[\p{P}\p{Z}]/u.test(character)) continue;
+            if (character.normalize('NFKC') !== character && NFKC_STABLE_TEXT.test(character)) {
+                missed.push(codePoint.toString(16));
+            }
+        }
+        expect(missed).toEqual([]);
     });
 });

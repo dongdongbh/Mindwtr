@@ -3,6 +3,7 @@ import { safeParseDate, safeParseDueDate } from './date';
 import { matchesHierarchicalToken, normalizePrefixedToken } from './hierarchy-utils';
 import { normalizeTaskStatus, TASK_STATUS_SET } from './task-status';
 import { taskMatchesPerson } from './people';
+import { NFKC_STABLE_TEXT } from './search-nfkc-gate';
 import { SEARCH_RESULT_LIMIT, type SearchResults } from './storage';
 import type { Project, Task } from './types';
 
@@ -195,10 +196,8 @@ export function parseSearchQuery(query: string): SearchQuery {
     return { clauses };
 }
 
-const NON_ASCII = /[^\x00-\x7f]/;
-
 export const normalizeSearchText = (value: string): string =>
-    (NON_ASCII.test(value) ? value.normalize('NFKC') : value).toLowerCase();
+    (NFKC_STABLE_TEXT.test(value) ? value : value.normalize('NFKC')).toLowerCase();
 
 const normalizedFieldCache = new WeakMap<object, Record<string, readonly [string, string]>>();
 let lastNeedle = '';
