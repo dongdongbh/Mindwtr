@@ -616,12 +616,13 @@ try {
         check(alertText.includes('OpenAI-compatible needs the base URL of your server'), `(10) Clarify refuses before sending: ${alertText.slice(0, 200)}`);
         check(stub.state.seen.length === seenBefore, '(10) the stub saw no request while the base URL was blank');
         await tapExpecting(button(nodes, en['common.ok']), (current) => !dialogTexts(current).includes(en['ai.errorTitle']), 'the alert closed');
-        await restart();
+        await toTabs();
         await openAI();
         await unfold('ai-assistant-card', (current) => Boolean(tagged(current, 'ai-enabled')));
         await typeInto('ai-base-url', BASE_URL);
         await hideKeyboard();
         await until('the base URL stored again', () => aiSettings().baseUrl === BASE_URL, 20_000);
+        await toTabs();
     }
 
 
