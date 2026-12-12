@@ -235,6 +235,47 @@ test('a row click right after focusing the empty notes field opens its popover (
     await page.goto('/?view=next');
     await page.getByText('Water the beds', { exact: true }).dblclick();
     await page.getByRole('textbox', { name: 'Task description', exact: true }).click();
-    await page.getByRole('button', { name: /^Status/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Status' })).toBeVisible();
+    await page.getByRole('button', { name: /^Due Date/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Due Date' })).toBeVisible();
+});
+
+test('Status shows labeled buttons when the row has room and icon buttons when it is narrower (#1302)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'status-buttons', title: 'Water the beds', status: 'waiting' }],
+        settings: { gtd: { taskEditor: { presentation: 'inline' } } },
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/?view=waiting');
+    await page.getByText('Water the beds', { exact: true }).dblclick();
+    const statusButtons = page.getByRole('group', { name: 'Task status' });
+    await statusButtons.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(statusButtons.getByRole('button', { name: 'Next', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /^Status/ })).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toBeFocused();
+
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toHaveText('');
+    await expect(statusButtons.getByRole('button', { name: 'Next', exact: true })).toHaveText('Next');
+});
+
+test('the Pop-up right column shows Status as icon buttons with the selected label (#1302)', async ({ page }) => {
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'status-icons', title: 'Water the beds', status: 'waiting' }],
+        settings: { gtd: { taskEditor: { presentation: 'modal' } } },
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/?view=waiting');
+    await page.getByText('Water the beds', { exact: true }).dblclick();
+    const statusButtons = page.getByRole('group', { name: 'Task status' });
+    await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toHaveText('Waiting');
+    const next = statusButtons.getByRole('button', { name: 'Next', exact: true });
+    await expect(next).toHaveText('');
+    await expect(next).toHaveAttribute('title', 'Next');
+    await next.click();
+    await expect(next).toHaveAttribute('aria-pressed', 'true');
+    await expect(next).toHaveText('Next');
+    await expect(statusButtons.getByRole('button', { name: 'Waiting', exact: true })).toHaveText('');
 });

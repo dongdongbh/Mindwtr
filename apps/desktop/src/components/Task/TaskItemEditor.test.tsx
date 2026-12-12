@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTaskDraft, type Area, type Task } from '@mindwtr/core';
 
@@ -975,5 +975,151 @@ describe('TaskItemEditor two-column resizing and flexible field sections (#1635)
         expect(getByRole('button', { name: /^Scheduling/i })).toHaveAttribute('aria-expanded', 'true');
         expect(getByRole('button', { name: /^Start Date/ })).toBeVisible();
         expect(getByRole('button', { name: /^Organization/i })).toHaveAttribute('aria-expanded', 'false');
+    });
+});
+
+describe('TaskItemEditor Status buttons when the row has room (#1302)', () => {
+    const widths = { row: 0, labeled: 600, compact: 300, stacked: 250 };
+    let resizeCallbacks: Array<() => void> = [];
+
+    beforeEach(() => {
+        widths.row = 0;
+        resizeCallbacks = [];
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) {
+                resizeCallbacks.push(callback);
+            }
+            observe() {}
+            disconnect() {}
+        });
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            const tier = this.getAttribute('data-fit-measure');
+            const tierWidth = [widths.labeled, widths.compact, widths.stacked][Number(tier)];
+            const width = tier !== null ? tierWidth : this.hasAttribute('data-fit-row') ? widths.row : 0;
+            return { width, height: 36, top: 0, left: 0, right: width, bottom: 36, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+        });
+        return () => {
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+        };
+    });
+
+    const resizeRow = (width: number) => {
+        widths.row = width;
+        act(() => resizeCallbacks.forEach((callback) => callback()));
+    };
+
+    it('shows every status as a button at a wide width and the menu row at a narrow width', () => {
+        widths.row = 800;
+        const { getByRole, queryByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} />
+        );
+
+        const group = getByRole('group', { name: 'task.aria.status' });
+        expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual([
+            'status.inbox', 'Next', 'Waiting', 'Someday', 'status.reference', 'Done', 'status.archived',
+        ]);
+        expect(queryByRole('button', { name: /^Status/ })).toBeNull();
+
+        resizeRow(200);
+        expect(queryByRole('group', { name: 'task.aria.status' })).toBeNull();
+        expect(getByRole('button', { name: /^Status/ })).toHaveTextContent('Next');
+
+        resizeRow(600);
+        expect(getByRole('group', { name: 'task.aria.status' })).toBeInTheDocument();
+    });
+
+    it('sets the status with one click and colors the selected button with its status color', () => {
+        widths.row = 800;
+        const setField = vi.fn();
+        const { getByRole } = render(
+            <TaskItemEditor {...baseProps} setField={setField} basicFieldsBeforeOrganizers={['status']} />
+        );
+        const group = getByRole('group', { name: 'task.aria.status' });
+
+        const next = within(group).getByRole('button', { name: 'Next' });
+        expect(next).toHaveAttribute('aria-pressed', 'true');
+        expect(next).toHaveClass('text-[hsl(var(--status-next))]', 'border-[hsl(var(--status-next))]');
+        expect(next).not.toHaveClass('bg-primary');
+        expect(within(group).getByRole('button', { name: 'Waiting' })).toHaveAttribute('aria-pressed', 'false');
+
+        fireEvent.click(within(group).getByRole('button', { name: 'Waiting' }));
+        expect(setField).toHaveBeenCalledWith('status', 'waiting');
+    });
+
+    it('keeps one tab stop on the selected status and moves focus with arrow keys', () => {
+        widths.row = 800;
+        const { getByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} />
+        );
+        const group = getByRole('group', { name: 'task.aria.status' });
+        const buttons = within(group).getAllByRole('button');
+
+        expect(buttons.filter((button) => button.tabIndex === 0)).toEqual([within(group).getByRole('button', { name: 'Next' })]);
+        buttons[1].focus();
+        fireEvent.keyDown(buttons[1], { key: 'ArrowRight' });
+        expect(buttons[2]).toHaveFocus();
+        fireEvent.keyDown(buttons[2], { key: 'Home' });
+        expect(buttons[0]).toHaveFocus();
+    });
+
+    it('shows icon-only buttons with the selected label at a mid width and the menu when even those do not fit', () => {
+        widths.row = 400;
+        const { container, getByRole, queryByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} />
+        );
+
+        const group = getByRole('group', { name: 'task.aria.status' });
+        const buttons = within(group).getAllByRole('button');
+        expect(buttons.map((button) => button.textContent)).toEqual(['', 'Next', '', '', '', '', '']);
+        const waiting = within(group).getByRole('button', { name: 'Waiting' });
+        expect(waiting).toHaveAttribute('title', 'Waiting');
+        expect(waiting).toHaveAttribute('aria-label', 'Waiting');
+        expect(waiting).toHaveAttribute('aria-pressed', 'false');
+        const next = within(group).getByRole('button', { name: 'Next' });
+        expect(next).toHaveAttribute('aria-pressed', 'true');
+        expect(next).toHaveClass('text-[hsl(var(--status-next))]');
+        expect(queryByRole('button', { name: /^Status/ })).toBeNull();
+
+        resizeRow(260);
+        expect(within(getByRole('group', { name: 'task.aria.status' })).getAllByRole('button').map((button) => button.textContent))
+            .toEqual(['', 'Next', '', '', '', '', '']);
+        expect(container.querySelector('[data-fit-row="status"]')).toHaveAttribute('data-fit-mode', 'compact-stacked');
+
+        resizeRow(200);
+        expect(queryByRole('group', { name: 'task.aria.status' })).toBeNull();
+        expect(getByRole('button', { name: /^Status/ })).toHaveTextContent('Next');
+
+        resizeRow(800);
+        expect(within(getByRole('group', { name: 'task.aria.status' })).getByRole('button', { name: 'Waiting' })).toHaveTextContent('Waiting');
+    });
+
+    it('sets the status with one click in the compact buttons and keeps right-click Done for the date', () => {
+        widths.row = 400;
+        const setField = vi.fn();
+        const onRequestBackdatedComplete = vi.fn();
+        const { getByRole } = render(
+            <TaskItemEditor
+                {...baseProps}
+                setField={setField}
+                onRequestBackdatedComplete={onRequestBackdatedComplete}
+                basicFieldsBeforeOrganizers={['status']}
+            />
+        );
+        const group = getByRole('group', { name: 'task.aria.status' });
+
+        fireEvent.click(within(group).getByRole('button', { name: 'Waiting' }));
+        expect(setField).toHaveBeenCalledWith('status', 'waiting');
+        fireEvent.contextMenu(within(group).getByRole('button', { name: 'Done' }));
+        expect(onRequestBackdatedComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the menu row before the editor has a measured width', () => {
+        const { getByRole, queryByRole } = render(
+            <TaskItemEditor {...baseProps} basicFieldsBeforeOrganizers={['status']} />
+        );
+
+        expect(getByRole('button', { name: /^Status/ })).toBeInTheDocument();
+        expect(queryByRole('group', { name: 'task.aria.status' })).toBeNull();
     });
 });

@@ -82,6 +82,79 @@ export function TaskEditorInlineFieldRow({
     );
 }
 
+export type TaskEditorFitTier = {
+    name: string;
+    stacked?: boolean;
+    render: (measuring: boolean) => ReactNode;
+};
+
+const stackedRowClassName = cn(rowClassName, 'flex-col items-start gap-1');
+
+export function TaskEditorFitRow({
+    fieldId,
+    label,
+    icon,
+    tiers,
+    narrow,
+}: {
+    fieldId: string;
+    label: string;
+    icon?: LucideIcon;
+    tiers: TaskEditorFitTier[];
+    narrow: ReactNode;
+}) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const measureRefs = useRef<Array<HTMLDivElement | null>>([]);
+    const [fittingTier, setFittingTier] = useState(-1);
+
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        const measures = measureRefs.current.slice(0, tiers.length);
+        if (!container || measures.some((measure) => !measure)) return;
+        const update = () => {
+            const available = container.getBoundingClientRect().width;
+            setFittingTier(available > 0 ? measures.findIndex((measure) => {
+                const required = measure!.getBoundingClientRect().width;
+                return required > 0 && required <= available;
+            }) : -1);
+        };
+        update();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(update);
+        observer.observe(container);
+        measures.forEach((measure) => observer.observe(measure!));
+        return () => observer.disconnect();
+    }, [tiers.length]);
+
+    const tier = tiers[fittingTier];
+    return (
+        <div ref={containerRef} data-fit-row={fieldId} data-fit-mode={tier?.name ?? 'menu'} className="relative min-w-0">
+            <div aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden">
+                {tiers.map((measuredTier, index) => (
+                    <div
+                        key={measuredTier.name}
+                        ref={(element) => {
+                            measureRefs.current[index] = element;
+                        }}
+                        inert
+                        data-fit-measure={index}
+                        className={cn(measuredTier.stacked ? stackedRowClassName : rowClassName, 'w-max')}
+                    >
+                        <RowLabel icon={icon}>{label}</RowLabel>
+                        {measuredTier.render(true)}
+                    </div>
+                ))}
+            </div>
+            {tier ? (
+                <div data-field-row={fieldId} className={tier.stacked ? stackedRowClassName : rowClassName}>
+                    <RowLabel icon={icon}>{label}</RowLabel>
+                    <div className={cn('flex min-w-0', !tier.stacked && 'flex-1 justify-end')}>{tier.render(false)}</div>
+                </div>
+            ) : narrow}
+        </div>
+    );
+}
+
 export const taskEditorInlineRowControlClassName = 'justify-end gap-1.5 border-0 bg-transparent px-0 py-0 text-sm focus:outline-none [&>svg]:-rotate-90 [&>svg]:text-muted-foreground';
 
 export function TaskEditorFieldRow({

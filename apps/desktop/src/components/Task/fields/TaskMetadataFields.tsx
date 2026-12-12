@@ -35,6 +35,7 @@ import {
 
 import { cn } from '../../../lib/utils';
 import { isImeComposing } from '../../../lib/ime';
+import { STATUS_PILL_ACTIVE_CLASSES } from '../../../lib/status-colors';
 import { PriorityFlag } from '../PriorityFlag';
 import { TokenPicker } from '../TokenPicker';
 import {
@@ -606,34 +607,98 @@ function AutocompleteTextField({
     );
 }
 
-export function StatusField({
-    t,
-    value,
-    onChange,
-    onRequestBackdatedComplete,
-}: {
+const EDITOR_STATUS_ORDER: TaskStatus[] = ['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'];
+
+type StatusChoiceProps = {
     t: (key: string) => string;
     value: TaskStatus;
     onChange: (value: TaskStatus) => void;
     onRequestBackdatedComplete?: () => void;
-}) {
-    const baseOptions: Array<{ value: TaskStatus; label: string }> = [
-        { value: 'inbox', label: t('status.inbox') },
-        { value: 'next', label: t('status.next') },
-        { value: 'waiting', label: t('status.waiting') },
-        { value: 'someday', label: t('status.someday') },
-        { value: 'reference', label: t('status.reference') },
-        { value: 'done', label: t('status.done') },
-        { value: 'archived', label: t('status.archived') },
-    ];
-    const options: Array<ChoiceOption<TaskStatus>> = baseOptions.map((option) => {
-        const StatusIcon = STATUS_OPTION_ICONS[option.value];
-        return {
-            ...option,
-            leading: <StatusIcon aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0', STATUS_TEXT_CLASSES[option.value])} />,
-            onContextMenu: option.value === 'done' ? onRequestBackdatedComplete : undefined,
-        };
-    });
+};
+
+const statusChoiceOptions = (
+    t: (key: string) => string,
+    onRequestBackdatedComplete?: () => void,
+): Array<ChoiceOption<TaskStatus>> => EDITOR_STATUS_ORDER.map((status) => {
+    const StatusIcon = STATUS_OPTION_ICONS[status];
+    return {
+        value: status,
+        label: t(`status.${status}`),
+        leading: <StatusIcon aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0', STATUS_TEXT_CLASSES[status])} />,
+        onContextMenu: status === 'done' ? onRequestBackdatedComplete : undefined,
+    };
+});
+
+export function StatusButtons({
+    t,
+    value,
+    onChange,
+    onRequestBackdatedComplete,
+    compact = false,
+    reserveLongestLabel = false,
+}: StatusChoiceProps & { compact?: boolean; reserveLongestLabel?: boolean }) {
+    const options = statusChoiceOptions(t, onRequestBackdatedComplete);
+    const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+        const target = {
+            ArrowRight: (index + 1) % options.length,
+            ArrowLeft: (index - 1 + options.length) % options.length,
+            Home: 0,
+            End: options.length - 1,
+        }[event.key];
+        if (target === undefined) return;
+        event.preventDefault();
+        buttonRefs.current[target]?.focus();
+    };
+
+    return (
+        <div role="group" aria-label={t('task.aria.status')} className="flex shrink-0 items-center gap-1">
+            {options.map((option, index) => {
+                const isActive = value === option.value;
+                const showsLabel = !compact || isActive;
+                return (
+                    <button
+                        key={option.value}
+                        aria-label={compact ? option.label : undefined}
+                        title={compact ? option.label : undefined}
+                        ref={(element) => {
+                            buttonRefs.current[index] = element;
+                        }}
+                        type="button"
+                        aria-pressed={isActive}
+                        tabIndex={isActive ? 0 : -1}
+                        onKeyDown={(event) => handleKeyDown(event, index)}
+                        onClick={() => onChange(option.value)}
+                        onContextMenu={option.onContextMenu ? (event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            option.onContextMenu?.();
+                        } : undefined}
+                        className={cn(
+                            'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md border text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                            showsLabel ? 'px-2' : 'w-6 justify-center',
+                            isActive
+                                ? STATUS_PILL_ACTIVE_CLASSES[option.value]
+                                : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground',
+                        )}
+                    >
+                        {option.leading}
+                        {showsLabel && (reserveLongestLabel ? (
+                            <span className="grid">
+                                {options.map((labelOption) => (
+                                    <span key={labelOption.value} className="col-start-1 row-start-1">{labelOption.label}</span>
+                                ))}
+                            </span>
+                        ) : option.label)}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+export function StatusField({ t, value, onChange, onRequestBackdatedComplete }: StatusChoiceProps) {
+    const options = statusChoiceOptions(t, onRequestBackdatedComplete);
 
     return (
         <ChoiceListField

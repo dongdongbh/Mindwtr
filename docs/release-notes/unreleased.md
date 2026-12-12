@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: the task editor shows the Status choices as one-click buttons again. When there is room, each button shows its name. In narrower places, such as the right column of the Pop-up editor, the buttons show only their icons, with the name of the selected status, and the status name appears when you point at an icon. Only very narrow layouts keep the menu. The selected button shows its status color.
+
 - Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 1 s sooner.
 
 - iCloud sync on iPhone and iPad: a sync now asks iCloud only for what changed since the last sync, and downloads your whole library only when another device changed something. Before, every sync downloaded every task, project and setting, which used many iCloud requests and could hit iCloud's limit with a large library.

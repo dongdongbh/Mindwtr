@@ -59,12 +59,13 @@ import { TaskInput, type TaskInputAcceptedSuggestion } from './TaskInput';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { TASK_STATUS_ICONS } from '../../lib/task-status-icons';
-import { STATUS_TEXT_CLASSES } from './fields/TaskMetadataFields';
+import { STATUS_TEXT_CLASSES, StatusButtons } from './fields/TaskMetadataFields';
 import { PriorityFlag } from './PriorityFlag';
 import {
     TASK_EDITOR_ROW_TONE_CLASS,
     TaskEditorFieldRow,
     TaskEditorFieldRows,
+    TaskEditorFitRow,
     TaskEditorInlineFieldRow,
     taskEditorInlineRowControlClassName,
 } from './TaskEditorFieldRow';
@@ -597,12 +598,40 @@ export function TaskItemEditor({
         );
     };
 
+    const renderStatusButtons = (compact: boolean, measuring: boolean) => (
+        <StatusButtons
+            t={t}
+            value={editStatus}
+            onChange={(status) => setField('status', status)}
+            onRequestBackdatedComplete={onRequestBackdatedComplete}
+            compact={compact}
+            reserveLongestLabel={measuring}
+        />
+    );
+    const statusButtonTiers = [
+        { name: 'labeled', render: () => renderStatusButtons(false, false) },
+        { name: 'compact', render: (measuring: boolean) => renderStatusButtons(true, measuring) },
+        { name: 'compact-stacked', stacked: true, render: (measuring: boolean) => renderStatusButtons(true, measuring) },
+    ];
+
     const renderRow = (fieldId: TaskEditorFieldId, sectionFields: TaskEditorFieldId[]) => {
         if (fieldId === 'area' || fieldId === 'project') {
             return renderDestinationControl(sectionFields.includes('project'), sectionFields.includes('area'), 'destination');
         }
         if (fieldId === 'section') return renderProjectSectionControl(fieldId);
-        if (fieldId === 'status') return [renderPopoverRow(fieldId), somedaySectionRow];
+        if (fieldId === 'status') {
+            return [
+                <TaskEditorFitRow
+                    key={fieldId}
+                    fieldId={fieldId}
+                    label={t('taskEdit.statusLabel')}
+                    icon={ListTodo}
+                    tiers={statusButtonTiers}
+                    narrow={renderPopoverRow(fieldId)}
+                />,
+                somedaySectionRow,
+            ];
+        }
         return renderPopoverRow(fieldId);
     };
 
