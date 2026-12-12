@@ -1,5 +1,44 @@
 # Performance and stability handoff
 
+## Native iOS host start at scene connection, December 11 (rejected; iOS loop stopped)
+
+[Evidence](native-ios-host-at-launch-2026-12-11.md): starting the core host at scene connection instead of from the root
+`.task` gave no gain. In an A/B/B/A at 5k with 18 timed starts per arm, the median to Inbox content was 1055 ms for base and
+1086 ms for the candidate. The patch is in `/home/dd/.cache/mindwtr-performance-tmp/ios-host-at-launch-20261211/`.
+**Two iOS hypotheses in a row were rejected (the array boot read, then this one), so the iOS loop stops here.**
+
+**Measurement lesson.** The xctrace App Launch recording caused the 2 to 3 times slowdown from the third start on, and it
+adds about 1 s to every start. Plain `devicectl` starts, with WebDriverAgent keeping the screen on, stayed at 981 to
+1072 ms. Time cold starts that way with the in-app timer, and use xctrace only to find which phase takes the time.
+
+**Provisional 5k budget, not a gate:** median 1200 ms, p90 1800 ms, first open after install 2000 ms. The budget run
+was charging and reached 34 °C. Repeat it on battery power below 30 °C before any gate uses these numbers.
+
+**Next bounded lead, not run:** a JavaScriptCore bytecode cache for `core-host.js` (`JSScript` with a cache path). The
+bundle parse costs about 140 ms of every cold start. First check that the API is public on iOS 17.
+
+## Native iOS cold start breakdown, December 11
+
+[Evidence](native-ios-cold-start-2026-12-11.md): App Launch and Time Profiler traces of a 5k cold start on the iPhone 12,
+marker build of `869d889d6`. Evaluating the 11.7 MB bundle costs 225 to 290 ms in every start (median 281 ms; parse
+140 and top-level run 80 in a normal start). It starts only after the first frame, because `model.start()` runs from a
+SwiftUI `.task`. Boot activate plus the integrity check cost about 210 ms; the boot SQL reads are 64 ms of it.
+**In two batches, from the third start on, every start was 2 to 3 times slower before the first frame** (first start
+183 / 840 ms, later ones about 1100 / 2200 ms). The cause is unknown, so no budget was set.
+**Next:** first time plain `devicectl` launches without xctrace to see whether the recording causes the slowdown. Then
+start the host and evaluate the bundle at app launch, in parallel with UIKit and SwiftUI setup (up to about 100 to 170 ms).
+
+## Native iOS boot read, December 11 (rejected)
+
+[Evidence](native-ios-boot-read-2026-12-11.md): giving the Swift host Android's `sqlAllArrays` read was tried and
+**rejected by dd**. On the M4 with JavaScriptCore without JIT, a 5k boot read takes 15.8 ms with object replies and 13.7 ms
+with array replies, about 2 ms of an 853 ms cold start. Correctness held (same store both ways, 3 of 3 and 4 of 4 mutants
+caught), but the gain is too small to keep. The patch is in
+`/home/dd/.cache/mindwtr-performance-tmp/ios-bootread-20261211/` with its sha256. The 11-08 "200 ms in the SQL bridge"
+predates the byte writer of 11-10 and no longer holds. The candidate was never measured on the phone. The base
+build's boot SQL reads cost 64 ms there, so the saving scales to about 8 ms. Native iOS still has no startup budget.
+**Next:** see the cold start breakdown above.
+
 ## Native Android startup budgets, December 11
 
 [Budgets](budgets.md#native-android-startup): S23, `play` benchmark APKs of `9bfeba023`, 15 samples per cell. Cold first
