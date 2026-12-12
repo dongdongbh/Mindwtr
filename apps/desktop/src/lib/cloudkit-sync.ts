@@ -6,6 +6,7 @@ import {
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     describeCloudKitWritePlan,
     fitCloudKitWriteBaseline,
+    forgetCloudKitVanishedRecords,
     isCloudKitChangeSetOwnUpload,
     isCloudKitWritePlanEmpty,
     parseCloudKitRetryAfterMs,
@@ -240,7 +241,9 @@ export const readRemoteCloudKit = async (): Promise<AppData | null> => {
                     scope: 'cloudkit',
                 });
                 localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY);
-                return await fullFetch(true);
+                const remote = await fullFetch(true);
+                storeWriteBaseline({ baseline: forgetCloudKitVanishedRecords(loadWriteBaseline()), trimmed: 0 });
+                return remote;
             }
 
             if (result.zoneGone) {

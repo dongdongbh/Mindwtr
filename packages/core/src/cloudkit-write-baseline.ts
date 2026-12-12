@@ -293,6 +293,13 @@ export const recordCloudKitRowsDeleted = (
     for (const id of ids) entries[id] = CONFIRMED_DELETED;
 });
 
+export const forgetCloudKitVanishedRecords = (baseline: CloudKitWriteBaseline): CloudKitWriteBaseline => ({
+    entries: Object.fromEntries(Object.entries(baseline.entries).map(([recordType, entries]) => [
+        recordType,
+        Object.fromEntries(Object.entries(entries).filter(([, entry]) => entry === CONFIRMED_DELETED || !isGone(entry))),
+    ])),
+});
+
 export const reconcileCloudKitWriteBaselineWithFullRead = (
     baseline: CloudKitWriteBaseline,
     remote: Readonly<Record<CloudKitDocumentRecordType, readonly unknown[]>>,

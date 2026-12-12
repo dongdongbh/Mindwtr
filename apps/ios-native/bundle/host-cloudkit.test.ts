@@ -563,6 +563,22 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.reads).toEqual([{ outcome: 'zone-gone' }]);
         });
 
+        it('sends an unchanged task again when its read position expired after another device removed the record', async () => {
+            const fake = server(), value = library([versioned('a'), versioned('b')]);
+            await fake.cycle(value);
+            fake.remote.MindwtrTask = (fake.remote.MindwtrTask ?? []).filter((row) => row.id !== 'b');
+            fake.state.serial += 1;
+            await fake.cycle(value);
+            expect(fake.remote.MindwtrTask?.map((row) => row.id)).toEqual(['a']);
+            fake.state.expired = true;
+            fake.reset();
+            await fake.port.read();
+            fake.state.expired = false;
+            await fake.port.write(value);
+            expect(fake.reads).toEqual([{ outcome: 'token-expired' }]);
+            expect(fake.remote.MindwtrTask?.map((row) => row.id).sort()).toEqual(['a', 'b']);
+        });
+
         it('sends every record again after its zone was deleted, even when another device already wrote into the new zone', async () => {
             const fake = server(), value = library([versioned('a'), versioned('b')]);
             await fake.cycle(value);

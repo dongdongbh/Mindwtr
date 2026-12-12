@@ -7,6 +7,7 @@ import {
     fitCloudKitWriteBaseline,
     isCloudKitChangeSetOwnUpload,
     describeCloudKitWritePlan,
+    forgetCloudKitVanishedRecords,
     isCloudKitWritePlanEmpty,
     parseCloudKitWriteBaseline,
     planCloudKitWrite,
@@ -109,6 +110,14 @@ describe('CloudKit write baseline (#1667)', () => {
             expect(planCloudKitWrite({ tasks: [row('a', 2), row('b')] }, fitted, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a', 2)] }]);
             expect(isCloudKitChangeSetOwnUpload(gone, { records: { MindwtrTask: [row('a')] }, deletedIDs: {} })).toBe(false);
         }
+    });
+
+    it('sends an unchanged row again once its read position expired, and keeps its own confirmed deletes', () => {
+        const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a'), row('b')]);
+        const gone = reconcileCloudKitWriteBaselineWithFullRead(sent, { ...noRemote, MindwtrTask: [row('b')] });
+        const forgotten = forgetCloudKitVanishedRecords(recordCloudKitRowsDeleted(gone, 'MindwtrTask', ['c']));
+        expect(planCloudKitWrite({ tasks: [row('a'), row('b')] }, forgotten, at).saves).toEqual([{ recordType: 'MindwtrTask', rows: [row('a')] }]);
+        expect(forgotten.entries.MindwtrTask?.c).toBe('deleted');
     });
 
     it('sends every row again after a full read finds iCloud empty', () => {

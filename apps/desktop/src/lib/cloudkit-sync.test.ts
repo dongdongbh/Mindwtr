@@ -781,11 +781,11 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows()).toEqual([]);
     });
 
-    it("keeps what it sent after the change token expires, keeps an unchanged task another device removed, and sends it once edited", async () => {
+    it("keeps an unchanged task another device removed, sends it once edited, and sends it again after the change token expires", async () => {
       const data = library([row("task-1"), row("task-2"), row("task-3", 1, { purgedAt: stamp(1) })]);
       await syncWith(data);
-      expireToken = true;
       remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
+      changesSinceToken = { records: {}, deletedIDs: { [RECORD_TYPES.task]: ["task-2"] } };
       invoke.mockClear();
       logInfo.mockClear();
 
@@ -793,7 +793,16 @@ describe("desktop CloudKit transport", () => {
 
       expect(writeCommands()).toEqual([]);
       expect(changedRowsLines()).toEqual([expect.objectContaining({ outcome: "skipped-unchanged", vanishedLiveRows: "1" })]);
+      expireToken = true;
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
       expireToken = false;
+      remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
+      changesSinceToken = { records: {}, deletedIDs: { [RECORD_TYPES.task]: ["task-2"] } };
+      await syncWith(data);
       invoke.mockClear();
 
       await syncWith(library([row("task-1"), row("task-2", 2), row("task-3", 1, { purgedAt: stamp(1) })]));
@@ -835,6 +844,18 @@ describe("desktop CloudKit transport", () => {
         expect.objectContaining({ releaseCheck: "v1.4.0/cloudkit-zone-gone-resend", outcome: "zone-gone" }),
       );
       expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-current");
+    });
+
+    it("sends a task again when the change token expired and the full read no longer finds it", async () => {
+      const data = library([row("task-1"), row("task-2")]);
+      await syncWith(data);
+      expireToken = true;
+      remoteRows[RECORD_TYPES.task] = remoteRows[RECORD_TYPES.task].filter((saved) => saved.id !== "task-2");
+      invoke.mockClear();
+
+      await syncWith(data);
+
+      expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-2"] }]);
     });
 
     it("sends every record after a full read finds the zone empty", async () => {

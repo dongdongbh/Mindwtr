@@ -1,4 +1,4 @@
-import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, fitCloudKitWriteBaseline, isCloudKitChangeSetOwnUpload, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
+import { describeCloudKitWritePlan, emptyCloudKitWriteBaseline, fitCloudKitWriteBaseline, forgetCloudKitVanishedRecords, isCloudKitChangeSetOwnUpload, isObjectRecord, isValidTimestamp, parseCloudKitWriteBaseline, parseSyncDocument,
     planCloudKitWrite, reconcileCloudKitWriteBaselineWithFullRead, recordCloudKitRowsDeleted, recordCloudKitRowsSaved,
     serializeCloudKitWriteBaseline, toRemoteSyncDocument, trimCloudKitWriteBaseline, type AppData, type CloudKitWriteBaseline,
     type CloudKitWriteBaselineFit, type CloudKitWriteComparedFields } from '@mindwtr/core';
@@ -211,7 +211,9 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             }
             if (changes.tokenExpired) {
                 await forgetReadPosition();
-                return readEverything(signal, 'token-expired');
+                const remote = await readEverything(signal, 'token-expired');
+                await baselineStore.save(serializeCloudKitWriteBaseline(forgetCloudKitVanishedRecords(await loadBaseline())));
+                return remote;
             }
             if (changes.changeToken) uncommittedPosition = changes.changeToken;
             if (changes.changeToken && !hasChanges(changes)) {
