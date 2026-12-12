@@ -1,4 +1,5 @@
 import { fingerprintStableSyncJson } from './sync-helpers';
+import { DEFAULT_TOMBSTONE_RETENTION_DAYS } from './sync-tombstones';
 
 export const CLOUDKIT_WRITE_BASELINE_STORAGE_KEY = '@mindwtr_cloudkit_write_baseline_v1';
 export const CLOUDKIT_READ_POSITION_STORAGE_KEY = '@mindwtr_cloudkit_read_position_v1';
@@ -13,6 +14,8 @@ const ENTITY_RECORD_TYPES = [
     ['people', 'MindwtrPerson'],
 ] as const;
 const PURGE_DELETED_RECORD_TYPES = new Set<string>(['MindwtrTask', 'MindwtrProject']);
+const PURGED_AT_MARK = '@';
+const TOMBSTONE_RETENTION_MS = DEFAULT_TOMBSTONE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const CONFIRMED_DELETED = 'deleted';
 export const CLOUDKIT_SAVE_CHUNK_ROWS = 200;
 export const CLOUDKIT_WRITE_BASELINE_MAX_BYTES = 960 * 1024;
@@ -70,13 +73,20 @@ const canonical = (value: unknown): unknown => {
 const hashOf = (value: unknown): string =>
     fingerprintStableSyncJson(JSON.stringify(canonical(value))).replace('stable-v2:', '');
 
-const versionOf = (row: Record<string, unknown>): string => hashOf({
-    rev: row.rev ?? null,
-    revBy: row.revBy ?? null,
-    updatedAt: row.updatedAt ?? null,
-    deletedAt: row.deletedAt ?? null,
-    purgedAt: row.purgedAt ?? null,
-});
+const versionOf = (row: Record<string, unknown>): string => {
+    const version = hashOf({
+        rev: row.rev ?? null,
+        revBy: row.revBy ?? null,
+        updatedAt: row.updatedAt ?? null,
+        deletedAt: row.deletedAt ?? null,
+        purgedAt: row.purgedAt ?? null,
+    });
+    return typeof row.purgedAt === 'string' && row.purgedAt ? `${version}${PURGED_AT_MARK}${row.purgedAt}` : version;
+};
+
+const purgedAtOfEntry = (entry: string): string | undefined => (
+    entry === CONFIRMED_DELETED ? undefined : parseEntry(entry).version.split(PURGED_AT_MARK)[1]
+);
 
 const contentOf = (recordType: string, row: Record<string, unknown>): string => (
     recordType === CLOUDKIT_SETTINGS_RECORD_TYPE ? hashOf(row.payload ?? null) : hashOf(row)
@@ -170,20 +180,29 @@ export const planCloudKitWrite = (
     const deletes: CloudKitWritePlan['deletes'] = [];
     let totalRows = 0;
     let purgedGoneRows = 0;
+    const expiredBeforeMs = Date.parse(nowIso) - TOMBSTONE_RETENTION_MS;
+    const isExpired = (purgedAt: unknown) => typeof purgedAt === 'string' && Date.parse(purgedAt) <= expiredBeforeMs;
     for (const [surface, recordType] of ENTITY_RECORD_TYPES) {
         const known = baseline.entries[recordType] ?? {};
         const rows = (document[surface] ?? []).filter(isRow);
         totalRows += rows.length;
         const changed: CloudKitRow[] = [];
         const purged: string[] = [];
+        const local = new Set<string>();
         for (const row of rows) {
+            local.add(row.id);
             const entry = known[row.id];
             if (entry === CONFIRMED_DELETED && row.purgedAt) {
                 purgedGoneRows += 1;
                 continue;
             }
-            if (!entry || parseEntry(entry).sent !== contentOf(recordType, row)) changed.push(row);
-            if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType)) purged.push(row.id);
+            if (row.purgedAt && PURGE_DELETED_RECORD_TYPES.has(recordType) && isExpired(row.purgedAt)) purged.push(row.id);
+            else if (!entry || parseEntry(entry).sent !== contentOf(recordType, row)) changed.push(row);
+        }
+        if (PURGE_DELETED_RECORD_TYPES.has(recordType)) {
+            for (const [id, entry] of Object.entries(known)) {
+                if (!local.has(id) && isExpired(purgedAtOfEntry(entry))) purged.push(id);
+            }
         }
         for (let start = 0; start < changed.length; start += CLOUDKIT_SAVE_CHUNK_ROWS) {
             saves.push({ recordType, rows: changed.slice(start, start + CLOUDKIT_SAVE_CHUNK_ROWS) });
@@ -389,7 +408,7 @@ export const fitCloudKitWriteBaseline = (
         const next: Record<string, string> = {};
         for (const [id, entry] of Object.entries(known)) {
             const row = local.get(id);
-            if (!row || (entry === CONFIRMED_DELETED && !row.purgedAt)) continue;
+            if (row ? entry === CONFIRMED_DELETED && !row.purgedAt : purgedAtOfEntry(entry) === undefined) continue;
             next[id] = entry;
         }
         entries[recordType] = next;

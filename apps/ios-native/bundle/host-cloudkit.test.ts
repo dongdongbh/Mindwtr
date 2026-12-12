@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'bun:test';
-import { areRemoteSyncDocumentsEqual, mergeAppData, parseCloudKitRetryAfterMs, parseSyncDocument, toRemoteSyncDocument, type AppData, type CloudKitWriteComparedFields } from '@mindwtr/core';
+import { afterEach, beforeEach, describe, expect, it, setSystemTime } from 'bun:test';
+import { areRemoteSyncDocumentsEqual, mergeAppData, parseCloudKitRetryAfterMs, parseSyncDocument, purgeExpiredTombstones, toRemoteSyncDocument, type AppData, type CloudKitWriteComparedFields } from '@mindwtr/core';
 import { createNativeCloudKitRecords, type NativeCloudKitCall, type NativeCloudKitRequest } from './host-cloudkit';
 
 const at = '2026-10-30T12:00:00.000Z';
@@ -139,10 +139,11 @@ describe('foreground native CloudKit records adapter', () => {
         expect(input.tasks[0].attachments[0].uri).toBe('file:///foreign/private');
     });
 
-    it('writes RN record types/settings format and deletes only purged tasks/projects after saves', async () => {
-        const input = data();
-        input.tasks.push({ ...task('soft-deleted'), deletedAt: at }, { ...task('purged-task'), deletedAt: at, purgedAt: at });
-        input.projects.push({ ...input.projects[0], id: 'purged-project', deletedAt: at, purgedAt: at });
+    it('writes RN record types/settings format, saves recent purges, and deletes only expired purged tasks/projects after saves', async () => {
+        const input = data(), expiredAt = '2026-08-01T00:00:00.000Z', recent = new Date().toISOString();
+        input.tasks.push({ ...task('soft-deleted'), deletedAt: at }, { ...task('purged-task'), deletedAt: recent, purgedAt: recent },
+            { ...task('expired-task'), deletedAt: expiredAt, purgedAt: expiredAt });
+        input.projects.push({ ...input.projects[0], id: 'purged-project', deletedAt: expiredAt, purgedAt: expiredAt });
         input.sections.push({ ...input.sections[0], id: 'deleted-section', deletedAt: at });
         const { port, calls } = fixture(); await port.write(input);
         const saves = calls.filter((request) => request.op === 'saveRecords');
@@ -151,7 +152,7 @@ describe('foreground native CloudKit records adapter', () => {
         expect(JSON.parse(saves[5].recordsJSON)).toEqual([{ id: 'settings', payload: expect.objectContaining({ gtd: { autoArchiveDays: 7 } }), updatedAt: expect.any(String) }]);
         expect(JSON.parse(saves[5].recordsJSON)[0].payload).not.toHaveProperty('language');
         expect(calls.slice(6)).toEqual([
-            { op: 'deleteRecords', recordType: 'MindwtrTask', recordIDs: ['purged-task'] },
+            { op: 'deleteRecords', recordType: 'MindwtrTask', recordIDs: ['expired-task'] },
             { op: 'deleteRecords', recordType: 'MindwtrProject', recordIDs: ['purged-project'] },
         ]);
     });
@@ -163,7 +164,7 @@ describe('foreground native CloudKit records adapter', () => {
             expect(calls).toHaveLength(1); expect(calls[0].op).toBe('saveRecords');
         }
         const missingDelete = fixture({}, async (request) => request.op === 'saveRecords' ? [] : false), input = data();
-        input.tasks[0].purgedAt = at;
+        input.tasks[0].purgedAt = '2026-08-01T00:00:00.000Z';
         await expect(missingDelete.port.write(input)).rejects.toThrow('invalid');
     });
 
@@ -342,8 +343,9 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.saves()).toEqual([{ recordType: 'MindwtrSettings', ids: ['settings'] }]);
         });
 
-        it('deletes a purged record once', async () => {
-            const fake = server(), value = library([versioned('a'), { ...versioned('purged', 2), deletedAt: at, purgedAt: at }]);
+        it('deletes an expired purged record once', async () => {
+            const expiredAt = '2026-08-01T00:00:00.000Z';
+            const fake = server(), value = library([versioned('a'), { ...versioned('purged', 2), deletedAt: expiredAt, purgedAt: expiredAt }]);
             await fake.cycle(value);
             expect(fake.calls).toContainEqual({ op: 'deleteRecords', recordType: 'MindwtrTask', recordIDs: ['purged'] });
             fake.calls.length = 0;
@@ -518,8 +520,8 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.ops().filter((op) => op === 'fetchAllRecords')).toHaveLength(6);
         });
 
-        it('deletes a purged record again on the next write when the delete failed', async () => {
-            const fake = server(), value = library([versioned('a'), { ...versioned('gone'), purgedAt: '2026-12-01T00:00:00.000Z' }]);
+        it('deletes an expired purged record again on the next write when the delete failed', async () => {
+            const fake = server(), value = library([versioned('a'), { ...versioned('gone'), purgedAt: '2026-08-01T00:00:00.000Z' }]);
             await fake.cycle(library([versioned('a'), versioned('gone')]));
             fake.state.failDeletes = true;
             await expect(fake.cycle(value)).rejects.toThrow('retryAfter=78');
@@ -589,8 +591,12 @@ describe('foreground native CloudKit records adapter', () => {
             if (!parsed.ok) throw new Error('fixture document did not parse');
             return parsed.data;
         };
-        const merged = (local: AppData, remote: AppData) => parse(mergeAppData(local, remote, { nowIso }), 'local');
-        const differs = (remote: AppData, local: AppData) => !areRemoteSyncDocumentsEqual(toRemoteSyncDocument(remote), toRemoteSyncDocument(local));
+        const pruned = (value: AppData) => purgeExpiredTombstones(value, new Date().toISOString()).data;
+        const merged = (local: AppData, remote: AppData) => parse(pruned(mergeAppData(local, remote, { nowIso: new Date().toISOString() })), 'local');
+        const differs = (remote: AppData, local: AppData) => !areRemoteSyncDocumentsEqual(toRemoteSyncDocument(pruned(remote)), toRemoteSyncDocument(local));
+        const hooks = { insideNativeWrite: async () => {} };
+        beforeEach(() => { setSystemTime(new Date(nowIso)); });
+        afterEach(() => { setSystemTime(); hooks.insideNativeWrite = async () => {}; });
         const zone = () => {
             const remote: Record<string, Map<string, Row>> = {};
             const log: { serial: number; recordType: string; id: string; deleted: boolean }[] = [];
@@ -640,7 +646,7 @@ describe('foreground native CloudKit records adapter', () => {
                 switch (request.op) {
                 case 'fetchAllRecords': return JSON.stringify([...server.table(request.recordType).values()]);
                 case 'fetchChanges': case 'fetchChangedIDs': return JSON.stringify(server.changesSince(request.changeToken, request.op === 'fetchChangedIDs'));
-                case 'saveRecords': server.save('native', request.recordType, JSON.parse(request.recordsJSON)); return '[]';
+                case 'saveRecords': server.save('native', request.recordType, JSON.parse(request.recordsJSON)); await hooks.insideNativeWrite(); return '[]';
                 case 'deleteRecords': server.remove('native', request.recordType, request.recordIDs); return 'null';
                 default: return 'null';
                 }
@@ -657,6 +663,7 @@ describe('foreground native CloudKit records adapter', () => {
             });
             const state = { local: initial, remote: library([]) };
             const cycle = async () => {
+                state.local = pruned(state.local);
                 const remote = await port.read();
                 if (remote) {
                     state.remote = remote;
@@ -703,14 +710,14 @@ describe('foreground native CloudKit records adapter', () => {
             };
             return { state, cycle };
         };
-        const pair = async (nativeRules: 'current' | 'rn-1.3.8' = 'current') => {
+        const pair = async (nativeRules: 'current' | 'rn-1.3.8' = 'current', nativeReadsInsideRnWrite = true) => {
             const server = zone();
             const start = merged(library([row('a'), row('doomed')]), library([]));
             const native = nativeRules === 'current'
                 ? nativeClient(server, start)
                 : { ...rn138Client(server, start, async () => {}, 'native'), compared: [] as CloudKitWriteComparedFields[] };
             const rn = rn138Client(server, start, async () => {
-                if (!server.pending.native) return;
+                if (!server.pending.native || !nativeReadsInsideRnWrite) return;
                 server.pending.native = false;
                 await native.cycle();
             });
@@ -743,6 +750,69 @@ describe('foreground native CloudKit records adapter', () => {
             expect(await settle(6)).toBe(6);
             expect(server.ops.filter((op) => op === 'native save doomed').length).toBeGreaterThanOrEqual(5);
             expect(server.pending.native || server.pending.rn).toBe(true);
+        });
+
+        it.each([
+            ['after native write', 'inside RN write', false, true],
+            ['after native write', 'after RN write', false, false],
+            ['inside native write', 'inside RN write', true, true],
+            ['inside native write', 'after RN write', true, false],
+        ] as const)('removes a task native purged from RN 1.3.8 too and goes quiet (RN reads %s, native reads %s)', async (_rnOrder, _nativeOrder, rnReadsInsideNativeWrite, nativeReadsInsideRnWrite) => {
+            const { server, native, rn, settle } = await pair('current', nativeReadsInsideRnWrite);
+            if (rnReadsInsideNativeWrite) {
+                hooks.insideNativeWrite = async () => {
+                    if (!server.pending.rn) return;
+                    server.pending.rn = false;
+                    await rn.cycle();
+                };
+            }
+            native.state.local = purgeDoomed(native.state.local);
+            await native.cycle();
+            hooks.insideNativeWrite = async () => {};
+            const rounds = await settle(10);
+            expect(rounds).toBeLessThanOrEqual(3);
+            expect(server.pending).toEqual({ native: false, rn: false });
+            expect(server.ops.filter((op) => op === 'native save doomed')).toHaveLength(1);
+            expect(server.ops).not.toContain('native delete doomed');
+            expect(rn.state.local.tasks.find((item) => item.id === 'doomed')?.purgedAt).toBe(purgedAt);
+            expect(native.state.local.tasks.find((item) => item.id === 'doomed')?.purgedAt).toBe(purgedAt);
+            rn.state.local = { ...rn.state.local, tasks: rn.state.local.tasks.map((item) => (item.id === 'a' ? { ...item, rev: 5, updatedAt: nowIso } : item)) };
+            await rn.cycle(true);
+            expect(await settle(10)).toBeLessThanOrEqual(3);
+            expect(server.pending).toEqual({ native: false, rn: false });
+            expect(server.ops).not.toContain('native delete doomed');
+            expect(server.ops.filter((op) => op === 'native save doomed').length).toBeLessThanOrEqual(2);
+            expect(server.ops).toContain('rn delete doomed');
+            expect(server.table('MindwtrTask').has('doomed')).toBe(false);
+            expect(rn.state.local.tasks.filter((item) => !item.deletedAt).map((item) => item.id)).toEqual(['a']);
+            expect(native.state.local.tasks.filter((item) => !item.deletedAt).map((item) => item.id)).toEqual(['a']);
+        });
+
+        it('deletes a purged record from iCloud once, on the first upload after its tombstone expires here', async () => {
+            const server = zone();
+            const native = nativeClient(server, merged(library([row('a'), row('doomed')]), library([])));
+            await native.cycle();
+            native.state.local = purgeDoomed(native.state.local);
+            await native.cycle();
+            expect(server.ops.filter((op) => op.endsWith('doomed'))).toEqual(['native save doomed', 'native save doomed']);
+            expect(server.table('MindwtrTask').get('doomed')?.purgedAt).toBe(purgedAt);
+            const edit = (rev: number) => {
+                native.state.local = { ...native.state.local, tasks: native.state.local.tasks.map((item) => (
+                    item.id === 'a' ? { ...item, rev, updatedAt: new Date().toISOString() } : item
+                )) };
+            };
+            setSystemTime(new Date(Date.parse(purgedAt) + 89 * 86_400_000));
+            edit(2);
+            await native.cycle();
+            expect(server.ops).not.toContain('native delete doomed');
+            setSystemTime(new Date(Date.parse(purgedAt) + 91 * 86_400_000));
+            edit(3);
+            await native.cycle();
+            edit(4);
+            await native.cycle();
+            expect(server.ops.filter((op) => op === 'native delete doomed')).toHaveLength(1);
+            expect(server.table('MindwtrTask').has('doomed')).toBe(false);
+            expect(native.state.local.tasks.map((item) => item.id)).toEqual(['a']);
         });
 
         it('lets native read the purge without saving or deleting the record again, so both apps go quiet', async () => {

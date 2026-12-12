@@ -157,11 +157,12 @@ describe("desktop CloudKit transport", () => {
     );
   });
 
-  it("fans writes out by record type, deletes purged records, and preserves the token on conflict", async () => {
+  it("fans writes out by record type, keeps recent purges, deletes expired purged records, and preserves the token on conflict", async () => {
     localStorage.setItem(CHANGE_TOKEN_KEY, "stable-token");
+    const expiredAt = "2026-08-05T12:00:00.000Z";
     const data = {
-      tasks: [{ id: "task-1", purgedAt: "2026-08-05T12:00:00.000Z" }],
-      projects: [{ id: "project-1", purgedAt: "2026-08-05T12:00:00.000Z" }],
+      tasks: [{ id: "task-1", purgedAt: new Date().toISOString() }, { id: "task-expired", purgedAt: expiredAt }],
+      projects: [{ id: "project-1", purgedAt: expiredAt }, { id: "project-2" }],
       sections: [{ id: "section-1" }],
       areas: [{ id: "area-1" }],
       people: [{ id: "person-1" }],
@@ -190,7 +191,7 @@ describe("desktop CloudKit transport", () => {
       .map(([, args]) => args);
     expect(savedRecordTypes).toEqual(Object.values(RECORD_TYPES));
     expect(deletedRecords).toEqual([
-      { recordType: RECORD_TYPES.task, recordIds: ["task-1"] },
+      { recordType: RECORD_TYPES.task, recordIds: ["task-expired"] },
       { recordType: RECORD_TYPES.project, recordIds: ["project-1"] },
     ]);
     expect(
@@ -626,7 +627,7 @@ describe("desktop CloudKit transport", () => {
     });
 
     it("forgets a confirmed delete once the purged record is gone from this device", async () => {
-      await syncWith(library([row("task-1"), row("task-2", 1, { purgedAt: stamp(1) })]));
+      await syncWith(library([row("task-1"), row("task-2", 1, { purgedAt: "2026-08-05T12:00:00.000Z" })]));
       expect(JSON.parse(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY) ?? "{}").entries[RECORD_TYPES.task]["task-2"]).toBe("deleted");
 
       await syncWith(library([row("task-1", 2)]));
@@ -634,8 +635,8 @@ describe("desktop CloudKit transport", () => {
       expect(Object.keys(JSON.parse(localStorage.getItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY) ?? "{}").entries[RECORD_TYPES.task])).toEqual(["task-1"]);
     });
 
-    it("deletes a purged record again on the next write when the delete failed", async () => {
-      const data = library([row("task-1"), row("task-2", 1, { purgedAt: stamp(1) })]);
+    it("deletes an expired purged record again on the next write when the delete failed", async () => {
+      const data = library([row("task-1"), row("task-2", 1, { purgedAt: "2026-08-05T12:00:00.000Z" })]);
       failDeletes = true;
       await expect(syncWith(data)).rejects.toThrow("Rate Limited");
       failDeletes = false;
@@ -761,8 +762,8 @@ describe("desktop CloudKit transport", () => {
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.settings, ids: ["settings"] }]);
     });
 
-    it("deletes a purged record once", async () => {
-      const data = library([row("task-1"), row("task-purged", 2, { deletedAt: stamp(1), purgedAt: stamp(2) })]);
+    it("deletes an expired purged record once", async () => {
+      const data = library([row("task-1"), row("task-purged", 2, { deletedAt: "2026-08-05T12:00:00.000Z", purgedAt: "2026-08-05T12:00:00.000Z" })]);
       await syncWith(data);
       expect(invoke).toHaveBeenCalledWith("cloudkit_delete_records", { recordType: RECORD_TYPES.task, recordIds: ["task-purged"] });
       invoke.mockClear();

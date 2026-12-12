@@ -62,6 +62,30 @@ describe('CloudKit write baseline (#1667)', () => {
         }
     });
 
+    it('saves a purged task and keeps its record on iCloud until the tombstone expires', () => {
+        const purged = row('a', 2, { deletedAt: at, purgedAt: at });
+        const saved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a')]);
+        expect(planCloudKitWrite({ tasks: [purged] }, saved, at)).toMatchObject({ saves: [{ recordType: 'MindwtrTask', rows: [purged] }], deletes: [] });
+        const tombstoneSaved = recordCloudKitRowsSaved(saved, 'MindwtrTask', [purged]);
+        expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [purged] }, tombstoneSaved, '2027-03-10T00:00:00.000Z'))).toBe(true);
+        expect(planCloudKitWrite({ tasks: [purged] }, tombstoneSaved, '2027-03-12T00:00:00.000Z')).toMatchObject({ saves: [], deletes: [{ recordType: 'MindwtrTask', ids: ['a'] }] });
+    });
+
+    it('deletes an expired tombstone record once after this device dropped the tombstone, and keeps it for a retry until then', () => {
+        const purged = row('a', 2, { deletedAt: at, purgedAt: at });
+        const expired = '2027-03-12T00:00:00.000Z';
+        const fromRead = reconcileCloudKitWriteBaselineWithFullRead(emptyCloudKitWriteBaseline(), { ...noRemote, MindwtrTask: [purged] });
+        for (const tombstoneSaved of [recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [purged]), fromRead]) {
+            const dropped = fitCloudKitWriteBaseline(tombstoneSaved, { tasks: [row('b')] }).baseline;
+            expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [] }, dropped, '2027-03-10T00:00:00.000Z'))).toBe(true);
+            expect(planCloudKitWrite({ tasks: [] }, dropped, expired).deletes).toEqual([{ recordType: 'MindwtrTask', ids: ['a'] }]);
+            const deleted = fitCloudKitWriteBaseline(recordCloudKitRowsDeleted(dropped, 'MindwtrTask', ['a']), { tasks: [] }).baseline;
+            expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [] }, deleted, expired))).toBe(true);
+        }
+        const live = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('c')]);
+        expect(isCloudKitWritePlanEmpty(planCloudKitWrite({ tasks: [] }, live, expired))).toBe(true);
+    });
+
     it('sends a live row again after a full read no longer finds its record', () => {
         const saved = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a')]);
         const gone = reconcileCloudKitWriteBaselineWithFullRead(saved, noRemote);
