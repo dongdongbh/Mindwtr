@@ -1,5 +1,29 @@
 # Performance and stability handoff
 
+## Desktop loop stopped at practical closure, December 12
+
+Two fixes landed at 10k tasks on the Linux lab host: the startup data read (`e833de7da`, warm readiness 1069 → 701.5 ms)
+and the full save merge (`3898ecd01`, capture durable 1043 → 777 ms). Together, capture durable went from about 1816 to
+777 ms. **The loop stops here** because every remaining lead either skips safety work or is below the noise of a batch.
+
+**Leads that remain:**
+- **Save re-reads, not pursued.** Each save still reads every row twice more (about 150 ms each) and rewrites `data.json`
+  with fsync (about 140 ms). Each re-read checks what SQLite actually holds after the write. Removing one skips safety
+  work, which the performance loop rules out.
+- **Rest of `get_data`, about 200 ms.** About 85 ms is the floor for moving and parsing 3 MB; about 110 ms of native work
+  is not yet split.
+- **Calendar push subscriber, not pursued.** It diffs every task on each change even with push off, about 10 ms per
+  capture, below batch-to-batch noise.
+- **Windows regional-date wait, skipped, not rejected.** `loadWindowsRegionalDate` in `main.tsx` is a serial wait before
+  the App import on Windows only. This Linux host cannot measure it; it needs a Windows machine.
+
+**Small follow-ups from review** (no timing needed):
+- `query_tasks`, `search_fts` and `append_scoped_task_rows` could reuse one column map per query instead of one per row.
+- The `Desktop data read` line also fires on the `data.json` fallback, where `elapsedMs` times the fallback. Skip it there
+  or tag the source.
+- The row-mapping guard test cannot catch a swap of columns that hold equal values in the shared fixture (for example
+  `completedAt` and `updatedAt`). Give those fields distinct values.
+
 ## Desktop full save at 10k, December 12
 
 [Evidence](desktop-save-2026-12-12.md): Linux host, release Benchmark builds of `b6541ffa4`, 10k fixture, A/B/B/A.
@@ -9,9 +33,7 @@ kept as stored; changed items use the same rules. Capture durable **1043 → 777
 equal after masking launch stamps.
 **Skipped, not rejected:** the Windows regional-date wait (`loadWindowsRegionalDate`), because this Linux host cannot
 measure it.
-**Next:** each save still reads every row twice more (about 150 ms each: after the append, and for the `data.json`
-refresh) and rewrites `data.json` with fsync (about 140 ms). A shortcut needs an explicit fallback when another process
-wrote in between.
+**Next:** none; the desktop loop stopped here (see above).
 
 ## Desktop startup data read at 10k, December 11
 
