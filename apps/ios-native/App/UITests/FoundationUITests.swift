@@ -8401,14 +8401,14 @@ final class FoundationUITests: XCTestCase {
         boardCrossAssert(app, status: "next")
         var source = "next"
         for destination in ["waiting", "inbox", "someday", "next"] {
-            let handle = app.images["board-drag-" + boardCrossSource]
+            let sourceCard = app.buttons["board-task-" + boardCrossSource]
             let column = app.scrollViews["board-column-scroll-" + destination]
-            boardEnabled(handle); boardEnabled(column)
+            boardEnabled(sourceCard); boardEnabled(column)
             let board = app.frame.intersection(app.scrollViews["board-scroll"].frame)
             let point = CGPoint(x: column.frame.midX, y: column.frame.minY + min(160, column.frame.height / 2))
-            XCTAssertTrue(board.contains(handle.frame) && board.contains(point), "Source and " + destination + " are on screen")
-            let start = try task735Coordinate(app, CGPoint(x: handle.frame.midX, y: handle.frame.midY))
-            start.press(forDuration: 0.8, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: 0.2)
+            XCTAssertTrue(board.contains(sourceCard.frame) && board.contains(point), "Source and " + destination + " are on screen")
+            let start = try task735Coordinate(app, boardGripPoint(sourceCard.frame))
+            start.press(forDuration: boardLiftHold, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: 0.2)
             let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !self.boardCrossBody(app, source).buttons["board-task-" + self.boardCrossSource].exists
                     && self.boardCrossBody(app, destination).buttons["board-task-" + self.boardCrossSource].exists
@@ -8485,10 +8485,16 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(leading || end, step + ": a column edge rests at the Board's leading inset")
     }
 
-    private func boardPadLongDrag(_ app: XCUIApplication, _ handle: XCUIElement, to point: CGPoint, hold: TimeInterval) throws {
-        boardEnabled(handle)
-        let start = try task735Coordinate(app, CGPoint(x: handle.frame.midX, y: handle.frame.midY))
-        start.press(forDuration: 0.8, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: hold)
+    private let boardLiftHold: TimeInterval = 0.8
+
+    private func boardGripPoint(_ card: CGRect) -> CGPoint {
+        CGPoint(x: card.minX + min(48, card.width / 4), y: card.midY)
+    }
+
+    private func boardPadLongDrag(_ app: XCUIApplication, _ sourceCard: XCUIElement, to point: CGPoint, hold: TimeInterval) throws {
+        boardEnabled(sourceCard)
+        let start = try task735Coordinate(app, boardGripPoint(sourceCard.frame))
+        start.press(forDuration: boardLiftHold, thenDragTo: try task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: hold)
     }
 
     private func boardPadPlaced(_ app: XCUIApplication, _ id: String, in status: String, counts: [String], _ step: String) {
@@ -8511,7 +8517,7 @@ final class FoundationUITests: XCTestCase {
         let done = app.scrollViews["board-column-scroll-done"]
         XCTAssertGreaterThan(done.frame.minX, board.maxX - 72, "Done starts off screen")
         let y = app.scrollViews["board-column-scroll-inbox"].frame.midY
-        try boardPadLongDrag(app, app.images["board-drag-board-pad-inbox"], to: CGPoint(x: board.maxX - 30, y: y), hold: 3)
+        try boardPadLongDrag(app, app.buttons["board-task-board-pad-inbox"], to: CGPoint(x: board.maxX - 30, y: y), hold: 3)
         boardPadPlaced(app, "board-pad-inbox", in: "done", counts: ["0", "1", "1", "1", "2"],
                        "Holding the card at the right edge scrolls the Board and drops it on Done")
         XCTAssertLessThan(done.frame.maxX, board.maxX, "Done is on screen after the edge scroll")
@@ -8520,7 +8526,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["task-completion-undo"])
         waitForExpectations(timeout: 20)
         boardWaitStable(done, "after the Undo bar closes")
-        try boardPadLongDrag(app, boardCrossBody(app, "done").images["board-drag-board-pad-inbox"],
+        try boardPadLongDrag(app, boardCrossBody(app, "done").buttons["board-task-board-pad-inbox"],
                              to: CGPoint(x: board.minX + 30, y: y), hold: 3)
         boardPadPlaced(app, "board-pad-inbox", in: "inbox", counts: ["1", "1", "1", "1", "1"],
                        "Holding the card at the left edge scrolls back and drops it on Inbox")
@@ -8540,7 +8546,7 @@ final class FoundationUITests: XCTestCase {
         let first = app.buttons["board-task-board-pad-next-0"], twentieth = app.buttons["board-task-board-pad-next-20"]
         XCTAssertGreaterThan(twentieth.frame.minY, column.maxY, "Next-20 starts below the column")
         let inbox = app.buttons["board-task-board-pad-inbox"].frame
-        try boardPadLongDrag(app, app.images["board-drag-board-pad-next-0"], to: CGPoint(x: column.midX, y: column.maxY - 50), hold: 4)
+        try boardPadLongDrag(app, app.buttons["board-task-board-pad-next-0"], to: CGPoint(x: column.midX, y: column.maxY - 50), hold: 4)
         let reordered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             first.frame.minY > twentieth.frame.minY && app.buttons["board-filter-open"].isEnabled
         }, object: nil)
@@ -8551,18 +8557,14 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-view-close"].exists)
     }
 
-    func testBoardIPadCardMenuKeepsDuplicateAndDeleteWithoutSwipes() throws {
+    func testBoardIPadCardEditorKeepsDuplicateAndDeleteWithoutSwipes() throws {
         guard boardOnPad else { throw XCTSkip("Side-by-side Board columns are an iPad layout") }
         let app = boardPadApp(boardPadTasks()); defer { app.terminate() }
         boardPadOrient(app, .portrait)
         let original = app.buttons["board-task-board-pad-waiting"]
         let cards = boardCrossBody(app, "waiting").buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "board-task-"))
-        boardEnabled(original)
-        original.press(forDuration: 1.5)
-        let duplicate = app.buttons["Duplicate task"]
-        boardEnabled(duplicate)
-        XCTAssertTrue(app.buttons["Delete"].exists, "The menu keeps Delete")
-        duplicate.tap()
+        boardTap(app, original.identifier)
+        taskMoreTap(app, "task-duplicate")
         boardEnabled(app.buttons["task-mode-edit"])
         XCTAssertTrue(app.buttons["task-mode-edit"].isSelected, "Duplicate opens the copy in Edit")
         boardTap(app, "task-editor-save")
@@ -8570,16 +8572,89 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(boardCounts(app), ["1", "1", "2", "1", "1"])
         XCTAssertEqual(cards.count, 2)
         let copy = cards.matching(NSPredicate(format: "identifier != %@", original.identifier)).firstMatch
-        boardEnabled(copy)
-        copy.press(forDuration: 1.5)
-        boardEnabled(app.buttons["Delete"])
-        app.buttons["Delete"].tap()
+        boardTap(app, copy.identifier)
+        taskMoreTap(app, "task-delete")
         boardEnabled(app.buttons["board-filter-open"])
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: copy)
         waitForExpectations(timeout: 10)
         XCTAssertTrue(original.exists)
         XCTAssertEqual(boardCounts(app), ["1", "1", "1", "1", "1"])
         XCTAssertFalse(app.buttons["task-view-close"].exists)
+    }
+
+    func testBoardCardHoldLiftsWithoutAMenuAndMovesInAnyDirection() throws {
+        let app = boardPadApp(boardPadTasks(next: 6)); defer { app.terminate() }
+        if boardOnPad { boardPadOrient(app, .portrait) }
+        let counts = boardCounts(app)
+        XCTAssertEqual(counts, ["1", "6", "1", "1", "1"])
+        let card = { (index: Int) in app.buttons["board-task-board-pad-next-\(index)"] }
+        let next = boardCrossBody(app, "next"), waiting = boardCrossBody(app, "waiting")
+        for index in 0..<4 { boardEnabled(card(index)) }
+        func settled(_ message: String, _ condition: @escaping () -> Bool) {
+            let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                condition() && app.buttons["board-filter-open"].isEnabled
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 20), .completed, message)
+            XCTAssertFalse(boardCardMenuShown(app), "No menu opens")
+            XCTAssertFalse(app.buttons["task-view-close"].exists, "No editor opens")
+        }
+        func drag(_ source: XCUIElement, to point: CGPoint) throws {
+            let start = try task735Coordinate(app, boardGripPoint(source.frame)), end = try task735Coordinate(app, point)
+            start.press(forDuration: boardLiftHold, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+
+        let held = card(1), heldFrame = held.frame
+        held.press(forDuration: 1.5)
+        settled("Holding still lifts the card and drops it back in place") { held.frame == heldFrame }
+        XCTAssertEqual(boardCounts(app), counts)
+        XCTAssertLessThan(card(0).frame.minY, held.frame.minY); XCTAssertLessThan(held.frame.minY, card(2).frame.minY)
+
+        let below = card(3).frame
+        try drag(card(1), to: CGPoint(x: below.midX, y: below.minY + below.height * 0.75))
+        settled("Hold and move down drops Next 1 below Next 3") { card(1).frame.minY > card(3).frame.minY }
+        XCTAssertEqual(boardCounts(app), counts)
+
+        let above = card(0).frame
+        try drag(card(3), to: CGPoint(x: above.midX, y: above.minY + above.height * 0.25))
+        settled("Hold and move up drops Next 3 above Next 0") { card(3).frame.minY < card(0).frame.minY }
+        XCTAssertEqual(boardCounts(app), counts)
+
+        if boardOnPad {
+            let column = waiting.frame
+            try drag(card(2), to: CGPoint(x: column.midX, y: column.minY + 80))
+            settled("Hold and move sideways drops Next 2 in Waiting") {
+                waiting.buttons["board-task-board-pad-next-2"].exists && !next.buttons["board-task-board-pad-next-2"].exists
+            }
+            XCTAssertEqual(boardCounts(app), ["1", "5", "2", "1", "1"])
+        } else {
+            let source = card(2).frame, target = card(4).frame
+            XCTAssertGreaterThan(source.width - 64, (target.minY + target.height * 0.75 - source.midY) * 1.5,
+                                 "The move is mostly sideways, which a swipe would treat as Duplicate or Delete")
+            try drag(card(2), to: CGPoint(x: source.maxX - 8, y: target.minY + target.height * 0.75))
+            settled("Hold and move sideways drops Next 2 below Next 4") { card(2).frame.minY > card(4).frame.minY }
+            XCTAssertEqual(boardCounts(app), counts, "A sideways lift never duplicates or deletes")
+        }
+        XCTAssertFalse(app.images["board-drag-board-pad-next-1"].exists, "Cards have no drag handle")
+    }
+
+    func testBoardVerticalSwipeThatStartsOnACardScrollsTheBoard() throws {
+        let app = boardPadApp(boardPadTasks(next: 30)); defer { app.terminate() }
+        if boardOnPad { boardPadOrient(app, .portrait) }
+        let counts = boardCounts(app)
+        let first = app.buttons["board-task-board-pad-next-0"], card = app.buttons["board-task-board-pad-next-3"]
+        boardEnabled(first); boardEnabled(card)
+        let firstY = first.frame.minY
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05,
+            thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -4)))
+        let scrolled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in first.frame.minY < firstY - 40 }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [scrolled], timeout: 10), .completed, "A quick vertical swipe on a card scrolls its list")
+        XCTAssertFalse(boardCardMenuShown(app))
+        XCTAssertFalse(app.buttons["task-view-close"].exists)
+        XCTAssertEqual(boardCounts(app), counts)
+    }
+
+    private func boardCardMenuShown(_ app: XCUIApplication) -> Bool {
+        ["Duplicate task", "Delete", "Move to…"].contains { app.collectionViews.buttons[$0].exists }
     }
 
     func testBoardCrossColumnDragNormalAndColdRead() throws {
@@ -8613,11 +8688,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
     }
 
-    private func boardCrossDrag(_ app: XCUIApplication, from source: String, to destination: String, completionOffer: Bool = false) throws {
-        let handle = app.images["board-drag-" + boardCrossSource]
+    private func boardCrossDrag(_ app: XCUIApplication, from source: String, to destination: String, completionOffer: Bool = false,
+                                taskID: String? = nil) throws {
+        let sourceCard = app.buttons["board-task-" + (taskID ?? boardCrossSource)]
         let body = boardCrossBody(app, destination)
         let scroll = app.scrollViews["board-scroll"]
-        boardEnabled(handle); boardEnabled(body)
+        boardEnabled(sourceCard); boardEnabled(body)
         func finite(_ frame: CGRect) -> Bool {
             [frame.minX, frame.minY, frame.width, frame.height, frame.maxX, frame.maxY].allSatisfy { $0.isFinite }
                 && frame.width > 0 && frame.height > 0
@@ -8642,9 +8718,9 @@ final class FoundationUITests: XCTestCase {
         }
         var lastSource: CGRect?
         for _ in 0..<8 {
-            let viewport = app.frame.intersection(scroll.frame), sourceFrame = handle.frame, target = body.frame
+            let viewport = app.frame.intersection(scroll.frame), sourceFrame = sourceCard.frame, target = body.frame
             guard finite(viewport), finite(sourceFrame), finite(target) else {
-                record("preposition invalid rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceHandle=\(rect(sourceFrame)) target=\(rect(target))")
+                record("preposition invalid rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceCard=\(rect(sourceFrame)) target=\(rect(target))")
                 attachTrace()
                 XCTFail("Cross-column drag requires finite measured source, body and viewport")
                 throw CocoaError(.coderReadCorrupt)
@@ -8654,7 +8730,7 @@ final class FoundationUITests: XCTestCase {
             let safe = boardDragSafeViewport(viewport, span: required)
             let shift = point.y < safe.minY ? safe.minY - point.y : viewport.midY - required.midY
             let distance = min(abs(shift), viewport.height * 0.4)
-            record("preposition rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceHandle=\(rect(sourceFrame)) target=\(rect(target)) point=\(Double(point.x)),\(Double(point.y)) span=\(rect(required)) shift=\(Double(shift)) distance=\(Double(distance))")
+            record("preposition rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceCard=\(rect(sourceFrame)) target=\(rect(target)) point=\(Double(point.x)),\(Double(point.y)) span=\(rect(required)) shift=\(Double(shift)) distance=\(Double(distance))")
             guard required.height < viewport.height, required.minX >= viewport.minX, required.maxX <= viewport.maxX else {
                 attachTrace()
                 XCTFail("The externally seeded adjacent source and destination must fit at this text size")
@@ -8670,15 +8746,15 @@ final class FoundationUITests: XCTestCase {
         }
         var prior: [CGRect] = []
         let stable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let viewport = app.frame.intersection(scroll.frame), sourceFrame = handle.frame, target = body.frame
+            let viewport = app.frame.intersection(scroll.frame), sourceFrame = sourceCard.frame, target = body.frame
             let frames = [sourceFrame, target, viewport], point = targetPoint(sourceFrame, target)
             let settled = prior == frames; prior = frames
             let finiteFrames: Bool? = settled ? frames.allSatisfy(finite) : nil
             let sourceContained: Bool? = finiteFrames == true ? viewport.contains(sourceFrame) : nil
             let pointContained: Bool? = sourceContained == true ? viewport.contains(point) : nil
-            let hittable: Bool? = pointContained == true ? handle.isHittable : nil
+            let hittable: Bool? = pointContained == true ? sourceCard.isHittable : nil
             func clause(_ value: Bool?) -> String { value.map { $0 ? "true" : "false" } ?? "not-evaluated" }
-            record("settle rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceHandle=\(rect(sourceFrame)) target=\(rect(target)) point=\(Double(point.x)),\(Double(point.y)) settled=\(settled) finite=\(clause(finiteFrames)) sourceContained=\(clause(sourceContained)) pointContained=\(clause(pointContained)) hittable=\(clause(hittable))")
+            record("settle rawViewport=\(rect(viewport)) effectiveViewport=\(rect(viewport)) sourceCard=\(rect(sourceFrame)) target=\(rect(target)) point=\(Double(point.x)),\(Double(point.y)) settled=\(settled) finite=\(clause(finiteFrames)) sourceContained=\(clause(sourceContained)) pointContained=\(clause(pointContained)) hittable=\(clause(hittable))")
             return hittable == true
         }, object: nil)
         guard XCTWaiter.wait(for: [stable], timeout: 10) == .completed else {
@@ -8686,9 +8762,10 @@ final class FoundationUITests: XCTestCase {
             XCTFail("Cross-column source and destination must settle before admission")
             throw CocoaError(.coderReadCorrupt)
         }
-        let origin = try task735Coordinate(app, CGPoint(x: handle.frame.midX, y: handle.frame.midY))
-        let target = try task735Coordinate(app, targetPoint(handle.frame, body.frame))
-        origin.press(forDuration: 0.8, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
+        let origin = try task735Coordinate(app, boardGripPoint(sourceCard.frame))
+        let target = try task735Coordinate(app, targetPoint(sourceCard.frame, body.frame))
+        origin.press(forDuration: boardLiftHold, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 0.2)
+        guard taskID == nil else { return }
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             !self.boardCrossBody(app, source).buttons["board-task-" + self.boardCrossSource].exists
                 && self.boardCrossBody(app, destination).buttons["board-task-" + self.boardCrossSource].exists
@@ -8878,13 +8955,13 @@ final class FoundationUITests: XCTestCase {
         let sourceIndex = try XCTUnwrap(measuredIDs.firstIndex(of: source))
         let targetIndex = try XCTUnwrap(measuredIDs.firstIndex(of: target))
         XCTAssertNotEqual(sourceIndex, targetIndex)
-        let sourceFrame = try task735VisibleFrame(app, app.images["board-drag-" + source]), targetFrame = frames[targetIndex]
+        let sourceFrame = try task735VisibleFrame(app, app.buttons["board-task-" + source]), targetFrame = frames[targetIndex]
         XCTAssertGreaterThanOrEqual(sourceFrame.width, 44); XCTAssertGreaterThanOrEqual(sourceFrame.height, 44)
-        let start = CGPoint(x: sourceFrame.midX, y: sourceFrame.midY)
+        let start = boardGripPoint(sourceFrame)
         let end = CGPoint(x: targetFrame.midX, y: targetFrame.minY + targetFrame.height * (below ? 0.75 : 0.25))
         print("Task735 measured drag source=\(source) sourceFrame=\(sourceFrame) target=\(target) targetFrame=\(targetFrame) below=\(below) point=\(end)")
         let origin = try task735Coordinate(app, start), destination = try task735Coordinate(app, end)
-        origin.press(forDuration: 0.8, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.2)
+        origin.press(forDuration: boardLiftHold, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     private func task735RoundTrip(_ role: String, largest: Bool = false) throws {
@@ -8905,13 +8982,13 @@ final class FoundationUITests: XCTestCase {
 
     func testBoardDragCancellationAndPassiveDrop() throws {
         let app = try task735App("CANCEL"); defer { app.terminate() }
-        let source = try task735VisibleFrame(app, app.images["board-drag-" + task735IDs[2]])
+        let source = try task735VisibleFrame(app, app.buttons["board-task-" + task735IDs[2]])
         XCTAssertGreaterThanOrEqual(source.width, 44); XCTAssertGreaterThanOrEqual(source.height, 44)
         let header = try task735VisibleFrame(app, app.staticTexts["board-column-next"])
-        let start = try task735Coordinate(app, CGPoint(x: source.midX, y: source.midY))
+        let start = try task735Coordinate(app, boardGripPoint(source))
         let outside = try task735Coordinate(app, CGPoint(x: header.midX, y: header.midY))
         print("Task735 cancellation before drop on measured column header")
-        start.press(forDuration: 0.8, thenDragTo: outside, withVelocity: .slow, thenHoldForDuration: 0.2)
+        start.press(forDuration: boardLiftHold, thenDragTo: outside, withVelocity: .slow, thenHoldForDuration: 0.2)
         task735AssertOrder(app, task735IDs)
         print("Task735 cancelled drop settled; no ordering submission expected")
         boardTap(app, "board-task-" + task735IDs[0])
@@ -8922,20 +8999,6 @@ final class FoundationUITests: XCTestCase {
         task735AssertOrder(app, task735IDs)
         app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardOpen(app); task735AssertOrder(app, task735IDs)
-    }
-
-    private func task735DismissMenu(_ app: XCUIApplication, _ choice: XCUIElement) throws {
-        let title = app.staticTexts["board-title"], frame = title.frame
-        let point = CGPoint(x: frame.midX, y: frame.midY)
-        guard title.exists, [frame.minX, frame.minY, frame.width, frame.height].allSatisfy({ $0.isFinite }),
-              frame.width > 0, frame.height > 0, app.frame.contains(frame),
-              app.collectionViews.buttons.allElementsBoundByIndex.allSatisfy({ !$0.frame.contains(point) }) else {
-            XCTFail("Menu dismissal requires the measured Board title outside every menu choice")
-            throw CocoaError(.coderReadCorrupt)
-        }
-        try task735Coordinate(app, point).tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: choice)
-        waitForExpectations(timeout: 10)
     }
 
     func testBoardDragExistingGestureInteractions() throws {
@@ -8957,18 +9020,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-view-close"].exists)
         revealPagedElement(app, first, in: scroll); task735AssertOrder(app, task735IDs)
 
-        let stationary = task733OrderMenu(app, taskID: task735IDs[1], direction: "up", enabled: true)
-        try task735DismissMenu(app, stationary); task735AssertOrder(app, task735IDs)
-        task733OrderMenu(app, taskID: task735IDs[1], direction: "up", enabled: true).tap()
-        try task735RevealGroup(app, [task735IDs[1], task735IDs[0], task735IDs[2]])
-        task735AssertOrder(app, [task735IDs[1], task735IDs[0], task735IDs[2]])
-        task733OrderMenu(app, taskID: task735IDs[1], direction: "down", enabled: true).tap()
         try task735RevealGroup(app, task735IDs)
-        task735AssertOrder(app, task735IDs)
-        for (id, direction) in [(task735IDs[0], "up"), (task735IDs[2], "down")] {
-            let boundary = task733OrderMenu(app, taskID: id, direction: direction, enabled: false)
-            try task735DismissMenu(app, boundary)
-        }
+        app.buttons["board-task-" + task735IDs[1]].press(forDuration: 1.5)
+        XCTAssertFalse(boardCardMenuShown(app), "Holding a Board card opens no menu")
+        try task735RevealGroup(app, task735IDs); task735AssertOrder(app, task735IDs)
 
         try task735RevealGroup(app, task735IDs)
         let original = try task735VisibleFrame(app, first)
@@ -9111,10 +9166,10 @@ final class FoundationUITests: XCTestCase {
         let headFrame = try task735VisibleFrame(app, head)
         let point = CGPoint(x: headFrame.midX, y: headFrame.midY - 4)
         let falseHeadSource = reordered[headIndex + 2]
-        let sourceHandle = try task735VisibleFrame(app, app.images["board-drag-" + falseHeadSource])
+        let sourceCard = try task735VisibleFrame(app, app.buttons["board-task-" + falseHeadSource])
         print("Task735 false-head refusal firstVisible=\(headID) source=\(falseHeadSource) headFrame=\(headFrame) point=\(point) viewport=\(viewport)")
         XCTAssertGreaterThanOrEqual(point.y, viewport.minY + 88, "The false-head drop must stay out of the Board top auto-scroll band")
-        try task735Coordinate(app, CGPoint(x: sourceHandle.midX, y: sourceHandle.midY)).press(forDuration: 0.8,
+        try task735Coordinate(app, boardGripPoint(sourceCard)).press(forDuration: boardLiftHold,
             thenDragTo: task735Coordinate(app, point), withVelocity: .slow, thenHoldForDuration: 0.2)
         assertLoaded(reordered)
 
@@ -9134,48 +9189,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["board-more-next"].exists)
         revealPagedElement(app, app.buttons["board-more-next"], in: scroll); boardTap(app, "board-more-next")
         assertLoaded(shown); XCTAssertFalse(app.buttons["board-more-next"].exists)
-    }
-
-    func testBoardOrderUpDownBoundariesAndColdRead() throws {
-        let app = uiApp()
-        let library = boardSeedLibrary(app, boardOrderTasks())
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
-        app.launch(); defer { app.terminate() }
-        boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardSelectAllAreas(app); boardOpen(app)
-        let first = "board-order-first", middle = "board-order-middle", last = "board-order-last"
-        task733AssertOrder(app, [first, middle, last])
-        task733OrderMenu(app, taskID: middle, direction: "up", enabled: true).tap()
-        task733AssertOrder(app, [middle, first, last])
-        task733OrderMenu(app, taskID: middle, direction: "down", enabled: true).tap()
-        task733AssertOrder(app, [first, middle, last])
-        for (taskID, direction) in [(first, "up"), (last, "down")] {
-            let boundary = task733OrderMenu(app, taskID: taskID, direction: direction, enabled: false)
-            XCTAssertFalse(boundary.isEnabled, "A boundary action must not issue an ordering request")
-
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap()
-            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: boundary)
-            waitForExpectations(timeout: 10)
-            task733AssertOrder(app, [first, middle, last])
-        }
-        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardOpen(app); task733AssertOrder(app, [first, middle, last])
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-    }
-
-    private func task733OrderMenu(_ app: XCUIApplication, taskID: String, direction: String, enabled: Bool) -> XCUIElement {
-        let card = app.buttons["board-task-" + taskID]
-        revealPagedElement(app, card, in: app.scrollViews["board-scroll"]); boardEnabled(card)
-        XCTAssertGreaterThanOrEqual(card.frame.height, 44 - 0.001)
-        card.press(forDuration: 1)
-        let choices = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", direction == "up" ? "Move up" : "Move down"))
-        let choice = choices.firstMatch
-        XCTAssertTrue(choice.waitForExistence(timeout: 10)); XCTAssertEqual(choices.count, 1)
-        XCTAssertEqual(choice.isEnabled, enabled)
-        if enabled { XCTAssertTrue(choice.isHittable); XCTAssertTrue(app.frame.contains(choice.frame)) }
-        return choice
     }
 
     private func task733AssertOrder(_ app: XCUIApplication, _ ids: [String]) {
@@ -9200,11 +9213,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardSelectAllAreas(app); boardOpen(app); task730AssertStatus(app, "next")
-        let card = app.buttons["board-task-n-draft"]
-        revealPagedElement(app, card, in: app.scrollViews["board-scroll"]); boardEnabled(card)
-        card.press(forDuration: 1)
-        let complete = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Done")).firstMatch
-        boardEnabled(complete); complete.tap()
+        try boardCrossDrag(app, from: "next", to: "done", taskID: "n-draft")
         XCTAssertTrue(task191Prompt(app).waitForExistence(timeout: 30))
         let title = app.staticTexts["reference-project-next-action-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 20))
@@ -9217,92 +9226,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["persistence-error"].exists)
     }
 
-    func testBoardCompletePublicUndoAndColdRead() throws {
-        let app = uiApp()
-        let library = boardSeedLibrary(app, [boardDraftTask().filter { $0.key != "projectId" }])
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
-        app.launch(); defer { app.terminate() }
-        boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardSelectAllAreas(app); boardOpen(app); task730AssertStatus(app, "next")
-        let card = app.buttons["board-task-n-draft"]
-        revealPagedElement(app, card, in: app.scrollViews["board-scroll"]); boardEnabled(card)
-        XCTAssertGreaterThanOrEqual(card.frame.height, 44 - 0.001)
-        card.press(forDuration: 1)
-
-        let choices = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Done"))
-        let complete = choices.firstMatch
-        boardEnabled(complete); XCTAssertEqual(choices.count, 1)
-        XCTAssertEqual(complete.label, "Done"); XCTAssertTrue(complete.isHittable)
-        XCTAssertTrue(app.frame.contains(complete.frame)); complete.tap()
-        let undo = app.buttons.matching(identifier: "task-completion-undo").firstMatch
-        boardEnabled(undo, timeout: 30)
-        XCTAssertEqual(app.buttons.matching(identifier: "task-completion-undo").count, 1)
-        XCTAssertFalse(app.staticTexts["task-completion-notice"].label.isEmpty)
-        task730AssertStatus(app, "done")
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-        XCTAssertTrue(undo.isHittable); undo.tap()
-        task730AssertStatus(app, "next")
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardOpen(app); task730AssertStatus(app, "next")
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        XCTAssertFalse(app.staticTexts["task-completion-notice"].exists)
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-    }
-
-    func testBoardDoneReactivateAndColdRead() throws {
-        let app = uiApp()
-        let completed = seedRecent(3_600)
-        let library = boardSeedLibrary(app, [boardDraftTask("n-draft", "Draft launch post", status: "done", ["completedAt": completed, "updatedAt": completed])])
-        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
-        app.launch(); defer { app.terminate() }
-        boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardSelectAllAreas(app); boardOpen(app); task730AssertStatus(app, "done")
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        XCTAssertFalse(app.staticTexts["task-completion-notice"].exists)
-        let card = app.buttons["board-task-n-draft"]
-        revealPagedElement(app, card, in: app.scrollViews["board-scroll"]); boardEnabled(card)
-        XCTAssertGreaterThanOrEqual(card.frame.height, 44 - 0.001)
-        card.press(forDuration: 1)
-        XCTAssertFalse(app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Done")).firstMatch.exists)
-        let menus = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Move to…"))
-        let menu = menus.firstMatch
-        boardEnabled(menu); XCTAssertEqual(menus.count, 1)
-        XCTAssertTrue(app.frame.contains(menu.frame)); menu.tap()
-        for status in ["inbox", "next", "waiting", "someday"] {
-            let choices = task730MoveChoices(app, status), choice = choices.firstMatch
-            boardEnabled(choice); XCTAssertEqual(choices.count, 1)
-            XCTAssertTrue(choice.isHittable); XCTAssertTrue(app.frame.contains(choice.frame))
-        }
-        for status in ["done", "reference", "archived"] {
-            XCTAssertFalse(task730MoveChoices(app, status).firstMatch.exists)
-        }
-        task730MoveChoices(app, "next").firstMatch.tap(); task730AssertStatus(app, "next")
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        XCTAssertFalse(app.staticTexts["task-completion-notice"].exists)
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardOpen(app); task730AssertStatus(app, "next")
-        XCTAssertFalse(app.buttons["task-completion-undo"].exists)
-        XCTAssertFalse(app.staticTexts["task-completion-notice"].exists)
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        XCTAssertFalse(app.staticTexts["persistence-error"].exists)
-    }
-
-    func testBoardMoveToNonterminalDestinationsAndColdRead() throws {
-        try task730MoveRoundTrip("NORMAL")
-    }
-
-    func testBoardMoveToLargestTextAndColdRead() throws {
-        try task730MoveRoundTrip("LARGEST", largest: true)
-    }
-
-    func testBoardMoveToFailedCommitExactRetry() throws { try task730MoveRetry(cold: false) }
-    func testBoardMoveToFailedCommitColdRecovery() throws { try task730MoveRetry(cold: true) }
+    func testBoardDragMoveFailedCommitExactRetry() throws { try task730MoveRetry(cold: false) }
+    func testBoardDragMoveFailedCommitColdRecovery() throws { try task730MoveRetry(cold: true) }
 
 
     private func task730App(_ role: String, largest: Bool = false, flags: [String] = []) throws -> XCUIApplication {
@@ -9393,52 +9318,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-view-close"].exists, "Move does not open an editor")
     }
 
-    private func task730Choose(_ app: XCUIApplication, from source: String, to target: String) {
-        let row = app.buttons["board-task-n-draft"]
-        revealPagedElement(app, row, in: app.scrollViews["board-scroll"]); boardEnabled(row)
-        XCTAssertGreaterThanOrEqual(row.frame.height, 44 - 0.001)
-        row.press(forDuration: 1)
-        let menus = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", "Move to…"))
-        let menu = menus.firstMatch
-        boardEnabled(menu); XCTAssertEqual(menus.count, 1)
-        XCTAssertEqual(menu.label, "Move to…"); menu.tap()
-        for status in ["inbox", "next", "waiting", "someday"] where status != source {
-            let choices = task730MoveChoices(app, status), choice = choices.firstMatch
-            boardEnabled(choice); XCTAssertEqual(choices.count, 1)
-            let menuFrame = app.collectionViews.containing(NSPredicate(format: "label == %@", "Move to…")).firstMatch.frame
-            XCTAssertTrue(choice.isHittable); XCTAssertTrue(menuFrame.contains(CGPoint(x: choice.frame.midX, y: choice.frame.midY)))
-        }
-        XCTAssertFalse(task730MoveChoices(app, source).firstMatch.exists)
-        XCTAssertFalse(task730MoveChoices(app, "done").firstMatch.exists)
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Board Move to destinations"; shot.lifetime = .keepAlways; add(shot)
-        task730MoveChoices(app, target).firstMatch.tap()
-    }
-
-    private func task730MoveChoices(_ app: XCUIApplication, _ status: String) -> XCUIElementQuery {
-        let labels = ["inbox": "Inbox", "next": "Next", "waiting": "Waiting", "someday": "Someday",
-                      "done": "Done", "reference": "Reference", "archived": "Archived"]
-        return app.collectionViews.containing(NSPredicate(format: "label == %@", "Move to…")).firstMatch
-            .buttons.matching(NSPredicate(format: "label == %@", labels[status]!))
-    }
-
-    private func task730MoveRoundTrip(_ role: String, largest: Bool = false) throws {
-        let app = try task730App(role, largest: largest); defer { app.terminate() }
-        var source = "next"
-        for target in ["waiting", "someday", "inbox", "next"] {
-            task730Choose(app, from: source, to: target)
-            task730AssertStatus(app, target); source = target
-            XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        }
-        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        boardOpen(app); if !largest { task730Search(app) }; task730AssertStatus(app, "next")
-        XCTAssertFalse(app.buttons["persistence-retry"].exists)
-    }
-
     private func task730MoveRetry(cold: Bool) throws {
         let flag = "--native-board-move-commit-failure-once"
         let app = try task730App(cold ? "COLD" : "RETRY", flags: [flag]); defer { app.terminate() }
-        task730Choose(app, from: "next", to: "waiting")
+        try boardCrossDrag(app, from: "next", to: "waiting", taskID: "n-draft")
         let retry = app.buttons["persistence-retry"]; boardEnabled(retry, timeout: 30)
         XCTAssertEqual(app.staticTexts["board-count-next"].label, "1")
         XCTAssertEqual(app.staticTexts["board-count-waiting"].label, "0")

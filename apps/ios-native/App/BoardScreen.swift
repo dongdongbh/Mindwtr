@@ -591,7 +591,7 @@ struct BoardScreen: View {
         let orderActions = model.boardOrderActions(item, column: column, filters: filters)
         let available = model.boardDragAvailable(item, column: column, filters: filters)
         let actionCard = SwipeActionCard(
-            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, swipes: !columnsSideBySide,
+            palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, swipes: !columnsSideBySide, menu: false,
             id: "board-task-" + id,
             leftLabel: model.boardSwipeAction("left") == nil ? "" : swipes.object("left").text("label"),
             rightLabel: model.boardSwipeAction("right") == nil ? "" : swipes.object("right").text("label"),
@@ -606,6 +606,7 @@ struct BoardScreen: View {
             order: { direction in
                 endInput(); Task { await model.orderBoardCard(item, column: column, filters: filters, direction: direction) }
             },
+            lift: available ? { makeDragProvider(item: item, column: column, filters: filters) } : nil,
             content: VStack(alignment: .leading, spacing: 8) {
                 Text(row.text("title")).rnFont(14, .medium).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -625,11 +626,9 @@ struct BoardScreen: View {
             .background(palette.row, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         )
-        return HStack(spacing: 0) {
-            actionCard
-            dragHandle(item: item, column: column, filters: filters, available: available)
-        }
+        return actionCard
             .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
             .id("board-task-" + id).background(anchor("board-task-" + id))
             .background {
                 GeometryReader { geometry in
@@ -638,20 +637,6 @@ struct BoardScreen: View {
                                                 frame: geometry.frame(in: .named("board-drag-" + column.text("status"))))]))
                 }
             }
-    }
-
-    @ViewBuilder private func dragHandle(item: CoreObject, column: CoreObject, filters: CoreObject, available: Bool) -> some View {
-        let handle = Image(systemName: "line.3.horizontal")
-            .foregroundStyle(palette.secondary)
-            .frame(width: 44, height: 44).contentShape(Rectangle())
-            .accessibilityLabel(model.label("board.dragTask"))
-            .accessibilityIdentifier("board-drag-" + item.object("row").text("id"))
-        if available {
-            handle.onDrag { makeDragProvider(item: item, column: column, filters: filters) } preview: {
-                Image(systemName: "arrow.up.arrow.down").padding(12)
-                    .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
-            }
-        } else { handle.disabled(true) }
     }
 
     private func makeDragProvider(item: CoreObject, column: CoreObject, filters: CoreObject) -> NSItemProvider {
@@ -926,6 +911,7 @@ struct SwipeActionCard<Content: View>: View {
     let enabled: Bool
     var busy: Bool = false
     var swipes = true
+    var menu = true
     let id: String
     let leftLabel: String
     let rightLabel: String
@@ -941,6 +927,7 @@ struct SwipeActionCard<Content: View>: View {
     var order: (String) -> Void = { _ in }
     var sectionMoveLabel: String = ""
     var sectionMove: () -> Void = {}
+    var lift: (() -> NSItemProvider)?
     let content: Content
     @GestureState private var offset: CGFloat = 0
 
@@ -971,40 +958,7 @@ struct SwipeActionCard<Content: View>: View {
                         .disabled(!enabled)
                 }
             }
-            .contextMenu {
-                ForEach(orderActions.indices, id: \.self) { index in
-                    let action = orderActions[index]
-                    Button(action.text("label"), systemImage: action.text("direction") == "up" ? "arrow.up" : "arrow.down") {
-                        order(action.text("direction"))
-                    }
-                    .accessibilityIdentifier("board-order-" + action.text("direction") + "-" + id)
-                    .disabled(!enabled || !action.flag("enabled"))
-                }
-                if !completeLabel.isEmpty {
-                    Button(completeLabel, systemImage: "checkmark") { complete() }
-                        .accessibilityIdentifier("board-complete-" + id).disabled(!enabled)
-                }
-                if !leftLabel.isEmpty { Button(leftLabel, systemImage: leftSystemImage) { swipe("left") }.disabled(!enabled) }
-                if !rightLabel.isEmpty {
-                    Button(rightLabel, systemImage: "trash", role: .destructive) { swipe("right") }.disabled(!enabled)
-                }
-                if !sectionMoveLabel.isEmpty {
-                    Button(sectionMoveLabel, systemImage: "folder") { sectionMove() }
-                        .accessibilityIdentifier(id + "-move-section").disabled(!enabled)
-                }
-                if !moveDestinations.isEmpty {
-                    Menu(moveLabel) {
-                        ForEach(moveDestinations.indices, id: \.self) { index in
-                            let destination = moveDestinations[index]
-                            Button(destination.text("label")) { move(destination.text("status")) }
-                                .accessibilityIdentifier("board-move-" + destination.text("status"))
-                                .disabled(!enabled)
-                        }
-                    }
-                    .accessibilityIdentifier("board-move-menu-" + id)
-                    .disabled(!enabled)
-                }
-            }
+            .modifier(CardHold(menu: menu, lift: lift, items: menuItems))
             .offset(x: offset)
             .background {
                 if offset != 0 {
@@ -1035,11 +989,38 @@ struct SwipeActionCard<Content: View>: View {
         )
     }
 
+    @ViewBuilder private var menuItems: some View {
+        if !leftLabel.isEmpty { Button(leftLabel, systemImage: leftSystemImage) { swipe("left") }.disabled(!enabled) }
+        if !rightLabel.isEmpty {
+            Button(rightLabel, systemImage: "trash", role: .destructive) { swipe("right") }.disabled(!enabled)
+        }
+        if !sectionMoveLabel.isEmpty {
+            Button(sectionMoveLabel, systemImage: "folder") { sectionMove() }
+                .accessibilityIdentifier(id + "-move-section").disabled(!enabled)
+        }
+    }
+
     private func panel(_ label: String, color: Color) -> some View {
         Text(label).rnFont(14, .semibold).multilineTextAlignment(.center)
             .padding(.horizontal, 8).frame(width: 112).frame(maxHeight: .infinity)
             .foregroundStyle(palette.text).background(palette.bg)
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(color, lineWidth: 1))
+    }
+}
+
+private struct CardHold<Items: View>: ViewModifier {
+    let menu: Bool
+    let lift: (() -> NSItemProvider)?
+    let items: Items
+
+    func body(content: Content) -> some View {
+        if let lift {
+            content.onDrag(lift)
+        } else if menu {
+            content.contextMenu { items }
+        } else {
+            content
+        }
     }
 }
 
