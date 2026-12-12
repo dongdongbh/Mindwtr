@@ -116,10 +116,10 @@ describe('CloudKit write baseline (#1667)', () => {
         });
 
         it('sends a row the server stores differently once, then accepts the server form', () => {
-            const first = reread(sentA({ boardOrder: 4 }), row('a', 2));
-            expect(resent(first, { boardOrder: 4 })).toBe(true);
-            const again = recordCloudKitRowsSaved(first, 'MindwtrTask', [row('a', 2, { boardOrder: 4 })]);
-            expect(resent(reread(again, row('a', 2)), { boardOrder: 4 })).toBe(false);
+            const first = reread(sentA({ fieldTheServerDoesNotStore: 4 }), row('a', 2));
+            expect(resent(first, { fieldTheServerDoesNotStore: 4 })).toBe(true);
+            const again = recordCloudKitRowsSaved(first, 'MindwtrTask', [row('a', 2, { fieldTheServerDoesNotStore: 4 })]);
+            expect(resent(reread(again, row('a', 2)), { fieldTheServerDoesNotStore: 4 })).toBe(false);
         });
 
         it('sends the row again when a later read shows the server content changed without a new version', () => {
@@ -178,9 +178,9 @@ describe('CloudKit write baseline (#1667)', () => {
         const sent = recordCloudKitRowsSaved(emptyCloudKitWriteBaseline(), 'MindwtrTask', [row('a', 2, { description: 'mine' })]);
         const differs = reconcileCloudKitWriteBaselineWithFullRead(sent, { ...noRemote, MindwtrTask: [row('a', 2, { description: 'theirs' })] });
         const resent = recordCloudKitRowsSaved(differs, 'MindwtrTask', [row('a', 2, { description: 'mine' })]);
-        const storedOtherwise = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 2, { description: 'mine', boardOrder: 1 })] });
+        const storedOtherwise = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 2, { description: 'mine', fieldTheServerDoesNotStore: 1 })] });
         expect(planCloudKitWrite({ tasks: [row('a', 2, { description: 'mine' })] }, storedOtherwise, at).saves).toEqual([]);
-        const newerElsewhere = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 3, { description: 'mine', boardOrder: 1 })] });
+        const newerElsewhere = reconcileCloudKitWriteBaselineWithFullRead(resent, { ...noRemote, MindwtrTask: [row('a', 3, { description: 'mine', fieldTheServerDoesNotStore: 1 })] });
         expect(planCloudKitWrite({ tasks: [row('a', 2, { description: 'mine' })] }, newerElsewhere, at).sentRows).toBe(1);
     });
 
