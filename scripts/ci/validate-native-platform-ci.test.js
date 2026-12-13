@@ -7,9 +7,6 @@ import { parse } from "yaml";
 
 test("native CI generates clean projects and compiles Android and iOS sources", () => {
   const workflow = readFileSync(".github/workflows/native-platform-ci.yml", "utf8");
-  const androidJob = workflow.match(
-    /\n  android-native:\n([\s\S]*?)(?=\n  [a-z][a-z-]+:\n|$)/,
-  )?.[1];
   const iosJob = workflow.match(
     /\n  ios-native:\n([\s\S]*?)(?=\n  [a-z][a-z-]+:\n|$)/,
   )?.[1];
@@ -19,6 +16,9 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   expect(workflow.match(/- "packages\/core\/package\.json"/g)).toHaveLength(2);
   expect(workflow).toContain('android_client: ${{ steps.filter.outputs.android_client }}');
   expect(workflow).toContain('apps/android-native/*|apps/mobile/modules/sync-file-lock/*|apps/mobile/modules/sync-file-transition-cas/*|packages/core/src/*|packages/core/package.json|');
+  expect(workflow).toContain('apps/mobile/modules/*/android/*|apps/mobile/plugins/*|apps/mobile/app.config.ts|apps/mobile/app.json|apps/mobile/release-version.json|apps/mobile/assets/images/widget-*|');
+  expect(workflow.match(/- "apps\/mobile\/release-version\.json"/g)).toHaveLength(2);
+  expect(workflow.match(/- "apps\/mobile\/assets\/images\/widget-\*\.png"/g)).toHaveLength(2);
 
   expect(workflow).toContain('ndk;27.1.12297006 cmake;3.22.1');
   expect(workflow).toContain('name: Verify the native app\'s File Sync lock JNI');
@@ -40,9 +40,6 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   expect(workflow).toContain("ios: ${{ steps.filter.outputs.ios }}");
   expect(workflow).toMatch(/apps\/mobile\/ios-app-intents\/\*\|apps\/mobile\/widgets-ios\/\*\|[^\n]*scripts\/ci\/setup-ruby\.sh\|/);
   expect(workflow).toMatch(
-    /apps\/mobile\/modules\/\*\/android\/\*\|apps\/mobile\/modules\/\*\/expo-module\.config\.json\|/,
-  );
-  expect(workflow).toMatch(
     /apps\/mobile\/modules\/\*\/ios\/\*\|apps\/mobile\/modules\/\*\/expo-module\.config\.json\|/,
   );
 
@@ -50,40 +47,19 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   expect(workflow).not.toContain("apps/mobile/ios/**");
   expect(workflow).not.toContain("apps/mobile/android/**");
 
-  expect(workflow).toContain("Generate Android native project");
-  expect(workflow).toMatch(/prebuild \\\n\s+--clean \\\n\s+--platform android/);
-  expect(workflow).toContain(":app:compileDebugKotlin");
-  expect(androidJob).toContain("name: Run Android compatibility-lock process regression");
-  expect(androidJob).toContain("file_compat_lock_test.cpp");
-  expect(androidJob).toContain("name: Run Android exact-directory retirement regression");
-  expect(androidJob).toContain("exact_directory_retirement.cpp");
-  expect(androidJob).toContain("exact_directory_retirement_test.cpp");
-  expect(androidJob).toContain(":attachment-file-installer:assembleDebug");
-  expect(androidJob).toContain(":sync-file-lock:assembleDebug");
-  expect(androidJob).toContain("name: Verify packaged Android lock JNI symbols");
-  expect(androidJob).toContain("jni/arm64-v8a/libsync-file-lock.so");
-  expect(androidJob).toContain(
-    "Java_tech_dongdongbh_mindwtr_syncfilelock_StableRootLockNative_tryLock",
-  );
-  expect(androidJob).toContain(
-    "Java_tech_dongdongbh_mindwtr_syncfilelock_StableRootLockNative_tryOfdLock",
-  );
-  expect(androidJob).toContain("name: Verify packaged Android attachment JNI symbols");
-  expect(androidJob).toContain("jni/arm64-v8a/libattachment-file-installer.so");
-  expect(androidJob).toContain(
-    "Java_tech_dongdongbh_mindwtr_attachmentfileinstaller_ExactAttachmentPublisherNative_publishRelativeNoReplace",
-  );
-  expect(androidJob).toContain(
-    "Java_tech_dongdongbh_mindwtr_attachmentfileinstaller_ExactAttachmentPublisherNative_retireEmptyDirectoryIfIdentity",
-  );
-  expect(androidJob).toContain(
-    "Java_tech_dongdongbh_mindwtr_attachmentfileinstaller_ExactAttachmentPublisherNative_retireReservedPrivateStage",
-  );
-  expect(androidJob).toContain("name: Run Android native recovery and system bar tests");
-  expect(androidJob).toContain(":attachment-file-installer:testDebugUnitTest");
-  expect(androidJob).toContain(":sync-file-lock:testDebugUnitTest");
-  expect(androidJob).toContain(":sync-file-transition-cas:testDebugUnitTest");
-  expect(androidJob).toContain(":system-bars:testDebugUnitTest");
+  expect(parse(workflow).jobs["android-native"]).toBeUndefined();
+  expect(workflow).not.toContain("--platform android");
+  const clientSteps = clientJob.steps;
+  const compatibilityLock = clientSteps.find((step) => step.name === "Run Android compatibility-lock process regression");
+  expect(compatibilityLock.run).toContain("file_compat_lock.cpp");
+  expect(compatibilityLock.run).toContain("file_compat_lock_test.cpp");
+  const pluginTests = clientSteps.find((step) => step.name === "Test the Expo plugin code the native build reuses");
+  expect(pluginTests["working-directory"]).toBe("apps/mobile");
+  for (const plugin of readFileSync("apps/android-native/scripts/build-widgets.mjs", "utf8").match(/plugins\/[a-z-]+\.js/g)) {
+    const suite = plugin.replace(/(-preview|-locales)?\.js$/, ".test.js");
+    expect(pluginTests.run).toContain(suite);
+  }
+  expect(clientSteps.indexOf(pluginTests)).toBeLessThan(clientSteps.findIndex((step) => step.name === "Build Android Compose client"));
 
   expect(workflow).toContain("name: iOS Swift compile");
   expect(workflow).toContain("gem install cocoapods --version 1.16.2 --no-document");
@@ -508,7 +484,7 @@ test("desktop Rust pull requests check and test the native library on Windows", 
 test("manual native CI selects one platform or all platforms", () => {
   const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
   const platforms = ["ios", "android", "macos", "windows"];
-  const outputs = [...platforms, "android_client", "ios_client"];
+  const outputs = ["ios", "macos", "windows", "android_client", "ios_client"];
   expect(workflow.on.workflow_dispatch.inputs.platform.default).toBe("all");
   const script = workflow.jobs.changes.steps.find((step) => step.id === "filter").run;
   const directory = mkdtempSync(join(tmpdir(), "mindwtr-native-dispatch-"));
@@ -548,7 +524,7 @@ test("SwiftUI client detection is retained while its CI job is paused for migrat
       const output = join(directory, "output");
       writeFileSync(output, "");
       writeFileSync(join(directory, "native-changed-paths.txt"), path + "\n");
-      execFileSync("bash", ["-euc", script.slice(script.indexOf("android=false"))], {
+      execFileSync("bash", ["-euc", script.slice(script.indexOf("android_client=false"))], {
         env: { ...process.env, RUNNER_TEMP: directory, GITHUB_OUTPUT: output },
       });
       expect(readFileSync(output, "utf8")).toContain(`ios_client=${expected}`);
