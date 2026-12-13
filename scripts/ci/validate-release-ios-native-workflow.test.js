@@ -44,17 +44,29 @@ test('the iOS release workflow defaults to RN and offers only rn or native', () 
   expect(job.env.IOS_CLIENT).toBe('${{ inputs.ios_client }}');
 });
 
-test('native iOS builds ship through TestFlight only', () => {
+test('native iOS builds take the TestFlight-only RC route or the App Store review route', () => {
   const gate = step('Validate iOS distribution mode');
   const run = (env) => spawnSync('bash', ['-c', gate.run], {
     env: { PATH: process.env.PATH, TESTFLIGHT_ONLY: 'true', REQUESTED_SUBMIT_FOR_REVIEW: 'false', FORCE_APPSTORE_UPLOAD: 'false', ...env },
     encoding: 'utf8',
   }).status;
-  expect(run({ IOS_CLIENT: 'native' })).toBe(0);
-  expect(run({ IOS_CLIENT: 'native', TESTFLIGHT_ONLY: 'false' })).not.toBe(0);
-  expect(run({ IOS_CLIENT: 'rn' })).toBe(0);
-  expect(run({ IOS_CLIENT: 'rn', TESTFLIGHT_ONLY: 'false' })).toBe(0);
+  for (const client of ['native', 'rn']) {
+    expect(run({ IOS_CLIENT: client })).toBe(0);
+    expect(run({ IOS_CLIENT: client, TESTFLIGHT_ONLY: 'false', REQUESTED_SUBMIT_FOR_REVIEW: 'true' })).toBe(0);
+    expect(run({ IOS_CLIENT: client, REQUESTED_SUBMIT_FOR_REVIEW: 'true' })).not.toBe(0);
+  }
   expect(run({ IOS_CLIENT: 'flutter' })).not.toBe(0);
+});
+
+test('a native App Store build uploads metadata and screenshots through the App Store route', () => {
+  const runs = (name, inputs) => Boolean(evaluate(step(name).if, { inputs, env: {} }));
+  const stable = { upload: true, testflight_only: false, skip_screenshots: false };
+  expect(runs('Prepare Fastlane metadata', stable)).toBe(true);
+  expect(runs('Prepare Fastlane screenshots', stable)).toBe(true);
+  expect(runs('Upload IPA to App Store Connect', stable)).toBe(true);
+  expect(runs('Upload TestFlight-only IPA', stable)).toBe(false);
+  expect(step('Prepare Fastlane screenshots').run).toContain('prepare-fastlane-screenshots.sh ios apps/mobile/screenshots');
+  expect(job.env.MINDWTR_WATCH_ENABLED).toContain("inputs.ios_client == 'native'");
 });
 
 const resolveVersion = ({ client, tag = '', appJsonVersion }) => {

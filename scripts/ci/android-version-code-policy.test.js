@@ -92,6 +92,10 @@ test("a native RC after a React Native stable keeps the 15-code lead", () => {
   expect(nativeMinimum(170, [release("production", "1.3.12", 170), ...nativeRc(178, "1.4.0-rc.4")])).toBe(185);
 });
 
+test("the first native stable needs a code above every native RC already on Play", () => {
+  expect(nativeMinimum(163, [release("production", "1.3.9", 161), ...nativeRc(178, "1.4.0-rc.2")])).toBe(179);
+});
+
 test("native builds use the committed code, never a different requested one", () => {
   const releases = [release("production", "1.3.8", 160), ...nativeRc(175)];
   expect(native(160, 176, releases, { REQUESTED_VERSION_CODE: "176" }).outputs.resolved_code).toBe("176");

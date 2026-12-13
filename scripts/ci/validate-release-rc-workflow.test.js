@@ -571,7 +571,7 @@ test("RC Android Play and FOSS builds share a parallel versionCode preflight", (
   );
 });
 
-test("RC Android is always native and stable Android is always React Native", () => {
+test("RC Android is always native and stable Android follows the version's mobile client", () => {
   const rc = parse(readFileSync(".github/workflows/release-rc.yml", "utf8"));
   const stable = parse(readFileSync(".github/workflows/release.yml", "utf8"));
   const resolve = (workflow) => workflow.jobs["android-version-code"].steps.find((step) => step.id === "version_code");
@@ -580,9 +580,10 @@ test("RC Android is always native and stable Android is always React Native", ()
   expect(rc.jobs["android-foss"].with.android_client).toBe("native");
   expect(rc.on.workflow_dispatch.inputs.android_client).toBeUndefined();
   expect(resolve(rc).env.ANDROID_CLIENT).toBe("native");
-  expect(stable.jobs.android.with.android_client).toBeUndefined();
-  expect(stable.jobs["android-foss"].with.android_client).toBeUndefined();
-  expect(resolve(stable).env.ANDROID_CLIENT).toBe("rn");
+  const stableClient = "${{ needs.validate.outputs.mobile_client }}";
+  expect(stable.jobs.android.with.android_client).toBe(stableClient);
+  expect(stable.jobs["android-foss"].with.android_client).toBe(stableClient);
+  expect(resolve(stable).env.ANDROID_CLIENT).toBe(stableClient);
   for (const workflow of [rc, stable]) {
     const run = resolve(workflow).run;
     expect(run).toContain("scripts/ci/google-play-edit.py max-version-code");
