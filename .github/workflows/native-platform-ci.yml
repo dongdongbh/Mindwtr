@@ -385,6 +385,16 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-gradle-native-${{ hashFiles('apps/android-native/android/**/*.gradle.kts', 'apps/android-native/android/gradle/wrapper/gradle-wrapper.properties', 'apps/android-native/android/gradle.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-native-
+
       - name: Setup Android SDK
         env:
           ANDROID_SDK_PACKAGES: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1"
