@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import { glob } from "tinyglobby";
 
 import desktopConfig from "../../apps/desktop/vitest.config";
-import mobileConfig from "../../apps/mobile/vitest.config";
 import coreConfig from "../../packages/core/vitest.config";
 
 type ConfigObject = {
@@ -35,7 +34,6 @@ const CONFIGS = [
     config: desktopConfig,
     extraExcludedFixtures: ["src-tauri/target/debug/generated.ts"],
   },
-  { name: "mobile", config: mobileConfig, extraExcludedFixtures: [] },
 ] as const satisfies ReadonlyArray<{
   name: string;
   config: ConfigObject;
@@ -122,7 +120,6 @@ describe.each(CONFIGS)("$name Vitest coverage config", ({ name, config }) => {
 describe("Vitest harness timeout", () => {
   test.each([
     { name: "desktop", config: desktopConfig as ConfigObject },
-    { name: "mobile", config: mobileConfig as ConfigObject },
   ])("$name waits 30 s before calling a test hung", ({ config }) => {
     expect(config.test?.testTimeout).toBe(30_000);
   });

@@ -169,9 +169,9 @@ Before pushing, run the baseline local verification gate:
 bun run verify
 ```
 
-`bun run verify` chains typecheck (core, native-host, cloud, desktop, legacy
-mobile, and mcp), lint for every workspace app, the five workspace unit-test
-suites, the Rust suite (`native:test`, a few seconds once the cargo cache is
+`bun run verify` chains typecheck (core, native-host, cloud, desktop, and mcp),
+lint for core, cloud, desktop, and mcp, the four workspace unit-test suites
+(core, desktop, cloud, and mcp), the Rust suite (`native:test`, a few seconds once the cargo cache is
 warm), the governance checks, and schema checks. The governance checks
 (`bun run governance`, which is `scripts/ci/governance.sh`) are the same script
 the CI governance job runs: locale parity, README parity, store and workflow
@@ -179,9 +179,11 @@ metadata, and the release script tests. Add a new governance check to that
 script, not to the workflow. A check whose tool is not installed locally is
 skipped with a message; in CI a missing tool fails. CI builds native Android and
 runs its JVM tests and the native core-bundle tests (`bun run test:native-bundle`),
-along with performance budgets, coverage thresholds, and the legacy `apps/mobile`
-checks while `apps/mobile` stays in the repo. Native iOS builds and tests
-currently run on macOS machines rather than in GitHub CI.
+along with performance budgets and coverage thresholds. Neither CI nor
+`bun run verify` typechecks, lints, or tests the frozen React Native app in
+`apps/mobile`. CI still tests the `apps/mobile` modules and sources that the native
+apps build. Native iOS app builds and tests currently run on macOS machines
+rather than in GitHub CI.
 
 Run `bun run native:test` on its own while iterating on
 `apps/desktop/src-tauri/`, and run
@@ -228,7 +230,7 @@ python3 apps/mobile/modules/whisper-engine/scripts/prepare_vendor.py node_module
 bash apps/ios-native/scripts/validate.sh
 ```
 
-Legacy React Native tests (kept while `apps/mobile` remains in the repo):
+Legacy React Native tests (CI no longer runs them; run them by hand only when you change `apps/mobile`):
 
 ```bash
 bun run --filter mobile test

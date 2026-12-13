@@ -15,7 +15,7 @@ env:
 jobs:
   clock-shift:
     runs-on: ubuntu-latest
-    name: Core and mobile tests, clock +60 days
+    name: Core tests, clock +60 days
     timeout-minutes: 45
     env:
       TZ: UTC
@@ -41,7 +41,3 @@ jobs:
 
       - name: Core tests, clock +60 days
         run: faketime -f '+60d' bun run --filter @mindwtr/core test
-
-      - name: Mobile tests, clock +60 days
-        if: ${{ !cancelled() }}
-        run: faketime -f '+60d' bun run --filter mobile test

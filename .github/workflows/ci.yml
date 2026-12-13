@@ -397,51 +397,6 @@ jobs:
           if ($widgets.AppExtension.Name -ne 'com.microsoft.windows.widgets') { throw 'Widgets Board provider is missing from the Store manifest' }
 
 
-  mobile:
-    runs-on: ubuntu-latest
-    name: Mobile App
-    timeout-minutes: 30
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: ".bun-version"
-
-      - name: Cache Bun dependencies
-        uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: TypeScript check
-        run: cd apps/mobile && bunx tsc --noEmit
-
-      - name: Expo Doctor check
-        run: cd apps/mobile && bunx expo-doctor@1.21.6
-
-      - name: Mobile tests
-        run: bun run --filter mobile test:coverage
-
-      - name: Mobile coverage summary
-        if: always()
-        run: node scripts/ci/write-coverage-summary.js "Mobile Coverage" apps/mobile/coverage/coverage-summary.json --min-lines=38 --min-statements=38 --min-functions=50 --min-branches=50
-
-      - name: Upload mobile coverage artifact
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: mobile-coverage
-          path: apps/mobile/coverage
-          if-no-files-found: ignore
-
   cloud-mcp:
     runs-on: ubuntu-latest
     name: Cloud and MCP Servers
@@ -649,9 +604,6 @@ jobs:
 
       - name: Check for lint errors (desktop)
         run: cd apps/desktop && bun run lint
-
-      - name: Check for lint errors (mobile)
-        run: cd apps/mobile && bun run lint
 
       - name: Check for lint errors (cloud)
         run: bun run --filter mindwtr-cloud lint
