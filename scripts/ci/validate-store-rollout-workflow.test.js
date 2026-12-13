@@ -10,7 +10,17 @@ const workflow = (name) => parse(readFileSync(`.github/workflows/${name}.yml`, '
 test('Play testing promotion is explicit and serialized with every Play edit', () => {
   const promotion = workflow('promote-play-testing');
   expect(promotion.on.workflow_dispatch.inputs.publish.default).toBe(false);
-  expect(promotion.concurrency).toEqual(workflow('rollout').jobs.play.concurrency);
+  expect(promotion.jobs.testing.concurrency).toEqual(workflow('rollout').jobs.play.concurrency);
+  expect(promotion.on.workflow_call.inputs.publish.default).toBe(false);
+  const stable = workflow('release').jobs['android-play-testing'];
+  expect(stable.uses).toBe('./.github/workflows/promote-play-testing.yml');
+  expect(stable.needs).toEqual(expect.arrayContaining(['validate', 'android-version-code', 'android']));
+  expect(stable.if).toContain("needs.android.result == 'success'");
+  expect(stable.with).toEqual({
+    version: '${{ needs.validate.outputs.version }}',
+    version_code: "${{ needs['android-version-code'].outputs.version_code }}",
+    publish: true,
+  });
   expect(promotion.jobs.testing.if).toContain("github.repository == 'dongdongbh/Mindwtr'");
   const step = promotion.jobs.testing.steps.find((entry) => entry.env?.PUBLISH);
   expect(step.run).toContain('promote-testing');

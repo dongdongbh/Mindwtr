@@ -15,18 +15,31 @@ on:
         description: Publish the existing bundle to every testing track that has a release
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      version:
+        description: Stable release version on production, such as 1.4.0
+        required: true
+        type: string
+      version_code:
+        description: Existing production versionCode of that release
+        required: true
+        type: string
+      publish:
+        description: Publish the existing bundle to every testing track that has a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: google-play-production
-  cancel-in-progress: false
 
 jobs:
   testing:
     if: github.repository == 'dongdongbh/Mindwtr'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: google-play-production
+      cancel-in-progress: false
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8

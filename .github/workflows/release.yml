@@ -498,6 +498,18 @@ jobs:
       android_client: ${{ needs.validate.outputs.mobile_client }}
     secrets: inherit
 
+  android-play-testing:
+    needs: [validate, android-version-code, android]
+    if: ${{ always() && needs.android.result == 'success' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/promote-play-testing.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+      version_code: ${{ needs['android-version-code'].outputs.version_code }}
+      publish: true
+    secrets: inherit
+
   android-foss:
     needs: [validate, rollout-preflight, android-version-code]
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || inputs.run_android_foss) && needs.validate.result == 'success' && (needs['rollout-preflight'].result == 'success' || needs['rollout-preflight'].result == 'skipped') && needs['android-version-code'].result == 'success' }}
