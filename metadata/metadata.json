@@ -30,7 +30,7 @@
           "列表、日历与看板视图，支持提醒与重复任务",
           "免费开源、无广告"
         ],
-        "ReleaseNotes": "保留未完成番茄钟的有效工作时间。可为无具体时间的日期设置提醒，或只提醒开始/截止时间。收集时显示目标位置，日历事件可关联项目，支持批量整理聚焦任务和复制任务详情。同步更可靠，附件打开更安全。加密同步用户：先更新所有设备，再到设置 > 同步中执行一次「升级同步加密」。",
+        "ReleaseNotes": "任务编辑器改为表单式的单行字段。专注模式只显示列表。可录制自己的全局快速添加快捷键，折叠看板列，将分组转换为项目或移到其他项目，并在 设置 > 管理 中管理领域。搜索可找到花体等样式文字，AI 支持 OpenAI 兼容服务，Windows 11 小组件面板可显示今日聚焦。来自 MCP 的修改会立即显示，大型资料库打开和保存更快。",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",
@@ -82,7 +82,7 @@
           "List, calendar, and kanban views with reminders and repeating tasks",
           "Free and open source, no ads"
         ],
-        "ReleaseNotes": "Keep partial Pomodoro work, choose date-only or Start/Due reminders, and see capture destinations. Link calendar events to projects, organize Focus tasks, and copy task details. More reliable sync and safer attachments. Encrypted sync: update every device, then choose Upgrade sync encryption once in Settings > Sync.",
+        "ReleaseNotes": "The task editor now reads like a form, with one-line rows. Focus mode shows only the list. Record your own global quick add shortcut, fold Board columns, convert or move a section to a project, and manage Areas in Settings > Manage. Search finds styled text, the AI assistant adds OpenAI-compatible servers, and a Windows 11 Widgets Board widget shows Today's Focus. Edits from MCP show up within seconds, and large libraries open and save faster.",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",
@@ -131,7 +131,7 @@
           "Listen-, Kalender- und Kanban-Ansichten mit Erinnerungen und Wiederholungen",
           "Kostenlos und Open Source, ohne Werbung"
         ],
-        "ReleaseNotes": "Teilweise Pomodoro-Arbeit bleibt erhalten. Erinnerungen für reine Datumsangaben oder nur Start/Fälligkeit wählen, Ziele beim Erfassen sehen und Kalenderereignisse mit Projekten verknüpfen. Fokus-Aufgaben gemeinsam ordnen, Aufgabendetails kopieren. Zuverlässigerer Sync und sicherere Anhänge. Verschlüsselter Sync: alle Geräte aktualisieren, dann einmal unter Einstellungen > Sync die Verschlüsselung aktualisieren.",
+        "ReleaseNotes": "Der Aufgabeneditor zeigt jetzt einzeilige Felder wie ein Formular. Der Fokusmodus zeigt nur die Liste. Eigenes globales Tastenkürzel für die Schnellerfassung aufnehmen, Board-Spalten einklappen, Abschnitte in Projekte umwandeln oder verschieben und Bereiche unter Einstellungen > Verwalten pflegen. Die Suche findet formatierten Text, die KI unterstützt OpenAI-kompatible Server, und ein Widget im Windows 11-Widgetboard zeigt den heutigen Fokus. Große Bibliotheken öffnen und speichern schneller.",
         "Images": [],
         "RecommendedHardware": [],
         "MinimumHardware": [],
@@ -161,7 +161,7 @@
           "Vues liste, calendrier et kanban, rappels et tâches répétées",
           "Gratuit et open source, sans publicité"
         ],
-        "ReleaseNotes": "Conservez le travail Pomodoro partiel. Choisissez des rappels sans heure ou début/échéance uniquement. Voyez la destination à la capture, liez des événements aux projets, organisez les tâches Focus et copiez leurs détails. Sync plus fiable, pièces jointes plus sûres. Sync chiffrée : mettez tous les appareils à jour, puis choisissez une fois Mettre à niveau le chiffrement dans Réglages > Sync.",
+        "ReleaseNotes": "L'éditeur de tâches se lit comme un formulaire, en lignes compactes. Le mode Focus n'affiche que la liste. Enregistrez votre raccourci global d'ajout rapide, repliez les colonnes du tableau, convertissez ou déplacez une section et gérez les Domaines dans Paramètres > Gérer. La recherche trouve le texte stylisé, l'IA accepte les serveurs compatibles OpenAI et un widget Windows 11 affiche le Focus du jour. Les grandes bibliothèques s'ouvrent et s'enregistrent plus vite.",
         "Images": [],
         "RecommendedHardware": [],
         "MinimumHardware": [],
@@ -190,7 +190,7 @@
           "Vistas de lista, calendario y kanban, con recordatorios y tareas repetidas",
           "Gratis y de código abierto, sin anuncios"
         ],
-        "ReleaseNotes": "Conserva el trabajo parcial de Pomodoro. Elige avisos para fechas sin hora o solo inicio/vencimiento. Ve el destino al capturar, vincula eventos a proyectos, organiza tareas de Enfoque y copia detalles. Sincronización más fiable y adjuntos más seguros. Sync cifrado: actualiza todos los dispositivos y usa Actualizar cifrado una vez en Ajustes > Sincronización.",
+        "ReleaseNotes": "El editor de tareas ahora parece un formulario, con filas de una línea. El modo Enfoque muestra solo la lista. Graba tu propio atajo global de captura, pliega columnas del tablero, convierte o mueve secciones y gestiona Áreas en Ajustes > Administrar. La búsqueda encuentra texto con estilo, la IA admite servidores compatibles con OpenAI y un widget del panel de Windows 11 muestra el Enfoque de hoy. Las bibliotecas grandes abren y guardan más rápido.",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",

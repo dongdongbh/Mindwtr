@@ -1,0 +1,19 @@
+<en-US>
+Mindwtr is now a native Android app. It uses Android's own menus and gestures. Your tasks, settings and sync setup carry over. Back up first in Settings > Data. Dropbox users may need to tap Connect Dropbox once. New: one-line task editor rows, Board columns side by side on tablets and foldables, convert or move a section to a project, Areas in Settings > Manage, search for styled text, an OpenAI-compatible AI provider, and more reliable sync.
+</en-US>
+
+<de-DE>
+Mindwtr ist jetzt eine native Android-App. Sie nutzt die Menüs und Gesten von Android. Aufgaben, Einstellungen und Sync bleiben erhalten. Vorher unter Einstellungen > Daten sichern. Dropbox muss eventuell einmal neu verbunden werden. Neu: einzeilige Felder im Aufgabeneditor, Board-Spalten nebeneinander auf Tablets und Foldables, Abschnitte in Projekte umwandeln oder verschieben, Bereiche unter Einstellungen > Verwalten, OpenAI-kompatible KI und zuverlässigerer Sync.
+</de-DE>
+
+<es-ES>
+Mindwtr ahora es una app nativa de Android: usa los menús y gestos de Android. Tus tareas, ajustes y sincronización se conservan. Haz antes una copia en Ajustes > Datos. Con Dropbox quizá debas pulsar Conectar Dropbox una vez. Novedades: editor de tareas en filas de una línea, columnas del tablero lado a lado en tabletas y plegables, convertir o mover secciones, Áreas en Ajustes > Administrar, IA compatible con OpenAI y sync más fiable.
+</es-ES>
+
+<fr-FR>
+Mindwtr devient une app Android native : menus et gestes d'Android. Vos tâches, paramètres et la synchro sont conservés. Sauvegardez d'abord dans Paramètres > Données. Avec Dropbox, touchez peut-être une fois Connecter Dropbox. Nouveau : éditeur en lignes compactes, colonnes du tableau côte à côte sur tablettes et pliables, sections converties ou déplacées, Domaines dans Paramètres > Gérer, IA compatible OpenAI et synchro plus fiable.
+</fr-FR>
+
+<zh-CN>
+Mindwtr 现在是原生 Android 应用，使用 Android 自带的菜单和手势。任务、设置和同步配置都会保留。更新前请先在 设置 > 数据 中备份。使用 Dropbox 的用户可能需要再点一次“连接 Dropbox”。新功能：任务编辑器改为单行字段，平板和折叠屏上看板列并排显示，分组可转换为项目或移到其他项目，在 设置 > 管理 中管理领域，支持 OpenAI 兼容的 AI 服务，同步更可靠。
+</zh-CN>

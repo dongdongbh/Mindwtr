@@ -88,41 +88,24 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
-    <release version="1.4.0-rc.2" date="2026-12-10">
-      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0-rc.2</url>
+    <release version="1.4.0" date="2026-12-13">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0</url>
       <description>
-        <p>Mindwtr 1.4.0-rc.2 brings safer sync setup, a form-style task editor and project tools for Linux testers.</p>
-        <p xml:lang="de">Mindwtr 1.4.0-rc.2 bringt eine sicherere Sync-Einrichtung, einen Aufgabeneditor im Formularstil und Projektwerkzeuge für Linux-Testende.</p>
+        <p>Mindwtr 1.4.0 brings a form-style task editor, a Focus mode, project section tools and more reliable sync to the Linux desktop.</p>
+        <p xml:lang="de">Mindwtr 1.4.0 bringt einen Aufgabeneditor im Formularstil, einen Fokusmodus, Werkzeuge für Projektabschnitte und zuverlässigeren Sync auf den Linux-Desktop.</p>
         <ul>
-          <li>Ask whether to encrypt an unencrypted sync location instead of stopping sync, and list the first good sync after a failure in Sync history.</li>
-          <li xml:lang="de">Bei einem unverschlüsselten Sync-Ziel nachfragen, ob es verschlüsselt werden soll, statt den Sync anzuhalten, und den ersten erfolgreichen Sync nach einem Fehler im Sync-Verlauf zeigen.</li>
-          <li>Edit tasks in one-line form rows and record your own global quick add shortcut.</li>
-          <li xml:lang="de">Aufgaben in einzeiligen Formularzeilen bearbeiten und ein eigenes globales Tastenkürzel für die Schnellerfassung aufnehmen.</li>
-          <li>Convert a section to a project or move it to another project, and manage Areas in Settings.</li>
-          <li xml:lang="de">Einen Abschnitt in ein Projekt umwandeln oder in ein anderes Projekt verschieben und Bereiche in den Einstellungen verwalten.</li>
-          <li>Fold Board columns, import from Microsoft To Do and remove leftover temporary attachment files.</li>
-          <li xml:lang="de">Board-Spalten einklappen, aus Microsoft To Do importieren und übrig gebliebene temporäre Anhangsdateien entfernen.</li>
-          <li>Keep WebKitGTK DMABUF rendering on KMS-ready NVIDIA systems.</li>
-          <li xml:lang="de">WebKitGTK-DMABUF-Rendering auf KMS-fähigen NVIDIA-Systemen beibehalten.</li>
-        </ul>
-      </description>
-    </release>
-    <release version="1.4.0-rc.1" date="2026-12-02">
-      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0-rc.1</url>
-      <description>
-        <p>Mindwtr 1.4.0-rc.1 improves sync recovery, link titles and AI suggestions for Linux testers.</p>
-        <p xml:lang="de">Mindwtr 1.4.0-rc.1 verbessert Sync-Wiederherstellung, Linktitel und KI-Vorschläge für Linux-Testende.</p>
-        <ul>
-          <li>Clear a stale sync warning after a failed upload once the next sync succeeds.</li>
-          <li xml:lang="de">Eine veraltete Sync-Warnung nach einem fehlgeschlagenen Upload beim nächsten erfolgreichen Sync entfernen.</li>
-          <li>Take page titles for saved links, including Wikipedia, with a Privacy switch to turn lookups off.</li>
-          <li xml:lang="de">Seitentitel für gespeicherte Links übernehmen, auch von Wikipedia, mit einem Datenschutzschalter zum Abschalten.</li>
-          <li>Suggest existing Areas in AI Clarify and use current default AI models, replacing retired ones.</li>
-          <li xml:lang="de">Vorhandene Bereiche in der KI-Klärung vorschlagen und aktuelle KI-Standardmodelle statt eingestellter Modelle nutzen.</li>
-          <li>Finish an encrypted sync upgrade from this computer's library when the remote copy differs.</li>
-          <li xml:lang="de">Ein Upgrade der Sync-Verschlüsselung mit der Bibliothek dieses Computers abschließen, wenn die entfernte Kopie abweicht.</li>
-          <li>Snap: run remote sync again instead of reporting the app as offline.</li>
-          <li xml:lang="de">Snap: Remote-Sync läuft wieder, statt die App als offline zu melden.</li>
+          <li>Edit tasks in one-line form rows, use a Focus mode that shows only the list, and record your own global quick add shortcut.</li>
+          <li xml:lang="de">Aufgaben in einzeiligen Formularzeilen bearbeiten, einen Fokusmodus nutzen, der nur die Liste zeigt, und ein eigenes globales Tastenkürzel für die Schnellerfassung aufnehmen.</li>
+          <li>Fold Board columns, convert a section to a project or move it to another project, and manage Areas in Settings.</li>
+          <li xml:lang="de">Board-Spalten einklappen, einen Abschnitt in ein Projekt umwandeln oder in ein anderes Projekt verschieben und Bereiche in den Einstellungen verwalten.</li>
+          <li>Find styled and fullwidth text in search, use OpenAI-compatible AI servers as their own provider, and import from Microsoft To Do.</li>
+          <li xml:lang="de">Formatierten Text und Vollbreitentext in der Suche finden, OpenAI-kompatible KI-Server als eigenen Anbieter nutzen und aus Microsoft To Do importieren.</li>
+          <li>See edits from the MCP server or another app within seconds, and open and save large libraries faster.</li>
+          <li xml:lang="de">Änderungen vom MCP-Server oder einer anderen App innerhalb von Sekunden sehen und große Bibliotheken schneller öffnen und speichern.</li>
+          <li>Keep syncing when the server refuses an attachment, finish an interrupted encryption change, and choose what to do with an unencrypted sync location.</li>
+          <li xml:lang="de">Weiter synchronisieren, wenn der Server einen Anhang ablehnt, eine unterbrochene Verschlüsselungsänderung abschließen und für ein unverschlüsseltes Sync-Ziel eine Aktion wählen.</li>
+          <li>Keep WebKitGTK DMABUF rendering on KMS-ready NVIDIA systems, and keep GNOME calendars visible while they refresh.</li>
+          <li xml:lang="de">WebKitGTK-DMABUF-Rendering auf KMS-fähigen NVIDIA-Systemen beibehalten und GNOME-Kalender während der Aktualisierung sichtbar halten.</li>
         </ul>
       </description>
     </release>
