@@ -527,7 +527,7 @@ export async function downloadDropboxFileVersionedWithServerTime(
             }
             throw new Error('Dropbox file download failed: HTTP 409');
         }
-        if (!response.ok) throw new Error(`Dropbox file download failed: HTTP ${response.status}`);
+        if (!response.ok) throw Object.assign(new Error(`Dropbox file download failed: HTTP ${response.status}`), { status: response.status });
         const metadata = parseDropboxMetadataRev(response.headers.get('dropbox-api-result'));
         return {
             bytes: new Uint8Array(await readResponseBody(response, undefined, MAX_DOWNLOAD_BYTES, signal)),

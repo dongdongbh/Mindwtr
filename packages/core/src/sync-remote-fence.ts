@@ -1,9 +1,18 @@
-import { logInfo } from './logger';
+import { logInfo, logWarn } from './logger';
+import { withRetry } from './retry-utils';
 
 export const SYNC_REMOTE_MUTATION_FENCE_NAME = '.mindwtr-sync-fence-v1.json';
 
 
 export const SYNC_REMOTE_MUTATION_REQUEST_HORIZON_MS = 35_000;
+
+export const retryEncryptionTransitionRead = <T>(kind: 'fence' | 'artifact', read: () => Promise<T>): Promise<T> => withRetry(read, {
+    onRetry: (_error, attempt) => logWarn('Encryption transition read failed; retrying', {
+        scope: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.1/encryption-transition-read-retry', kind, attempt: String(attempt) },
+    }),
+});
 
 
 export type SyncRemoteMutationFencePurpose = 'ordinary-sync' | 'encryption-transition';
@@ -224,12 +233,15 @@ export async function acquireSyncRemoteMutationFence(
     }
     const leaseId = options.leaseId ?? randomLeaseId();
     if (leaseId.length < 8) throw new Error('Remote sync mutation fence leaseId is too short');
+    const readFence = <T>(read: () => Promise<T>): Promise<T> => (
+        options.purpose === 'encryption-transition' ? retryEncryptionTransitionRead('fence', read) : read()
+    );
 
     let acquiredVersion: string | null = null;
     let acquiredRemainingMs = ttlMs;
     let reclaimedFrom: SyncRemoteMutationFenceHolder | null = null;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        const snapshot = await port.read();
+        const snapshot = await readFence(() => port.read());
         const serverNowMs = requireServerNow(snapshot);
         reclaimedFrom = null;
         if (snapshot.bytes) {
@@ -274,7 +286,7 @@ export async function acquireSyncRemoteMutationFence(
             if (port.isConflict(error)) continue;
             throw error;
         }
-        const verified = await port.read();
+        const verified = await readFence(() => port.read());
         const verifiedServerNowMs = requireServerNow(verified);
         if (!verified.bytes || !verified.version) {
             throw new SyncRemoteMutationFenceLostError('Remote sync mutation fence disappeared after acquisition');
@@ -311,10 +323,10 @@ export async function acquireSyncRemoteMutationFence(
             ? performance.now()
             : Date.now()
     );
-    const readAuthoritySnapshot = async (): Promise<{
+    const readAuthoritySnapshot = (): Promise<{
         snapshot: SyncRemoteMutationFenceSnapshot;
         readAgeMs: number;
-    }> => {
+    }> => readFence(async () => {
         const startedAtMs = monotonicNow();
         const snapshot = await port.read();
         const elapsedMs = monotonicNow() - startedAtMs;
@@ -322,7 +334,7 @@ export async function acquireSyncRemoteMutationFence(
             snapshot,
             readAgeMs: Number.isFinite(elapsedMs) ? Math.ceil(Math.max(0, elapsedMs)) : 0,
         };
-    };
+    });
     let remainingObservedAtMs = monotonicNow();
     let closed = false;
     let heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -462,7 +474,7 @@ export async function acquireSyncRemoteMutationFence(
             if (closed) return;
             if (heartbeatTimer !== null) clearTimeout(heartbeatTimer);
             heartbeatTimer = null;
-            const snapshot = await port.read();
+            const snapshot = await readFence(() => port.read());
             requireServerNow(snapshot);
             if (!snapshot.bytes) {
                 closed = true;

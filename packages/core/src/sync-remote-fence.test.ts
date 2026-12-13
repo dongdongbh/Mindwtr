@@ -650,6 +650,96 @@ describe('remote sync mutation fence', () => {
         await expect(lease.assertHeld()).rejects.toThrow('timed out');
         await expect(lease.release()).rejects.toThrow('timed out');
     });
+
+    describe('encryption transition fence reads', () => {
+        const unavailable = () => Object.assign(new Error('WebDAV File GET failed (503)'), { status: 503 });
+        const timedOut = () => new Error('WebDAV request timed out');
+        const failingReads = (remote: ReturnType<typeof createPort>, failures: Array<() => Error>) => {
+            let reads = 0;
+            const port: SyncRemoteMutationFencePort = {
+                ...remote.port,
+                read: async () => {
+                    reads += 1;
+                    const failure = failures.shift();
+                    if (failure) throw failure();
+                    return remote.port.read();
+                },
+            };
+            return { port, reads: () => reads, fail: (...next: Array<() => Error>) => failures.push(...next) };
+        };
+        const settle = async <T>(operation: Promise<T>): Promise<T> => {
+            const outcome = operation.then((value) => ({ value }), (error: unknown) => ({ error }));
+            await vi.runAllTimersAsync();
+            const result = await outcome;
+            if ('error' in result) throw result.error;
+            return result.value;
+        };
+
+        it.each([['a 503', unavailable], ['a timeout', timedOut]])('retries %s on acquisition and ownership reads', async (_label, failure) => {
+            vi.useFakeTimers();
+            const logs: LogPayload[] = [];
+            setLogger((payload) => logs.push(payload));
+            try {
+                const remote = createPort();
+                const flaky = failingReads(remote, [failure]);
+                const lease = await settle(acquire(flaky.port, { purpose: 'encryption-transition' }));
+                expect(flaky.reads()).toBe(3);
+                flaky.fail(failure);
+                await settle(lease.assertHeld());
+                expect(flaky.reads()).toBe(5);
+                expect(remote.writes).toHaveLength(1);
+            } finally {
+                setLogger(consoleLogger);
+                vi.useRealTimers();
+            }
+            expect(logs.filter((log) => log.context?.releaseCheck === 'v1.4.1/encryption-transition-read-retry')
+                .map((log) => [log.level, log.force, log.context])).toEqual([
+                ['warn', true, { releaseCheck: 'v1.4.1/encryption-transition-read-retry', kind: 'fence', attempt: '1' }],
+                ['warn', true, { releaseCheck: 'v1.4.1/encryption-transition-read-retry', kind: 'fence', attempt: '1' }],
+            ]);
+        });
+
+        it('still fails with the provider error after three failed reads', async () => {
+            vi.useFakeTimers();
+            try {
+                const remote = createPort();
+                const flaky = failingReads(remote, []);
+                const lease = await acquire(flaky.port, { purpose: 'encryption-transition' });
+                const before = flaky.reads();
+                flaky.fail(unavailable, unavailable, unavailable);
+                await expect(settle(lease.assertHeld())).rejects.toMatchObject({ message: 'WebDAV File GET failed (503)', status: 503 });
+                expect(flaky.reads() - before).toBe(3);
+                flaky.fail(timedOut, timedOut, timedOut);
+                await expect(settle(acquire(flaky.port, { purpose: 'encryption-transition', leaseId: 'lease-bbbbbbbb' })))
+                    .rejects.toThrow('timed out');
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('fails closed when the read after a retry shows another owner', async () => {
+            vi.useFakeTimers();
+            try {
+                const remote = createPort();
+                const flaky = failingReads(remote, []);
+                const lease = await acquire(flaky.port, { purpose: 'encryption-transition' });
+                flaky.fail(() => {
+                    remote.replace({ schema: 1, leaseId: 'lease-peer-0001', ownerId: 'device-b', purpose: 'encryption-transition', expiresAt: 1_010_000 });
+                    return unavailable();
+                });
+                await expect(settle(lease.assertHeld())).rejects.toBeInstanceOf(SyncRemoteMutationFenceLostError);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+
+        it('does not retry ordinary sync fence reads', async () => {
+            const remote = createPort();
+            const flaky = failingReads(remote, [unavailable]);
+            await expect(acquire(flaky.port)).rejects.toThrow('503');
+            expect(flaky.reads()).toBe(1);
+        });
+    });
 });
 
 describe('module load', () => {

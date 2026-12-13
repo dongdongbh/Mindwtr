@@ -58,6 +58,7 @@ import {
     SYNC_REMOTE_MUTATION_REQUEST_HORIZON_MS,
     SyncRemoteMutationFenceUnavailableError,
     acquireSyncRemoteMutationFence,
+    retryEncryptionTransitionRead,
     isSyncRemoteMutationFenceError,
     type SyncRemoteMutationFenceLease,
     type SyncRemoteMutationFencePort,
@@ -775,8 +776,10 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
 
 
         const urlFor = (name: string): string => `${baseSyncUrl}/${assertManagedRemoteArtifactName(name)}`;
-        const read = (name: string): Promise<SyncEncryptionRemoteRead> =>
-            webdavGetFileVersioned(urlFor(name), requestOptions);
+        const read = (name: string): Promise<SyncEncryptionRemoteRead> => {
+            const url = urlFor(name);
+            return retryEncryptionTransitionRead('artifact', () => webdavGetFileVersioned(url, requestOptions));
+        };
 
 
         const readHead = async (name: string): Promise<Uint8Array | null> => {
@@ -830,8 +833,10 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         const authorized = <T,>(operation: (accessToken: string) => Promise<T>): Promise<T> =>
             override ? override.runAuthorized(operation) : deps.runDropboxAuthorized(clientId, operation);
         const fetcher = override?.fetcher ?? deps.fetch;
-        const read = (name: string): Promise<SyncEncryptionRemoteRead> =>
-            authorized((token) => downloadDropboxFileVersioned(token, `/${assertManagedRemoteArtifactName(name)}`, fetcher));
+        const read = (name: string): Promise<SyncEncryptionRemoteRead> => {
+            const path = `/${assertManagedRemoteArtifactName(name)}`;
+            return retryEncryptionTransitionRead('artifact', () => authorized((token) => downloadDropboxFileVersioned(token, path, fetcher)));
+        };
         const listAttachmentKeys = () => authorized((token) => listDropboxAttachmentKeys(token, fetcher));
         let referencedAttachmentKeys: string[] = [];
         return {

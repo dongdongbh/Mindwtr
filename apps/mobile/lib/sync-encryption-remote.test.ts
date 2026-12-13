@@ -416,7 +416,14 @@ describe('WebDAV remote port error boundaries', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw timeout; }));
     const port = await createPort();
 
-    await expect(port.read('data.json')).rejects.toBe(timeout);
+    vi.useFakeTimers();
+    try {
+      const read = port.read('data.json').then(() => null, (error: unknown) => error);
+      await vi.runAllTimersAsync();
+      expect(await read).toBe(timeout);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('treats an explicit GET 404 as absence but a conditional DELETE 404 as conflict', async () => {

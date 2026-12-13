@@ -38,7 +38,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'restored',
 
-    'held', 'attempts',
+    'held', 'attempts', 'attempt',
     'tasksWithBoardOrder',
 
     'job', 'reminders',
@@ -459,6 +459,11 @@ describe('release diagnostics field names', () => {
             outcome: 'finished-remote-upgraded',
             hadJournal: 'true',
         };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves the content-free encryption transition read retry receipt', () => {
+        const receipt = { releaseCheck: 'v1.4.1/encryption-transition-read-retry', kind: 'artifact', attempt: '2' };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });
 

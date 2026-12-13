@@ -634,4 +634,83 @@ describe('sync encryption service', () => {
         expect(propfinds.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
         expect(seen.every((entry) => entry.userAgent === 'Mindwtr')).toBe(true);
     });
+
+    describe('transition reads on a flaky server', () => {
+        const settle = async <T>(operation: Promise<T>): Promise<T> => {
+            const outcome = operation.then((value) => ({ value }), (error: unknown) => ({ error }));
+            await vi.runAllTimersAsync();
+            const result = await outcome;
+            if ('error' in result) throw result.error;
+            return result.value;
+        };
+        const webdavServer = (failures: Array<() => Response | Error>) => {
+            const methods: string[] = [];
+            const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+                methods.push(init?.method ?? 'GET');
+                const failure = failures.shift()?.();
+                if (failure instanceof Error) throw failure;
+                if (failure) return failure;
+                return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { etag: '"doc-1"' } });
+            });
+            vi.stubGlobal('fetch', fetcher);
+            const { service } = createHarness({ [SYNC_BACKEND_KEY]: 'webdav' }, undefined, { webdavUrl: 'https://dav.example.com/mindwtr/data.json' });
+            return { service, methods };
+        };
+        const unavailable = () => new Response(null, { status: 503 });
+        const timedOut = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
+
+        it.each([['a 503', unavailable], ['a timeout', timedOut]])('retries %s on a WebDAV read', async (_label, failure) => {
+            vi.useFakeTimers();
+            try {
+                const { service, methods } = webdavServer([failure]);
+                const port = await service.__testUtils.createWebdavRemotePort(null);
+                await expect(settle(port.read('data.json.enc'))).resolves.toEqual({ bytes: new Uint8Array([1, 2, 3]), version: '"doc-1"' });
+                expect(methods).toEqual(['GET', 'GET']);
+            } finally {
+                vi.useRealTimers();
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('still fails a WebDAV read after three failures and never retries a write', async () => {
+            vi.useFakeTimers();
+            try {
+                const { service, methods } = webdavServer([unavailable, unavailable, unavailable, unavailable]);
+                const port = await service.__testUtils.createWebdavRemotePort(null);
+                expect(() => port.read('../victim')).toThrow('Invalid sync encryption remote artifact name');
+                expect(methods).toEqual([]);
+                await expect(settle(port.read('data.json.enc'))).rejects.toMatchObject({ status: 503 });
+                expect(methods).toEqual(['GET', 'GET', 'GET']);
+                methods.length = 0;
+                await expect(settle(port.write('data.json.enc', new Uint8Array([4]), '"doc-1"'))).rejects.toMatchObject({ status: 503 });
+                expect(methods).toEqual(['PUT']);
+            } finally {
+                vi.useRealTimers();
+                vi.unstubAllGlobals();
+            }
+        });
+
+        it('retries a Dropbox read once the server recovers', async () => {
+            vi.useFakeTimers();
+            try {
+                const dropbox = createDropboxFolder({ 'data.json.enc': new Uint8Array([7]) });
+                let failures = 1;
+                const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+                    if (failures > 0) {
+                        failures -= 1;
+                        return new Response('{}', { status: 503 });
+                    }
+                    return dropbox.fetcher(input, init);
+                }) as typeof fetch;
+                const { service } = createHarness({ [SYNC_BACKEND_KEY]: 'dropbox' });
+                const port = await service.__testUtils.createDropboxRemotePort(null, {
+                    clientId: 'client', fetcher, runAuthorized: (operation) => operation('token'),
+                });
+                await expect(settle(port.read('data.json.enc'))).resolves.toEqual({ bytes: new Uint8Array([7]), version: 'rev1' });
+                expect(failures).toBe(0);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
 });
