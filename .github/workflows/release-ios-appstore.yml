@@ -187,8 +187,13 @@ jobs:
           REQUESTED_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review && 'true' || 'false' }}
           FORCE_APPSTORE_UPLOAD: ${{ inputs.force_appstore_upload && 'true' || 'false' }}
           SOURCE_REF: ${{ inputs.source_ref }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          if [ "$TESTFLIGHT_ONLY" != "true" ] && [[ "${RELEASE_TAG:-}" == *-* ]]; then
+            echo "::error::Release candidate ${RELEASE_TAG} ships through TestFlight only; set testflight_only."
+            exit 1
+          fi
           if [ -n "${SOURCE_REF:-}" ]; then
             if [ "$TESTFLIGHT_ONLY" != "true" ] || [ "$IOS_CLIENT" != "native" ]; then
               echo "::error::source_ref is only for a native TestFlight-only rebuild."

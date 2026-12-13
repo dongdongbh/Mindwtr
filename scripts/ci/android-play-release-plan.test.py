@@ -299,6 +299,17 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
         )
         self.assertEqual(
             MODULE.resolve_tracks(
+                "production",
+                internal_test_release=False,
+                stable_production_tag=True,
+                version="1.4.0",
+                native_release_candidate=True,
+                android_client="native",
+            ),
+            ["production"],
+        )
+        self.assertEqual(
+            MODULE.resolve_tracks(
                 "none",
                 internal_test_release=False,
                 stable_production_tag=False,

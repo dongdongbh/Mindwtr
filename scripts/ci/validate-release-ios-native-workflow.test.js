@@ -54,7 +54,11 @@ test('native iOS builds take the TestFlight-only RC route or the App Store revie
     expect(run({ IOS_CLIENT: client })).toBe(0);
     expect(run({ IOS_CLIENT: client, TESTFLIGHT_ONLY: 'false', REQUESTED_SUBMIT_FOR_REVIEW: 'true' })).toBe(0);
     expect(run({ IOS_CLIENT: client, REQUESTED_SUBMIT_FOR_REVIEW: 'true' })).not.toBe(0);
+    expect(run({ IOS_CLIENT: client, RELEASE_TAG: 'v1.4.0-rc.3' })).toBe(0);
+    expect(run({ IOS_CLIENT: client, RELEASE_TAG: 'v1.4.0', TESTFLIGHT_ONLY: 'false' })).toBe(0);
+    expect(run({ IOS_CLIENT: client, RELEASE_TAG: 'v1.4.0-rc.3', TESTFLIGHT_ONLY: 'false' })).not.toBe(0);
   }
+  expect(step('Validate iOS distribution mode').env.RELEASE_TAG).toBe('${{ inputs.tag }}');
   expect(run({ IOS_CLIENT: 'flutter' })).not.toBe(0);
 });
 
