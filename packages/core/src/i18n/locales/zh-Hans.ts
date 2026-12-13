@@ -421,6 +421,7 @@ export const zhHans: Record<string, string> = {
         'keybindings.globalQuickAdd': '全局快速添加',
         'keybindings.inAppQuickAdd': '应用内快速添加',
         'keybindings.toggleSidebar': '切换侧边栏',
+        'keybindings.toggleProjectsPanel': '切换项目面板',
         'keybindings.toggleFocusMode': '切换专注模式',
         'keybindings.focusSidebar': '将焦点左移一个面板',
         'keybindings.focusContent': '将焦点右移一个面板',

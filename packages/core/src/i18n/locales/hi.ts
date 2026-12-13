@@ -281,6 +281,7 @@ export const hiOverrides: Record<string, string> = {
         'keybindings.openSearch': 'खोज खोलें',
         'keybindings.quickAdd': 'शीघ्र जोड़ें',
         'keybindings.toggleSidebar': 'साइडबार टॉगल करें',
+        'keybindings.toggleProjectsPanel': 'प्रोजेक्ट पैनल टॉगल करें',
         'keybindings.toggleFocusMode': 'फ़ोकस मोड टॉगल करें',
         'keybindings.focusSidebar': 'फ़ोकस को एक पैनल बाईं ओर ले जाएँ',
         'keybindings.focusContent': 'फ़ोकस को एक पैनल दाईं ओर ले जाएँ',

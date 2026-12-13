@@ -357,6 +357,7 @@ export const faOverrides: Record<string, string> = {
         'keybindings.globalQuickAdd': 'افزودن سریع سراسری',
         'keybindings.inAppQuickAdd': 'افزودن سریع درون‌برنامه‌ای',
         'keybindings.toggleSidebar': 'تغییر نوار کناری',
+        'keybindings.toggleProjectsPanel': 'تغییر پنل پروژه‌ها',
         'keybindings.toggleFocusMode': 'تغییر حالت تمرکز',
         'keybindings.toggleFullscreen': 'تغییر حالت تمام‌صفحه (برنامه دسکتاپ)',
         'keybindings.focusSidebar': 'انتقال تمرکز یک پنل به چپ',

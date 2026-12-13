@@ -339,6 +339,7 @@ export const viOverrides: Record<string, string> = {
         'keybindings.openSearch': 'Mở tìm kiếm',
         'keybindings.quickAdd': 'Thêm nhanh',
         'keybindings.toggleSidebar': 'Bật/tắt thanh bên',
+        'keybindings.toggleProjectsPanel': 'Bật/tắt bảng dự án',
         'keybindings.toggleFocusMode': 'Bật/tắt chế độ tập trung',
         'keybindings.toggleFullscreen': 'Bật/tắt toàn màn hình (ứng dụng máy tính)',
         'keybindings.focusSidebar': 'Chuyển tiêu điểm sang khung bên trái',

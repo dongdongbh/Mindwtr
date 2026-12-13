@@ -283,6 +283,7 @@ export const plOverrides: Record<string, string> = {
         'keybindings.openSearch': 'Otwórz wyszukiwanie',
         'keybindings.quickAdd': 'Szybkie dodawanie',
         'keybindings.toggleSidebar': 'Przełącz pasek boczny',
+        'keybindings.toggleProjectsPanel': 'Przełącz panel projektów',
         'keybindings.toggleFocusMode': 'Przełącz tryb skupienia',
         'keybindings.focusSidebar': 'Przenieś fokus o jeden panel w lewo',
         'keybindings.focusContent': 'Przenieś fokus o jeden panel w prawo',

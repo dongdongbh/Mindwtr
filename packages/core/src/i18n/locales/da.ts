@@ -351,6 +351,7 @@ export const daOverrides: Record<string, string> = {
     'keybindings.globalQuickAdd': 'Global hurtig tilføjelse',
     'keybindings.inAppQuickAdd': 'Hurtig tilføjelse i appen',
     'keybindings.toggleSidebar': 'Skift sidebjælke',
+    'keybindings.toggleProjectsPanel': 'Skift projektpanel',
     'keybindings.toggleFocusMode': 'Skift fokustilstand',
     'keybindings.toggleFullscreen': 'Skift fuldskærm (desktop-app)',
     'keybindings.focusSidebar': 'Flyt fokus ét panel til venstre',

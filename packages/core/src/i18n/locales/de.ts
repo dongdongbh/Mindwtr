@@ -331,6 +331,7 @@ export const deOverrides: Record<string, string> = {
         'keybindings.openSearch': 'Suche öffnen',
         'keybindings.quickAdd': 'Schnell hinzufügen',
         'keybindings.toggleSidebar': 'Seitenleiste ein/ausschalten',
+        'keybindings.toggleProjectsPanel': 'Projektleiste ein/ausschalten',
         'keybindings.toggleFocusMode': 'Fokus-Modus ein/ausschalten',
         'keybindings.focusSidebar': 'Fokus einen Bereich nach links verschieben',
         'keybindings.focusContent': 'Fokus einen Bereich nach rechts verschieben',

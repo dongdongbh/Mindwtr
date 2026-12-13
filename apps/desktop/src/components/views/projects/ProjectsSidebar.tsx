@@ -15,6 +15,7 @@ import {
     type CollapsedProjectAreas,
 } from './project-area-collapse';
 import {
+    projectsPanelShortcutLabel,
     useOptionalKeybindings,
     type ProjectListScope,
 } from '../../../contexts/keybinding-context';
@@ -512,7 +513,7 @@ export function ProjectsSidebar({
                             type="button"
                             onClick={onToggleCollapsed}
                             className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40"
-                            title={collapseLabel}
+                            title={`${collapseLabel} (${projectsPanelShortcutLabel()})`}
                             aria-label={collapseLabel}
                             aria-controls="projects-sidebar-panel"
                             aria-expanded={true}

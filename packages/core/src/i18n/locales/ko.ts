@@ -394,6 +394,7 @@ export const koOverrides: Record<string, string> = {
         'keybindings.globalQuickAdd': '전역 빠른 추가',
         'keybindings.inAppQuickAdd': '앱 내 빠른 추가',
         'keybindings.toggleSidebar': '사이드바 전환',
+        'keybindings.toggleProjectsPanel': '프로젝트 패널 전환',
         'keybindings.toggleFocusMode': '집중 모드 전환',
         'keybindings.toggleFullscreen': '전체 화면 전환',
         'keybindings.focusSidebar': '포커스를 한 패널 왼쪽으로 이동',

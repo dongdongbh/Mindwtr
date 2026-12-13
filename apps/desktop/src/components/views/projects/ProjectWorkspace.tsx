@@ -73,6 +73,7 @@ import {
 } from './projects-utils';
 import { toDateTimeLocalValue } from '../../Task/task-item-helpers';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
+import { projectsPanelShortcutLabel } from '../../../contexts/keybinding-context';
 
 
 const SECTION_NOTES_PREVIEW_MAX_CHARS = 300;
@@ -1873,7 +1874,7 @@ export function ProjectWorkspace({
             type="button"
             onClick={onToggleProjectsSidebar}
             className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            title={expandProjectsSidebarLabel}
+            title={`${expandProjectsSidebarLabel} (${projectsPanelShortcutLabel()})`}
             aria-label={expandProjectsSidebarLabel}
             aria-expanded={false}
         >

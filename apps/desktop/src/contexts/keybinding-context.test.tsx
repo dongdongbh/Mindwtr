@@ -5,7 +5,7 @@ import { useTaskStore } from '@mindwtr/core';
 import type { Task, TaskStatus } from '@mindwtr/core';
 import { LanguageProvider } from './language-context';
 import { useTaskListScope } from '../components/views/list/task-list-scope';
-import { KeybindingProvider } from './keybinding-context';
+import { KeybindingProvider, TOGGLE_PROJECTS_PANEL_EVENT } from './keybinding-context';
 import { useKeybindings } from './keybinding-context';
 import { useUiStore } from '../store/ui-store';
 import { AREA_FILTER_ALL } from '@mindwtr/core';
@@ -617,6 +617,37 @@ describe('KeybindingProvider (vim)', () => {
 
         expect(quickAddListener).not.toHaveBeenCalled();
         window.removeEventListener('mindwtr:quick-add', quickAddListener);
+    });
+
+    it('toggles the projects panel with Ctrl+Shift+B only in Projects', () => {
+        const onToggle = vi.fn();
+        window.addEventListener(TOGGLE_PROJECTS_PANEL_EVENT, onToggle);
+        const originalUpdateSettings = useTaskStore.getState().updateSettings;
+        const updateSettings = vi.fn().mockResolvedValue(undefined);
+        useTaskStore.setState({ updateSettings });
+        const { rerender } = render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="projects" onNavigate={vi.fn()}>
+                    <DummyList />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+
+        fireEvent.keyDown(window, { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true });
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        expect(updateSettings).not.toHaveBeenCalled();
+
+        rerender(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <DummyList />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+        fireEvent.keyDown(window, { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true });
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        window.removeEventListener(TOGGLE_PROJECTS_PANEL_EVENT, onToggle);
+        useTaskStore.setState({ updateSettings: originalUpdateSettings });
     });
 
     it('opens settings with Cmd+,', () => {

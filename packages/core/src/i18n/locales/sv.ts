@@ -357,6 +357,7 @@ export const svOverrides: Record<string, string> = {
         'keybindings.globalQuickAdd': 'Globalt snabbtillägg',
         'keybindings.inAppQuickAdd': 'Snabbtillägg i appen',
         'keybindings.toggleSidebar': 'Visa/dölj sidopanel',
+        'keybindings.toggleProjectsPanel': 'Visa/dölj projektpanelen',
         'keybindings.toggleFocusMode': 'Växla fokusläge',
         'keybindings.toggleFullscreen': 'Växla helskärm (skrivbordsappen)',
         'keybindings.focusSidebar': 'Flytta fokus en panel åt vänster',

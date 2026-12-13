@@ -357,6 +357,7 @@ export const jaOverrides: Record<string, string> = {
         'keybindings.globalQuickAdd': 'グローバルのクイック追加',
         'keybindings.inAppQuickAdd': 'アプリ内のクイック追加',
         'keybindings.toggleSidebar': 'サイドバーの表示を切り替え',
+        'keybindings.toggleProjectsPanel': 'プロジェクトパネルの表示を切り替え',
         'keybindings.toggleFocusMode': 'フォーカスモードの切り替え',
         'keybindings.toggleFullscreen': '全画面表示の切り替え（デスクトップ版）',
         'keybindings.focusSidebar': 'フォーカスを1つ左のパネルへ移す',

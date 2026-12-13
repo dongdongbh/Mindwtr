@@ -6,6 +6,8 @@ Changes collected since the latest stable release.
 - Self-hosted Cloud: the Docker image is much smaller, about 190 MB on disk instead of 1.8 GB (61 MB to download instead of 386 MB). It now holds only the server, not the desktop and mobile dependencies. It also shuts down cleanly in under a second when Docker stops it (#1674).
 - Desktop: opening a date panel from the task menu with its letter key, Enter or the right arrow puts the cursor in the date field as soon as the panel appears. (#1660)
 - Desktop: an expanded task's checklist and details now use the full width of the row. The status and hover buttons stay on the title line, so long checklist items no longer wrap early. (#1665)
+- Desktop: Ctrl+Shift+B (Cmd+Shift+B on a Mac) hides or shows the projects panel in Projects. The panel buttons and the keyboard shortcut help list the shortcut.
+
 - Desktop: the global Quick Add window opens on the display that has the mouse pointer. Before, on a Mac with a Retina screen and a second display, it could open on the second display while you worked on the first.
 
 - Desktop: page titles now have one size in every view. A project's name is no longer larger than the Inbox or Focus title, and the Board, Timeline, Search and context titles match them too.

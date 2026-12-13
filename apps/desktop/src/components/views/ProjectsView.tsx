@@ -82,6 +82,7 @@ import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import { useIsFocusMode } from './list/ViewChrome';
 import { getWorkspaceCache } from '../../lib/workspace-cache';
 import { runAfterTaskEditExit } from '../Task/task-edit-session';
+import { TOGGLE_PROJECTS_PANEL_EVENT } from '../../contexts/keybinding-context';
 
 const projectsViewDndMeasuring = {
     droppable: {
@@ -270,6 +271,11 @@ export function ProjectsView() {
             projectsSidebarCollapsed: !current.projectsSidebarCollapsed,
         }));
     }, [focusModeOwnsSidebar, isCompactProjectsLayout, setPersistedViewState]);
+
+    useEffect(() => {
+        window.addEventListener(TOGGLE_PROJECTS_PANEL_EVENT, toggleProjectsSidebarCollapsed);
+        return () => window.removeEventListener(TOGGLE_PROJECTS_PANEL_EVENT, toggleProjectsSidebarCollapsed);
+    }, [toggleProjectsSidebarCollapsed]);
 
     useEffect(() => {
         if (!isCompactProjectsLayout) setCompactSidebarOpen(false);

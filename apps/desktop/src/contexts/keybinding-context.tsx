@@ -25,6 +25,13 @@ import type { NavigationDirection, NavigationInput } from '../lib/navigation-his
 
 export type KeybindingStyle = 'vim' | 'emacs' | 'standard';
 
+export const TOGGLE_PROJECTS_PANEL_EVENT = 'mindwtr:toggle-projects-panel';
+
+export function projectsPanelShortcutLabel(): string {
+    const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
+    return `${isMac ? 'Cmd' : 'Ctrl'}+Shift+B`;
+}
+
 function isKeybindingStyle(value: unknown): value is KeybindingStyle {
     return value === 'vim' || value === 'emacs' || value === 'standard';
 }
@@ -1072,6 +1079,11 @@ export function KeybindingProvider({
                 if (e.code === 'KeyC') {
                     e.preventDefault();
                     toggleDensity();
+                    return;
+                }
+                if (e.code === 'KeyB' && currentView === 'projects') {
+                    e.preventDefault();
+                    window.dispatchEvent(new Event(TOGGLE_PROJECTS_PANEL_EVENT));
                     return;
                 }
             }

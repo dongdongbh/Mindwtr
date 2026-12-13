@@ -321,6 +321,7 @@ export const csOverrides: Record<string, string> = {
         'keybindings.openSearch': 'Otevřít hledání',
         'keybindings.quickAdd': 'Rychlé přidání',
         'keybindings.toggleSidebar': 'Přepnout boční panel',
+        'keybindings.toggleProjectsPanel': 'Přepnout panel projektů',
         'keybindings.toggleFocusMode': 'Přepnout režim soustředění',
         'keybindings.toggleFullscreen': 'Přepnout celou obrazovku (desktopová aplikace)',
         'keybindings.focusSidebar': 'Přesunout fokus o jeden panel doleva',

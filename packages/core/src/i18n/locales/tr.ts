@@ -288,6 +288,7 @@ export const trOverrides: Record<string, string> = {
         'keybindings.openSearch': 'Aramayı aç',
         'keybindings.quickAdd': 'Hızlı ekle',
         'keybindings.toggleSidebar': 'Kenar çubuğunu aç/kapat',
+        'keybindings.toggleProjectsPanel': 'Proje panelini aç/kapat',
         'keybindings.toggleFocusMode': 'Odak modunu değiştir',
         'keybindings.focusSidebar': 'Odağı bir panel sola taşı',
         'keybindings.focusContent': 'Odağı bir panel sağa taşı',

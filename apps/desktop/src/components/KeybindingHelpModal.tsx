@@ -46,6 +46,7 @@ export function KeybindingHelpModal({
         { keys: `${alt}+→`, labelKey: 'keybindings.goForward', fallbackLabel: 'Forward' },
         { keys: `${primary}+B / ${primary}+\\`, labelKey: 'keybindings.toggleSidebar' },
         { keys: `${primary}+Shift+\\`, labelKey: 'keybindings.toggleFocusMode' },
+        { keys: `${primary}+Shift+B`, labelKey: 'keybindings.toggleProjectsPanel' },
         { keys: `${primary}+Shift+D`, labelKey: 'keybindings.list.toggleDetails' },
         { keys: `${primary}+Shift+C`, labelKey: 'keybindings.list.toggleDensity' },
         { keys: `${primary}+Z`, labelKey: 'keybindings.undo', fallbackLabel: 'Undo last complete/delete' },

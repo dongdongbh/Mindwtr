@@ -263,6 +263,7 @@ export const arOverrides: Record<string, string> = {
         'keybindings.openSettings': 'فتح الإعدادات',
         'keybindings.quickAdd': 'إضافة سريعة',
         'keybindings.toggleSidebar': 'تبديل الشريط الجانبي',
+        'keybindings.toggleProjectsPanel': 'تبديل لوحة المشاريع',
         'keybindings.toggleFullscreen': 'تبديل ملء الشاشة',
         'keybindings.toggleFocusMode': 'تبديل وضع التركيز',
         'keybindings.switchArea': 'تبديل المنطقة',

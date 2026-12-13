@@ -7,6 +7,7 @@ import { AREA_FILTER_NONE, flushPendingSave, getStorageAdapter, setStorageAdapte
 import { registerUndoableAction, showUndoToast } from '../../lib/undo-registry';
 
 import { ProjectsView } from './ProjectsView';
+import { TOGGLE_PROJECTS_PANEL_EVENT } from '../../contexts/keybinding-context';
 
 const initialTaskState = useTaskStore.getState();
 const dndCallbacks = vi.hoisted(() => ({ current: null as null | { onDragEnd?: (event: DragEndEvent) => void } }));
@@ -719,6 +720,25 @@ describe('ProjectsView', () => {
         Object.defineProperty(window, 'innerWidth', {
             configurable: true,
             value: originalInnerWidth,
+        });
+    });
+
+    it('collapses and restores the projects panel from its keyboard shortcut', async () => {
+        render(<ProjectsView />);
+        expect(screen.getByTestId('projects-sidebar')).toBeInTheDocument();
+
+        act(() => {
+            window.dispatchEvent(new Event(TOGGLE_PROJECTS_PANEL_EVENT));
+        });
+        await waitFor(() => {
+            expect(screen.queryByTestId('projects-sidebar')).not.toBeInTheDocument();
+        });
+
+        act(() => {
+            window.dispatchEvent(new Event(TOGGLE_PROJECTS_PANEL_EVENT));
+        });
+        await waitFor(() => {
+            expect(screen.getByTestId('projects-sidebar')).toBeInTheDocument();
         });
     });
 
