@@ -116,7 +116,7 @@ Use external TestFlight testers and a dedicated group/public link; community tes
 
 Native Android first ships as release candidates, starting with `1.4.0-rc.1`. Until native Android becomes stable, two release lines run in parallel:
 
-- **Stable releases stay on React Native.** The stable release workflow keeps building `apps/mobile` for Play production, the GitHub APK, IzzyOnDroid and F-Droid.
+- **Stable releases stay on React Native.** The stable release workflow keeps building `apps/mobile` for Play production, the GitHub APK, IzzyOnDroid and F-Droid. This ended at 1.4.0; see **Native stable from 1.4.0**.
 - **Release candidates are native only.** The RC workflow builds `apps/android-native`:
   - the Play AAB for the internal and open-testing (beta) tracks;
   - the GitHub prerelease APK;
@@ -155,7 +155,7 @@ Native iOS first ships as TestFlight release candidates, starting with `1.4.0-rc
 
 Until native iOS becomes stable, two release lines run in parallel:
 
-- **Stable releases stay on React Native.** After `1.4.0-rc.1` ships, the stable workflow can still build `apps/mobile` and release RN iOS to the App Store.
+- **Stable releases stay on React Native.** After `1.4.0-rc.1` ships, the stable workflow can still build `apps/mobile` and release RN iOS to the App Store. This ended at 1.4.0; see **Native stable from 1.4.0**.
 - **Release candidates are native only.** An iOS RC is a TestFlight build of `apps/ios-native` under the existing app identity, `tech.dongdongbh.mindwtr`. There is no React Native iOS RC.
 - **Users only move from RN to native, never back.** A user on RN stable can move to native by joining the `external_testing` TestFlight group, and later by the native stable App Store update. A user on native must never be updated to an RN build.
 - **A bug found in an RC is fixed in native** and ships as a new native RC, not as an RN release.
