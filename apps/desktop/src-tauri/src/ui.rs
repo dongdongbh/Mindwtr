@@ -998,48 +998,34 @@ pub(crate) fn create_quick_add_window(app: &tauri::AppHandle) -> Result<(), Stri
         .map_err(|error| format!("Failed to create quick add window: {error}"))
 }
 
-fn quick_add_window_physical_size(scale_factor: f64) -> tauri::PhysicalSize<u32> {
-    tauri::LogicalSize::new(QUICK_ADD_WINDOW_WIDTH, QUICK_ADD_WINDOW_HEIGHT)
-        .to_physical(scale_factor)
-}
-
-fn quick_add_window_position(
-    work_area: &tauri::PhysicalRect<i32, u32>,
-    window_size: &tauri::PhysicalSize<u32>,
-) -> tauri::PhysicalPosition<i32> {
-    let x_offset = work_area.size.width.saturating_sub(window_size.width) / 2;
-    let y_offset = work_area.size.height.saturating_sub(window_size.height) / 3;
-    tauri::PhysicalPosition::new(
-        work_area.position.x + x_offset as i32,
-        work_area.position.y + y_offset as i32,
-    )
-}
-
-fn quick_add_target_monitor(
-    app: &tauri::AppHandle,
-    window: &tauri::WebviewWindow,
-) -> Option<tauri::Monitor> {
-    app.cursor_position()
-        .ok()
-        .and_then(|position| {
-            app.monitor_from_point(position.x, position.y)
-                .ok()
-                .flatten()
-        })
-        .or_else(|| window.current_monitor().ok().flatten())
-        .or_else(|| app.primary_monitor().ok().flatten())
-}
-
 fn place_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
-    let Some(monitor) = quick_add_target_monitor(app, window) else {
+    let available = app.available_monitors().unwrap_or_default();
+    let monitors: Vec<crate::quick_add_placement::MonitorReading> = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .iter()
+        .chain(available.iter())
+        .map(Into::into)
+        .collect();
+    let Some(placement) = crate::quick_add_placement::quick_add_placement(
+        crate::quick_add_placement::MonitorGeometry::current(),
+        &monitors,
+        app.cursor_position().ok(),
+        (QUICK_ADD_WINDOW_WIDTH, QUICK_ADD_WINDOW_HEIGHT),
+    ) else {
         if let Err(error) = window.center() {
             log::warn!("Failed to center quick add window: {error}");
         }
         return;
     };
-    let window_size = quick_add_window_physical_size(monitor.scale_factor());
-    let position = quick_add_window_position(monitor.work_area(), &window_size);
-    if let Err(error) = window.set_position(position) {
+    log::info!(
+        "Quick add placed extra.releaseCheck=v1.4.1/quick-add-cursor-display display={} displays={} cursor={}",
+        if placement.monitor_index == 0 { "primary" } else { "other" },
+        available.len(),
+        placement.cursor.as_str()
+    );
+    if let Err(error) = window.set_position(placement.position) {
         log::warn!("Failed to position quick add window: {error}");
     }
 }
@@ -1261,42 +1247,6 @@ mod tests {
 
         assert_eq!(kde_dark_hint_from_scheme(Some("Breeze")), None);
         assert_eq!(kde_dark_hint_from_scheme(None), None);
-    }
-
-    #[test]
-    fn quick_add_position_sits_in_upper_third_of_monitor_work_area() {
-        let work_area = tauri::PhysicalRect {
-            position: tauri::PhysicalPosition::new(100, -20),
-            size: tauri::PhysicalSize::new(1200, 800),
-        };
-        let window_size = tauri::PhysicalSize::new(620, 420);
-
-        assert_eq!(
-            quick_add_window_position(&work_area, &window_size),
-            tauri::PhysicalPosition::new(390, 106)
-        );
-    }
-
-    #[test]
-    fn quick_add_position_clamps_to_work_area_when_window_is_larger() {
-        let work_area = tauri::PhysicalRect {
-            position: tauri::PhysicalPosition::new(-1280, 0),
-            size: tauri::PhysicalSize::new(500, 300),
-        };
-        let window_size = tauri::PhysicalSize::new(620, 420);
-
-        assert_eq!(
-            quick_add_window_position(&work_area, &window_size),
-            tauri::PhysicalPosition::new(-1280, 0)
-        );
-    }
-
-    #[test]
-    fn quick_add_window_physical_size_uses_monitor_scale_factor() {
-        assert_eq!(
-            quick_add_window_physical_size(2.0),
-            tauri::PhysicalSize::new(1240, 840)
-        );
     }
 
     #[test]
