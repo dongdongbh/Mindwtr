@@ -228,18 +228,6 @@ class CleanupTests(StorageFixture):
         with self.assertRaises((OSError, cleanup.Refused)):
             cleanup.cleanup("ios")
 
-    def test_workflow_requires_real_uploaded_artifact_and_runs_after_failure(self):
-        workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/native-platform-ci.yml").read_text()
-        for label, evidence, scope in (("SwiftUI", "swiftui_evidence", "swiftui"), ("iOS", "ios27_evidence", "ios")):
-            step = workflow.split("- name: Retire completed " + label + " build outputs", 1)[1].split("\n      - name:", 1)[0]
-            self.assertIn("always()", step)
-            self.assertIn("runner.environment == 'self-hosted'", step)
-            self.assertIn("steps.apple_cache.outcome == 'success'", step)
-            self.assertIn("steps." + evidence + ".outcome == 'success'", step)
-            self.assertIn("steps." + evidence + ".outputs.artifact-id != ''", step)
-            self.assertIn("cleanup-apple-outputs.py " + scope, step)
-            self.assertLess(workflow.index("id: " + evidence), workflow.index("- name: Retire completed " + label))
-
     def test_candidate_replacement_is_not_removed(self):
         output = self.file("swiftui/out/fixture", self.cache)
         original = cleanup.candidate_identity

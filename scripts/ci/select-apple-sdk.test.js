@@ -64,10 +64,10 @@ test('the explicit legacy SDK selector still works and rejects arbitrary input',
   execFileSync('bash', ['-n', 'scripts/ci/select-apple-sdk.sh']);
 });
 
-test('iOS 27 matrix validation selects the SDK and builds no React Native archive', () => {
+test('iOS module tests select the SDK on the hosted runner and build no React Native archive', () => {
   const workflow = parse(readFileSync('.github/workflows/native-platform-ci.yml', 'utf8'));
-  expect(workflow.jobs['ios-native'].strategy.matrix).toBe('${{ fromJSON(needs.changes.outputs.ios_matrix) }}');
-  const steps = workflow.jobs['ios-native'].steps;
+  expect(workflow.jobs['ios-modules']['runs-on']).toBe('xcode-27');
+  const steps = workflow.jobs['ios-modules'].steps;
   expect(steps.find((step) => step.name === 'Select the requested Apple SDK').run).toContain('select-apple-sdk.sh');
   expect(steps.some((step) => step.run?.includes('xcodebuild'))).toBe(false);
 });

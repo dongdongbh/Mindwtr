@@ -6,53 +6,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const prepareCacheScript = fileURLToPath(new URL('./prepare-apple-cache.sh', import.meta.url));
-const dispatchScript = fileURLToPath(new URL('./dispatch-macmini.sh', import.meta.url));
-
-test('self-hosted iOS output retirement runs only after the evidence upload', () => {
-  const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/native-platform-ci.yml', import.meta.url)), 'utf8');
-  expect(workflow).not.toContain('ios-pre-archive');
-  expect(workflow).not.toContain('prepare-apple-cache.sh before-archive');
-  const finalUpload = workflow.indexOf('- name: Upload Xcode 27 validation evidence');
-  const finalCleanup = workflow.indexOf('- name: Retire completed iOS build outputs');
-  expect(finalUpload).toBeGreaterThan(0); expect(finalCleanup).toBeGreaterThan(finalUpload);
-  expect(workflow.slice(finalUpload, finalCleanup)).toContain('if: ${{ always() && matrix.lane');
-  expect(workflow.slice(finalUpload, finalCleanup)).toContain('name: ios27-native-validation-${{ github.run_id }}-${{ github.run_attempt }}');
-  expect(workflow.slice(finalCleanup)).toContain("steps.ios27_evidence.outputs.artifact-id != ''");
-  expect(workflow.slice(finalCleanup)).toContain('MINDWTR_EVIDENCE_UPLOADED: "true"');
-  expect(workflow.slice(finalCleanup)).toContain('run: python3 scripts/ci/cleanup-apple-outputs.py ios');
-});
-
-test('the dispatch broker propagates failures, cancels interrupted runs, and rejects invalid commits', () => {
-  const root = mkdtempSync(join(tmpdir(), 'mindwtr-dispatch-'));
-  try {
-    const bin = join(root, 'bin'); mkdirSync(bin);
-    writeFileSync(join(bin, 'uuidgen'), '#!/bin/sh\necho fixture-request\n', { mode: 0o755 });
-    writeFileSync(join(bin, 'gh'), `#!/bin/bash
-set -eu
-case "$1 $2" in
-  'workflow run') ;;
-  'run list') printf '[{"databaseId":123,"displayTitle":"Mindwtr %s / fixture-request"}]' "$SOURCE_SHA" ;;
-  'api repos/dongdongbh/Mindwtr-native-ci/actions/runs/123')
-    [ "$FIXTURE_RESULT" != interrupted ] || exit 1
-    printf '{"status":"completed","conclusion":"%s"}' "$FIXTURE_RESULT" ;;
-  'run download') touch "$RUNNER_TEMP/downloaded" ;;
-  'run cancel') touch "$RUNNER_TEMP/cancelled" ;;
-  *) echo "Unexpected gh arguments: $*" >&2; exit 1 ;;
-esac
-`, { mode: 0o755 });
-    const run = (result, sha = 'a'.repeat(40)) => spawnSync('bash', [dispatchScript], { encoding: 'utf8', env: {
-      ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_TOKEN: 'fixture', RUNNER_TEMP: root,
-      SOURCE_SHA: sha, FIXTURE_RESULT: result, GITHUB_STEP_SUMMARY: join(root, 'summary'),
-    }});
-    expect(run('success').status).toBe(0);
-    expect(existsSync(join(root, 'downloaded'))).toBe(true);
-    expect(run('failure').status).not.toBe(0);
-    expect(existsSync(join(root, 'cancelled'))).toBe(false);
-    expect(run('interrupted').status).not.toBe(0);
-    expect(existsSync(join(root, 'cancelled'))).toBe(true);
-    expect(run('success', 'main').status).not.toBe(0);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-});
 
 test('hosted Apple cache setup preserves its paths and does not require the SSD', () => {
   const root = mkdtempSync(join(tmpdir(), 'mindwtr-hosted-cache-'));

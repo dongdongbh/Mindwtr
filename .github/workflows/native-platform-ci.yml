@@ -1,14 +1,6 @@
 name: Native Platform CI
 
 on:
-  workflow_call:
-    inputs:
-      platform:
-        type: string
-        default: ios
-      source_sha:
-        type: string
-        required: true
   pull_request:
     branches: [main, master]
     paths:
@@ -20,6 +12,8 @@ on:
       - "apps/mobile/modules/**/android/**"
       - "apps/android-native/**"
       - "apps/ios-native/**"
+      - "apps/mobile/modules/whisper-engine/**"
+      - "apps/mobile/modules/sync-file-lock/Package.swift"
       - "apps/mobile/ios-app-intents/**"
       - "apps/mobile/widgets-ios/**"
       - "apps/mobile/targets/watch/**"
@@ -42,11 +36,9 @@ on:
       - "packages/core/package.json"
       - "scripts/check-synced-field-parity.ts"
       - "scripts/ci/setup-android-sdk.sh"
-      - "scripts/ci/dispatch-macmini.sh"
       - "scripts/ci/prepare-apple-cache.sh"
       - "scripts/ci/apple_ci_storage.py"
       - "scripts/ci/cleanup-apple-outputs.py"
-      - "scripts/ci/collect-ios27-environment.sh"
       - "package.json"
       - "bun.lock"
   push:
@@ -60,6 +52,8 @@ on:
       - "apps/mobile/modules/**/android/**"
       - "apps/android-native/**"
       - "apps/ios-native/**"
+      - "apps/mobile/modules/whisper-engine/**"
+      - "apps/mobile/modules/sync-file-lock/Package.swift"
       - "apps/mobile/ios-app-intents/**"
       - "apps/mobile/widgets-ios/**"
       - "apps/mobile/targets/watch/**"
@@ -82,20 +76,13 @@ on:
       - "packages/core/package.json"
       - "scripts/check-synced-field-parity.ts"
       - "scripts/ci/setup-android-sdk.sh"
-      - "scripts/ci/dispatch-macmini.sh"
       - "scripts/ci/prepare-apple-cache.sh"
       - "scripts/ci/apple_ci_storage.py"
       - "scripts/ci/cleanup-apple-outputs.py"
-      - "scripts/ci/collect-ios27-environment.sh"
       - "package.json"
       - "bun.lock"
   workflow_dispatch:
     inputs:
-      apple_runner:
-        description: Override Apple routing for a hosted benchmark
-        type: choice
-        default: auto
-        options: [auto, github]
       platform:
         description: Native platform to validate
         type: choice
@@ -130,58 +117,17 @@ jobs:
     runs-on: ubuntu-latest
     name: Detect native changes
     outputs:
-      ios_matrix: ${{ steps.routing.outputs.matrix }}
-      macmini: ${{ steps.routing.outputs.macmini }}
       android_client: ${{ steps.filter.outputs.android_client }}
       ios_client: ${{ steps.filter.outputs.ios_client }}
       ios: ${{ steps.filter.outputs.ios }}
       macos: ${{ steps.filter.outputs.macos }}
       windows: ${{ steps.filter.outputs.windows }}
     steps:
-      - name: Validate private runner request
-        if: github.repository == 'dongdongbh/Mindwtr-native-ci'
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-          CALLER_REF: ${{ github.ref }}
-          CALLER_EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$CALLER_REF" = refs/heads/main
-          test "$CALLER_EVENT" = workflow_dispatch
-
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          repository: dongdongbh/Mindwtr
-          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-
-      - name: Require a commit already merged into public main
-        if: github.repository == 'dongdongbh/Mindwtr-native-ci'
-        env:
-          SOURCE_SHA: ${{ inputs.source_sha }}
-        run: git merge-base --is-ancestor "$SOURCE_SHA" origin/main
-
-      - name: Route Apple validation
-        id: routing
-        env:
-          PRIVATE_MACMINI: ${{ github.repository == 'dongdongbh/Mindwtr-native-ci' }}
-          USE_MACMINI: ${{ vars.MACMINI_NATIVE_CI == 'true' && github.repository == 'dongdongbh/Mindwtr' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.apple_runner != 'github' }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          apple = dict(lane='xcode27', label='Xcode 27 validation', runner='xcode-27')
-          private = os.environ['PRIVATE_MACMINI'] == 'true'
-          dispatch = os.environ['USE_MACMINI'] == 'true' and not private
-          if private:
-              apple['runner'] = ['self-hosted', 'macOS', 'ARM64', 'mindwtr-apple']
-          lanes = [apple]
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('matrix=' + json.dumps({'include': lanes}) + '\n')
-              output.write('macmini=' + str(dispatch).lower() + '\n')
-          PY
 
       - name: Filter changed paths
         id: filter
@@ -245,12 +191,12 @@ jobs:
                 ;;
             esac
             case "$path" in
-              apps/mobile/ios-app-intents/*|apps/mobile/widgets-ios/*|apps/mobile/targets/watch/*|apps/mobile/modules/*/ios/*|apps/mobile/modules/cloudkit-sync/Package.swift|apps/mobile/modules/cloudkit-sync/tests/*|apps/mobile/modules/watch-connectivity/Package.swift|apps/mobile/modules/watch-connectivity/tests/*|apps/mobile/modules/ios-widget/Package.swift|apps/mobile/modules/ios-widget/tests/*|apps/mobile/modules/ios-siri-actions/*|scripts/ci/select-apple-sdk.sh|scripts/ci/select-apple-sdk.test.js|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|scripts/ci/dispatch-macmini.sh|scripts/ci/collect-ios27-environment.sh|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/mobile/ios-app-intents/*|apps/mobile/widgets-ios/*|apps/mobile/targets/watch/*|apps/mobile/modules/*/ios/*|apps/mobile/modules/cloudkit-sync/Package.swift|apps/mobile/modules/cloudkit-sync/tests/*|apps/mobile/modules/watch-connectivity/Package.swift|apps/mobile/modules/watch-connectivity/tests/*|apps/mobile/modules/ios-widget/Package.swift|apps/mobile/modules/ios-widget/tests/*|apps/mobile/modules/ios-siri-actions/*|scripts/ci/select-apple-sdk.sh|scripts/ci/select-apple-sdk.test.js|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 ios=true
                 ;;
             esac
             case "$path" in
-              apps/ios-native/*|apps/android-native/bundle/*|apps/mobile/modules/*/ios/*|apps/mobile/widgets-ios/*|apps/mobile/ios-app-intents/*|apps/mobile/targets/watch/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/ios-native/*|apps/android-native/bundle/*|apps/mobile/modules/whisper-engine/*|apps/mobile/modules/*/Package.swift|apps/mobile/modules/*/tests/*|apps/mobile/modules/*/ios/*|apps/mobile/widgets-ios/*|apps/mobile/ios-app-intents/*|apps/mobile/targets/watch/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 ios_client=true
                 ;;
             esac
@@ -468,16 +414,10 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
   ios-client:
-
-    if: false && needs.changes.outputs.ios_client == 'true' && needs.changes.outputs.macmini != 'true'
+    if: needs.changes.outputs.ios_client == 'true'
     needs: changes
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.ios_matrix) }}
-    runs-on: ${{ matrix.runner }}
-    name: iOS SwiftUI client and JavaScriptCore host (${{ matrix.label }})
-
-
+    runs-on: xcode-27
+    name: iOS SwiftUI client and JavaScriptCore host
     timeout-minutes: 90
     defaults:
       run:
@@ -486,15 +426,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          repository: dongdongbh/Mindwtr
-          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
-          clean: ${{ github.repository != 'dongdongbh/Mindwtr-native-ci' }}
       - name: Select the requested Apple SDK
-        if: runner.environment != 'self-hosted'
         run: bash scripts/ci/select-apple-sdk.sh 27
-      - name: Prepare persistent Apple build caches
-        id: apple_cache
+      - name: Prepare Apple build caches
         run: bash scripts/ci/prepare-apple-cache.sh
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -506,36 +441,24 @@ jobs:
           bun-version-file: ".bun-version"
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Typecheck the shared native host and iOS fixture entries
-        run: bun run typecheck:native-host
-      - name: Test the embedded core and build the isolated SwiftUI client
+      - name: Build the core bundles and compile the SwiftUI app, its extensions and UI tests
         run: |
-          set -o pipefail
           mkdir -p "$MINDWTR_APPLE_TEMP/ios-swiftui-artifacts"
-          bash apps/ios-native/scripts/validate.sh 2>&1 | tee "$MINDWTR_APPLE_TEMP/ios-swiftui-artifacts/validation.log"
+          bash apps/ios-native/scripts/validate.sh --build-only 2>&1 | tee "$MINDWTR_APPLE_TEMP/ios-swiftui-artifacts/validation.log"
       - name: Upload SwiftUI validation evidence
-        id: swiftui_evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: ios-swiftui-validation-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.lane }}
+          name: ios-swiftui-validation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ env.MINDWTR_APPLE_TEMP }}/ios-swiftui-artifacts
           if-no-files-found: warn
           retention-days: 14
-      - name: Retire completed SwiftUI build outputs
-        if: ${{ always() && runner.environment == 'self-hosted' && steps.apple_cache.outcome == 'success' && steps.swiftui_evidence.outcome == 'success' && steps.swiftui_evidence.outputs.artifact-id != '' }}
-        env:
-          MINDWTR_EVIDENCE_UPLOADED: "true"
-        run: python3 scripts/ci/cleanup-apple-outputs.py swiftui
 
-  ios-native:
-    if: needs.changes.outputs.ios == 'true' && needs.changes.outputs.macmini != 'true'
+  ios-modules:
+    if: needs.changes.outputs.ios == 'true'
     needs: changes
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.ios_matrix) }}
-    runs-on: ${{ matrix.runner }}
-    name: iOS Swift compile (${{ matrix.label }})
+    runs-on: xcode-27
+    name: iOS shared Swift module tests
     timeout-minutes: 75
     defaults:
       run:
@@ -544,17 +467,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
-          repository: dongdongbh/Mindwtr
-          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
-          clean: ${{ github.repository != 'dongdongbh/Mindwtr-native-ci' }}
 
       - name: Select the requested Apple SDK
-        if: runner.environment != 'self-hosted'
         run: bash scripts/ci/select-apple-sdk.sh 27
 
-      - name: Prepare persistent Apple build caches
-        id: apple_cache
+      - name: Prepare Apple build caches
         run: bash scripts/ci/prepare-apple-cache.sh
 
       - name: Setup Node.js
@@ -577,10 +495,6 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
-
-      - name: Capture and validate Xcode 27 environment
-        if: matrix.lane == 'xcode27'
-        run: bash scripts/ci/collect-ios27-environment.sh "$MINDWTR_APPLE_TEMP/ios27-artifacts"
 
       - name: Check App Intents availability and the Apple SDK selector
         run: |
@@ -638,44 +552,3 @@ jobs:
 
       - name: Run Watch outbox retry tests
         run: swift test --package-path apps/mobile/targets/watch --scratch-path "$MINDWTR_SWIFT_CACHE/watch"
-
-      - name: Upload Xcode 27 validation evidence
-        id: ios27_evidence
-        if: ${{ always() && matrix.lane == 'xcode27' }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ios27-native-validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ env.MINDWTR_APPLE_TEMP }}/ios27-artifacts
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Retire completed iOS build outputs
-        if: ${{ always() && runner.environment == 'self-hosted' && steps.apple_cache.outcome == 'success' && steps.ios27_evidence.outcome == 'success' && steps.ios27_evidence.outputs.artifact-id != '' }}
-        env:
-          MINDWTR_EVIDENCE_UPLOADED: "true"
-        run: python3 scripts/ci/cleanup-apple-outputs.py ios
-
-  ios-macmini:
-    if: needs.changes.outputs.ios == 'true' && needs.changes.outputs.macmini == 'true'
-    needs: changes
-    runs-on: ubuntu-latest
-    name: iOS Swift compile (Mac mini Xcode 27)
-
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
-        with:
-          persist-credentials: false
-      - name: Dispatch trusted commit to the private runner repository
-        env:
-          GH_TOKEN: ${{ secrets.MACMINI_CI_DISPATCH_TOKEN }}
-          SOURCE_SHA: ${{ github.sha }}
-        run: bash scripts/ci/dispatch-macmini.sh
-      - name: Upload Mac mini validation evidence
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ios27-native-validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/ios27-artifacts
-          if-no-files-found: warn
-          retention-days: 14

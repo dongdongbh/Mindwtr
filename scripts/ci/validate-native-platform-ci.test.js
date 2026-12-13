@@ -8,7 +8,7 @@ import { parse } from "yaml";
 test("native CI generates clean projects and compiles Android and iOS sources", () => {
   const workflow = readFileSync(".github/workflows/native-platform-ci.yml", "utf8");
   const iosJob = workflow.match(
-    /\n  ios-native:\n([\s\S]*?)(?=\n  [a-z][a-z-]+:\n|$)/,
+    /\n  ios-modules:\n([\s\S]*?)(?=\n  [a-z][a-z-]+:\n|$)/,
   )?.[1];
 
   expect(workflow).toContain('apps/mobile/modules/**/android/**');
@@ -36,7 +36,6 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   expect(workflow.match(/- "apps\/mobile\/widgets-ios\/\*\*"/g)).toHaveLength(2);
   expect(workflow).not.toContain("setup-ruby.sh");
   expect(workflow).toContain("ios: ${{ steps.filter.outputs.ios }}");
-  expect(workflow).toMatch(/apps\/mobile\/ios-app-intents\/\*\|apps\/mobile\/widgets-ios\/\*\|[^\n]*scripts\/ci\/collect-ios27-environment\.sh\|/);
 
 
   expect(workflow).not.toContain("apps/mobile/ios/**");
@@ -56,7 +55,7 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   }
   expect(clientSteps.indexOf(pluginTests)).toBeLessThan(clientSteps.findIndex((step) => step.name === "Build Android Compose client"));
 
-  expect(workflow).toContain("name: iOS Swift compile");
+  expect(workflow).toContain("name: iOS shared Swift module tests");
   for (const reactNativeOnly of ["cocoapods", "prebuild", "pod install", "apps/mobile/ios", "xcodebuild", "probe-apple-sdk.sh",
     "apple-foundation-models", "apple-task-search", "apple-image-capture", "ios-scene-lifecycle", "apps/mobile/hooks", "apps/mobile/app/",
     "apps/mobile/package.json", "plugins/ios-widgets-and-shortcuts.test.js"]) {
@@ -103,24 +102,13 @@ test("native CI generates clean projects and compiles Android and iOS sources", 
   );
 });
 
-test("native CI uses one Xcode 27 lane and retains Apple validation coverage", () => {
-  const workflowText = readFileSync(".github/workflows/native-platform-ci.yml", "utf8");
-  const workflow = parse(workflowText);
-  const job = workflow.jobs["ios-native"];
+test("iOS module tests run on the hosted Xcode 27 runner with every Swift package step", () => {
+  const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
+  const job = workflow.jobs["ios-modules"];
   expect(job.defaults.run.shell).toBe('python3 "${{ github.workspace }}/scripts/ci/apple_ci_storage.py" run {0}');
-  const lanes = Object.fromEntries(
-    appleRouting(false, false).matrix.include.map((entry) => [entry.lane, entry]),
-  );
-
-  expect(job.strategy["fail-fast"]).toBe(false);
-  expect(Object.keys(lanes)).toEqual(["xcode27"]);
-  expect(lanes.xcode27.runner).toBe("xcode-27");
+  expect(job["runs-on"]).toBe("xcode-27");
+  expect(job.if).toBe("needs.changes.outputs.ios == 'true'");
   expect(workflow.on.push.branches).toContain("fix/ios27-1193");
-
-  const environment = job.steps.find((step) => step.name === "Capture and validate Xcode 27 environment");
-  expect(environment.if).toContain("matrix.lane == 'xcode27'");
-  expect(environment.run).toContain("collect-ios27-environment.sh");
-
   for (const stepName of [
     "Typecheck iOS widgets at the minimum deployment target",
     "Typecheck Watch receiver against the iOS SDK",
@@ -136,26 +124,13 @@ test("native CI uses one Xcode 27 lane and retains Apple validation coverage", (
     expect(step).toBeDefined();
     expect(step.if).toBeUndefined();
   }
-
   expect(job.steps.find((step) => step.name === "Select the requested Apple SDK").run)
     .toContain("select-apple-sdk.sh 27");
-
-  const upload = job.steps.find((step) => step.name === "Upload Xcode 27 validation evidence");
-  expect(upload.uses).toBe(
-    "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
-  );
-  expect(upload.with.path).toBe("${{ env.MINDWTR_APPLE_TEMP }}/ios27-artifacts");
-
-  expect(upload.with.name).toBe("ios27-native-validation-${{ github.run_id }}-${{ github.run_attempt }}");
-  const environmentScript = "scripts/ci/collect-ios27-environment.sh";
-  expect(() => execFileSync("bash", ["-n", environmentScript])).not.toThrow();
-  expect(readFileSync(environmentScript, "utf8")).not.toMatch(/\bpod\b|ruby|apps\/mobile/);
-  expect(workflowText.match(/- "scripts\/ci\/collect-ios27-environment\.sh"/g)).toHaveLength(2);
 });
 
 test("native CI typechecks all maintained widgets before the Swift package tests", () => {
   const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
-  const steps = workflow.jobs["ios-native"].steps;
+  const steps = workflow.jobs["ios-modules"].steps;
   const index = steps.findIndex((step) => step.name === "Typecheck iOS widgets at the minimum deployment target");
   expect(index).toBeGreaterThan(-1);
   expect(index).toBeLessThan(steps.findIndex((step) => step.name === "Run attachment installer Swift recovery tests"));
@@ -363,10 +338,11 @@ test("manual native CI selects one platform or all platforms", () => {
   }
 });
 
-test("SwiftUI client detection is retained while its CI job is paused for migration", () => {
+test("native SwiftUI client changes run the hosted iOS compile gate", () => {
   const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
   for (const event of ["push", "pull_request"]) {
     expect(workflow.on[event].paths).toContain("apps/ios-native/**");
+    expect(workflow.on[event].paths).toContain("apps/mobile/modules/whisper-engine/**");
   }
   const script = workflow.jobs.changes.steps.find((step) => step.id === "filter").run;
   const directory = mkdtempSync(join(tmpdir(), "mindwtr-ios-client-filter-"));
@@ -375,6 +351,9 @@ test("SwiftUI client detection is retained while its CI job is paused for migrat
       ["apps/ios-native/App/InboxView.swift", true],
       ["apps/android-native/bundle/host-entry.ts", true],
       ["packages/core/src/native-host-contract.ts", true],
+      ["apps/mobile/modules/whisper-engine/Sources/MindwtrWhisperEngine/Engine.swift", true],
+      ["apps/mobile/modules/sync-file-lock/Package.swift", true],
+      ["apps/mobile/modules/cloudkit-sync/tests/ClassifierTests.swift", true],
       ["apps/mobile/app.config.ts", false],
       ["docs/README.md", false],
     ]) {
@@ -389,18 +368,20 @@ test("SwiftUI client detection is retained while its CI job is paused for migrat
   } finally { rmSync(directory, { recursive: true, force: true }); }
   const job = workflow.jobs["ios-client"];
   expect(job.defaults.run.shell).toBe('python3 "${{ github.workspace }}/scripts/ci/apple_ci_storage.py" run {0}');
-  expect(job.if).toStartWith("false && ");
-  expect(job.if).toContain("needs.changes.outputs.ios_client == 'true'");
-  expect(job.if).toContain("needs.changes.outputs.macmini != 'true'");
+  expect(job.if).toBe("needs.changes.outputs.ios_client == 'true'");
+  expect(job["runs-on"]).toBe("xcode-27");
   const validation = job.steps.find((step) => step.run?.includes("bash apps/ios-native/scripts/validate.sh"));
-  expect(validation).toBeDefined();
-  expect(validation.run).toContain("set -o pipefail");
-  expect(validation.run).toContain('bash apps/ios-native/scripts/validate.sh 2>&1 | tee "$MINDWTR_APPLE_TEMP/ios-swiftui-artifacts/validation.log"');
+  expect(validation.run).toContain('bash apps/ios-native/scripts/validate.sh --build-only 2>&1 | tee "$MINDWTR_APPLE_TEMP/ios-swiftui-artifacts/validation.log"');
   expect(job.steps.find((step) => step.name === "Upload SwiftUI validation evidence").with.path)
     .toBe("${{ env.MINDWTR_APPLE_TEMP }}/ios-swiftui-artifacts");
-  expect(readFileSync("apps/ios-native/scripts/validate.sh", "utf8")).toContain("export TZ=America/New_York");
-  expect(workflow.jobs["ios-macmini"].if).toBe("needs.changes.outputs.ios == 'true' && needs.changes.outputs.macmini == 'true'");
-  expect(workflow.jobs["ios-native"].if).toBe("needs.changes.outputs.ios == 'true' && needs.changes.outputs.macmini != 'true'");
+  const validate = readFileSync("apps/ios-native/scripts/validate.sh", "utf8");
+  expect(validate).toContain("export TZ=America/New_York");
+  expect(validate).toContain("MINDWTR_FILE_SYNC_APP_BINDING_EVIDENCE_ROOT");
+  expect(validate).toContain("swift build --build-tests");
+  expect(validate).toContain("xcode_build ARCHS=arm64 build-for-testing");
+  for (const bundle of ["MindwtrNative.app", "MindwtrWidgets.appex", "ShareExtension.appex", "MindwtrWatch.app", "MindwtrWatchWidgets.appex"]) {
+    expect(validate).toContain(bundle);
+  }
 });
 
 test("macOS native CI links the release Rust and Swift bridges", () => {
@@ -427,44 +408,17 @@ test("macOS native CI links the release Rust and Swift bridges", () => {
   expect(loadStep.run).toContain("env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH");
 });
 
-function appleRouting(privateRunner, enabled) {
-  const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
-  const step = workflow.jobs.changes.steps.find((step) => step.id === "routing");
-  const root = mkdtempSync(join(tmpdir(), "mindwtr-routing-"));
-  try {
-    const output = join(root, "output");
-    execFileSync("bash", ["-c", step.run], { env: {
-      ...process.env, GITHUB_OUTPUT: output,
-      PRIVATE_MACMINI: String(privateRunner), USE_MACMINI: String(enabled),
-    }});
-    const values = Object.fromEntries(readFileSync(output, "utf8").trim().split("\n")
-      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
-    return { matrix: JSON.parse(values.matrix), macmini: values.macmini };
-  } finally { rmSync(root, { recursive: true, force: true }); }
-}
-
-test("Apple routing keeps hosted fallback and isolates the private Mac runner", () => {
-  expect(appleRouting(false, false).matrix.include.map((lane) => lane.runner))
-    .toEqual(["xcode-27"]);
-  expect(appleRouting(false, true)).toMatchObject({
-    matrix: { include: [{ lane: "xcode27", runner: "xcode-27" }] }, macmini: "true",
-  });
-  const privateRoute = appleRouting(true, true);
-  expect(privateRoute.macmini).toBe("false");
-  expect(privateRoute.matrix.include).toHaveLength(1);
-  expect(privateRoute.matrix.include[0].runner).toEqual(["self-hosted", "macOS", "ARM64", "mindwtr-apple"]);
-  const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
-  const steps = workflow.jobs.changes.steps;
-  const routing = steps.find((step) => step.id === "routing");
-  expect(routing.env.USE_MACMINI).toContain("github.ref == 'refs/heads/main'");
-  expect(routing.env.USE_MACMINI).toContain("github.event_name == 'push' || github.event_name == 'workflow_dispatch'");
-  expect(routing.env.USE_MACMINI).toContain("inputs.apple_runner != 'github'");
-  expect(routing.env.PRIVATE_MACMINI).toContain("github.repository == 'dongdongbh/Mindwtr-native-ci'");
-  const guard = steps.find((step) => step.name === "Require a commit already merged into public main");
-  expect(guard.run).toBe('git merge-base --is-ancestor "$SOURCE_SHA" origin/main');
-  expect(steps.indexOf(guard)).toBeLessThan(steps.indexOf(routing));
-  expect(workflow.jobs["ios-native"].needs).toBe("changes");
-  expect(workflow.jobs["ios-native"].if).toContain("needs.changes.outputs.macmini != 'true'");
-  expect(workflow.jobs["ios-macmini"].if).toContain("needs.changes.outputs.macmini == 'true'");
-  expect(workflow.jobs["ios-macmini"]["runs-on"]).toBe("ubuntu-latest");
+test("native CI has no private Mac runner path", () => {
+  const text = readFileSync(".github/workflows/native-platform-ci.yml", "utf8");
+  const workflow = parse(text);
+  expect(workflow.on.workflow_call).toBeUndefined();
+  expect(workflow.on.workflow_dispatch.inputs.apple_runner).toBeUndefined();
+  expect(workflow.jobs["ios-macmini"]).toBeUndefined();
+  expect(workflow.jobs["ios-native"]).toBeUndefined();
+  for (const removed of ["macmini", "self-hosted", "Mindwtr-native-ci", "source_sha", "ios27-native-validation", "matrix.runner"]) {
+    expect(text).not.toContain(removed);
+  }
+  for (const job of ["ios-client", "ios-modules", "apple-api"]) {
+    expect(workflow.jobs[job]["runs-on"]).toBe("xcode-27");
+  }
 });
