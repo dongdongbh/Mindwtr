@@ -73,10 +73,11 @@ test('App Store Connect lookups do not retry client errors', () => {
   expect(apiGet('401 200')).toEqual({ status: 1, calls: 1, saved: false });
 });
 
-const reviewStep = parse(readFileSync('.github/workflows/release-ios-appstore.yml', 'utf8'))
-  .jobs['ios-appstore'].steps.find((step) => step.name === 'Resolve App Store review submission flag');
+const reviewSteps = Object.entries({ 'release-ios-appstore': 'ios-appstore', 'release-macos-appstore': 'macos-appstore' })
+  .map(([file, jobName]) => [file, parse(readFileSync(`.github/workflows/${file}.yml`, 'utf8')).jobs[jobName]])
+  .map(([file, job]) => [file, job?.steps.find((step) => step.name === 'Resolve App Store review submission flag')]);
 
-const resolveReview = ({ tag, submit = 'true', codes = '500', jwtFails = false }) => {
+const resolveReview = ({ reviewStep, tag, submit = 'true', codes = '500', jwtFails = false }) => {
   const root = sandbox();
   const result = spawnSync('bash', ['-c', reviewStep.run], {
     cwd: root,
@@ -100,26 +101,26 @@ const resolveReview = ({ tag, submit = 'true', codes = '500', jwtFails = false }
   return { status: result.status, stdout: result.stdout, githubEnv: readFileSync(join(root, 'env'), 'utf8') };
 };
 
-test('a stable release that asks for App Review stops before upload when App Store Connect cannot answer', () => {
+test.each(reviewSteps)('%s: a stable release that asks for App Review stops before upload when App Store Connect cannot answer', (_, reviewStep) => {
   expect(reviewStep.env.RELEASE_TAG).toBe('${{ inputs.tag }}');
   for (const failure of [{ codes: '500' }, { codes: '200 500' }, { jwtFails: true }]) {
-    const stopped = resolveReview({ tag: 'v1.4.0', ...failure });
+    const stopped = resolveReview({ reviewStep, tag: 'v1.4.0', ...failure });
     expect(stopped.status).toBe(1);
     expect(stopped.stdout).toContain('::error::');
     expect(stopped.githubEnv).not.toContain('EFFECTIVE_SUBMIT_FOR_REVIEW=false');
   }
 });
 
-test('without a stable review request, a failed lookup still falls back to TestFlight only', () => {
+test.each(reviewSteps)('%s: without a stable review request, a failed lookup still falls back to TestFlight only', (_, reviewStep) => {
   for (const run of [{ tag: 'v1.4.0', submit: 'false' }, { tag: 'v1.4.0-rc.3', submit: 'true' }]) {
-    const fallback = resolveReview(run);
+    const fallback = resolveReview({ reviewStep, ...run });
     expect(fallback.status).toBe(0);
     expect(fallback.githubEnv).toContain('EFFECTIVE_SUBMIT_FOR_REVIEW=false');
   }
 });
 
-test('a stable review request proceeds when App Store Connect answers', () => {
-  const ok = resolveReview({ tag: 'v1.4.0', codes: '200' });
+test.each(reviewSteps)('%s: a stable review request proceeds when App Store Connect answers', (_, reviewStep) => {
+  const ok = resolveReview({ reviewStep, tag: 'v1.4.0', codes: '200' });
   expect(ok.status).toBe(0);
   expect(ok.githubEnv).not.toContain('EFFECTIVE_SUBMIT_FOR_REVIEW=false');
 });

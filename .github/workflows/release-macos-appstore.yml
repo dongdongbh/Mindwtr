@@ -730,6 +730,7 @@ jobs:
           IOS_ASC_PRIVATE_KEY: ${{ secrets.IOS_ASC_PRIVATE_KEY }}
           REQUESTED_SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review && 'true' || 'false' }}
           REQUESTED_DISTRIBUTE_TESTFLIGHT: ${{ inputs.distribute_testflight && 'true' || 'false' }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
 
@@ -754,10 +755,18 @@ jobs:
           echo "SKIP_APP_VERSION_UPDATE_FOR_UPLOAD=false" >> "$GITHUB_ENV"
           echo "SKIP_APPSTORE_UPLOAD=false" >> "$GITHUB_ENV"
 
-          if [ -z "${IOS_ASC_KEY_ID:-}" ] || [ -z "${IOS_ASC_ISSUER_ID:-}" ] || [ -z "${IOS_ASC_PRIVATE_KEY:-}" ]; then
-            echo "::warning::App Store Connect API secrets are missing. Disabling review submission and TestFlight external routing."
+          review_lookup_failed() {
+            if [ "$REQUESTED_SUBMIT_FOR_REVIEW" = "true" ] && [[ "${RELEASE_TAG:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::$1 Stable ${RELEASE_TAG} requested App Store review, so the job stops before the upload. Re-run it once App Store Connect answers."
+              exit 1
+            fi
+            echo "::warning::$1 Disabling review submission and TestFlight external routing."
             echo "EFFECTIVE_SUBMIT_FOR_REVIEW=false" >> "$GITHUB_ENV"
             exit 0
+          }
+
+          if [ -z "${IOS_ASC_KEY_ID:-}" ] || [ -z "${IOS_ASC_ISSUER_ID:-}" ] || [ -z "${IOS_ASC_PRIVATE_KEY:-}" ]; then
+            review_lookup_failed "App Store Connect API secrets are missing."
           fi
 
           ASC_KEY_ID="$(printf '%s' "$IOS_ASC_KEY_ID" | tr -d '\r\n\t ')"
@@ -766,9 +775,7 @@ jobs:
           bash scripts/ci/write-asc-private-key.sh "$IOS_ASC_PRIVATE_KEY" "$ASC_KEY_PATH"
 
           if ! openssl pkey -in "$ASC_KEY_PATH" -noout >/dev/null 2>&1; then
-            echo "::warning::IOS_ASC_PRIVATE_KEY is invalid. Disabling review submission and TestFlight external routing."
-            echo "EFFECTIVE_SUBMIT_FOR_REVIEW=false" >> "$GITHUB_ENV"
-            exit 0
+            review_lookup_failed "IOS_ASC_PRIVATE_KEY is invalid."
           fi
 
           ASC_API_TMP_PREFIX="asc-review"
@@ -777,9 +784,7 @@ jobs:
           if ! ASC_TOKEN="$(
             node scripts/ci/generate-asc-jwt.js "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$ASC_KEY_PATH"
           )"; then
-            echo "::warning::Failed to generate App Store Connect JWT. Disabling review submission and TestFlight external routing."
-            echo "EFFECTIVE_SUBMIT_FOR_REVIEW=false" >> "$GITHUB_ENV"
-            exit 0
+            review_lookup_failed "Failed to generate App Store Connect JWT."
           fi
 
           APPSTORE_APP_ID_RESOLVED=""
@@ -793,9 +798,7 @@ jobs:
           fi
 
           if [ -z "${APPSTORE_APP_ID_RESOLVED}" ]; then
-            echo "::warning::App lookup returned no App Store Connect app. Disabling review submission and TestFlight external routing."
-            echo "EFFECTIVE_SUBMIT_FOR_REVIEW=false" >> "$GITHUB_ENV"
-            exit 0
+            review_lookup_failed "App lookup returned no App Store Connect app."
           fi
 
           REVIEW_JSON_FILE="$RUNNER_TEMP/asc-review-versions.json"
@@ -805,9 +808,7 @@ jobs:
             --data-urlencode "filter[platform]=MAC_OS" \
             --data-urlencode "limit=1" \
             "https://api.appstoreconnect.apple.com/v1/apps/${APPSTORE_APP_ID_RESOLVED}/appStoreVersions"; then
-            echo "::warning::Review-state lookup failed. Disabling review submission and TestFlight external routing."
-            echo "EFFECTIVE_SUBMIT_FOR_REVIEW=false" >> "$GITHUB_ENV"
-            exit 0
+            review_lookup_failed "Review-state lookup failed."
           fi
 
           ACTIVE_REVIEW_ID="$(jq -r '.data[0].id // empty' "$REVIEW_JSON_FILE")"
