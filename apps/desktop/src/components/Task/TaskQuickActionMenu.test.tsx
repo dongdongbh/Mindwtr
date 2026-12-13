@@ -1521,6 +1521,53 @@ describe('TaskQuickActionMenu', () => {
         });
     });
 
+    describe('date panel focus (#1660)', () => {
+        afterEach(() => vi.useRealTimers());
+
+        const dateInput = (label: string) => within(screen.getByRole('dialog', { name: label })).getByRole('textbox', { name: label });
+
+        it.each([
+            ['s', 'Start Date'],
+            ['d', 'Due Date'],
+            ['v', 'Review Date'],
+        ])('focuses the date field within the %s hotkey press, before any later event', (key, label) => {
+            renderMenu({ openedByKeyboard: true });
+            fireEvent.keyDown(window, { key });
+            expect(document.activeElement).toBe(dateInput(label));
+            expect(logInfo).toHaveBeenCalledWith('Task menu date panel opened', expect.objectContaining({
+                extra: expect.objectContaining({ releaseCheck: 'v1.4.1/menu-date-focus', focusLanded: true }),
+            }));
+        });
+
+        it('focuses the date field when Enter or ArrowRight opens the panel from a focused item', () => {
+            renderMenu();
+            fireEvent.keyDown(window, { key: 'ArrowDown' });
+            fireEvent.keyDown(window, { key: 'ArrowDown' });
+            const due = screen.getByRole('menuitem', { name: 'Due Date…' });
+            expect(document.activeElement).toBe(due);
+            fireEvent.keyDown(window, { key: 'ArrowRight' });
+            expect(document.activeElement).toBe(dateInput('Due Date'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(document.activeElement).toBe(due);
+            fireEvent.click(due);
+            expect(document.activeElement).toBe(dateInput('Due Date'));
+        });
+
+        it('focuses the hotkey panel while a hover-opened panel is showing under a resting pointer', () => {
+            vi.useFakeTimers();
+            renderMenu();
+            fireEvent.pointerEnter(screen.getByRole('menuitem', { name: 'Copy…' }), { pointerType: 'mouse' });
+            act(() => vi.advanceTimersByTime(250));
+            expect(screen.getByRole('dialog', { name: 'Copy…' })).toBeVisible();
+            fireEvent.keyDown(window, { key: 'd' });
+            expect(document.activeElement).toBe(dateInput('Due Date'));
+            fireEvent.pointerEnter(screen.getByRole('menuitem', { name: 'Start Date…' }), { pointerType: 'mouse' });
+            act(() => vi.advanceTimersByTime(250));
+            expect(document.activeElement).toBe(dateInput('Due Date'));
+            expect(screen.queryByRole('dialog', { name: 'Start Date' })).not.toBeInTheDocument();
+        });
+    });
+
     describe('context menu hotkeys', () => {
         it('hides hotkey underlines on mouse open, reveals them on keyboard navigation, and activates matching items', async () => {
             const user = userEvent.setup();

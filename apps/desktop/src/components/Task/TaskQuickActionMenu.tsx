@@ -32,6 +32,7 @@ import {
 } from '@mindwtr/core';
 import { joinDateTime, splitDateTime } from '@mindwtr/core/date-draft';
 
+import { logInfo, logWarn } from '../../lib/app-log';
 import { reportError } from '../../lib/report-error';
 import { copyTaskDescription, copyTaskDetails, copyTaskReference, copyTaskTitles } from '../../lib/task-clipboard';
 import { cn } from '../../lib/utils';
@@ -257,11 +258,21 @@ const renderMenuLabel = (label: string, hotkeyIndex: number | null): ReactNode =
     );
 };
 
+const DATE_PANEL_FOCUS_RELEASE_CHECK = 'v1.4.1/menu-date-focus';
+
+const describeFocusTarget = (target: EventTarget | null) => (
+    target instanceof HTMLElement
+        ? [target.tagName.toLowerCase(), target.getAttribute('role'), target.closest('[data-task-id]') ? 'in-task-row' : null]
+            .filter(Boolean)
+            .join(':')
+        : 'none'
+);
+
 const focusPanelControl = (panel: HTMLElement | null) => {
     const control = panel?.querySelector<HTMLElement>(
         'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
-    control?.focus();
+    control?.focus({ preventScroll: true });
     return control;
 };
 
@@ -294,7 +305,8 @@ export function TaskQuickActionMenu({
 }: TaskQuickActionMenuProps) {
     const menuRef = useRef<HTMLDivElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
-    const focusedPanelRef = useRef<QuickPanelId>(null);
+    const panelFocusPendingRef = useRef(false);
+    const panelFocusedAtRef = useRef(0);
     const hoverTimerRef = useRef<number | null>(null);
     const panelOpenedByHoverRef = useRef(false);
     const initialLayoutScrollSettledRef = useRef(false);
@@ -676,22 +688,27 @@ export function TaskQuickActionMenu({
             ));
         };
         updatePosition();
+        if (panelFocusPendingRef.current) {
+            panelFocusPendingRef.current = false;
+            focusPanelControl(panelRef.current);
+            if (isDateEditorPanel(activePanel)) {
+                panelFocusedAtRef.current = Date.now();
+                void logInfo('Task menu date panel opened', {
+                    scope: 'task-menu',
+                    force: true,
+                    extra: {
+                        releaseCheck: DATE_PANEL_FOCUS_RELEASE_CHECK,
+                        panel: activePanel,
+                        focusLanded: Boolean(panelRef.current?.contains(document.activeElement)),
+                    },
+                });
+            }
+        }
         if (typeof ResizeObserver === 'undefined' || !panelRef.current) return;
         const observer = new ResizeObserver(updatePosition);
         observer.observe(panelRef.current);
         return () => observer.disconnect();
     }, [activePanel, menuPosition.left, menuPosition.top]);
-
-    useEffect(() => {
-        if (!activePanel || !panelPosition) {
-            if (!activePanel) focusedPanelRef.current = null;
-            return;
-        }
-        if (focusedPanelRef.current === activePanel) return;
-        focusedPanelRef.current = activePanel;
-        if (panelOpenedByHoverRef.current) return;
-        focusPanelControl(panelRef.current);
-    }, [activePanel, panelPosition]);
 
     if (typeof document === 'undefined') return null;
 
@@ -715,6 +732,7 @@ export function TaskQuickActionMenu({
             return;
         }
         panelOpenedByHoverRef.current = fromHover;
+        panelFocusPendingRef.current = !fromHover;
         setPanelPosition(null);
         if (panelId === 'startTime') {
             const nextStartDraft = splitDateTime(task.startTime);
@@ -1249,10 +1267,24 @@ export function TaskQuickActionMenu({
                     style={{
                         top: panelPosition?.top ?? menuPosition.top,
                         left: panelPosition?.left ?? (menuPosition.left + menuSize.width + PANEL_GAP_PX),
-                        visibility: panelPosition ? 'visible' : 'hidden',
                     }}
                     onContextMenu={(event) => event.preventDefault()}
                     onKeyDown={activePanel === 'copy' ? undefined : handlePanelKeyDown}
+                    onBlur={(event) => {
+                        if (!isDateEditorPanel(activePanel)) return;
+                        const next = event.relatedTarget;
+                        if (next instanceof Node && (panelRef.current?.contains(next) || menuRef.current?.contains(next))) return;
+                        void logWarn('Task menu date panel lost focus', {
+                            scope: 'task-menu',
+                            force: true,
+                            extra: {
+                                releaseCheck: DATE_PANEL_FOCUS_RELEASE_CHECK,
+                                panel: activePanel,
+                                focusTo: describeFocusTarget(next),
+                                afterMs: Date.now() - panelFocusedAtRef.current,
+                            },
+                        });
+                    }}
                     onPointerEnter={cancelHoverOpen}
                 >
                     {activePanel === 'copy' ? (
