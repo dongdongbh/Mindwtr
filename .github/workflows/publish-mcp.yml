@@ -101,7 +101,7 @@ jobs:
           rm -rf /tmp/mindwtr-mcp-pack /tmp/mindwtr-mcp-clean
           mkdir -p /tmp/mindwtr-mcp-pack /tmp/mindwtr-mcp-clean
           cd apps/mcp-server
-          npm pack --json --pack-destination /tmp/mindwtr-mcp-pack > /tmp/mindwtr-mcp-pack/pack.json
+          npm pack --json --ignore-scripts --pack-destination /tmp/mindwtr-mcp-pack > /tmp/mindwtr-mcp-pack/pack.json
 
           PACKAGE_NAME=$(node -e "const data = require('/tmp/mindwtr-mcp-pack/pack.json'); process.stdout.write(data[0].name)")
           PACKAGE_VERSION=$(node -e "const data = require('/tmp/mindwtr-mcp-pack/pack.json'); process.stdout.write(data[0].version)")
