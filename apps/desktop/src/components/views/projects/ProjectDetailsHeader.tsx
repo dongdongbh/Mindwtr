@@ -216,7 +216,7 @@ export function ProjectDetailsHeader({
                             rows={1}
                             readOnly={readOnly}
                             aria-readonly={readOnly}
-                            className="project-details-header__titleInput min-w-0 flex-1 resize-none overflow-hidden break-words bg-transparent border-b border-transparent text-[clamp(1.75rem,3.5vw,2.5rem)] font-semibold tracking-tight leading-tight focus:border-border focus:outline-none read-only:cursor-default read-only:focus:border-transparent"
+                            className="project-details-header__titleInput min-w-0 flex-1 resize-none overflow-hidden break-words bg-transparent border-b border-transparent text-3xl font-semibold tracking-tight leading-tight focus:border-border focus:outline-none read-only:cursor-default read-only:focus:border-transparent"
                             aria-label={t('projects.title')}
                         />
                     </div>

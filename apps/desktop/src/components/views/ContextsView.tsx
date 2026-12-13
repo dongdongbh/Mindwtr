@@ -753,7 +753,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                 <Tag className="w-6 h-6 text-primary" />
                             </div>
                             <div className="min-w-0 flex-1">
-                                <h2 className="truncate text-2xl font-bold">
+                                <h2 className="truncate text-3xl font-bold tracking-tight">
                                     {noContextSelected ? t('contexts.none') : (selectedContexts.length ? selectedContexts.join(matchMode === 'any' ? ' / ' : ' + ') : allTokensLabel)}
                                 </h2>
                                 <p className="text-muted-foreground text-sm">

@@ -216,7 +216,7 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
             <div className={cn("flex flex-col gap-4", shouldVirtualize && "h-full min-h-0")}>
             <header className="flex items-center justify-between">
                 <div className="space-y-1">
-                    <h2 className="text-2xl font-bold tracking-tight">
+                    <h2 className="text-3xl font-bold tracking-tight">
                         {savedSearch?.name || t('search.savedSearches')}
                     </h2>
                     {query && (

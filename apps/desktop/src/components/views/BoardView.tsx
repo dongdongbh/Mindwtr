@@ -675,7 +675,7 @@ export function BoardView() {
                 <div className="shrink-0 px-4 pb-4">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                            <h2 className="text-2xl font-bold tracking-tight">{t('board.title')}</h2>
+                            <h2 className="text-3xl font-bold tracking-tight">{t('board.title')}</h2>
                             <span className="text-xs text-muted-foreground">
                                 {formatListItemCount(filteredTasks.length, 'task', t)}
                             </span>

@@ -1046,7 +1046,7 @@ export function TimelineView() {
             <div className="flex h-full min-h-0 flex-col">
                 <div className="flex h-11 shrink-0 items-center justify-between gap-3 pb-3">
                     <div className="flex min-w-0 flex-1 items-baseline gap-3 overflow-hidden">
-                        <h2 className="shrink-0 whitespace-nowrap text-2xl font-bold tracking-tight">{tFallback(t, 'nav.timeline', 'Timeline')}</h2>
+                        <h2 className="shrink-0 whitespace-nowrap text-3xl font-bold tracking-tight">{tFallback(t, 'nav.timeline', 'Timeline')}</h2>
                         <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                             {formatListItemCount(taskRowCount, 'task', t)}
                         </span>
