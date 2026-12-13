@@ -422,3 +422,13 @@ test("native CI has no private Mac runner path", () => {
     expect(workflow.jobs[job]["runs-on"]).toBe("xcode-27");
   }
 });
+
+test("nightly Swift unit shards cover every shard index exactly once", () => {
+  const workflow = parse(readFileSync(".github/workflows/native-nightly.yml", "utf8"));
+  const job = workflow.jobs["ios-unit"];
+  const shards = job.strategy.matrix.shard;
+  expect(shards).toEqual(shards.map((_, index) => index));
+  const run = job.steps.find((step) => step.run?.includes("validate.sh --shard")).run;
+  expect(run).toContain(`validate.sh --shard "\${{ matrix.shard }}/${shards.length}"`);
+  expect(job.name).toContain(`of ${shards.length}`);
+});
