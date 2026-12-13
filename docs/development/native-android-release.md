@@ -65,7 +65,7 @@ We chose a properties file because one line per key is easy to read for Gradle (
 
 The policy reads the Play track releases from `google-play-edit.py max-version-code`. It sorts each release like this:
 
-1. A release on `production` is RN. From 1.4.0, production holds the native app, but the policy still counts it as RN. So each native code after 1.4.0 is at least 15 above the last production code. `scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` set to the production code gives the same number.
+1. A release on `production` named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production, and an RN build can never reach the native production code.
 2. A release named `<version> native testing` on a testing track is a native RC. Only native RC publication uses this name.
 3. A release with a name the RN workflows have used is RN: a bare `<version>`, `<version> testing` (any version, for example `1.3.9-beta.1 testing`), `<version> stable <track>`, `<version> release candidate`, `<version> internal diagnostic <n>`, and `<version> (internal)`.
 4. Any other release is ignored when all its codes are at or below the highest production code. A release with no name and no codes is ignored too.
@@ -75,7 +75,7 @@ An RC dispatch with `run_play_testing` off cannot read the codes from Play. It u
 
 **After v1.3.9, RN stable releases publish to Play production only.** v1.3.9 is the final RN release shared with open and internal testing. Native testing begins at v1.4.0. Replacing those native RCs with a later RN stable release would remove the native RC from every track, and the policy could no longer see its code. The release planner rejects RN testing versions above 1.3.9 and native testing versions below 1.4.0.
 
-`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` treats that number as an RN code. Pass the highest production code, not a native RC code. The native code then stays at least 15 above it.
+`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` uses that number in two ways. For a 1.3.x bump, it is an RN code: `app.json` goes above it. For a 1.4.0 or later bump, it is the highest code on any Play track (`PLAY_MAX_VERSION_CODE`), with no 15-code lead, and `app.json` only goes up by one. So for 1.4.0, passing the production code 161 or the rc.2 code 178 both give 179.
 
 ## Secrets
 

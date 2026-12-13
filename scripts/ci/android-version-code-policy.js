@@ -53,9 +53,15 @@ const playReleases = process.env.PLAY_RELEASES_FILE
 const codesOf = (releases) => releases.flatMap((release) => (release.versionCodes ?? [])
   .map((code) => parseInteger(`Google Play versionCode on ${release.track}`, code)));
 const productionMaxCode = Math.max(0, ...codesOf(playReleases.filter((release) => release.track === 'production')));
+const isNativeStableName = (name) => {
+  const match = /^(\d+)\.(\d+)\.\d+$/.exec(name);
+  if (!match) return false;
+  const [major, minor] = [Number(match[1]), Number(match[2])];
+  return major > 1 || (major === 1 && minor >= 4);
+};
 const releaseKind = (release) => {
   const name = String(release.name ?? '').trim();
-  if (release.track === 'production') return 'rn';
+  if (release.track === 'production') return isNativeStableName(name) ? 'native' : 'rn';
   if (NATIVE_RELEASE_NAME.test(name)) return 'native';
   if (REACT_NATIVE_RELEASE_NAMES.some((pattern) => pattern.test(name))) return 'rn';
   if (codesOf([release]).every((code) => code <= productionMaxCode)) return 'ignored';
@@ -71,7 +77,11 @@ const remoteMaxCode = Math.max(
   parseInteger('remote Android versionCode maximum', process.env.REMOTE_MAX_VERSION_CODE || '0', { min: 0 }),
   ...codesOf(releasesOfKind('rn')),
 );
-const playMaxCode = Math.max(remoteMaxCode, nativeMaxCode);
+const playMaxCode = Math.max(
+  remoteMaxCode,
+  nativeMaxCode,
+  parseInteger('Google Play versionCode maximum', process.env.PLAY_MAX_VERSION_CODE || '0', { min: 0 }),
+);
 
 if (!['rn', 'native'].includes(client)) {
   throw new Error(`ANDROID_CLIENT must be rn or native, got ${client}`);

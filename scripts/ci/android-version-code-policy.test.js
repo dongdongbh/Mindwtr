@@ -96,6 +96,28 @@ test("the first native stable needs a code above every native RC already on Play
   expect(nativeMinimum(163, [release("production", "1.3.9", 161), ...nativeRc(178, "1.4.0-rc.2")])).toBe(179);
 });
 
+test("native production from 1.4.0 counts as native, so later native releases step by one", () => {
+  const afterStable = [release("production", "1.4.0", 179), ...nativeRc(178, "1.4.0-rc.2")];
+  expect(nativeMinimum(164, afterStable)).toBe(180);
+  expect(nativeMinimum(165, [release("production", "1.4.1", 180), ...nativeRc(181, "1.4.2-rc.1")])).toBe(182);
+  expect(bumpNative(165, 179, "1.4.1-rc.1", afterStable).nativeVersion).toBe(committed(180, "1.4.1-rc.1"));
+});
+
+test("React Native can never ship at or above native production", () => {
+  const releases = [release("production", "1.4.0", 179)];
+  expect(run(170, {}, releases).outputs.remote_max_code).toBe("0");
+  const above = run(180, {}, releases);
+  expect(above.status).toBe(1);
+  expect(above.stderr).toContain("would reach the native release candidate 179");
+});
+
+test("a Play maximum from release prep counts as any Play code, without the React Native lead", () => {
+  expect(bumpNative(164, 178, "1.4.0", undefined, { PLAY_MAX_VERSION_CODE: "161" }).nativeVersion).toBe(committed(179, "1.4.0"));
+  expect(bumpNative(164, 178, "1.4.0", undefined, { PLAY_MAX_VERSION_CODE: "178" }).nativeVersion).toBe(committed(179, "1.4.0"));
+  expect(bumpNative(165, 179, "1.4.1", undefined, { PLAY_MAX_VERSION_CODE: "179" }).nativeVersion).toBe(committed(180, "1.4.1"));
+  expect(bumpNative(165, 179, "1.4.1", undefined, { PLAY_MAX_VERSION_CODE: "185" }).nativeVersion).toBe(committed(186, "1.4.1"));
+});
+
 test("native builds use the committed code, never a different requested one", () => {
   const releases = [release("production", "1.3.8", 160), ...nativeRc(175)];
   expect(native(160, 176, releases, { REQUESTED_VERSION_CODE: "176" }).outputs.resolved_code).toBe("176");
@@ -135,7 +157,7 @@ test("release prep writes the next native version, one above the committed code 
 
 test("release prep keeps the native code 15 above React Native and above Play", () => {
   expect(bumpNative(170, 177, "1.4.1").nativeVersion).toBe(committed(185, "1.4.1"));
-  expect(bumpNative(162, 177, "1.4.1", [release("production", "1.4.0", 190)]).nativeVersion).toBe(committed(205, "1.4.1"));
+  expect(bumpNative(162, 177, "1.4.1", [release("production", "1.4.0", 190)]).nativeVersion).toBe(committed(191, "1.4.1"));
   expect(bumpNative(162, 177, "1.4.1", undefined, { REMOTE_MAX_VERSION_CODE: "171" }).nativeVersion).toBe(committed(186, "1.4.1"));
 });
 

@@ -32,10 +32,10 @@ const sandbox = (nativeVersion, rnCode) => {
   return root;
 };
 
-const bump = (root, version) => spawnSync("bash", ["scripts/bump-version.sh", version], {
+const bump = (root, version, env = {}) => spawnSync("bash", ["scripts/bump-version.sh", version], {
   cwd: root,
   encoding: "utf8",
-  env: { PATH: `${join(root, "bin")}:${process.env.PATH}`, HOME: root },
+  env: { PATH: `${join(root, "bin")}:${process.env.PATH}`, HOME: root, ...env },
 });
 const nativeVersion = (root) => readFileSync(join(root, "apps/android-native/version.properties"), "utf8");
 const rnCode = (root) => JSON.parse(readFileSync(join(root, "apps/mobile/app.json"), "utf8")).expo.android.versionCode;
@@ -61,4 +61,19 @@ test("a React Native version bump leaves the native version alone", () => {
   const root = sandbox("versionName=1.4.0-rc.1\nversionCode=177\n", 161);
   expect(bump(root, "1.3.10").status).toBe(0);
   expect(nativeVersion(root)).toBe("versionName=1.4.0-rc.1\nversionCode=177\n");
+});
+
+test("the 1.4.0 bump clears production 161 and rc.2 178 by one, even when given the RC code", () => {
+  for (const playMax of ["161", "178"]) {
+    const root = sandbox("versionName=1.4.0-rc.2\nversionCode=178\n", 163);
+    expect(bump(root, "1.4.0", { ANDROID_REMOTE_MAX_VERSION_CODE: playMax }).status).toBe(0);
+    expect(nativeVersion(root)).toBe("versionName=1.4.0\nversionCode=179\n");
+    expect(rnCode(root)).toBe(164);
+  }
+});
+
+test("a native bump after 1.4.0 steps by one above the production code", () => {
+  const root = sandbox("versionName=1.4.0\nversionCode=179\n", 164);
+  expect(bump(root, "1.4.1", { ANDROID_REMOTE_MAX_VERSION_CODE: "179" }).status).toBe(0);
+  expect(nativeVersion(root)).toBe("versionName=1.4.1\nversionCode=180\n");
 });
