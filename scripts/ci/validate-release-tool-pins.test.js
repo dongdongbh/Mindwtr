@@ -68,7 +68,10 @@ test("Docker bases and Bun installs follow the repository release pins", () => {
     ),
   ).toBe(true);
   expect(app).toContain("RUN bun install --frozen-lockfile");
-  expect(cloud).toContain("RUN bun install --production --frozen-lockfile");
+  expect(cloud).toContain(
+    "RUN bun install --frozen-lockfile --ignore-scripts --no-optional --production --filter mindwtr-cloud --filter @mindwtr/core",
+  );
+  expect(cloud).toContain("COPY --from=build /build/dist/server.js /app/server.js");
 });
 
 test("MCP publisher is versioned and checksum-verified before credentials are used", () => {
