@@ -137,6 +137,14 @@ Native Android first ships as release candidates, starting with `1.4.0-rc.1`. Un
 
 **Before `1.4.0-rc.1` goes to the open-testing track,** announce the change to the existing RN beta users (see "Play permits one open-testing track" above). The announcement includes backup instructions and the list of capabilities native does not have yet.
 
+### Native stable from 1.4.0 (2026-12-12)
+
+The stable workflow (`release.yml`) builds the native apps for 1.4.0 and later. It builds React Native only for a 1.3.x tag. The tag version alone selects the client; no workflow input can change it.
+
+- **iOS:** the native archive goes to App Store review with a 7-day phased release, and to the `external_testing` TestFlight group. The build number is one above the highest build App Store Connect has for the app, so it never repeats an RC build.
+- **Android:** the native AAB goes to Play production with a staged rollout. The native APK and `-foss.apk` go to the GitHub release. The versionCode is the committed code in `apps/android-native/version.properties`. It must be above every RC code on Play.
+- **F-Droid and IzzyOnDroid** build the native app from the tag. F-Droid needs the new fdroiddata recipe, and IzzyOnDroid needs its rebuild recipe changed to `apps/android-native/scripts/build-foss-apk.sh` ([FOSS build](native-android-release.md#foss-build-f-droid-and-izzyondroid)).
+
 ### iOS: native ships on TestFlight first, RN stable continues (maintainer decision, 2026-11-15)
 
 Native iOS first ships as TestFlight release candidates, starting with `1.4.0-rc.1`. The plan has three steps:

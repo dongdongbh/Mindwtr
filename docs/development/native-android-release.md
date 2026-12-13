@@ -5,7 +5,7 @@ This page explains how the release workflows build Android while the native Kotl
 ## Which client each workflow builds
 
 - **RC tags (`release-rc.yml`) always build the native app.** The workflow passes `android_client: native` to `release-android.yml` and `release-android-foss.yml`.
-- **Stable tags (`release.yml`) always build the React Native (RN) app.** They pass no `android_client`, so both reusable workflows use their default, `rn`.
+- **Stable tags (`release.yml`) build the native app from 1.4.0.** The `validate` job sets `mobile_client` from the tag version with `scripts/ci/rn-release-allowed.sh`: `native` for 1.4.0 and later, `rn` for 1.3.x. It passes that value as `android_client` to `release-android.yml` and `release-android-foss.yml`, and as `ios_client` to `release-ios-appstore.yml`. No input can override it. A native stable release goes to Play production, the GitHub release, the App Store review and the `external_testing` TestFlight group.
 - **A manual run of `release-android.yml` or `release-android-foss.yml` builds native by default.** The dispatch form has an `android_client` choice. Pick `rn` only for a 1.3.x build.
 
 A native RC makes three files:
@@ -65,7 +65,7 @@ We chose a properties file because one line per key is easy to read for Gradle (
 
 The policy reads the Play track releases from `google-play-edit.py max-version-code`. It sorts each release like this:
 
-1. A release on `production` is RN.
+1. A release on `production` is RN. From 1.4.0, production holds the native app, but the policy still counts it as RN. So each native code after 1.4.0 is at least 15 above the last production code. `scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` set to the production code gives the same number.
 2. A release named `<version> native testing` on a testing track is a native RC. Only native RC publication uses this name.
 3. A release with a name the RN workflows have used is RN: a bare `<version>`, `<version> testing` (any version, for example `1.3.9-beta.1 testing`), `<version> stable <track>`, `<version> release candidate`, `<version> internal diagnostic <n>`, and `<version> (internal)`.
 4. Any other release is ignored when all its codes are at or below the highest production code. A release with no name and no codes is ignored too.
