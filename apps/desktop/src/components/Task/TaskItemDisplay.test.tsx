@@ -1258,6 +1258,50 @@ describe('TaskItemDisplay', () => {
         expect(checklistTitle).toHaveClass('min-w-0', '[overflow-wrap:anywhere]');
     });
 
+    it('keeps row actions on the title line so expanded details span the full row width (#1665)', () => {
+        const { container, getByRole } = render(
+            <LanguageProvider>
+                <TaskItemDisplay
+                    task={{
+                        ...baseTask,
+                        status: 'next',
+                        checklist: [{ id: 'item-1', title: 'Ask the neighbours about the compost bin', isCompleted: false }],
+                    }}
+                    language="en"
+                    selectionMode={false}
+                    isViewOpen
+                    actions={{
+                        onToggleView: vi.fn(),
+                        onEdit: vi.fn(),
+                        onDelete: vi.fn(),
+                        onDuplicate: vi.fn(),
+                        onStatusChange: vi.fn(),
+                        openAttachment: vi.fn(),
+                        onToggleChecklistItem: vi.fn(),
+                        onOpenQuickActions: vi.fn(),
+                    }}
+                    visibleAttachments={[]}
+                    recurrenceRule=""
+                    recurrenceStrategy="strict"
+                    prioritiesEnabled={false}
+                    timeEstimatesEnabled={false}
+                    isStagnant={false}
+                    showQuickDone={false}
+                    readOnly={false}
+                    t={(key: string) => key}
+                />
+            </LanguageProvider>
+        );
+
+        const actions = container.querySelector('.task-item-display__actions');
+        const titleLine = actions?.parentElement;
+        const checklistItem = getByRole('button', { name: 'Ask the neighbours about the compost bin' });
+        expect(titleLine).toContainElement(container.querySelector('.task-item-display__title') as HTMLElement);
+        expect(titleLine).not.toContainElement(checklistItem);
+        expect(titleLine?.parentElement).toContainElement(checklistItem);
+        expect(container.querySelector('.task-item-display__main')).toContainElement(actions as HTMLElement);
+    });
+
     it('wraps expanded context and tag metadata groups', () => {
         const metadataHeavyTask: Task = {
             ...baseTask,
