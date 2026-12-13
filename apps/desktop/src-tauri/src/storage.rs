@@ -17,6 +17,7 @@ use time::OffsetDateTime;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::config::write_config_files;
+use crate::stale_task_merge::{is_edit_of_an_outdated_row, merge_outdated_task_edit};
 use crate::sync::is_icloud_evicted;
 use crate::{
     AppConfigToml, LegacyAppConfigJson, APP_NAME, CONFIG_FILE_NAME, DATA_FILE_NAME, DB_FILE_NAME,
@@ -3317,6 +3318,7 @@ fn merge_entity_snapshots(
     changed_baseline: &[Value],
     observed_ids: &HashSet<&str>,
     referenced_ids: &HashSet<String>,
+    merges_task_fields: bool,
     merge_now: i128,
 ) -> (Vec<Value>, usize) {
     let incoming_by_id = entities_by_id(incoming);
@@ -3345,6 +3347,18 @@ fn merge_entity_snapshots(
                 } else {
                     merged.push(canonical.clone());
                 }
+            }
+            Some(target)
+                if merges_task_fields
+                    && baseline_by_id.get(id).is_some_and(|baseline| {
+                        is_edit_of_an_outdated_row(baseline, canonical, target)
+                    }) =>
+            {
+                merged.push(merge_outdated_task_edit(
+                    baseline_by_id[id],
+                    canonical,
+                    target,
+                ))
             }
             Some(target) if incoming_entity_wins_at(canonical, target, merge_now) => {
                 merged.push((*target).clone())
@@ -3406,6 +3420,10 @@ fn merge_data_snapshots_reporting_kept_at(
 ) -> (Value, Vec<(&'static str, usize)>) {
     let mut merged = incoming.as_object().cloned().unwrap_or_default();
     let mut kept_live = Vec::new();
+    let merges_outdated_task_edits = baseline_entities
+        .and_then(|baseline| baseline.get("mergeOutdatedTaskEdits"))
+        .and_then(Value::as_bool)
+        == Some(true);
 
     for key in ["tasks", "sections", "projects", "areas", "people"] {
         let current_entities = current
@@ -3450,6 +3468,7 @@ fn merge_data_snapshots_reporting_kept_at(
             changed_baseline,
             &observed_ids,
             &referenced_ids,
+            key == "tasks" && merges_outdated_task_edits,
             merge_now,
         );
         if kept > 0 {
@@ -5991,23 +6010,28 @@ fn commit_task_snapshot(
         .map_err(|e| e.to_string())?;
     let result: Result<(), String> = (|| {
         let task_id = task.get("id").and_then(Value::as_str);
-        let was_observed = task_id.is_some()
-            && task_id
-                == baseline_task
-                    .and_then(|baseline| baseline.get("id"))
-                    .and_then(Value::as_str);
-        let canonical_exists = if let Some(task_id) = task_id.filter(|_| was_observed) {
-            conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM tasks WHERE id = ?1)",
-                [task_id],
-                |row| row.get::<_, bool>(0),
-            )
-            .map_err(|e| e.to_string())?
-        } else {
-            true
-        };
-        if canonical_exists {
-            upsert_task_row(conn, task)?;
+        let observed = task_id.zip(baseline_task).filter(|(task_id, baseline)| {
+            baseline.get("id").and_then(Value::as_str) == Some(*task_id)
+        });
+        match observed {
+            None => upsert_task_row(conn, task)?,
+            Some((task_id, baseline)) => {
+                let current = conn
+                    .query_row(
+                        "SELECT * FROM tasks WHERE id = ?1",
+                        [task_id],
+                        row_to_task_value,
+                    )
+                    .optional()
+                    .map_err(|e| e.to_string())?;
+                match current {
+                    Some(current) if is_edit_of_an_outdated_row(baseline, &current, task) => {
+                        upsert_task_row(conn, &merge_outdated_task_edit(baseline, &current, task))?
+                    }
+                    Some(_) => upsert_task_row(conn, task)?,
+                    None => {}
+                }
+            }
         }
         conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;
         Ok(())
@@ -12784,6 +12808,292 @@ mod tests {
             read_json_with_retries(&data_path, 1).expect("recovery copy")["tasks"][0]["title"],
             "Higher revision"
         );
+    }
+
+    fn stale_editor_save_fixture(outside_revisions: i64) -> (tempfile::TempDir, Connection, Value) {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let conn = Connection::open(temp.path().join("data.db")).expect("open database");
+        conn.execute_batch(SQLITE_SCHEMA).expect("create schema");
+        let data_path = temp.path().join("data.json");
+        persist_task_snapshot(
+            &conn,
+            &serde_json::json!({
+                "id": "task-1", "title": "Original", "status": "next",
+                "description": "Original notes", "tags": ["home"], "contexts": [],
+                "rev": 1, "revBy": "desktop",
+                "createdAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z"
+            }),
+            &data_path,
+            None,
+        )
+        .expect("initial save");
+        let baseline = conn
+            .query_row(
+                "SELECT * FROM tasks WHERE id = 'task-1'",
+                [],
+                row_to_task_value,
+            )
+            .expect("baseline row");
+        for step in 1..=outside_revisions {
+            let mut outside = conn
+                .query_row(
+                    "SELECT * FROM tasks WHERE id = 'task-1'",
+                    [],
+                    row_to_task_value,
+                )
+                .expect("current row");
+            outside["description"] = Value::String(format!("Outside notes {step}"));
+            outside["rev"] = serde_json::json!(1 + step);
+            outside["revBy"] = Value::String("local-api".to_string());
+            outside["updatedAt"] = Value::String(format!("2026-12-01T11:0{step}:00Z"));
+            persist_task_snapshot(&conn, &outside, &data_path, None).expect("outside save");
+        }
+        (temp, conn, baseline)
+    }
+
+    fn editor_save_from(baseline: &Value) -> Value {
+        let mut editor = baseline.clone();
+        editor["title"] = Value::String("Edited".to_string());
+        editor["rev"] = serde_json::json!(entity_revision(baseline) + 1);
+        editor["revBy"] = Value::String("desktop".to_string());
+        editor["updatedAt"] = Value::String("2026-12-01T12:00:00Z".to_string());
+        editor
+    }
+
+    #[test]
+    fn stale_editor_save_keeps_an_outside_change_one_revision_ahead() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(1);
+        let result = persist_task_snapshot_result(
+            &conn,
+            &editor_save_from(&baseline),
+            &temp.path().join("data.json"),
+            Some(&baseline),
+        )
+        .expect("editor save");
+
+        let canonical = result.canonical.expect("canonical");
+        let task = &canonical["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 3);
+        assert_eq!(task["revBy"], "desktop");
+
+        let reloaded =
+            persist_task_snapshot(&conn, task, &temp.path().join("data.json"), Some(task))
+                .expect("save of the merged row");
+        assert_eq!(reloaded["tasks"], canonical["tasks"]);
+    }
+
+    #[test]
+    fn stale_editor_save_keeps_the_user_edit_two_revisions_behind() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(2);
+        let result = persist_task_snapshot_result(
+            &conn,
+            &editor_save_from(&baseline),
+            &temp.path().join("data.json"),
+            Some(&baseline),
+        )
+        .expect("editor save");
+
+        assert!(result.committed);
+        let task = &result.canonical.expect("canonical")["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["description"], "Outside notes 2");
+        assert_eq!(task["rev"], 4);
+    }
+
+    #[test]
+    fn stale_editor_save_wins_a_same_field_conflict_with_a_higher_revision() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(2);
+        let mut editor = editor_save_from(&baseline);
+        editor["description"] = Value::String("Editor notes".to_string());
+        let result = persist_task_snapshot_result(
+            &conn,
+            &editor,
+            &temp.path().join("data.json"),
+            Some(&baseline),
+        )
+        .expect("editor save");
+
+        let task = &result.canonical.expect("canonical")["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["description"], "Editor notes");
+        assert_eq!(task["rev"], 4);
+    }
+
+    #[test]
+    fn stale_snapshot_save_keeps_an_outside_change_to_another_task_field() {
+        let (_temp, conn, baseline) = stale_editor_save_fixture(2);
+        let current = read_sqlite_snapshot(&conn).expect("current snapshot");
+        let mut incoming = current.clone();
+        incoming["tasks"] = serde_json::json!([editor_save_from(&baseline)]);
+        let baseline_entities = serde_json::json!({
+            "tasks": [baseline],
+            "observedEntityIds": { "tasks": ["task-1"] },
+            "mergeOutdatedTaskEdits": true
+        });
+
+        let merged = merge_data_snapshots(&current, &incoming, Some(&baseline_entities));
+
+        let task = &merged["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["description"], "Outside notes 2");
+        assert_eq!(task["rev"], 4);
+    }
+
+    #[test]
+    fn stale_snapshot_save_without_the_editor_opt_in_keeps_the_revision_winner() {
+        let (_temp, conn, baseline) = stale_editor_save_fixture(2);
+        let current = read_sqlite_snapshot(&conn).expect("current snapshot");
+        let mut incoming = current.clone();
+        incoming["tasks"] = serde_json::json!([editor_save_from(&baseline)]);
+        let baseline_entities = serde_json::json!({
+            "tasks": [baseline],
+            "observedEntityIds": { "tasks": ["task-1"] }
+        });
+
+        let merged = merge_data_snapshots(&current, &incoming, Some(&baseline_entities));
+
+        assert_eq!(merged["tasks"][0], current["tasks"][0]);
+    }
+
+    fn snapshot_with_task(conn: &Connection, task: &Value) -> Value {
+        let mut data = read_sqlite_snapshot(conn).expect("current snapshot");
+        data["tasks"] = serde_json::json!([task]);
+        data
+    }
+
+    fn editor_full_save_baseline(baseline: &Value) -> Value {
+        serde_json::json!({
+            "tasks": [baseline],
+            "observedEntityIds": { "tasks": ["task-1"] },
+            "mergeOutdatedTaskEdits": true
+        })
+    }
+
+    fn editor_save_ahead_of_the_stored_revision(baseline: &Value) -> (Value, Value) {
+        let mut first_save = editor_save_from(baseline);
+        first_save["rev"] = serde_json::json!(3);
+        let mut second_save = first_save.clone();
+        second_save["priority"] = Value::String("high".to_string());
+        second_save["rev"] = serde_json::json!(4);
+        second_save["updatedAt"] = Value::String("2026-12-01T12:05:00Z".to_string());
+        (first_save, second_save)
+    }
+
+    #[test]
+    fn task_save_ahead_of_the_stored_revision_keeps_the_outside_change_on_the_next_save() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(1);
+        let data_path = temp.path().join("data.json");
+        let (first_save, second_save) = editor_save_ahead_of_the_stored_revision(&baseline);
+
+        let first = persist_task_snapshot(&conn, &first_save, &data_path, Some(&baseline))
+            .expect("first save");
+        assert_eq!(first["tasks"][0]["description"], "Outside notes 1");
+        assert_eq!(first["tasks"][0]["rev"], 4);
+
+        let second = persist_task_snapshot(&conn, &second_save, &data_path, Some(&first_save))
+            .expect("second save");
+        let task = &second["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["priority"], "high");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 5);
+    }
+
+    #[test]
+    fn full_save_ahead_of_the_stored_revision_keeps_the_outside_change_on_the_next_save() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+        let (first_save, second_save) = editor_save_ahead_of_the_stored_revision(&baseline);
+
+        let data = snapshot_with_task(&conn, &first_save);
+        let first = merge_json_to_sqlite(
+            &mut conn,
+            &data,
+            Some(&editor_full_save_baseline(&baseline)),
+        )
+        .expect("first save");
+        assert_eq!(first["tasks"][0]["description"], "Outside notes 1");
+        assert_eq!(first["tasks"][0]["rev"], 4);
+
+        let data = snapshot_with_task(&conn, &second_save);
+        let second = merge_json_to_sqlite(
+            &mut conn,
+            &data,
+            Some(&editor_full_save_baseline(&first_save)),
+        )
+        .expect("second save");
+        let task = &second["tasks"][0];
+        assert_eq!(task["priority"], "high");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 5);
+    }
+
+    #[test]
+    fn full_save_of_the_older_store_copy_cannot_tie_the_merged_row() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(1);
+        let (first_save, _) = editor_save_ahead_of_the_stored_revision(&baseline);
+        persist_task_snapshot(
+            &conn,
+            &first_save,
+            &temp.path().join("data.json"),
+            Some(&baseline),
+        )
+        .expect("first save");
+        let current = read_sqlite_snapshot(&conn).expect("current snapshot");
+        let incoming = snapshot_with_task(&conn, &first_save);
+        let baseline_entities = serde_json::json!({
+            "observedEntityIds": { "tasks": ["task-1"] },
+            "mergeOutdatedTaskEdits": true
+        });
+
+        let merged = merge_data_snapshots(&current, &incoming, Some(&baseline_entities));
+
+        assert_eq!(merged["tasks"][0]["description"], "Outside notes 1");
+    }
+
+    #[test]
+    fn import_through_the_app_full_save_keeps_an_outside_change_the_backup_did_not_touch() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+        let mut imported = baseline.clone();
+        imported["title"] = Value::String("Restored title".to_string());
+        imported["rev"] = serde_json::json!(7);
+        imported["revBy"] = Value::String("import".to_string());
+        imported["updatedAt"] = Value::String("2026-12-01T13:00:00Z".to_string());
+
+        let data = snapshot_with_task(&conn, &imported);
+        let saved = merge_json_to_sqlite(
+            &mut conn,
+            &data,
+            Some(&editor_full_save_baseline(&baseline)),
+        )
+        .expect("import save");
+
+        let task = &saved["tasks"][0];
+        assert_eq!(task["title"], "Restored title");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 8);
+    }
+
+    #[test]
+    fn second_editor_save_under_one_lock_keeps_the_outside_change() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(1);
+        let data_path = temp.path().join("data.json");
+        let first_save = editor_save_from(&baseline);
+        persist_task_snapshot(&conn, &first_save, &data_path, Some(&baseline)).expect("first save");
+        let mut second_save = first_save.clone();
+        second_save["priority"] = Value::String("high".to_string());
+        second_save["rev"] = serde_json::json!(3);
+        second_save["updatedAt"] = Value::String("2026-12-01T12:05:00Z".to_string());
+
+        let canonical = persist_task_snapshot(&conn, &second_save, &data_path, Some(&first_save))
+            .expect("second save");
+
+        let task = &canonical["tasks"][0];
+        assert_eq!(task["title"], "Edited");
+        assert_eq!(task["priority"], "high");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 4);
     }
 
     #[test]

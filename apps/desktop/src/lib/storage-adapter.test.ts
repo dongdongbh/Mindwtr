@@ -215,6 +215,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 baselineEntities: {
                     tasks: [observedTask],
                     observedEntityIds: entityIds(['observed']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -250,6 +251,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 baselineEntities: {
                     tasks: [observedTask],
                     observedEntityIds: entityIds(['task-1']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -303,6 +305,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                     tasks: [deletedTask, persistedTask],
                     settings: observed.settings,
                     observedEntityIds: entityIds(['delete-me', 'persisted']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -355,6 +358,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 baselineEntities: {
                     tasks: [persistedTask],
                     observedEntityIds: entityIds(['persisted']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -396,6 +400,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 baselineEntities: {
                     tasks: [observedTask],
                     observedEntityIds: entityIds(['task-1']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -437,6 +442,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             baselineEntities: {
                 tasks: [observedTask],
                 observedEntityIds: entityIds(['task-1']),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -481,6 +487,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             baselineEntities: {
                 tasks: [canonicalTask],
                 observedEntityIds: entityIds(['task-1']),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -516,6 +523,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             data: observed,
             baselineEntities: {
                 observedEntityIds: entityIds(),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -552,6 +560,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             data: firstTarget,
             baselineEntities: {
                 observedEntityIds: entityIds(['task-1']),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -626,6 +635,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             baselineEntities: {
                 settings: canonicalSettings,
                 observedEntityIds: entityIds(),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -735,12 +745,13 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 data: firstCanonical,
                 baselineEntities: {
                     observedEntityIds: entityIds(['task-1']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
     });
 
-    it('rebases a retry on the canonical snapshot returned after a CAS miss', async () => {
+    it('rebases a retry on the canonical snapshot the store adopted after a CAS miss', async () => {
         const observedTask = { id: 'task-1', title: 'Observed', rev: 1 };
         const localTask = { ...observedTask, title: 'Local edit', rev: 2 };
         const concurrentTask = { ...observedTask, title: 'Concurrent edit', rev: 3 };
@@ -760,8 +771,12 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             return Promise.resolve(undefined);
         });
 
+        const fetchData = vi.fn().mockResolvedValue(undefined);
         await tauriStorage.getData();
+        setStoreSnapshot(local, fetchData);
         await tauriStorage.saveData(local);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetchData).toHaveBeenCalledWith({ silent: true, preloadedData: canonical });
         await tauriStorage.saveData(retry);
 
         const saveCalls = invokeMock.mock.calls.filter(([command]) => command === 'save_data');
@@ -772,6 +787,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
                 baselineEntities: {
                     tasks: [concurrentTask],
                     observedEntityIds: entityIds(['task-1']),
+                    mergeOutdatedTaskEdits: true,
                 },
             },
         ]);
@@ -800,6 +816,7 @@ describe('tauriStorage.saveData stuck-save warning (#913)', () => {
             baselineEntities: {
                 settings: observed.settings,
                 observedEntityIds: entityIds(['observed']),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -1128,7 +1145,7 @@ describe('tauriStorage.saveTask stuck-save warning (#913)', () => {
         expect(invokeMock).toHaveBeenCalledWith('save_task', { task: updatedTask });
     });
 
-    it('uses the canonical save_task result as the next save baseline', async () => {
+    it('uses the canonical save_task result as the next save baseline once the store adopts it', async () => {
         const observedTask = { id: 'task-1', title: 'Observed', rev: 1 };
         const localTask = { ...observedTask, title: 'Local edit', rev: 2 };
         const concurrentTask = { ...observedTask, title: 'Concurrent edit', rev: 3 };
@@ -1145,8 +1162,12 @@ describe('tauriStorage.saveTask stuck-save warning (#913)', () => {
             return Promise.resolve(undefined);
         });
 
+        const fetchData = vi.fn().mockResolvedValue(undefined);
         await tauriStorage.getData();
+        setStoreSnapshot({ ...observed, tasks: [localTask] }, fetchData);
         await tauriStorage.saveTask!(localTask as any);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetchData).toHaveBeenCalledWith({ silent: true, preloadedData: canonical });
         await tauriStorage.saveData(retry);
 
         expect(invokeMock).toHaveBeenCalledWith('save_data', {
@@ -1154,6 +1175,7 @@ describe('tauriStorage.saveTask stuck-save warning (#913)', () => {
             baselineEntities: {
                 tasks: [concurrentTask],
                 observedEntityIds: entityIds(['task-1']),
+                mergeOutdatedTaskEdits: true,
             },
         });
     });
@@ -1180,6 +1202,41 @@ describe('tauriStorage.saveTask stuck-save warning (#913)', () => {
         expect(fetchData).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(0);
         expect(fetchData).toHaveBeenCalledWith({ silent: true, preloadedData: canonical });
+    });
+
+    it('keeps an open editor save and a local API write to another field after the lock clears (#1671)', async () => {
+        const observedTask = { id: 'task-1', title: 'Original', description: 'Old notes', rev: 1 };
+        const editorSave = { ...observedTask, title: 'Edited', rev: 2 };
+        const mergedTask = { ...observedTask, title: 'Edited', description: 'API notes', rev: 4 };
+        const followUpWrite = { ...editorSave, status: 'next', rev: 3 };
+        const mergedFollowUp = { ...mergedTask, status: 'next', rev: 5 };
+        const observed = { ...emptyData(), tasks: [observedTask] } as any;
+        const canonicalAfter = (task: unknown) => ({
+            committed: true, canonical: { ...observed, tasks: [task] }, canonicalReloadRequired: false,
+        });
+        const fetchData = vi.fn().mockResolvedValue(undefined);
+        invokeMock.mockImplementation((command: string, args?: { task?: { rev?: number } }) => {
+            if (command === 'get_data') return Promise.resolve(observed);
+            return Promise.resolve(canonicalAfter(args?.task?.rev === 2 ? mergedTask : mergedFollowUp));
+        });
+
+        await tauriStorage.getData();
+        useTaskStore.setState({ editLockCount: 1 });
+        setStoreSnapshot({ ...observed, tasks: [editorSave] }, fetchData);
+        await tauriStorage.saveTask!(editorSave as any);
+        setStoreSnapshot({ ...observed, tasks: [followUpWrite] }, fetchData);
+        await tauriStorage.saveTask!(followUpWrite as any);
+
+        expect(invokeMock).toHaveBeenCalledWith('save_task', { task: editorSave, baselineTask: observedTask });
+        expect(invokeMock).toHaveBeenCalledWith('save_task', { task: followUpWrite, baselineTask: editorSave });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(fetchData).not.toHaveBeenCalled();
+
+        useTaskStore.setState({ editLockCount: 0 });
+        expect(fetchData).toHaveBeenCalledWith({
+            silent: true,
+            preloadedData: { ...observed, tasks: [mergedFollowUp] },
+        });
     });
 
     it('resolves and reloads when save_task committed but its canonical read failed', async () => {

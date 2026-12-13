@@ -970,6 +970,11 @@ describe('desktop sync-service runtime', () => {
                 settings: expect.objectContaining(mergedCloudData.settings),
             }),
         });
+        const syncSaves = invokeMock.mock.calls.filter(([command]) => command === 'save_data');
+        expect(syncSaves.length).toBeGreaterThan(0);
+        for (const [, args] of syncSaves) {
+            expect(args.baselineEntities).not.toHaveProperty('mergeOutdatedTaskEdits');
+        }
         expect(httpFetchMock).not.toHaveBeenCalledWith(
             'https://sync.example.com/v1/data',
             expect.objectContaining({ method: 'GET' })

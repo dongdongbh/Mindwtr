@@ -15,6 +15,7 @@ import { markLocalSqliteWrite, markLocalWrite } from './local-data-watcher';
 import {
     advanceSaveProvenance,
     buildChangedEntityBaseline,
+    observedAfterSave,
     rebaseQueuedSettings,
 } from './storage-save-baseline';
 
@@ -128,6 +129,7 @@ const scheduleCanonicalReconciliation = (
 
 
             cleanup();
+            if (canonical) lastObservedData = canonical;
             const options = canonical
                 ? { silent: true, preloadedData: canonical }
                 : { silent: true };
@@ -351,7 +353,7 @@ export const tauriStorage: StorageAdapter = {
                     ? buildChangedEntityBaseline(provenance, effectiveData)
                     : baselineEntities;
                 const args = effectiveBaseline
-                    ? { data: effectiveData, baselineEntities: effectiveBaseline }
+                    ? { data: effectiveData, baselineEntities: { ...effectiveBaseline, mergeOutdatedTaskEdits: true } }
                     : { data: effectiveData };
                 let canonical = await invokeNative<AppData>('save_data', args);
                 lastPersistedData = canonical;
@@ -382,7 +384,7 @@ export const tauriStorage: StorageAdapter = {
                     }
                 }
                 if (saveVersion === queuedSaveVersion) {
-                    lastObservedData = canonical;
+                    lastObservedData = observedAfterSave(canonical, effectiveData);
                 }
                 scheduleCanonicalReconciliation(data, canonical, queuedSaveVersion);
                 markLocalSqliteWrite();
@@ -463,7 +465,7 @@ export const tauriStorage: StorageAdapter = {
                     lastPersistedData = canonical;
                     recordPersisted({ canonical, attempted: attemptedData });
                     if (saveVersion === queuedSaveVersion) {
-                        lastObservedData = canonical;
+                        lastObservedData = attemptedData ? observedAfterSave(canonical, attemptedData) : canonical;
                     }
                     scheduleCanonicalReconciliation(attemptedData, canonical, queuedSaveVersion);
                     markLocalSqliteWrite();
@@ -474,7 +476,7 @@ export const tauriStorage: StorageAdapter = {
                 lastPersistedData = canonical;
                 recordPersisted({ canonical, attempted: attemptedData });
                 if (saveVersion === queuedSaveVersion) {
-                    lastObservedData = canonical;
+                    lastObservedData = attemptedData ? observedAfterSave(canonical, attemptedData) : canonical;
                 }
                 scheduleCanonicalReconciliation(attemptedData, canonical, queuedSaveVersion);
                 markLocalSqliteWrite();

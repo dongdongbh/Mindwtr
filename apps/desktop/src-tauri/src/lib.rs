@@ -66,6 +66,7 @@ mod obsidian_watcher;
 mod obsidian_writer;
 mod os_version;
 mod platform;
+mod stale_task_merge;
 mod storage;
 mod storage_layout;
 mod sync;

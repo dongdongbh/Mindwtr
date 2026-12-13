@@ -85,6 +85,19 @@ export const buildChangedEntityBaseline = (
 };
 
 
+export const observedAfterSave = (canonical: AppData, attempted: AppData): AppData => {
+    if (!Array.isArray(canonical?.tasks)) return canonical;
+    const attemptedById = new Map((attempted.tasks ?? []).map((task) => [task.id, task]));
+    let storeViewKept = false;
+    const tasks = canonical.tasks.map((task) => {
+        const storeView = attemptedById.get(task.id);
+        if (!storeView || samePersistedEntitySnapshot('tasks', storeView, task)) return task;
+        storeViewKept = true;
+        return storeView;
+    });
+    return storeViewKept ? { ...canonical, tasks } : canonical;
+};
+
 export const advanceSaveProvenance = (
     provenance: AppData,
     attempted: AppData,

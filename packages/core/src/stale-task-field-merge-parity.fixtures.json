@@ -1,0 +1,550 @@
+{
+    "version": 1,
+    "cases": [
+        {
+            "name": "keeps an outside change to another field",
+            "base": {
+                "id": "t",
+                "title": "Original",
+                "description": "Old notes",
+                "status": "next"
+            },
+            "latest": {
+                "id": "t",
+                "title": "Original",
+                "description": "Outside notes",
+                "status": "next"
+            },
+            "draft": {
+                "id": "t",
+                "title": "Edited",
+                "description": "Old notes",
+                "status": "next"
+            },
+            "expected": {
+                "id": "t",
+                "title": "Edited",
+                "description": "Outside notes",
+                "status": "next"
+            },
+            "mergedFields": 1,
+            "sameFieldConflicts": 0
+        },
+        {
+            "name": "the editor wins a same-field conflict",
+            "base": {
+                "id": "t",
+                "title": "Original",
+                "status": "next"
+            },
+            "latest": {
+                "id": "t",
+                "title": "Outside title",
+                "status": "next"
+            },
+            "draft": {
+                "id": "t",
+                "title": "Editor title",
+                "status": "next"
+            },
+            "expected": {
+                "id": "t",
+                "title": "Editor title",
+                "status": "next"
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "an editor clear removes the field while an outside change survives",
+            "base": {
+                "id": "t",
+                "title": "Original",
+                "dueDate": "2026-12-20",
+                "status": "next"
+            },
+            "latest": {
+                "id": "t",
+                "title": "Outside title",
+                "dueDate": "2026-12-20",
+                "status": "next"
+            },
+            "draft": {
+                "id": "t",
+                "title": "Original",
+                "status": "next"
+            },
+            "expected": {
+                "id": "t",
+                "title": "Outside title",
+                "status": "next"
+            },
+            "mergedFields": 1,
+            "sameFieldConflicts": 0
+        },
+        {
+            "name": "tags merge removals and additions from both sides",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "tags": [
+                    "#a",
+                    "#b"
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "tags": [
+                    "#a",
+                    "#b",
+                    "#d"
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "tags": [
+                    "#a",
+                    "#c"
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "tags": [
+                    "#a",
+                    "#d",
+                    "#c"
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "contexts keep an outside addition when the editor removes another",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "contexts": [
+                    "@home"
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "contexts": [
+                    "@home",
+                    "@work"
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "contexts": [
+                    "@phone"
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "contexts": [
+                    "@work",
+                    "@phone"
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "checklist merges per item",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "checklist": [
+                    {
+                        "id": "c1",
+                        "title": "First",
+                        "isCompleted": false
+                    },
+                    {
+                        "id": "c2",
+                        "title": "Second",
+                        "isCompleted": false
+                    }
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "checklist": [
+                    {
+                        "id": "c1",
+                        "title": "First renamed",
+                        "isCompleted": false
+                    },
+                    {
+                        "id": "c2",
+                        "title": "Second",
+                        "isCompleted": false
+                    },
+                    {
+                        "id": "c4",
+                        "title": "Outside item",
+                        "isCompleted": false
+                    }
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "checklist": [
+                    {
+                        "id": "c1",
+                        "title": "First",
+                        "isCompleted": true
+                    },
+                    {
+                        "id": "c3",
+                        "title": "Editor item",
+                        "isCompleted": false
+                    }
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "checklist": [
+                    {
+                        "id": "c1",
+                        "title": "First renamed",
+                        "isCompleted": true
+                    },
+                    {
+                        "id": "c4",
+                        "title": "Outside item",
+                        "isCompleted": false
+                    },
+                    {
+                        "id": "c3",
+                        "title": "Editor item",
+                        "isCompleted": false
+                    }
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "attachments merge per record and keep an outside addition",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "Old",
+                        "uri": "https://example.com/a"
+                    }
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "Old",
+                        "uri": "https://example.com/a"
+                    },
+                    {
+                        "id": "a2",
+                        "kind": "link",
+                        "title": "Other",
+                        "uri": "https://example.com/b"
+                    }
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "New",
+                        "uri": "https://example.com/a"
+                    }
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "New",
+                        "uri": "https://example.com/a"
+                    },
+                    {
+                        "id": "a2",
+                        "kind": "link",
+                        "title": "Other",
+                        "uri": "https://example.com/b"
+                    }
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "attachment content moved outside keeps the stored content fields",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "Old",
+                        "uri": "remote",
+                        "cloudKey": "k1",
+                        "fileHash": "h1"
+                    }
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "Old",
+                        "uri": "remote",
+                        "cloudKey": "k3",
+                        "fileHash": "h3"
+                    }
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "New",
+                        "uri": "local",
+                        "cloudKey": "k1",
+                        "fileHash": "h1"
+                    }
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "New",
+                        "uri": "remote",
+                        "cloudKey": "k3",
+                        "fileHash": "h3"
+                    }
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "an outside delete survives an editor title change",
+            "base": {
+                "id": "t",
+                "title": "Original",
+                "status": "next"
+            },
+            "latest": {
+                "id": "t",
+                "title": "Original",
+                "status": "next",
+                "deletedAt": "2026-12-01T11:00:00.000Z"
+            },
+            "draft": {
+                "id": "t",
+                "title": "Edited",
+                "status": "next"
+            },
+            "expected": {
+                "id": "t",
+                "title": "Edited",
+                "status": "next",
+                "deletedAt": "2026-12-01T11:00:00.000Z"
+            },
+            "mergedFields": 1,
+            "sameFieldConflicts": 0
+        },
+        {
+            "name": "an attachment deleted outside stays deleted",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "Old",
+                        "uri": "https://example.com/a"
+                    }
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "Old",
+                        "uri": "https://example.com/a",
+                        "deletedAt": "2026-12-01T11:00:00.000Z"
+                    }
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "New",
+                        "uri": "https://example.com/a"
+                    }
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "link",
+                        "title": "Old",
+                        "uri": "https://example.com/a",
+                        "deletedAt": "2026-12-01T11:00:00.000Z"
+                    }
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "an editor cloud key change after outside content moved keeps the stored attachment",
+            "base": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "Old",
+                        "uri": "remote",
+                        "cloudKey": "k1",
+                        "fileHash": "h1"
+                    }
+                ]
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "Old",
+                        "uri": "remote",
+                        "cloudKey": "k3",
+                        "fileHash": "h3"
+                    }
+                ]
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "New",
+                        "uri": "local",
+                        "cloudKey": "k2",
+                        "fileHash": "h2"
+                    }
+                ]
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "attachments": [
+                    {
+                        "id": "a1",
+                        "kind": "file",
+                        "title": "Old",
+                        "uri": "remote",
+                        "cloudKey": "k3",
+                        "fileHash": "h3"
+                    }
+                ]
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        },
+        {
+            "name": "a full editor draft that changes the start carries the editor's relative start offset",
+            "fullDraft": true,
+            "base": {
+                "id": "t",
+                "title": "T",
+                "startTime": "2026-12-10",
+                "dueDate": "2026-12-20",
+                "relativeStartOffset": {
+                    "days": 10
+                }
+            },
+            "latest": {
+                "id": "t",
+                "title": "T",
+                "startTime": "2026-12-10",
+                "dueDate": "2026-12-20",
+                "relativeStartOffset": {
+                    "days": 5
+                }
+            },
+            "draft": {
+                "id": "t",
+                "title": "T",
+                "startTime": "2026-12-12",
+                "dueDate": "2026-12-20",
+                "relativeStartOffset": {
+                    "days": 10
+                }
+            },
+            "expected": {
+                "id": "t",
+                "title": "T",
+                "startTime": "2026-12-12",
+                "dueDate": "2026-12-20",
+                "relativeStartOffset": {
+                    "days": 10
+                }
+            },
+            "mergedFields": 0,
+            "sameFieldConflicts": 1
+        }
+    ]
+}
