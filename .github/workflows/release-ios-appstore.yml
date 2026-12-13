@@ -156,7 +156,7 @@ concurrency:
 jobs:
   ios-appstore:
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 300
     outputs:
       app_build_number: ${{ steps.ios-version.outputs.app_build_number }}
     env:
@@ -1365,7 +1365,7 @@ jobs:
 
       - name: Upload IPA to App Store Connect
         if: ${{ inputs.upload && !inputs.testflight_only && env.SKIP_APPSTORE_UPLOAD != 'true' }}
-        timeout-minutes: 60
+        timeout-minutes: 150
         env:
           IOS_ASC_KEY_ID: ${{ secrets.IOS_ASC_KEY_ID }}
           IOS_ASC_ISSUER_ID: ${{ secrets.IOS_ASC_ISSUER_ID }}

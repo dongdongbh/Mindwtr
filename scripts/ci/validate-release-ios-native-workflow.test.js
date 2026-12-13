@@ -186,6 +186,14 @@ test('the native iOS archive and its job have time for a full Release compile wi
   expect(job['timeout-minutes']).toBeGreaterThanOrEqual(150);
 });
 
+test('the App Store upload outlasts the slowest Apple processing seen, and the job outlasts every App Store route step', () => {
+  expect(step('Upload IPA to App Store Connect')['timeout-minutes']).toBeGreaterThanOrEqual(150);
+  const appStoreRoute = job.steps.filter((item) => item.name !== 'Upload TestFlight-only IPA');
+  const stepMinutes = appStoreRoute.reduce((sum, item) => sum + (item['timeout-minutes'] ?? 0), 0);
+  expect(job['timeout-minutes']).toBeGreaterThan(stepMinutes);
+  expect(job['timeout-minutes']).toBeLessThanOrEqual(360);
+});
+
 test('a TestFlight-only native rebuild can take its code from a later main commit while keeping the tag version', () => {
   for (const trigger of ['workflow_call', 'workflow_dispatch']) {
     expect(ios.on[trigger].inputs.source_ref).toMatchObject({ required: false, type: 'string', default: '' });
