@@ -505,6 +505,8 @@ export const daOverrides: Record<string, string> = {
     'task.convertToSection': 'Konverter til sektion',
     'task.convertToSectionCreated': 'Sektion oprettet fra opgave',
     'task.convertToSectionFailed': 'Opgaven kunne ikke konverteres til en sektion',
+    'task.convertToSectionCreatedIn': 'Sektionen "{section}" er oprettet i {project}',
+    'task.convertToSectionUndoFailed': 'Konverteringen af opgaven til en sektion kunne ikke fortrydes.',
     'task.createProjectFromTask': 'Opret projekt fra opgave',
     'task.duplicateFailed': 'Opgaven kunne ikke duplikeres',
     'task.promoteToProjectFailed': 'Kunne ikke oprette projekt fra opgave',

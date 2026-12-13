@@ -512,6 +512,8 @@ export const en: Record<string, string> = {
         'task.convertToSection': 'Convert to Section',
         'task.convertToSectionCreated': 'Section created from task',
         'task.convertToSectionFailed': 'Failed to convert task to a section',
+        'task.convertToSectionCreatedIn': 'Created section "{section}" in {project}',
+        'task.convertToSectionUndoFailed': 'Could not undo converting the task to a section.',
         'task.createProjectFromTask': 'Create project from task',
         'task.duplicateFailed': 'Failed to duplicate task',
         'task.promoteToProjectFailed': 'Failed to create project from task',

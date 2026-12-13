@@ -515,6 +515,8 @@ export const faOverrides: Record<string, string> = {
         'task.convertToSection': 'تبدیل به بخش',
         'task.convertToSectionCreated': 'بخش از کار ایجاد شد',
         'task.convertToSectionFailed': 'تبدیل کار به بخش ناموفق بود',
+        'task.convertToSectionCreatedIn': 'بخش «{section}» در {project} ساخته شد',
+        'task.convertToSectionUndoFailed': 'لغو تبدیل کار به بخش ناموفق بود.',
         'task.createProjectFromTask': 'ایجاد پروژه از کار',
         'task.duplicateFailed': 'تکرار کار ناموفق بود',
         'task.promoteToProjectFailed': 'ایجاد پروژه از کار ناموفق بود',

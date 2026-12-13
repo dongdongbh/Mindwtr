@@ -528,6 +528,8 @@ export const ukOverrides: Record<string, string> = {
     "task.convertToSection": "Перетворити на розділ",
     "task.convertToSectionCreated": "Розділ, створений із завдання",
     "task.convertToSectionFailed": "Не вдалося перетворити завдання на розділ",
+    "task.convertToSectionCreatedIn": "Розділ «{section}» створено в {project}",
+    "task.convertToSectionUndoFailed": "Не вдалося скасувати перетворення завдання на розділ.",
     "task.createProjectFromTask": "Створити проект із завдання",
     "task.duplicateFailed": "Не вдалося скопіювати завдання",
     "task.promoteToProjectFailed": "Не вдалося створити проект із завдання",

@@ -346,6 +346,29 @@ describe('ProjectWorkspace sections-as-columns (#1019)', () => {
         }
     });
 
+    it.each(['list', 'columns'] as const)('scrolls to and highlights a section revealed after the workspace mounted (%s)', async (layout) => {
+        const scrollIntoView = vi.fn();
+        const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+        HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { container, unmount } = renderWorkspace({ layout });
+            const header = () => container.querySelector(`[data-section-id="${shipping.id}"]`);
+            expect(header()).not.toHaveAttribute('data-highlighted');
+
+            act(() => useUiStore.getState().setProjectView({ revealSectionId: shipping.id }));
+
+            await waitFor(() => expect(header()).toHaveAttribute('data-highlighted', 'true'));
+            expect(scrollIntoView.mock.contexts).toContain(header());
+            expect(useUiStore.getState().projectView.revealSectionId).toBeUndefined();
+            unmount();
+
+            const remounted = renderWorkspace({ layout });
+            expect(remounted.container.querySelector(`[data-section-id="${shipping.id}"]`)).not.toHaveAttribute('data-highlighted');
+        } finally {
+            HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+        }
+    });
+
     it('tells column rows they are narrow, so the actions strip stops starving the title', () => {
         const { container } = renderWorkspace({ layout: 'columns' });
 

@@ -597,6 +597,8 @@ export const itOverrides: Record<string, string> = {
     "task.convertToSection": "Converti in sezione",
     "task.convertToSectionCreated": "Sezione creata dall’attività",
     "task.convertToSectionFailed": "Impossibile convertire l’attività in sezione",
+    "task.convertToSectionCreatedIn": "Sezione “{section}” creata in {project}",
+    "task.convertToSectionUndoFailed": "Impossibile annullare la conversione dell’attività in sezione.",
         'task.createProjectFromTask': 'Crea progetto da attività',
         'task.duplicateFailed': 'Impossibile duplicare l\'attività',
         'task.promoteToProjectFailed': 'Impossibile creare il progetto dall\'attività',

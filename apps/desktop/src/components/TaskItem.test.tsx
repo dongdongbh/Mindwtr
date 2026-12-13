@@ -3078,6 +3078,68 @@ describe('TaskItem', () => {
         });
     });
 
+    it('opens the project at the new section after Convert to Section and undoes it from the toast', async () => {
+        const project: Project = { id: 'convert-project', title: 'Home', status: 'active', color: '#3b82f6', order: 0, tagIds: [],
+            createdAt: mockTask.createdAt, updatedAt: mockTask.updatedAt };
+        const source: Task = { ...mockTask, id: 'convert-source', title: 'Plan the move', status: 'next', projectId: project.id,
+            checklist: [{ id: 'step', title: 'Book the van', isCompleted: false }] };
+        act(() => useTaskStore.setState({ _allTasks: [source], _allProjects: [project], _allSections: [], _allAreas: [] }));
+        const views: string[] = [];
+        const onNavigate = (event: Event) => views.push((event as CustomEvent<{ view: string }>).detail.view);
+        window.addEventListener('mindwtr:navigate', onNavigate);
+        try {
+            const view = render(<LanguageProvider><TaskItem task={source} /></LanguageProvider>);
+            fireEvent.click(view.getAllByRole('button', { name: /edit/i })[0]);
+            fireEvent.click(view.getByRole('button', { name: 'Convert to Section' }));
+
+            await waitFor(() => expect(useUiStore.getState().projectView.revealSectionId).toBeTruthy());
+            const sectionId = useUiStore.getState().projectView.revealSectionId;
+            const section = useTaskStore.getState()._allSections.find((item) => item.id === sectionId);
+            expect(section).toMatchObject({ title: 'Plan the move', projectId: project.id, isCollapsed: false });
+            expect(useUiStore.getState().projectView.selectedProjectId).toBe(project.id);
+            expect(views).toContain('projects');
+            const toasts = useUiStore.getState().toasts;
+            const toast = toasts[toasts.length - 1];
+            expect(toast?.message).toBe('Created section "Plan the move" in Home');
+            expect(toast?.action?.label).toBe('Undo');
+            const created = useTaskStore.getState()._allTasks.find((task) => task.sectionId === sectionId);
+            expect(created?.title).toBe('Book the van');
+
+            await act(async () => { toast?.action?.onClick(); });
+            await waitFor(() => expect(useTaskStore.getState()._allTasks.find((task) => task.id === source.id)?.deletedAt).toBeUndefined());
+            await waitFor(() => expect(useTaskStore.getState()._allSections.find((item) => item.id === sectionId)?.deletedAt).toBeTruthy());
+            expect(useTaskStore.getState()._allTasks.find((task) => task.id === created?.id)?.purgedAt).toBeTruthy();
+            expect(useTaskStore.getState().highlightTaskId).toBe(source.id);
+        } finally {
+            window.removeEventListener('mindwtr:navigate', onNavigate);
+        }
+    });
+
+    it('keeps the converted section when one of its tasks changed before Undo', async () => {
+        const project: Project = { id: 'convert-project', title: 'Home', status: 'active', color: '#3b82f6', order: 0, tagIds: [],
+            createdAt: mockTask.createdAt, updatedAt: mockTask.updatedAt };
+        const source: Task = { ...mockTask, id: 'convert-source', title: 'Plan the move', status: 'next', projectId: project.id,
+            checklist: [{ id: 'step', title: 'Book the van', isCompleted: false }] };
+        act(() => useTaskStore.setState({ _allTasks: [source], _allProjects: [project], _allSections: [], _allAreas: [] }));
+        const view = render(<LanguageProvider><TaskItem task={source} /></LanguageProvider>);
+        fireEvent.click(view.getAllByRole('button', { name: /edit/i })[0]);
+        fireEvent.click(view.getByRole('button', { name: 'Convert to Section' }));
+        await waitFor(() => expect(useUiStore.getState().projectView.revealSectionId).toBeTruthy());
+        const sectionId = useUiStore.getState().projectView.revealSectionId;
+        const toasts = useUiStore.getState().toasts;
+        const toast = toasts[toasts.length - 1];
+        const created = useTaskStore.getState()._allTasks.find((task) => task.sectionId === sectionId);
+        await act(async () => { await useTaskStore.getState().updateTask(created!.id, { title: 'Book the big van' }); });
+
+        await act(async () => { toast?.action?.onClick(); });
+        await waitFor(() => expect(useUiStore.getState().toasts.some((item) => item.message === 'Could not undo converting the task to a section.')).toBe(true));
+        const state = useTaskStore.getState();
+        expect(state._allTasks.find((task) => task.id === source.id)?.deletedAt).toBeTruthy();
+        expect(state._allTasks.find((task) => task.id === created!.id)).toMatchObject({ title: 'Book the big van', sectionId });
+        expect(state._allTasks.find((task) => task.id === created!.id)?.purgedAt).toBeUndefined();
+        expect(state._allSections.find((item) => item.id === sectionId)?.deletedAt).toBeUndefined();
+    });
+
     it('does not show today focus toggle unless a view provides it', () => {
         const { queryByRole } = render(
             <LanguageProvider>

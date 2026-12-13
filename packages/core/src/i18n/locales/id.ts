@@ -500,6 +500,8 @@ export const idOverrides: Record<string, string> = {
     'task.convertToSection': 'Ubah ke Bagian',
     'task.convertToSectionCreated': 'Bagian dibuat dari tugas',
     'task.convertToSectionFailed': 'Gagal mengubah tugas menjadi bagian',
+    'task.convertToSectionCreatedIn': 'Bagian "{section}" dibuat di {project}',
+    'task.convertToSectionUndoFailed': 'Gagal membatalkan pengubahan tugas menjadi bagian.',
     'task.createProjectFromTask': 'Buat proyek dari tugas',
     'task.duplicateFailed': 'Gagal menduplikasi tugas',
     'task.promoteToProjectFailed': 'Gagal membuat proyek dari tugas',

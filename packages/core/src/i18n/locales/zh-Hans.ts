@@ -551,6 +551,8 @@ export const zhHans: Record<string, string> = {
         'task.convertToSection': '转换为分区',
         'task.convertToSectionCreated': '已从任务创建分区',
         'task.convertToSectionFailed': '无法将任务转换为分区',
+        'task.convertToSectionCreatedIn': '已在 {project} 中创建分区“{section}”',
+        'task.convertToSectionUndoFailed': '无法撤销将任务转换为分区',
         'task.createProjectFromTask': '从任务创建项目',
         'task.duplicateFailed': '复制任务失败',
         'task.promoteToProjectFailed': '无法从任务创建项目',

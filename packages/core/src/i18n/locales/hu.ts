@@ -502,6 +502,8 @@ export const huOverrides: Record<string, string> = {
     'task.convertToSection': 'Átalakítás szakasszá',
     'task.convertToSectionCreated': 'A feladatból szakasz jött létre',
     'task.convertToSectionFailed': 'Nem sikerült a feladatot szakasszá alakítani',
+    'task.convertToSectionCreatedIn': '„{section}” szakasz létrehozva itt: {project}',
+    'task.convertToSectionUndoFailed': 'Nem sikerült visszavonni a feladat szakasszá alakítását.',
     'task.createProjectFromTask': 'Projekt létrehozása a feladatból',
     'task.duplicateFailed': 'Nem sikerült megkettőzni a feladatot',
     'task.promoteToProjectFailed': 'Nem sikerült projektet létrehozni a feladatból',

@@ -364,6 +364,30 @@ type BulkTokenPickerState = {
 } | null;
 
 
+const HIGHLIGHT_DURATION_MS = 4000;
+
+const scrollIntoViewWhenMounted = (selector: string): (() => void) => {
+    let retryTimer: number | null = null;
+    let cancelled = false;
+    let attempts = 0;
+    const scroll = () => {
+        if (cancelled) return;
+        const element = document.querySelector<HTMLElement>(selector);
+        if (element) {
+            element.scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            return;
+        }
+        if (attempts >= 8) return;
+        attempts += 1;
+        retryTimer = window.setTimeout(scroll, 50);
+    };
+    scroll();
+    return () => {
+        cancelled = true;
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+    };
+};
+
 type ProjectWorkspaceProps = {
 
     highlightTaskId: string | null;
@@ -1005,28 +1029,31 @@ export function ProjectWorkspace({
             focusedHighlightIdRef.current = highlightTaskId;
             focusTaskRowWhenMounted(highlightTaskId);
         }
-        let retryTimer: number | null = null;
-        let cancelled = false;
-        let attempts = 0;
-        const scrollHighlightedTask = () => {
-            if (cancelled) return;
-            const el = document.querySelector(`[data-task-id="${highlightTaskId}"]`) as HTMLElement | null;
-            if (el) {
-                el.scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-                return;
-            }
-            if (attempts >= 8) return;
-            attempts += 1;
-            retryTimer = window.setTimeout(scrollHighlightedTask, 50);
-        };
-        scrollHighlightedTask();
-        const timer = window.setTimeout(() => setHighlightTask(null), 4000);
+        const cancelScroll = scrollIntoViewWhenMounted(`[data-task-id="${highlightTaskId}"]`);
+        const timer = window.setTimeout(() => setHighlightTask(null), HIGHLIGHT_DURATION_MS);
         return () => {
-            cancelled = true;
-            if (retryTimer !== null) window.clearTimeout(retryTimer);
+            cancelScroll();
             window.clearTimeout(timer);
         };
     }, [highlightTaskId, orderedProjectTaskList, projectReferenceTasks, setHighlightTask]);
+
+    const revealSectionId = useUiStore((state) => state.projectView.revealSectionId);
+    const revealSectionIsListed = Boolean(revealSectionId) && projectSections.some((section) => section.id === revealSectionId);
+    const [highlightedSectionId, setHighlightedSectionId] = useState<string | null>(null);
+    useEffect(() => {
+        if (!revealSectionId || !revealSectionIsListed) return;
+        setProjectView({ revealSectionId: undefined });
+        setHighlightedSectionId(revealSectionId);
+    }, [revealSectionId, revealSectionIsListed, setProjectView]);
+    useEffect(() => {
+        if (!highlightedSectionId) return;
+        const cancelScroll = scrollIntoViewWhenMounted(`[data-section-id="${highlightedSectionId}"]`);
+        const timer = window.setTimeout(() => setHighlightedSectionId(null), HIGHLIGHT_DURATION_MS);
+        return () => {
+            cancelScroll();
+            window.clearTimeout(timer);
+        };
+    }, [highlightedSectionId]);
 
     const { taskIdsByContainer, taskIdToContainer } = useMemo(() => {
         const idsByContainer = new Map<string, string[]>();
@@ -1297,6 +1324,7 @@ export function ProjectWorkspace({
                 sectionId={group.section.id}
                 label={`${resolveText('projects.reorderSections', 'Reorder sections')}: ${group.section.title}`}
                 disabled={!canDragSections}
+                highlighted={highlightedSectionId === group.section.id}
             >
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <button

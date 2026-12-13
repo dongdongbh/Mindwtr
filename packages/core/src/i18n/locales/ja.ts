@@ -516,6 +516,8 @@ export const jaOverrides: Record<string, string> = {
         'task.convertToSection': 'セクションに変換',
         'task.convertToSectionCreated': 'タスクからセクションを作成しました',
         'task.convertToSectionFailed': 'タスクをセクションに変換できませんでした',
+        'task.convertToSectionCreatedIn': '{project} にセクション「{section}」を作成しました',
+        'task.convertToSectionUndoFailed': 'タスクのセクションへの変換を元に戻せませんでした',
         'task.createProjectFromTask': 'このタスクからプロジェクトを作成',
         'task.duplicateFailed': 'タスクを複製できませんでした',
         'task.promoteToProjectFailed': 'タスクからプロジェクトを作成できませんでした',

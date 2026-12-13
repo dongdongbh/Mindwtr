@@ -551,6 +551,8 @@ export const zhHant: Record<string, string> = {
         'task.convertToSection': '轉換為分區',
         'task.convertToSectionCreated': '已從任務建立分區',
         'task.convertToSectionFailed': '無法將任務轉換為分區',
+        'task.convertToSectionCreatedIn': '已在 {project} 中建立分區「{section}」',
+        'task.convertToSectionUndoFailed': '無法復原將任務轉換為分區',
         'task.createProjectFromTask': '從任務建立專案',
         'task.duplicateFailed': '複製任務失敗',
         'task.promoteToProjectFailed': '無法從任務建立專案',

@@ -2908,6 +2908,8 @@ export const deOverrides: Record<string, string> = {
         'task.convertToSection': 'In Abschnitt umwandeln',
         'task.convertToSectionCreated': 'Abschnitt aus Aufgabe erstellt',
         'task.convertToSectionFailed': 'Aufgabe konnte nicht in einen Abschnitt umgewandelt werden',
+        'task.convertToSectionCreatedIn': 'Abschnitt „{section}“ in {project} erstellt',
+        'task.convertToSectionUndoFailed': 'Die Umwandlung der Aufgabe in einen Abschnitt konnte nicht rückgängig gemacht werden.',
         'task.dateIssue.startAfterDue': 'Beginnt nach dem Fälligkeitsdatum',
         'task.deleteConfirmBody': 'Diese Aufgabe in den Papierkorb verschieben?',
         'taskEdit.aiAssistant': 'KI-Assistent',

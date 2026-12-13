@@ -515,6 +515,8 @@ export const svOverrides: Record<string, string> = {
         'task.convertToSection': 'Gör om till sektion',
         'task.convertToSectionCreated': 'Sektion skapad från uppgiften',
         'task.convertToSectionFailed': 'Det gick inte att göra om uppgiften till en sektion',
+        'task.convertToSectionCreatedIn': 'Sektionen ”{section}” skapades i {project}',
+        'task.convertToSectionUndoFailed': 'Det gick inte att ångra omvandlingen av uppgiften till en sektion.',
         'task.createProjectFromTask': 'Skapa projekt från uppgift',
         'task.duplicateFailed': 'Det gick inte att duplicera uppgiften',
         'task.promoteToProjectFailed': 'Det gick inte att skapa projekt från uppgiften',

@@ -8,11 +8,12 @@ import type { ProjectsSectionDragData } from './projects-view-dnd';
 
 export const getSectionHeaderId = (sectionId: string) => `project-section:${sectionId}`;
 
-export function SortableSectionHeader({ projectId, sectionId, label, disabled, children }: {
+export function SortableSectionHeader({ projectId, sectionId, label, disabled, highlighted = false, children }: {
     projectId: string;
     sectionId: string;
     label: string;
     disabled: boolean;
+    highlighted?: boolean;
     children: ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -23,7 +24,9 @@ export function SortableSectionHeader({ projectId, sectionId, label, disabled, c
     return (
         <div
             ref={setNodeRef}
-            className="flex items-start gap-1"
+            data-section-id={sectionId}
+            data-highlighted={highlighted || undefined}
+            className={cn('flex items-start gap-1 rounded', highlighted && 'ring-2 ring-inset ring-primary/70 bg-primary/5')}
             style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
         >
             {!disabled && (

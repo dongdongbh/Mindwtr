@@ -17,6 +17,7 @@ import {
     normalizeFocusTaskLimit,
     resolveFeatureFlags,
     tFallback,
+    formatI18nTemplate,
     collectFocusEligibilityTasks,
     getFocusStarBlockedText,
     isTaskActionable,
@@ -70,6 +71,7 @@ import { reportError } from '../lib/report-error';
 import { logInfo } from '../lib/app-log';
 import { registerUndoableAction } from '../lib/undo-registry';
 import { undoTaskCompletion } from '../lib/undo-task-completion';
+import { undoTaskToSection } from '../lib/undo-task-to-section';
 import { createSomedaySection } from '../lib/someday-section-actions';
 import { resolveNativeDateInputLocale } from '../lib/native-date-input-locale';
 import { getSystemDefaultLocale } from '../lib/system-locale';
@@ -923,18 +925,39 @@ export const TaskItem = memo(function TaskItem({
             const saveResult = await handleSubmit(undefined, { keepEditing: true });
             if (saveResult && !saveResult.success) return;
             const result = await convertTaskToSection(task.id);
-            if (!result.success) {
+            if (!result.success || !result.id) {
                 showToast(result.error || t('task.convertToSectionFailed'), 'error');
                 return;
             }
-            showToast(t('task.convertToSectionCreated'), 'success');
+            const sectionId = result.id;
+            const sourceId = task.id;
+            const state = useTaskStore.getState();
+            const section = state._allSections.find((item) => item.id === sectionId);
+            const projectId = section?.projectId ?? null;
+            const projectTitle = state._allProjects.find((item) => item.id === projectId)?.title ?? '';
+            const createdTaskIds = state._allTasks.filter((item) => item.sectionId === sectionId).map((item) => item.id);
+            const undo = registerUndoableAction(() => {
+                void undoTaskToSection(sourceId, sectionId, createdTaskIds, t)
+                    .catch((error) => reportError('Failed to undo task to section conversion', error));
+            });
+            showToast(
+                formatI18nTemplate(tFallback(t, 'task.convertToSectionCreatedIn', 'Created section "{section}" in {project}'), {
+                    section: section?.title ?? '',
+                    project: projectTitle,
+                }),
+                'success',
+                6000,
+                { label: t('common.undo'), onClick: undo },
+            );
             setEditingTaskId(null);
-            setTaskExpanded(task.id, false);
+            setTaskExpanded(sourceId, false);
+            setProjectView({ selectedProjectId: projectId, revealSectionId: sectionId });
+            dispatchNavigateEvent('projects');
         } catch (error) {
             reportError('Failed to convert task to a section', error);
             showToast(t('task.convertToSectionFailed'), 'error');
         }
-    }, [convertTaskToSection, effectiveReadOnly, handleSubmit, setEditingTaskId, setTaskExpanded, showToast, t, task.id]);
+    }, [convertTaskToSection, effectiveReadOnly, handleSubmit, setEditingTaskId, setProjectView, setTaskExpanded, showToast, t, task.id]);
     const handleOpenContextToken = useCallback((token: string) => {
         setHighlightTask(task.id);
         dispatchContextsTokenSelection(token);

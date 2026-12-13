@@ -498,6 +498,8 @@ export const esOverrides: Record<string, string> = {
 'task.convertToSection': "Convertir en sección",
 'task.convertToSectionCreated': "Sección creada a partir de la tarea",
 'task.convertToSectionFailed': "No se pudo convertir la tarea en una sección",
+'task.convertToSectionCreatedIn': "Sección «{section}» creada en {project}",
+'task.convertToSectionUndoFailed': "No se pudo deshacer la conversión de la tarea en sección.",
 'task.createProjectFromTask': "Crear proyecto a partir de tarea",
 'task.duplicateFailed': "No se pudo duplicar la tarea",
 'task.promoteToProjectFailed': "No se pudo crear el proyecto a partir de la tarea",

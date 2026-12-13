@@ -252,6 +252,7 @@ interface UiState {
     setBoardFilters: (partial: Partial<UiState['boardFilters']>) => void;
     projectView: {
         selectedProjectId: string | null;
+        revealSectionId?: string;
     };
     setProjectView: (partial: Partial<UiState['projectView']>) => void;
     projectLayouts: Record<string, ProjectLayout>;
