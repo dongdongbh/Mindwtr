@@ -18,6 +18,7 @@ import {
     SYNC_ENCRYPTION_STATE_KEY,
     SYNC_PATH_KEY,
 } from './sync-storage-keys';
+import type { AppData } from './types';
 
 
 const fastCrypto: SyncCryptoPrimitives = {
@@ -118,6 +119,7 @@ const createHarness = (
         dropboxClientId?: string;
         fetch?: typeof fetch;
         fenceOwnerId?: string;
+        readTrustedLocalData?: () => Promise<AppData>;
     } = {},
 ) => {
     const plain = new Map<string, string>(Object.entries(backend));
@@ -176,6 +178,7 @@ const createHarness = (
         webDavRequestOptions: () => ({}),
         getDropboxClientId: async () => options.dropboxClientId ?? '',
         runDropboxAuthorized: (_clientId, operation) => operation('token'),
+        readTrustedLocalData: options.readTrustedLocalData,
         fileSync,
     });
     const transitionLines = () => logs.filter((line) => line.message.includes('transition'));
@@ -351,6 +354,45 @@ describe('sync encryption service', () => {
         expect(fileSync.releaseLease).toHaveBeenCalledTimes(1);
         expect(state.syncEncryptionLocalState.read()).toMatchObject({ state: 'enabled' });
         expect(progress).toContain('documents');
+    });
+
+    it('finishes an interrupted upgrade on an already upgraded folder and logs the resume once', async () => {
+        const remoteLibrary = { tasks: [], projects: [], areas: [], sections: [], people: [], settings: {} };
+        const folder = createMemoryFolder({ 'data.json': encode(remoteLibrary) });
+        const { service, state, transitionLines } = createHarness(
+            { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' },
+            folder.port,
+            {
+                readTrustedLocalData: async () => ({
+                    ...remoteLibrary,
+                    tasks: [{
+                        id: 'desktop-only', title: 'Desktop edit', status: 'inbox', tags: [], contexts: [],
+                        createdAt: '2026-12-13T00:00:00Z', updatedAt: '2026-12-13T00:00:00Z',
+                    }],
+                }),
+            },
+        );
+        await service.enableSyncEncryption('correct horse');
+        const encrypted = folder.files.get('data.json.enc');
+        const resumeLines = () => transitionLines()
+            .filter((line) => line.extra.releaseCheck === 'v1.4.1/encryption-upgrade-resume-finished');
+
+        await service.upgradeSyncEncryption('correct horse');
+        expect(resumeLines()).toEqual([]);
+
+        await state.syncEncryptionLocalState.write({ ...state.syncEncryptionLocalState.read()!, incompleteTransition: 'upgrade' });
+        await state.flushSyncEncryptionLocalState();
+        await service.upgradeSyncEncryption('correct horse');
+
+        expect(folder.files.get('data.json.enc')).toBe(encrypted);
+        expect(state.syncEncryptionLocalState.read()).toMatchObject({ state: 'enabled' });
+        expect(state.syncEncryptionLocalState.read()?.incompleteTransition).toBeUndefined();
+        expect(resumeLines()).toEqual([{
+            level: 'info',
+            message: expect.any(String),
+            extra: expect.objectContaining({ outcome: 'finished-remote-upgraded', hadJournal: 'true' }),
+            force: true,
+        }]);
     });
 
     it('releases the lease when the folder cannot be opened', async () => {

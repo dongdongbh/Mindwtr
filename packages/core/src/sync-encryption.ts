@@ -1296,6 +1296,8 @@ export const summarizeUpgradeDocumentDiff = (
     };
 };
 
+export type SyncEncryptionUpgradeOutcome = 'upgraded' | 'already-upgraded' | 'finished-remote-upgraded';
+
 export const isLegacySyncPreservationName = (name: string): boolean => /^\.mindwtr-legacy-(?:[a-f0-9]{64}\.bin|inventory-[a-f0-9]{64}\.json\.enc)$/.test(name);
 
 export async function runUpgradeSyncEncryptionOverRemote(
@@ -1307,8 +1309,9 @@ export async function runUpgradeSyncEncryptionOverRemote(
     onProgress?: (progress: SyncEncryptionTransitionProgress) => void,
     prims: SyncCryptoPrimitives = defaultSyncCryptoPrimitives,
     upgradeOptions: SyncEncryptionUpgradeOptions = {},
-): Promise<void> {
+): Promise<SyncEncryptionUpgradeOutcome> {
     requireMatchingIncompleteTransition(localState, 'upgrade');
+    const resumingUpgrade = localState.read()?.incompleteTransition === 'upgrade';
     const local = await readTrustedLocalData();
     const parsedLocal = parseSyncDocument(local, 'local');
     if (!parsedLocal.ok) {
@@ -1352,8 +1355,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
     }
     const remoteTrusted = toRemoteSyncDocument(parsedRemote.data);
     const documentsEqual = areRemoteSyncDocumentsEqual(trusted, remoteTrusted);
-    const canCheckAlreadyUpgradedOnly = inspected.formatVersion === 2
-        && localState.read()?.incompleteTransition !== 'upgrade';
+    const canCheckAlreadyUpgradedOnly = inspected.formatVersion === 2;
     if (!documentsEqual && !upgradeOptions.allowTrustedLocalPublish && !canCheckAlreadyUpgradedOnly) {
         throw new SyncEncryptionReconciliationRequiredError(
             'reconcile all devices with this trusted local library before upgrading',
@@ -1389,16 +1391,23 @@ export async function runUpgradeSyncEncryptionOverRemote(
         if (read.bytes) requireExistingRemoteVersion(entry.name, read);
         snapshot.set(entry.name, read);
     }
-    const alreadyUpgraded = localState.read()?.incompleteTransition !== 'upgrade' && entries.every((entry) => {
+    const everyEntryFormat2 = entries.every((entry) => {
         const bytes = snapshot.get(entry.name)?.bytes;
         if (!bytes) return true;
         const header = inspectSyncArtifact(bytes);
         return header.kind === 'encrypted' && header.formatVersion === 2;
     });
-    if (alreadyUpgraded) {
+    const everyEntryOpensWithKey = async () => {
+        for (const entry of entries) {
+            const bytes = snapshot.get(entry.name)?.bytes;
+            if (bytes && !await triesDecryptEntry(bytes, material.key, prims, entry)) return false;
+        }
+        return true;
+    };
+    if (everyEntryFormat2 && (!resumingUpgrade || await everyEntryOpensWithKey())) {
         await keyCache.setKey(material.key);
         await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
-        return;
+        return resumingUpgrade ? 'finished-remote-upgraded' : 'already-upgraded';
     }
     if (!documentsEqual && !upgradeOptions.allowTrustedLocalPublish) {
         throw new SyncEncryptionReconciliationRequiredError(
@@ -1548,6 +1557,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
     await assertLocalUnchanged();
     await keyCache.setKey(material.key);
     await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
+    return 'upgraded';
 }
 
 export async function runProvideSyncEncryptionPassphraseOverRemote(

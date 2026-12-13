@@ -201,7 +201,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'scheduled', 'cancelled',
 
-    'keptAside', 'openedAsTarget', 'rewrappedWithOriginalName',
+    'keptAside', 'openedAsTarget', 'rewrappedWithOriginalName', 'hadJournal',
     'groups',
 
     'tagged', 'replaced', 'taggedRemoved',
@@ -451,6 +451,15 @@ describe('release diagnostics field names', () => {
             publishMode: 'trusted-local',
         };
         expect(sanitizeLogContext(upgradedReceipt)).toEqual(upgradedReceipt);
+    });
+
+    it('preserves the content-free resumed encryption upgrade receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/encryption-upgrade-resume-finished',
+            outcome: 'finished-remote-upgraded',
+            hadJournal: 'true',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });
 
     it('preserves Linux WebKit DMABUF startup diagnostics', () => {

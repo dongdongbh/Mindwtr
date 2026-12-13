@@ -32,6 +32,7 @@ import {
     runEnableSyncEncryptionLocalOnly,
     runEnableSyncEncryptionOverRemote,
     runUpgradeSyncEncryptionOverRemote,
+    type SyncEncryptionUpgradeOutcome,
     isLegacySyncPreservationName,
     runProvideSyncEncryptionPassphraseOverRemote,
     type SyncEncryptionKeyCachePort,
@@ -1135,8 +1136,9 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
                 if (!readTrusted) throw new Error('SYNC_ENCRYPTION_TRUSTED_LOCAL_REQUIRED');
                 const target = await requireTransitionTarget(null);
                 const publishMode = options.allowTrustedLocalPublish ? 'trusted-local' : 'strict';
+                let outcome: SyncEncryptionUpgradeOutcome;
                 try {
-                    await withTransitionDiagnostics('upgrade', options, (onProgress) =>
+                    outcome = await withTransitionDiagnostics('upgrade', options, (onProgress) =>
                         runWithFileTransitionLease(target, (port, releaseFence) =>
                             runWithRemoteMutationFence(port, (remote, keyCache, localState) =>
                                 runUpgradeSyncEncryptionOverRemote(passphrase, readTrusted, remote, keyCache,
@@ -1186,6 +1188,13 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
                 await location.invalidateCycleProofs();
                 await state.logSyncEncryptionEvent(SYNC_ENCRYPTION_LOG_EVENTS.transition,
                     { releaseCheck: 'v1.3.9/sync-artifact-context', format: '2', artifactKind: 'document', outcome: 'upgraded' });
+                if (outcome === 'finished-remote-upgraded') {
+                    await state.logSyncEncryptionEvent(SYNC_ENCRYPTION_LOG_EVENTS.transition, {
+                        releaseCheck: 'v1.4.1/encryption-upgrade-resume-finished',
+                        outcome,
+                        hadJournal: 'true',
+                    }, { level: 'info', force: true });
+                }
                 if (options.allowTrustedLocalPublish) {
                     await state.logSyncEncryptionEvent(SYNC_ENCRYPTION_LOG_EVENTS.transition, {
                         releaseCheck: 'v1.4.0/sync-encryption-upgrade-reconcile',

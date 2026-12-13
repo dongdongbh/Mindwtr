@@ -396,4 +396,58 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(f.writes).toHaveLength(writeCount);
         expect(f.statePort.read()?.state).toBe('enabled');
     });
+
+    it('finishes an interrupted upgrade locally when another device already upgraded every remote entry', async () => {
+        const f = await fixture();
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, f.remote, f.cache, f.statePort);
+        const beforeFiles = new Map(f.files);
+        const writeCount = f.writes.length;
+        await f.statePort.write({ state: 'enabled', incompleteTransition: 'upgrade' });
+        const savedKeys: Uint8Array[] = [];
+        const cache = { ...f.cache, setKey: async (key: Uint8Array) => { savedKeys.push(key); } };
+        const secondDeviceLocal: AppData = {
+            ...local,
+            tasks: [...local.tasks, {
+                id: 'desktop-only-task', title: 'Edited on desktop', status: 'inbox', tags: [], contexts: [],
+                createdAt: '2026-11-03T00:00:00Z', updatedAt: '2026-11-03T00:00:00Z',
+            }],
+        };
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => secondDeviceLocal, f.remote, cache, f.statePort))
+            .resolves.toBe('finished-remote-upgraded');
+        expect(f.files).toEqual(beforeFiles);
+        expect(f.writes).toHaveLength(writeCount);
+        expect(savedKeys).toEqual([f.material.key]);
+        expect(f.statePort.read()).toEqual({
+            state: 'enabled', discoveredSalt: bytesToHex(f.material.salt), discoveredParams: f.material.params,
+        });
+    });
+
+    it('keeps refusing an interrupted upgrade with differing documents while a remote entry is still format 1', async () => {
+        const f = await fixture();
+        const originalAttachment = f.files.get('attachments/file.txt');
+        f.files.set('data.json.enc', await encryptSyncArtifact(utf8(JSON.stringify(toRemoteSyncDocument(local))), f.material,
+            defaultSyncCryptoPrimitives, { kind: 'document' }));
+        await f.statePort.write({ state: 'enabled', incompleteTransition: 'upgrade' });
+        const diverged: AppData = { ...local, tasks: [{ ...local.tasks[0], title: 'Changed on desktop' }] };
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => diverged, f.remote, f.cache, f.statePort))
+            .rejects.toMatchObject({ details: { reason: 'document-mismatch', canPublishTrustedLocal: true } });
+        expect(f.writes).toEqual([]);
+        expect(f.files.get('attachments/file.txt')).toEqual(originalAttachment);
+        expect(f.statePort.read()?.incompleteTransition).toBe('upgrade');
+    });
+
+    it('keeps refusing an interrupted upgrade when a format 2 remote entry does not open with this key', async () => {
+        const f = await fixture();
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, f.remote, f.cache, f.statePort);
+        const foreign = await deriveSyncKeyMaterial('other phrase', f.material.salt, params);
+        f.files.set('attachments/file.txt', await encryptSyncArtifact(attachmentBytes, foreign, defaultSyncCryptoPrimitives,
+            { kind: 'attachment', cloudKey: 'attachments/file.txt' }));
+        const writeCount = f.writes.length;
+        await f.statePort.write({ state: 'enabled', incompleteTransition: 'upgrade' });
+        const diverged: AppData = { ...local, tasks: [{ ...local.tasks[0], title: 'Changed on desktop' }] };
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => diverged, f.remote, f.cache, f.statePort))
+            .rejects.toMatchObject({ details: { reason: 'document-mismatch' } });
+        expect(f.writes).toHaveLength(writeCount);
+        expect(f.statePort.read()?.incompleteTransition).toBe('upgrade');
+    });
 });

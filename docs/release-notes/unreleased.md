@@ -13,3 +13,4 @@ Changes collected since the latest stable release.
 - Desktop: the global Quick Add window opens on the display that has the mouse pointer. Before, on a Mac with a Retina screen and a second display, it could open on the second display while you worked on the first.
 
 - Desktop: page titles now have one size in every view. A project's name is no longer larger than the Inbox or Focus title, and the Board, Timeline, Search and context titles match them too.
+- Sync encryption: a device whose upgrade was interrupted, for example by a WebDAV timeout, can finish it again. Press Upgrade once more: if another device already upgraded the server, this device saves the key, resumes sync and merges the changes. Before, the retry kept asking to reconcile libraries and sync stayed paused (#1673).
