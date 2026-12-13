@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.gestures.scrollBy
@@ -345,6 +346,7 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
     var top by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableFloatStateOf(0f) }
 
+    val press = remember { MutableInteractionSource() }
     var lifted by remember { mutableStateOf<Held?>(null) }
     val held = lifted != null
     var finger by remember { mutableStateOf(Offset.Zero) }
@@ -401,7 +403,7 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
                         customActions = swipeActions.map { (side, label) -> CustomAccessibilityAction(label) { run(if (side == "left") "duplicate" else "trash"); true } } + moveActions
                     } else disabled()
                 }
-                .pointerInput(id, canEdit) { detectTapGestures { if (canEdit) model.openEditor(id) } }
+                .clickable(press, null, enabled = canEdit) { model.openEditor(id) }
                 .pointerInput(id, canEdit, "hold") {
                     if (!canEdit) return@pointerInput
                     detectDragGesturesAfterLongPress(
@@ -422,7 +424,7 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
                         side?.let { run(if (it == "left") "duplicate" else "trash") }
                     })
                 .graphicsLayer { translationX = swipe.value; translationY = lift; if (held && wide) alpha = 0.35f else if (held) { scaleX = 1.05f; scaleY = 1.05f; alpha = 0.85f } }
-                .shadow(if (held) 12.dp else 3.dp, shape).clip(shape).background(c.taskItemBg).rnBorder(1.dp, c.border, shape).padding(12.dp)) {
+                .shadow(if (held) 12.dp else 3.dp, shape).clip(shape).background(c.taskItemBg).focusHoverHighlight(press, shape).rnBorder(1.dp, c.border, shape).padding(12.dp)) {
                 CardFace(card)
             }
         }

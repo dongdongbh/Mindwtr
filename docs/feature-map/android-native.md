@@ -246,6 +246,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AdaptiveWindow.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MainActivity.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MoreSheet.kt`
 - Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AdaptiveWindowTest.kt`
 - Notes: The rules are RN's `apps/mobile/lib/adaptive-window.ts`: the rail needs a window 840 dp wide, 480 dp of usable height, and 600 dp left for content (more at a large font). The rail is 88 dp (104 dp above 1.15x font). A separating hinge read through `androidx.window` keeps the bottom bar on one side of a book-posture fold and the rail in the larger pane of a tabletop fold. In RTL the rail sits on the right.
+- Desktop windows (#1672): the same rules follow a resizable window (Android desktop windowing, Samsung pop-up view, DeX). Each resize recreates the activity and keeps the screen, scroll, open editor draft and open dialog. To try it on the S23: `settings put global enable_freeform_support 1`, `settings put global force_resizable_activities 1`, `wm density 160`, `am start --windowingMode 5 -n <package>/.MainActivity`, then `am task resize <taskId> <left> <top> <right> <bottom>`; undo with `settings delete global enable_freeform_support`, `settings put global force_resizable_activities 0`, `wm density reset`. With a keyboard, Tab and Shift+Tab move through the tabs, the header buttons and the rows; a focused tab has a tint ring, and a tab under a mouse pointer has a tint wash.
 
 ## Waiting For
 
@@ -319,7 +320,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 ## Board
 
 - Reach: Menu › Board. Five status columns, a search box, Clear, and Filters.
-- Shortcuts: In the stacked layout, swipe a card right past half to duplicate it; left past half to delete it (no question, no Undo, as in RN). Hold a card 180 ms to drag it to another column.
+- Shortcuts: In the stacked layout, swipe a card right past half to duplicate it; left past half to delete it (no question, no Undo, as in RN). Hold a card 180 ms to drag it to another column. With a hardware keyboard, Tab reaches each card and Enter or Space opens it; a focused card has a tint ring, and a card under a mouse pointer has a tint wash.
 - Selectors: `board`, `board-search`, `board-filters`, `board-column`, `board-card`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardModel.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/BoardLayout.kt`
 - Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/scripts/check-review-organize-device.mjs`, `packages/core/src/native-host-contract-board.test.ts`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/BoardLayoutTest.kt`

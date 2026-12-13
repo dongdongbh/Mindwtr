@@ -16,6 +16,8 @@ Changes collected since the latest stable release.
 
 - Desktop: the task editor shows the Status choices as one-click buttons again. When there is room, each button shows its name. In narrower places, such as the right column of the Pop-up editor, the buttons show only their icons, with the name of the selected status, and the status name appears when you point at an icon. If you drag the Pop-up divider to make the right column wide enough, the names come back, on the line under "Status". Only very narrow layouts keep the menu. The selected button shows its status color.
 
+- Android: in a desktop window (Android desktop mode, Samsung DeX or pop-up view) you can move through the app with a keyboard. Tab and Shift+Tab now reach Board cards, and Enter or Space opens the focused card. A focused tab or card shows a colored ring, and a tab or card under the mouse pointer is lightly shaded. Before, Board cards could only be opened with a tap or a click, and nothing showed which tab had keyboard focus.
+
 - Search: searching "Task" now finds a task written in styled letters such as "𝚃𝚊𝚜𝚔" or fullwidth "Ｔａｓｋ", and searching "𝚃𝚊𝚜𝚔" finds "Task". The matching letters are highlighted. Ligatures such as "ﬁ" match "fi" too. This works on desktop, Android and iOS.
 
 - Desktop: a large library now opens and saves faster. At 10,000 tasks the app is ready about 0.37 s sooner, and a new task is saved to disk about 1 s sooner.

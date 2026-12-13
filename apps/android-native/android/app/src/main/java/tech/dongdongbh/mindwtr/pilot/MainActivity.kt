@@ -542,6 +542,7 @@ internal fun Modifier.rnTabPress(selected: Boolean, onClick: () -> Unit): Modifi
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     return offset(y = (-2).dp).fade(if (pressed) 0.2f else 1f).selectable(selected, press, null, role = Role.Tab, onClick = onClick)
+        .focusHoverHighlight(press, RoundedCornerShape(12.dp))
 }
 
 

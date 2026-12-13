@@ -1,6 +1,13 @@
 package tech.dongdongbh.mindwtr.pilot
 
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.border
@@ -352,6 +359,22 @@ fun MindwtrTheme(reply: ThemeChoice.Reply?, content: @Composable () -> Unit) {
 fun Modifier.rnBorder(width: Dp, color: Color, shape: Shape): Modifier = border(width, color, shape).padding(width)
 
 fun selectedOptionBorder(selected: Boolean): Dp = if (selected) 2.dp else 1.dp
+
+
+@Composable
+fun Modifier.focusHoverHighlight(source: InteractionSource, shape: Shape): Modifier {
+    val focused by source.collectIsFocusedAsState()
+    val hovered by source.collectIsHoveredAsState()
+    val theme = LocalTheme.current
+    return drawWithContent {
+        if (hovered) drawOutline(shape.createOutline(size, layoutDirection, this), theme.tintWash)
+        drawContent()
+        if (focused) {
+            val ring = 2.dp.toPx()
+            inset(ring / 2) { drawOutline(shape.createOutline(size, layoutDirection, this), theme.colors.tint, style = Stroke(ring)) }
+        }
+    }
+}
 
 
 fun Modifier.rnBorderBottom(color: Color): Modifier = drawBehind {
