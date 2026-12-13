@@ -65,7 +65,7 @@ We chose a properties file because one line per key is easy to read for Gradle (
 
 The policy reads the Play track releases from `google-play-edit.py max-version-code`. It sorts each release like this:
 
-1. A release on `production` named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production, and an RN build can never reach the native production code.
+1. A release on `production` named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production. Once a native release is on production, the policy refuses every RN build that would go to Play.
 2. A release named `<version> native testing` on a testing track is a native RC. Only native RC publication uses this name.
 3. A release with a name the RN workflows have used is RN: a bare `<version>`, `<version> testing` (any version, for example `1.3.9-beta.1 testing`), `<version> stable <track>`, `<version> release candidate`, `<version> internal diagnostic <n>`, and `<version> (internal)`.
 4. Any other release is ignored when all its codes are at or below the highest production code. A release with no name and no codes is ignored too.

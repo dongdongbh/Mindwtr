@@ -103,12 +103,17 @@ test("native production from 1.4.0 counts as native, so later native releases st
   expect(bumpNative(165, 179, "1.4.1-rc.1", afterStable).nativeVersion).toBe(committed(180, "1.4.1-rc.1"));
 });
 
-test("React Native can never ship at or above native production", () => {
-  const releases = [release("production", "1.4.0", 179)];
-  expect(run(170, {}, releases).outputs.remote_max_code).toBe("0");
-  const above = run(180, {}, releases);
-  expect(above.status).toBe(1);
-  expect(above.stderr).toContain("would reach the native release candidate 179");
+test("React Native never goes to Play once native is on production", () => {
+  for (const releases of [[release("production", "1.4.0", 179)], [release("production", "1.3.9", 161), release("production", "1.4.0", 179)]]) {
+    for (const localCode of [170, 180]) {
+      const refused = run(localCode, {}, releases);
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain("Google Play production already holds the native app (versionCode 179)");
+      expect(refused.outputs.resolved_code).toBeUndefined();
+    }
+  }
+  expect(run(162, {}, [release("production", "1.3.9", 161), ...nativeRc(178, "1.4.0-rc.2")]).status).toBe(0);
+  expect(run(165, {}).status).toBe(0);
 });
 
 test("a Play maximum from release prep counts as any Play code, without the React Native lead", () => {

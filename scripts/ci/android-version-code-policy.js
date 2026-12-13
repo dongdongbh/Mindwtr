@@ -134,6 +134,14 @@ if (client === 'native') {
   process.exit(0);
 }
 
+const nativeProductionCode = Math.max(0, ...codesOf(releasesOfKind('native').filter((release) => release.track === 'production')));
+if (nativeProductionCode > 0) {
+  throw new Error(
+    `Google Play production already holds the native app (versionCode ${nativeProductionCode}). `
+    + `A React Native build never goes to Google Play after native ships stable; ship the fix as a native release.`
+  );
+}
+
 let resolvedCode = requestedCode ?? localCode;
 
 if (requestedCode !== null && !allowUntracked && requestedCode !== localCode) {
