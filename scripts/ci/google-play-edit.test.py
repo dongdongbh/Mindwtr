@@ -118,12 +118,13 @@ class TestingPromotionTransport(FakeTransport):
     def __init__(self) -> None:
         super().__init__()
         release = self.production_track["releases"][1]
-        release["name"] = "1.3.9"
+        release["name"] = "1.4.0"
         self.production_track["releases"] = [release]
         self.testing_tracks = [
-            {"track": name, "releases": [{"name": "1.3.8", "versionCodes": ["41"], "status": "completed"}]}
-            for name in ("beta", "internal")
+            {"track": name, "releases": [{"name": "1.4.0-rc.2", "versionCodes": ["41"], "status": "completed"}]}
+            for name in ("alpha", "beta", "internal", "wear:beta")
         ]
+        self.testing_tracks.append({"track": "qa"})
 
     def request(self, method: str, path: str, **options: object) -> object:
         if method == "GET" and path.endswith("/tracks"):
@@ -226,12 +227,13 @@ def make_plan(root: Path) -> dict[str, object]:
 
 
 class GooglePlayEditTest(unittest.TestCase):
-    def test_promotes_existing_rn_build_to_both_testing_tracks_without_upload_or_production_write(self) -> None:
+    def test_promotes_existing_build_to_every_used_testing_track_without_upload_or_production_write(self) -> None:
         transport = TestingPromotionTransport()
         before = json.loads(json.dumps(transport.production_track))
-        result = MODULE.promote_rn_testing("tech.dongdongbh.mindwtr", 42, transport, apply=True)
+        result = MODULE.promote_testing("tech.dongdongbh.mindwtr", 42, "1.4.0", transport, apply=True)
         writes = [call for call in transport.calls if call["method"] == "PUT"]
-        self.assertEqual([call["path"].rsplit("/", 1)[-1] for call in writes], ["beta", "internal"])
+        self.assertEqual([call["path"].rsplit("/", 1)[-1] for call in writes], ["alpha", "beta", "internal"])
+        self.assertEqual(result["emptyTracks"], ["qa"])
         for call in writes:
             release = call["json_body"]["releases"][0]
             self.assertEqual(release["versionCodes"], ["42"])
@@ -242,43 +244,45 @@ class GooglePlayEditTest(unittest.TestCase):
         self.assertFalse(any("/bundles" in call["path"] for call in transport.calls))
         self.assertTrue(result["committed"])
 
-    def test_rn_testing_inspection_and_already_promoted_build_do_not_commit(self) -> None:
+    def test_testing_inspection_and_already_promoted_build_do_not_commit(self) -> None:
         for already_promoted in (False, True):
             transport = TestingPromotionTransport()
             if already_promoted:
                 release = transport.production_track["releases"][0]
                 target = {field: release[field] for field in ("name", "versionCodes", "releaseNotes")}
                 target["status"] = "completed"
-                for track in transport.testing_tracks:
+                for track in transport.testing_tracks[:3]:
                     track["releases"] = [target]
-            result = MODULE.promote_rn_testing("tech.dongdongbh.mindwtr", 42, transport, apply=already_promoted)
+            result = MODULE.promote_testing("tech.dongdongbh.mindwtr", 42, "1.4.0", transport, apply=already_promoted)
             self.assertFalse(result["committed"])
             self.assertFalse(any(call["method"] == "PUT" or call["path"].endswith(":commit") for call in transport.calls))
             self.assertEqual(transport.calls[-1]["method"], "DELETE")
 
-    def test_rn_testing_refuses_newer_testing_builds_wrong_source_and_ambiguous_codes_before_writes(self) -> None:
-        for condition in ("newer", "wrong_version", "ambiguous", "missing"):
+    def test_testing_refuses_newer_testing_builds_wrong_source_and_ambiguous_codes_before_writes(self) -> None:
+        for condition in ("newer", "wrong_version", "prerelease", "ambiguous", "missing"):
             with self.subTest(condition=condition):
                 transport = TestingPromotionTransport()
                 source = transport.production_track["releases"][0]
                 if condition == "newer":
                     transport.testing_tracks[1]["releases"][0]["versionCodes"] = ["43"]
                 elif condition == "wrong_version":
-                    source["name"] = "1.3.10"
+                    source["name"] = "1.3.9"
+                elif condition == "prerelease":
+                    source["name"] = "1.4.0-rc.2"
                 elif condition == "ambiguous":
                     source["versionCodes"] = ["42", "41"]
                 else:
                     source["versionCodes"] = ["41"]
                 with self.assertRaises(MODULE.GooglePlayApiError):
-                    MODULE.promote_rn_testing("tech.dongdongbh.mindwtr", 42, transport, apply=True)
+                    MODULE.promote_testing("tech.dongdongbh.mindwtr", 42, source["name"] if condition == "prerelease" else "1.4.0", transport, apply=True)
                 self.assertFalse(any(call["method"] == "PUT" or call["path"].endswith(":commit") for call in transport.calls))
-                self.assertEqual(transport.calls[-1]["method"], "DELETE")
+                self.assertEqual([call["method"] for call in transport.calls[-1:]], [] if condition == "prerelease" else ["DELETE"])
 
-    def test_rn_testing_unknown_commit_is_not_retried(self) -> None:
+    def test_testing_unknown_commit_is_not_retried(self) -> None:
         transport = TestingPromotionTransport()
         transport.timeout_commit = True
         with self.assertRaises(MODULE.CommitOutcomeUnknown):
-            MODULE.promote_rn_testing("tech.dongdongbh.mindwtr", 42, transport, apply=True)
+            MODULE.promote_testing("tech.dongdongbh.mindwtr", 42, "1.4.0", transport, apply=True)
         self.assertEqual(sum(call["path"].endswith(":commit") for call in transport.calls), 1)
 
     def test_transport_uses_one_fixed_host_without_redirects_and_streams_auth_body(self) -> None:
