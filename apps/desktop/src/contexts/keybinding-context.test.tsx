@@ -367,6 +367,8 @@ describe('KeybindingProvider (vim)', () => {
 
         fireEvent.keyDown(window, { key: '?' });
         expect(queryByRole('dialog')).not.toBeNull();
+        expect(queryByRole('combobox')).toHaveFocus();
+        expect(queryByRole('combobox')).toHaveValue('');
 
         fireEvent.keyDown(window, { key: '?' });
         await waitFor(() => expect(queryByRole('dialog')).toBeNull());

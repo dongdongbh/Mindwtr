@@ -263,7 +263,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Shortcuts: `?` (Vim, Standard), `Ctrl+H` or `Ctrl+?` (Emacs). `Ctrl+,` (`Cmd+,`) opens Settings.
 - Code: `apps/desktop/src/components/KeybindingHelpModal.tsx`
 - Checks: `e2e/ui-simplification.spec.ts`, `apps/desktop/src/components/KeybindingHelpModal.test.tsx`
-- Notes: The modal lists only shortcuts for the current Keybinding Style.
+- Notes: The modal lists only shortcuts for the current Keybinding Style. It opens with its search field focused; typing filters rows by label or keys (any word order, any case, in the current language), the arrow keys move the highlight, and `Esc` closes it. `?` closes the modal while the field is empty and types a `?` once the field has text. Rows are a reference only: `Enter` does not run the highlighted shortcut.
 
 ## Task editor
 

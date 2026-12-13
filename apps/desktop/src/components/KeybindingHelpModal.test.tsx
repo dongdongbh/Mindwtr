@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { KeybindingHelpModal } from './KeybindingHelpModal';
 import { GLOBAL_QUICK_ADD_SHORTCUT_DEFAULT } from '../lib/global-quick-add-shortcut';
 
@@ -66,5 +66,53 @@ describe('KeybindingHelpModal', () => {
 
         expect(getByText('S').parentElement).toHaveTextContent("Add to today's focus");
         expect(getByText('F2').parentElement).toHaveTextContent('Rename task');
+    });
+
+    it('focuses an empty search field when it opens', () => {
+        const { getByRole } = renderModal('vim');
+        const search = getByRole('combobox', { name: 'common.search' });
+
+        expect(search).toHaveFocus();
+        expect(search).toHaveValue('');
+    });
+
+    it('filters shortcuts by label or keys, ignoring case and word order', () => {
+        const { getByRole, queryByText, getByText } = renderModal('vim');
+        const search = getByRole('combobox', { name: 'common.search' });
+
+        fireEvent.change(search, { target: { value: 'QUICK global' } });
+        expect(getByText('Global quick add')).toBeInTheDocument();
+        expect(queryByText('In-app quick add')).not.toBeInTheDocument();
+        expect(queryByText('keybindings.section.taskList')).not.toBeInTheDocument();
+
+        fireEvent.change(search, { target: { value: 'gT' } });
+        expect(getByText('Go to Trash')).toBeInTheDocument();
+        expect(queryByText('keybindings.goInbox')).not.toBeInTheDocument();
+    });
+
+    it('shows no matches when nothing fits the search', () => {
+        const { getByRole, getByText, queryAllByRole } = renderModal('vim');
+
+        fireEvent.change(getByRole('combobox', { name: 'common.search' }), { target: { value: 'zzzz-nothing' } });
+
+        expect(queryAllByRole('option')).toHaveLength(0);
+        expect(getByText('common.noMatches')).toBeInTheDocument();
+    });
+
+    it('moves the highlight through the filtered list with the arrow keys', () => {
+        const { getByRole, getAllByRole } = renderModal('vim');
+        const search = getByRole('combobox', { name: 'common.search' });
+        fireEvent.change(search, { target: { value: 'quick add' } });
+        const options = getAllByRole('option');
+        expect(options.length).toBeGreaterThan(1);
+        expect(options[0]).toHaveAttribute('aria-selected', 'true');
+
+        fireEvent.keyDown(search, { key: 'ArrowDown' });
+        expect(getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
+        expect(search).toHaveAttribute('aria-activedescendant', getAllByRole('option')[1].id);
+
+        fireEvent.keyDown(search, { key: 'ArrowUp' });
+        fireEvent.keyDown(search, { key: 'ArrowUp' });
+        expect(getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
     });
 });

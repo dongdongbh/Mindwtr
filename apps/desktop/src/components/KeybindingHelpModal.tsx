@@ -1,8 +1,9 @@
-import { useId } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { QUICK_ADD_STATUS_COMMANDS, resolveFeatureFlags, useTaskStore } from '@mindwtr/core';
 import { KeybindingStyle } from '../contexts/keybinding-context';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from './ui/Dialog';
 import { useAppLockStore } from '../lib/app-lock';
+import { cn } from '../lib/utils';
 import {
     type GlobalQuickAddShortcutSetting,
     formatGlobalQuickAddShortcutForDisplay,
@@ -22,6 +23,17 @@ type HelpItem = {
     fallbackLabel?: string;
 };
 
+type HelpSection = {
+    titleKey: string;
+    items: HelpItem[];
+    showsSyntax?: boolean;
+};
+
+function matchesQuery(terms: string[], label: string, keys: string): boolean {
+    const haystack = `${label} ${keys}`.toLocaleLowerCase();
+    return terms.every((term) => haystack.includes(term));
+}
+
 export function KeybindingHelpModal({
     style,
     onClose,
@@ -30,6 +42,8 @@ export function KeybindingHelpModal({
     t,
 }: KeybindingHelpModalProps) {
     const titleId = useId();
+    const [query, setQuery] = useState('');
+    const [highlightedIndex, setHighlightedIndex] = useState(0);
     const prioritiesEnabled = useTaskStore((state) => resolveFeatureFlags(state.settings).priorities);
     const timelineEnabled = useTaskStore((state) => resolveFeatureFlags(state.settings).timeline);
     const appLockEnabled = useAppLockStore((state) => state.enabled);
@@ -182,60 +196,108 @@ export function KeybindingHelpModal({
         return item.fallbackLabel ?? translated;
     };
 
+    const sections: HelpSection[] = [
+        { titleKey: 'keybindings.section.global', items: globalItems },
+        { titleKey: 'keybindings.section.taskList', items: listItems },
+        { titleKey: 'keybindings.section.quickAddSyntax', items: quickAddSyntax, showsSyntax: true },
+    ];
+    const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    let matchCount = 0;
+    const visibleSections = sections
+        .map((section) => ({
+            ...section,
+            entries: section.items
+                .map((item) => ({ item, label: resolveItemLabel(item) }))
+                .filter(({ item, label }) => matchesQuery(terms, label, item.keys))
+                .map((entry) => ({ ...entry, index: matchCount++ })),
+        }))
+        .filter((section) => section.entries.length > 0);
+    const activeIndex = Math.min(highlightedIndex, matchCount - 1);
+    const optionId = (index: number) => `${titleId}-option-${index}`;
+    const listId = `${titleId}-list`;
+
+    useEffect(() => {
+        if (activeIndex < 0) return;
+        document.getElementById(optionId(activeIndex))?.scrollIntoView?.({ block: 'nearest' });
+    });
+
+    const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (matchCount === 0) return;
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            setHighlightedIndex(Math.min(matchCount - 1, Math.max(0, activeIndex + step)));
+            return;
+        }
+        if (event.key === '?' && query) event.stopPropagation();
+    };
+
     return (
         <Dialog
             onClose={onClose}
             labelledBy={titleId}
             panelClassName="max-w-2xl mx-4 max-h-[80vh] bg-card rounded-lg border-border shadow-xl"
         >
-            <DialogHeader className="p-6 border-b border-border flex items-center justify-between">
-                <div>
-                    <h3 id={titleId} className="text-xl font-semibold">{t('keybindings.helpTitle')}</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        {t('keybindings.helpSubtitle')}
-                    </p>
+            <DialogHeader className="p-6 border-b border-border space-y-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h3 id={titleId} className="text-xl font-semibold">{t('keybindings.helpTitle')}</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                            {t('keybindings.helpSubtitle')}
+                        </p>
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                        {t('keybindings.styleLabel')}: <span className="font-medium text-foreground">{t(`keybindings.style.${style}`)}</span>
+                    </div>
                 </div>
-                <div className="text-sm text-muted-foreground">
-                    {t('keybindings.styleLabel')}: <span className="font-medium text-foreground">{t(`keybindings.style.${style}`)}</span>
-                </div>
+                <input
+                    type="text"
+                    autoFocus
+                    value={query}
+                    onChange={(event) => {
+                        setQuery(event.target.value);
+                        setHighlightedIndex(0);
+                    }}
+                    onKeyDown={handleSearchKeyDown}
+                    placeholder={t('common.search')}
+                    aria-label={t('common.search')}
+                    role="combobox"
+                    aria-expanded={matchCount > 0}
+                    aria-controls={listId}
+                    aria-autocomplete="list"
+                    aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
+                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                />
             </DialogHeader>
 
             <DialogBody className="p-6 flex-1 space-y-6">
-                <div>
-                    <h4 className="font-medium mb-3">{t('keybindings.section.global')}</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {globalItems.map((item, index) => (
-                            <div key={`${item.labelKey}-${index}`} className="flex items-center justify-between bg-muted/30 rounded-md px-3 py-2">
-                                <code className="text-xs bg-muted px-2 py-0.5 rounded">{item.keys}</code>
-                                <span className="text-sm">{resolveItemLabel(item)}</span>
+                <div id={listId} role="listbox" aria-labelledby={titleId} className="space-y-6">
+                    {visibleSections.map((section) => (
+                        <div key={section.titleKey} role="group" aria-labelledby={`${titleId}-${section.titleKey}`}>
+                            <h4 id={`${titleId}-${section.titleKey}`} className="font-medium mb-3">{t(section.titleKey)}</h4>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {section.entries.map(({ item, label, index }) => (
+                                    <div
+                                        key={`${section.titleKey}-${index}`}
+                                        id={optionId(index)}
+                                        role="option"
+                                        aria-selected={index === activeIndex}
+                                        className={cn(
+                                            'flex items-center justify-between gap-3 rounded-md px-3 py-2',
+                                            index === activeIndex ? 'bg-primary/10 ring-1 ring-primary/40' : 'bg-muted/30',
+                                        )}
+                                    >
+                                        <code className={cn('text-xs bg-muted px-2 py-0.5 rounded', section.showsSyntax && 'whitespace-nowrap overflow-x-auto')}>{item.keys}</code>
+                                        <span className={cn('text-sm', section.showsSyntax && 'text-right shrink-0')}>{label}</span>
+                                    </div>
+                                ))}
                             </div>
-                        ))}
-                    </div>
+                        </div>
+                    ))}
                 </div>
-
-                <div>
-                    <h4 className="font-medium mb-3">{t('keybindings.section.taskList')}</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {listItems.map((item) => (
-                            <div key={item.keys} className="flex items-center justify-between bg-muted/30 rounded-md px-3 py-2">
-                                <code className="text-xs bg-muted px-2 py-0.5 rounded">{item.keys}</code>
-                                <span className="text-sm">{resolveItemLabel(item)}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                <div>
-                    <h4 className="font-medium mb-3">{t('keybindings.section.quickAddSyntax')}</h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {quickAddSyntax.map((item) => (
-                            <div key={item.keys} className="flex items-center justify-between gap-3 bg-muted/30 rounded-md px-3 py-2">
-                                <code className="text-xs bg-muted px-2 py-0.5 rounded whitespace-nowrap overflow-x-auto">{item.keys}</code>
-                                <span className="text-sm text-right shrink-0">{resolveItemLabel(item)}</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                {matchCount === 0 && (
+                    <p className="text-sm text-muted-foreground">{t('common.noMatches')}</p>
+                )}
 
                 <p className="text-xs text-muted-foreground">
                     {t('nav.settings')}: {t('keybindings.styleLabel')} • {t('keybindings.style.standard')} / {t('keybindings.style.vim')} / {t('keybindings.style.emacs')} ({currentView})
