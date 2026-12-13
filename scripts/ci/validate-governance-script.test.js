@@ -16,7 +16,6 @@ const GOVERNANCE_COMMANDS = [
   "node scripts/ci/validate-workflow-json-newlines.js",
   "node scripts/ci/check-package-lock-sync.js packages/core/package.json packages/core/package-lock.json --check-overrides",
   "node scripts/ci/check-package-lock-sync.js apps/desktop/package.json apps/desktop/package-lock.json --check-overrides",
-  "node scripts/ci/check-mobile-foss-lock-sync.js",
   "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run",
   "python3 scripts/ci/prepare-google-play-listing-metadata.test.py",
   "python3 scripts/ci/prepare-google-play-listing-metadata.py",
@@ -44,6 +43,7 @@ test("CI and verify run the same governance script", () => {
 
 test("the governance script keeps the CI commands in order", () => {
   const script = readFileSync("scripts/ci/governance.sh", "utf8");
+  expect(script).not.toContain("check-mobile-foss-lock-sync.js");
   let previous = -1;
   for (const command of GOVERNANCE_COMMANDS) {
     const index = script.indexOf(command, previous + 1);

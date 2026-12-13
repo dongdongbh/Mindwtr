@@ -14,7 +14,7 @@ on:
       - "package.json"
       - "packages/*/package.json"
       - "scripts/ci/validate-dependency-audit.test.js"
-      - "scripts/ci/validate-mobile-npm-audit.js"
+      - "scripts/ci/frozen-rn-audit-ignores.js"
       - "scripts/ci/validate-npm-audit.js"
       - "scripts/ci/audit-build-tool-topology.json"
       - "scripts/ci/check-audit-exception-upstreams.js"
@@ -32,7 +32,7 @@ on:
       - "package.json"
       - "packages/*/package.json"
       - "scripts/ci/validate-dependency-audit.test.js"
-      - "scripts/ci/validate-mobile-npm-audit.js"
+      - "scripts/ci/frozen-rn-audit-ignores.js"
       - "scripts/ci/validate-npm-audit.js"
       - "scripts/ci/audit-build-tool-topology.json"
       - "scripts/ci/check-audit-exception-upstreams.js"
@@ -73,18 +73,11 @@ jobs:
       - name: Audit Bun dependencies
         run: |
           set -euo pipefail
-
-
-
-
-
-
-
-
-
-
-
+          bun audit --json > "$RUNNER_TEMP/bun-audit.json" || true
+          bun scripts/ci/frozen-rn-audit-ignores.js "$RUNNER_TEMP/bun-audit.json" > "$RUNNER_TEMP/frozen-rn-ignores.txt"
+          mapfile -t frozen_rn_ignores < "$RUNNER_TEMP/frozen-rn-ignores.txt"
           if ! bun audit \
+            "${frozen_rn_ignores[@]}" \
             --ignore=GHSA-5p2g-fcmc-qvqq \
             --ignore=GHSA-w3rx-r6r6-pgpr \
             --ignore=GHSA-3g3m-2fjr-6pw4 \
@@ -123,12 +116,6 @@ jobs:
           desktop_audit_report="$RUNNER_TEMP/desktop-npm-audit.json"
           if ! npm audit --prefix apps/desktop --audit-level=low --json > "$desktop_audit_report"; then
             bun scripts/ci/validate-npm-audit.js "$desktop_audit_report" desktop
-          fi
-          mobile_audit_report="$RUNNER_TEMP/mobile-npm-audit.json"
-          if ! npm audit --prefix apps/mobile --audit-level=low --json > "$mobile_audit_report"; then
-
-
-            bun scripts/ci/validate-mobile-npm-audit.js "$mobile_audit_report"
           fi
           npm audit --prefix packages/core --audit-level=low
           eas_audit_report="$RUNNER_TEMP/eas-npm-audit.json"

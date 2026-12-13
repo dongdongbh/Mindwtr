@@ -43,7 +43,6 @@ main() {
   package_lock_sync() {
     node scripts/ci/check-package-lock-sync.js packages/core/package.json packages/core/package-lock.json --check-overrides
     node scripts/ci/check-package-lock-sync.js apps/desktop/package.json apps/desktop/package-lock.json --check-overrides
-    node scripts/ci/check-mobile-foss-lock-sync.js
   }
   run "Package-lock override sync check" node -- package_lock_sync
   run "EAS CLI lock install check" npm -- npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run

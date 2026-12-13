@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { validateMobileAuditReport } from "./validate-mobile-npm-audit.js";
 import { AUDIT_EXCEPTIONS, validateBunAuditTopology, validateNpmAuditTopology, validateNpmAuditReport } from "./validate-npm-audit.js";
 import { UPSTREAM_GUARDS, bunLockedVersions, unwatchedLockedVersions, upstreamGuardFailure } from "./check-audit-exception-upstreams.js";
+import { FROZEN_REACT_NATIVE_WORKSPACE, NATIVE_APP_PACKAGES_FROM_FROZEN_WORKSPACE, frozenReactNativeIgnores, shippedPackageNames } from "./frozen-rn-audit-ignores.js";
 
 const rootRequire = createRequire(import.meta.url);
 
@@ -61,7 +62,7 @@ const REQUIRED_PULL_REQUEST_PATHS = [
   "package.json",
   "packages/*/package.json",
   "scripts/ci/validate-dependency-audit.test.js",
-  "scripts/ci/validate-mobile-npm-audit.js",
+  "scripts/ci/frozen-rn-audit-ignores.js",
   "scripts/ci/validate-npm-audit.js",
   "scripts/ci/audit-build-tool-topology.json",
   "scripts/ci/check-audit-exception-upstreams.js",
@@ -201,15 +202,47 @@ test("every tracked npm package lock triggers and runs its own audit", () => {
     /npm audit --prefix ([^\s]+) --audit-level=low/g,
   )].map((match) => match[1]).sort();
   expect(auditedPrefixes).toEqual(
-    TRACKED_NPM_LOCKFILES.map((lockfile) => dirname(lockfile)).sort(),
+    TRACKED_NPM_LOCKFILES.map((lockfile) => dirname(lockfile)).filter((prefix) => prefix !== FROZEN_REACT_NATIVE_WORKSPACE).sort(),
   );
+  expect(workflow).not.toContain("npm audit --prefix apps/mobile");
+  expect(workflow).not.toContain("validate-mobile-npm-audit.js");
+});
 
-  expect(workflow).toContain(
-    'npm audit --prefix apps/mobile --audit-level=low --json > "$mobile_audit_report"',
-  );
-  expect(workflow).toContain(
-    'bun scripts/ci/validate-mobile-npm-audit.js "$mobile_audit_report"',
-  );
+test("Bun audit excuses only advisories that reach nothing but the frozen React Native workspace", () => {
+  const step = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8")).jobs["bun-audit"].steps
+    .find((candidate) => candidate.name === "Audit Bun dependencies").run;
+  expect(step).toContain('bun audit --json > "$RUNNER_TEMP/bun-audit.json" || true');
+  expect(step).toContain('bun scripts/ci/frozen-rn-audit-ignores.js "$RUNNER_TEMP/bun-audit.json" > "$RUNNER_TEMP/frozen-rn-ignores.txt"');
+  expect(step.indexOf("frozen-rn-audit-ignores.js")).toBeLessThan(step.indexOf("if ! bun audit"));
+  expect(step).toContain('"${frozen_rn_ignores[@]}"');
+
+  const cssWhat = [1, 2].map((n) => ({ url: `https://github.com/advisories/GHSA-cssw-hat${n}-000${n}` }));
+  const report = { "css-what": cssWhat, hono: [{ url: "https://github.com/advisories/GHSA-hono-0000-0001" }] };
+  expect(frozenReactNativeIgnores(report, bunLock())).toEqual(cssWhat.map((advisory, index) => ({
+    name: "css-what", id: `GHSA-cssw-hat${index + 1}-000${index + 1}`,
+  })));
+  for (const workspace of ["apps/desktop", "packages/core", "apps/cloud", "apps/mcp-server", ""]) {
+    const lock = bunLock();
+    lock.workspaces[workspace].dependencies = { ...lock.workspaces[workspace].dependencies, "react-native-svg": "15.12.1" };
+    expect(frozenReactNativeIgnores(report, lock)).toEqual([]);
+  }
+  const transitive = bunLock();
+  transitive.packages.hono[2] = { ...transitive.packages.hono[2], dependencies: { ...transitive.packages.hono[2]?.dependencies, "css-select": "^5.1.0" } };
+  expect(frozenReactNativeIgnores(report, transitive)).toEqual([]);
+  expect(() => frozenReactNativeIgnores({ "css-what": [{ url: "https://evil.example/GHSA-cssw-hat1-0001" }] }, bunLock())).toThrow(/without a GHSA URL/);
+  expect(frozenReactNativeIgnores({ "whisper.rn": [{ url: "https://github.com/advisories/GHSA-whis-per0-0001" }] }, bunLock())).toEqual([]);
+});
+
+test("every node_modules package a native build reads counts as shipped in the Bun audit", () => {
+  const shipped = shippedPackageNames(bunLock());
+  const nativeBuildFiles = [
+    ...execFileSync("git", ["ls-files", ".github/workflows/release-*.yml", "apps/ios-native/scripts", "apps/android-native/android"], { encoding: "utf8" })
+      .trim().split("\n").filter((path) => /\.(ya?ml|sh|py|kts)$|CMakeLists\.txt$/.test(path)),
+  ];
+  const packages = new Set(nativeBuildFiles.flatMap((path) => [...readFileSync(path, "utf8")
+    .matchAll(/node_modules\/((?:@[\w.-]+\/)?[\w.-]+)/g)].map((match) => match[1]).filter((name) => name !== ".bin")));
+  expect([...packages].sort()).toEqual([...NATIVE_APP_PACKAGES_FROM_FROZEN_WORKSPACE].sort());
+  for (const name of packages) expect([name, shipped.has(name)]).toEqual([name, true]);
 });
 
 const advisory = (name, id, range, severity) => ({
@@ -538,21 +571,19 @@ test("every locked glob and minimatch consumer in bun.lock sits inside a guarded
   ]);
 });
 
-test("the desktop, mobile, eas and android-native npm audits each run through their exact validator profile", () => {
+test("the desktop, eas and android-native npm audits each run through their exact validator profile", () => {
   const run = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8")).jobs["bun-audit"].steps
     .find((step) => step.name === "Audit shipped npm package locks").run;
   for (const line of [
     'npm audit --prefix apps/desktop --audit-level=low --json > "$desktop_audit_report"',
     'bun scripts/ci/validate-npm-audit.js "$desktop_audit_report" desktop',
-    'npm audit --prefix apps/mobile --audit-level=low --json > "$mobile_audit_report"',
-    'bun scripts/ci/validate-mobile-npm-audit.js "$mobile_audit_report"',
     "npm audit --prefix packages/core --audit-level=low\n",
     'npm audit --prefix tools/eas-cli --audit-level=low --json > "$eas_audit_report"',
     'bun scripts/ci/validate-npm-audit.js "$eas_audit_report" eas',
     'npm audit --prefix apps/android-native/build-tools --audit-level=low --json > "$android_native_audit_report"',
     'bun scripts/ci/validate-npm-audit.js "$android_native_audit_report" android-native',
   ]) expect(run).toContain(line);
-  expect(run.match(/validate-(?:mobile-)?npm-audit\.js/g)).toHaveLength(4);
+  expect(run.match(/validate-(?:mobile-)?npm-audit\.js/g)).toHaveLength(3);
 });
 
 test("topology closure follows peer dependencies", () => {
