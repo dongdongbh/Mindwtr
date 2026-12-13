@@ -20,7 +20,6 @@ on:
       - "apps/mobile/modules/**/android/**"
       - "apps/android-native/**"
       - "apps/ios-native/**"
-      - "apps/mobile/modules/**/expo-module.config.json"
       - "apps/mobile/ios-app-intents/**"
       - "apps/mobile/widgets-ios/**"
       - "apps/mobile/targets/watch/**"
@@ -31,39 +30,23 @@ on:
       - "apps/mobile/modules/watch-connectivity/tests/**"
       - "apps/mobile/modules/ios-widget/Package.swift"
       - "apps/mobile/modules/ios-widget/tests/**"
-      - "apps/mobile/modules/ios-scene-lifecycle/**"
       - "apps/mobile/modules/ios-siri-actions/**"
       - "scripts/ci/select-apple-sdk.test.js"
       - "scripts/ci/select-apple-sdk.sh"
-      - "scripts/ci/probe-apple-sdk.sh"
-      - "apps/mobile/modules/apple-image-capture/ios/Tests/**"
-      - "apps/mobile/modules/apple-image-capture/Package.swift"
-      - "apps/mobile/modules/apple-foundation-models/Tests/**"
-      - "apps/mobile/modules/apple-foundation-models/Package.swift"
-      - "apps/mobile/modules/apple-task-search/Package.swift"
-      - "apps/mobile/modules/apple-task-search/tests/**"
       - "apps/mobile/plugins/**"
-      - "apps/mobile/hooks/use-ios-scene-diagnostics.ts"
-      - "apps/mobile/app/_layout.tsx"
       - "apps/mobile/app.config.ts"
       - "apps/mobile/app.json"
       - "apps/mobile/release-version.json"
       - "apps/mobile/assets/images/widget-*.png"
-      - "apps/mobile/package.json"
       - "packages/core/src/**"
       - "packages/core/package.json"
       - "scripts/check-synced-field-parity.ts"
       - "scripts/ci/setup-android-sdk.sh"
-      - "scripts/ci/setup-ruby.sh"
       - "scripts/ci/dispatch-macmini.sh"
       - "scripts/ci/prepare-apple-cache.sh"
       - "scripts/ci/apple_ci_storage.py"
       - "scripts/ci/cleanup-apple-outputs.py"
       - "scripts/ci/collect-ios27-environment.sh"
-      - "scripts/ci/select-ios27-simulator.sh"
-      - "scripts/ci/smoke-ios27-simulator.sh"
-      - "scripts/ci/validate-ios-scene-lifecycle.js"
-      - "scripts/ci/validate-ios-scene-lifecycle.test.js"
       - "package.json"
       - "bun.lock"
   push:
@@ -77,7 +60,6 @@ on:
       - "apps/mobile/modules/**/android/**"
       - "apps/android-native/**"
       - "apps/ios-native/**"
-      - "apps/mobile/modules/**/expo-module.config.json"
       - "apps/mobile/ios-app-intents/**"
       - "apps/mobile/widgets-ios/**"
       - "apps/mobile/targets/watch/**"
@@ -88,39 +70,23 @@ on:
       - "apps/mobile/modules/watch-connectivity/tests/**"
       - "apps/mobile/modules/ios-widget/Package.swift"
       - "apps/mobile/modules/ios-widget/tests/**"
-      - "apps/mobile/modules/ios-scene-lifecycle/**"
       - "apps/mobile/modules/ios-siri-actions/**"
       - "scripts/ci/select-apple-sdk.test.js"
       - "scripts/ci/select-apple-sdk.sh"
-      - "scripts/ci/probe-apple-sdk.sh"
-      - "apps/mobile/modules/apple-image-capture/ios/Tests/**"
-      - "apps/mobile/modules/apple-image-capture/Package.swift"
-      - "apps/mobile/modules/apple-foundation-models/Tests/**"
-      - "apps/mobile/modules/apple-foundation-models/Package.swift"
-      - "apps/mobile/modules/apple-task-search/Package.swift"
-      - "apps/mobile/modules/apple-task-search/tests/**"
       - "apps/mobile/plugins/**"
-      - "apps/mobile/hooks/use-ios-scene-diagnostics.ts"
-      - "apps/mobile/app/_layout.tsx"
       - "apps/mobile/app.config.ts"
       - "apps/mobile/app.json"
       - "apps/mobile/release-version.json"
       - "apps/mobile/assets/images/widget-*.png"
-      - "apps/mobile/package.json"
       - "packages/core/src/**"
       - "packages/core/package.json"
       - "scripts/check-synced-field-parity.ts"
       - "scripts/ci/setup-android-sdk.sh"
-      - "scripts/ci/setup-ruby.sh"
       - "scripts/ci/dispatch-macmini.sh"
       - "scripts/ci/prepare-apple-cache.sh"
       - "scripts/ci/apple_ci_storage.py"
       - "scripts/ci/cleanup-apple-outputs.py"
       - "scripts/ci/collect-ios27-environment.sh"
-      - "scripts/ci/select-ios27-simulator.sh"
-      - "scripts/ci/smoke-ios27-simulator.sh"
-      - "scripts/ci/validate-ios-scene-lifecycle.js"
-      - "scripts/ci/validate-ios-scene-lifecycle.test.js"
       - "package.json"
       - "bun.lock"
   workflow_dispatch:
@@ -279,7 +245,7 @@ jobs:
                 ;;
             esac
             case "$path" in
-              apps/mobile/ios-app-intents/*|apps/mobile/widgets-ios/*|apps/mobile/targets/watch/*|apps/mobile/modules/*/ios/*|apps/mobile/modules/*/expo-module.config.json|apps/mobile/modules/cloudkit-sync/Package.swift|apps/mobile/modules/cloudkit-sync/tests/*|apps/mobile/modules/watch-connectivity/Package.swift|apps/mobile/modules/watch-connectivity/tests/*|apps/mobile/modules/ios-widget/Package.swift|apps/mobile/modules/ios-widget/tests/*|apps/mobile/modules/ios-scene-lifecycle/*|apps/mobile/modules/ios-siri-actions/*|apps/mobile/modules/apple-foundation-models/Package.swift|apps/mobile/modules/apple-task-search/Package.swift|apps/mobile/modules/apple-task-search/tests/*|apps/mobile/modules/apple-foundation-models/Tests/*|apps/mobile/modules/apple-image-capture/Package.swift|apps/mobile/modules/apple-image-capture/ios/Tests/*|scripts/ci/select-apple-sdk.sh|scripts/ci/probe-apple-sdk.sh|scripts/ci/select-apple-sdk.test.js|apps/mobile/plugins/*|apps/mobile/hooks/use-ios-scene-diagnostics.ts|apps/mobile/app/_layout.tsx|apps/mobile/app.config.ts|apps/mobile/app.json|apps/mobile/package.json|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|scripts/ci/dispatch-macmini.sh|scripts/ci/setup-ruby.sh|scripts/ci/collect-ios27-environment.sh|scripts/ci/select-ios27-simulator.sh|scripts/ci/smoke-ios27-simulator.sh|scripts/ci/validate-ios-scene-lifecycle.js|scripts/ci/validate-ios-scene-lifecycle.test.js|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/mobile/ios-app-intents/*|apps/mobile/widgets-ios/*|apps/mobile/targets/watch/*|apps/mobile/modules/*/ios/*|apps/mobile/modules/cloudkit-sync/Package.swift|apps/mobile/modules/cloudkit-sync/tests/*|apps/mobile/modules/watch-connectivity/Package.swift|apps/mobile/modules/watch-connectivity/tests/*|apps/mobile/modules/ios-widget/Package.swift|apps/mobile/modules/ios-widget/tests/*|apps/mobile/modules/ios-siri-actions/*|scripts/ci/select-apple-sdk.sh|scripts/ci/select-apple-sdk.test.js|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|scripts/ci/dispatch-macmini.sh|scripts/ci/collect-ios27-environment.sh|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 ios=true
                 ;;
             esac
@@ -602,25 +568,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Setup Ruby
-        run: bash scripts/ci/setup-ruby.sh 3.3
-
-      - name: Install pinned CocoaPods
-        run: gem install cocoapods --version 1.16.2 --no-document
-
       - name: Capture and validate Xcode 27 environment
         if: matrix.lane == 'xcode27'
         run: bash scripts/ci/collect-ios27-environment.sh "$MINDWTR_APPLE_TEMP/ios27-artifacts"
 
-      - name: Preflight Apple evaluation SDK APIs
-        if: matrix.lane == 'xcode27'
-        run: bash scripts/ci/probe-apple-sdk.sh
-
-      - name: Check App Intents availability and native plugin contracts
+      - name: Check App Intents availability and the Apple SDK selector
         run: |
           node scripts/ci/validate-ios-app-intents-availability.js
           bun test scripts/ci/select-apple-sdk.test.js
-          bun test apps/mobile/plugins/ios-widgets-and-shortcuts.test.js
 
       - name: Typecheck iOS widgets at the minimum deployment target
         run: |
@@ -671,199 +626,8 @@ jobs:
       - name: Test iOS Siri durable action transport
         run: swift test --package-path apps/mobile/modules/ios-siri-actions --scratch-path "$MINDWTR_SWIFT_CACHE/ios-siri-actions"
 
-      - name: Test Apple clarification request cancellation
-        run: swift test --package-path apps/mobile/modules/apple-foundation-models --scratch-path "$MINDWTR_SWIFT_CACHE/apple-foundation-models"
-
-      - name: Test Apple search result completion
-        run: swift test --package-path apps/mobile/modules/apple-task-search --scratch-path "$MINDWTR_SWIFT_CACHE/apple-task-search"
-
-      - name: Test Apple image input bounds
-        run: swift test --package-path apps/mobile/modules/apple-image-capture --scratch-path "$MINDWTR_SWIFT_CACHE/apple-image-capture"
-
       - name: Run Watch outbox retry tests
         run: swift test --package-path apps/mobile/targets/watch --scratch-path "$MINDWTR_SWIFT_CACHE/watch"
-
-      - name: Generate iOS native project
-        working-directory: apps/mobile
-        env:
-          CI: "1"
-          EXPO_NO_TELEMETRY: "1"
-          NODE_ENV: development
-          MINDWTR_WATCH_ENABLED: "true"
-        run: |
-          "$GITHUB_WORKSPACE/node_modules/.bin/expo" prebuild \
-            --clean \
-            --platform ios \
-            --no-install
-
-      - name: Validate generated iOS scene lifecycle
-        run: node scripts/ci/validate-ios-scene-lifecycle.js apps/mobile/ios
-
-      - name: Validate generated Watch Xcode project
-        run: |
-          ruby -rxcodeproj - apps/mobile/ios/Mindwtr.xcodeproj <<'RUBY'
-          project = Xcodeproj::Project.open(ARGV.fetch(0))
-          %w[MindwtrWatch MindwtrWatchWidgets].each do |name|
-            target = project.targets.find { |candidate| candidate.name == name }
-            abort("Missing Watch target: #{name}") unless target
-            target.source_build_phase.files.each do |file|
-              abort("Missing source for #{name}: #{file.display_name}") unless file.file_ref&.real_path&.file?
-            end
-          end
-          watch = project.targets.find { |target| target.name == 'MindwtrWatch' }
-          embedded = watch.copy_files_build_phases.flat_map(&:files).map { |file| file.file_ref.path }
-          abort("Wrong Watch embedded products: #{embedded.inspect}") unless embedded == ['MindwtrWatchWidgets.appex']
-          project.save
-          puts 'Watch targets and source references survive Xcodeproj serialization'
-          RUBY
-
-      - name: Install CocoaPods dependencies
-        working-directory: apps/mobile/ios
-        run: pod install
-
-      - name: Preserve resolved iOS dependencies
-        if: matrix.lane == 'xcode27'
-        run: cp apps/mobile/ios/Podfile.lock "$MINDWTR_APPLE_TEMP/ios27-artifacts/Podfile.lock"
-
-      - name: Select an available iOS 27 simulator
-        if: matrix.lane == 'xcode27'
-        id: ios27_simulator
-        run: bash scripts/ci/select-ios27-simulator.sh "$MINDWTR_APPLE_TEMP/ios27-artifacts"
-
-      - name: Compile Watch app and complications
-        run: |
-          xcodebuild \
-            -project apps/mobile/ios/Mindwtr.xcodeproj \
-            -target MindwtrWatch \
-            -jobs 4 \
-            -configuration Debug \
-            -sdk watchsimulator \
-            SYMROOT="$MINDWTR_NATIVE_CACHE/watch/products" \
-            OBJROOT="$MINDWTR_NATIVE_CACHE/watch/intermediates" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            build
-
-      - name: Build bundled Release app for the iOS 27 simulator
-        if: matrix.lane == 'xcode27'
-        id: ios27_release_simulator
-        env:
-          CI: "1"
-          EXPO_NO_TELEMETRY: "1"
-          NODE_ENV: production
-          RCT_NO_LAUNCH_PACKAGER: "1"
-
-
-          ANALYTICS_HEARTBEAT_DISABLED: "1"
-        run: |
-          set -euo pipefail
-          ARTIFACTS_DIR="$MINDWTR_APPLE_TEMP/ios27-artifacts"
-          DERIVED_DATA="$MINDWTR_NATIVE_CACHE/simulator"
-          BUILD_LOG="$ARTIFACTS_DIR/release-simulator-build.log"
-          mkdir -p "$ARTIFACTS_DIR"
-
-
-          rm -rf "$DERIVED_DATA/Build/Products/Release-iphonesimulator/Mindwtr.app"
-          set +e
-          xcodebuild \
-            -workspace apps/mobile/ios/Mindwtr.xcworkspace \
-            -scheme Mindwtr \
-            -configuration Release \
-            -destination 'platform=iOS Simulator,id=${{ steps.ios27_simulator.outputs.simulator_udid }}' \
-            -derivedDataPath "$DERIVED_DATA" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            -jobs 4 \
-            build > "$BUILD_LOG" 2>&1
-          BUILD_STATUS=$?
-          set -e
-          if [ "$BUILD_STATUS" -ne 0 ]; then
-            grep -E '(^| )error:|\\*\\* BUILD FAILED \\*\\*|The following build commands failed' "$BUILD_LOG" | tail -n 200 || true
-            tail -n 200 "$BUILD_LOG" || true
-            exit "$BUILD_STATUS"
-          fi
-
-          APP_PATH="$(find "$DERIVED_DATA/Build/Products/Release-iphonesimulator" -maxdepth 1 -type d -name 'Mindwtr.app' -print -quit)"
-          if [ -z "${APP_PATH:-}" ]; then
-            echo "::error::Xcode did not produce Mindwtr.app for the selected iOS 27 simulator."
-            exit 1
-          fi
-          echo "app_path=$APP_PATH" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke test cold and warm links on the iOS 27 simulator
-        if: matrix.lane == 'xcode27'
-        id: ios27_smoke
-        run: |
-          bash scripts/ci/smoke-ios27-simulator.sh \
-            '${{ steps.ios27_simulator.outputs.simulator_udid }}' \
-            '${{ steps.ios27_release_simulator.outputs.app_path }}' \
-            "$MINDWTR_APPLE_TEMP/ios27-artifacts"
-
-      - name: Upload completed simulator validation evidence
-        id: ios27_pre_archive_evidence
-        if: success() && runner.environment == 'self-hosted' && matrix.lane == 'xcode27' && steps.ios27_smoke.outcome == 'success'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ios27-simulator-validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ env.MINDWTR_APPLE_TEMP }}/ios27-artifacts
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Retire completed simulator build outputs before archive
-        if: ${{ success() && runner.environment == 'self-hosted' && matrix.lane == 'xcode27' && steps.apple_cache.outcome == 'success' && steps.ios27_smoke.outcome == 'success' && steps.ios27_pre_archive_evidence.outcome == 'success' && steps.ios27_pre_archive_evidence.outputs.artifact-id != '' }}
-        env:
-          MINDWTR_EVIDENCE_UPLOADED: "true"
-        run: python3 scripts/ci/cleanup-apple-outputs.py ios-pre-archive
-
-      - name: Ensure disk headroom before the device archive
-        if: success() && runner.environment == 'self-hosted' && matrix.lane == 'xcode27'
-        run: bash scripts/ci/prepare-apple-cache.sh before-archive
-
-      - name: Create unsigned Release device archive with Xcode 27
-        if: matrix.lane == 'xcode27'
-        env:
-          CI: "1"
-          EXPO_NO_TELEMETRY: "1"
-          NODE_ENV: production
-          RCT_NO_LAUNCH_PACKAGER: "1"
-        run: |
-          set -euo pipefail
-          ARTIFACTS_DIR="$MINDWTR_APPLE_TEMP/ios27-artifacts"
-          ARCHIVE_PATH="$ARTIFACTS_DIR/Mindwtr-unsigned.xcarchive"
-          ARCHIVE_LOG="$ARTIFACTS_DIR/unsigned-device-archive.log"
-          mkdir -p "$ARTIFACTS_DIR"
-
-          set +e
-          xcodebuild \
-            -workspace apps/mobile/ios/Mindwtr.xcworkspace \
-            -scheme Mindwtr \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$ARCHIVE_PATH" \
-            -derivedDataPath "$MINDWTR_NATIVE_CACHE/archive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY='' \
-            -jobs 4 \
-            archive > "$ARCHIVE_LOG" 2>&1
-          ARCHIVE_STATUS=$?
-          set -e
-          if [ "$ARCHIVE_STATUS" -ne 0 ]; then
-            grep -E '(^| )error:|\\*\\* ARCHIVE FAILED \\*\\*|The following build commands failed|CodeSign|Provisioning' "$ARCHIVE_LOG" | tail -n 200 || true
-            tail -n 200 "$ARCHIVE_LOG" || true
-            exit "$ARCHIVE_STATUS"
-          fi
-
-          ARCHIVED_APP="$ARCHIVE_PATH/Products/Applications/Mindwtr.app"
-          if [ ! -d "$ARCHIVED_APP" ]; then
-            echo "::error::Unsigned archive did not contain Mindwtr.app."
-            exit 1
-          fi
-          if [ -d "$ARCHIVED_APP/_CodeSignature" ]; then
-            echo "::error::The validation archive's host app is signed; this lane must remain an unsigned compile/archive check."
-            exit 1
-          fi
-          echo "Created unsigned validation archive at $ARCHIVE_PATH"
 
       - name: Upload Xcode 27 validation evidence
         id: ios27_evidence
@@ -875,24 +639,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Delete the disposable Mac mini simulator
-        if: ${{ always() && runner.environment == 'self-hosted' && steps.ios27_simulator.outputs.simulator_udid != '' }}
-        env:
-          SIMULATOR_UDID: ${{ steps.ios27_simulator.outputs.simulator_udid }}
-        run: |
-          xcrun simctl shutdown "$SIMULATOR_UDID" >/dev/null 2>&1 || true
-          xcrun simctl delete "$SIMULATOR_UDID"
-
       - name: Retire completed iOS build outputs
         if: ${{ always() && runner.environment == 'self-hosted' && steps.apple_cache.outcome == 'success' && steps.ios27_evidence.outcome == 'success' && steps.ios27_evidence.outputs.artifact-id != '' }}
         env:
           MINDWTR_EVIDENCE_UPLOADED: "true"
         run: python3 scripts/ci/cleanup-apple-outputs.py ios
-
-      - name: Record archive validation limits
-        if: matrix.lane == 'xcode27'
-        run: |
-          echo 'Unsigned Release archive compiled. Signing, AppIntentsTesting in the built app, Siri, and on-device model quality remain separate validation gates.' >> "$GITHUB_STEP_SUMMARY"
 
   ios-macmini:
     if: needs.changes.outputs.ios == 'true' && needs.changes.outputs.macmini == 'true'

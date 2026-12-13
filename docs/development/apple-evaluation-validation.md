@@ -11,8 +11,8 @@ content or production workflow integration.
 | Configuration | Purpose | Required evidence |
 | --- | --- | --- |
 | Existing Xcode 26 / iOS 26 SDK | Compile optional-module fallbacks and the on-device clarification APIs | Native Platform CI, existing App Intents/plugin checks |
-| Xcode 27 / iOS 27 SDK | Compile search/image APIs and validate Release metadata extraction | Explicit iOS 27 native CI run and unsigned Release archive |
-| Xcode 27 PCC API preflight | Compile the real standalone PCC engine for ARM64 simulator/device and the unavailable Intel path | Explicit `platform=apple-api` or full iOS native CI run |
+| Xcode 27 / iOS 27 SDK | Compile search/image APIs and validate Release metadata extraction | Local Xcode 27 build of the React Native app and an unsigned Release archive |
+| Xcode 27 PCC API preflight | Compile the real standalone PCC engine for ARM64 simulator/device and the unavailable Intel path | Explicit `platform=apple-api` native CI run |
 | Older supported iOS runtime | Preserve capture, queries, manual Inbox processing, and startup | Simulator/device smoke test at the existing deployment floor |
 | Apple Intelligence-capable iPhone and iPad | Establish availability, quality, cancellation, and performance | Recorded hardware, OS/model version, corpus results, and diagnostics |
 | Signed PCC-enabled development App ID | Establish provisioning and one minimal PCC request | Inspected signed entitlement/profile plus physical-device smoke record |
@@ -29,17 +29,13 @@ against simulator and device SDKs without installing React Native dependencies.
 It does not compile the Expo bridge or replace the full `platform=ios` run.
 The affected pods explicitly enable Swift cross-import overlays; the SDK's
 Core Spotlight/Foundation Models integration is not visible to CocoaPods' Swift
-compiler without that setting. The full Xcode 27 lane runs this preflight too.
+compiler without that setting.
 
-The existing **Native Platform CI** runs Xcode 26 and Xcode 27 matrix lanes.
-Dispatch it with `platform=ios` on the revision being evaluated.
-Each lane checks its required toolchain,
-checks its actual SDK version, records the toolchain, generates a clean Expo
-project, compiles native modules, and builds an unsigned Release archive.
-It fails if the requested SDK is unavailable; an older-SDK fallback is not
-valid evidence for newer APIs. The iOS 27 job uses GitHub's
-[`xcode-27` preview image](https://github.com/actions/runner-images/issues/14404),
-not the regular macOS image. Runner image availability is an external gate.
+**Native Platform CI** no longer builds the frozen React Native app. Its iOS
+job no longer generates an Expo project, runs this preflight, or creates an
+unsigned Release archive. To evaluate these modules, build the React Native
+app locally with Xcode 27 on the revision being evaluated. An older-SDK
+fallback is not valid evidence for newer APIs.
 
 On a Mac, the same selector can record the intended toolchain:
 

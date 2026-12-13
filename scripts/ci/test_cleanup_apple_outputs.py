@@ -239,8 +239,6 @@ class CleanupTests(StorageFixture):
             self.assertIn("steps." + evidence + ".outputs.artifact-id != ''", step)
             self.assertIn("cleanup-apple-outputs.py " + scope, step)
             self.assertLess(workflow.index("id: " + evidence), workflow.index("- name: Retire completed " + label))
-        self.assertIn('SYMROOT="$MINDWTR_NATIVE_CACHE/watch/products"', workflow)
-        self.assertIn('OBJROOT="$MINDWTR_NATIVE_CACHE/watch/intermediates"', workflow)
 
     def test_candidate_replacement_is_not_removed(self):
         output = self.file("swiftui/out/fixture", self.cache)

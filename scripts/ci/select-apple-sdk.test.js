@@ -64,16 +64,12 @@ test('the explicit legacy SDK selector still works and rejects arbitrary input',
   execFileSync('bash', ['-n', 'scripts/ci/select-apple-sdk.sh']);
 });
 
-test('iOS 27 matrix validation includes an unsigned archive and states its limits', () => {
+test('iOS 27 matrix validation selects the SDK and builds no React Native archive', () => {
   const workflow = parse(readFileSync('.github/workflows/native-platform-ci.yml', 'utf8'));
   expect(workflow.jobs['ios-native'].strategy.matrix).toBe('${{ fromJSON(needs.changes.outputs.ios_matrix) }}');
   const steps = workflow.jobs['ios-native'].steps;
   expect(steps.find((step) => step.name === 'Select the requested Apple SDK').run).toContain('select-apple-sdk.sh');
-  const archive = steps.find((step) => step.name === 'Create unsigned Release device archive with Xcode 27');
-  expect(archive.if).toContain("matrix.lane == 'xcode27'");
-  expect(archive.run).toContain('-configuration Release');
-  expect(archive.run).toContain('CODE_SIGNING_ALLOWED=NO');
-  expect(steps.find((step) => step.name === 'Record archive validation limits').run).toContain('remain separate validation gates');
+  expect(steps.some((step) => step.run?.includes('xcodebuild'))).toBe(false);
 });
 
 

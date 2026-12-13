@@ -23,15 +23,10 @@ xcrun simctl list runtimes -j > "$ARTIFACTS_DIR/simulator-runtimes.json"
   echo "iphonesimulator_sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)"
   echo "node=$(node --version)"
   echo "bun=$(bun --version)"
-  echo "ruby=$(ruby --version)"
-  echo "cocoapods=$(pod --version)"
   echo "swift=$(swift --version | head -n 1)"
 } | tee "$TOOLS_FILE"
 
 (bun pm ls --all || bun pm ls) > "$ARTIFACTS_DIR/dependency-versions.txt"
-if [ -f apps/mobile/ios/Podfile.lock ]; then
-  cp apps/mobile/ios/Podfile.lock "$ARTIFACTS_DIR/Podfile.lock"
-fi
 
 IOS_SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
 IOS_SDK_MAJOR="${IOS_SDK_VERSION%%.*}"
