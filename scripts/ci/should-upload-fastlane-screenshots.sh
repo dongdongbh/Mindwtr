@@ -27,7 +27,7 @@ fi
 
 PREVIOUS_TAG="$(
   git tag --list 'v[0-9]*' --sort=-v:refname \
-    | awk -v current="${CURRENT_TAG}" '$0 != current { print; exit }'
+    | awk -v current="${CURRENT_TAG}" '$0 != current && index($0, "-") == 0 { print; exit }'
 )"
 
 if [ -z "${PREVIOUS_TAG}" ]; then
