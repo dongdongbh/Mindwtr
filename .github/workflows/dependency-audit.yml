@@ -5,6 +5,8 @@ on:
     - cron: "23 3 * * 1"
   pull_request:
     paths:
+      - ".bun-version"
+      - "scripts/ci/check-bun-runtime-advisories.mjs"
       - ".github/workflows/dependency-audit.yml"
       - "**/package-lock.json"
       - "apps/*/package.json"
@@ -23,6 +25,8 @@ on:
   push:
     branches: [main]
     paths:
+      - ".bun-version"
+      - "scripts/ci/check-bun-runtime-advisories.mjs"
       - ".github/workflows/dependency-audit.yml"
       - "**/package-lock.json"
       - "apps/*/package.json"
@@ -55,6 +59,11 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: ".bun-version"
+
+      - name: Check the pinned Bun runtime against Bun security advisories
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/check-bun-runtime-advisories.mjs
 
       - name: Cache Bun dependencies
         uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb

@@ -68,6 +68,8 @@ const REQUIRED_PULL_REQUEST_PATHS = [
   "scripts/ci/check-audit-exception-upstreams.js",
   "tools/eas-cli/package.json",
   "apps/android-native/build-tools/package.json",
+  ".bun-version",
+  "scripts/ci/check-bun-runtime-advisories.mjs",
 ];
 
 const TRACKED_NPM_LOCKFILES = execFileSync(
