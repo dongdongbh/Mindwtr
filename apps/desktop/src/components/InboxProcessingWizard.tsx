@@ -42,6 +42,7 @@ import { InboxProcessingSectionField } from './InboxProcessingSectionField';
 import { PriorityFlag } from './Task/PriorityFlag';
 import { InboxSimilarTasks } from './InboxSimilarTasks';
 import { InboxProcessingLinks, type InboxProcessingLinksProps } from './InboxProcessingLinks';
+import { pasteRichTextWithoutImages } from '../lib/rich-paste';
 
 export type ProcessingStep = 'refine' | 'actionable' | 'projectcheck' | 'twomin' | 'decide' | 'context' | 'reference' | 'someday' | 'project' | 'delegate';
 
@@ -559,6 +560,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             <textarea
                                 value={processingDescription}
                                 onChange={(e) => setProcessingDescription(e.target.value)}
+                                onPaste={pasteRichTextWithoutImages}
                                 placeholder={t('taskEdit.descriptionPlaceholder')}
                                 className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none resize-none"
                                 rows={2}

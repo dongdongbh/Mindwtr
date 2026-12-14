@@ -10,7 +10,6 @@ import {
     continueMarkdownOnEnter,
     computeRelativeStartTime,
     editRRuleString,
-    fillHtmlPasteImages,
     flushPendingSave,
     generateUUID,
     getProjectedRecurringTaskCalendarDate,
@@ -553,10 +552,6 @@ export function TaskItemFieldRenderer({
             descriptionSelectionRef.current = selection;
             if (textarea.isConnected && document.activeElement === textarea) restoreDescriptionTextareaSelection(textarea, selection);
         };
-        if (paste.files.size === 0) {
-            insertMarkdown(fillHtmlPasteImages(paste.markdown, paste.images, new Map()));
-            return;
-        }
         void resolveRichPasteMarkdown(paste, (file) => addDroppedFileAttachments([file])).then((markdown) => {
             if (markdown === null || !descriptionRendererActiveRef.current) return;
             insertMarkdown(markdown);

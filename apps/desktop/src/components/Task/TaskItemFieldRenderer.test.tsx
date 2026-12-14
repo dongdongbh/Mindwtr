@@ -2286,6 +2286,24 @@ describe('description rich HTML paste (#1684)', () => {
         expect(addDroppedFileAttachments).toHaveBeenCalledTimes(2);
     });
 
+    it('logs pictures that arrive without data and skips clipboard files when their count does not match', async () => {
+        logMocks.logInfo.mockClear();
+        const extra = new File(['photo'], 'image.png', { type: 'image/png' });
+        const addDroppedFileAttachments = vi.fn(async () => []);
+        const { getByRole } = render(<DraftFieldHarness fieldId="description" initialDraft={{ description: '' }} attachments={{ addDroppedFileAttachments }} />);
+        const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+        const html = '<div><b>Report</b></div><div><img src="cid:a@mail"></div><div><img src="cid:b@mail"></div><div>Done</div>';
+        await act(async () => {
+            fireEvent.paste(textarea, { clipboardData: clipboard(html, 'Report\nDone', [extra]) });
+        });
+        await vi.waitFor(() => expect(textarea.value).toBe('**Report**\nDone'));
+        expect(addDroppedFileAttachments).not.toHaveBeenCalled();
+        expect(logMocks.logInfo).toHaveBeenCalledWith('Rich paste images saved as attachments', {
+            scope: 'attachment',
+            extra: { releaseCheck: 'v1.4.1/rich-html-paste-images', images: 2, withData: 0, saved: 0 },
+        });
+    });
+
     it('keeps the single image paste path when the HTML holds only that image', async () => {
         const image = new File(['image'], 'image.png', { type: 'image/png' });
         const addDroppedFileAttachments = vi.fn(async () => [attachmentFor('copied-image', image)]);

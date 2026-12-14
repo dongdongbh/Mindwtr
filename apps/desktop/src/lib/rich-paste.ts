@@ -86,6 +86,8 @@ export function planNotePaste(data: DataTransfer | null, textarea: HTMLTextAreaE
     if (clipboardImages.length > 0 && !result.hasText) return { kind: 'default' };
 
     const files = new Map<string, File>();
+    const localImageCount = result.images.filter((image) => image.source === 'local').length;
+    const clipboardFillsLocalImages = localImageCount === clipboardImages.length;
     let nextClipboardImage = 0;
     result.images.forEach((image, index) => {
         if (image.source === 'data') {
@@ -93,12 +95,25 @@ export function planNotePaste(data: DataTransfer | null, textarea: HTMLTextAreaE
             if (file) files.set(image.token, file);
             return;
         }
+        if (!clipboardFillsLocalImages) return;
         const clipboardImage = clipboardImages[nextClipboardImage];
-        if (!clipboardImage) return;
         nextClipboardImage += 1;
         files.set(image.token, new File([clipboardImage], `pasted-image-${index + 1}.${getImageExtension(clipboardImage)}`, { type: clipboardImage.type }));
     });
     return { kind: 'rich', paste: { markdown: result.markdown, images: result.images, files } };
+}
+
+function logRichPasteImages(paste: RichNotePaste, saved: number): void {
+    if (paste.images.length === 0) return;
+    void logInfo('Rich paste images saved as attachments', {
+        scope: 'attachment',
+        extra: {
+            releaseCheck: 'v1.4.1/rich-html-paste-images',
+            images: paste.images.length,
+            withData: paste.files.size,
+            saved,
+        },
+    });
 }
 
 export async function resolveRichPasteMarkdown(
@@ -116,17 +131,7 @@ export async function resolveRichPasteMarkdown(
         if (imported === null) return null;
         if (imported[0]) attachmentIds.set(token, imported[0].id);
     }
-    if (paste.images.length > 0) {
-        void logInfo('Rich paste images saved as attachments', {
-            scope: 'attachment',
-            extra: {
-                releaseCheck: 'v1.4.1/rich-html-paste-images',
-                images: paste.images.length,
-                withData: paste.files.size,
-                saved: attachmentIds.size,
-            },
-        });
-    }
+    logRichPasteImages(paste, attachmentIds.size);
     return fillHtmlPasteImages(paste.markdown, paste.images, attachmentIds);
 }
 
@@ -141,6 +146,7 @@ export function pasteRichTextWithoutImages(event: ClipboardEvent<HTMLTextAreaEle
     const plan = planNotePaste(event.clipboardData, event.currentTarget);
     if (plan.kind !== 'rich') return;
     event.preventDefault();
+    logRichPasteImages(plan.paste, 0);
     const markdown = fillHtmlPasteImages(plan.paste.markdown, plan.paste.images, new Map());
     if (markdown) insertTextAtSelection(event.currentTarget, markdown);
 }

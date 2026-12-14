@@ -64,3 +64,43 @@ test('Ctrl+V pastes the clipboard HTML as Markdown and Ctrl+Shift+V pastes plain
     await page.keyboard.press('Control+Shift+V');
     await expect(description).toHaveValue('Read the doc now');
 });
+
+test('copying a rendered message with Ctrl+C and pasting it keeps its structure (#1684)', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'clipboard permissions are Chromium only');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const message = await context.newPage();
+    await message.setContent(`<body style="font-family: Arial; color: #222">
+        <div id="mail"><h2>Weekly update</h2><p>Hello, see <a href="https://example.com/report">the report</a> and <strong>approve</strong> it.</p>
+        <ul><li>First point</li><li><em>Second</em> point</li></ul>
+        <table role="presentation"><tr><td>Sent from</td><td>the office</td></tr></table></div></body>`);
+    await message.evaluate(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById('mail')!);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+    });
+    await message.keyboard.press('Control+C');
+    await message.close();
+
+    await dismissOnboarding(page);
+    await seedAppData(page, {
+        tasks: [{ id: 'copy-task', title: 'Copied message', status: 'next' }],
+        settings: { keybindingStyle: 'standard' },
+    });
+    await page.goto('/?view=next');
+    await page.getByText('Copied message', { exact: true }).dblclick();
+    const description = page.getByRole('textbox', { name: 'Task description' });
+    await description.click();
+    await page.keyboard.press('Control+V');
+    await expect(description).toHaveValue([
+        '## Weekly update',
+        '',
+        'Hello, see [the report](https://example.com/report) and **approve** it.',
+        '',
+        '- First point',
+        '- *Second* point',
+        '',
+        'Sent from the office',
+    ].join('\n'));
+});

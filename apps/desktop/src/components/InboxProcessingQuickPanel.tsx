@@ -40,6 +40,7 @@ import { PriorityFlag } from './Task/PriorityFlag';
 import { InboxSimilarTasks } from './InboxSimilarTasks';
 import { InboxProcessingLinks, type InboxProcessingLinksProps } from './InboxProcessingLinks';
 import { TaskCapturedLine } from './Task/TaskCapturedLine';
+import { pasteRichTextWithoutImages } from '../lib/rich-paste';
 
 type QuickActionabilityChoice = 'actionable' | 'later' | 'trash' | 'someday' | 'reference' | 'incubate';
 type QuickTwoMinuteChoice = 'yes' | 'no';
@@ -538,6 +539,7 @@ export function InboxProcessingQuickPanel({
                             aria-label={t('taskEdit.descriptionLabel')}
                             value={processingDescription}
                             onChange={(event) => setProcessingDescription(event.target.value)}
+                            onPaste={pasteRichTextWithoutImages}
                             placeholder={t('taskEdit.descriptionPlaceholder')}
                             className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none resize-none"
                             rows={3}

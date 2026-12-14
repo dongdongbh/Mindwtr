@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPlainPasteShortcut } from './rich-paste';
+import { isPlainPasteShortcut, pasteRichTextWithoutImages } from './rich-paste';
+import type { ClipboardEvent as ReactClipboardEvent } from 'react';
 
 const pressPlainPaste = (target: HTMLElement) => {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true }));
@@ -53,5 +54,22 @@ describe('plain paste shortcut (#1684)', () => {
 
         expect(readText).not.toHaveBeenCalled();
         expect(textarea.value).toBe('');
+    });
+});
+
+describe('pasteRichTextWithoutImages (#1684)', () => {
+    it('inserts Markdown into an uncontrolled note field at the caret', () => {
+        const textarea = document.body.appendChild(document.createElement('textarea'));
+        textarea.value = 'Section: ';
+        textarea.setSelectionRange(9, 9);
+        const preventDefault = vi.fn();
+        const html = '<p>See <a href="https://example.com">site</a></p><ol><li>One</li></ol>';
+        pasteRichTextWithoutImages({
+            clipboardData: { getData: (type: string) => (type === 'text/html' ? html : 'See site\nOne'), files: [], items: [], types: ['text/html'] },
+            currentTarget: textarea,
+            preventDefault,
+        } as unknown as ReactClipboardEvent<HTMLTextAreaElement>);
+        expect(preventDefault).toHaveBeenCalledOnce();
+        expect(textarea.value).toBe('Section: See [site](https://example.com)\n\n1. One');
     });
 });
