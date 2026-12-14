@@ -1,10 +1,10 @@
 import type { Attachment, Task, Project, NotificationSettings } from './types';
 import type { TaskStore } from './store-types';
-import { buildNewProject } from './store-projects/project-actions';
+import { buildNewProject, duplicateProjectAttachmentCopy } from './store-projects/project-actions';
 import { buildNewTask } from './task-creation';
 import { createProjectOrderReserver, ensureDeviceId, nextRevision, persist, getNextDataChangeAt } from './store-helpers';
 import { taskEditValuesEqual as same } from './json-value-equality';
-import { generateUUID } from './uuid';
+import { generateDeterministicUUID, generateUUID } from './uuid';
 import { logInfo } from './logger';
 import { shouldSendTaskReminders } from './task-reminder-policy';
 
@@ -13,8 +13,11 @@ type State = Pick<TaskStore, '_allTasks' | '_allProjects' | '_allSections' | '_a
 const NEXT_ACTION_FIELDS = ['contexts', 'tags', 'priority', 'energyLevel', 'assignedTo', 'timeEstimate',
     'startTime', 'dueDate', 'reviewAt'] as const;
 const FIRST_ACTION_CARRIED_FIELDS = ['assignedTo', 'location', 'timeEstimate', 'timeSpentMinutes', 'textDirection',
-    'reminderPolicy', 'suppressMindwtrReminders', 'dueReminderLeadMinutes', 'startReminderLeadMinutes', 'repeatReminderMinutes'] as const;
-type ProjectDateOrNotesField = 'supportNotes' | 'startDate' | 'dueDate' | 'reviewAt';
+    'reminderPolicy', 'suppressMindwtrReminders', 'dueReminderLeadMinutes', 'startReminderLeadMinutes', 'repeatReminderMinutes',
+    'isFocusedToday', 'focusOrder'] as const;
+const PROJECT_DATE_FIELDS = ['startDate', 'dueDate', 'reviewAt'] as const;
+type ProjectDateOrNotesField = 'supportNotes' | typeof PROJECT_DATE_FIELDS[number];
+const hasOwn = (value: object, field: string) => Object.prototype.hasOwnProperty.call(value, field);
 
 export type ProjectConversionNextAction = { title: string }
     & { [Field in typeof NEXT_ACTION_FIELDS[number]]?: Task[Field] | null };
@@ -31,13 +34,15 @@ export type ChecklistProjectConversion = {
 
 export function checklistProjectBlockReason(task: Partial<Task>, settings: Pick<NotificationSettings, 'taskReminderDefault'> = {},
     options?: Pick<ProjectConversionOptions, 'nextActions' | 'project'>): string | null {
-    if (task.checklist?.some(item => !item.title.trim()) || (!task.checklist?.length && !options?.nextActions.length)
+    const namedRows = task.checklist?.filter(item => item.title.trim()) ?? [];
+    if ((!options && namedRows.length !== (task.checklist?.length ?? 0)) || (!namedRows.length && !options?.nextActions.length)
         || options?.nextActions.some(action => !action.title.trim())) return 'task.expandChecklistInvalid';
     if (task.deletedAt || task.purgedAt || task.cancelledAt || task.archivedAt
         || (task.status && !(options ? ['inbox', 'next', 'done', 'someday', 'waiting'] : ['inbox', 'next', 'done']).includes(task.status)))
         return 'task.expandChecklistInactive';
     if (task.recurrence || task.relativeStartOffset) return 'task.expandChecklistSchedule';
-    if (!options?.project && (task.repeatReminderMinutes || task.dueReminderLeadMinutes || task.startReminderLeadMinutes || task.reviewAt?.includes('T')
+    const datesLeaveProject = Boolean(options?.project && PROJECT_DATE_FIELDS.every(field => hasOwn(options.project!, field)));
+    if (!datesLeaveProject && (task.repeatReminderMinutes || task.dueReminderLeadMinutes || task.startReminderLeadMinutes || task.reviewAt?.includes('T')
         || (shouldSendTaskReminders(task, settings) && [task.startTime, task.dueDate].some(value => value?.includes('T')))))
         return 'task.expandChecklistSchedule';
     if (!options && (task.assignedTo || task.location || task.timeEstimate || task.timeSpentMinutes))
@@ -58,7 +63,7 @@ export function prepareChecklistProjectConversion(state: State, source: Task, ti
     const blocked = checklistProjectBlockReason(source, state.settings, options);
     if (blocked) return { success: false, error: blocked };
     if (!title.trim()) return { success: false, error: 'common.validationRequired' };
-    const checklist = source.checklist ?? [];
+    const checklist = (source.checklist ?? []).filter(item => item.title.trim());
     const explicitActions = options?.nextActions ?? [];
     const actionCount = explicitActions.length + checklist.length;
     const rowIds = ids ?? { project: generateUUID(), tasks: Array.from({ length: actionCount }, () => generateUUID()) };
@@ -68,7 +73,7 @@ export function prepareChecklistProjectConversion(state: State, source: Task, ti
     const sourceProject = state._allProjects.find(project => project.id === source.projectId);
     if (source.projectId && (!sourceProject || sourceProject.deletedAt || sourceProject.status !== 'active'))
         return { success: false, error: 'task.expandChecklistInactive' };
-    const areaId = options && Object.prototype.hasOwnProperty.call(options, 'areaId')
+    const areaId = options && hasOwn(options, 'areaId')
         ? options.areaId ?? undefined : sourceProject?.areaId ?? source.areaId;
     if (areaId && !state._allAreas.some(area => area.id === areaId && !area.deletedAt))
         return { success: false, error: 'task.expandChecklistConflict' };
@@ -78,27 +83,34 @@ export function prepareChecklistProjectConversion(state: State, source: Task, ti
     const device = ensureDeviceId(deviceId ? { ...state.settings, deviceId } : state.settings);
     const projectFields = options?.project ?? {};
     const projectField = (field: ProjectDateOrNotesField, fallback: string | undefined) =>
-        Object.prototype.hasOwnProperty.call(projectFields, field) ? projectFields[field] ?? undefined : fallback;
+        hasOwn(projectFields, field) ? projectFields[field] ?? undefined : fallback;
+    const projectAttachments = (projectFields.attachments ?? source.attachments ?? []).filter(attachment => !attachment.deletedAt)
+        .map(attachment => duplicateProjectAttachmentCopy(attachment, now,
+            generateDeterministicUUID(`${rowIds.project}:attachment:${attachment.id}`), true));
     const project = buildNewProject({ title: title.trim(), id: rowIds.project, now, deviceId: device.deviceId,
         initialProps: { areaId, supportNotes: projectField('supportNotes', source.description),
-            attachments: projectFields.attachments ?? source.attachments, startDate: projectField('startDate', source.startTime),
+            attachments: projectAttachments.length ? projectAttachments : undefined, startDate: projectField('startDate', source.startTime),
             dueDate: projectField('dueDate', source.dueDate), reviewAt: projectField('reviewAt', source.reviewAt), tagIds: source.tags },
         existingProjects: state._allProjects, existingAreas: state._allAreas, settings: state.settings });
     const shared = { tags: source.tags, contexts: source.contexts, priority: source.priority, energyLevel: source.energyLevel };
     const drafts = [
         ...explicitActions.map(action => ({ title: action.title.trim(), status: 'next' as const,
             fields: { ...shared, ...Object.fromEntries(NEXT_ACTION_FIELDS
-                .filter(field => Object.prototype.hasOwnProperty.call(action, field)).map(field => [field, action[field]])) } })),
+                .filter(field => hasOwn(action, field)).map(field => [field, action[field]])) } })),
         ...checklist.map(item => ({ title: item.title, status: item.isCompleted ? 'done' as const : 'next' as const, fields: shared })),
-    ].map((draft, index) => ({ ...draft, fields: withoutNulls({
-        ...(index === 0 && options ? pickFields(source, FIRST_ACTION_CARRIED_FIELDS) : {}), ...draft.fields }) }));
+    ];
+    const detailsIndex = Math.max(0, drafts.findIndex(draft => draft.status === 'next'));
+    const focusSection = source.isFocusedToday && source.viewSectionIds?.focus ? { viewSectionIds: { focus: source.viewSectionIds.focus } } : {};
+    const plannedDrafts = drafts.map((draft, index) => ({ ...draft, fields: withoutNulls({
+        ...(index === detailsIndex && options ? { ...pickFields(source, FIRST_ACTION_CARRIED_FIELDS), ...focusSection } : {}),
+        ...draft.fields }) }));
     const tasks: Task[] = [];
     const reserve = createProjectOrderReserver([]);
-    for (const [index, draft] of drafts.entries()) {
+    for (const [index, draft] of plannedDrafts.entries()) {
         const built = buildNewTask({ title: draft.title, id: rowIds.tasks[index], now, deviceId: device.deviceId,
             initialTaskProps: { ...draft.fields, projectId: project.id, status: draft.status },
             state: { ...state, _allProjects: [...state._allProjects, project] }, tasks: [],
-            focusedCount: 0, focusTaskLimit: 0, projectOrderReserver: reserve });
+            focusedCount: 0, focusTaskLimit: 1, projectOrderReserver: reserve });
         if (!built.ok) return { success: false, error: built.error };
 
         tasks.push(built.task);
@@ -187,7 +199,7 @@ export function createChecklistProjectConversionActions({ set, get, debouncedSav
         if (command.options) logInfo('Task made into a project with typed next actions', { scope: 'store', category: 'storage', force: true,
             context: { releaseCheck: 'v1.4.1/task-to-project-next-actions', operation: undo ? 'undo' : 'convert',
                 typedActions: command.options.nextActions.length, checklistActions: command.tasks.length - command.options.nextActions.length,
-                projectDatesSet: Boolean(command.options.project) } });
+                projectDatesSet: Boolean(command.options.project), projectAttachments: command.project.attachments?.length ?? 0 } });
         return { success: true, id: undo ? command.source.id : command.project.id };
     };
     return { convertChecklistToProject: command => run(command, false), undoChecklistToProject: command => run(command, true) };

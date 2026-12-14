@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetForTests, setStorageAdapter, useTaskStore } from './store';
-import { checklistProjectBlockReason, prepareChecklistProjectConversion } from './checklist-project-conversion';
-import { settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
-import type { AppData, Task } from './types';
+import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
+import { checklistProjectBlockReason, prepareChecklistProjectConversion, type ProjectConversionOptions } from './checklist-project-conversion';
+import { runAttachmentCleanupLifecycle, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
+import { prepareNativeAttachmentCleanupWitness } from './native-attachment-cleanup';
+import { mergeAppDataWithStats } from './sync';
+import type { AppData, Attachment, Task } from './types';
 
 let saved: AppData | undefined;
 let failSave = false;
@@ -35,7 +37,8 @@ describe('optional checklist project conversion', () => {
     it('atomically transfers metadata, preserves checked state/order, replays, and undoes without duplicates', async () => {
         const command = prepare();
         expect(await useTaskStore.getState().convertChecklistToProject(command)).toMatchObject({ success: true });
-        expect(saved?.projects[0]).toMatchObject({ supportNotes: 'Instructions', dueDate: '2026-12-01', startDate: '2026-11-01', attachments: source().attachments });
+        expect(saved?.projects[0]).toMatchObject({ supportNotes: 'Instructions', dueDate: '2026-12-01', startDate: '2026-11-01',
+            attachments: [{ ...source().attachments![0], id: expect.not.stringMatching(/^file$/), createdAt: command.project.createdAt, updatedAt: command.project.createdAt }] });
         expect(saved?.tasks.find(task => task.id === 'source')?.deletedAt).toBeTruthy();
         expect(useTaskStore.getState().tasks.map(task => [task.title, task.status, task.order, task.completedAt]))
             .toEqual([['First', 'done', 0, command.project.createdAt], ['Second', 'next', 1, undefined]]);
@@ -108,7 +111,7 @@ describe('optional checklist project conversion', () => {
         expect(await useTaskStore.getState().convertChecklistToProject(command)).toMatchObject({ success: true });
         const project = useTaskStore.getState().projects[0];
         expect(project).toMatchObject({ title: 'Buy car', supportNotes: 'Brainstorm', dueDate: '2026-12-24', tagIds: ['work'],
-            attachments: item.attachments });
+            attachments: [expect.objectContaining({ uri: '/brief.pdf', id: expect.not.stringMatching(/^file$/) })] });
         expect(project.startDate).toBeUndefined();
         expect(project.reviewAt).toBeUndefined();
         const actions = useTaskStore.getState().tasks;
@@ -148,7 +151,8 @@ describe('optional checklist project conversion', () => {
             dueDate: '2026-11-01T10:00:00Z', dueReminderLeadMinutes: 30 };
         expect(checklistProjectBlockReason(busy)).not.toBeNull();
         expect(checklistProjectBlockReason(busy, {}, { nextActions: [] })).toBe('task.expandChecklistSchedule');
-        expect(checklistProjectBlockReason(busy, {}, { nextActions: [], project: { dueDate: null } })).toBeNull();
+        expect(checklistProjectBlockReason(busy, {}, { nextActions: [], project: { dueDate: null } })).toBe('task.expandChecklistSchedule');
+        expect(checklistProjectBlockReason(busy, {}, { nextActions: [], project: { dueDate: null, startDate: null, reviewAt: null } })).toBeNull();
         const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), busy, 'Launch', undefined, undefined, undefined,
             { nextActions: [{ title: 'Call', dueDate: busy.dueDate }], project: { dueDate: null, startDate: null, reviewAt: null } });
         if (!prepared.success) throw new Error(prepared.error);
@@ -189,5 +193,131 @@ describe('optional checklist project conversion', () => {
         expect((await useTaskStore.getState().convertChecklistToProject(command)).success).toBe(true);
         expect(saved?.tasks).toHaveLength(3);
         expect(saved?.projects).toHaveLength(1);
+    });
+});
+
+const inboxOptions = (nextActions: string[], project: ProjectConversionOptions['project'] = { supportNotes: null }): ProjectConversionOptions => ({
+    nextActions: nextActions.map(title => ({ title })), project });
+const convertItem = async (item: Task, options?: ProjectConversionOptions, title = 'Car project') => {
+    useTaskStore.setState({ _allTasks: [item] });
+    const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), item, title, undefined, undefined, undefined, options);
+    if (!prepared.success) throw new Error(prepared.error);
+    expect(await useTaskStore.getState().convertChecklistToProject(prepared.command)).toMatchObject({ success: true });
+    return prepared.command;
+};
+const snapshot = async () => { await flushPendingSave(); return structuredClone(saved!); };
+const cleanup = async (appData: AppData) => {
+    const local: string[] = []; const remote: string[] = [];
+    const result = await runAttachmentCleanupLifecycle({ appData,
+        deleteLocalAttachment: async attachment => { local.push(attachment.uri); },
+        deleteRemoteAttachment: async target => { remote.push(target.cloudKey); } });
+    return { local: [...new Set(local)], remote, data: result.appData };
+};
+const nativeRows = (data: AppData) => ({ version: 1 as const,
+    tasks: data.tasks.map(t => ({ id: t.id, purgedAt: t.purgedAt ?? null, attachments: t.attachments ? JSON.stringify(t.attachments) : null })),
+    projects: data.projects.map(p => ({ id: p.id, purgedAt: p.purgedAt ?? null, attachments: p.attachments ? JSON.stringify(p.attachments) : null })) });
+const file: Attachment = { id: 'att1', kind: 'file', title: 'Brief', uri: '/data/brief.pdf', cloudKey: 'attachments/att1.pdf',
+    localStatus: 'available', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
+const inboxItem = (props: Partial<Task> = {}): Task => ({ ...source(), status: 'inbox', checklist: undefined, description: undefined,
+    dueDate: undefined, startTime: undefined, reviewAt: undefined, attachments: [file], ...props });
+
+describe('task to project review fixes', () => {
+    it('falls back when a reminder would land on the project, and converts when every date moves to the actions', () => {
+        const due = '2026-12-20T09:00:00.000Z';
+        const step = [{ id: 'c1', title: 'Step', isCompleted: false }];
+        const blocked: [Partial<Task>, ProjectConversionOptions, AppData['settings']][] = [
+            [{ dueDate: due, dueReminderLeadMinutes: 30 }, inboxOptions([]), {}],
+            [{ dueDate: due, dueReminderLeadMinutes: 30 }, inboxOptions(['Extra']), {}],
+            [{ dueDate: due }, inboxOptions([]), { taskReminderDefault: 'send' } as AppData['settings']],
+            [{ startTime: due, startReminderLeadMinutes: 10 }, inboxOptions([]), {}],
+            [{ dueDate: due, dueReminderLeadMinutes: 30 }, inboxOptions(['Call'], { dueDate: null, startDate: null }), {}],
+        ];
+        for (const [props, options, settings] of blocked) {
+            useTaskStore.setState({ settings });
+            expect(prepareChecklistProjectConversion(useTaskStore.getState(), inboxItem({ checklist: step, ...props }), 'Car project',
+                undefined, undefined, undefined, options)).toEqual({ success: false, error: 'task.expandChecklistSchedule' });
+        }
+        useTaskStore.setState({ settings: {} });
+        const moved = prepareChecklistProjectConversion(useTaskStore.getState(), inboxItem({ checklist: step, dueDate: due, dueReminderLeadMinutes: 30 }),
+            'Car project', undefined, undefined, undefined,
+            { nextActions: [{ title: 'Call', dueDate: due }], project: { supportNotes: null, dueDate: null, startDate: null, reviewAt: null } });
+        if (!moved.success) throw new Error(moved.error);
+        expect(moved.command.project.dueDate).toBeUndefined();
+        expect(moved.command.tasks[0]).toMatchObject({ title: 'Call', dueDate: due, dueReminderLeadMinutes: 30 });
+    });
+    it('gives the project its own attachment ids, skips removed attachments, and keeps Undo exact', async () => {
+        const removed: Attachment = { ...file, id: 'gone', uri: '/data/gone.pdf', cloudKey: undefined, deletedAt: '2026-01-02T00:00:00Z' };
+        const item = inboxItem({ attachments: [file, removed] });
+        const command = await convertItem(item, inboxOptions(['Call'], { supportNotes: null,
+            attachments: [file, { ...file, id: 'lnk', kind: 'link', uri: 'https://example.com', cloudKey: undefined }] }));
+        const [copy, link] = command.project.attachments!;
+        expect(command.project.attachments).toHaveLength(2);
+        expect(copy).toMatchObject({ uri: file.uri, cloudKey: file.cloudKey, localStatus: 'available' });
+        expect([copy.id, link.id]).not.toContain(file.id);
+        expect(link.id).not.toBe('lnk');
+        const plain = await convertItem({ ...inboxItem({ status: 'next', attachments: [file, removed] }), id: 'plain', checklist: [{ id: 'c', title: 'Step', isCompleted: false }] }, undefined, 'Plain project');
+        expect(plain.project.attachments!.map(a => a.id)).toEqual([expect.not.stringMatching(/^att1$/)]);
+        expect(await useTaskStore.getState().undoChecklistToProject(plain)).toMatchObject({ success: true });
+        expect(useTaskStore.getState()._tasksById.get('plain')!.attachments).toEqual([file, removed]);
+    });
+    it('keeps a removed project attachment removed after the trashed item is purged and a peer still has the old copy', async () => {
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        const peer = await snapshot();
+        const project = useTaskStore.getState()._allProjects[0];
+        const now = new Date().toISOString();
+        await useTaskStore.getState().updateProject(project.id, { attachments: project.attachments!.map(a => ({ ...a, deletedAt: now, updatedAt: now })) });
+        await useTaskStore.getState().purgeTask('source');
+        const cleaned = await cleanup(await snapshot());
+        expect(cleaned.local).toEqual([file.uri]);
+        expect(cleaned.remote).toEqual([file.cloudKey]);
+        const merged = mergeAppDataWithStats(cleaned.data, peer).data;
+        expect(merged.projects[0].attachments).toEqual([expect.objectContaining({ uri: file.uri, deletedAt: expect.any(String) })]);
+    });
+    it('keeps the project file when the restored item drops its own copy', async () => {
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        await useTaskStore.getState().restoreTask('source');
+        const now = new Date().toISOString();
+        await useTaskStore.getState().updateTask('source', { attachments: [{ ...file, deletedAt: now, updatedAt: now }] });
+        const cleaned = await cleanup(await snapshot());
+        expect(cleaned.local).toEqual([]);
+        expect(cleaned.remote).toEqual([]);
+        expect(cleaned.data.projects[0].attachments?.[0]).toMatchObject({ uri: file.uri, localStatus: 'available' });
+        expect(cleaned.data.projects[0].attachments?.[0].deletedAt).toBeUndefined();
+    });
+    it('deletes the shared file only when both copies are gone, on the shared and the native cleanup paths', async () => {
+        const command = await convertItem(inboxItem(), inboxOptions(['Call']));
+        const projectCopy = command.project.attachments![0];
+        await useTaskStore.getState().purgeTask('source');
+        const afterPurge = await snapshot();
+        const kept = await cleanup(afterPurge);
+        expect(kept).toMatchObject({ local: [], remote: [] });
+        expect(prepareNativeAttachmentCleanupWitness(nativeRows(afterPurge), { attachmentID: file.id, targetURI: file.uri })).toBeNull();
+        expect(prepareNativeAttachmentCleanupWitness(nativeRows(afterPurge), { attachmentID: projectCopy.id, targetURI: file.uri })).toBeNull();
+        const now = new Date().toISOString();
+        await useTaskStore.getState().updateProject(command.project.id, { attachments: [{ ...projectCopy, deletedAt: now, updatedAt: now }] });
+        const bothGone = await snapshot();
+        expect(prepareNativeAttachmentCleanupWitness(nativeRows(bothGone), { attachmentID: projectCopy.id, targetURI: file.uri }))
+            .toMatchObject({ parentKind: 'project', parentID: command.project.id, attachmentID: projectCopy.id });
+        const deleted = await cleanup(bothGone);
+        expect(deleted).toMatchObject({ local: [file.uri], remote: [file.cloudKey] });
+    });
+    it('skips blank checklist rows when the caller chose the next actions', () => {
+        const item = inboxItem({ checklist: [{ id: 'c1', title: 'Step', isCompleted: false }, { id: 'c2', title: '  ', isCompleted: false }] });
+        expect(checklistProjectBlockReason(item)).toBe('task.expandChecklistInvalid');
+        const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), item, 'Car project', undefined, undefined, undefined, inboxOptions(['Call']));
+        expect(prepared.success && prepared.command.tasks.map(task => task.title)).toEqual(['Call', 'Step']);
+        const blankOnly = inboxItem({ checklist: [{ id: 'c2', title: ' ', isCompleted: false }] });
+        expect(checklistProjectBlockReason(blankOnly, {}, inboxOptions([]))).toBe('task.expandChecklistInvalid');
+    });
+    it('keeps the item in Focus through its first open next action', () => {
+        const item = inboxItem({ status: 'next', isFocusedToday: true, focusOrder: 4, viewSectionIds: { focus: 'vs-focus', someday: 'vs-someday' },
+            location: 'Garage', checklist: [{ id: 'c1', title: 'Done step', isCompleted: true }, { id: 'c2', title: 'Open step', isCompleted: false }] });
+        const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), item, 'Car project', undefined, undefined, undefined, inboxOptions([]));
+        if (!prepared.success) throw new Error(prepared.error);
+        const [done, open] = prepared.command.tasks;
+        expect(done).toMatchObject({ title: 'Done step', status: 'done', isFocusedToday: false });
+        expect(done.location).toBeUndefined();
+        expect(open).toMatchObject({ title: 'Open step', status: 'next', isFocusedToday: true, focusOrder: 4,
+            viewSectionIds: { focus: 'vs-focus' }, location: 'Garage' });
     });
 });
