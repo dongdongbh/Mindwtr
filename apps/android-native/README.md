@@ -91,11 +91,12 @@ While a command's retry is owed, every screen's failure message offers **Try aga
 
 Reads the app starts on its own (on resume, each minute, and after every command) never disable a control, so a tap during one still runs; the engine thread queues both. Each read takes a number, and a command outdates every read that started before it, so an older result is never shown over a newer one.
 
-Debug builds read four fault properties before each write command, and the language, the intl check and two net check properties at boot; release builds never read them:
+Debug builds read five fault properties before each write command, and the language, the intl check and two net check properties at boot; release builds never read them:
 
 - `debug.mindwtr.native.fail_commit=1` makes every SQLite `COMMIT` fail.
 - `debug.mindwtr.native.delay_before_ms=<ms>` holds the command before it runs.
 - `debug.mindwtr.native.delay_after_ms=<ms>` holds the acknowledgment after the commit.
+- `debug.mindwtr.native.hold_reply=1` keeps the host from reading the write's reply until its deadline passes, so the write times out and the host settles it from core's drained reply.
 - `debug.mindwtr.native.journal_stop=<at>:<op>` kills the process during the write `<op>` (the host method, or a Menu command's name): `before` right after its journal entry is on disk, `after` right after core's reply, before the entry is settled. A replay never stops.
 - `debug.mindwtr.native.language=<code>` replaces the saved language (for example `zh`) for the next process, so a check never changes the phone's language.
 - `debug.mindwtr.native.net_check=<port>` runs the net check below once, after boot, against `http://127.0.0.1:<port>`. Its last phase stops the host on purpose, so that boot then fails.

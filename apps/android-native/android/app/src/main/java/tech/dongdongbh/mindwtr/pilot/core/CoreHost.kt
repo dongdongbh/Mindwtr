@@ -1063,6 +1063,7 @@ class CoreHost(
     private class Call(val method: String, val args: Array<out Any?>, val deadlineMs: Long, val entry: WriteJournal.Entry?, val stop: String,
                        val done: CompletableFuture<JSONObject>) {
         var id = ""
+        var holdsReply = false
         var deadlineAt = 0L
 
         var deadlineCheck: ScheduledFuture<*>? = null
@@ -1102,7 +1103,7 @@ class CoreHost(
             debugDelay("delay_before_ms")
             journalStop(stop, "before", entry)
         }
-        return Call(method, args, deadlineMs, entry, stop, done)
+        return Call(method, args, deadlineMs, entry, stop, done).also { it.holdsReply = entry != null && holdsReply(debugFault("hold_reply")) }
     }
 
 
@@ -1165,7 +1166,7 @@ class CoreHost(
         call.sent = sent
         call.id = call(call.method, *sent) as String
         call.deadlineAt = SystemClock.uptimeMillis() + call.deadlineMs
-        val answer = answerOrPending({ call("poll", call.id) as String? }) {
+        val answer = if (call.holdsReply) null else answerOrPending({ call("poll", call.id) as String? }) {
             Log.w(TAG, "Native Android core poll failed after send method=${call.method} error=${it.javaClass.simpleName}")
         }
         if (answer != null) {
@@ -1183,7 +1184,7 @@ class CoreHost(
     private fun pollCalls() {
         if (calls.isEmpty() || context == null || stopped != null) return
         for (call in calls.toList()) {
-            val answer = answerOrPending({ call("poll", call.id) as String? }) {
+            val answer = if (call.holdsReply) null else answerOrPending({ call("poll", call.id) as String? }) {
                 Log.w(TAG, "Native Android core poll failed method=${call.method} error=${it.javaClass.simpleName}")
             }
             if (answer != null) {
@@ -1461,6 +1462,9 @@ class CoreHost(
         task.get()
     }
 }
+
+
+internal fun holdsReply(property: String): Boolean = property == "1"
 
 
 fun debugProperty(name: String): String {
