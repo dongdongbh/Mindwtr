@@ -31,8 +31,8 @@ test('a saved search keeps the filters picked with the filter buttons', async ({
     await prompt.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page).toHaveURL(/view=savedSearch/);
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).settings.savedSearches);
-    expect(saved).toEqual([expect.objectContaining({ name: 'Home calls', query: 'call status:inbox @home OR call status:waiting @home' })]);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') ?? '{}').settings?.savedSearches))
+        .toEqual([expect.objectContaining({ name: 'Home calls', query: 'call status:inbox @home OR call status:waiting @home' })]);
 
     await page.goto('/?view=inbox');
     await page.getByRole('button', { name: 'Home calls' }).click();
