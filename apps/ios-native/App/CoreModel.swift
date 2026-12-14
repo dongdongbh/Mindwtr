@@ -12084,7 +12084,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         guard foregroundSyncSceneActive, UIApplication.shared.applicationState == .active,
-              !appLock.concealed, !appLockActive, !unlockSurfaceReadOwed, !busy, foregroundSyncOwner == nil, syncChangeTask == nil else { return }
+              !appLock.concealed, !appLockActive, intent.reason != .startup || !unlockSurfaceReadOwed,
+              !busy, foregroundSyncOwner == nil, syncChangeTask == nil else { return }
         foregroundSyncIntent = nil
         if intent.reason == .startup || intent.reason == .resume {
             startAutomaticSync(intent.reason.command, host: intent.host, requeue: intent.reason)

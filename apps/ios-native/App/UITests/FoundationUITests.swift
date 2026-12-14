@@ -2835,12 +2835,12 @@ final class FoundationUITests: XCTestCase {
         return seedDocument(projects: [seedProject("project-download-406-active", "Native project download406", ["attachments": [file]])])
     }
 
-    private func localCloud(_ prefix: String) throws -> (url: String, token: String)? {
-        guard let raw = ProcessInfo.processInfo.environment["MINDWTR_LOCAL_CLOUD"] else { return nil }
+    private func localCloud(_ prefix: String, variable: String = "MINDWTR_LOCAL_CLOUD") throws -> (url: String, token: String)? {
+        guard let raw = ProcessInfo.processInfo.environment[variable] else { return nil }
         let parts = raw.components(separatedBy: "|")
         guard parts.count == 2, parts[0].range(of: #"^http://127\.0\.0\.1:[1-9][0-9]{0,4}\z"#, options: .regularExpression) != nil,
               let secret = UUID(uuidString: parts[1]), secret.uuidString.lowercased() == parts[1] else {
-            XCTFail("MINDWTR_LOCAL_CLOUD must be http://127.0.0.1:<port>|<lowercase UUID>")
+            XCTFail(variable + " must be http://127.0.0.1:<port>|<lowercase UUID>")
             throw CocoaError(.coderReadCorrupt)
         }
         return (parts[0] + "/v1/data", prefix + parts[1])
@@ -25048,8 +25048,8 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testAppLockColdUnlockShowsInboxWhileSelfHostedSyncStalls() throws {
-        guard let cloud = try localCloud("native-selfhosted-1682-") else {
-            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD")
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
         }
         continueAfterFailure = false
         let library = UUID().uuidString.lowercased(), title = "Task1682 inbox row"
