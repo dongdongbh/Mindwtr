@@ -536,6 +536,7 @@ Any MCP-compatible client can work as long as it can launch a **stdio** server w
   - `recurrence` accepts a recurrence object or an RFC 5545 RRULE string. Pass `null` to clear it.
   - `attachments` holds link attachments only (`{ id?, title?, uri }`, e.g. `obsidian://`, `file://` or `https://`). The list you pass is the complete set of links: links you leave out are removed, file attachments are never touched, and `null` clears every link.
   - `cancelledAt` is an ISO timestamp with timezone. Setting it closes the task as cancelled (`archived`) without counting it as completed or generating its next recurrence. Moving it to an active status or completing it clears cancellation. Update every syncing client before using cancellation; older writers can discard the marker.
+  - `waitingSince` is read-only. Mindwtr sets it to the current time when a task's status becomes `waiting`. Moving the task to another active status removes it. A completed or cancelled task keeps it, so reopening the task to `waiting` continues the same wait. Tasks read back from these tools include it.
 - `mindwtr_complete_task` **(requires `--write`)**
   - Input: `{ id }`
 - `mindwtr_reopen_task` **(requires `--write`, Local API and built-in desktop MCP)**

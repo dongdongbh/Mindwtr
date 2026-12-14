@@ -182,6 +182,7 @@ static const MWFieldSpec kTaskFields[] = {
     {"completedAt",    "completedAt",     MWFieldKindDate},
     {"cancelledAt",    "cancelledAt",     MWFieldKindDate},
     {"archivedAt",     "archivedAt",      MWFieldKindDate},
+    {"waitingSince",   "waitingSince",    MWFieldKindDate},
     {"statusBeforeProjectArchive", "statusBeforeProjectArchive", MWFieldKindString},
     {"completedAtBeforeProjectArchive", "completedAtBeforeProjectArchive", MWFieldKindDate},
     {"isFocusedTodayBeforeProjectArchive", "isFocusedTodayBeforeProjectArchive", MWFieldKindBool},

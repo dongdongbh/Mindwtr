@@ -275,7 +275,7 @@ const CAPTURE_TASK_CHECKS: Partial<Record<keyof Task, (value: unknown) => boolea
     status: (v) => typeof v === 'string' && normalizeTaskStatus(v) === v,
     taskMode: (v) => v === 'task', tags: isStrings, contexts: isStrings,
     pushCount: (v) => v === 0, rev: (v) => v === 1, revBy: isNonemptyText,
-    createdAt: isInstant, updatedAt: isInstant, completedAt: isInstant,
+    createdAt: isInstant, updatedAt: isInstant, completedAt: isInstant, waitingSince: isInstant,
     isFocusedToday: (v) => typeof v === 'boolean', suppressMindwtrReminders: (v) => typeof v === 'boolean',
     reminderPolicy: (v) => v === 'inherit',
     priority: (v) => QUICK_CAPTURE_PRIORITY_OPTIONS.includes(v as TaskPriority),

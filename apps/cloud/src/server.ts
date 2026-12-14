@@ -34,6 +34,7 @@ import {
     repairMergedSyncReferences,
     resolveCaptureStatusForStart,
     resolveTaskFocusCreation,
+    resolveWaitingSince,
     selectFocusedCount,
     suppressLegacyTaskReminders,
     type Area,
@@ -794,6 +795,8 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                     count: focusedCount + (focusDecision.outcome === 'focused' && !queued ? 1 : 0),
                 });
             }
+            const waitingSince = resolveWaitingSince(task.status, undefined, undefined, nowIso);
+            if (waitingSince) task.waitingSince = waitingSince;
             return task;
         },
         patchEntity: (bodyRecord, existing: Task, data, nowIso): EntityPatchResult<Task> | Response => {

@@ -251,14 +251,14 @@ describe('native Pomodoro explicit actions', () => {
     });
     it('keeps original initialize/reconcile receipt bytes and accepts their unchanged plans', () => {
 
-        expect(TASK_SQLITE_COLUMNS).toEqual([...SCHEMA4_TASK_COLUMNS, 'reminderPolicy', 'dueReminderLeadMinutes', 'startReminderLeadMinutes']);
+        expect(TASK_SQLITE_COLUMNS).toEqual([...SCHEMA4_TASK_COLUMNS, 'reminderPolicy', 'dueReminderLeadMinutes', 'startReminderLeadMinutes', 'waitingSince']);
         for (const [plan, digest] of [[legacyInitialize(), '9001a8d3126988bfdab00114e606ff7c2d8f88c8ae6585a790262db10a0a22f1'],
             [legacyReconcile(), '765d1dc0af0b8743c48884a4563c2975928b6849008e01140e7c4618fa2760b6']] as const) {
             expect(createHash('sha256').update(nativePomodoroReceiptPayload(plan)).digest('hex')).toBe(digest);
             expect(validatePreparedNativePomodoroTransition(JSON.parse(JSON.stringify(plan)))).toEqual(plan);
         }
-        const current = legacyReconcile(); current.target!.row = [...current.target!.row!, null, null, null];
-        expect(current.target!.row).toEqual([...legacyReconcile().target!.row!, null, null, null]);
+        const current = legacyReconcile(); current.target!.row = [...current.target!.row!, null, null, null, null];
+        expect(current.target!.row).toEqual([...legacyReconcile().target!.row!, null, null, null, null]);
         const schema5 = structuredClone(current); schema5.target!.row = schema5.target!.row!.slice(0, SCHEMA4_TASK_COLUMNS.length + 1);
         expect(validatePreparedNativePomodoroTransition(schema5)).toEqual(schema5);
         expect(createHash('sha256').update(nativePomodoroReceiptPayload(schema5)).digest('hex'))
@@ -267,6 +267,8 @@ describe('native Pomodoro explicit actions', () => {
         expect(validatePreparedNativePomodoroTransition(schema6)).toEqual(schema6);
         expect(createHash('sha256').update(nativePomodoroReceiptPayload(schema6)).digest('hex'))
             .toBe('aba75ebf597f20420c3cc0a61df92f6f4e9e9eabe11d98cafd56dd92bfaa4757');
+        const schema7 = structuredClone(current); schema7.target!.row = schema7.target!.row!.slice(0, SCHEMA4_TASK_COLUMNS.length + 3);
+        expect(validatePreparedNativePomodoroTransition(schema7)).toEqual(schema7);
         const policy = structuredClone(current); policy.target!.row = [...legacyReconcile().target!.row!, 'skip'];
         expect(validatePreparedNativePomodoroTransition(policy)).toEqual(policy);
         expect(nativePomodoroReceiptPayload(policy)).not.toBe(nativePomodoroReceiptPayload(current));

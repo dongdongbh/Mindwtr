@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 7,
+    "schemaVersion": 8,
     "sinceVersionPolicy": "Contract versions start at 1 for every field present when this table was introduced; they are independent of SQLite migration versions.",
     "fields": [
         { "name": "id", "sync": "identity", "nullability": "required", "sinceVersion": 1, "signature": "content", "sqliteColumn": "id", "cloudKit": null, "cloudWrite": "managed", "sqliteOrder": 0, "sqliteType": null },
@@ -33,6 +33,7 @@
         { "name": "reminderPolicy", "sync": "content", "nullability": "optional", "sinceVersion": 5, "signature": "content", "sqliteColumn": "reminderPolicy", "cloudKit": { "key": "reminderPolicy", "kind": "string" }, "cloudWrite": "create-patch", "sqliteOrder": 46, "sqliteType": "TEXT" },
         { "name": "dueReminderLeadMinutes", "sync": "content", "nullability": "optional", "sinceVersion": 6, "signature": "content", "sqliteColumn": "dueReminderLeadMinutes", "cloudKit": { "key": "dueReminderLeadMinutes", "kind": "integer" }, "cloudWrite": "create-patch", "sqliteOrder": 47, "sqliteType": "INTEGER" },
         { "name": "startReminderLeadMinutes", "sync": "content", "nullability": "optional", "sinceVersion": 7, "signature": "content", "sqliteColumn": "startReminderLeadMinutes", "cloudKit": { "key": "startReminderLeadMinutes", "kind": "integer" }, "cloudWrite": "create-patch", "sqliteOrder": 48, "sqliteType": "INTEGER" },
+        { "name": "waitingSince", "sync": "content", "nullability": "optional", "sinceVersion": 8, "signature": "content", "sqliteColumn": "waitingSince", "cloudKit": { "key": "waitingSince", "kind": "date" }, "cloudWrite": "managed", "sqliteOrder": 49, "sqliteType": "TEXT" },
         { "name": "repeatReminderMinutes", "sync": "content", "nullability": "optional", "sinceVersion": 1, "signature": "content", "sqliteColumn": "repeatReminderMinutes", "cloudKit": { "key": "repeatReminderMinutes", "kind": "integer" }, "cloudWrite": "create-patch", "sqliteOrder": 13, "sqliteType": "INTEGER" },
         { "name": "reviewAt", "sync": "content", "nullability": "optional", "sinceVersion": 1, "signature": "content", "sqliteColumn": "reviewAt", "cloudKit": { "key": "reviewAt", "kind": "date" }, "cloudWrite": "create-patch", "sqliteOrder": 31, "sqliteType": "TEXT" },
         { "name": "completedAt", "sync": "content", "nullability": "optional", "sinceVersion": 1, "signature": "content", "sqliteColumn": "completedAt", "cloudKit": { "key": "completedAt", "kind": "date" }, "cloudWrite": "managed", "sqliteOrder": 32, "sqliteType": "TEXT" },
@@ -93,6 +94,7 @@
         "repeatReminderMinutes": 10,
         "dueReminderLeadMinutes": 1440,
         "startReminderLeadMinutes": 15,
+        "waitingSince": "2026-07-10T08:30:00.000Z",
         "reviewAt": "2026-07-20T12:00:00.000Z",
         "completedAt": "2026-07-14T10:45:00.000Z",
         "cancelledAt": "2026-07-14T11:15:00.000Z",

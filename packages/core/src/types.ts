@@ -274,6 +274,7 @@ export interface Task {
     completedAt?: string;
     cancelledAt?: string;
     archivedAt?: string;
+    waitingSince?: string;
     statusBeforeProjectArchive?: TaskStatus;
     completedAtBeforeProjectArchive?: string | null;
     isFocusedTodayBeforeProjectArchive?: boolean | null;

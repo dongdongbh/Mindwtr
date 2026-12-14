@@ -131,6 +131,7 @@ export const normalizeTaskForContentComparison = (task: Task): Record<string, un
         completedAt: task.completedAt,
         cancelledAt: task.cancelledAt,
         archivedAt: task.archivedAt,
+        waitingSince: task.waitingSince,
         deletedAt: task.deletedAt,
     } satisfies Record<Exclude<keyof Task, TaskContentComparisonExcludedKey>, unknown>;
     return comparable;

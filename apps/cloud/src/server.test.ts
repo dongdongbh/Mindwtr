@@ -4051,6 +4051,24 @@ describe('cloud server api', () => {
         expect(doneJson.task.focusOrder).toBeUndefined();
     });
 
+    test('stamps waitingSince when a task is created as waiting or moved into waiting, and refuses a client value', async () => {
+        const send = (path: string, method: string, body: unknown) => fetch(`${baseUrl}${path}`, {
+            method, headers: { ...authHeaders, 'content-type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const created = (await (await send('/v1/tasks', 'POST', { title: 'Reply from Ana', props: { status: 'waiting' } })).json()).task;
+        expect(created.waitingSince).toBe(created.createdAt);
+
+        const other = (await (await send('/v1/tasks', 'POST', { title: 'Call', props: { status: 'next' } })).json()).task;
+        expect(other.waitingSince).toBeUndefined();
+        const moved = (await (await send(`/v1/tasks/${encodeURIComponent(other.id)}`, 'PATCH', { status: 'waiting' })).json()).task;
+        expect(moved.waitingSince).toBe(moved.updatedAt);
+        const left = (await (await send(`/v1/tasks/${encodeURIComponent(other.id)}`, 'PATCH', { status: 'next' })).json()).task;
+        expect(left.waitingSince).toBeUndefined();
+
+        const refused = await send(`/v1/tasks/${encodeURIComponent(created.id)}`, 'PATCH', { waitingSince: '2020-01-01T00:00:00.000Z' });
+        expect(refused.status).toBe(400);
+    });
+
     test('clears boardOrder on PATCH status change that does not itself set boardOrder', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',

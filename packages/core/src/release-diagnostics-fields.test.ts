@@ -40,6 +40,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'held', 'attempts', 'attempt',
     'tasksWithBoardOrder',
+    'waitingSinceCount',
 
     'job', 'reminders',
 

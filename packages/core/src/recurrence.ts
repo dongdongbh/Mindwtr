@@ -2157,6 +2157,7 @@ export function buildNextRecurringTask(
         isFocusedToday: false,
         completedAt: undefined,
         cancelledAt: undefined,
+        ...(newStatus === 'waiting' ? { waitingSince: completedAtIso } : {}),
         timeEstimate: task.timeEstimate,
         reviewAt: nextReviewAt,
         createdAt: completedAtIso,

@@ -264,6 +264,7 @@ export const normalizeTaskForSyncMerge = (
         completedAt: normalized.completedAt,
         cancelledAt: normalized.cancelledAt,
         archivedAt: normalizeOptionalString(normalized.archivedAt),
+        waitingSince: normalizeOptionalString(normalized.waitingSince),
         statusBeforeProjectArchive: normalized.statusBeforeProjectArchive,
 
         completedAtBeforeProjectArchive: normalized.completedAtBeforeProjectArchive ?? undefined,

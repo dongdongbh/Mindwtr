@@ -22,7 +22,7 @@ export const TASK_STATUS_ORDER: Record<TaskStatus, number> = {
 
 const ISO_DATETIME_WITH_TIMEZONE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
 
-export function normalizeCancellationTimestamp(value: unknown): string | undefined {
+export function normalizeZonedTimestamp(value: unknown): string | undefined {
     if (typeof value !== 'string') return undefined;
     const match = ISO_DATETIME_WITH_TIMEZONE.exec(value);
     if (!match) return undefined;
@@ -50,6 +50,32 @@ export function normalizeCancellationTimestamp(value: unknown): string | undefin
     }
     return Number.isFinite(Date.parse(value)) ? value : undefined;
 }
+
+export const normalizeCancellationTimestamp = normalizeZonedTimestamp;
+
+export function resolveWaitingSince(
+    status: TaskStatus,
+    previous: Pick<Task, 'status' | 'waitingSince'> | undefined,
+    requested: unknown,
+    now: string,
+): string | undefined {
+    if (status !== 'waiting') return undefined;
+    const explicit = normalizeZonedTimestamp(requested);
+    if (explicit || previous?.status === 'waiting') return explicit ?? normalizeZonedTimestamp(previous?.waitingSince);
+    return (isTaskFinished(previous?.status) ? normalizeZonedTimestamp(previous?.waitingSince) : undefined) ?? now;
+}
+
+const keptWaitingSince = (status: TaskStatus, task: Pick<Task, 'statusBeforeProjectArchive' | 'waitingSince'>): string | undefined => (
+    status === 'waiting' || isTaskFinished(status) || task.statusBeforeProjectArchive === 'waiting'
+        ? normalizeZonedTimestamp(task.waitingSince)
+        : undefined
+);
+
+const writeWaitingSince = (task: Task, waitingSince: string | undefined): void => {
+    if (task.waitingSince === waitingSince) return;
+    if (waitingSince === undefined) delete task.waitingSince;
+    else task.waitingSince = waitingSince;
+};
 
 
 export function isTaskFinished(taskOrStatus: { status?: TaskStatus } | TaskStatus | undefined): boolean {
@@ -140,6 +166,7 @@ export function normalizeTaskLifecycleFields(task: Task): Task {
         completedAt,
         ...focus,
     };
+    writeWaitingSince(next, keptWaitingSince(task.status, task));
     return sameShallowRecord(task, next) ? task : next;
 }
 
@@ -202,6 +229,7 @@ export function normalizeTaskForLoad(task: Task, nowIso: string = new Date().toI
     const timeSpentMinutes = normalizeTimeSpentMinutes(task.timeSpentMinutes);
     const addsPushCount = !(hasValidPushCount || task.purgedAt);
     const { cancelledAt, completedAt } = lifecycleFields(normalizedStatus, task.cancelledAt, task.completedAt, updatedAtIso, createdAtIso);
+    const waitingSince = keptWaitingSince(normalizedStatus, task);
     const terminal = isTaskFinished(normalizedStatus);
     const unfocusesFutureStart = !terminal && Boolean(task.isFocusedToday) && isFutureStart(task, new Date(nowIso), temporal);
     const clearsFocusFlag = terminal || (unfocusesFutureStart && normalizedStatus !== 'next');
@@ -225,6 +253,7 @@ export function normalizeTaskForLoad(task: Task, nowIso: string = new Date().toI
         && storedAs(task, 'relativeStartOffset', relativeStartOffset)
         && storedAs(task, 'cancelledAt', cancelledAt)
         && storedAs(task, 'completedAt', completedAt)
+        && task.waitingSince === waitingSince
         && (!clearsFocusFlag || storedAs(task, 'isFocusedToday', false))
         && (!clearsFocusOrder || storedAs(task, 'focusOrder', undefined));
     if (unchanged) return task;
@@ -250,6 +279,7 @@ export function normalizeTaskForLoad(task: Task, nowIso: string = new Date().toI
     if (addsPushCount) next.pushCount = 0;
     next.cancelledAt = cancelledAt;
     next.completedAt = completedAt;
+    writeWaitingSince(next, waitingSince);
     if (terminal) {
         next.isFocusedToday = false;
         next.focusOrder = undefined;

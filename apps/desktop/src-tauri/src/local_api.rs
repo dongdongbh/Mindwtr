@@ -2625,6 +2625,11 @@ fn reopen_task_in_data_at(
     for field in ["completedAt", "cancelledAt", "boardOrder"] {
         task.remove(field);
     }
+    if status != "waiting" {
+        task.remove("waitingSince");
+    } else if !valid_cancellation_timestamp(task.get("waitingSince")) {
+        task.insert("waitingSince".into(), Value::String(at.into()));
+    }
     if previous == "archived" {
         task.remove("archivedAt");
     }
@@ -4252,6 +4257,20 @@ fn normalize_local_task_lifecycle(
         task.insert("isFocusedToday".to_string(), Value::Bool(false));
         task.remove("focusOrder");
     }
+    let continues_wait = previous_status
+        .is_some_and(|previous| matches!(previous, "waiting" | "done" | "archived"))
+        && valid_cancellation_timestamp(task.get("waitingSince"));
+    if status == "waiting" && previous_status != Some("waiting") && !continues_wait {
+        task.insert("waitingSince".to_string(), Value::String(now.to_string()));
+    } else if !valid_cancellation_timestamp(task.get("waitingSince"))
+        || !(matches!(status.as_str(), "waiting" | "done" | "archived")
+            || task
+                .get("statusBeforeProjectArchive")
+                .and_then(Value::as_str)
+                == Some("waiting"))
+    {
+        task.remove("waitingSince");
+    }
 }
 
 fn apply_task_action(
@@ -4612,6 +4631,12 @@ fn create_next_recurring_task_for_local_api(
         previous_status
     };
     next_task.insert("status".to_string(), Value::String(next_status.to_string()));
+    if next_status == "waiting" {
+        next_task.insert(
+            "waitingSince".to_string(),
+            Value::String(completed_at.to_string()),
+        );
+    }
     copy_task_fields(
         task,
         &mut next_task,
@@ -12205,6 +12230,86 @@ mod tests {
                 "Local API write parity for {name}"
             );
         }
+    }
+
+    #[test]
+    fn waiting_since_follows_the_waiting_status_through_local_api_writes() {
+        let data = empty_local_api_data();
+        let mut task = create_task_from_body(
+            json!({ "input": "Contract from Ana", "props": { "status": "waiting" } })
+                .as_object()
+                .expect("body"),
+            "device-a",
+            &data,
+        )
+        .expect("waiting task");
+        let stamped = task["waitingSince"].as_str().expect("stamped").to_string();
+        assert!(valid_cancellation_timestamp(task.get("waitingSince")));
+        assert_eq!(stamped, task["createdAt"].as_str().unwrap());
+
+        task.insert(
+            "waitingSince".to_string(),
+            json!("2026-03-01T09:00:00.000Z"),
+        );
+        apply_task_patch(
+            &mut task,
+            json!({"title": "Signed contract from Ana"})
+                .as_object()
+                .unwrap(),
+            "device-a",
+        )
+        .unwrap();
+        assert_eq!(task["waitingSince"], "2026-03-01T09:00:00.000Z");
+
+        apply_task_patch(
+            &mut task,
+            json!({"status": "next"}).as_object().unwrap(),
+            "device-a",
+        )
+        .unwrap();
+        assert!(!task.contains_key("waitingSince"));
+
+        apply_task_patch(
+            &mut task,
+            json!({"status": "waiting"}).as_object().unwrap(),
+            "device-a",
+        )
+        .unwrap();
+        assert_eq!(task["waitingSince"], task["updatedAt"]);
+
+        assert!(sanitize_task_patch_map(
+            json!({"waitingSince": "2026-01-01T00:00:00Z"})
+                .as_object_mut()
+                .unwrap()
+        )
+        .is_err());
+
+        task.insert(
+            "recurrence".to_string(),
+            json!({ "rule": "weekly", "seriesId": "waiting-series" }),
+        );
+        task.insert("dueDate".to_string(), json!("2026-09-07"));
+        let since = task["waitingSince"].clone();
+        let follow_up = apply_task_action(
+            &mut task,
+            "complete",
+            "waiting",
+            "2026-09-08T12:00:00.000Z",
+            "device-a",
+            &LiveContainers::default(),
+        )
+        .unwrap()
+        .expect("weekly follow-up");
+        assert_eq!(task["waitingSince"], since);
+        assert_eq!(follow_up["status"], "waiting");
+        assert_eq!(follow_up["waitingSince"], "2026-09-08T12:00:00.000Z");
+
+        task.remove("recurrence");
+        let id = task["id"].as_str().unwrap().to_string();
+        let mut data = json!({"tasks": [task], "projects": [], "sections": [], "areas": []});
+        reopen_task_in_data_at(&mut data, &id, "waiting", None, "2026-09-09T12:00:00.000Z")
+            .unwrap();
+        assert_eq!(data["tasks"][0]["waitingSince"], since);
     }
 
     #[test]

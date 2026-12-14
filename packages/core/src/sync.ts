@@ -357,6 +357,16 @@ const preserveTaskBoardOrderFromStrippedPeer = (
     return Number.isFinite(boardOrder) ? { ...winner, boardOrder } : winner;
 };
 
+const keepWaitingSinceFromPeer = (winner: Task, other: Task): Task => (
+    winner.status !== 'waiting'
+    || winner.waitingSince
+    || winner.purgedAt
+    || other.status !== 'waiting'
+    || !other.waitingSince
+        ? winner
+        : { ...winner, waitingSince: other.waitingSince }
+);
+
 const preserveProjectCancellationFromStrippedPeer = (
     localProject: Project,
     incomingProject: Project,
@@ -1232,7 +1242,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                     preserveTaskCancellationFromStrippedPeer(
                         localTask,
                         incomingTask,
-                        withMergedAttachments(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), attachments),
+                        withMergedAttachments(keepWaitingSinceFromPeer(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), winner === localTask ? incomingTask : localTask), attachments),
                     ),
                 ),
             );

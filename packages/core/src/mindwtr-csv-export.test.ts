@@ -113,6 +113,15 @@ describe('serializeMindwtrCsv', () => {
         expect(new Date(parsed.tasks[0].dueDate!).toISOString()).toBe('2026-09-05T14:30:00.000Z');
     });
 
+    it('round-trips the waiting-since date of a waiting task', () => {
+        const waitingSince = '2026-12-01T09:00:00.000Z';
+        const exported = appData({ tasks: [task({ id: 'waiting-task', status: 'waiting', waitingSince })] });
+
+        const parsed = reimport(serializeMindwtrCsv(exported));
+        expect(parsed.tasks[0]).toMatchObject({ sourceId: 'waiting-task', status: 'waiting', waitingSince });
+        expect(applyMindwtrCsvImport(appData(), parsed).data.tasks[0]).toMatchObject({ status: 'waiting', waitingSince });
+    });
+
     it('round-trips task cancellation without manufacturing a completion timestamp', () => {
         const cancelledAt = '2026-09-07T12:00:00.000Z';
         const exported = appData({

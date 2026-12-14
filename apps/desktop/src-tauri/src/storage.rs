@@ -40,11 +40,11 @@ const SQLITE_BUSY_TIMEOUT_MS: u64 = 5_000;
 const STORAGE_RETRY_ATTEMPTS: usize = 4;
 const STORAGE_RETRY_BASE_DELAY_MS: u64 = 120;
 
-const STORAGE_SCHEMA_VERSION: i64 = 20;
+const STORAGE_SCHEMA_VERSION: i64 = 21;
 const STORAGE_SCHEMA_STATE_TABLE: &str = "storage_schema_state";
 
 const FTS_TRIGGER_MIGRATION_VERSION: i64 = 5;
-const TASK_ROW_UPSERT_SQL: &str = "INSERT INTO tasks (id, title, status, priority, energyLevel, assignedTo, taskMode, startTime, relativeStartOffset, dueDate, recurrence, showFutureRecurrence, pushCount, tags, contexts, checklist, description, textDirection, attachments, location, projectId, sectionId, viewSectionIds, areaId, orderNum, boardOrder, focusOrder, isFocusedToday, timeEstimate, suppressMindwtrReminders, repeatReminderMinutes, reviewAt, completedAt, cancelledAt, statusBeforeProjectArchive, completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive, projectArchivedAt, rev, revBy, createdAt, updatedAt, deletedAt, purgedAt, timeSpentMinutes, archivedAt, reminderPolicy, dueReminderLeadMinutes, startReminderLeadMinutes) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?45, ?46, ?47, ?48, ?49) ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status, priority = excluded.priority, energyLevel = excluded.energyLevel, assignedTo = excluded.assignedTo, taskMode = excluded.taskMode, startTime = excluded.startTime, relativeStartOffset = excluded.relativeStartOffset, dueDate = excluded.dueDate, recurrence = excluded.recurrence, showFutureRecurrence = excluded.showFutureRecurrence, pushCount = excluded.pushCount, tags = excluded.tags, contexts = excluded.contexts, checklist = excluded.checklist, description = excluded.description, textDirection = excluded.textDirection, attachments = excluded.attachments, location = excluded.location, projectId = excluded.projectId, sectionId = excluded.sectionId, viewSectionIds = excluded.viewSectionIds, areaId = excluded.areaId, orderNum = excluded.orderNum, boardOrder = excluded.boardOrder, focusOrder = excluded.focusOrder, isFocusedToday = excluded.isFocusedToday, timeEstimate = excluded.timeEstimate, suppressMindwtrReminders = excluded.suppressMindwtrReminders, repeatReminderMinutes = excluded.repeatReminderMinutes, reviewAt = excluded.reviewAt, completedAt = excluded.completedAt, cancelledAt = excluded.cancelledAt, statusBeforeProjectArchive = excluded.statusBeforeProjectArchive, completedAtBeforeProjectArchive = excluded.completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive = excluded.isFocusedTodayBeforeProjectArchive, projectArchivedAt = excluded.projectArchivedAt, rev = excluded.rev, revBy = excluded.revBy, createdAt = excluded.createdAt, updatedAt = excluded.updatedAt, deletedAt = excluded.deletedAt, purgedAt = excluded.purgedAt, timeSpentMinutes = excluded.timeSpentMinutes, archivedAt = excluded.archivedAt, reminderPolicy = excluded.reminderPolicy, dueReminderLeadMinutes = excluded.dueReminderLeadMinutes, startReminderLeadMinutes = excluded.startReminderLeadMinutes";
+const TASK_ROW_UPSERT_SQL: &str = "INSERT INTO tasks (id, title, status, priority, energyLevel, assignedTo, taskMode, startTime, relativeStartOffset, dueDate, recurrence, showFutureRecurrence, pushCount, tags, contexts, checklist, description, textDirection, attachments, location, projectId, sectionId, viewSectionIds, areaId, orderNum, boardOrder, focusOrder, isFocusedToday, timeEstimate, suppressMindwtrReminders, repeatReminderMinutes, reviewAt, completedAt, cancelledAt, statusBeforeProjectArchive, completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive, projectArchivedAt, rev, revBy, createdAt, updatedAt, deletedAt, purgedAt, timeSpentMinutes, archivedAt, reminderPolicy, dueReminderLeadMinutes, startReminderLeadMinutes, waitingSince) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?45, ?46, ?47, ?48, ?49, ?50) ON CONFLICT(id) DO UPDATE SET title = excluded.title, status = excluded.status, priority = excluded.priority, energyLevel = excluded.energyLevel, assignedTo = excluded.assignedTo, taskMode = excluded.taskMode, startTime = excluded.startTime, relativeStartOffset = excluded.relativeStartOffset, dueDate = excluded.dueDate, recurrence = excluded.recurrence, showFutureRecurrence = excluded.showFutureRecurrence, pushCount = excluded.pushCount, tags = excluded.tags, contexts = excluded.contexts, checklist = excluded.checklist, description = excluded.description, textDirection = excluded.textDirection, attachments = excluded.attachments, location = excluded.location, projectId = excluded.projectId, sectionId = excluded.sectionId, viewSectionIds = excluded.viewSectionIds, areaId = excluded.areaId, orderNum = excluded.orderNum, boardOrder = excluded.boardOrder, focusOrder = excluded.focusOrder, isFocusedToday = excluded.isFocusedToday, timeEstimate = excluded.timeEstimate, suppressMindwtrReminders = excluded.suppressMindwtrReminders, repeatReminderMinutes = excluded.repeatReminderMinutes, reviewAt = excluded.reviewAt, completedAt = excluded.completedAt, cancelledAt = excluded.cancelledAt, statusBeforeProjectArchive = excluded.statusBeforeProjectArchive, completedAtBeforeProjectArchive = excluded.completedAtBeforeProjectArchive, isFocusedTodayBeforeProjectArchive = excluded.isFocusedTodayBeforeProjectArchive, projectArchivedAt = excluded.projectArchivedAt, rev = excluded.rev, revBy = excluded.revBy, createdAt = excluded.createdAt, updatedAt = excluded.updatedAt, deletedAt = excluded.deletedAt, purgedAt = excluded.purgedAt, timeSpentMinutes = excluded.timeSpentMinutes, archivedAt = excluded.archivedAt, reminderPolicy = excluded.reminderPolicy, dueReminderLeadMinutes = excluded.dueReminderLeadMinutes, startReminderLeadMinutes = excluded.startReminderLeadMinutes, waitingSince = excluded.waitingSince";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SqliteFileIdentity {
@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   completedAt TEXT,
   cancelledAt TEXT,
   archivedAt TEXT,
+  waitingSince TEXT,
   statusBeforeProjectArchive TEXT,
   completedAtBeforeProjectArchive TEXT,
   isFocusedTodayBeforeProjectArchive INTEGER,
@@ -540,6 +541,7 @@ fn initialize_sqlite_schema(conn: &mut Connection) -> Result<i64, String> {
         ensure_column(&transaction, "tasks", "timeSpentMinutes", "INTEGER")?;
         ensure_column(&transaction, "tasks", "cancelledAt", "TEXT")?;
         ensure_column(&transaction, "tasks", "archivedAt", "TEXT")?;
+        ensure_column(&transaction, "tasks", "waitingSince", "TEXT")?;
         ensure_column(&transaction, "tasks", "statusBeforeProjectArchive", "TEXT")?;
         ensure_column(
             &transaction,
@@ -2051,6 +2053,7 @@ fn replace_task_row(conn: &Connection, task: &Value) -> Result<(), String> {
             task.get("reminderPolicy").and_then(Value::as_str).filter(|policy| matches!(*policy, "inherit" | "send" | "skip" | "start" | "due")),
             task.get("dueReminderLeadMinutes").and_then(Value::as_i64).filter(|minutes| (0..=10080).contains(minutes)),
             task.get("startReminderLeadMinutes").and_then(Value::as_i64).filter(|minutes| matches!(minutes, 0 | 5 | 15 | 30 | 60)),
+            task.get("waitingSince").and_then(Value::as_str),
         ],
     )
     .map_err(|e| e.to_string())?;
@@ -2332,6 +2335,9 @@ fn task_value_from_row(row: &PositionedRow<'_, '_>) -> Result<Value, rusqlite::E
         if let Some(v) = val {
             map.insert("archivedAt".to_string(), Value::String(v));
         }
+    }
+    if let Ok(Some(v)) = row.get::<_, Option<String>>("waitingSince") {
+        map.insert("waitingSince".to_string(), Value::String(v));
     }
     if let Ok(val) = row.get::<_, Option<String>>("statusBeforeProjectArchive") {
         if let Some(v) = val {
@@ -3822,6 +3828,7 @@ fn replace_prepared_data_in_transaction(
             task.get("reminderPolicy").and_then(Value::as_str).filter(|policy| matches!(*policy, "inherit" | "send" | "skip" | "start" | "due")),
             task.get("dueReminderLeadMinutes").and_then(Value::as_i64).filter(|minutes| (0..=10080).contains(minutes)),
             task.get("startReminderLeadMinutes").and_then(Value::as_i64).filter(|minutes| matches!(minutes, 0 | 5 | 15 | 30 | 60)),
+                task.get("waitingSince").and_then(Value::as_str),
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -7636,6 +7643,36 @@ mod tests {
             )
             .unwrap();
         assert!(invalid.get("startReminderLeadMinutes").is_none());
+    }
+
+    #[test]
+    fn waiting_since_migrates_a_release_140_database_and_round_trips() {
+        use serde_json::json;
+        let mut conn = Connection::open_in_memory().unwrap();
+        let legacy_schema = SQLITE_SCHEMA.replace("  waitingSince TEXT,\n", "");
+        assert_ne!(legacy_schema, SQLITE_SCHEMA);
+        conn.execute_batch(&legacy_schema).unwrap();
+        assert!(!has_column(&conn, "tasks", "waitingSince").unwrap());
+        let generation = sqlite_schema_generation(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO storage_schema_state (id, storage_version, schema_generation) VALUES (1, 20, ?1)",
+            [generation],
+        )
+        .unwrap();
+        initialize_sqlite_schema(&mut conn).unwrap();
+        assert!(has_column(&conn, "tasks", "waitingSince").unwrap());
+        let task = json!({"id":"waiting", "title":"Reply from Ana", "status":"waiting", "tags":[], "contexts":[],
+            "createdAt":"2026-11-01T09:00:00.000Z", "updatedAt":"2026-12-01T09:00:00.000Z",
+            "waitingSince":"2026-12-01T09:00:00.000Z"});
+        replace_task_row(&conn, &task).unwrap();
+        let read = conn
+            .query_row(
+                "SELECT * FROM tasks WHERE id='waiting'",
+                [],
+                row_to_task_value,
+            )
+            .unwrap();
+        assert_eq!(read["waitingSince"], "2026-12-01T09:00:00.000Z");
     }
 
     #[test]

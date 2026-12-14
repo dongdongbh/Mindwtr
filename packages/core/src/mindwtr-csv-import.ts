@@ -110,6 +110,7 @@ export type ParsedMindwtrCsvTask = {
     status: TaskStatus;
     tags: string[];
     title: string;
+    waitingSince?: string;
 };
 
 export type ParsedMindwtrCsvImportData = {
@@ -536,6 +537,7 @@ const parseMindwtrCsvRows = (
         const dateLocation = (column: string): string => `${source.csvEntryIndex ?? 0}:${recordNumber}:${(headerIndex.get(column) ?? 0) + 1}`;
         const completedAt = parseTimestampCell(readCell(row, headerIndex, 'COMPLETED AT'), counters, dateLocation('COMPLETED AT'));
         const cancelledAt = parseTimestampCell(readCell(row, headerIndex, 'CANCELLED AT'), counters, dateLocation('CANCELLED AT'));
+        const waitingSince = parseTimestampCell(readCell(row, headerIndex, 'WAITING SINCE'), counters, dateLocation('WAITING SINCE'));
         const status = resolveStatus(
             readCell(row, headerIndex, 'STATUS'),
             Boolean(projectSourceKey),
@@ -586,6 +588,7 @@ const parseMindwtrCsvRows = (
             status,
             tags: parseTags(readCell(row, headerIndex, 'TAGS')),
             title,
+            ...(waitingSince ? { waitingSince } : {}),
         });
     }
 

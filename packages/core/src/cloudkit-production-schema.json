@@ -53,7 +53,9 @@
     "startReminderLeadMinutes",
     "boardOrder"
    ],
-   "pendingProduction": []
+   "pendingProduction": [
+    "waitingSince"
+   ]
   },
   "MindwtrProject": {
    "deployed": [

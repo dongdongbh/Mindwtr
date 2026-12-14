@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   completedAt TEXT,
   cancelledAt TEXT,
   archivedAt TEXT,
+  waitingSince TEXT,
   statusBeforeProjectArchive TEXT,
   completedAtBeforeProjectArchive TEXT,
   isFocusedTodayBeforeProjectArchive INTEGER,

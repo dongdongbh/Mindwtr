@@ -141,6 +141,7 @@ enum CloudKitRecordMapper {
         FieldSpec(jsKey: "completedAt", ckKey: "completedAt", kind: .date),
         FieldSpec(jsKey: "cancelledAt", ckKey: "cancelledAt", kind: .date),
         FieldSpec(jsKey: "archivedAt", ckKey: "archivedAt", kind: .date),
+        FieldSpec(jsKey: "waitingSince", ckKey: "waitingSince", kind: .date),
         FieldSpec(jsKey: "statusBeforeProjectArchive", ckKey: "statusBeforeProjectArchive", kind: .string),
         FieldSpec(jsKey: "completedAtBeforeProjectArchive", ckKey: "completedAtBeforeProjectArchive", kind: .date),
         FieldSpec(jsKey: "isFocusedTodayBeforeProjectArchive", ckKey: "isFocusedTodayBeforeProjectArchive", kind: .bool),

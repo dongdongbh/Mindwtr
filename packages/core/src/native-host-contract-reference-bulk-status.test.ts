@@ -77,7 +77,7 @@ describe('guarded Reference bulk Move status', () => {
             const payload = JSON.stringify(['referenceTasksMove', command], (_name, item) => item && typeof item === 'object' && !Array.isArray(item)
                 ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : item);
 
-            expect(createHash('sha256').update(payload).digest('hex')).toBe('500190e913caf6573e8776bdb0b962cba9cc4a24981da3b9251fa8d833d920ca');
+            expect(createHash('sha256').update(payload).digest('hex')).toBe('200e817b3cef2074d34c0d6a95b7433ef041f90b1eb02372a3076626bcf0af75');
             expect(command.request).not.toHaveProperty('source');
             value(await host.commitPreparedReferenceTasksMove(command));
             const fingerprint = deterministicHash128(payload).map((part) => part.toString(16).padStart(8, '0')).join('');

@@ -389,6 +389,7 @@ describe('value parity — a stripped or added key counts as a change', () => {
             completedAt: undefined,
             cancelledAt: undefined,
             archivedAt: undefined,
+            waitingSince: undefined,
             statusBeforeProjectArchive: undefined,
             completedAtBeforeProjectArchive: undefined,
             isFocusedTodayBeforeProjectArchive: undefined,

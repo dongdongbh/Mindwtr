@@ -5,7 +5,7 @@ import { DEFAULT_AREA_COLOR, DEFAULT_PROJECT_COLOR } from './color-constants';
 import { safeParseDate } from './date';
 import { ensureDeviceId, getReferenceTaskFieldClears } from './store-helpers';
 import { nextRevision } from './sync-revision';
-import { isTaskFinished } from './task-status';
+import { isTaskFinished, normalizeZonedTimestamp } from './task-status';
 import type { AppData, Area, ChecklistItem, Project, Section, Task, TaskEnergyLevel, TaskPriority, TaskStatus } from './types';
 import { generateUUID as uuidv4 } from './uuid';
 
@@ -68,6 +68,7 @@ export type ImportTaskSource = {
     tags?: string[];
     title: string;
     updatedAt?: string;
+    waitingSince?: string;
 };
 
 export type ImportSource = {
@@ -419,6 +420,7 @@ export function applyImport(
         const completedAt = !cancelledAt && isTaskFinished(status)
             ? task.completedAt ?? updatedAt
             : undefined;
+        const waitingSince = status === 'waiting' ? normalizeZonedTimestamp(task.waitingSince) : undefined;
         const nextTask: Task = {
             id: taskId,
             title: task.title,
@@ -448,6 +450,7 @@ export function applyImport(
 
 
             ...(status === 'reference' ? getReferenceTaskFieldClears() : {}),
+            ...(waitingSince ? { waitingSince } : {}),
             ...(projectId ? { projectId } : {}),
             ...(sectionId ? { sectionId } : {}),
             ...(areaId ? { areaId } : {}),

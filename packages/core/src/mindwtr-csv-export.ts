@@ -75,6 +75,7 @@ export function serializeMindwtrCsv(data: AppData, options: MindwtrCsvExportOpti
             'Review Date': task.reviewAt ?? '',
             'Completed At': task.completedAt ?? '',
             'Cancelled At': task.cancelledAt ?? '',
+            'Waiting Since': task.waitingSince ?? '',
             'Checklist': formatChecklist(task),
             'Location': task.location ?? '',
             'Order': String(task.order ?? 0),

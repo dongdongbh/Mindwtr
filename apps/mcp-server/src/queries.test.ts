@@ -55,6 +55,7 @@ const createMockDb = (
                         { name: 'deletedAt' },
                         { name: 'purgedAt' },
                         { name: 'focusOrder' },
+                        { name: 'waitingSince' },
                     ];
                 }
                 if (sql.startsWith('PRAGMA table_info(projects)')) {
@@ -469,6 +470,16 @@ describe('mcp queries', () => {
         expect(task.projectId).toBe('p1');
         expect(task.sectionId).toBe('s1');
         expect(task.areaId).toBe('a1');
+    });
+
+    test('listTasks and getTask return waitingSince from sqlite', () => {
+        const now = '2026-12-01T09:00:00.000Z';
+        const { db } = createMockDb([
+            { id: 't1', title: 'Reply from Ana', status: 'waiting', waitingSince: now, createdAt: now, updatedAt: now },
+        ]);
+
+        expect(listTasks(db, { includeDeleted: false })[0]?.waitingSince).toBe(now);
+        expect(getTask(db, { id: 't1' }).waitingSince).toBe(now);
     });
 
     test('listTasks and getTask preserve focusOrder from sqlite', () => {

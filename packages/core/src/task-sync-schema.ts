@@ -167,6 +167,7 @@ const taskColumnValues = (task: Task): Record<string, unknown> => {
         completedAt: task.completedAt ?? null,
         cancelledAt: task.cancelledAt ?? null,
         archivedAt: task.archivedAt ?? null,
+        waitingSince: task.waitingSince ?? null,
         statusBeforeProjectArchive: task.statusBeforeProjectArchive ?? null,
         completedAtBeforeProjectArchive: task.completedAtBeforeProjectArchive ?? null,
         isFocusedTodayBeforeProjectArchive: toNullableBool(task.isFocusedTodayBeforeProjectArchive),
@@ -238,6 +239,7 @@ export const taskFromSqliteRow = (row: Record<string, unknown>): Task => {
             : undefined,
         cancelledAt: (row.cancelledAt as string | null) ?? undefined,
         archivedAt: (row.archivedAt as string | null) ?? undefined,
+        waitingSince: (row.waitingSince as string | null) ?? undefined,
         statusBeforeProjectArchive: (row.statusBeforeProjectArchive as Task['statusBeforeProjectArchive'] | null) ?? undefined,
 
 

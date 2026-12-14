@@ -4,7 +4,7 @@ import type { TaskStore } from './store-types';
 import { getReferenceTaskFieldClears, getTaskOrder, resolveCaptureStatusForStart, type ProjectOrderReserver } from './store-helpers';
 import { normalizeOptionalContainerId, resolveTaskContainerAssignment } from './task-container-rules';
 import { resolveDefaultNewTaskAreaId } from './area-utils';
-import { normalizeCancellationTimestamp, normalizeTaskLifecycleFields } from './task-status';
+import { normalizeCancellationTimestamp, normalizeTaskLifecycleFields, resolveWaitingSince } from './task-status';
 import { hasRecurrenceRule, normalizeRecurrenceForLoad } from './recurrence';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes, normalizeRepeatReminderMinutes } from './schedule-utils';
 import { resolveTaskFocusCreation } from './focus-star';
@@ -128,6 +128,8 @@ export function buildNewTask({
         }
     }
 
+    const waitingSince = resolveWaitingSince(newTask.status, undefined, initialTaskProps.waitingSince, now);
+    if (waitingSince) newTask.waitingSince = waitingSince;
     newTask = normalizeTaskLifecycleFields(newTask);
     return { ok: true, task: newTask, focusedCount };
 }

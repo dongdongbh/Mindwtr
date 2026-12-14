@@ -16,6 +16,7 @@ import {
     isTaskFinished,
     normalizeCancellationTimestamp,
     normalizeTaskLifecycleFields,
+    resolveWaitingSince,
 } from './task-status';
 import {
     isProjectCancelled,
@@ -202,6 +203,11 @@ export function applyTaskUpdates(
     if (statusChanged && oldTask.status === 'archived' && incomingStatus !== 'archived') {
         finalUpdates = { ...finalUpdates, archivedAt: undefined };
     }
+
+    const waitingSince = statusChanged || hasOwnField(updates, 'waitingSince')
+        ? resolveWaitingSince(incomingStatus, oldTask, updates.waitingSince, now)
+        : undefined;
+    if (waitingSince) finalUpdates = { ...finalUpdates, waitingSince };
 
     if (incomingStatus !== 'reference') {
         finalUpdates = resolveRelativeStartUpdates(oldTask, finalUpdates);

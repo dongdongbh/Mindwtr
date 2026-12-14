@@ -170,6 +170,7 @@ const computeAttachmentIdentityDigest = (data: AppData): string => {
 
 let idleCycleSnapshot: { scope: string; changeAt: number; data: AppData; fingerprint: string; token?: SqliteReadToken } | null = null;
 let lastLoggedCloudKitBoardOrderCount: number | undefined;
+let lastLoggedWaitingSinceCount: number | undefined;
 
 
 const takeIdleCycleSnapshot = (): typeof idleCycleSnapshot => {
@@ -1156,6 +1157,18 @@ class SharedSyncRunMachine {
     private rememberRemoteForCompare(data: AppData | null): void {
         this.state.remoteDataForCompare = data ? purgeExpiredTombstones(data, this.nowIso()).data : null;
         if (data && this.backend === 'cloudkit') this.logCloudKitBoardOrder(data);
+        if (data) this.logWaitingSince(data);
+    }
+
+    private logWaitingSince(data: AppData): void {
+        const waitingSinceCount = data.tasks.filter((task) => task.status === 'waiting' && task.waitingSince && !task.deletedAt).length;
+        if (waitingSinceCount === lastLoggedWaitingSinceCount) return;
+        lastLoggedWaitingSinceCount = waitingSinceCount;
+        this.notifier.logInfo('Sync read waiting tasks with a waiting-since date', {
+            backend: this.backend,
+            waitingSinceCount: String(waitingSinceCount),
+            releaseCheck: 'v1.4.1/waiting-since',
+        });
     }
 
     private logCloudKitBoardOrder(data: AppData): void {

@@ -585,6 +585,26 @@ describe('runSharedSyncCycle', () => {
         expect(boardLines(webdav.harness.infos)).toEqual([]);
     });
 
+    it('keeps a waiting-since date that an older app dropped, uploads it once and logs the waiting count', async () => {
+        const waiting = { ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a' } as Task;
+        const stamped = { ...waiting, waitingSince: '2026-12-01T09:00:00.000Z' };
+        const { harness, io, run } = createHarness({ local: createData([stamped]), remote: createData([waiting]), backend: 'webdav' });
+
+        const waitingLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/waiting-since');
+
+        expect((await run()).success).toBe(true);
+        expect(harness.persisted.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(harness.remote?.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        const linesAfterFirstRun = waitingLines().length;
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        expect(waitingLines().at(-1)).toEqual({
+            message: 'Sync read waiting tasks with a waiting-since date',
+            extra: expect.objectContaining({ backend: 'webdav', waitingSinceCount: '1' }),
+        });
+        expect(waitingLines().length).toBeLessThanOrEqual(linesAfterFirstRun + 1);
+    });
+
     it('holds a CloudKit file attachment out of the published records until its asset has uploaded', async () => {
         const localTask = createTask('t-cloudkit-held', 'CloudKit held');
         localTask.attachments = [{
