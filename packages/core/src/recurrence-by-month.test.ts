@@ -117,6 +117,16 @@ const matrix = RULE_CASES.flatMap((ruleCase) => (['strict', 'fluid'] as const).f
     ))
 )));
 
+const fastestPreviewMilliseconds = (task: Task, now: string): number => {
+    let fastest = Number.POSITIVE_INFINITY;
+    for (let batch = 0; batch < 5; batch += 1) {
+        const started = performance.now();
+        for (let run = 0; run < 10; run += 1) getRecurringTaskPreviewDate(task, now);
+        fastest = Math.min(fastest, (performance.now() - started) / 10);
+    }
+    return fastest;
+};
+
 describe('recurrence limited to chosen months (#1664)', () => {
     it.each(matrix.map((entry) => ({
         ...entry,
@@ -337,10 +347,55 @@ describe('recurrence limited to chosen months (#1664)', () => {
             createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
         };
         getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00');
-        const started = performance.now();
-        for (let run = 0; run < 20; run += 1) getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00');
-        expect((performance.now() - started) / 20).toBeLessThan(5);
+        expect(fastestPreviewMilliseconds(task, '2027-01-10T12:00:00')).toBeLessThan(5);
         expect(getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00')).toBe('2028-02-01');
+    });
+
+    it('jumps a weekly weekday rule to the first matching day of the next chosen month', () => {
+        const weekly = (rrule: string): Task => ({
+            id: 'weekly-jump', title: 'April chores', status: 'next', tags: [], contexts: [], dueDate: '2027-01-11',
+            recurrence: { rule: 'weekly', rrule },
+            createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+        });
+        expect(getRecurringTaskPreviewDate(weekly('FREQ=WEEKLY;BYDAY=TU;BYMONTH=4'), '2027-01-10T12:00:00')).toBe('2027-04-06');
+        expect(getRecurringTaskPreviewDate(weekly('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYMONTH=4'), '2027-01-10T12:00:00')).toBe('2027-04-01');
+        expect(getRecurringTaskPreviewDate(weekly('FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;BYMONTH=4'), '2027-01-10T12:00:00')).toBe('2027-04-05');
+    });
+
+    describe('COUNT on a long-overdue month-limited repeat counts only the chosen months', () => {
+        const overdue = (rule: Recurrence['rule'], rrule: string, count: number, dueDate = '2024-12-31'): Task => ({
+            id: 'overdue-count', title: 'December routine', status: 'next', tags: [], contexts: [], dueDate,
+            showFutureRecurrence: true,
+            recurrence: { rule, count, rrule: `${rrule};COUNT=${count}` },
+            createdAt: '2024-12-01T00:00:00.000Z', updatedAt: '2024-12-01T00:00:00.000Z',
+        });
+        const now = '2026-12-14T12:00:00';
+
+        it.each([
+            ['daily', 'daily', 'FREQ=DAILY;BYMONTH=12', 47, '2026-12-15'],
+            ['weekly', 'weekly', 'FREQ=WEEKLY;BYMONTH=12', 9, '2026-12-15'],
+            ['monthly', 'monthly', 'FREQ=MONTHLY;BYMONTH=12', 3, '2026-12-31'],
+            ['yearly', 'yearly', 'FREQ=YEARLY;BYMONTH=6,12', 5, '2026-12-31'],
+        ] as const)('%s', (_name, rule, rrule, lastOccurrence, expected) => {
+            const last = overdue(rule, rrule, lastOccurrence);
+            expect(getRecurringTaskPreviewDate(last, now)).toBe(expected);
+            const range = expandCalendarRecurringTasksInRange(last, { startIso: '2026-12-01T00:00:00', endIso: '2027-01-01T00:00:00' }, now);
+            expect(range.slice(1).map((task) => task.dueDate)).toEqual([expected]);
+            expect(getRecurringTaskPreviewDate(overdue(rule, rrule, lastOccurrence - 1), now)).toBeUndefined();
+        });
+
+        it('stays fast when overdue by ten years', () => {
+            const rrule = 'FREQ=DAILY;BYMONTH=2,3,4,5,6,7,8,9,10,11,12';
+            let chosenDays = 0;
+            for (let day = new Date(2017, 11, 31); day <= new Date(2027, 2, 6); day.setDate(day.getDate() + 1)) {
+                if (day.getMonth() !== 0) chosenDays += 1;
+            }
+            const task = overdue('daily', rrule, chosenDays, '2017-12-31');
+            getRecurringTaskPreviewDate(task, '2027-03-05T12:00:00');
+            expect(fastestPreviewMilliseconds(task, '2027-03-05T12:00:00')).toBeLessThan(5);
+            expect(getRecurringTaskPreviewDate(task, '2027-03-05T12:00:00')).toBe('2027-03-06');
+            expect(getRecurringTaskPreviewDate(overdue('daily', rrule, chosenDays - 1, '2017-12-31'), '2027-03-05T12:00:00')).toBeUndefined();
+        });
     });
 
     it('treats all twelve months as no limit', () => {

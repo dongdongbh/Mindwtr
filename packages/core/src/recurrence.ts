@@ -1030,8 +1030,10 @@ function nextIsoFrom(
     let nextDate = months && rule === 'yearly'
         ? nextYearlyByMonth(base, months, interval, effectiveAnchorDay)
         : stepFrom(base);
-    const jumpToChosenMonths = months && rule === 'monthly'
-        && (interval <= 1 || !canReachChosenMonthByInterval(base.getMonth(), interval, months));
+    const jumpToChosenMonths = months && (
+        (rule === 'monthly' && (interval <= 1 || !canReachChosenMonthByInterval(base.getMonth(), interval, months)))
+        || (rule === 'weekly' && effectiveByDay && interval <= 1)
+    );
     if (months && jumpToChosenMonths) {
         for (let jumps = 0; !months.includes(nextDate.getMonth() + 1); jumps += 1) {
             if (jumps >= MONTH_LIMITED_MAX_YEARS * months.length) return undefined;
@@ -1188,6 +1190,50 @@ const getStrictCatchUpBoundary = (
         : at
 );
 
+const stepsStayInPhaseWithChosenMonths = (
+    base: Date,
+    rule: RecurrenceRule,
+    interval: number,
+    months: number[],
+): boolean => (
+    rule === 'daily'
+    || rule === 'weekly'
+    || (rule === 'monthly' && canReachChosenMonthByInterval(base.getMonth(), interval, months))
+);
+
+const countStepsInChosenMonths = (
+    base: Date,
+    rule: RecurrenceRule,
+    interval: number,
+    steps: number,
+    months: number[],
+): number => {
+    if (rule === 'monthly') {
+        let chosen = 0;
+        for (let step = 1; step <= steps; step += 1) {
+            if (months.includes(((base.getMonth() + step * interval) % 12) + 1)) chosen += 1;
+        }
+        return chosen;
+    }
+    const daysPerStep = interval * (rule === 'weekly' ? 7 : 1);
+    const dayNumber = (year: number, month: number, day: number) => Date.UTC(year, month, day) / 86_400_000;
+    const baseDay = dayNumber(base.getFullYear(), base.getMonth(), base.getDate());
+    const lastDay = baseDay + steps * daysPerStep;
+    const stepsThrough = (day: number) => Math.floor((day - baseDay) / daysPerStep);
+    let chosen = 0;
+    for (let year = base.getFullYear(), month = base.getMonth(); dayNumber(year, month, 1) <= lastDay; month += 1) {
+        if (month === 12) {
+            year += 1;
+            month = 0;
+        }
+        if (!months.includes(month + 1)) continue;
+        const firstDay = Math.max(dayNumber(year, month, 1), baseDay + 1);
+        const finalDay = Math.min(dayNumber(year, month + 1, 0), lastDay);
+        if (finalDay >= firstDay) chosen += stepsThrough(finalDay) - stepsThrough(firstDay - 1);
+    }
+    return chosen;
+};
+
 function projectStrictIsoFrom(
     baseIso: string | undefined,
     rule: RecurrenceRule,
@@ -1203,11 +1249,12 @@ function projectStrictIsoFrom(
     const parsedBase = safeParseDate(baseIso);
     const safeInterval = interval > 0 ? interval : 1;
     const hasComplexCalendarRule = Boolean(byDay?.length) || Boolean(byMonthDay?.length);
+    const months = byMonth?.length ? byMonth : undefined;
     let skippedSteps = 0;
     let fastForwardedBaseIso = baseIso;
 
-
-    if (parsedBase && parsedBase < projectionBase && !hasComplexCalendarRule) {
+    if (parsedBase && parsedBase < projectionBase && !hasComplexCalendarRule
+        && (!months || stepsStayInPhaseWithChosenMonths(parsedBase, rule, safeInterval, months))) {
         const calendarDayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
         const calendarDayDelta = Math.max(0, calendarDayNumber(projectionBase) - calendarDayNumber(parsedBase));
         const calendarMonthDelta = Math.max(
@@ -1223,20 +1270,23 @@ function projectStrictIsoFrom(
                 : rule === 'monthly'
                     ? Math.floor(calendarMonthDelta / safeInterval)
                     : Math.floor(calendarYearDelta / safeInterval);
-        skippedSteps = Math.max(0, estimatedSteps - 1);
-        if (skippedSteps > 0) {
+        const fastForwardSteps = Math.max(0, estimatedSteps - 1);
+        if (fastForwardSteps > 0) {
             fastForwardedBaseIso = nextIsoFrom(
                 baseIso,
                 rule,
                 projectionBase,
                 undefined,
-                safeInterval * skippedSteps,
+                safeInterval * fastForwardSteps,
                 undefined,
                 weekStart,
                 undefined,
                 anchorDay,
             );
         }
+        skippedSteps = months
+            ? countStepsInChosenMonths(parsedBase, rule, safeInterval, fastForwardSteps, months)
+            : fastForwardSteps;
     }
 
     let nextIso = nextIsoFrom(
