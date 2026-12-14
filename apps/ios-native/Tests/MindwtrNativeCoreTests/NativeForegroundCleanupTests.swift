@@ -6,9 +6,14 @@ import XCTest
 private final class ForegroundCleanupJobs: @unchecked Sendable {
     private let lock = NSLock()
     private var value: NativeAttachmentFileJobs?
-    private var count = 0
+    private var count = 0, latest: String?
     func set(_ jobs: NativeAttachmentFileJobs) { lock.lock(); value = jobs; lock.unlock() }
-    func record() { lock.lock(); count += 1; lock.unlock() }
+    func record(_ id: String? = nil) { lock.lock(); count += 1; latest = id; lock.unlock() }
+    var latestJobCancelled: Bool {
+        lock.lock(); let jobs = value, id = latest; lock.unlock()
+        guard let jobs, let id else { return false }
+        return jobs.jobCancelled(id)
+    }
     var submitted: Int { lock.lock(); defer { lock.unlock() }; return count }
     var jobs: NativeAttachmentFileJobs? { lock.lock(); defer { lock.unlock() }; return value }
 }
@@ -296,7 +301,7 @@ final class NativeForegroundCleanupTests: XCTestCase {
             let reached = expectation(description: mode + " foreground retirement entered"), release = DispatchSemaphore(value: 0)
             let counter = ForegroundCleanupJobs(), hooks = NativeAttachmentHostHooks()
             hooks.configureJobs = { jobs in
-                counter.set(jobs); jobs.beforeWork = { _, _ in counter.record() }
+                counter.set(jobs); jobs.beforeWork = { id, _ in counter.record(id) }
                 jobs.beforeRetirementUnlink = {
                     reached.fulfill()
                     guard release.wait(timeout: .now() + 10) == .success else { throw HostFailure("Foreground fixture barrier timed out") }
@@ -307,7 +312,11 @@ final class NativeForegroundCleanupTests: XCTestCase {
             let operation = Task { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
             defer { release.signal() }; await fulfillment(of: [reached], timeout: 10)
             var closing: Task<Void, Never>?
-            if mode == "cancel" { operation.cancel() }
+            if mode == "cancel" {
+                operation.cancel()
+                let aborted = expectation(for: NSPredicate { _, _ in counter.latestJobCancelled }, evaluatedWith: nil)
+                await fulfillment(of: [aborted], timeout: 10)
+            }
             else {
                 let closeStarted = expectation(description: "Foreground close entered")
                 closing = Task { closeStarted.fulfill(); await value.close() }

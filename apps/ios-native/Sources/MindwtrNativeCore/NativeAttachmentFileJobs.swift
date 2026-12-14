@@ -254,6 +254,9 @@ final class NativeAttachmentFileJobs: @unchecked Sendable {
     var counters: (jobs: Int, bytes: Int) {
         lock.lock(); defer { lock.unlock() }; return (jobs.count, reservedBytes)
     }
+    func jobCancelled(_ id: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }; return jobs[id]?.token.isCancelled == true
+    }
     #endif
 
     init(libraryRoot: URL) throws {
