@@ -36,6 +36,7 @@ type ToolbarButtonProps = {
     'aria-expanded'?: boolean;
     'aria-pressed'?: boolean;
     'data-task-selection-toggle'?: boolean;
+    'data-view-filter-toggle'?: boolean;
 };
 
 

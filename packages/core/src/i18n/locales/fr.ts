@@ -316,6 +316,7 @@ export const frOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Ajout rapide',
         'keybindings.toggleSidebar': 'Afficher/masquer la barre latérale',
         'keybindings.toggleProjectsPanel': 'Afficher/masquer le panneau des projets',
+        'keybindings.focusViewFilter': 'Filtrer cette vue',
         'keybindings.toggleFocusMode': 'Activer/désactiver le mode Focus',
         'keybindings.toggleFullscreen': 'Activer/désactiver le plein écran',
         'keybindings.focusSidebar': 'Déplacer le focus d\'un panneau vers la gauche',

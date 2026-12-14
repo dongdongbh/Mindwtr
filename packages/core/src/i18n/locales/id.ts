@@ -348,6 +348,7 @@ export const idOverrides: Record<string, string> = {
     'keybindings.inAppQuickAdd': 'Tambah cepat dalam aplikasi',
     'keybindings.toggleSidebar': 'Tampilkan/sembunyikan bilah sisi',
     'keybindings.toggleProjectsPanel': 'Tampilkan/sembunyikan panel proyek',
+    'keybindings.focusViewFilter': 'Filter tampilan ini',
     'keybindings.toggleFocusMode': 'Beralih mode fokus',
     'keybindings.toggleFullscreen': 'Beralih layar penuh (aplikasi desktop)',
     'keybindings.focusSidebar': 'Pindahkan fokus satu panel ke kiri',

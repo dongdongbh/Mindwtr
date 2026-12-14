@@ -477,6 +477,7 @@ export const itOverrides: Record<string, string> = {
     "keybindings.inAppQuickAdd": "Cattura rapida nell’app",
         'keybindings.toggleSidebar': 'Mostra/nascondi barra laterale',
         'keybindings.toggleProjectsPanel': 'Mostra/nascondi pannello progetti',
+        'keybindings.focusViewFilter': 'Filtra questa vista',
         'keybindings.toggleFocusMode': 'Attiva/disattiva modalità focus',
         'keybindings.toggleFullscreen': 'Attiva/disattiva schermo intero (app desktop)',
         'keybindings.focusSidebar': 'Sposta il focus di un pannello a sinistra',

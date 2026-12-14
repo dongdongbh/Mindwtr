@@ -87,6 +87,7 @@ export function AgendaHeader({
                         aria-expanded={filtersOpen}
                         aria-controls="agenda-filters-panel"
                         aria-pressed={filtersActive}
+                        data-view-filter-toggle
                         title={filtersLabel}
                         icon={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
                     >

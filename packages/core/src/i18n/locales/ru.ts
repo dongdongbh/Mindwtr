@@ -283,6 +283,7 @@ export const ruOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Быстрое добавление',
         'keybindings.toggleSidebar': 'Переключить боковую панель',
         'keybindings.toggleProjectsPanel': 'Переключить панель проектов',
+        'keybindings.focusViewFilter': 'Фильтровать это представление',
         'keybindings.toggleFocusMode': 'Переключить режим фокусировки',
         'keybindings.focusSidebar': 'Переместить фокус на одну панель влево',
         'keybindings.focusContent': 'Переместить фокус на одну панель вправо',

@@ -355,6 +355,7 @@ export const en: Record<string, string> = {
         'keybindings.inAppQuickAdd': 'In-app quick add',
         'keybindings.toggleSidebar': 'Toggle sidebar',
         'keybindings.toggleProjectsPanel': 'Toggle projects panel',
+        'keybindings.focusViewFilter': 'Filter this view',
         'keybindings.toggleFocusMode': 'Toggle focus mode',
         'keybindings.toggleFullscreen': 'Toggle fullscreen (desktop app)',
         'keybindings.focusSidebar': 'Move focus one panel left',

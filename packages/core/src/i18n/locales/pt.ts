@@ -265,6 +265,7 @@ export const ptOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Adição rápida',
         'keybindings.toggleSidebar': 'Alternar barra lateral',
         'keybindings.toggleProjectsPanel': 'Alternar painel de projetos',
+        'keybindings.focusViewFilter': 'Filtrar esta vista',
         'keybindings.toggleFocusMode': 'Alternar modo de foco',
         'keybindings.focusSidebar': 'Mover o foco um painel para a esquerda',
         'keybindings.focusContent': 'Mover o foco um painel para a direita',

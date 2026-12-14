@@ -21,6 +21,7 @@ import {
 import { areaFilterSelectionToFilters } from '@mindwtr/core';
 import type { TaskStatus } from '@mindwtr/core';
 import { getWorkspaceCache } from '../lib/workspace-cache';
+import { focusViewFilter } from '../lib/keyboard-view-commands';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
 
@@ -970,6 +971,12 @@ export function KeybindingProvider({
                     && !(projectScopeRef.current?.ownsFocus() ?? false)
                     && scopeRef.current?.copySelected?.(false, true)
                 ) e.preventDefault();
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+                if (!isEditableTarget(e.target) && !isEditableTarget(document.activeElement) && focusViewFilter()) {
+                    e.preventDefault();
+                }
                 return;
             }
             if (pendingRef.current.key === 'y') {
