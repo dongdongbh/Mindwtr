@@ -1765,6 +1765,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var initialFocusShowDetails = false
     private var focusExpandedSectionsPreference = "nativeFoundation.focus.expandedSections"
     private var initialFocusExpandedSections: [String: Bool] = [:]
+    private var initialFocusCollapsedGroups: [String: [String]] = [:]
     private var referenceViewPreference = "nativeFoundation.reference.view"
     private var initialReferenceGroupBy: String?
     private var initialReferenceCollapsedGroups: [String: [String]] = [:]
@@ -3017,7 +3018,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var reviewProjectTaskCanCancel: Bool { !busy && !retryNeeded && reviewProjectTaskOwner?.request == nil }
     private var reviewGuideSession = UUID()
     private var reviewFinishPending = false
-    private let reviewPreferencePrefix = "nativeFoundation.review."
+    private var reviewPreferencePrefix = "nativeFoundation.review."
     private final class WorkspaceRetirementOwner {
         let host: CoreHost
         let startupToken: UUID
@@ -7759,6 +7760,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         initialManageOpenSections = preferences.manageOpenSectionsFallback
         initialFocusShowDetails = preferences.focusShowDetails
         initialFocusExpandedSections = preferences.focusExpandedSections
+        initialFocusCollapsedGroups = preferences.focusCollapsedGroups
+        reviewPreferencePrefix = names.reviewPrefix
+        if preferenceDefaults.object(forKey: names.reviewImported) == nil {
+            for (kind, checkpoint) in preferences.reviewCheckpoints { preferenceDefaults.set(checkpoint, forKey: names.reviewPrefix + kind) }
+            preferenceDefaults.set(true, forKey: names.reviewImported)
+        }
         initialReferenceGroupBy = preferences.referenceGroupBy
         initialInboxCollapsedGroupsRaw = preferences.inboxCollapsedGroupsRaw
         initialInboxProcessingMode = preferences.inboxProcessingMode
@@ -7794,7 +7801,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         collapsedFocusSections = Set(focusSectionKeys.filter { expanded[$0] == false })
         focusOnlyFold = preferenceDefaults.bool(forKey: focusExpandedSectionsPreference + ".focusOnly")
-        collapsedFocusGroups = [:]
+        collapsedFocusGroups = preferenceDefaults.object(forKey: focusExpandedSectionsPreference + ".groups") == nil ? initialFocusCollapsedGroups : [:]
         if let stored = preferenceDefaults.dictionary(forKey: focusExpandedSectionsPreference + ".groups") {
             for (section, value) in stored where focusSectionKeys.contains(section) {
                 if let ids = value as? [String] { collapsedFocusGroups[section] = ids }

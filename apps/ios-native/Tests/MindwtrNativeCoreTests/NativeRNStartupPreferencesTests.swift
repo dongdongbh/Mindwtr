@@ -35,6 +35,10 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
             "mindwtr:view:archived:v1": "{\"groupBy\":\"project\",\"sortBy\":\"due\"}",
             "mindwtr:view:group-collapse:archived:v1": "{\"project\":[\"legacy-project\"]}",
             "mindwtr:view:inboxProcessingMode:v1": "quick",
+            "mindwtr:view:group-collapse:focus-next:v1": "{\"context\":[\"context:@home\"],\"project\":[\"project:p1\",\"context:@home\",7],\"area\":[]}",
+            "mindwtr:view:group-collapse:focus-schedule:v1": "{\"schedule\":[\"focus:schedule:later-today\"]}",
+            "mindwtr:weeklyReview:currentStep": "{\"step\":\"projects\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}",
+            "mindwtr:dailyReview:currentStep": "{\"step\":\"focus\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}",
             "mindwtr:view:projects:v1": "{\"collapsedAreas\":{\"legacy-area\":true},\"showDeferredProjects\":true}",
             "unknown-rn-cell": "é e\u{0301} 🧭"
         ]
@@ -73,6 +77,12 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.inboxProcessingMode, "quick")
         XCTAssertEqual(result.names.projectsView, "mindwtr:view:projects:v1")
         XCTAssertEqual(result.names.inboxGroupBy, "mindwtr:view:inbox:groupBy:v1")
+        XCTAssertEqual(result.names.focusGroups, "nativeFoundation.focus.expandedSections.groups")
+        XCTAssertEqual(result.focusCollapsedGroups, ["next": ["context:@home", "project:p1"], "schedule": ["focus:schedule:later-today"]])
+        XCTAssertEqual(result.names.reviewPrefix, "nativeFoundation.review.")
+        XCTAssertEqual(result.reviewCheckpoints, [
+            "weekly": "{\"step\":\"projects\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}",
+            "daily": "{\"step\":\"focus\",\"startedAt\":\"2026-12-14T08:00:00.000Z\"}"])
         XCTAssertEqual(NativeProjectsViewState(raw: result.projectsViewRaw),
                        NativeProjectsViewState(collapsedAreas: ["legacy-area"], expandedSections: ["deferred"]))
     }
@@ -89,6 +99,25 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(try load().inboxProcessingMode, "guided")
         defaults.set(7, forKey: names.inboxProcessingMode)
         XCTAssertNil(try load().inboxProcessingMode)
+    }
+
+    func testNativeFocusGroupFoldsWinOverRN() throws {
+        let names = try load().names
+        defaults.set(["next": ["project:native"], "bogus": ["x"], "schedule": 7] as [String: Any], forKey: names.focusGroups)
+        XCTAssertEqual(try load().focusCollapsedGroups, ["next": ["project:native"]])
+        defaults.set([String: [String]](), forKey: names.focusGroups)
+        XCTAssertEqual(try load().focusCollapsedGroups, [:])
+        defaults.set("malformed", forKey: names.focusGroups)
+        XCTAssertEqual(try load().focusCollapsedGroups, [:])
+    }
+
+    func testRNReviewStepImportsOnceAndNeverReturnsAfterTheReviewEnds() throws {
+        let names = try load().names
+        defaults.set("native", forKey: names.reviewPrefix + "weekly")
+        XCTAssertEqual(try load().reviewCheckpoints.keys.sorted(), ["daily"])
+        defaults.set(true, forKey: names.reviewImported)
+        defaults.removeObject(forKey: names.reviewPrefix + "weekly")
+        XCTAssertEqual(try load().reviewCheckpoints, [:])
     }
 
     func testNativeProjectsViewWinsOverRN() throws {
@@ -112,6 +141,8 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
     func testRehearsalKeepsItsNamesAndNeverUsesProductionNativeOverrides() throws {
         defaults.set(false, forKey: "nativeFoundation.focus.showDetails")
         defaults.set("fr", forKey: "mindwtr-language")
+        defaults.set("production", forKey: "nativeFoundation.review.weekly")
+        defaults.set(true, forKey: "nativeFoundation.review.rnImported")
         let selected = NativeLaunchSelection.rehearsal(containerURL: root,
             databaseURL: root.appendingPathComponent("Documents/SQLite/mindwtr.db"), bundleIdentifier: NativeLaunchSelection.productionNamespace)
         let result = try load(selected)
@@ -122,6 +153,10 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.names.inboxProcessingMode, "nativeRNRehearsal.mindwtr:view:inboxProcessingMode:v1")
         XCTAssertEqual(result.names.projectsView, "nativeRNRehearsal.mindwtr:view:projects:v1")
         XCTAssertEqual(result.names.inboxGroupBy, "nativeRNRehearsal.mindwtr:view:inbox:groupBy:v1")
+        XCTAssertEqual(result.names.focusGroups, "nativeRNRehearsal.focus.expandedSections.groups")
+        XCTAssertEqual(result.names.reviewPrefix, "nativeRNRehearsal.review.")
+        XCTAssertEqual(result.names.reviewImported, "nativeRNRehearsal.review.rnImported")
+        XCTAssertEqual(result.reviewCheckpoints.keys.sorted(), ["daily", "weekly"])
         XCTAssertEqual(result.language, "de"); XCTAssertTrue(result.focusShowDetails)
         defaults.set(false, forKey: result.names.focusShowDetails)
         defaults.set("ar", forKey: result.names.language)

@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: when you update from the React Native app, the native app now keeps the Focus groups you folded in Next Actions and Today, and a Daily or Weekly Review you left halfway resumes at the step where you stopped.
 - iOS and Android: the Inbox remembers how you group it (by context, area, project or tag), also after a restart. The choice stays on this device and does not sync.
 - iOS: the Projects list remembers which areas you collapsed and whether Deferred and Closed are open, also after a restart. When you update from the React Native app, the layout you had there carries over.
 - iOS: Process Inbox now opens in the mode you used last, Guided or Quick, also after a restart. Before, it always opened in Guided. When you update from the React Native app, the mode you used there carries over.

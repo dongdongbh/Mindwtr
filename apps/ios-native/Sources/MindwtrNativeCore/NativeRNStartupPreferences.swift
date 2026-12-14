@@ -13,6 +13,9 @@ public struct NativeRNStartupPreferences {
         public let referenceView: String
         public let historyViews: [String: String]
         public let manageOpenSections: String
+        public let reviewPrefix: String
+        public var focusGroups: String { focusExpandedSections + ".groups" }
+        public var reviewImported: String { reviewPrefix + "rnImported" }
         public var language: String { devicePrefix + "mindwtr-language" }
         public var theme: String { devicePrefix + "@mindwtr_theme" }
         public var taskOpenMode: String { devicePrefix + "mindwtr:view:taskOpenMode:v1" }
@@ -32,6 +35,7 @@ public struct NativeRNStartupPreferences {
             referenceView = prefix + ".reference.view"
             historyViews = ["done": prefix + ".history.done.view", "archive": prefix + ".history.archived.view"]
             manageOpenSections = manage
+            reviewPrefix = prefix + ".review."
         }
     }
 
@@ -52,6 +56,8 @@ public struct NativeRNStartupPreferences {
     public let projectsViewRaw: String?
     public let historyViews: [String: [String: Any]]
     public let manageOpenSectionsFallback: String?
+    public let focusCollapsedGroups: [String: [String]]
+    public let reviewCheckpoints: [String: String]
 
     public init(selection: NativeLaunchSelection, defaults: UserDefaults) throws {
         let container: URL
@@ -121,6 +127,24 @@ public struct NativeRNStartupPreferences {
             }
         }
         historyViews = history
+        if let stored = defaults.object(forKey: names.focusGroups) {
+            focusCollapsedGroups = Self.foldMap(stored, preserveEmpty: false).filter { Self.focusSectionKeys.contains($0.key) }
+        } else {
+            var groups: [String: [String]] = [:]
+            for (section, list) in [("next", "focus-next"), ("schedule", "focus-schedule")] {
+                let ids = Set(Self.foldMap(Self.object(try legacy.value(forKey: "mindwtr:view:group-collapse:\(list):v1")), preserveEmpty: false).values.joined())
+                if !ids.isEmpty { groups[section] = ids.sorted() }
+            }
+            focusCollapsedGroups = groups
+        }
+        var checkpoints: [String: String] = [:]
+        if defaults.object(forKey: names.reviewImported) == nil {
+            for (kind, cadence) in [("weekly", "weeklyReview"), ("daily", "dailyReview")]
+            where defaults.object(forKey: names.reviewPrefix + kind) == nil {
+                checkpoints[kind] = try legacy.value(forKey: "mindwtr:\(cadence):currentStep")
+            }
+        }
+        reviewCheckpoints = checkpoints
     }
 
     public static func inboxProcessingMode(_ raw: String?) -> String {
