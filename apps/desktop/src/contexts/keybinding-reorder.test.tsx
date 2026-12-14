@@ -3,13 +3,14 @@ import { fireEvent, render } from '@testing-library/react';
 import { useEffect } from 'react';
 import { useTaskStore } from '@mindwtr/core';
 import { LanguageProvider } from './language-context';
-import { KeybindingProvider, useKeybindings, type KeybindingStyle, type TaskListScope, type TaskMoveOutcome } from './keybinding-context';
+import { KeybindingProvider, useKeybindings, type KeybindingStyle, type TaskInsertOutcome, type TaskInsertPosition, type TaskListScope, type TaskMoveOutcome } from './keybinding-context';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
 import type { Mock } from 'vitest';
 import { useUiStore } from '../store/ui-store';
 
 type Spies = {
     moveSelected: Mock<(direction: ReorderDirection) => TaskMoveOutcome>;
+    insertTask: Mock<(position: TaskInsertPosition) => TaskInsertOutcome>;
     projectMove: Mock<(direction: ReorderDirection) => void>;
 };
 
@@ -26,6 +27,7 @@ const Harness = ({ spies, withMove = true, projectOwnsFocus = false }: { spies: 
             toggleDoneSelected: vi.fn(),
             deleteSelected: vi.fn(),
             ...(withMove ? { moveSelected: spies.moveSelected } : {}),
+            insertTask: spies.insertTask,
         };
         registerTaskListScope(scope);
         registerProjectListScope({
@@ -56,6 +58,7 @@ const renderWithStyle = (style: KeybindingStyle, props: { withMove?: boolean; pr
     useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: style } }));
     const spies: Spies = {
         moveSelected: vi.fn((_direction: ReorderDirection): TaskMoveOutcome => 'handled'),
+        insertTask: vi.fn((_position: TaskInsertPosition): TaskInsertOutcome => 'inserted'),
         projectMove: vi.fn((_direction: ReorderDirection) => undefined),
     };
     const view = render(
@@ -70,7 +73,7 @@ const renderWithStyle = (style: KeybindingStyle, props: { withMove?: boolean; pr
 
 const press = (init: KeyboardEventInit, target: Element | Window = window) => fireEvent.keyDown(target, init);
 
-describe('keyboard reorder shortcuts (#1683)', () => {
+describe('keyboard reorder and insert shortcuts (#1683)', () => {
     beforeEach(() => {
         useUiStore.setState({ editingTaskId: null, toasts: [] } as never);
     });
@@ -129,6 +132,7 @@ describe('keyboard reorder shortcuts (#1683)', () => {
         press({ key: 'ArrowDown', altKey: true }, input);
         press({ key: 'o' }, input);
         expect(spies.moveSelected).not.toHaveBeenCalled();
+        expect(spies.insertTask).not.toHaveBeenCalled();
     });
 
     it('does not move in the middle of a g or d chord', () => {
@@ -160,5 +164,31 @@ describe('keyboard reorder shortcuts (#1683)', () => {
         expect(toasts).toHaveLength(1);
         expect(toasts[0]?.message).toMatch(/sorted/i);
         expect(spies.moveSelected).not.toHaveBeenCalled();
+    });
+
+    it.each(['vim', 'standard'] as const)('%s: o adds below and Shift+O adds above', (style) => {
+        const { spies } = renderWithStyle(style);
+        press({ key: 'o' });
+        press({ key: 'O', shiftKey: true });
+        expect(spies.insertTask.mock.calls).toEqual([['below'], ['above']]);
+    });
+
+    it('o falls back to adding a task only when a task is selected but cannot take an inline insert', () => {
+        const quickAdd = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAdd);
+        const { spies } = renderWithStyle('vim');
+        spies.insertTask.mockReturnValueOnce('none').mockReturnValueOnce('add');
+        press({ key: 'o' });
+        expect(quickAdd).not.toHaveBeenCalled();
+        press({ key: 'o' });
+        expect(quickAdd).toHaveBeenCalledTimes(1);
+        window.removeEventListener('mindwtr:quick-add', quickAdd);
+    });
+
+    it('emacs: Ctrl+O adds below, a bare o does nothing', () => {
+        const { spies } = renderWithStyle('emacs');
+        press({ key: 'o' });
+        press({ key: 'o', ctrlKey: true });
+        expect(spies.insertTask.mock.calls).toEqual([['below']]);
     });
 });

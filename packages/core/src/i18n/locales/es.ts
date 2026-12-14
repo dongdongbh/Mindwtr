@@ -385,6 +385,8 @@ export const esOverrides: Record<string, string> = {
 'keybindings.list.moveDown': "Bajar tarea",
 'keybindings.list.moveSorted': "Esta lista está ordenada, así que aquí no se pueden mover tareas.",
 'keybindings.list.movedAnnouncement': "{{title}}: posición {{position}} de {{count}}",
+'keybindings.list.insertBelow': "Nueva tarea debajo",
+'keybindings.list.insertAbove': "Nueva tarea encima",
 'keybindings.list.toggleDone': "Marcar o desmarcar como hecho",
 'keybindings.list.delete': "Eliminar tarea seleccionada",
 'keybindings.list.copyTitle': 'Copiar el título de la tarea seleccionada',

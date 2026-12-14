@@ -133,6 +133,47 @@ test('Shift+J moves a card within its Board column (#1683)', async ({ page }, te
     await page.screenshot({ path: testInfo.outputPath('board-move-down.png') });
 });
 
+test('o adds tasks right below the selected task in a project, Enter keeps adding, Esc stops (#1683)', async ({ page }, testInfo) => {
+    await seed(page, 'vim');
+    await openProject(page);
+    await page.keyboard.press('o');
+    const field = page.getByRole('combobox', { name: 'New task below' });
+    await expect(field).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('insert-below-open.png') });
+    await field.fill('Inserted one');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('combobox', { name: 'New task below' })).toHaveValue('');
+    await page.getByRole('combobox', { name: 'New task below' }).fill('Inserted two');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => {
+        const titles = await page.locator('[data-project-workspace] [data-task-id]').evaluateAll(
+            (rows) => rows.map((row) => row.querySelector('[data-task-view-toggle]')?.textContent?.trim() ?? ''),
+        );
+        return titles.map((title) => title.replace(/^Toggle task details: /, ''));
+    }).toEqual(['First step', 'Inserted one', 'Inserted two', 'Second step', 'Third step']);
+    await page.screenshot({ path: testInfo.outputPath('insert-below-after-two.png') });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-inline-task-insert]')).toHaveCount(0);
+});
+
+test('Shift+O opens the field above the selected task (#1683)', async ({ page }) => {
+    await seed(page, 'standard');
+    await openProject(page);
+    await page.keyboard.press('Shift+O');
+    await expect(page.getByRole('combobox', { name: 'New task above' })).toBeFocused();
+    const order = await page.locator('[data-project-workspace] [data-task-id], [data-project-workspace] [data-inline-task-insert]').evaluateAll(
+        (rows) => rows.map((row) => row.getAttribute('data-task-id') ?? 'insert'),
+    );
+    expect(order.slice(0, 2)).toEqual(['insert', 't1']);
+});
+
+test('Emacs Ctrl+O opens the field below the selected task (#1683)', async ({ page }) => {
+    await seed(page, 'emacs');
+    await openProject(page);
+    await page.keyboard.press('Control+o');
+    await expect(page.getByRole('combobox', { name: 'New task below' })).toBeFocused();
+});
+
 test.describe('on macOS', () => {
     test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36' });
 

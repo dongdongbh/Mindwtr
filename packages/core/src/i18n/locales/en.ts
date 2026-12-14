@@ -389,6 +389,8 @@ export const en: Record<string, string> = {
         'keybindings.list.moveDown': 'Move task down',
         'keybindings.list.moveSorted': 'This list is sorted, so tasks can\'t be moved here.',
         'keybindings.list.movedAnnouncement': '{{title}}: position {{position}} of {{count}}',
+        'keybindings.list.insertBelow': 'New task below',
+        'keybindings.list.insertAbove': 'New task above',
         'keybindings.list.toggleDone': 'Toggle done',
         'keybindings.list.delete': 'Delete selected task',
         'keybindings.list.copyTitle': 'Copy selected task title',

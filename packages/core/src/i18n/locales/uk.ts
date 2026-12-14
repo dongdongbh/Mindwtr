@@ -415,6 +415,8 @@ export const ukOverrides: Record<string, string> = {
     "keybindings.list.moveDown": "Перемістити завдання вниз",
     "keybindings.list.moveSorted": "Цей список відсортовано, тому тут не можна переміщувати завдання.",
     "keybindings.list.movedAnnouncement": "{{title}}: позиція {{position}} з {{count}}",
+    "keybindings.list.insertBelow": "Нове завдання нижче",
+    "keybindings.list.insertAbove": "Нове завдання вище",
     "keybindings.list.toggleDone": "Перемкнути зроблено",
     "keybindings.list.delete": "Видалити вибране завдання",
     "keybindings.list.copyTitle": "Скопіювати назву вибраного завдання",

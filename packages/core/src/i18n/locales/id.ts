@@ -382,6 +382,8 @@ export const idOverrides: Record<string, string> = {
     'keybindings.list.moveDown': 'Pindahkan tugas ke bawah',
     'keybindings.list.moveSorted': 'Daftar ini diurutkan, jadi tugas tidak bisa dipindahkan di sini.',
     'keybindings.list.movedAnnouncement': '{{title}}: posisi {{position}} dari {{count}}',
+    'keybindings.list.insertBelow': 'Tugas baru di bawah',
+    'keybindings.list.insertAbove': 'Tugas baru di atas',
     'keybindings.list.toggleDone': 'Ubah status selesai',
     'keybindings.list.delete': 'Hapus tugas terpilih',
     'keybindings.list.copyTitle': 'Salin judul tugas terpilih',

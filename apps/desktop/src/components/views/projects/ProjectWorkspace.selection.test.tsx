@@ -1293,3 +1293,120 @@ describe('ProjectWorkspace keyboard reorder (#1683)', () => {
         await waitFor(() => expect(reorderProjectTasks).toHaveBeenLastCalledWith(project.id, ['a1', 'a2'], projectSection.id, 'a1'));
     });
 });
+
+describe('ProjectWorkspace inline insert (#1683)', () => {
+    const sectionB: Section = { ...projectSection, id: 'section-2', title: 'Build', order: 1 };
+    const insertTasks = () => [
+        task('a1', 'Plan A1', { sectionId: projectSection.id, order: 0, orderNum: 0 }),
+        task('a2', 'Plan A2', { sectionId: projectSection.id, order: 1, orderNum: 1 }),
+        task('b1', 'Build B1', { sectionId: sectionB.id, order: 0, orderNum: 0 }),
+    ];
+    const originalAddTask = useTaskStore.getState().addTask;
+    const rowOrder = (container: HTMLElement) => Array.from(
+        container.querySelectorAll('[data-task-id], [data-inline-task-insert]'),
+    ).map((element) => element.getAttribute('data-task-id') ?? 'insert');
+    const renderInsert = (overrides: Record<string, unknown> = {}) => {
+        const tasks = insertTasks();
+        const reorderProjectTasks = vi.fn(async () => undefined);
+        let created = 0;
+        const addTask = vi.fn(async (title: string, props?: Partial<Task>) => {
+            const id = `new-${++created}`;
+            const store = storeHolder.current as { allTasks: Task[] };
+            const next = [...store.allTasks, task(id, title, props)];
+            storeHolder.current = { ...store, allTasks: next, selectedProjectTasks: next };
+            return { success: true, id };
+        });
+        useTaskStore.setState({ addTask } as never);
+        const view = renderWorkspaceWithKeybindings({
+            allTasks: tasks,
+            selectedProjectTasks: tasks,
+            sections: [projectSection, sectionB],
+            reorderProjectTasks,
+            ...overrides,
+        });
+        return { ...view, reorderProjectTasks, addTask };
+    };
+    const typeAndSubmit = (text: string) => {
+        const input = screen.getByRole('combobox', { name: 'New task below' }) as HTMLInputElement;
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.submit(input.closest('form')!);
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useUiStore.setState({ editingTaskId: null, toasts: [] } as never);
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: 'vim' } }));
+    });
+
+    afterEach(() => {
+        useTaskStore.setState({ addTask: originalAddTask } as never);
+    });
+
+    it('o opens a title field below the selected task; Enter saves it there and opens the next field below it', async () => {
+        const { container, addTask, reorderProjectTasks } = renderInsert();
+        fireEvent.keyDown(window, { key: 'o' });
+        expect(rowOrder(container)).toEqual(['a1', 'insert', 'a2', 'b1']);
+        expect(screen.getByRole('combobox', { name: 'New task below' })).toHaveFocus();
+
+        typeAndSubmit('Draft outline @desk');
+        await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
+        expect(addTask.mock.calls[0]?.[0]).toBe('Draft outline');
+        expect(addTask.mock.calls[0]?.[1]).toMatchObject({ projectId: project.id, sectionId: projectSection.id, contexts: ['@desk'] });
+        await waitFor(() => expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a1', 'new-1', 'a2'], projectSection.id, 'new-1'));
+        await waitFor(() => expect((screen.getByRole('combobox', { name: 'New task below' }) as HTMLInputElement).value).toBe(''));
+    });
+
+    it('Shift+O opens the field above the selected task', () => {
+        const { container } = renderInsert();
+        fireEvent.keyDown(window, { key: 'j' });
+        fireEvent.keyDown(window, { key: 'O', shiftKey: true });
+        expect(rowOrder(container)).toEqual(['a1', 'insert', 'a2', 'b1']);
+        expect(screen.getByRole('combobox', { name: 'New task above' })).toBeInTheDocument();
+    });
+
+    it('Esc closes the field without adding a task', () => {
+        const { container, addTask } = renderInsert();
+        fireEvent.keyDown(window, { key: 'o' });
+        fireEvent.keyDown(screen.getByRole('combobox', { name: 'New task below' }), { key: 'Escape' });
+        expect(rowOrder(container)).toEqual(['a1', 'a2', 'b1']);
+        expect(addTask).not.toHaveBeenCalled();
+    });
+
+    it('drops the field when the new task is not shown, so it does not come back later when the task appears', async () => {
+        const { container, addTask } = renderInsert();
+        addTask.mockImplementationOnce(async () => ({ success: true, id: 'hidden-new' }));
+        fireEvent.keyDown(window, { key: 'o' });
+        typeAndSubmit('Hidden step');
+        await waitFor(() => expect(container.querySelector('[data-inline-task-insert]')).toBeNull());
+        const store = storeHolder.current as { allTasks: Task[] };
+        const shown = [...store.allTasks, task('hidden-new', 'Hidden step', { sectionId: projectSection.id, order: 5, orderNum: 5 })];
+        storeHolder.current = { ...store, allTasks: shown, selectedProjectTasks: shown };
+        fireEvent.keyDown(window, { key: 'j' });
+        await waitFor(() => expect(rowOrder(container)).toEqual(['a1', 'a2', 'hidden-new', 'b1']));
+    });
+
+    it('in Select mode o opens Quick Add instead of a field that Select mode would not show', () => {
+        const quickAdd = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAdd);
+        const { container } = renderInsert();
+        fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+        fireEvent.keyDown(window, { key: 'o' });
+        window.removeEventListener('mindwtr:quick-add', quickAdd);
+        expect(container.querySelector('[data-inline-task-insert]')).toBeNull();
+        expect(quickAdd).toHaveBeenCalledTimes(1);
+    });
+
+    it('in a sorted project o opens Quick Add with the selected task\'s project and section', () => {
+        const quickAdd = vi.fn();
+        window.addEventListener('mindwtr:quick-add', quickAdd);
+        const { container } = renderInsert({ selectedProject: { ...project, taskSortBy: 'title' } });
+        fireEvent.keyDown(window, { key: 'o' });
+        window.removeEventListener('mindwtr:quick-add', quickAdd);
+        expect(container.querySelector('[data-inline-task-insert]')).toBeNull();
+        expect(quickAdd).toHaveBeenCalledTimes(1);
+        expect((quickAdd.mock.calls[0]?.[0] as CustomEvent).detail.initialProps).toMatchObject({
+            projectId: project.id,
+            sectionId: projectSection.id,
+        });
+    });
+});

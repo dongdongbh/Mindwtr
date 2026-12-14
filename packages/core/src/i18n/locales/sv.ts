@@ -393,6 +393,8 @@ export const svOverrides: Record<string, string> = {
         'keybindings.list.moveDown': 'Flytta uppgift nedåt',
         'keybindings.list.moveSorted': 'Den här listan är sorterad, så uppgifter kan inte flyttas här.',
         'keybindings.list.movedAnnouncement': '{{title}}: plats {{position}} av {{count}}',
+        'keybindings.list.insertBelow': 'Ny uppgift nedanför',
+        'keybindings.list.insertAbove': 'Ny uppgift ovanför',
         'keybindings.list.toggleDone': 'Växla klarmarkering',
         'keybindings.list.delete': 'Ta bort markerad uppgift',
         'keybindings.list.copyTitle': 'Kopiera den markerade uppgiftens titel',

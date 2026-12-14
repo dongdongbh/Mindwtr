@@ -393,6 +393,8 @@ export const faOverrides: Record<string, string> = {
         'keybindings.list.moveDown': 'انتقال کار به پایین',
         'keybindings.list.moveSorted': 'این فهرست مرتب شده است، بنابراین نمی‌توان کارها را اینجا جابه‌جا کرد.',
         'keybindings.list.movedAnnouncement': '{{title}}: جایگاه {{position}} از {{count}}',
+        'keybindings.list.insertBelow': 'کار جدید در پایین',
+        'keybindings.list.insertAbove': 'کار جدید در بالا',
         'keybindings.list.toggleDone': 'تغییر وضعیت انجام‌شده',
         'keybindings.list.delete': 'حذف کار انتخاب‌شده',
         'keybindings.list.copyTitle': 'کپی عنوان کار انتخاب‌شده',

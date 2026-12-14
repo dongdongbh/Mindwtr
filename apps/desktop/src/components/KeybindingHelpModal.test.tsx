@@ -61,6 +61,22 @@ describe('KeybindingHelpModal', () => {
         expect(getByText(`${primary}+C`).parentElement).toHaveTextContent('keybindings.list.copyTitle');
     });
 
+    it.each(['vim', 'standard'] as const)('shows the move and insert keys in %s help (#1683)', (style) => {
+        const { getByText } = renderModal(style);
+        const alt = /mac/i.test(navigator.platform) ? 'Option' : 'Alt';
+        expect(getByText(new RegExp(`^Shift\\+J / ${alt}\\+↓`)).parentElement).toHaveTextContent('Move task down');
+        expect(getByText('o').parentElement).toHaveTextContent('New task below');
+        expect(getByText('O').parentElement).toHaveTextContent('New task above');
+    });
+
+    it('shows Alt arrows and Ctrl+O in emacs help (#1683)', () => {
+        const { getByText, queryByText } = renderModal('emacs');
+        const alt = /mac/i.test(navigator.platform) ? 'Option' : 'Alt';
+        expect(getByText(new RegExp(`^${alt}\\+↑`)).parentElement).toHaveTextContent('Move task up');
+        expect(getByText('Ctrl+O').parentElement).toHaveTextContent('New task below');
+        expect(queryByText(/Shift\+J/)).not.toBeInTheDocument();
+    });
+
     it('shows Standard focus and rename shortcuts', () => {
         const { getByText } = renderModal('standard');
 

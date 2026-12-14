@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
-import { useOptionalKeybindings, type TaskListScope } from '../../../contexts/keybinding-context';
+import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
@@ -38,6 +38,7 @@ export type TaskListScopeDeps = {
 
     moveTasks?: (taskIds: string[], direction: ReorderDirection) => KeyboardMove | 'sorted' | null;
 
+    insertTask?: (anchor: Task, position: TaskInsertPosition) => boolean;
 };
 
 function findTaskRow(taskId: string): HTMLElement | null {
@@ -62,6 +63,14 @@ function focusTaskRowControl(row: HTMLElement): void {
         ?? row.querySelector<HTMLElement>(FOCUSABLE_ROW_SELECTOR)
         ?? (row.matches(FOCUSABLE_ROW_SELECTOR) ? row : null);
     focusTarget?.focus();
+}
+
+function openQuickAddBeside(task: Task): boolean {
+    if (!task.projectId) return false;
+    window.dispatchEvent(new CustomEvent('mindwtr:quick-add', {
+        detail: { initialProps: { projectId: task.projectId, ...(task.sectionId ? { sectionId: task.sectionId } : {}) } },
+    }));
+    return true;
 }
 
 const waitForRender = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
@@ -324,6 +333,12 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             });
             return 'handled';
         },
+        insertTask: (position) => {
+            const task = selectedTask();
+            if (!task) return 'none';
+            const inserted = deps.insertTask ? deps.insertTask(task, position) : openQuickAddBeside(task);
+            return inserted ? 'inserted' : 'add';
+        },
         focusAddInput: () => {
             const input = deps.addInputRef?.current;
             if (!input) return deps.openAddTask?.() ?? false;
@@ -369,6 +384,7 @@ export function useRegisteredTaskListScope(
             const moveTasks = depsRef.current.moveTasks;
             return moveTasks ? moveTasks(taskIds, direction) : 'sorted';
         },
+        insertTask: (anchor, position) => depsRef.current.insertTask?.(anchor, position) ?? openQuickAddBeside(anchor),
     }), [trackCompletion]);
 
     useEffect(() => {

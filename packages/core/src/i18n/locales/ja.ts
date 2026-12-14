@@ -393,6 +393,8 @@ export const jaOverrides: Record<string, string> = {
         'keybindings.list.moveDown': 'タスクを下へ移動',
         'keybindings.list.moveSorted': 'このリストは並べ替えられているため、ここではタスクを移動できません。',
         'keybindings.list.movedAnnouncement': '{{title}}：{{count}} 件中 {{position}} 番目',
+        'keybindings.list.insertBelow': '下に新しいタスク',
+        'keybindings.list.insertAbove': '上に新しいタスク',
         'keybindings.list.toggleDone': '完了・未完了の切り替え',
         'keybindings.list.delete': '選択中のタスクを削除',
         'keybindings.list.copyTitle': '選択中のタスクのタイトルをコピー',

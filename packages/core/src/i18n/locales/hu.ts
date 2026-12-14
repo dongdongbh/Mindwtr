@@ -385,6 +385,8 @@ export const huOverrides: Record<string, string> = {
     'keybindings.list.moveDown': 'Feladat mozgatása lejjebb',
     'keybindings.list.moveSorted': 'Ez a lista rendezett, ezért itt nem lehet feladatokat mozgatni.',
     'keybindings.list.movedAnnouncement': '{{title}}: {{count}} közül a(z) {{position}}.',
+    'keybindings.list.insertBelow': 'Új feladat alá',
+    'keybindings.list.insertAbove': 'Új feladat fölé',
     'keybindings.list.toggleDone': 'Kész állapot be- és kikapcsolása',
     'keybindings.list.delete': 'Kijelölt feladat törlése',
     'keybindings.list.copyTitle': 'Kijelölt feladat címének másolása',

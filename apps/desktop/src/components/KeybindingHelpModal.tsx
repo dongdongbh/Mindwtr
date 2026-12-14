@@ -59,6 +59,8 @@ export function KeybindingHelpModal({
     const moveItems: HelpItem[] = [
         { keys: moveKeys('K', '↑'), labelKey: 'keybindings.list.moveUp', fallbackLabel: 'Move task up' },
         { keys: moveKeys('J', '↓'), labelKey: 'keybindings.list.moveDown', fallbackLabel: 'Move task down' },
+        { keys: style === 'emacs' ? 'Ctrl+O' : 'o', labelKey: 'keybindings.list.insertBelow', fallbackLabel: 'New task below' },
+        ...(style === 'emacs' ? [] : [{ keys: 'O', labelKey: 'keybindings.list.insertAbove', fallbackLabel: 'New task above' }]),
     ];
     const sharedGlobal: HelpItem[] = [
         { keys: quickAddShortcutDisplay, labelKey: 'keybindings.globalQuickAdd', fallbackLabel: 'Global quick add' },

@@ -387,6 +387,8 @@ export const daOverrides: Record<string, string> = {
     'keybindings.list.moveDown': 'Flyt opgave ned',
     'keybindings.list.moveSorted': 'Denne liste er sorteret, så opgaver kan ikke flyttes her.',
     'keybindings.list.movedAnnouncement': '{{title}}: placering {{position}} af {{count}}',
+    'keybindings.list.insertBelow': 'Ny opgave nedenfor',
+    'keybindings.list.insertAbove': 'Ny opgave ovenfor',
     'keybindings.list.toggleDone': 'Skift færdig',
     'keybindings.list.delete': 'Slet den valgte opgave',
     'keybindings.list.copyTitle': 'Kopiér den valgte opgaves titel',

@@ -284,6 +284,14 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Checks: `e2e/keyboard-reorder.spec.ts`, `apps/desktop/src/lib/keyboard-reorder.test.ts`, `apps/desktop/src/contexts/keybinding-reorder.test.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`, `apps/desktop/src/components/views/ProjectsView.test.tsx`
 - Notes: The keys call the same store actions as drag and drop (`reorderProjectTasks`, `reorderFocusedTasks`, `reorderBoardTasks`, `reorderProjects`). At the first or last task of a project section the task moves into the next open section, skipping collapsed ones; past the last section it lands in No section. Done tasks and reference rows do not move. A project moves across areas only inside its Active, Deferred or Archived group. At the top or bottom of the list nothing happens. In a sorted list nothing moves and a toast says the list is sorted. Presses made while a move saves wait in a queue (up to 8) and are planned after it, so held keys repeat. Each move is announced to screen readers through a polite live region (`#mindwtr-live-announcer`).
 
+## Add a task next to the selected task
+
+- Reach: any task list with a selected task. The inline field appears only in a project sorted by Default.
+- Shortcuts: Vim and Standard: `o` adds below the selected task, `O` (`Shift+O`) adds above it. Emacs: `Ctrl+O` adds below. In the field, `Enter` saves and opens the next field below the new task, `Esc` closes it and returns to the task row.
+- Code: `apps/desktop/src/components/views/projects/ProjectInlineTaskInsert.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.tsx`, `apps/desktop/src/components/views/list/task-list-scope.ts`
+- Checks: `e2e/keyboard-reorder.spec.ts`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `apps/desktop/src/contexts/keybinding-reorder.test.tsx`, `apps/desktop/src/components/KeybindingHelpModal.test.tsx`
+- Notes: The field is a `[data-inline-task-insert]` form. It takes the quick-add syntax. The new task gets the selected task's project and section and is written into the manual order right next to it (`reorderProjectTasks` with the new id). If the typed syntax moves it to another project or section, the field closes. In a sorted project, Focus or Board, the keys open Quick Add with the selected task's project and section filled in. A selected task without a project falls back to the view's normal add (like `a`). With no selected task the keys do nothing.
+
 ## Keyboard shortcuts help
 
 - Reach: Settings › Advanced › Keyboard and window › Keyboard Shortcuts.

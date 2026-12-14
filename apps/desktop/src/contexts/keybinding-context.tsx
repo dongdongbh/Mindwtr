@@ -55,6 +55,7 @@ export interface TaskListScope {
     copySelected?: (includeDescription: boolean, requireHighlight?: boolean) => boolean;
     focusAddInput?: () => boolean;
     moveSelected?: (direction: ReorderDirection) => TaskMoveOutcome;
+    insertTask?: (position: TaskInsertPosition) => TaskInsertOutcome;
 
 
     focusSelected?: () => boolean;
@@ -73,6 +74,8 @@ export interface ProjectListScope {
 }
 
 export type TaskMoveOutcome = 'handled' | 'sorted';
+export type TaskInsertPosition = 'below' | 'above';
+export type TaskInsertOutcome = 'inserted' | 'add' | 'none';
 
 
 const STATUS_CHORD_MAP: Record<string, TaskStatus> = {
@@ -257,6 +260,15 @@ function reorderShortcutDirection(event: KeyboardEvent, style: KeybindingStyle, 
     if (style === 'emacs' || event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;
     if (event.key === 'K') return 'up';
     if (event.key === 'J') return 'down';
+    return null;
+}
+
+function insertShortcutPosition(event: KeyboardEvent, style: KeybindingStyle): TaskInsertPosition | null {
+    if (event.altKey || event.metaKey) return null;
+    if (style === 'emacs') return event.ctrlKey && !event.shiftKey && event.key === 'o' ? 'below' : null;
+    if (event.ctrlKey) return null;
+    if (event.key === 'o' && !event.shiftKey) return 'below';
+    if (event.key === 'O' && event.shiftKey) return 'above';
     return null;
 }
 
@@ -978,8 +990,9 @@ export function KeybindingProvider({
                 return;
             }
             const reorderDirection = reorderShortcutDirection(e, style, isMac);
+            const insertPosition = reorderDirection ? null : insertShortcutPosition(e, style);
             if (
-                reorderDirection
+                (reorderDirection || insertPosition)
                 && !pendingRef.current.key
                 && !isEditableTarget(e.target)
                 && !isEditableTarget(document.activeElement)
@@ -994,11 +1007,18 @@ export function KeybindingProvider({
                 if (hasSidebarNavFocus()) return;
                 e.preventDefault();
                 const scope = scopeRef.current;
-                if (!scope) return;
-                const outcome = scope.moveSelected?.(reorderDirection) ?? 'sorted';
-                if (outcome === 'sorted' && !e.repeat) {
-                    const sortedHint = translateRef.current('keybindings.list.moveSorted');
-                    showToast(sortedHint, 'info');
+                if (reorderDirection) {
+                    if (!scope) return;
+                    const outcome = scope.moveSelected?.(reorderDirection) ?? 'sorted';
+                    if (outcome === 'sorted' && !e.repeat) {
+                        const sortedHint = translateRef.current('keybindings.list.moveSorted');
+                        showToast(sortedHint, 'info');
+                    }
+                    return;
+                }
+                if (insertPosition && !e.repeat && scope?.insertTask?.(insertPosition) === 'add'
+                    && !scope.focusAddInput?.() && !clickVisibleAddTaskTrigger()) {
+                    triggerQuickAdd();
                 }
                 return;
             }

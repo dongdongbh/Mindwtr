@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef, useLayoutEffect, type Key, type ReactNode, type RefObject } from 'react';
+import { Fragment, useState, useMemo, useEffect, useCallback, useRef, useLayoutEffect, type Key, type ReactNode, type RefObject } from 'react';
 import { isGettingStartedProject } from '@mindwtr/core';
 import { GettingStartedActions } from '../../GettingStartedActions';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -27,7 +27,8 @@ import { Attachment,
     PROJECT_TASK_SORT_OPTIONS,
     resolveTaskSortByForFeatures,
     sortTasksBy,
-    splitCompletedTasks, tFallback, undoProjectDelete, updateProjectFromDraft, useTaskStore, } from '@mindwtr/core';
+    splitCompletedTasks, tFallback, undoProjectDelete, updateProjectFromDraft, useTaskStore,
+    buildQuickAddParseOptions, executeCaptureTransaction, parseQuickAdd, } from '@mindwtr/core';
 import { useDndMonitor } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -67,8 +68,10 @@ import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
 import { SectionNotesBlock } from './SectionNotesBlock';
 import { DraggableProjectTaskRow, SortableProjectTaskRow } from './SortableRows';
 import { writeProjectTaskMove } from './project-task-move';
+import { ProjectInlineTaskInsert } from './ProjectInlineTaskInsert';
+import type { TaskInsertPosition } from '../../../contexts/keybinding-context';
 import { planKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
-import { SectionDropZone, SortableSectionHeader, getSectionHeaderId, getSectionContainerId, NO_SECTION_CONTAINER } from './section-dnd';
+import { SectionDropZone, SortableSectionHeader, getSectionHeaderId, getSectionContainerId, getSectionIdFromContainer, NO_SECTION_CONTAINER } from './section-dnd';
 import {
     DEFAULT_AREA_COLOR,
     getProjectColor,
@@ -1035,6 +1038,7 @@ export function ProjectWorkspace({
         [hasProjectSections, projectReferenceTasks, referenceTaskGroups, visibleProjectTaskList],
     );
     const [selectedTaskIndex, setSelectedTaskIndex] = useState(0);
+    const [inlineInsert, setInlineInsert] = useState<{ anchorId: string; position: TaskInsertPosition } | null>(null);
 
     const focusedHighlightIdRef = useRef<string | null>(null);
     useTaskListScope({
@@ -1047,6 +1051,7 @@ export function ProjectWorkspace({
         openAddTask: isArchivedProject ? undefined : () => openProjectQuickAdd(),
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
         moveTasks: (taskIds, direction) => moveProjectTasksByKeyboard(taskIds, direction),
+        insertTask: (anchor, position) => openInlineInsert(anchor, position),
     });
 
     useEffect(() => {
@@ -1178,6 +1183,102 @@ export function ProjectWorkspace({
         void writeMove(nextSourceItems, nextDestinationItems);
     }, [canDragSections, canReorderProjectTasks, getMutableSelectedProject, handleReorderSection, isArchivedProject, reorderProjectTasks, selectedProject, showToast, t, taskIdToContainer, taskIdsByContainer, updateTask]);
 
+    const openInlineInsert = (anchor: Task, position: TaskInsertPosition): boolean => {
+        if (isArchivedProject) return true;
+        if (!canReorderProjectTasks || selectionMode || isTaskFinished(anchor) || !taskIdToContainer.has(anchor.id)) {
+            return openProjectQuickAdd(anchor.sectionId);
+        }
+        setInlineInsert({ anchorId: anchor.id, position });
+        return true;
+    };
+
+    useEffect(() => {
+        if (inlineInsert && (selectionMode || !canReorderProjectTasks || !taskIdToContainer.has(inlineInsert.anchorId))) {
+            setInlineInsert(null);
+        }
+    }, [canReorderProjectTasks, inlineInsert, selectionMode, taskIdToContainer]);
+
+    const closeInlineInsert = (refocus: boolean) => {
+        const anchorId = inlineInsert?.anchorId;
+        setInlineInsert(null);
+        if (refocus && anchorId) focusTaskRowWhenMounted(anchorId);
+    };
+
+    const submitInlineInsert = async (text: string): Promise<boolean> => {
+        const insert = inlineInsert;
+        const current = getMutableSelectedProject();
+        const containerId = insert ? taskIdToContainer.get(insert.anchorId) : undefined;
+        if (!insert || !current || !containerId) {
+            setInlineInsert(null);
+            return false;
+        }
+        const sectionId = getSectionIdFromContainer(containerId);
+        const failMessage = tFallback(t, 'task.addFailed', 'Failed to add task');
+        try {
+            const { addTask, addProject } = useTaskStore.getState();
+            const parsed = parseQuickAdd(text, projects, new Date(), areas, buildQuickAddParseOptions(settings, { tasks: allTasks }));
+            const transaction = await executeCaptureTransaction(
+                {
+                    parsed,
+                    rawInput: text,
+                    projects,
+                    initialProps: { projectId: current.id, status: 'next', ...(sectionId ? { sectionId } : {}) },
+                },
+                { addProject, addTask },
+            );
+            if (!transaction.success) {
+                if (transaction.reason === 'invalid-date-command') {
+                    showToast(`${t('quickAdd.invalidDateCommand')}: ${transaction.invalidDateCommands.join(', ')}`, 'error');
+                } else if (transaction.reason !== 'empty-title') {
+                    showToast(failMessage, 'error');
+                }
+                return false;
+            }
+            const createdId = transaction.createdTaskId;
+            const staysHere = transaction.props.projectId === current.id && (transaction.props.sectionId ?? null) === sectionId;
+            if (!createdId || !staysHere) {
+                setInlineInsert(null);
+                return true;
+            }
+            const ids = (taskIdsByContainer.get(containerId) ?? []).filter((id) => id !== createdId);
+            const anchorIndex = ids.indexOf(insert.anchorId);
+            ids.splice(insert.position === 'above' ? anchorIndex : anchorIndex + 1, 0, createdId);
+            await reorderProjectTasks(current.id, ids, sectionId, createdId);
+            setInlineInsert({ anchorId: createdId, position: 'below' });
+            return true;
+        } catch (error) {
+            reportError('Failed to add task inline', error);
+            showToast(failMessage, 'error');
+            return false;
+        }
+    };
+
+    const withInlineInsert = (taskId: string, row: ReactNode) => (
+        inlineInsert?.anchorId === taskId ? (
+            <Fragment key={taskId}>
+                {inlineInsert.position === 'above' && renderInlineInsert('above')}
+                {row}
+                {inlineInsert.position === 'below' && renderInlineInsert('below')}
+            </Fragment>
+        ) : row
+    );
+
+    const renderInlineInsert = (position: TaskInsertPosition) => (
+        <ProjectInlineTaskInsert
+            key={`inline-insert-${position}`}
+            label={position === 'above'
+                ? tFallback(t, 'keybindings.list.insertAbove', 'New task above')
+                : tFallback(t, 'keybindings.list.insertBelow', 'New task below')}
+            placeholder={t('projects.addTaskPlaceholder')}
+            projects={projects}
+            areas={areas}
+            contexts={allTokens}
+            onSubmit={submitInlineInsert}
+            onClose={() => closeInlineInsert(true)}
+            onDismiss={() => closeInlineInsert(false)}
+        />
+    );
+
     const moveProjectTasksByKeyboard = (taskIds: string[], direction: ReorderDirection): KeyboardMove | 'sorted' | null => {
         const current = getMutableSelectedProject();
         if (!current || isArchivedProject) return null;
@@ -1246,8 +1347,8 @@ export function ProjectWorkspace({
             <ProjectTaskRows
                 tasks={list}
                 scrollRef={scrollRef}
-                pinnedTaskId={editingTaskId ?? highlightTaskId}
-                renderTask={(task) => recentlyCompletedById.has(task.id) ? renderRecentlyCompletedTask(task) : (
+                pinnedTaskId={editingTaskId ?? inlineInsert?.anchorId ?? highlightTaskId}
+                renderTask={(task) => recentlyCompletedById.has(task.id) ? renderRecentlyCompletedTask(task) : withInlineInsert(task.id, (
                     <SortableProjectTaskRow
                         key={task.id}
                         task={task}
@@ -1260,7 +1361,7 @@ export function ProjectWorkspace({
                         laterSequenceLabel={laterSequenceLabel}
                         dragLabel={`${t('board.dragTask')}: ${t('task.moveToProjectOrArea')}`}
                     />
-                )}
+                ))}
             />
         </SortableContext>
     );

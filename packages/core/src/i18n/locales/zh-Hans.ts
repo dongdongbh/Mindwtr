@@ -423,6 +423,8 @@ export const zhHans: Record<string, string> = {
         'keybindings.list.moveDown': '下移任务',
         'keybindings.list.moveSorted': '此列表已排序，无法在此移动任务。',
         'keybindings.list.movedAnnouncement': '{{title}}：第 {{position}} 个，共 {{count}} 个',
+        'keybindings.list.insertBelow': '在下方新建任务',
+        'keybindings.list.insertAbove': '在上方新建任务',
         'keybindings.section.global': '全局',
         'keybindings.section.taskList': '任务列表',
         'keybindings.section.quickAddSyntax': '快速添加语法',
