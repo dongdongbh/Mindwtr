@@ -238,6 +238,7 @@ export * from './hierarchy-utils';
 export * from './markdown';
 export * from './markdown-links';
 export * from './markdown-blocks';
+export * from './html-paste';
 export * from './obsidian-parser';
 export * from './tasknotes-parser';
 export * from './webdav';
