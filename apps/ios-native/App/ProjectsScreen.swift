@@ -427,24 +427,25 @@ struct ProjectFileAvailabilityRecoveryPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pending Project download").rnFont(16, .semibold)
+            Text(model.labelWithFallback("projects.pendingDownloadTitle", fallback: "Pending Project download")).rnFont(16, .semibold)
                 .foregroundStyle(palette.text).accessibilityAddTraits(.isHeader)
-            Text(model.projectFileAvailabilityError ?? "A pending Project download needs Retry or Stop download.")
+            Text(model.projectFileAvailabilityError ?? model.labelWithFallback("projects.pendingDownloadMessage", fallback: "A Project download did not finish. Try again or stop the download."))
                 .rnFont(14).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Stopping ends the pending download. It does not undo availability that was already saved.")
+            Text(model.labelWithFallback("projects.pendingDownloadStopHint",
+                fallback: "Stopping ends the pending download. It does not undo availability that was already saved."))
                 .rnFont(13).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if model.busy { ProgressView().frame(minHeight: 44) }
             HStack(spacing: 12) {
                 Button { Task { await model.retryProjectFileAvailability() } } label: {
-                    Text(model.label("common.retry").isEmpty ? "Retry" : model.label("common.retry"))
+                    Text(model.labelWithFallback("common.retry", fallback: "Try again"))
                         .rnFont(14, .semibold).frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(palette.tint).accessibilityIdentifier("project-file-download-retry")
                 Button { Task { await model.stopProjectFileAvailability() } } label: {
-                    Text("Stop download").rnFont(14, .semibold)
+                    Text(model.labelWithFallback("projects.stopDownload", fallback: "Stop download")).rnFont(14, .semibold)
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 .foregroundStyle(palette.danger).accessibilityIdentifier("project-file-download-stop")
@@ -464,24 +465,25 @@ struct ProjectFileAddRecoveryPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pending file attachment").rnFont(16, .semibold)
+            Text(model.labelWithFallback("projects.pendingAttachmentTitle", fallback: "Pending file attachment")).rnFont(16, .semibold)
                 .foregroundStyle(palette.text).accessibilityAddTraits(.isHeader)
-            Text(model.projectFileAddError ?? "An attachment operation needs attention.")
+            Text(model.projectFileAddError ?? model.labelWithFallback("projects.pendingAttachmentMessage", fallback: "An attachment operation needs attention."))
                 .rnFont(14).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Stopping ends the pending attachment operation. It does not undo an attachment that was already saved.")
+            Text(model.labelWithFallback("projects.pendingAttachmentStopHint",
+                fallback: "Stopping ends the pending attachment operation. It does not undo an attachment that was already saved."))
                 .rnFont(13).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if model.busy { ProgressView().frame(minHeight: 44) }
             HStack(spacing: 12) {
                 Button { Task { await model.retryProjectFileAdd() } } label: {
-                    Text(model.label("common.retry").isEmpty ? "Retry" : model.label("common.retry"))
+                    Text(model.labelWithFallback("common.retry", fallback: "Try again"))
                         .rnFont(14, .semibold).frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(palette.tint).accessibilityIdentifier("project-file-add-retry")
                 Button { Task { await model.stopProjectFileAdd() } } label: {
-                    Text("Stop attachment operation").rnFont(14, .semibold)
+                    Text(model.labelWithFallback("projects.stopAttachment", fallback: "Stop attachment operation")).rnFont(14, .semibold)
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 .foregroundStyle(palette.danger).accessibilityIdentifier("project-file-add-stop")
@@ -2634,7 +2636,7 @@ private struct ProjectAttachmentLinkSheet: View {
                             .rnFont(13).foregroundStyle(palette.secondary)
                         if let message = model.projectAttachmentLinkError
                             ?? model.projectAttachmentEditReadError
-                            ?? (model.projectAttachmentNeedsRead ? "Project links changed. Try again." : nil) {
+                            ?? (model.projectAttachmentNeedsRead ? model.label("projects.attachmentsChanged") : nil) {
                             Text(message).rnFont(13).foregroundStyle(palette.danger)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("project-attachment-link-error")

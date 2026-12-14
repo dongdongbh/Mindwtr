@@ -6111,7 +6111,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         } catch {
             if taskPresented && viewedTaskID == id && taskRecoverySession == session {
-                taskReferenceError = "This link changed or is unavailable. Refresh Preview and try again."
+                taskReferenceError = label("attachments.openLinkFailed")
             }
         }
     }
@@ -6233,7 +6233,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if kind == "file" {
                 guard result["update"] is NSNull else { throw CocoaError(.coderReadCorrupt) }
                 guard result.text("status") == "available" else {
-                    taskAttachmentOpenError = result["message"] as? String ?? "This file could not be opened. Try again."
+                    taskAttachmentOpenError = result["message"] as? String ?? label("attachments.openFileFailed")
                     return
                 }
                 let plan = result.object("open")
@@ -6287,7 +6287,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             else { taskAttachmentOpenError = failedMessage }
         } catch {
             if current() {
-                taskAttachmentOpenError = kind == "file" ? "This file could not be opened. Try again." : "The link could not be opened. Try again."
+                taskAttachmentOpenError = label(kind == "file" ? "attachments.openFileFailed" : "attachments.openLinkFailed")
             }
         }
     }
@@ -6457,7 +6457,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if taskPresented, viewedTaskID == id, taskRecoverySession == session,
                taskLinkSheet.text("id") == sheet.text("id") {
-                taskLinkSheetError = "The link could not be added. Try again."
+                taskLinkSheetError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -6483,7 +6483,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } else if result.text("kind") == "refused" { taskError = result.text("message") }
         } catch {
             if taskPresented, viewedTaskID == id, taskRecoverySession == session {
-                taskError = "The link could not be removed. Try again."
+                taskError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -8712,11 +8712,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard host === currentHost else { throw CancellationError() }
             } catch {
                 if host === currentHost {
-                    projectFileAvailabilityError = "The pending download could not be loaded. Try again."
+                    projectFileAvailabilityError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
                 }
             }
             guard host === currentHost else { return }
-            self.error = "A pending Project download needs Retry or Stop download."
+            self.error = self.labelWithFallback("projects.pendingDownloadMessage", fallback: "A Project download did not finish. Try again or stop the download.")
         } catch is CoreHostProjectFileAddRecovery {
             ready = false
             if let currentHost = host {
@@ -8727,10 +8727,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard host === currentHost else { throw CancellationError() }
                 } catch {
 
-                    if host === currentHost { projectFileAddError = "The pending attachment operation could not be loaded. Try again." }
+                    if host === currentHost { projectFileAddError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.") }
                 }
             }
-            self.error = "An attachment operation needs attention."
+            self.error = self.labelWithFallback("projects.pendingAttachmentMessage", fallback: "An attachment operation needs attention.")
         } catch let pending as CoreHostAttachmentCleanupPending {
 
 
@@ -8946,7 +8946,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if !(try await self.drainNotificationResponse(original, owner: owner)) {
                         if self.notificationResponseRetry != nil {
                             self.retryNeeded = true
-                            self.error = "The notification action could not be confirmed. Try again."
+                            self.error = self.labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
                         }
                         self.deferNotificationResponses(); return
                     }
@@ -8975,7 +8975,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 case .confirmRetry: break
                 }
                 self.retryNeeded = true
-                self.error = "The notification action could not be confirmed. Try again."
+                self.error = self.labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
                 if Task.isCancelled, let action = self.notificationResponseRetry?.item?.response.action {
                     await NativeNotificationResponses.shared.record(action, outcome: "uncertain")
                 } else {
@@ -38519,13 +38519,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if ownedGuard != nil, !(raw ?? "").utf8.elementsEqual(projectNotesDraft.utf8) {
                 projectNotesEditConflict = true
                 projectNotesEditOptionsCurrent = false
-                projectNotesEditError = "Project Notes changed. Discard the draft to reload."
+                projectNotesEditError = label("projects.notesChanged")
                 return
             }
             if projectNotesEditLoaded && projectNotesDirty && raw != projectNotesEditBaseRaw {
                 projectNotesEditConflict = true
                 projectNotesEditOptionsCurrent = false
-                projectNotesEditError = "Project Notes changed. Discard the draft to reload."
+                projectNotesEditError = label("projects.notesChanged")
                 return
             }
             if !projectNotesEditLoaded || !projectNotesDirty {
@@ -38537,7 +38537,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectNotesEditOptionsCurrent = true
             projectNotesEditConflict = !canEdit.boolValue && projectNotesDirty
             if projectNotesEditConflict {
-                projectNotesEditError = "Project Notes are no longer editable. Discard the draft to reload."
+                projectNotesEditError = label("projects.notesNotEditable")
             } else if !canEdit.boolValue {
                 projectNotesEditMode = false
             }
@@ -38659,7 +38659,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if ownedGuard?() != false, projectAttachmentReadGeneration == generation, selectedSurface == .project,
                projectFilterSession == session, projectHeader.text("id") == id,
                projectDetail.text("mutationRevision") == revision {
-                projectAttachmentError = "Project attachments could not be loaded. Try again."
+                projectAttachmentError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -38742,7 +38742,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if kind == "file" {
                 guard result["update"] is NSNull else { throw CocoaError(.coderReadCorrupt) }
                 guard result.text("status") == "available" else {
-                    projectAttachmentOpenError = result["message"] as? String ?? "This file could not be opened. Try again."
+                    projectAttachmentOpenError = result["message"] as? String ?? label("attachments.openFileFailed")
                     return
                 }
                 let plan = result.object("open")
@@ -38797,7 +38797,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             else { projectAttachmentOpenError = failedMessage }
         } catch {
             if current() {
-                projectAttachmentOpenError = kind == "file" ? "This file could not be opened. Try again." : "The link could not be opened. Try again."
+                projectAttachmentOpenError = label(kind == "file" ? "attachments.openFileFailed" : "attachments.openLinkFailed")
             }
         }
     }
@@ -39093,7 +39093,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .failure(let failure):
             let error = failure as NSError
             if error.domain != NSCocoaErrorDomain || error.code != NSUserCancelledError {
-                projectFileAddError = "This file could not be selected. Try again."
+                projectFileAddError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
             cancelProjectFileImport()
             return
@@ -39157,8 +39157,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await retainProjectFileAddAfterFailure(operation)
             } else if projectFileImportClaim?.id == claim.id && !Task.isCancelled && !appLock.concealed {
                 projectFileAddError = acknowledged
-                    ? "The attachment operation finished, but the Project could not be refreshed. Try again."
-                    : "This file could not be added. Try again."
+                    ? labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
+                    : labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -39226,7 +39226,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 attachmentID: summary.text("attachmentId"), session: initialOwner?.session, requestJSON: requestJSON)
         }
         projectFileAvailabilitySummary = summary
-        projectFileAvailabilityError = projectFileAvailabilityError ?? "A pending Project download needs Retry or Stop download."
+        projectFileAvailabilityError = projectFileAvailabilityError ?? labelWithFallback("projects.pendingDownloadMessage", fallback: "A Project download did not finish. Try again or stop the download.")
         retryNeeded = true
         return true
     }
@@ -39272,7 +39272,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func retainProjectFileAvailabilityAfterFailure(_ operation: ProjectFileAvailabilityOperation) async {
         guard projectFileAvailabilityOperationCurrent(operation) else { return }
-        projectFileAvailabilityError = "The download could not finish. Retry it or stop the pending download."
+        projectFileAvailabilityError = labelWithFallback("projects.pendingDownloadMessage", fallback: "A Project download did not finish. Try again or stop the download.")
         retryNeeded = true
         do { try await readProjectFileAvailabilityInventory(operation.host) }
         catch {
@@ -39345,7 +39345,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await retainProjectFileAvailabilityAfterFailure(operation)
             } else if host === operation.host, projectFileAvailabilityOperation == nil,
                       projectFileAvailabilityAcknowledged?.id == operation.id, !appLock.concealed {
-                projectFileAvailabilityError = "The download finished, but the Project could not be refreshed. Try again."
+                projectFileAvailabilityError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -39437,13 +39437,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func retainProjectFileAddAfterFailure(_ operation: ProjectFileAddOperation) async {
         guard projectFileAddOperationCurrent(operation) else { return }
         projectFileAddOpening = false
-        projectFileAddError = "The attachment operation could not finish. Retry it or stop the pending operation."
+        projectFileAddError = labelWithFallback("projects.pendingAttachmentMessage", fallback: "An attachment operation needs attention.")
         retryNeeded = true
         do {
             try await readProjectFileAddInventory(operation.host)
             if host === operation.host && !projectFileAddPending {
                 projectAttachmentsCurrent = false
-                projectFileAddError = "The attachment operation could not be confirmed. Refresh the Project to check its saved attachments."
+                projectFileAddError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
         catch {
@@ -39508,7 +39508,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectFileAddOperationCurrent(operation) {
                 await retainProjectFileAddAfterFailure(operation)
             } else if host === operation.host && !appLock.concealed {
-                projectFileAddError = "The attachment operation finished, but the Project could not be refreshed. Try again."
+                projectFileAddError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             }
         }
     }
@@ -39574,7 +39574,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if !projectAttachmentsVisible || projectAttachmentLoading { await readProjectAttachments(force: true) }
         guard projectAttachmentsVisible, !projectAttachmentLoading,
               (try? json(projectAttachmentRows)) == projectAttachmentOpeningRowsRaw else {
-            projectAttachmentEditReadError = "Project links changed. Try again."
+            projectAttachmentEditReadError = label("projects.attachmentsChanged")
             return
         }
         do {
@@ -39583,7 +39583,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAttachmentLinkDraft = ""
             projectAttachmentLinkPresented = true
         } catch {
-            if projectAttachmentEditClaim == claim { projectAttachmentEditReadError = "Project links could not be loaded. Try again." }
+            if projectAttachmentEditClaim == claim { projectAttachmentEditReadError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.") }
         }
     }
 
@@ -39659,7 +39659,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard projectAttachmentsVisible, !projectAttachmentLoading,
               (try? json(projectAttachmentRows)) == projectAttachmentOpeningRowsRaw,
               projectAttachmentRows.filter({ $0.text("id") == attachmentID && $0.text("kind") == kind }).count == 1 else {
-            projectAttachmentEditReadError = "Project attachments changed. Try again."
+            projectAttachmentEditReadError = label("projects.attachmentsChanged")
             return
         }
         await performProjectAttachmentWrite(["kind": "remove", "attachmentId": attachmentID],
@@ -39696,7 +39696,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard host === currentHost, !Task.isCancelled,
                   removeClaim == nil || projectAttachmentEditClaim == removeClaim,
                   projectAttachmentEditContext(id, session: session) else { return }
-            projectAttachmentEditReadError = "Project attachments changed. Try again."
+            projectAttachmentEditReadError = label("projects.attachmentsChanged")
             return
         }
         guard let request = projectAttachmentWriteRequest else { return }
@@ -39716,7 +39716,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if accepted { try await refreshProjectAttachmentsAfterWrite(projectID: id, session: session) }
         } catch {
             if projectAttachmentWriteRequest != nil { await handleProjectAttachmentWriteError(error) }
-            else { projectAttachmentEditReadError = "Project attachments could not be refreshed. Try again." }
+            else { projectAttachmentEditReadError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.") }
         }
     }
 
@@ -39740,7 +39740,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAttachmentWriteExpectedID = nil
             projectAttachmentEditOptionsCurrent = false
             retryNeeded = false
-            projectAttachmentWriteError = "Project attachments are no longer editable."
+            projectAttachmentWriteError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             projectAttachmentLinkError = projectAttachmentWriteError
             projectAttachmentEditReadError = projectAttachmentWriteError
             error = nil
@@ -39787,13 +39787,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAttachmentWriteExpectedID = nil
             projectAttachmentEditOptionsCurrent = false
             retryNeeded = false
-            projectAttachmentWriteError = "Project attachments could not be saved. Try again."
+            projectAttachmentWriteError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             projectAttachmentLinkError = projectAttachmentWriteError
             projectAttachmentEditReadError = projectAttachmentWriteError
             error = nil
         } else {
             retryNeeded = projectAttachmentWriteRequest != nil
-            projectAttachmentWriteError = "Project attachments could not be saved. Retry the pending write."
+            projectAttachmentWriteError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
             projectAttachmentLinkError = projectAttachmentWriteError
             error = projectAttachmentWriteError
         }
@@ -39815,7 +39815,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readProjectAttachmentEditOptions(projectID: id, session: session)
             projectAttachmentEditReadError = nil
             projectAttachmentWriteError = nil
-        } catch { projectAttachmentEditReadError = "Project attachments could not be loaded. Try again." }
+        } catch { projectAttachmentEditReadError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.") }
     }
 
     func flushProjectNotesEdit() async -> Bool {
@@ -39904,7 +39904,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectNotesExpectedRaw = nil
             projectNotesEditOptionsCurrent = false
             retryNeeded = false
-            projectNotesEditError = "Project Notes are no longer editable. Discard the draft to reload."
+            projectNotesEditError = label("projects.notesNotEditable")
             return false
         }
         guard result.count == 2, result.text("id") == projectHeader.text("id"),
@@ -39988,7 +39988,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         func refuseCurrentSource() {
             if selectedSurface == .project, projectFilterSession == session,
                projectHeader.text("id") == projectID {
-                projectNotesReferenceError = "This Notes link changed or is unavailable. Refresh Notes and try again."
+                projectNotesReferenceError = label("attachments.openLinkFailed")
             }
         }
         guard await flushProjectNotesEdit(), sourceCurrent(), !busy else {
@@ -47075,7 +47075,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let accepted = try acknowledgeProjectAttachmentWrite(result)
                 if accepted {
                     do { try await refreshProjectAttachmentsAfterWrite(projectID: id, session: session) }
-                    catch { projectAttachmentEditReadError = "Project attachments could not be refreshed. Try again." }
+                    catch { projectAttachmentEditReadError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.") }
                 }
                 return
             }
