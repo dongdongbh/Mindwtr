@@ -89,6 +89,23 @@ export function launcherIconProblems(srcRoot) {
 }
 
 
+export function notificationIconProblems(srcRoot) {
+    const problems = [];
+    const icon = resolve(srcRoot, 'main/res/drawable/ic_notification.xml');
+    if (!existsSync(icon)) problems.push('no main/res/drawable/ic_notification.xml status bar icon');
+    else {
+        const colors = [...readFileSync(icon, 'utf8').matchAll(/android:(?:fill|stroke)Color="([^"]+)"/g)].map((match) => match[1]);
+        if (colors.length === 0) problems.push('ic_notification.xml paints nothing');
+        for (const color of colors) if (!/^#(?:FF)?FFFFFF$|^#00[0-9A-F]{6}$/i.test(color)) problems.push(`ic_notification.xml uses ${color}; a status bar icon must be white on transparent`);
+    }
+    for (const file of readdirSync(srcRoot, { recursive: true }).filter((name) => name.endsWith('.kt'))) {
+        for (const call of readFileSync(resolve(srcRoot, file), 'utf8').matchAll(/setSmallIcon\(([^\n]*)/g)) {
+            if (!call[1].startsWith('R.drawable.ic_notification)')) problems.push(`${file} sets a small icon other than R.drawable.ic_notification`);
+        }
+    }
+    return problems;
+}
+
 export async function identityProblems(type, manifest, shortcuts, buildConfig, linkScheme) {
     const problems = [];
     const expect = (what, actual, wanted) => { if (actual !== wanted) problems.push(`${what} is ${actual}, not ${wanted}`); };
@@ -184,7 +201,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (paths.length !== 4) throw new Error('usage: check-variant-identity.mjs <build type> <merged manifest> <shortcuts xml> <BuildConfig.java> <link scheme xml>');
     const [manifestPath] = paths;
     const problems = [...await identityProblems(type, ...paths.map((path) => readFileSync(path, 'utf8'))),
-        ...launcherIconProblems(resolve(import.meta.dirname, '../android/app/src'))];
+        ...launcherIconProblems(resolve(import.meta.dirname, '../android/app/src')),
+        ...notificationIconProblems(resolve(import.meta.dirname, '../android/app/src'))];
     for (const problem of problems) console.error(`${type}: ${problem}`);
     if (problems.length > 0) process.exit(1);
     console.log(`${type}: identity ok (${manifestPath})`);

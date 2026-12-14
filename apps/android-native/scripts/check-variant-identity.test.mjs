@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { buildLinkSchemeXml, buildShortcuts, buildShortcutsManifest } from './build-shortcuts.mjs';
 import { buildManifest as buildWidgetManifest } from './build-widgets.mjs';
-import { identityProblems, launcherIconProblems, nativeVersion, sameXmlRules } from './check-variant-identity.mjs';
+import { identityProblems, launcherIconProblems, nativeVersion, notificationIconProblems, sameXmlRules } from './check-variant-identity.mjs';
 
 const require = createRequire(import.meta.url);
 const { Builder, parseStringPromise } = require('xml2js');
@@ -248,5 +248,34 @@ test('Gmail turned on where RN\'s build gate keeps it off, or off where the gate
     } finally {
         delete process.env.MINDWTR_GMAIL_DEV_ENABLED;
         delete process.env.MINDWTR_GMAIL_PRODUCTION_VERIFIED;
+    }
+});
+
+
+test('every notification uses the alpha-only status bar icon, never the full-colour launcher icon', async () => {
+    const src = resolve(import.meta.dirname, '../android/app/src');
+    assert.deepEqual(notificationIconProblems(src), []);
+    const { mkdtempSync, mkdirSync, writeFileSync, cpSync, rmSync } = await import('node:fs');
+    mkdirSync(resolve(import.meta.dirname, '../android/build'), { recursive: true });
+    const copy = mkdtempSync(resolve(import.meta.dirname, '../android/build/notification-icon-test-'));
+    try {
+        cpSync(resolve(src, 'main/res/drawable'), resolve(copy, 'main/res/drawable'), { recursive: true });
+        mkdirSync(resolve(copy, 'main/java'), { recursive: true });
+        const kotlin = resolve(copy, 'main/java/Post.kt');
+        writeFileSync(kotlin, 'builder.setSmallIcon(R.drawable.ic_notification)');
+        assert.deepEqual(notificationIconProblems(copy), []);
+        writeFileSync(kotlin, 'builder.setSmallIcon(context.resources.getIdentifier("ic_launcher", "mipmap", context.packageName))');
+        assert.notDeepEqual(notificationIconProblems(copy), []);
+        writeFileSync(kotlin, 'builder.setSmallIcon(context.applicationInfo.icon)');
+        assert.notDeepEqual(notificationIconProblems(copy), []);
+
+        writeFileSync(kotlin, 'builder.setSmallIcon(R.drawable.ic_notification)');
+        const icon = resolve(copy, 'main/res/drawable/ic_notification.xml');
+        writeFileSync(icon, readFileSync(icon, 'utf8').replace(/android:fillColor="#FFFFFFFF"/, 'android:fillColor="#FF3B82F6"'));
+        assert.notDeepEqual(notificationIconProblems(copy), []);
+        rmSync(icon);
+        assert.notDeepEqual(notificationIconProblems(copy), []);
+    } finally {
+        rmSync(copy, { recursive: true, force: true });
     }
 });

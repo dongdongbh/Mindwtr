@@ -364,7 +364,7 @@ internal class ReminderAlarms(
         for (shown in notifications.activeNotifications) {
             val notification = shown.notification
             if (NotificationCompat.getChannelId(notification) != CoreNotifications.REMINDER_CHANNEL || notification.actions.isNullOrEmpty()) continue
-            notifications.notify(shown.tag, shown.id, Notification.Builder.recoverBuilder(context, notification).setActions().build())
+            notifications.notify(shown.tag, shown.id, Notification.Builder.recoverBuilder(context, notification).setSmallIcon(R.drawable.ic_notification).setActions().build())
         }
     }
 
