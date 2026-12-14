@@ -252,7 +252,6 @@ export const nlOverrides: Record<string, string> = {
         'nav.reference': 'Referentie',
         'nav.calendar': 'Kalender',
         'nav.review': 'Nalezen',
-        'nav.agenda': 'Agenda',
         'nav.settings': 'Instellingen',
         'nav.done': 'Klaar',
         'nav.archived': 'Gearchiveerd',

@@ -349,7 +349,7 @@ export const frOverrides: Record<string, string> = {
 
 
         'tab.inbox': 'Boîte de réception',
-        'tab.next': 'Prochaines actions',
+        'tab.next': 'Priorités du jour',
         'tab.board': 'Tableau',
         'tab.menu': 'Menu',
         'tab.agenda': 'Priorités',

@@ -227,7 +227,7 @@ export const deOverrides: Record<string, string> = {
         'nav.reference': 'Referenz',
         'nav.calendar': 'Kalender',
         'nav.review': 'Revision',
-        'nav.agenda': 'Agenda',
+        'nav.agenda': 'Fokus',
         'nav.settings': 'Einstellungen',
         'nav.done': 'Erledigt',
         'nav.archived': 'Archiviert',

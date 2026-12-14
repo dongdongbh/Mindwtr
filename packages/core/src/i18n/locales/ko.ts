@@ -402,7 +402,7 @@ export const koOverrides: Record<string, string> = {
         'keybindings.goInbox': '수집함으로 이동',
         'keybindings.goForward': '앞으로',
         'keybindings.goNext': '다음 행동으로 이동',
-        'keybindings.goAgenda': '집중로 이동',
+        'keybindings.goAgenda': '집중으로 이동',
         'keybindings.goProjects': '프로젝트로 이동',
         'keybindings.goContexts': '상황로 이동',
         'keybindings.goReview': '검토로 이동',

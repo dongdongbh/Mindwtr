@@ -202,6 +202,14 @@ describe('locale parity', () => {
         }
     });
 
+    it.each(locales.map(([lang]) => lang))('names the Focus view with one word in %s', (lang) => {
+        const translated = (key: string) => translationsByLocale[lang][key] ?? en[key];
+        const focusView = translated('tab.next');
+        expect(focusView).not.toBe(translated('nav.next'));
+        expect({ sidebar: translated('nav.agenda'), header: translated('agenda.title') })
+            .toEqual({ sidebar: focusView, header: focusView });
+    });
+
     it('uses named interpolation slots in English source strings', () => {
         const positionalPlaceholders = Object.keys(en).filter((key) => /\{\{\s*value\d+\s*\}\}/.test(en[key]));
         expect(positionalPlaceholders).toEqual([]);
