@@ -4,9 +4,9 @@ This page explains how the release workflows build Android while the native Kotl
 
 ## Which client each workflow builds
 
-- **RC tags (`release-rc.yml`) always build the native app.** The workflow passes `android_client: native` to `release-android.yml` and `release-android-foss.yml`.
-- **Stable tags (`release.yml`) build the native app from 1.4.0.** The `validate` job sets `mobile_client` from the tag version with `scripts/ci/rn-release-allowed.sh`: `native` for 1.4.0 and later, `rn` for 1.3.x. It passes that value as `android_client` to `release-android.yml` and `release-android-foss.yml`, and as `ios_client` to `release-ios-appstore.yml`. No input can override it. A native stable release goes to Play production, the GitHub release, the App Store review and the `external_testing` TestFlight group.
-- **A manual run of `release-android.yml` or `release-android-foss.yml` builds native by default.** The dispatch form has an `android_client` choice. Pick `rn` only for a 1.3.x build.
+- **Every release workflow builds only the native app.** `release-rc.yml`, `release.yml`, `release-android.yml`, `release-android-foss.yml` and `release-ios-appstore.yml` have no client choice. The React Native (RN) release jobs are gone.
+- **A tag below 1.4.0 stops in the `validate` job** of `release.yml` and `release-rc.yml`, before any build. So the workflows on `main` can no longer rebuild a 1.3.x tag.
+- **A native stable release goes to** Play production, the GitHub release, the App Store review and the `external_testing` TestFlight group. RC tags go to Play internal and beta, the GitHub prerelease and TestFlight.
 
 A native RC makes three files:
 
@@ -57,15 +57,14 @@ We chose a properties file because one line per key is easy to read for Gradle (
 
 ## Version codes
 
-`scripts/ci/android-version-code-policy.js` holds every Android versionCode rule. `ANDROID_CLIENT` selects the rule. `NATIVE_RC_LEAD` (15) is defined only in that file.
+`scripts/ci/android-version-code-policy.js` holds every Android versionCode rule. `NATIVE_RC_LEAD` (15) is defined only in that file.
 
-- **Native:** the committed code in `apps/android-native/version.properties`. The policy checks that it is at least the larger of (highest RN code + 15) and (highest code on any Play track + 1). The highest RN code also counts the tracked `app.json` code. When the committed code is lower, the workflow fails and names the lowest allowed code. With `WRITE_NATIVE_VERSION_NAME`, the policy writes the next native version instead; `scripts/bump-version.sh` uses this.
-- **RN stable:** the tracked `app.json` code. It must be above every RN code on Play and below the newest native RC code on Play. When it would reach the RC code, the workflow fails and asks for a new native RC first. Play gives a tester the highest code they are eligible for, so this keeps RC testers on native.
+- **The release code** is the committed code in `apps/android-native/version.properties`. The policy checks that it is at least the larger of (highest RN code + 15) and (highest code on any Play track + 1). The highest RN code also counts the tracked `app.json` code. When the committed code is lower, the workflow fails and names the lowest allowed code. With `WRITE_NATIVE_VERSION_NAME`, the policy writes the next native version instead; `scripts/bump-version.sh` uses this.
 - **One code per release.** The Play AAB, the GitHub APK, and the FOSS APK of one release share the code.
 
 The policy reads the Play track releases from `google-play-edit.py max-version-code`. It sorts each release like this:
 
-1. A release on `production` named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production. Once a native release is on production, the policy refuses every RN build that would go to Play.
+1. A release on any track named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. This covers a stable release that `promote-play-testing.yml` copied to the testing tracks. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production.
 2. A release named `<version> native testing` on a testing track is a native RC. Only native RC publication uses this name.
 3. A release with a name the RN workflows have used is RN: a bare `<version>`, `<version> testing` (any version, for example `1.3.9-beta.1 testing`), `<version> stable <track>`, `<version> release candidate`, `<version> internal diagnostic <n>`, and `<version> (internal)`.
 4. Any other release is ignored when all its codes are at or below the highest production code. A release with no name and no codes is ignored too.
@@ -73,9 +72,9 @@ The policy reads the Play track releases from `google-play-edit.py max-version-c
 
 An RC dispatch with `run_play_testing` off cannot read the codes from Play. It uses the committed code and checks only the RN lead. `android_version_code` is optional; when you give it, it must equal the committed code.
 
-**After v1.3.9, RN stable releases publish to Play production only.** v1.3.9 is the final RN release shared with open and internal testing. Native testing begins at v1.4.0. Replacing those native RCs with a later RN stable release would remove the native RC from every track, and the policy could no longer see its code. The release planner rejects RN testing versions above 1.3.9 and native testing versions below 1.4.0.
+The release planner (`scripts/ci/android-play-release-plan.py`) refuses any version below 1.4.0, on every track. It names every testing-track release `<version> native testing`, the name rule 2 reads.
 
-`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` uses that number in two ways. For a 1.3.x bump, it is an RN code: `app.json` goes above it. For a 1.4.0 or later bump, it is the highest code on any Play track (`PLAY_MAX_VERSION_CODE`), with no 15-code lead, and `app.json` only goes up by one. So for 1.4.0, passing the production code 161 or the rc.2 code 178 both give 179.
+`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` passes that number as the highest code on any Play track (`PLAY_MAX_VERSION_CODE`), with no 15-code lead. `app.json` only goes up by one. So for 1.4.0, passing the production code 161 or the rc.2 code 178 both give 179.
 
 ## Secrets
 
@@ -85,9 +84,9 @@ An RC dispatch with `run_play_testing` off cannot read the codes from Play. It u
 | `ANDROID_UPLOAD_KEY_ALIAS` | its key alias |
 | `ANDROID_UPLOAD_STORE_PASSWORD` | its keystore password |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | its key password |
-| `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_PASSWORD` | maintainer FOSS key, the same secrets the RN FOSS build uses |
+| `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_PASSWORD` | maintainer FOSS key, the same secrets the RN FOSS build used |
 
-The `validate` job of `release-rc.yml` checks all eight secrets. When one is missing, the RC stops before any platform builds or publishes.
+The `validate` jobs of `release-rc.yml` and `release.yml` check all eight secrets. When one is missing, the RC stops before any platform builds or publishes.
 
 `eas-cli` 21.5.0 cannot download the keystore without prompts. Export it once by hand:
 
