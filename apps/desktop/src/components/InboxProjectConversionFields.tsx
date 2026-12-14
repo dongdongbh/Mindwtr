@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { FolderOpen, ListChecks } from 'lucide-react';
 import { safeParseDate, type Area } from '@mindwtr/core';
 
@@ -48,10 +48,11 @@ export function InboxProjectConversionFields({
     children,
 }: Props) {
     const { nativeDateInputLocale, dateFormatSetting } = useNativeDateInputLocale();
+    const fieldId = useId();
     return (
         <div className="space-y-3">
-            <section aria-label={t('taskEdit.projectLabel')} className={groupClassName}>
-                <h4 className={headingClassName}>
+            <section aria-labelledby={`${fieldId}-project`} className={groupClassName}>
+                <h4 id={`${fieldId}-project`} className={headingClassName}>
                     <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                     {t('taskEdit.projectLabel')}
                 </h4>
@@ -59,8 +60,9 @@ export function InboxProjectConversionFields({
                 <div className="grid gap-3 md:grid-cols-2">
                     {showAreaField ? (
                         <div className="space-y-1">
-                            <label className={labelClassName}>{t('taskEdit.areaLabel')}</label>
+                            <label htmlFor={`${fieldId}-area`} className={labelClassName}>{t('taskEdit.areaLabel')}</label>
                             <AreaSelector
+                                controlId={`${fieldId}-area`}
                                 areas={areas}
                                 value={areaId ?? ''}
                                 onChange={(value) => setAreaId(value || null)}
@@ -74,9 +76,10 @@ export function InboxProjectConversionFields({
                         </div>
                     ) : null}
                     <div className="space-y-1">
-                        <label className={labelClassName}>{t('taskEdit.dueDateLabel')}</label>
+                        <label htmlFor={`${fieldId}-due`} className={labelClassName}>{t('taskEdit.dueDateLabel')}</label>
                         <DateField
                             t={t}
+                            dateInputId={`${fieldId}-due`}
                             dateAriaLabel={`${t('taskEdit.projectLabel')}: ${t('taskEdit.dueDateLabel')}`}
                             dateValue={projectDueDate}
                             selectedDate={safeParseDate(projectDueDate)}
@@ -92,8 +95,8 @@ export function InboxProjectConversionFields({
                 </div>
                 <p className="text-xs text-muted-foreground">{t('process.projectConversionHint')}</p>
             </section>
-            <section aria-label={t('process.nextAction')} className={groupClassName}>
-                <h4 className={headingClassName}>
+            <section aria-labelledby={`${fieldId}-actions`} className={groupClassName}>
+                <h4 id={`${fieldId}-actions`} className={headingClassName}>
                     <ListChecks className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                     {t('process.nextAction')}
                 </h4>

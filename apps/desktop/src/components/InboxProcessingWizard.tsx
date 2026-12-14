@@ -252,6 +252,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
     const processingTitle = draft.title;
     const titleInputRef = useProcessingTitleFocus(processingTask?.id, processingStep);
     const processingDescription = draft.description;
+    const createProjectBlockedHint = !projectName.trim()
+        ? `${t('projects.projectName')}: ${t('common.validationRequired')}`
+        : nextActionDraft.trim() || extraActionDrafts.some((value) => value.trim()) || processingTask?.checklist?.length
+            ? null
+            : t('process.nextActionRequired');
     const selectedContexts = parseContextsInput(draft.contexts);
     const selectedTags = parseTagsInput(draft.tags);
     const selectedEnergyLevel = draft.energyLevel || undefined;
@@ -1276,10 +1281,13 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                 hasChecklist={Boolean(processingTask?.checklist?.length)}
                                 fieldClassName="bg-card"
                             />
+                            {createProjectBlockedHint ? (
+                                <p id="inbox-create-project-hint" className="text-xs text-muted-foreground">{createProjectBlockedHint}</p>
+                            ) : null}
                             <button
                                 type="button"
-                                disabled={!projectName.trim() || !(nextActionDraft.trim()
-                                    || extraActionDrafts.some((value) => value.trim()) || processingTask?.checklist?.length)}
+                                disabled={Boolean(createProjectBlockedHint)}
+                                aria-describedby={createProjectBlockedHint ? 'inbox-create-project-hint' : undefined}
                                 onClick={handleConvertToProject}
                                 className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50"
                             >

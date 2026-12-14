@@ -19,6 +19,7 @@ interface AreaSelectorProps {
     leadingOption?: { value: string; label: string };
     noAreaValue?: string;
     ariaLabel?: string;
+    controlId?: string;
     disabled?: boolean;
     closeOnCreateFailure?: boolean;
     className?: string;
@@ -39,6 +40,7 @@ export function AreaSelector({
     leadingOption,
     noAreaValue = '',
     ariaLabel,
+    controlId,
     disabled = false,
     closeOnCreateFailure = true,
     className,
@@ -212,6 +214,7 @@ export function AreaSelector({
                         setOpen(true);
                     }
                 }}
+                id={controlId}
                 aria-label={ariaLabel}
                 disabled={disabled}
                 className={cn(

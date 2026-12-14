@@ -205,6 +205,7 @@ type DateFieldProps = {
     labelIcon?: LucideIcon;
     labelToken?: string;
     dateAriaLabel: string;
+    dateInputId?: string;
     dateValue: string;
     selectedDate: Date | null;
     dateFormatSetting?: string | null;
@@ -234,6 +235,7 @@ export function DateField({
     labelIcon,
     labelToken,
     dateAriaLabel,
+    dateInputId,
     dateValue,
     selectedDate,
     dateFormatSetting,
@@ -466,6 +468,7 @@ export function DateField({
                 )}>
                     <input
                         ref={inputRef}
+                        id={dateInputId}
                         autoFocus={autoFocus}
                         type="text"
                         inputMode="numeric"
