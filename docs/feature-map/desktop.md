@@ -292,6 +292,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Checks: `e2e/keyboard-reorder.spec.ts`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `apps/desktop/src/contexts/keybinding-reorder.test.tsx`, `apps/desktop/src/components/KeybindingHelpModal.test.tsx`
 - Notes: The field is a `[data-inline-task-insert]` form. It takes the quick-add syntax. The new task gets the selected task's project and section and is written into the manual order right next to it (`reorderProjectTasks` with the new id). If the typed syntax moves it to another project or section, the field closes. In a sorted project, Focus or Board, the keys open Quick Add with the selected task's project and section filled in. A selected task without a project falls back to the view's normal add (like `a`). With no selected task the keys do nothing.
 
+## Save a project's sort as its manual order
+
+- Reach: Projects › a project › the `...` button beside Sort (`More options: Sections`) › Save as manual order. The entry shows only while the project uses a sort other than Default and is not archived.
+- Code: `apps/desktop/src/components/views/projects/project-sort-once.ts`, `apps/desktop/src/components/views/projects/ProjectTaskToolbarMenu.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.tsx`
+- Checks: `apps/desktop/src/components/views/projects/project-sort-once.test.ts`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `e2e/keyboard-reorder.spec.ts`
+- Notes: Each section's live tasks, done tasks included, are sorted with the chosen sort and written with `reorderProjectTasks`; then the project's sort is set to Default, so the visible order stays the same and drag and keyboard moves start working. The toast has Undo, which writes back the old manual order and the old sort. Selector: `[data-project-save-sort]`.
+
 ## Keyboard shortcuts help
 
 - Reach: Settings › Advanced › Keyboard and window › Keyboard Shortcuts.

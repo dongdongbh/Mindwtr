@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Columns3, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowDownWideNarrow, Check, CheckCircle2, Columns3, MoreHorizontal, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -19,6 +19,9 @@ type ProjectTaskToolbarMenuProps = {
     addSectionLabel: string;
     showAddSection: boolean;
     onAddSection: () => void;
+    saveSortLabel: string;
+    showSaveSort: boolean;
+    onSaveSort: () => void;
 };
 
 const MENU_ITEM_CLASS = 'flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
@@ -37,6 +40,9 @@ export function ProjectTaskToolbarMenu({
     addSectionLabel,
     showAddSection,
     onAddSection,
+    saveSortLabel,
+    showSaveSort,
+    onSaveSort,
 }: ProjectTaskToolbarMenuProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -88,7 +94,7 @@ export function ProjectTaskToolbarMenu({
         action();
     };
 
-    if (!showColumns && !showCompletedControl && !showAddSection) return null;
+    if (!showColumns && !showCompletedControl && !showAddSection && !showSaveSort) return null;
 
     return (
         <div ref={rootRef} className="relative">
@@ -143,9 +149,24 @@ export function ProjectTaskToolbarMenu({
                             {showCompletedTasks && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                         </button>
                     )}
-                    {showAddSection && (
+                    {showSaveSort && (
                         <>
                             {(showColumns || showCompletedControl) && <div className="my-1 border-t border-border/60" role="separator" />}
+                            <button
+                                type="button"
+                                role="menuitem"
+                                data-project-save-sort
+                                onClick={() => runAction(onSaveSort)}
+                                className={MENU_ITEM_CLASS}
+                            >
+                                <ArrowDownWideNarrow className="h-4 w-4" aria-hidden="true" />
+                                {saveSortLabel}
+                            </button>
+                        </>
+                    )}
+                    {showAddSection && (
+                        <>
+                            {(showColumns || showCompletedControl || showSaveSort) && <div className="my-1 border-t border-border/60" role="separator" />}
                             <button
                                 type="button"
                                 role="menuitem"

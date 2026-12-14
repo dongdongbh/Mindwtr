@@ -20,6 +20,9 @@ const renderMenu = (onToggleColumns = vi.fn()) => {
             addSectionLabel="Add section"
             showAddSection
             onAddSection={vi.fn()}
+            saveSortLabel="Save as manual order"
+            showSaveSort={false}
+            onSaveSort={vi.fn()}
         />,
     );
 };

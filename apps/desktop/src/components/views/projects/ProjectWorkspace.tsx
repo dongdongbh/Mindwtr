@@ -68,6 +68,7 @@ import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
 import { SectionNotesBlock } from './SectionNotesBlock';
 import { DraggableProjectTaskRow, SortableProjectTaskRow } from './SortableRows';
 import { writeProjectTaskMove } from './project-task-move';
+import { saveSortAsManualOrder } from './project-sort-once';
 import { ProjectInlineTaskInsert } from './ProjectInlineTaskInsert';
 import type { TaskInsertPosition } from '../../../contexts/keybinding-context';
 import { planKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
@@ -699,6 +700,24 @@ export function ProjectWorkspace({
             reportError('Failed to update project task sort', error);
         });
     }, [getMutableSelectedProject, updateProject]);
+
+    const handleSaveSortAsManual = () => {
+        const current = getMutableSelectedProject();
+        if (!current || projectTaskSortBy === 'default') return;
+        void saveSortAsManualOrder({ reorderProjectTasks, updateProject }, current, allTasks, projectTaskSortBy)
+            .then((undo) => {
+                showUndoToast(tFallback(t, 'projects.savedSortAsManual', 'This order is now the manual order.'), () => {
+                    void undo().catch((error) => {
+                        reportError('Failed to undo saving the sort order', error);
+                        showToast(tFallback(t, 'projects.saveSortFailed', 'Could not save this order.'), 'error');
+                    });
+                }, t);
+            })
+            .catch((error) => {
+                reportError('Failed to save the sort order', error);
+                showToast(tFallback(t, 'projects.saveSortFailed', 'Could not save this order.'), 'error');
+            });
+    };
 
     const sortProjectTasks = useCallback((items: Task[]) => {
         if (projectTaskSortBy !== 'default') {
@@ -2049,6 +2068,9 @@ export function ProjectWorkspace({
             addSectionLabel={t('projects.addSection')}
             showAddSection={!isArchivedProject}
             onAddSection={handleAddSection}
+            saveSortLabel={tFallback(t, 'projects.saveSortAsManual', 'Save as manual order')}
+            showSaveSort={!isArchivedProject && projectTaskSortBy !== 'default'}
+            onSaveSort={handleSaveSortAsManual}
         />
     ) : null;
 

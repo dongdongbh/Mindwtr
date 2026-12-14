@@ -1410,3 +1410,73 @@ describe('ProjectWorkspace inline insert (#1683)', () => {
         });
     });
 });
+
+describe('ProjectWorkspace Sort once (#1683)', () => {
+    const sortTasks = () => [
+        task('c', 'Charlie', { sectionId: projectSection.id, order: 0, orderNum: 0 }),
+        task('a', 'Alpha', { sectionId: projectSection.id, order: 1, orderNum: 1 }),
+        task('b', 'Bravo', { sectionId: projectSection.id, order: 2, orderNum: 2 }),
+    ];
+    const visibleOrder = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-task-id]'))
+        .map((row) => row.getAttribute('data-task-id'));
+    const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'More options: Tasks' }));
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useUiStore.setState({ editingTaskId: null, toasts: [] } as never);
+    });
+
+    it('saves the sorted order as the manual order, keeps the same visible order, and offers Undo', async () => {
+        const tasks = sortTasks();
+        const reorderProjectTasks = vi.fn(async () => undefined);
+        const updateProject = vi.fn(async () => ({ success: true }));
+        const { container, rerender } = renderWorkspace({
+            selectedProject: { ...project, taskSortBy: 'title' },
+            allTasks: tasks,
+            selectedProjectTasks: tasks,
+            sections: [projectSection],
+            reorderProjectTasks,
+            updateProject,
+        });
+        const before = visibleOrder(container);
+        expect(before).toEqual(['a', 'b', 'c']);
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Save as manual order' }));
+        await waitFor(() => expect(updateProject).toHaveBeenCalledWith(project.id, { taskSortBy: 'default' }));
+        expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a', 'b', 'c'], projectSection.id);
+
+        const saved = tasks.map((entry) => ({ ...entry, order: ['a', 'b', 'c'].indexOf(entry.id), orderNum: ['a', 'b', 'c'].indexOf(entry.id) }));
+        storeHolder.current = makeStore({
+            projects: [{ ...project, taskSortBy: 'default' }],
+            allTasks: saved,
+            selectedProjectTasks: saved,
+            sections: [projectSection],
+            reorderProjectTasks,
+            updateProject,
+        });
+        rerender(
+            <LanguageProvider>
+                <DndContext>
+                    <ProjectWorkspace {...defaultProps} />
+                </DndContext>
+            </LanguageProvider>
+        );
+        expect(visibleOrder(container)).toEqual(before);
+
+        const toasts = useUiStore.getState().toasts;
+        const toast = toasts[toasts.length - 1];
+        expect(toast?.action).toBeDefined();
+        updateProject.mockClear();
+        toast?.action?.onClick();
+        await waitFor(() => expect(updateProject).toHaveBeenCalledWith(project.id, { taskSortBy: 'title' }));
+        expect(reorderProjectTasks).toHaveBeenLastCalledWith(project.id, ['c', 'a', 'b'], projectSection.id);
+    });
+
+    it('hides the entry while the project uses the manual order', () => {
+        const tasks = sortTasks();
+        renderWorkspace({ allTasks: tasks, selectedProjectTasks: tasks, sections: [projectSection] });
+        openMenu();
+        expect(screen.queryByRole('menuitem', { name: 'Save as manual order' })).toBeNull();
+    });
+});

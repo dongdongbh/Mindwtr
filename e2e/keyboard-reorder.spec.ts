@@ -167,6 +167,31 @@ test('Shift+O opens the field above the selected task (#1683)', async ({ page })
     expect(order.slice(0, 2)).toEqual(['insert', 't1']);
 });
 
+test('Save as manual order keeps the sorted order and switches the sort to Default (#1683)', async ({ page }, testInfo) => {
+    await seed(page, 'vim');
+    await page.addInitScript(() => {
+        const data = JSON.parse(localStorage.getItem('mindwtr-data') || '{}');
+        data.projects = data.projects.map((entry: { id: string }) => (entry.id === 'p' ? { ...entry, taskSortBy: 'title' } : entry));
+        data.tasks = data.tasks.map((entry: { id: string }) => (
+            entry.id === 't1' ? { ...entry, order: 1, orderNum: 1 } : entry.id === 't2' ? { ...entry, order: 0, orderNum: 0 } : entry
+        ));
+        localStorage.setItem('mindwtr-data', JSON.stringify(data));
+    });
+    await openProject(page);
+    const before = await rowIds(page, '[data-project-workspace]');
+    expect(before).toEqual(['t1', 't2', 't3']);
+    await page.getByRole('button', { name: 'More options: Sections' }).click();
+    await page.screenshot({ path: testInfo.outputPath('sort-once-menu.png') });
+    await page.getByRole('menuitem', { name: 'Save as manual order' }).click();
+    await expect.poll(async () => page.evaluate(() => (
+        JSON.parse(localStorage.getItem('mindwtr-data') || '{}').projects?.find((entry: { id: string }) => entry.id === 'p')?.taskSortBy
+    ))).toBe('default');
+    expect(await rowIds(page, '[data-project-workspace]')).toEqual(before);
+    await expect(page.getByText('This order is now the manual order.')).toBeVisible();
+    await page.keyboard.press('Shift+J');
+    await expect.poll(() => rowIds(page, '[data-project-workspace]')).toEqual(['t2', 't1', 't3']);
+});
+
 test('Emacs Ctrl+O opens the field below the selected task (#1683)', async ({ page }) => {
     await seed(page, 'emacs');
     await openProject(page);
