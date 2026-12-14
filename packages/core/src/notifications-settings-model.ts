@@ -1,7 +1,7 @@
 
 
 
-import { normalizeDateFormatSetting, resolveDateLocaleTag } from './date';
+import { normalizeDateFormatSetting, resolveDateWordsLocaleTag } from './date';
 import { tFallback } from './i18n';
 import {
     areDueDateRemindersEnabled,
@@ -114,7 +114,7 @@ export function buildNotificationsSettingsModel(input: NotificationsSettingsInpu
     const weeklyReviewEnabled = isWeeklyReviewReminderEnabled(settings);
     const weeklyReviewTime = settings.weeklyReviewTime || '18:00';
     const weeklyReviewDay = Number.isFinite(settings.weeklyReviewDay) ? (settings.weeklyReviewDay as number) : 0;
-    const locale = resolveDateLocaleTag({
+    const locale = resolveDateWordsLocaleTag({
         language: input.language,
         dateFormat: normalizeDateFormatSetting(settings.dateFormat),
         calendarSystem: settings.calendarSystem,

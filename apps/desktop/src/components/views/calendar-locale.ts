@@ -1,4 +1,4 @@
-import { getLocalizedWeekdayLabels, resolveDateLocaleTag, type RecurrenceWeekday } from '@mindwtr/core';
+import { getLocalizedWeekdayLabels, resolveDateWordsLocaleTag, type RecurrenceWeekday } from '@mindwtr/core';
 
 const WEEKDAY_ORDER: RecurrenceWeekday[] = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const MONTH_REFERENCE_DATES = Array.from({ length: 12 }, (_, index) => new Date(2024, index, 1, 12, 0, 0));
@@ -9,7 +9,7 @@ export function resolveCalendarLocale(params: {
     calendarSystem?: string | null;
     systemLocale?: string | null;
 }): string {
-    return resolveDateLocaleTag(params);
+    return resolveDateWordsLocaleTag(params);
 }
 
 export function getCalendarWeekdayHeaders(locale: string, weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6): string[] {

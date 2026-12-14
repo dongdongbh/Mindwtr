@@ -36,5 +36,7 @@ describe('calendar locale helpers', () => {
     it('resolves the calendar locale from app language preferences', () => {
         expect(resolveCalendarLocale({ language: 'zh-Hant', dateFormat: 'system' })).toBe('zh-Hant-TW');
         expect(resolveCalendarLocale({ language: 'en', dateFormat: 'dmy', systemLocale: 'en-US' })).toBe('en-GB');
+        expect(resolveCalendarLocale({ language: 'zh', dateFormat: 'system', systemLocale: 'en-US' })).toBe('zh-Hans-CN');
+        expect(getCalendarMonthNames(resolveCalendarLocale({ language: 'de', dateFormat: 'ymd', systemLocale: 'en-US' }))[11]).toBe('Dezember');
     });
 });

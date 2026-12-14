@@ -116,6 +116,7 @@ type ResolvedDateFormatting = {
     timeFormat: TimeFormatSetting;
     calendarSystem: CalendarSystemSetting;
     language: Language;
+    phoneShortDateTag?: string;
 };
 export type DateFormatter = (dateStr: string | Date | undefined | null, formatStr: string, fallback?: string) => string;
 
@@ -128,7 +129,7 @@ let active: ResolvedDateFormatting = {
 };
 let activeConfig: Readonly<DateFormattingConfig> = {};
 
-const normalizeLocaleTag = (value?: string | null): string => String(value || '').trim().replace(/_/g, '-');
+const normalizeLocaleTag = (value?: string | null): string => String(value || '').trim().replace(/@.*$/, '').replace(/_/g, '-');
 
 
 const SYSTEM_DATE_TOKEN_PATTERN = /y{1,4}|M{1,2}|d{1,2}|'(?:[^']|'')*'|[^A-Za-z']+/g;
@@ -155,7 +156,7 @@ export function getSystemDateFormatOrder(value?: string | null): 'dmy' | 'mdy' |
 }
 
 const getLocaleRegion = (tag: string): string | undefined => (
-    tag.split('-').slice(1).find((part) => /^[A-Za-z]{2}$|^\d{3}$/.test(part))?.toUpperCase()
+    tag.replace(/-[A-Za-z0-9]-.*$/, '').split('-').slice(1).find((part) => /^[A-Za-z]{2}$|^\d{3}$/.test(part))?.toUpperCase()
 );
 
 const withShortDatePattern = (locale: Locale, pattern: string): Locale => ({
@@ -477,7 +478,6 @@ export function resolveDateLocaleTag(params: {
     systemLocale?: string | null;
 }): string {
     const dateFormat = normalizeDateFormatSetting(params.dateFormat);
-    const language = normalizeLanguage(params.language);
     let systemLocale = normalizeLocaleTag(params.systemLocale);
     try {
         if (systemLocale) {
@@ -488,6 +488,7 @@ export function resolveDateLocaleTag(params: {
     } catch {
         systemLocale = '';
     }
+    const language = resolveAppLanguage(params.language, systemLocale);
     const calendarSystem = resolveCalendarSystemSetting(params.calendarSystem, {
         language: params.language,
         systemLocale,
@@ -497,37 +498,135 @@ export function resolveDateLocaleTag(params: {
     if (dateFormat === 'dmy') {
         return language === 'en' ? 'en-GB' : LOCALE_TAG_BY_LANGUAGE[language];
     }
-    if (dateFormat === 'ymd') {
-        if (systemLocale) return systemLocale;
-        return LOCALE_TAG_BY_LANGUAGE[language] ?? 'en-US';
-    }
     if (systemLocale) return systemLocale;
     return LOCALE_TAG_BY_LANGUAGE[language] ?? 'en-US';
 }
 
+export function resolveDateWordsLocaleTag(params: Parameters<typeof resolveDateLocaleTag>[0]): string {
+    const tag = resolveDateLocaleTag(params);
+    if (tag === JALALI_LOCALE_TAG || isSystemLanguage(params.language)) return tag;
+    const language = resolveAppLanguage(params.language, normalizeLocaleTag(params.systemLocale));
+    return isDeviceLanguage(language, tag) ? tag : LOCALE_TAG_BY_LANGUAGE[language];
+}
+
+const HOUR_CYCLE_PROBE = new Date(2001, 10, 22, 21, 58);
+
+const isSystemLanguage = (language: string | null | undefined): boolean => (
+    !language || normalizeLocaleTag(language).toLowerCase() === 'system'
+);
+
+const resolveAppLanguage = (language: string | null | undefined, systemLocale: string): Language => (
+    isSystemLanguage(language) ? normalizeLanguage(systemLocale) : normalizeLanguage(language)
+);
+
+const isDeviceLanguage = (language: Language, systemLocale: string): boolean => {
+    const primary = getPrimaryLanguageSubtag(systemLocale);
+    if (primary !== getPrimaryLanguageSubtag(LOCALE_TAG_BY_LANGUAGE[language])) return false;
+    return primary !== 'zh' || normalizeLanguage(systemLocale) === language;
+};
+
+const PHONE_HOUR_CYCLE = /(?:-u(?:-[a-z0-9]{2,8})*?-hc-|@(?:[^@]*;)?hours=)(h11|h12|h23|h24)\b/i;
+
+const phoneUsesTwentyFourHourClock = (systemLocale?: string | null): boolean | undefined => {
+    const hourCycle = String(systemLocale || '').match(PHONE_HOUR_CYCLE)?.[1]?.toLowerCase();
+    return hourCycle ? hourCycle === 'h23' || hourCycle === 'h24' : undefined;
+};
+
+const twelveHourPatternCache = new Map<string, string>();
+
+const twelveHourPattern = (tag: string): string => {
+    const cached = twelveHourPatternCache.get(tag);
+    if (cached) return cached;
+    let pattern = 'h:mm a';
+    try {
+        const parts = new Intl.DateTimeFormat(tag, { hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(HOUR_CYCLE_PROBE);
+        const tokens = parts.map(({ type, value }) => (
+            type === 'hour' ? 'h'
+                : type === 'minute' ? 'mm'
+                    : type === 'dayPeriod' ? 'a'
+                        : type === 'literal' ? (value ? `'${value.replace(/[\u00a0\u202f]/g, ' ').replace(/'/g, "''")}'` : '')
+                            : null
+        ));
+        if (tokens.every((token) => token !== null) && tokens.includes('h') && tokens.includes('a')) pattern = tokens.join('');
+    } catch {
+        pattern = 'h:mm a';
+    }
+    twelveHourPatternCache.set(tag, pattern);
+    return pattern;
+};
+
+const shortDatePattern = (locale: Locale): string => locale.formatLong.date({ width: 'short' });
+
+
+const usesTwentyFourHourClock = (locale: Locale): boolean => format(HOUR_CYCLE_PROBE, 'p', { locale }).includes('21');
+
+const withHourCycle = (locale: Locale, twentyFourHour: boolean, tag: string): Locale => {
+    if (usesTwentyFourHourClock(locale) === twentyFourHour) return locale;
+    const pattern = twentyFourHour ? 'HH:mm' : twelveHourPattern(tag);
+    return {
+        ...locale,
+        formatLong: {
+            ...locale.formatLong,
+            time: (options) => (options?.width === 'short' ? pattern : locale.formatLong.time(options)),
+        },
+    };
+};
+
+const withShortDateOrder = (locale: Locale, order: 'dmy' | 'mdy'): Locale => (
+    getSystemDateFormatOrder(shortDatePattern(locale)) === order
+        ? locale
+        : withShortDatePattern(locale, order === 'dmy' ? 'dd/MM/yyyy' : 'MM/dd/yyyy')
+);
+
 const resolveDateFormatting = (params: DateFormattingConfig): ResolvedDateFormatting => {
-    const language = normalizeLanguage(params.language);
     const dateFormat = normalizeDateFormatSetting(params.dateFormat);
     const timeFormat = normalizeTimeFormatSetting(params.timeFormat);
     const systemLocale = normalizeLocaleTag(params.systemLocale);
+    const language = resolveAppLanguage(params.language, systemLocale);
     const calendarSystem = resolveCalendarSystemSetting(params.calendarSystem, {
         language: params.language,
         systemLocale,
     });
-    let locale = dateFormat === 'mdy'
-        ? enUS
+    const appLocale = DATE_LOCALE_BY_LANGUAGE[language];
+    const systemDateFormat = dateFormat === 'system' && calendarSystem === 'gregorian'
+        ? normalizeSystemDateFormat(params.systemDateFormat)
+        : undefined;
+    const regionLocale = resolveLocaleFromSystem(systemLocale, language);
+    const deviceLocale = systemDateFormat ? withShortDatePattern(regionLocale, systemDateFormat) : regionLocale;
+    const followsDevice = isSystemLanguage(params.language) || isDeviceLanguage(language, systemLocale);
+    const appTag = LOCALE_TAG_BY_LANGUAGE[language];
+    const phoneClock = phoneUsesTwentyFourHourClock(params.systemLocale);
+    const deviceClock = phoneClock ?? usesTwentyFourHourClock(deviceLocale);
+    const pinned = dateFormat === 'mdy'
+        ? (language === 'en' ? enUS : withShortDateOrder(appLocale, 'mdy'))
         : dateFormat === 'dmy'
-            ? (language === 'en' ? enGB : DATE_LOCALE_BY_LANGUAGE[language])
-            : resolveLocaleFromSystem(systemLocale, language);
-    const systemDateFormat = normalizeSystemDateFormat(params.systemDateFormat);
-    if (dateFormat === 'system' && calendarSystem === 'gregorian' && systemDateFormat) {
-        locale = withShortDatePattern(locale, systemDateFormat);
-    }
-    return { locale, dateFormat, timeFormat, calendarSystem, language };
+            ? (language === 'en' ? enGB : withShortDateOrder(appLocale, 'dmy'))
+            : undefined;
+    const locale = pinned
+        ? (phoneClock === undefined ? pinned : withHourCycle(pinned, phoneClock, appTag))
+        : followsDevice
+            ? withHourCycle(deviceLocale, deviceClock, systemLocale || appTag)
+            : withHourCycle(withShortDatePattern(appLocale, shortDatePattern(deviceLocale)), deviceClock, appTag);
+    const phoneShortDateTag = followsDevice && dateFormat === 'system' && calendarSystem === 'gregorian' && systemLocale
+        ? systemLocale
+        : undefined;
+    return { locale, dateFormat, timeFormat, calendarSystem, language, phoneShortDateTag };
+};
+
+const resolvedDateFormattingCache = new Map<string, ResolvedDateFormatting>();
+
+const resolveDateFormattingCached = (params: DateFormattingConfig): ResolvedDateFormatting => {
+    const key = JSON.stringify([params.language, params.dateFormat, params.calendarSystem, params.timeFormat, params.systemLocale, params.systemDateFormat]);
+    const cached = resolvedDateFormattingCache.get(key);
+    if (cached) return cached;
+    if (resolvedDateFormattingCache.size >= 32) resolvedDateFormattingCache.clear();
+    const resolved = resolveDateFormatting(params);
+    resolvedDateFormattingCache.set(key, resolved);
+    return resolved;
 };
 
 export function configureDateFormatting(params: DateFormattingConfig = {}): void {
-    active = resolveDateFormatting(params);
+    active = resolveDateFormattingCached(params);
     activeConfig = { ...params };
     setDefaultOptions({ locale: active.locale });
 }
@@ -602,8 +701,24 @@ export function safeFormatDate(
 }
 
 
+export function formatPhoneShortDate(
+    dateStr: string | Date | undefined | null,
+    formatStr: string,
+    fallback: string = ''
+): string {
+    const formatted = safeFormatDate(dateStr, formatStr, fallback);
+    const date = typeof dateStr === 'string' ? safeParseDate(dateStr) : dateStr;
+    if (!active.phoneShortDateTag || !date || !isValid(date)) return formatted;
+    try {
+        return formatted.replace(safeFormatDate(date, 'P'), new Intl.DateTimeFormat(active.phoneShortDateTag).format(date));
+    } catch {
+        return formatted;
+    }
+}
+
+
 export function createDateFormatter(config: DateFormattingConfig, options?: { jalaliMonthNames?: boolean }): DateFormatter {
-    const formatting = resolveDateFormatting(config);
+    const formatting = resolveDateFormattingCached(config);
     return (dateStr, formatStr, fallback = '') => formatDateWith(formatting, dateStr, formatStr, fallback, options);
 }
 

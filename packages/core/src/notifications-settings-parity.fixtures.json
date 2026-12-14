@@ -3,7 +3,18 @@
   "command": "cd apps/mobile && MINDWTR_CAPTURE_NOTIFICATIONS_SETTINGS=1 TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx",
   "capturedAt": "dba1097c723eb374022e539ddeb067faf4929ddc",
   "sourceState": "Every file under apps/mobile and packages/core was at dba1097c7 except this harness: React Native's screen still held its own policy, and core had no notifications settings model.",
-  "device": "The device is stubbed: Platform.OS, the notification permission answer, the exact-alarm state, the persistent capture switch and the system locale are the scenario's device; Android unless it says iOS."
+  "device": "The device is stubbed: Platform.OS, the notification permission answer, the exact-alarm state, the persistent capture switch and the system locale are the scenario's device; Android unless it says iOS.",
+  "recaptured": [
+   {
+    "base": "d46dca54bbf776bda4a8ed00904e1fd0d672ff65",
+    "change": "dd ruling 2026-12-14: weekday names follow the app language. A German app on an en-US phone shows Sonntag, and an English app on a German phone shows Sunday. RN's screen reads these labels from core's buildNotificationsSettingsModel, so the observations come from this harness at base with the fix applied.",
+    "command": "cd apps/mobile && MINDWTR_DUMP_NOTIFICATIONS_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx",
+    "observations": [
+     "in German on an English phone, dates follow the app language",
+     "in English on a German phone"
+    ]
+   }
+  ]
  },
  "now": "2026-10-05T12:00:00.000Z",
  "timeZone": "UTC",
@@ -382,7 +393,7 @@
    ]
   },
   {
-   "name": "in German, dates follow the system locale",
+   "name": "in German on an English phone, dates follow the app language",
    "settings": "weeklyOn",
    "device": {
     "language": "de",
@@ -14863,7 +14874,7 @@
     "device": []
    }
   ],
-  "in German, dates follow the system locale": [
+  "in German on an English phone, dates follow the app language": [
    {
     "texts": [
      [
@@ -14927,7 +14938,7 @@
       1
      ],
      [
-      "Sunday",
+      "Sonntag",
       "#64748b",
       1
      ],
@@ -15031,7 +15042,7 @@
     ],
     "rows": [
      [
-      "Revisionstag|Sunday",
+      "Revisionstag|Sonntag",
       false,
       false
      ],
@@ -15121,7 +15132,7 @@
       1
      ],
      [
-      "Sonntag",
+      "Sunday",
       "#64748b",
       1
      ],
@@ -15225,7 +15236,7 @@
     ],
     "rows": [
      [
-      "Review day|Sonntag",
+      "Review day|Sunday",
       false,
       false
      ],

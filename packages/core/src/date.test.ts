@@ -47,7 +47,7 @@ describe('date utils', () => {
         Object.defineProperty(Intl, 'getCanonicalLocales', { value: undefined, configurable: true, writable: true });
         try {
             expect(resolveDateLocaleTag({ language: 'en', systemLocale: 'C' })).toBe('en-US');
-            expect(resolveDateLocaleTag({ language: 'en', systemLocale: 'de_DE-u-hc-h23' })).toBe('de-DE-u-hc-h23');
+            expect(resolveDateLocaleTag({ language: 'de', systemLocale: 'de_DE-u-hc-h23' })).toBe('de-DE-u-hc-h23');
         } finally {
             Object.defineProperty(Intl, 'getCanonicalLocales', { value: canonicalLocales });
         }
@@ -342,8 +342,8 @@ describe('date utils', () => {
         expect(safeFormatDate('2025-03-21', 'yyyy-MM-dd')).toBe('2025-03-21');
         expect(safeFormatDate('2025-03-21T08:00:00', "yyyy-MM-dd'T'HH:mm")).toBe('2025-03-21T08:00');
         expect(safeFormatDate('2025-03-21T08:00:05', 'yyyyMMdd-HHmmss')).toBe('20250321-080005');
-        expect(safeFormatDate('2025-03-21', 'LLLL yyyy')).toBe('مارس 2025');
-        expect(buildCompletionDateSections({ tasks: [{ completedAt: '2025-03-21T08:00:00' }], t: (key) => key, now: new Date('2025-05-01') })[0].title).toBe('مارس 2025');
+        expect(safeFormatDate('2025-03-21', 'LLLL yyyy')).toBe('March 2025');
+        expect(buildCompletionDateSections({ tasks: [{ completedAt: '2025-03-21T08:00:00' }], t: (key) => key, now: new Date('2025-05-01') })[0].title).toBe('March 2025');
         const source: Task = { id: 'jalali-draft', title: 'Task', status: 'next', contexts: [], tags: [], createdAt: '', updatedAt: '', dueDate: '2025-03-21T08:00:00' };
         expect(toTaskDraftDateTimeLocalValue(source.dueDate)).toBe('2025-03-21T08:00');
         const draft = setTaskDraftField(createTaskDraft(source), 'dueDate', '2025-03-21T09:00');

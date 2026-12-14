@@ -62,4 +62,14 @@ describe('resolveNativeDateInputLocale', () => {
             systemLocale: 'en-US',
         })).toBe('en-US-u-fw-sun');
     });
+
+    it('keeps the device date order for an app language that differs from the device', () => {
+        expect(resolveNativeDateInputLocale({
+            language: 'en',
+            dateFormat: 'system',
+            timeFormat: 'system',
+            weekStart: 'monday',
+            systemLocale: 'de-DE',
+        })).toBe('de-DE-u-fw-mon');
+    });
 });

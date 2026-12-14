@@ -194,7 +194,7 @@ const scenarios: Scenario[] = [
     settings: 'germanDates', device: { language: 'de' },
     actions: [['press', 'k:settings.weeklyReviewDay'], ['modalPress', 'Sonntag']],
   },
-  { name: 'in German, dates follow the system locale', settings: 'weeklyOn', device: { language: 'de', systemLocale: 'en-US' }, actions: [] },
+  { name: 'in German on an English phone, dates follow the app language', settings: 'weeklyOn', device: { language: 'de', systemLocale: 'en-US' }, actions: [] },
   { name: 'in English on a German phone', settings: 'weeklyOn', device: { systemLocale: 'de-DE' }, actions: [] },
   {
     name: 'iOS: no capture switch, spinner time pickers',

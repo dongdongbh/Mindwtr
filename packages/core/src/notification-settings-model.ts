@@ -1,4 +1,4 @@
-import { normalizeDateFormatSetting, resolveDateLocaleTag } from './date';
+import { normalizeDateFormatSetting, resolveDateWordsLocaleTag } from './date';
 import { resolveI18nText } from './i18n';
 import { areDueDateRemindersEnabled, areStartDateRemindersEnabled, areTaskRemindersEnabled,
     getDigestSchedule, isWeeklyReviewReminderEnabled } from './schedule-utils';
@@ -98,7 +98,7 @@ export function buildNotificationSettingsModel(input: { settings: AppSettings; l
         ({ label: tr(label), description: tr(description), value, disabled, edit: { type, value: !value } });
     const time = (label: string, hour: number, minute: number, enabled: boolean): Time => ({ label: tr(label),
         value: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`, disabled: !enabled });
-    const locale = resolveDateLocaleTag({ language, dateFormat: normalizeDateFormatSetting(settings.dateFormat),
+    const locale = resolveDateWordsLocaleTag({ language, dateFormat: normalizeDateFormatSetting(settings.dateFormat),
         calendarSystem: settings.calendarSystem, systemLocale });
 
     const days = Array.from({ length: 7 }, (_, day) => ({ value: day,

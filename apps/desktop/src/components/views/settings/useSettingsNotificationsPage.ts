@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { NOTIFICATIONS_TIME_PATTERN, resolveDateLocaleTag, useTaskStore, type AppData } from '@mindwtr/core';
+import { NOTIFICATIONS_TIME_PATTERN, resolveDateWordsLocaleTag, useTaskStore, type AppData } from '@mindwtr/core';
 
 import type { Language } from '../../../contexts/language-context';
 import type { SettingsNotificationsPageProps } from './SettingsNotificationsPage';
@@ -27,7 +27,7 @@ export function useSettingsNotificationsPage({
         typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function'
             ? Intl.DateTimeFormat().resolvedOptions().locale
             : '';
-    const locale = resolveDateLocaleTag({
+    const locale = resolveDateWordsLocaleTag({
         language,
         dateFormat,
         calendarSystem,

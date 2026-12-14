@@ -32,7 +32,7 @@ import {
     hasTimeComponent,
     normalizeDateFormatSetting,
     resolveCalendarSystemSetting,
-    resolveDateLocaleTag,
+    resolveDateWordsLocaleTag,
     safeParseDate,
     safeParseDueDate,
     startOfCalendarMonth,
@@ -167,7 +167,7 @@ export const getCalendarLocale = (params: {
     language: string;
     settings: Pick<AppSettings, 'dateFormat' | 'calendarSystem'> | undefined;
     systemLocale: string;
-}): string => resolveDateLocaleTag({
+}): string => resolveDateWordsLocaleTag({
     language: params.language,
     dateFormat: normalizeDateFormatSetting(params.settings?.dateFormat),
     calendarSystem: params.settings?.calendarSystem,

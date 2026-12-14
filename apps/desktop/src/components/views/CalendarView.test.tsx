@@ -223,11 +223,12 @@ describe('CalendarView', () => {
         vi.useRealTimers();
     });
 
-    it('uses getSystemDefaultLocale for calendar locale when dateFormat is system', () => {
+    it('names the month in the app language when the system locale has another language', () => {
         const spy = vi.spyOn(systemLocaleModule, 'getSystemDefaultLocale').mockReturnValue('fr-FR');
         try {
             renderCalendar();
-            expect(screen.getByRole('button', { name: 'avril 2026' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'April 2026' })).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'avril 2026' })).toBeNull();
         } finally {
             spy.mockRestore();
         }
