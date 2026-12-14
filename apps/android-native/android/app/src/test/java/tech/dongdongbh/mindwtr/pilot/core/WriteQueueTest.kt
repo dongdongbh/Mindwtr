@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -110,7 +111,7 @@ class WriteQueueTest {
         assertSame(waiting, queue.ended(accepted))
     }
 
-    private fun expireWith(case: String, cancel: (Call) -> Boolean, resume: (Call) -> Unit) {
+    private fun expireWith(case: String, cancel: (Call) -> String?, resume: (Call, String) -> Unit) {
         val queue = WriteQueue<Call> { it.write }
         val expired = Call("saveDraft", write = true)
         val waiting = Call("complete", write = true)
@@ -131,9 +132,9 @@ class WriteQueueTest {
 
     @Test fun aTimedOutWriteWhoseCancelDrainOrResumeFailsStopsTheHostAndFailsTheWaitingWrite() {
         val failure = IllegalStateException("engine failed")
-        expireWith("cancel or drain throws", { throw failure }, {})
-        expireWith("drain never ends", { false }, {})
-        expireWith("resume throws", { true }, { throw failure })
+        expireWith("cancel or drain throws", { throw failure }, { _, _ -> })
+        expireWith("drain never ends", { null }, { _, _ -> })
+        expireWith("resume throws", { OK }, { _, _ -> throw failure })
     }
 
     @Test fun aTimedOutWriteThatDrainsStartsTheWaitingWrite() {
@@ -144,9 +145,54 @@ class WriteQueueTest {
         assertFalse(queue.admit(waiting))
         val resumed = mutableListOf<Call>()
         val launched = mutableListOf<Call>()
-        queue.expire(expired, { true }, { resumed += it }, { _, _ -> throw AssertionError("a drained write does not stop the host") }, { launched += it })
+        queue.expire(expired, { OK }, { call, _ -> resumed += call }, { _, _ -> throw AssertionError("a drained write does not stop the host") }, { launched += it })
 
         assertEquals(listOf(expired), resumed)
         assertEquals(listOf(waiting), launched)
+    }
+
+    private fun areaFilter(area: String) = """{"included":["$area"],"excluded":[]}"""
+
+    private fun WriteJournal.settleWith(entry: WriteJournal.Entry, reply: String) =
+        settle(entry, JSONObject(reply).let { if (it.getBoolean("ok")) null else it.getString("error") })
+
+    @Test fun aTimedOutWriteThatDrainsSettlesItsEntryFromTheDrainedReplyBeforeTheNextWriteStarts() {
+        val dir = folder.newFolder("journal")
+        val journal = WriteJournal(dir, syncDirectory = {})
+        val work = checkNotNull(journal.append("setAreaFilter", listOf(areaFilter("work"))))
+        val home = checkNotNull(journal.append("setAreaFilter", listOf(areaFilter("home"))))
+        val queue = WriteQueue<Call> { it.write }
+        val expired = Call("setAreaFilter work", write = true)
+        val newer = Call("setAreaFilter home", write = true)
+        assertTrue(queue.admit(expired))
+        assertFalse(queue.admit(newer))
+        val steps = mutableListOf<String>()
+
+        queue.expire(expired, { OK }, { _, drained -> steps += "settle work from $drained"; journal.settleWith(work, drained) },
+            { _, _ -> throw AssertionError("a drained write does not stop the host") },
+            { steps += "start home"; journal.settle(home, null) })
+
+        assertEquals("the drained reply settles the timed-out write before the newer write starts", listOf("settle work from $OK", "start home"), steps)
+        assertEquals("the Work filter never replays over Home on the next start", emptyList<String>(), WriteJournal(dir, syncDirectory = {}).pending().map { it.text })
+    }
+
+    @Test fun aNestedWriteThatFailsSettlesFromItsDrainedReplyDropsItsEntryOrKeepsItOnlyWhenTheHostStopped() {
+        val dir = folder.newFolder("journal")
+        val journal = WriteJournal(dir, syncDirectory = {})
+        fun left(area: String, failure: Throwable, hostStopped: Boolean): Boolean {
+            val entry = checkNotNull(journal.append("setAreaFilter", listOf(areaFilter(area))))
+            endFailedWrite(failure, hostStopped, { journal.settleWith(entry, it) }, { dropUnacceptedWrite(journal, entry, accepted = false) })
+            return WriteJournal(dir, syncDirectory = {}).pending().any { it.text == entry.text }
+        }
+
+        assertFalse("a timeout whose call drained and committed leaves nothing to replay", left("a", TimedOut("setAreaFilter", OK), hostStopped = false))
+        assertFalse("a timeout whose call drained with a refusal leaves nothing to replay", left("b", TimedOut("setAreaFilter", """{"ok":false,"error":"INVALID_INPUT: no"}"""), hostStopped = false))
+        assertTrue("a timeout whose call drained with a failed save keeps its owed retry", left("c", TimedOut("setAreaFilter", """{"ok":false,"error":"SAVE_FAILED: disk"}"""), hostStopped = false))
+        assertFalse("a failure on a running host is the caller's to retry: the entry is dropped", left("d", IllegalStateException("poll failed"), hostStopped = false))
+        assertTrue("a stopped host keeps the entry for the next start's replay, ahead of any newer write", left("e", IllegalStateException("Core host stopped"), hostStopped = true))
+    }
+
+    private companion object {
+        const val OK = """{"ok":true,"value":null}"""
     }
 }

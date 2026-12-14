@@ -1490,7 +1490,7 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
     assert.match(coreHost, /else backups\?\.budgetMs\(reference, budget\) \?: BACKUP_DEADLINE_MS/);
 
 
-    assert.match(coreHost, /if \(Thread\.currentThread\(\) === engineThread\) \{\s+stopped\?\.let \{ throw IllegalStateException\(it\) \}\s+finish\(begin\(method, args, deadlineMs, done\), answerChecked\(method, args, deadlineMs\)\)/);
+    assert.match(coreHost, /if \(Thread\.currentThread\(\) === engineThread\) \{\s+stopped\?\.let \{ throw IllegalStateException\(it\) \}\s+val call = begin\(method, args, deadlineMs, done\)\s+val result = try \{ answerChecked\(method, args, deadlineMs\) \} catch \(failure: Throwable\) \{\s+if \(call\.entry != null\) endFailedWrite\(failure, stopped != null, \{ settleTimedOut\(call, it\) \}, \{ abandon\(call, failure\) \}\)\s+throw failure\s+\}\s+finish\(call, result\)/, 'a nested write that throws settles from its drained reply, drops its entry, or keeps it only when the host stopped');
 
 
     assert.match(coreHost, /onEngineQueued \{\s+stopped\?\.let \{ throw IllegalStateException\(it\) \}[^}]*?begin\(method, args, deadlineMs, done\)\.let \{ if \(writeQueue\.admit\(it\)\) start\(it\) \}\s+\}/);
@@ -1499,12 +1499,17 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
     assert.match(coreHost, /writeQueue\.expire\(call, ::cancelExpired, ::resumeAfterExpiry, ::stopAfterExpiry, ::launch\)/, 'a timed-out write starts the next, or stops the host when its cleanup fails');
     assert.match(coreHost, /writeQueue\.close\(\)\.forEach \{ it\.done\.completeExceptionally/);
     assert.match(coreHost, /private fun expire\(call: Call\) \{\s+call\.deadlineCheck\?\.cancel\(false\)\s+writeQueue\.expire\(/);
-    assert.match(coreHost, /private fun cancelExpired\(call: Call\): Boolean \{\s+call\("cancel", call\.id\)\s+return pumpUntil\(call\.id, DRAIN_MS\) != null\s+\}/);
-    assert.match(coreHost, /private fun resumeAfterExpiry\(call: Call\) \{\s+checkNotNull\(context\)\.globalObject\.getJSFunction\("__resumeHostCalls"\)\.call\(\)\s+schedulePump\(\)\s+call\.done\.completeExceptionally\(IllegalStateException\("Core \$\{call\.method\} timed out"\)\)\s+\}/);
-    assert.match(coreHost, /private fun stopAfterExpiry\(call: Call, failure: Throwable\?\) \{[\s\S]{0,120}?stopped = reason[\s\S]{0,300}?call\.done\.completeExceptionally\(IllegalStateException\(reason\)\)\s+closeOnEngine\(\)\s+\}/);
+    assert.match(coreHost, /private fun cancelExpired\(call: Call\): String\? \{\s+call\("cancel", call\.id\)\s+return pumpUntil\(call\.id, DRAIN_MS\)\s+\}/);
+    assert.match(coreHost, /private fun resumeAfterExpiry\(call: Call, drained: String\) \{\s+settleTimedOut\(call, drained\)\s+resumeHostCalls\(\)\s+call\.done\.completeExceptionally\(TimedOut\(call\.method, drained\)\)\s+\}/, 'a timed-out call that drained settles its journal entry from the drained reply before the next write starts');
+    assert.match(coreHost, /private fun settleTimedOut\(call: Call, drained: String\) \{\s+val reply = JSONObject\(drained\)\s+val settled = record\(call, reply\)/);
+    assert.match(coreHost, /private fun resumeHostCalls\(\) \{\s+checkNotNull\(context\)\.globalObject\.getJSFunction\("__resumeHostCalls"\)\.call\(\)\s+schedulePump\(\)\s+\}/);
+    assert.match(coreHost, /private fun stopAfterExpiry\(call: Call, failure: Throwable\?\) \{\s+call\.done\.completeExceptionally\(stopAfterDeadline\(call\.method, failure\)\)\s+closeOnEngine\(\)\s+\}/);
+    assert.match(coreHost, /private fun stopAfterDeadline\(method: String, failure: Throwable\?\): IllegalStateException \{[\s\S]{0,120}?stopped = reason[\s\S]{0,300}?return IllegalStateException\(reason\)\s+\}/);
+    assert.match(coreHost, /try \{\s+record\(call, result\)\s+call\.done\.complete\(replyValue\(result\)\)/, 'an answered call settles through the same record as a timed-out one');
+    assert.match(coreHost, /for \(call in calls\.toList\(\)\) \{\s+val answer = answerOrPending\(\{ call\("poll", call\.id\) as String\? \}\)/, 'a poll that throws still lets the call reach its deadline');
     assert.match(coreHost, /calls \+= call\s+runCatching \{\s+call\.deadlineCheck = executor\.schedule\(\{ pollCalls\(\) \}, call\.deadlineMs, TimeUnit\.MILLISECONDS\)/, 'a waiting call is checked at its deadline even with no pump due');
     assert.match(coreHost, /private fun finish\(call: Call, result: JSONObject\) \{\s+call\.deadlineCheck\?\.cancel\(false\)/, 'an answered call\'s deadline check is cancelled');
-    assert.match(coreHost, /val answer = pumpUntil\(id, deadlineMs\) \?: run \{[^}]*?call\("cancel", id\)\s*if \(pumpUntil\(id, DRAIN_MS\) == null\) \{[^}]*?stopped = reason[^}]*?closeOnEngine\(\)\s*throw IllegalStateException\(reason\)\s*\}\s*checkNotNull\(context\)\.globalObject\.getJSFunction\("__resumeHostCalls"\)\.call\(\)\s*schedulePump\(\)\s*throw IllegalStateException\("Core \$method timed out"\)/);
+    assert.match(coreHost, /val answer = pumpUntil\(id, deadlineMs\) \?: run \{\s+var stop: IllegalStateException\? = null\s+val drained = drainOrStop\(\{ call\("cancel", id\); pumpUntil\(id, DRAIN_MS\) \}, \{ resumeHostCalls\(\) \}\) \{\s+stop = stopAfterDeadline\(method, it\)\s+closeOnEngine\(\)\s+\}\s+throw drained\?\.let \{ TimedOut\(method, it\) \} \?: checkNotNull\(stop\)\s+\}/, 'a nested call whose cancel, drain or resume throws stops the host as a queued one does');
     assert.equal(coreHost.match(/pumpUntil\(/g).length, 4, 'a call pumps itself only through pumpUntil: a nested one, and a drain');
     assert.match(coreHost, /callAsync\("netCheck", port, deadlineMs = NETWORK_DEADLINE_MS\)/);
     assert.match(hostIo, /response\.use \{ read\(id, it, redirect, reported\) \}/);
@@ -1905,7 +1910,8 @@ assert.equal(coreHost.match(/debugFault\("language"\)/g).length, 2);
 
     const callAsyncFn = coreHost.slice(coreHost.indexOf('private fun callAsync('), coreHost.indexOf('private fun answer('));
     assert.match(callAsyncFn, /private fun begin\([^)]*\): Call \{\s+val entry = if \(method in WriteJournal\.WRITES\) checkNotNull\(journal\)\.append\(method, args\.toList\(\)\) else null/);
-    assert.match(callAsyncFn, /private fun finish\(call: Call, result: JSONObject\) \{\s+call\.deadlineCheck\?\.cancel\(false\)\s+if \(call\.entry != null\) \{\s+debugDelay\("delay_after_ms"\)\s+journalStop\(call\.stop, "after", call\.entry\)\s+\}\s+try \{\s+if \(call\.method == BackupOperations\.METHOD\) backupFinish\(call\.entry, call\.args\.toList\(\), result, replay = false\)\s+else if \(call\.method in WriteJournal\.WRITES\) settle\(call\.entry, result, replay = false\)/);
+    assert.match(callAsyncFn, /private fun finish\(call: Call, result: JSONObject\) \{\s+call\.deadlineCheck\?\.cancel\(false\)\s+if \(call\.entry != null\) \{\s+debugDelay\("delay_after_ms"\)\s+journalStop\(call\.stop, "after", call\.entry\)\s+\}\s+try \{\s+record\(call, result\)/);
+    assert.match(callAsyncFn, /private fun record\(call: Call, result: JSONObject\): Boolean = when \{\s+call\.method == BackupOperations\.METHOD -> backupFinish\(call\.entry, call\.args\.toList\(\), result, replay = false\)\s+call\.method in WriteJournal\.WRITES -> settle\(call\.entry, result, replay = false\)\s+else -> false\s+\}\.also \{ dropSent\(call\.method, call\.sent\) \}/);
 
     assert.equal(callAsyncFn.match(/\bcall\(call\.method, \*sent\)/g).length, 1, 'start() starts a call\'s operation, after begin() journaled it');
     assert.match(callAsyncFn, /val sent = try \{ sendArgs\(call\.method, call\.args\) \} catch \(mismatch: BackupOperations\.Mismatch\)/);

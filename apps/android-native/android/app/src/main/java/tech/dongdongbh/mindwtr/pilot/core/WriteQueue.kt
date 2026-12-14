@@ -34,13 +34,9 @@ internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
     }
 
 
-    fun expire(call: T, cancel: (T) -> Boolean, resume: (T) -> Unit, stop: (T, Throwable?) -> Unit, next: (T) -> Unit) {
-        val drained = try {
-            cancel(call).also { if (it) resume(call) }
-        } catch (failure: Throwable) {
-            return stop(call, failure)
-        }
-        if (drained) ended(call)?.let(next) else stop(call, null)
+    fun <A : Any> expire(call: T, cancel: (T) -> A?, resume: (T, A) -> Unit, stop: (T, Throwable?) -> Unit, next: (T) -> Unit) {
+        drainOrStop({ cancel(call) }, { resume(call, it) }, { stop(call, it) }) ?: return
+        ended(call)?.let(next)
     }
 
 
@@ -48,6 +44,26 @@ internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
         waiting.clear()
         running = null
     }
+}
+
+
+internal fun <A : Any> drainOrStop(cancel: () -> A?, resume: (A) -> Unit, stop: (Throwable?) -> Unit): A? {
+    val drained = try {
+        cancel()?.also(resume)
+    } catch (failure: Throwable) {
+        stop(failure)
+        return null
+    }
+    if (drained == null) stop(null)
+    return drained
+}
+
+
+internal class TimedOut(method: String, val drained: String) : IllegalStateException("Core $method timed out")
+
+
+internal fun endFailedWrite(failure: Throwable, hostStopped: Boolean, settle: (String) -> Unit, drop: () -> Unit) {
+    if (failure is TimedOut) settle(failure.drained) else if (!hostStopped) drop()
 }
 
 

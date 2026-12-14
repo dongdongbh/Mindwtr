@@ -113,6 +113,7 @@ class CoreHost(
 
 
         const val DRAIN_MS = 10_000L
+        private val ERROR_CODE = Regex("[A-Z_]+")
 
         const val PUMP_TURN_MS = 8
 
@@ -1039,7 +1040,12 @@ class CoreHost(
         }
         if (Thread.currentThread() === engineThread) {
             stopped?.let { throw IllegalStateException(it) }
-            finish(begin(method, args, deadlineMs, done), answerChecked(method, args, deadlineMs))
+            val call = begin(method, args, deadlineMs, done)
+            val result = try { answerChecked(method, args, deadlineMs) } catch (failure: Throwable) {
+                if (call.entry != null) endFailedWrite(failure, stopped != null, { settleTimedOut(call, it) }, { abandon(call, failure) })
+                throw failure
+            }
+            finish(call, result)
             return wait()
         }
 
@@ -1107,14 +1113,29 @@ class CoreHost(
             journalStop(call.stop, "after", call.entry)
         }
         try {
-            if (call.method == BackupOperations.METHOD) backupFinish(call.entry, call.args.toList(), result, replay = false)
-            else if (call.method in WriteJournal.WRITES) settle(call.entry, result, replay = false)
-            dropSent(call.method, call.sent)
+            record(call, result)
             call.done.complete(replyValue(result))
         } catch (failure: Throwable) {
             call.done.completeExceptionally(failure)
         }
         startNextWrite(call)
+    }
+
+
+    private fun record(call: Call, result: JSONObject): Boolean = when {
+        call.method == BackupOperations.METHOD -> backupFinish(call.entry, call.args.toList(), result, replay = false)
+        call.method in WriteJournal.WRITES -> settle(call.entry, result, replay = false)
+        else -> false
+    }.also { dropSent(call.method, call.sent) }
+
+
+    private fun settleTimedOut(call: Call, drained: String) {
+        val reply = JSONObject(drained)
+        val settled = record(call, reply)
+        if (call.entry == null) return
+        val code = reply.error()?.let { error -> error.substringBefore(':').takeIf { it.matches(ERROR_CODE) } ?: "other" } ?: "none"
+        Log.i(TAG, "Native Android timed-out write settled from its drained reply releaseCheck=v1.4.1/android-expire-settle " +
+            "method=${call.method} settled=$settled error=$code")
     }
 
 
@@ -1162,7 +1183,9 @@ class CoreHost(
     private fun pollCalls() {
         if (calls.isEmpty() || context == null || stopped != null) return
         for (call in calls.toList()) {
-            val answer = call("poll", call.id) as String?
+            val answer = answerOrPending({ call("poll", call.id) as String? }) {
+                Log.w(TAG, "Native Android core poll failed method=${call.method} error=${it.javaClass.simpleName}")
+            }
             if (answer != null) {
                 calls.remove(call)
                 traced("core:${call.method}") { finish(call, JSONObject(answer)) }
@@ -1181,26 +1204,37 @@ class CoreHost(
     }
 
 
-    private fun cancelExpired(call: Call): Boolean {
+    private fun cancelExpired(call: Call): String? {
         call("cancel", call.id)
-        return pumpUntil(call.id, DRAIN_MS) != null
+        return pumpUntil(call.id, DRAIN_MS)
     }
 
 
-    private fun resumeAfterExpiry(call: Call) {
+    private fun resumeAfterExpiry(call: Call, drained: String) {
+        settleTimedOut(call, drained)
+        resumeHostCalls()
+        call.done.completeExceptionally(TimedOut(call.method, drained))
+    }
+
+
+    private fun resumeHostCalls() {
         checkNotNull(context).globalObject.getJSFunction("__resumeHostCalls").call()
         schedulePump()
-        call.done.completeExceptionally(IllegalStateException("Core ${call.method} timed out"))
     }
 
 
     private fun stopAfterExpiry(call: Call, failure: Throwable?) {
-        val reason = "Core host stopped: ${call.method} did not end after its deadline"
+        call.done.completeExceptionally(stopAfterDeadline(call.method, failure))
+        closeOnEngine()
+    }
+
+
+    private fun stopAfterDeadline(method: String, failure: Throwable?): IllegalStateException {
+        val reason = "Core host stopped: $method did not end after its deadline"
         stopped = reason
         Log.w(TAG, "Native Android core host stopped after a deadline releaseCheck=v1.4.0/android-core-expire-stop " +
-            "method=${call.method} cause=${failure?.javaClass?.simpleName ?: "drain-timeout"}")
-        call.done.completeExceptionally(IllegalStateException(reason))
-        closeOnEngine()
+            "method=$method cause=${failure?.javaClass?.simpleName ?: "drain-timeout"}")
+        return IllegalStateException(reason)
     }
 
 
@@ -1285,19 +1319,12 @@ class CoreHost(
     private fun answer(method: String, args: Array<out Any?>, deadlineMs: Long): JSONObject = traced("core:$method") {
         val id = call(method, *args) as String
         val answer = pumpUntil(id, deadlineMs) ?: run {
-
-
-            call("cancel", id)
-            if (pumpUntil(id, DRAIN_MS) == null) {
-                val reason = "Core host stopped: $method did not end after its deadline"
-                stopped = reason
-                Log.e(TAG, reason)
+            var stop: IllegalStateException? = null
+            val drained = drainOrStop({ call("cancel", id); pumpUntil(id, DRAIN_MS) }, { resumeHostCalls() }) {
+                stop = stopAfterDeadline(method, it)
                 closeOnEngine()
-                throw IllegalStateException(reason)
             }
-            checkNotNull(context).globalObject.getJSFunction("__resumeHostCalls").call()
-            schedulePump()
-            throw IllegalStateException("Core $method timed out")
+            throw drained?.let { TimedOut(method, it) } ?: checkNotNull(stop)
         }
 
         settleWatched()
