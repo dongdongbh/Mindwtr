@@ -186,18 +186,21 @@ private final class ForegroundBoundaryState: @unchecked Sendable {
     private let lock = NSLock()
     private var armed = false
     private var snapshot: ForegroundBoundarySnapshot?
+    private var captureFailure: String?
     private var cleanupCalls = 0
     func arm() { lock.lock(); armed = true; lock.unlock() }
     func visit(_ name: String, capture: () throws -> ForegroundBoundarySnapshot) throws {
         guard name == "afterIntent" else { return }
         lock.lock(); cleanupCalls += 1; let stop = armed && snapshot == nil; lock.unlock()
         guard stop else { return }
-        let value = try capture()
+        let value: ForegroundBoundarySnapshot
+        do { value = try capture() } catch { lock.lock(); captureFailure = String(describing: error); lock.unlock(); throw error }
         lock.lock(); snapshot = value; lock.unlock()
         throw HostFailure("Synthetic foreground cleanup interruption")
     }
     var captured: ForegroundBoundarySnapshot? { lock.lock(); defer { lock.unlock() }; return snapshot }
     var count: Int { lock.lock(); defer { lock.unlock() }; return cleanupCalls }
+    var failure: String? { lock.lock(); defer { lock.unlock() }; return captureFailure }
 }
 
 final class NativeForegroundWebDAVTests: XCTestCase {
@@ -909,6 +912,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         } catch {
             XCTAssertEqual(error.localizedDescription, "Attachment cleanup could not be confirmed; retry the retained request")
         }
+        XCTAssertNil(boundary.failure, "The afterIntent capture must not fail")
         let held = try XCTUnwrap(boundary.captured, "The real stored cycle must reach afterIntent")
         XCTAssertEqual(boundary.count, 1)
         XCTAssertEqual(try Data(contentsOf: journal), held.journal); XCTAssertEqual(try inode(journal), held.journalInode)
@@ -1394,6 +1398,8 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         try await openAndTest(host); boundary.arm()
         do { try await save(host); XCTFail("An actual retained cleanup intent must escape the complete shared pipeline") }
         catch { XCTAssertEqual(error.localizedDescription, "Attachment cleanup could not be confirmed; retry the retained request") }
+        XCTAssertEqual(boundary.count, 1, "The actual afterIntent hook must fire once")
+        XCTAssertNil(boundary.failure, "The afterIntent capture must not fail")
         let held = try XCTUnwrap(boundary.captured, "The actual afterIntent hook must fire")
         XCTAssertEqual(held.target, originalBytes)
         XCTAssertEqual(try Data(contentsOf: journal), held.journal); XCTAssertEqual(try inode(journal), held.journalInode)
